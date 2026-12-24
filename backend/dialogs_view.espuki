@@ -16,19 +16,19 @@ import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialo
 
 import "workspace.espuki".
 
-core {closing} AppEvent {AppEvent [$closedDialog (nothing)]}.
+core {closing} AppEvent {AppEvent [$closedDialog nothing]}.
 
 core {
   sheet U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
 } (Html of AppEvent) {
-  $dialog [$class "sheet", $open (true), $ariaLabel title, $onclose (closing)] [
+  $dialog [$class "sheet", $open true, $ariaLabel title, $onclose closing] [
     $header [] [
       $strong [] title,
       $button [
         $class "icon",
         $ariaLabel (labels $close),
         $title (labels $close),
-        $onclick (closing)
+        $onclick closing
       ] "✕"
     ],
     group of parts
@@ -37,7 +37,7 @@ core {
 
 core {action U8String $name shown as U8String $icon sending AppEvent $event} (Item of AppEvent) {
   $li [] [
-    $button [$class "wide", $onclick event] [$span [$class "action-icon", $ariaHidden (true)] icon, text name]
+    $button [$class "wide", $onclick event] [$span [$class "action-icon", $ariaHidden true] icon, text name]
   ]
 }.
 
@@ -67,12 +67,12 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
 
 core {rename U8String $name in Labels $labels} (Html of AppEvent) {
   sheet (labels $rename) in labels around [
-    $form [$class "field", $onsubmit (AppEvent [$acceptedName (nothing)])] [
+    $form [$class "field", $onsubmit (AppEvent [$acceptedName nothing])] [
       $input [
         $value name,
         $ariaLabel (labels $pageName),
         $placeholder (labels $untitled),
-        $autofocus (true),
+        $autofocus true,
         $oninput (with text {AppEvent [$typedName _]})
       ] [],
       $button [$type "submit", $class "main"] (labels $save)
@@ -102,7 +102,7 @@ core {emoji button EmojiChoice $choice} (Html of AppEvent) {
 
 core {icon picker with U8String $search in Labels $labels} (Html of AppEvent) {
   small letters of search → wanted.
-  (emojis) keep {((_ $words) has wanted) or ((_ $emoji) equals search)} → found.
+  emojis keep {((_ $words) has wanted) or ((_ $emoji) equals search)} → found.
   (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
   sheet (labels $changeIcon) in labels around [
     search field search called (labels $searchEmoji),
@@ -111,7 +111,7 @@ core {icon picker with U8String $search in Labels $labels} (Html of AppEvent) {
       $true {($p [$class "quiet"] (labels $noEmoji)) when (not isOwn)},
       $false {$div [$class "emojis"] (found map {emoji button _})}
     ],
-    $button [$class "wide", $onclick (AppEvent [$gaveIcon (nothing)])] (labels $removeIcon)
+    $button [$class "wide", $onclick (AppEvent [$gaveIcon nothing])] (labels $removeIcon)
   ]
 }.
 
@@ -120,18 +120,18 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   app $workspace → workspace.
   small letters of search → wanted.
   (order of workspace) keep {
-    (page can go inside ((PageId?) [$some _]) in workspace) and ((small letters of (name of ((_ of workspace)! $content) in labels)) has wanted)
+    (page can go inside (_) in workspace) and ((small letters of (name of ((_ of workspace)! $content) in labels)) has wanted)
   } → places.
   sheet (labels $movePageTo) in labels around [
     search field search called (labels $searchPages),
     $ul [$class "actions"] [
-      (action (labels $topOfWorkspace) shown as "⌂" sending (AppEvent [$movedInside (nothing)])) when (search equals ""),
+      (action (labels $topOfWorkspace) shown as "⌂" sending (AppEvent [$movedInside nothing])) when (search equals ""),
       group of (places map {
         _ → place.
         (place of workspace)! $content → content.
         $li [$key (U8String of place)] [
           $button [$class "wide", $onclick (AppEvent [$movedInside place])] [
-            $span [$class "action-icon", $ariaHidden (true)] (icon of content),
+            $span [$class "action-icon", $ariaHidden true] (icon of content),
             text (name of content in labels)
           ]
         ]
@@ -146,7 +146,7 @@ core {
   sheet title in labels around [
     $p [] hint,
     $div [$class "answers"] [
-      $button [$onclick (closing)] (labels $cancel),
+      $button [$onclick closing] (labels $cancel),
       $button [$class "main", $onclick event] answer
     ]
   ]
@@ -154,9 +154,9 @@ core {
 
 core {theme choices with Theme $chosen in Labels $labels} (Html of AppEvent) {
   [
-    ThemeChoice [$theme (Theme [$system (nothing)]), $name (labels $systemTheme)],
-    ThemeChoice [$theme (Theme [$light (nothing)]), $name (labels $lightTheme)],
-    ThemeChoice [$theme (Theme [$dark (nothing)]), $name (labels $darkTheme)]
+    ThemeChoice [$theme (Theme [$system nothing]), $name (labels $systemTheme)],
+    ThemeChoice [$theme (Theme [$light nothing]), $name (labels $lightTheme)],
+    ThemeChoice [$theme (Theme [$dark nothing]), $name (labels $darkTheme)]
   ] → choices.
   sheet (labels $theme) in labels around [
     $ul [$class "actions"] (choices map {
@@ -187,10 +187,10 @@ core {dialog of App $app} (Html of AppEvent) {
       question (labels $deletePermanently) with (labels $deletePermanentlyQuestion) answered by (labels $deletePermanently) sending (AppEvent [$deleted _]) in labels
     },
     $deleteAll {
-      question (labels $deleteAllQuestion) with (labels $deleteAllHint) answered by (labels $deleteAll) sending (AppEvent [$deletedAll (nothing)]) in labels
+      question (labels $deleteAllQuestion) with (labels $deleteAllHint) answered by (labels $deleteAll) sending (AppEvent [$deletedAll nothing]) in labels
     },
     $restoreAll {
-      question (labels $restoreAllQuestion) with (labels $restoreAllHint) answered by (labels $restoreAll) sending (AppEvent [$restoredAll (nothing)]) in labels
+      question (labels $restoreAllQuestion) with (labels $restoreAllHint) answered by (labels $restoreAll) sending (AppEvent [$restoredAll nothing]) in labels
     },
     $theme {theme choices with ((app $settings) $theme) in labels}
   ]

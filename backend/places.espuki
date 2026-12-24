@@ -1,31 +1,25 @@
 # Where the app keeps its files on this computer. Only the programs that start the app use this.
 import "files.espuki" only [DataFolder].
 
-input {folder of the app} (Validated of DataFolder) {
+input {folder of the app} (Result of DataFolder) {
   data folder chosen as (environment variable "ESPUKI_APPFLOWY_FOLDER") or in (environment variable "XDG_DATA_HOME") or in the home (environment variable "HOME")
 }.
 
 # The folder that the person chose, or the one of the system for the data of programs.
 core {
   data folder chosen as U8String? $chosen or in U8String? $data or in the home U8String? $home
-} (Validated of DataFolder) {
+} (Result of DataFolder) {
   [
     chosen,
-    data match [
-      $none {nothing},
-      $some {(U8String?) [$some ([_, "/espuki-appflowy"] separated by "")]}
-    ],
-    home match [
-      $none {nothing},
-      $some {(U8String?) [$some ([_, "/.local/share/espuki-appflowy"] separated by "")]}
-    ]
+    data match [$none {nothing}, $some {[_, "/espuki-appflowy"] separated by ""}],
+    home match [$none {nothing}, $some {[_, "/.local/share/espuki-appflowy"] separated by ""}]
   ] → folders.
-  (first of folders where {not (_ equals ((U8String?) of (nothing)))}) match [
+  (first of folders where {not (_ equals ((U8String?) of nothing))}) match [
     $none {
-      (Validated of DataFolder) [
-        $invalid (ValidationError [$message "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER."])
+      [
+        $failed (ValidationError [$message "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER."])
       ]
     },
-    $some {(Validated of DataFolder) [$valid (DataFolder of _!)]}
+    $some {[$succeeded (DataFolder of _!)]}
   ]
 }.

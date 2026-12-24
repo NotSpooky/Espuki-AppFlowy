@@ -46,9 +46,9 @@ core {file for page PageId $page in DataFolder $folder} KeptFile {
   KeptFile [$folder folder, $name (["pages/", U8String of page, ".txt"] separated by "")]
 }.
 
-core {workspace file} SavedFile {SavedFile [$workspace (nothing)]}.
+core {workspace file} SavedFile {SavedFile [$workspace nothing]}.
 
-core {settings file} SavedFile {SavedFile [$settings (nothing)]}.
+core {settings file} SavedFile {SavedFile [$settings nothing]}.
 
 # --- Time and names ---
 
@@ -75,29 +75,27 @@ core {App $app with the file of PageId $page having FileContent $content} App {
   ]
 }.
 
-core {App $app with the file of PageId $page having (Validated of FileContent) $read} App {
+core {App $app with the file of PageId $page having (Result of FileContent) $read} App {
   read match [
-    $invalid {app without the file of page because (_ $message)},
-    $valid {app with the file of page having _}
+    $failed {app without the file of page because (_ $message)},
+    $succeeded {app with the file of page having _}
   ]
 }.
 
 # The text for the copy of a page, whose blocks get names of their own, or why there is none.
-core {copy of the page (Validated of FileContent) $read for PageId $copy} (Validated of U8String) {
+core {copy of the page (Result of FileContent) $read for PageId $copy} (Result of U8String) {
   read match [
-    $invalid {(Validated of U8String) [$invalid _]},
-    $valid {
+    $failed {[$failed _]},
+    $succeeded {
       _ match [
-        $missing {
-          (Validated of U8String) [$invalid (ValidationError [$message "The file of the page is not there."])]
-        },
-        $problem {(Validated of U8String) [$invalid (ValidationError [$message _])]},
+        $missing {[$failed (ValidationError [$message "The file of the page is not there."])]},
+        $problem {[$failed (ValidationError [$message _])]},
         $text {
           (document in the file _) match [
-            $damaged {(Validated of U8String) [$invalid (ValidationError [$message _])]},
+            $damaged {[$failed (ValidationError [$message _])]},
             $kept {
               (copies of (trees of (_ $value)) with (names from (U8String of copy))) $trees → trees.
-              (Validated of U8String) [$valid ((whole file of (document of trees)!) $text)]
+              [$succeeded ((whole file of (document of trees)!) $text)]
             }
           ]
         }
@@ -114,8 +112,8 @@ shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskR
     $some {
       _ → copied.
       copy of the page (read (file for page (copied $page) in folder)) for (copied $copy); match [
-        $invalid {failed (_ $message)},
-        $valid {
+        $failed {failed (_ $message)},
+        $succeeded {
           (save _ in (file for page (copied $copy) in folder)) match [$failed {failed _}, $saved {app copying (rest of pages) in folder}]
         }
       ]
@@ -177,7 +175,7 @@ shell {keep (List of Save) $saves in DataFolder $folder} SaveResult {
 
 # --- Events ---
 
-core {trying again} AppEvent {AppEvent [$triedAgain (nothing)]}.
+core {trying again} AppEvent {AppEvent [$triedAgain nothing]}.
 
 # The time between two attempts to save after one failed.
 core {time to try again} NaturalNumber {5000}.
@@ -218,10 +216,10 @@ Sum [
   $refused U8String
 ] → FolderContent.
 
-core {settings in (Validated of FileContent) $read} Settings {
+core {settings in (Result of FileContent) $read} Settings {
   read match [
-    $invalid {first settings},
-    $valid {
+    $failed {first settings},
+    $succeeded {
       _ match [
         $missing {first settings},
         $problem {first settings},
@@ -232,13 +230,13 @@ core {settings in (Validated of FileContent) $read} Settings {
 }.
 
 core {
-  folder with the workspace (Validated of FileContent) $read and settings (Validated of FileContent) $settings
+  folder with the workspace (Result of FileContent) $read and settings (Result of FileContent) $settings
 } FolderContent {
   read match [
-    $invalid {FolderContent [$refused (_ $message)]},
-    $valid {
+    $failed {FolderContent [$refused (_ $message)]},
+    $succeeded {
       _ match [
-        $missing {FolderContent [$new (nothing)]},
+        $missing {FolderContent [$new nothing]},
         $problem {FolderContent [$refused _]},
         $text {
           (workspace in the file _) match [
@@ -262,8 +260,8 @@ shell {
   session NaturalNumber $number opening DataFolder $folder on (Page of AppEvent) $page
 } Session {
   random list of 8 bytes; match [
-    $invalid {session number refused because (message of _)},
-    $valid {
+    $failed {session number refused because (message of _)},
+    $succeeded {
       names from the bytes _ → names.
       folder with the workspace (read (file for (workspace file) in folder)) and settings (read (file for (settings file) in folder)); match [
         $refused {session number refused because _},
@@ -287,7 +285,7 @@ core {folder of another program} U8String {(english labels) $folderTaken}.
 # Whether this program has the folder: it claims it for its first page, and the number of the queue grows after that.
 shell {claim DataFolder $folder after number NaturalNumber $number} Claim {(number is 0) match [$true {claim the folder folder}, $false {our claim}]}.
 
-core {our claim} Claim {Claim [$ours (nothing)]}.
+core {our claim} Claim {Claim [$ours nothing]}.
 
 # Takes the workspace from the page that has it.
 shell {
@@ -318,17 +316,17 @@ shell {
 }.
 
 core {AppEvent $event asks for the workspace} Boolean {
-  (event equals (AppEvent [$started (nothing)])) or (event equals (AppEvent [$tookOver (nothing)]))
+  (event equals (AppEvent [$started nothing])) or (event equals (AppEvent [$tookOver nothing]))
 }.
 
 core {NaturalNumber $first is NaturalNumber $second} Boolean {first equals second}.
 
-input {time in milliseconds} (Validated of Integer) {milliseconds in (current time)}.
+input {time in milliseconds} (Result of Integer) {milliseconds in (current time)}.
 
-core {milliseconds in (Validated of Integer or SystemError) $time} (Validated of Integer) {
+core {milliseconds in (Result of Integer or SystemError) $time} (Result of Integer) {
   time match [
-    $invalid {(Validated of Integer) [$invalid (ValidationError [$message (message of _)])]},
-    $valid {(Validated of Integer) [$valid (milliseconds of _)]}
+    $failed {[$failed (ValidationError [$message (message of _)])]},
+    $succeeded {[$succeeded (milliseconds of _)]}
   ]
 }.
 
@@ -354,8 +352,8 @@ shell {
                 $false {session elsewhere},
                 $true {
                   time in milliseconds; match [
-                    $invalid {throw (_ $message)},
-                    $valid {
+                    $failed {throw (_ $message)},
+                    $succeeded {
                       session showing (app then (app after event at _) in folder on page) after event
                     }
                   ]

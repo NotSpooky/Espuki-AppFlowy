@@ -52,7 +52,7 @@ Sum [$text U8String, $element PageElement] → PagePart.
 # The blocks so far, the line that is still growing, and what a box at the start of the line says.
 Struct [$blocks (List of BlockTree), $line (List of TextRun), $isDone Boolean?] → Reading.
 
-core {nothing read} Reading {Reading [$blocks [], $line [], $isDone (nothing)]}.
+core {nothing read} Reading {Reading [$blocks [], $line [], $isDone nothing]}.
 
 core {(List of TextRun) $line ends with a space} Boolean {
   (last of line) match [
@@ -69,7 +69,7 @@ core {U8String $text with single spaces after a space Boolean $isAfter} U8String
     _ → step.
     step $accumulated → pieces.
     step $item → letter.
-    ((last of pieces) equals ((U8String?) [$some " "])) → wasSpace.
+    ((last of pieces) equals (" ")) → wasSpace.
     (letter is a space) match [
       $true {wasSpace match [$true {pieces}, $false {pieces followed by [" "]}]},
       $false {pieces followed by [U8String of ((List of Char) of [letter])]}
@@ -103,7 +103,7 @@ core {Reading $reading at the end of a line} Reading {
       Reading [
         $blocks ((reading $blocks) followed by [new (kind written with text) around []]),
         $line [],
-        $isDone (nothing)
+        $isDone nothing
       ]
     }
   ]
@@ -172,7 +172,7 @@ core {raw letters of (List of PagePart) $parts} U8String {
 }.
 
 core {first language in (List of PagePart) $parts} U8String? {
-  parts fold from ((U8String?) of (nothing)) {
+  parts fold from ((U8String?) of nothing) {
     _ → step.
     ((step $accumulated) is there) match [
       $true {step $accumulated},
@@ -183,17 +183,14 @@ core {first language in (List of PagePart) $parts} U8String? {
 
 # The language in the classes of a part of code, as in `language-rust`.
 core {language in U8String $classes} U8String? {
-  (first of ((classes split by " ") keep {_ begins with "language-"})) match [
-    $none {nothing},
-    $some {(U8String?) [$some (U8String of (((List of Char) of _) without first 9))]}
-  ]
+  (first of ((classes split by " ") keep {_ begins with "language-"})) match [$none {nothing}, $some {U8String of (((List of Char) of _) without first 9)}]
 }.
 
 core {code in PageElement $element} BlockTree {
   raw letters of (element $parts) → text.
-  ((element $language) match [$none {first language in (element $parts)}, $some {(U8String?) [$some _]}]) match [$none {nothing}, $some {language in _}] → (U8String?) language.
+  ((element $language) match [$none {first language in (element $parts)}, $some {_}]) match [$none {nothing}, $some {language in _}] → (U8String?) language.
   (List of Char) of text → letters.
-  ((last of letters) equals ((Char?) [$some "\n"])) match [$true {U8String of (letters without last 1)}, $false {text}] → code.
+  ((last of letters) equals ("\n")) match [$true {U8String of (letters without last 1)}, $false {text}] → code.
   new ((TextKind [$code language]) written with (plain code)) around []
 }.
 
@@ -264,7 +261,7 @@ core {heading level in U8String $tag} HeadingLevel? {
     $false {nothing},
     $true {
       Integer from (U8String of (((List of Char) of tag) without first 1)) → number.
-      (HeadingLevel?) [$some (HeadingLevel of number!)!]
+      (HeadingLevel of number!)!
     }
   ]
 }.
@@ -282,7 +279,7 @@ core {Reading $reading after PageElement $element with TextStyle $style} Reading
     $some {
       _ → level.
       # Letters in bold are what every heading has.
-      blocks in parts with (inner with [$bold (false)]) → inside.
+      blocks in parts with (inner with [$bold false]) → inside.
       reading with (((length of inside) equals 0) match [$true {[]}, $false {[(TextKind [$heading level]) holding inside]}])
     },
     $none {
@@ -317,17 +314,17 @@ core {special blocks in PageElement $element with TextStyle $style} (List of Blo
   element $tag → tag.
   element $parts → parts.
   (tag equals "hr") match [
-    $true {[new (divider) around []]},
+    $true {[new divider around []]},
     $false {
       (tag equals "pre") match [
         $true {[code in element]},
         $false {
           (tag equals "blockquote") match [
-            $true {[(TextKind [$quote (nothing)]) holding (blocks in parts with style)]},
+            $true {[(TextKind [$quote nothing]) holding (blocks in parts with style)]},
             $false {
               (tag equals "ol") match [
-                $true {items in parts as (TextKind [$numbered (nothing)]) with style},
-                $false {items in parts as (TextKind [$bulleted (nothing)]) with style}
+                $true {items in parts as (TextKind [$numbered nothing]) with style},
+                $false {items in parts as (TextKind [$bulleted nothing]) with style}
               ]
             }
           ]

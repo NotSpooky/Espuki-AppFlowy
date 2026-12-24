@@ -39,10 +39,10 @@ core {
 } (Html of AppEvent) {
   $button [
     $class "page-name",
-    $ariaCurrent (isChosen match [$true {(U8String?) [$some "page"]}, $false {nothing}]),
+    $ariaCurrent (isChosen match [$true {"page"}, $false {nothing}]),
     $onclick (AppEvent [$opened page])
   ] [
-    $span [$class "page-icon", $ariaHidden (true)] (icon of content),
+    $span [$class "page-icon", $ariaHidden true] (icon of content),
     $span [$class "page-text"] (name of content in labels)
   ]
 }.
@@ -59,14 +59,14 @@ core {page item PageId $page in App $app} (Item of AppEvent) {
   placed $content → content.
   placed $inside → inside.
   ((app $settings) $expanded) contains page → isOpen.
-  (page in (app $shown)) equals ((PageId?) [$some page]) → isChosen.
+  (page in (app $shown)) equals page → isChosen.
   name of content in labels → name.
   (isOpen match [$true {labels $collapse}, $false {labels $expand}]) → action.
   $li [$key (U8String of page)] [
-    (gap before page) when (not ((app $dragged) equals ((PageId?) of (nothing)))),
+    (gap before page) when (not ((app $dragged) equals ((PageId?) of nothing))),
     $div [
       $class ["row", "chosen" when isChosen],
-      $draggable (true),
+      $draggable true,
       $ondragstart (AppEvent [$dragged page]),
       $ondrop (AppEvent [$dropped (DropPlace [$inside page])])
     ] [
@@ -89,7 +89,7 @@ core {favorite PageId $page in App $app} (Item of AppEvent) {
   ((page of (app $workspace))! $content) → content.
   $li [$key (U8String of page)] [
     $div [$class "row"] [
-      row of page as content chosen ((page in (app $shown)) equals ((PageId?) [$some page])) in labels,
+      row of page as content chosen ((page in (app $shown)) equals page) in labels,
       buttons of page called (name of content in labels) in labels
     ]
   ]
@@ -107,7 +107,7 @@ core {tree of App $app} (Html of AppEvent) {
         $class ["icon", "only-small"],
         $ariaLabel (labels $closeTree),
         $title (labels $closeTree),
-        $onclick (AppEvent [$switchedTree (false)])
+        $onclick (AppEvent [$switchedTree false])
       ] "✕"
     ],
     ((length of favorites) greater than 0) match [
@@ -123,7 +123,7 @@ core {tree of App $app} (Html of AppEvent) {
           $class "icon",
           $ariaLabel (labels $newPage),
           $title (labels $newPage),
-          $onclick (AppEvent [$added (nothing)])
+          $onclick (AppEvent [$added nothing])
         ] "+"
       ],
       ((length of top) equals 0) match [
@@ -132,12 +132,12 @@ core {tree of App $app} (Html of AppEvent) {
       ],
       ($div [
         $class ["gap", "end"],
-        $ondrop (AppEvent [$dropped (DropPlace [$atEnd (nothing)])])
-      ] []) when (not ((app $dragged) equals ((PageId?) of (nothing))))
+        $ondrop (AppEvent [$dropped (DropPlace [$atEnd nothing])])
+      ] []) when (not ((app $dragged) equals ((PageId?) of nothing)))
     ],
     $footer [] [
-      $button [$class "wide", $onclick (AppEvent [$showedTrash (nothing)])] [$span [$ariaHidden (true)] "🗑️ ", text (labels $trash)],
-      $button [$class "wide", $onclick (opening of dialog (Dialog [$theme (nothing)]))] [$span [$ariaHidden (true)] "🌗 ", text (labels $theme)]
+      $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [$span [$ariaHidden true] "🗑️ ", text (labels $trash)],
+      $button [$class "wide", $onclick (opening of dialog (Dialog [$theme nothing]))] [$span [$ariaHidden true] "🌗 ", text (labels $theme)]
     ]
   ]
 }.

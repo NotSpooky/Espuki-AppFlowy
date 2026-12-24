@@ -29,31 +29,31 @@ core {NaturalNumber $seed below NaturalNumber $limit} NaturalNumber {remainder o
 core {random position NaturalNumber $seed in Document $document} Position {
   order of document → order.
   order at (seed below (length of order)) → block.
-  ((written block in (draft of document with (nothing) and (names from "none"))) match [$none {0}, $some {size of (_ $text)}]) → count.
+  ((written block in (draft of document with nothing and (names from "none"))) match [$none {0}, $some {size of (_ $text)}]) → count.
   Position [$block block, $offset ((next random seed) below (count plus 1)!)]
 }.
 
 core {actions} (List of EditorAction) {
   [
-    EditorAction [$enter (nothing)],
-    EditorAction [$backspace (nothing)],
-    EditorAction [$delete (nothing)],
-    EditorAction [$tab (nothing)],
-    EditorAction [$backTab (nothing)],
-    EditorAction [$newLine (nothing)],
+    EditorAction [$enter nothing],
+    EditorAction [$backspace nothing],
+    EditorAction [$delete nothing],
+    EditorAction [$tab nothing],
+    EditorAction [$backTab nothing],
+    EditorAction [$newLine nothing],
     EditorAction [$wrote "words"],
     EditorAction [$copied "one"],
     EditorAction [$cut "two"],
-    EditorAction [$marked (Mark [$bold (nothing)])],
-    EditorAction [$enter (nothing)],
+    EditorAction [$marked (Mark [$bold nothing])],
+    EditorAction [$enter nothing],
     EditorAction [$wrote "- "],
-    EditorAction [$pasted [$copy "one", $page [], $text "# a\n- b\n  - c", $isPlain (false)]],
-    EditorAction [$pasted [$copy (nothing), $page [], $text "# a\n- b\n  - c", $isPlain (false)]],
+    EditorAction [$pasted [$copy "one", $page [], $text "# a\n- b\n  - c", $isPlain false]],
+    EditorAction [$pasted [$copy nothing, $page [], $text "# a\n- b\n  - c", $isPlain false]],
     EditorAction [$typed [$block (first name), $at 0, $removed 0, $added "# "]]
   ]
 }.
 
-core {first name} BlockId {((order of ((sample) $document)) at 0)}.
+core {first name} BlockId {(order of (sample $document)) at 0}.
 
 core {sample} Draft {
   draft "p One\nb Two\n  b Three\n    p Four\n  n Five\nh2 Six\ng Seven\n  t Eight\nq Nine\n---\ncode a/b"
@@ -64,7 +64,7 @@ core {random message NaturalNumber $seed for Editor $editor} EditorMessage {
   next random second → third.
   random position seed in (editor $document) → anchor.
   ((third below 3) equals 0) match [$true {random position second in (editor $document)}, $false {anchor}] → focus.
-  (actions) at (second below (length of (actions))) → action.
+  actions at (second below (length of actions)) → action.
   EditorMessage [
     $number 0,
     $seen (editor $revision),
@@ -73,7 +73,7 @@ core {random message NaturalNumber $seed for Editor $editor} EditorMessage {
   ]
 }.
 
-core {start} Editor {editor of ((sample) $document) with (names from "0a1b2c3d")}.
+core {start} Editor {editor of (sample $document) with (names from "0a1b2c3d")}.
 
 # Every editor after some random actions, the first one first. Each action is a second after the one before.
 core {run NaturalNumber $count from NaturalNumber $seed} (List of Editor) {
@@ -97,12 +97,12 @@ core {undone (List of Editor) $editors} Boolean {
   length of (end $undo) → count.
   (0 until (Integer of count)!) fold from end {(_ $accumulated) undoing} → first.
   (0 until (Integer of count)!) fold from first {(_ $accumulated) redoing} → again.
-  ((text of (first $document)) equals (text of ((start) $document))) and ((text of (again $document)) equals (text of (end $document)))
+  ((text of (first $document)) equals (text of (start $document))) and ((text of (again $document)) equals (text of (end $document)))
 }.
 
 # The file after a whole document and a line for each change.
 core {file of (List of Editor) $editors} U8String {
-  whole file of ((start) $document) → first.
+  whole file of (start $document) → first.
   (editors without first 1) paired with (editors without last 1); fold from first {
     _ → step.
     step $accumulated → before.
@@ -119,10 +119,10 @@ core {kept (List of Editor) $editors} Boolean {
   ]
 }.
 
-core {seeds} (List of NaturalNumber) {(NaturalNumber of 1) through 60}.
+core {seeds} (List of NaturalNumber) {1 through 60}.
 
 core {seeds that fail (Block [$input (List of Editor), $result Boolean]) $promise} U8String {
-  (seeds) keep {not (promise of (run 40 from (_ times 104729)!))}; map {U8String of _}; separated by " "
+  seeds keep {not (promise of (run 40 from (_ times 104729)!))}; map {U8String of _}; separated by " "
 }.
 
 core {cases} (List of Case) {
@@ -132,4 +132,4 @@ core {cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check (cases)}.
+shell {main} Nothing {check cases}.

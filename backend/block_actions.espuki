@@ -95,7 +95,7 @@ core {Draft $draft turning BlockId $block into a toggle of level HeadingLevel $l
 
 # Turns one block into another kind, as the menu "Turn into" does.
 core {Draft $draft making BlockId $block TextKind $kind} Draft {
-  (level of kind ((TextKind?) [$some kind])) match [
+  (level of kind kind) match [
     $none {draft turning block into kind},
     $some {
       _ → level.
@@ -181,17 +181,14 @@ core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
 core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Draft {
   draft $document → document.
   ((block of document) is there) and ((target of document) is there) → areThere.
-  (areThere match [
-    $true {((BlockId?) [$some target]) is block or inside it in draft},
-    $false {true}
-  ]) match [
+  (areThere match [$true {target is block or inside it in draft}, $false {true}]) match [
     $true {draft},
     $false {
       side match [
         $before {
           place of target in document → place.
           # The place is one without the block that moves.
-          ((place $after) equals ((BlockId?) [$some block])) match [$true {place of block in document}, $false {place}]
+          ((place $after) equals block) match [$true {place of block in document}, $false {place}]
         },
         $after {after target in draft},
         $inside {first place in target}
@@ -206,7 +203,7 @@ core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Dra
 }.
 
 core {Draft $draft with a new paragraph after BlockId $block} Draft {
-  draft adding (empty (paragraph)) at (after block in draft) → added.
+  draft adding (empty paragraph) at (after block in draft) → added.
   (added $draft) with the caret at 0 of (added $block)
 }.
 
@@ -217,7 +214,7 @@ core {Draft $draft choosing BlockContent $content at BlockId $block} Draft {
       content match [
         $written {draft making block (_ $kind); _ with the caret at 0 of block},
         $divider {
-          (draft adding (divider) at (place of block in (draft $document))) $draft; _ turning block into (paragraph); _ with the caret at 0 of block
+          (draft adding divider at (place of block in (draft $document))) $draft; _ turning block into paragraph; _ with the caret at 0 of block
         }
       ]
     },
@@ -270,7 +267,7 @@ core {Draft $given pasting (List of BlockTree) $trees} Draft {
             $true {draft},
             $false {
               (first of pasted)! → tree.
-              ((written $kind) equals (paragraph)) and (text is empty) → isFree.
+              ((written $kind) equals paragraph) and (text is empty) → isFree.
               ((length of pasted) equals 1) match [
                 $true {
                   (isFree or (not ((written part of (tree $content)) is there))) match [
@@ -311,7 +308,7 @@ core {
       left writing rest in (end $id) at offset in the place of 0; _ with the caret at offset of (end $id)
     },
     $false {
-      left adding ((paragraph) written with rest) at (Place [
+      left adding (paragraph written with rest) at (Place [
         $parent (parent of ((last of trees)! $id) in left),
         $after ((last of trees)! $id)
       ]) → added.

@@ -123,11 +123,11 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
         },
         $true {
           (json value of content) match [
-            $invalid {
+            $failed {
               checked with [$problem (["Line ", U8String of number, " is not JSON."] separated by "")]
             },
-            $valid {
-              CheckedLines [$lines ((checked $lines) followed by [_]), $code code, $problem (nothing)]
+            $succeeded {
+              CheckedLines [$lines ((checked $lines) followed by [_]), $code code, $problem nothing]
             }
           ]
         }
@@ -138,29 +138,25 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
 
 core {problem in the heading U8String $line for U8String $what} U8String? {
   (json value of line) match [
-    $invalid {(U8String?) [$some "The first line is not the one of a file of this app."]},
-    $valid {
+    $failed {"The first line is not the one of a file of this app."},
+    $succeeded {
       (value of Heading in _) match [
-        $none {(U8String?) [$some "The first line is not the one of a file of this app."]},
+        $none {"The first line is not the one of a file of this app."},
         $some {
           _ → heading.
           ((heading $holds) equals what) match [
             $false {
-              (U8String?) [
-                $some (["The file holds a ", heading $holds, " and not a ", what, "."] separated by "")
-              ]
+              ["The file holds a ", heading $holds, " and not a ", what, "."] separated by ""
             },
             $true {
               ((heading $version) equals (form version)) match [
                 $true {nothing},
                 $false {
-                  (U8String?) [
-                    $some ([
-                      "A newer version of the app wrote the file. It has the form ",
-                      U8String of (heading $version),
-                      "."
-                    ] separated by "")
-                  ]
+                  [
+                    "A newer version of the app wrote the file. It has the form ",
+                    U8String of (heading $version),
+                    "."
+                  ] separated by ""
                 }
               ]
             }
@@ -174,7 +170,7 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
 core {lines of the file U8String $text holding U8String $what} CheckedLines {
   text split by "\n" → lines.
   lines at 0 → heading.
-  CheckedLines [$lines [], $code heading, $problem (nothing)] → start.
+  CheckedLines [$lines [], $code heading, $problem nothing] → start.
   (problem in the heading heading for what) match [
     $some {start with [$problem _]},
     $none {

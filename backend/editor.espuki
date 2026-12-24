@@ -192,32 +192,32 @@ Struct [
   $answered NaturalNumber
 ] → Editor.
 
-core {no panel} Panel {Panel [$nothing (nothing)]}.
+core {no panel} Panel {Panel [$nothing nothing]}.
 
-core {start (List of BlockTree) $trees} PageStep {PageStep [$put [$parent (nothing), $after (nothing), $blocks trees]]}.
+core {start (List of BlockTree) $trees} PageStep {PageStep [$put [$parent nothing, $after nothing, $blocks trees]]}.
 
 # The editor of a document that was just opened. A document without blocks gets a paragraph, as in the original.
 core {editor of Document $document with Names $names} Editor {
-  draft of document with (nothing) and names → opened.
+  draft of document with nothing and names → opened.
   ((number of blocks in document) equals 0) match [
-    $true {(opened with an empty paragraph) with [$selection (nothing)]},
+    $true {(opened with an empty paragraph) with [$selection nothing]},
     $false {opened}
   ] → draft.
   Editor [
     $document (draft $document),
-    $selection (nothing),
-    $style (nothing),
+    $selection nothing,
+    $style nothing,
     $names (draft $names),
     $undo [],
     $redo [],
-    $changedAt (nothing),
+    $changedAt nothing,
     $revision 1,
     $start 1,
     $news [Revision [$number 1, $steps [start (trees of (draft $document))], $unseen []]],
     $unsaved (draft $operations),
     $panel (no panel),
-    $copy (nothing),
-    $leaves (false),
+    $copy nothing,
+    $leaves false,
     $calls 0,
     $answered 0
   ]
@@ -290,7 +290,7 @@ core {Editor $editor showing Draft $draft with unseen (List of Operation) $unsee
       editor with [
         $document document,
         $selection (draft $selection),
-        $style (nothing),
+        $style nothing,
         $names (draft $names),
         $revision number,
         $news ((editor $news) followed by [
@@ -336,7 +336,7 @@ core {Editor $editor doing Draft $draft at Integer? $now from Origin $origin} Ed
   ]
 }.
 
-core {Editor $editor doing Draft $draft at Integer $now} Editor {editor doing draft at ((Integer?) [$some now]) from (Origin [$new (nothing)])}.
+core {Editor $editor doing Draft $draft at Integer $now} Editor {editor doing draft at now from (Origin [$new nothing])}.
 
 core {
   Editor $editor after the operations of (List of Operation) $operations selecting Selection? $selection
@@ -353,7 +353,7 @@ core {Editor $editor undoing} Editor {
       (editor after the operations of (inverse of (change $operations)) selecting (change $before)) with [
         $undo ((editor $undo) without last 1),
         $redo ((editor $redo) followed by [change]),
-        $changedAt (nothing),
+        $changedAt nothing,
         $panel (no panel)
       ]
     }
@@ -368,7 +368,7 @@ core {Editor $editor redoing} Editor {
       (editor after the operations of (change $operations) selecting (change $after)) with [
         $undo ((editor $undo) followed by [change]),
         $redo ((editor $redo) without last 1),
-        $changedAt (nothing),
+        $changedAt nothing,
         $panel (no panel)
       ]
     }
@@ -414,11 +414,9 @@ core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} S
   isThere match [
     $false {nothing},
     $true {
-      (Selection?) [
-        $some (Selection [
-          $anchor ((selection $anchor) rebased from seen in editor),
-          $focus ((selection $focus) rebased from seen in editor)
-        ])
+      Selection [
+        $anchor ((selection $anchor) rebased from seen in editor),
+        $focus ((selection $focus) rebased from seen in editor)
       ]
     }
   ]
@@ -444,7 +442,7 @@ core {letters for SlashMenu $menu in Editor $editor} U8String? {
             },
             $false {false}
           ]) match [
-            $true {(U8String?) [$some (letters of (part of text from (menu $from) until offset))]},
+            $true {letters of (part of text from (menu $from) until offset)},
             $false {nothing}
           ]
         }
@@ -498,7 +496,7 @@ core {Editor $editor choosing BlockContent $content at Integer $now} Editor {
 # What the last letters turn into, when they are a shortcut of Markdown or open the menu of `/`.
 core {Editor $editor after the last of U8String $added} Editor {
   draft of editor → draft.
-  ((editor $selection) match [$none {nothing}, $some {(Position?) [$some (_ $focus)]}]) match [
+  ((editor $selection) match [$none {nothing}, $some {(_ $focus)}]) match [
     $none {editor},
     $some {
       _ → end.
@@ -510,7 +508,7 @@ core {Editor $editor after the last of U8String $added} Editor {
           ((length of (turned $operations)) equals 0) match [
             # Undo takes back the shortcut and not the letters.
             $false {
-              (editor with [$changedAt (nothing)]) doing turned at (nothing) from (Origin [$new (nothing)])
+              (editor with [$changedAt nothing]) doing turned at nothing from (Origin [$new nothing])
             },
             $true {
               ((kind of (end $block) in draft) match [$none {true}, $some {_ is code}]) → isCode.
@@ -546,7 +544,7 @@ core {
       (added styled as style) → letters.
       (start plus (size of letters))! → end.
       draft writing letters in block at start in the place of removed; _ with the caret at end of block → typed.
-      editor doing typed at ((Integer?) [$some now]) from (Origin [$known (nothing)]); _ after the last of added
+      editor doing typed at now from (Origin [$known nothing]); _ after the last of added
     }
   ]
 }.
@@ -579,7 +577,7 @@ core {trees of (List of BlockId) $blocks in Draft $draft} (List of BlockTree) {
 core {
   trees of the outermost (List of BlockId) $blocks in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
 } (List of BlockTree) {
-  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → chosen.
+  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → chosen.
   blocks keep {
     (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]
   } → outermost.
@@ -707,7 +705,7 @@ core {Editor $editor entered from the title} Editor {
     $none {editor},
     $some {
       _ → first.
-      (editor with [$selection (caret at 0 of first), $leaves (false)]) calling the caret
+      (editor with [$selection (caret at 0 of first), $leaves false]) calling the caret
     }
   ]
 }.
@@ -723,7 +721,7 @@ core {Draft $draft with a place to write at its end} Draft {
       (written block in draft) match [
         $none {draft with an empty paragraph},
         $some {
-          (((_ $kind) equals (paragraph)) and ((size of (_ $text)) equals 0)) match [
+          (((_ $kind) equals paragraph) and ((size of (_ $text)) equals 0)) match [
             $true {draft with the caret at 0 of block},
             $false {draft with an empty paragraph}
           ]
@@ -741,13 +739,13 @@ core {caret is at the start of Draft $draft} Boolean {
     $some {
       _ → selection.
       selection $focus → focus.
-      (((first of ((draft $document) $top)) equals ((BlockId?) [$some (focus $block)])) and ((focus $offset) equals 0)) and (selection is a caret) → isStart.
-      isStart and ((kind of (focus $block) in draft) equals ((TextKind?) [$some (paragraph)]))
+      (((first of ((draft $document) $top)) equals (focus $block)) and ((focus $offset) equals 0)) and (selection is a caret) → isStart.
+      isStart and ((kind of (focus $block) in draft) equals paragraph)
     }
   ]
 }.
 
-core {Editor $editor going to the title} Editor {editor with [$selection (nothing), $panel (no panel), $leaves (true)]}.
+core {Editor $editor going to the title} Editor {editor with [$selection nothing, $panel (no panel), $leaves true]}.
 
 core {Editor $editor after backspace at Integer $now} Editor {
   draft of editor → draft.
@@ -774,7 +772,7 @@ core {Editor $editor adding a block after BlockId $block at Integer $now} Editor
   (written block in draft) match [
     $none {draft with a new paragraph after block},
     $some {
-      (((_ $kind) equals (paragraph)) and ((size of (_ $text)) equals 0)) match [
+      (((_ $kind) equals paragraph) and ((size of (_ $text)) equals 0)) match [
         $true {draft with the caret at 0 of block},
         $false {draft with a new paragraph after block}
       ]
@@ -865,7 +863,7 @@ core {
       (editor $copy) match [
         $none {[]},
         $some {
-          ((pasted $copy) equals ((U8String?) [$some (_ $name)])) match [$true {(editor $copy)! $blocks}, $false {[]}]
+          ((pasted $copy) equals (_ $name)) match [$true {(editor $copy)! $blocks}, $false {[]}]
         }
       ] → copy.
       editor turning a draft with {
@@ -906,13 +904,13 @@ core {EditorAction $action is typing} Boolean {(action match {_ $name}) equals $
 core {Editor $editor after EditorMessage $message at Integer $now} Editor {
   message $seen → seen.
   (((message $action) is typing) match [$true {nothing}, $false {message $selection}]) match [
-    $none {editor with [$leaves (false)]},
+    $none {editor with [$leaves false]},
     $some {
       (_ rebased from seen in editor) → selection.
       # The style that a person chose is for the place where the caret was.
       (selection equals (editor $selection)) match [
-        $true {editor with [$leaves (false)]},
-        $false {editor with [$selection selection, $style (nothing), $leaves (false)]}
+        $true {editor with [$leaves false]},
+        $false {editor with [$selection selection, $style nothing, $leaves false]}
       ]
     }
   ] → selected.

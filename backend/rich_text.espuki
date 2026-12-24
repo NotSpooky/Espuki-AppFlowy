@@ -47,14 +47,14 @@ U8String made by [
   # one of the web, as in the original.
   core {link to U8String $address} LinkAddress? {
     (address is safe for a link) match [
-      $true {(LinkAddress?) [$some (LinkAddress of address)]},
+      $true {LinkAddress of address},
       $false {
         (address says its kind) match [
           $true {nothing},
           $false {
             "https://" joined with address → complete.
             (((address split by "/") at 0) looks like a host) and (complete is safe for a link) → isSite.
-            isSite match [$true {(LinkAddress?) [$some (LinkAddress of complete)]}, $false {nothing}]
+            isSite match [$true {LinkAddress of complete}, $false {nothing}]
           }
         ]
       }
@@ -86,14 +86,14 @@ Struct [
 
 core {plain style} TextStyle {
   TextStyle [
-    $bold (false),
-    $italic (false),
-    $underline (false),
-    $strikethrough (false),
-    $code (false),
-    $color (nothing),
-    $background (nothing),
-    $link (nothing)
+    $bold false,
+    $italic false,
+    $underline false,
+    $strikethrough false,
+    $code false,
+    $color nothing,
+    $background nothing,
+    $link nothing
   ]
 }.
 
@@ -138,7 +138,7 @@ core {no text} RichText {rich text of []}.
 core {letters of RichText $text} U8String {((text $runs) map {_ $text}) separated by ""}.
 
 core {size of RichText $text} NaturalNumber {
-  (text $runs) fold from (NaturalNumber of 0) {((_ $accumulated) plus (length of ((_ $item) $text)))!}
+  (text $runs) fold from 0 {((_ $accumulated) plus (length of ((_ $item) $text)))!}
 }.
 
 core {RichText $text is empty} Boolean {(length of (text $runs)) equals 0}.
@@ -237,7 +237,7 @@ core {style for writing in RichText $text at NaturalNumber $position} TextStyle 
         $some {
           _ → before.
           next match [$none {false}, $some {(_ $code) or ((_ $link) is there)}] → goesOn.
-          goesOn match [$true {before}, $false {before with [$code (false), $link (nothing)]}]
+          goesOn match [$true {before}, $false {before with [$code false, $link nothing]}]
         }
       ]
     }

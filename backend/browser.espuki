@@ -28,36 +28,32 @@ import "streams" only [{port number}].
 
 # The app has one address, where it starts.
 core {event at Address $address} AppEvent? {
-  ((length of (address $parts)) equals 0) match [$true {(AppEvent?) [$some (AppEvent [$started (nothing)])]}, $false {nothing}]
+  ((length of (address $parts)) equals 0) match [$true {AppEvent [$started nothing]}, $false {nothing}]
 }.
 
-core {port in (List of U8String) $arguments} (Validated of (port number)) {
-  (first of arguments) match [$none {(Integer?) [$some 0]}, $some {Integer from _}] → number.
+core {port in (List of U8String) $arguments} (Result of (port number)) {
+  (first of arguments) match [$none {0}, $some {Integer from _}] → number.
   number match [
     $none {
-      (Validated of (port number)) [
-        $invalid (ValidationError [$message "The first argument is the number of a port."])
+      [
+        $failed (ValidationError [$message "The first argument is the number of a port."])
       ]
     },
     $some {
       ((port number) of _) match [
-        $value {(Validated of (port number)) [$valid _]},
-        $overflow {
-          (Validated of (port number)) [$invalid (ValidationError [$message "A port is at most 65535."])]
-        },
-        $underflow {
-          (Validated of (port number)) [$invalid (ValidationError [$message "A port is at least 0."])]
-        }
+        $value {[$succeeded _]},
+        $overflow {[$failed (ValidationError [$message "A port is at most 65535."])]},
+        $underflow {[$failed (ValidationError [$message "A port is at least 0."])]}
       ]
     }
   ]
 }.
 
-input {chosen port} (Validated of (port number)) {port in (program arguments)}.
+input {chosen port} (Result of (port number)) {port in (program arguments)}.
 
 shell {main} Nothing {
-  chosen port; match [$invalid {throw (_ $message)}, $valid {_}] → sitePort.
-  folder of the app; match [$invalid {throw (_ $message)}, $valid {_}] → folder.
+  chosen port; match [$failed {throw (_ $message)}, $succeeded {_}] → sitePort.
+  folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
   queue NaturalNumber → owner.
   put 0 in owner.
   serve "AppFlowy" at sitePort from (new session) showing {page of _} answering {

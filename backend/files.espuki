@@ -35,12 +35,12 @@ core {path of KeptFile $file} U8String {[U8String of (file $folder), file $name]
 # What is in a file: nothing when it does not exist, a text, or why the app cannot read it.
 Sum [$missing Nothing, $text U8String, $problem U8String] → FileContent.
 
-core {readable Type $value as (value) $given} (Validated of value) {(Validated of value) [$valid given]}.
+core {readable Type $value as (value) $given} (Result of value) {[$succeeded given]}.
 
 core {content SystemError $problem} FileContent {
   # 2 is ENOENT: there is no such file.
   ((problem $code) match [$none {false}, $some {_ equals 2}]) match [
-    $true {FileContent [$missing (nothing)]},
+    $true {FileContent [$missing nothing]},
     $false {FileContent [$problem (message of problem)]}
   ]
 }.
@@ -54,7 +54,7 @@ core {content (byte list) $bytes} FileContent {
 
 core {file path KeptFile $file} FilePath {FilePath of (path of file)}.
 
-input {read KeptFile $file} (Validated of FileContent) {
+input {read KeptFile $file} (Result of FileContent) {
   open file (file path file) to read; match [
     $failed {readable FileContent as (content _)},
     $succeeded {
@@ -64,8 +64,8 @@ input {read KeptFile $file} (Validated of FileContent) {
         $failed {readable FileContent as (content _)},
         $succeeded {
           bytes match [
-            $invalid {readable FileContent as (content _)},
-            $valid {readable FileContent as (content _)}
+            $failed {readable FileContent as (content _)},
+            $succeeded {readable FileContent as (content _)}
           ]
         }
       ]
@@ -78,43 +78,43 @@ input {read KeptFile $file} (Validated of FileContent) {
 
 # --- Calls of the system ---
 
-core {number (integer32) $given} (Validated of (integer32)) {(Validated of (integer32)) [$valid given]}.
+core {number (integer32) $given} (Result of integer32) {[$succeeded given]}.
 
-input {renamed U8String $path as U8String $newPath} (Validated of (integer32)) {
-  number (call "rename" of (file system) with [bytes of terminated text path, bytes of terminated text newPath] giving (integer32))
+input {renamed U8String $path as U8String $newPath} (Result of (integer32)) {
+  number (call "rename" of (file system) with [bytes of terminated text path, bytes of terminated text newPath] giving integer32)
 }.
 
 # The permissions 0700: only the person can read the folder.
-core {private folder} (natural32) {448}.
+core {private folder} natural32 {448}.
 
-input {made folder U8String $path} (Validated of (integer32)) {
-  number (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving (integer32))
+input {made folder U8String $path} (Result of (integer32)) {
+  number (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving integer32)
 }.
 
-input {file handle of U8String $path as U8String $mode} (Validated of CAddress) {
+input {file handle of U8String $path as U8String $mode} (Result of CAddress) {
   address from (call "fopen" of (file system) with [bytes of terminated text path, bytes of terminated text mode] giving CAddress?) or "The system refused to open a file."
 }.
 
-input {descriptor of CAddress $file} (Validated of (integer32)) {number (call "fileno" of (file system) with [file] giving (integer32))}.
+input {descriptor of CAddress $file} (Result of (integer32)) {number (call "fileno" of (file system) with [file] giving integer32)}.
 
-input {flushed (integer32) $descriptor} (Validated of (integer32)) {number (call "fsync" of (file system) with [descriptor] giving (integer32))}.
+input {flushed (integer32) $descriptor} (Result of integer32) {number (call "fsync" of (file system) with [descriptor] giving integer32)}.
 
-input {ended handle CAddress $file} (Validated of (integer32)) {number (call "fclose" of (file system) with [file] giving (integer32))}.
+input {ended handle CAddress $file} (Result of (integer32)) {number (call "fclose" of (file system) with [file] giving integer32)}.
 
 # 6 is LOCK_EX with LOCK_NB: the lock is for one program, and the call does not wait for another one.
-core {one program without waiting} (integer32) {6}.
+core {one program without waiting} integer32 {6}.
 
-input {locked (integer32) $descriptor} (Validated of (integer32)) {
-  number (call "flock" of (file system) with [descriptor, one program without waiting] giving (integer32))
+input {locked (integer32) $descriptor} (Result of integer32) {
+  number (call "flock" of (file system) with [descriptor, one program without waiting] giving integer32)
 }.
 
-core {(Validated of (integer32)) $result is success} Boolean {result match [$invalid {false}, $valid {_ equals 0}]}.
+core {(Result of integer32) $result is success} Boolean {result match [$failed {false}, $succeeded {_ equals 0}]}.
 
 # --- Writing ---
 
 Sum [$saved Nothing, $failed U8String] → SaveResult.
 
-core {saved} SaveResult {SaveResult [$saved (nothing)]}.
+core {saved} SaveResult {SaveResult [$saved nothing]}.
 
 core {failure U8String $problem} SaveResult {SaveResult [$failed problem]}.
 
@@ -146,10 +146,10 @@ core {new version of KeptFile $file} KeptFile {file with [$name ((file $name) jo
 # Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
 shell {flush KeptFile $file} SaveResult {
   file handle of (path of file) as "r"; match [
-    $invalid {refusal to "read" file},
-    $valid {
+    $failed {refusal to "read" file},
+    $succeeded {
       _ → opened.
-      descriptor of opened; match [$invalid {throw (_ $message)}, $valid {flushed _}] → flushing.
+      descriptor of opened; match [$failed {throw (_ $message)}, $succeeded {flushed _}] → flushing.
       ended handle opened → closing.
       (flushing is success) match [
         $true {(closing is success) match [$true {saved}, $false {refusal to "close" file}]},
@@ -201,7 +201,7 @@ shell {make the folders (List of U8String) $folders} Nothing {
   (first of folders) match [
     $none {nothing},
     $some {
-      (made folder _) match [$invalid {throw (_ $message)}, $valid {nothing}].
+      (made folder _) match [$failed {throw (_ $message)}, $succeeded {nothing}].
       make the folders (rest of folders)
     }
   ]
@@ -213,8 +213,8 @@ core {lock of DataFolder $folder} U8String {[U8String of folder, "lock"] separat
 # programs never write the same files.
 Sum [$ours Nothing, $taken Nothing, $refused U8String] → Claim.
 
-core {claim (Validated of (integer32)) $result} Claim {
-  (result is success) match [$true {Claim [$ours (nothing)]}, $false {Claim [$taken (nothing)]}]
+core {claim (Result of integer32) $result} Claim {
+  (result is success) match [$true {Claim [$ours nothing]}, $false {Claim [$taken nothing]}]
 }.
 
 core {refused claim U8String $problem} Claim {Claim [$refused problem]}.
@@ -223,9 +223,9 @@ core {refused claim U8String $problem} Claim {Claim [$refused problem]}.
 shell {claim the folder DataFolder $folder} Claim {
   make the folders (folders down to (page folder of folder)).
   file handle of (lock of folder) as "a"; match [
-    $invalid {refused claim (_ $message)},
-    $valid {
-      descriptor of _; match [$invalid {throw (_ $message)}, $valid {claim (locked _)}]
+    $failed {refused claim (_ $message)},
+    $succeeded {
+      descriptor of _; match [$failed {throw (_ $message)}, $succeeded {claim (locked _)}]
     }
   ]
 }.
@@ -234,7 +234,7 @@ core {terminal} FilePath {FilePath of "/dev/stderr"}.
 
 # Says something to who started the app. The standard output has the messages for the window.
 shell {tell the terminal U8String $line} Nothing {
-  open file (terminal) to append; match [
+  open file terminal to append; match [
     # Without a terminal there is nobody to tell.
     $failed {nothing},
     $succeeded {(put line in _) match [$saved {nothing}, $failed {nothing}]}

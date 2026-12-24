@@ -89,7 +89,7 @@ core {range of Selection $selection in Document $document} Range? {
               ]
             }
           ] → range.
-          (Range?) [$some range]
+          range
         }
       ]
     }
@@ -154,13 +154,13 @@ core {Draft $draft without Range $range} Draft {
       ]
     },
     $false {
-      (written kept in draft) match [$none {draft turning kept into (paragraph)}, $some {draft}] → start.
+      (written kept in draft) match [$none {draft turning kept into paragraph}, $some {draft}] → start.
       (written (last block of range) in start) match [$none {no text}, $some {(_ $text) from (range $until)}] → rest.
       (written kept in start)! $text → text.
       (range $from) within text → offset.
       start writing rest in kept at offset in the place of ((size of text) minus offset)! → joined.
       (range $blocks) without first 1 → removed.
-      removed fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → gone.
+      removed fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → gone.
       flattened ((reversed removed) map {(inside of _ in joined) keep {not ((gone at _) is there)}}) → orphans.
       ((kind of kept in joined) is indentable) match [$true {first place in kept}, $false {after kept in joined}] → place.
       joined gathering orphans at place → gathered.
@@ -212,10 +212,7 @@ core {last written in (List of BlockId) $blocks of Draft $draft} BlockId? {
       deeper match [
         $some {deeper},
         $none {
-          ((written block in draft) is there) match [
-            $true {(BlockId?) [$some block]},
-            $false {last written in (blocks without last 1) of draft}
-          ]
+          ((written block in draft) is there) match [$true {block}, $false {last written in (blocks without last 1) of draft}]
         }
       ]
     }
@@ -228,12 +225,9 @@ core {first written in (List of BlockId) $blocks of Draft $draft} BlockId? {
     $some {
       _ → block.
       ((written block in draft) is there) match [
-        $true {(BlockId?) [$some block]},
+        $true {block},
         $false {
-          (first written in (inside of block in draft) of draft) match [
-            $some {(BlockId?) [$some _]},
-            $none {first written in (blocks without first 1) of draft}
-          ]
+          (first written in (inside of block in draft) of draft) match [$some {_}, $none {first written in (blocks without first 1) of draft}]
         }
       ]
     }
@@ -254,7 +248,7 @@ core {written before BlockId $block in Draft $draft} BlockId? {
         $none {nothing},
         $some {
           _ → holder.
-          ((written holder in draft) is there) match [$true {(BlockId?) [$some holder]}, $false {written before holder in draft}]
+          ((written holder in draft) is there) match [$true {holder}, $false {written before holder in draft}]
         }
       ]
     }
@@ -298,7 +292,7 @@ core {Draft $draft without the block BlockId $block} Draft {
 
 # A document that has no text gets a paragraph at its end, so there is always a place to write.
 core {Draft $draft with an empty paragraph} Draft {
-  draft adding (empty (paragraph)) at (Place [$parent (nothing), $after (last of ((draft $document) $top))]) → added.
+  draft adding (empty paragraph) at (Place [$parent nothing, $after (last of ((draft $document) $top))]) → added.
   (added $draft) with the caret at 0 of (added $block)
 }.
 
@@ -307,17 +301,14 @@ core {Draft $draft with an empty paragraph} Draft {
 # The kinds that Backspace turns into a paragraph at the start of their text, and what stays of a toggle heading.
 core {kind before TextKind $kind at the start} TextKind? {
   kind match [
-    $bulleted {(TextKind?) [$some (paragraph)]},
-    $numbered {(TextKind?) [$some (paragraph)]},
-    $todo {(TextKind?) [$some (paragraph)]},
-    $quote {(TextKind?) [$some (paragraph)]},
-    $heading {(TextKind?) [$some (paragraph)]},
+    $bulleted {paragraph},
+    $numbered {paragraph},
+    $todo {paragraph},
+    $quote {paragraph},
+    $heading {paragraph},
     $toggle {
       _ → toggle.
-      ((toggle $level) is there) match [
-        $true {(TextKind?) [$some (TextKind [$toggle (toggle with [$level (nothing)])])]},
-        $false {nothing}
-      ]
+      ((toggle $level) is there) match [$true {TextKind [$toggle (toggle with [$level nothing])]}, $false {nothing}]
     },
     $paragraph {nothing},
     $callout {nothing},
@@ -342,7 +333,7 @@ core {BlockId $block is the last one inside a written block in Draft $draft} Boo
     $none {false},
     $some {
       _ → holder.
-      ((last of (inside of holder in draft)) equals ((BlockId?) [$some block])) and ((written holder in draft) is there)
+      ((last of (inside of holder in draft)) equals block) and ((written holder in draft) is there)
     }
   ]
 }.
@@ -407,7 +398,7 @@ core {Draft $draft joining the next one to BlockId $block} Draft {
     $some {
       _ → next.
       size of ((written block in draft)! $text) → offset.
-      ((parent of next in draft) equals ((BlockId?) [$some block])) match [
+      ((parent of next in draft) equals block) match [
         $true {after next in draft},
         $false {
           ((kind of block in draft) is indentable) match [$true {last place in block of draft}, $false {after block in draft}]
@@ -458,11 +449,11 @@ core {
 
 # A new paragraph before a block, whose text keeps the caret.
 core {Draft $draft with a paragraph before BlockId $block} Draft {
-  (draft adding (empty (paragraph)) at (place of block in (draft $document))) $draft
+  (draft adding (empty paragraph) at (place of block in (draft $document))) $draft
 }.
 
 core {Draft $draft with an empty paragraph first in BlockId $block} Draft {
-  draft adding (empty (paragraph)) at (first place in block) → added.
+  draft adding (empty paragraph) at (first place in block) → added.
   (added $draft) with the caret at 0 of (added $block)
 }.
 
@@ -474,7 +465,7 @@ core {
     $false {draft splitting block at offset into next},
     $true {
       draft outdenting [block] → out.
-      ((length of (out $operations)) greater than (length of (draft $operations))) match [$true {out}, $false {draft turning block into (paragraph)}]
+      ((length of (out $operations)) greater than (length of (draft $operations))) match [$true {out}, $false {draft turning block into paragraph}]
     }
   ]
 }.
@@ -487,18 +478,18 @@ core {
   (toggle $isClosed) match [
     $false {
       draft writing (no text) in block at offset in the place of (size of rest) → cut.
-      cut adding ((paragraph) written with rest) at (first place in block) → added.
+      cut adding (paragraph written with rest) at (first place in block) → added.
       (added $draft) with the caret at 0 of (added $block)
     },
     $true {
       (text is empty) match [
-        $true {draft turning block into (paragraph)},
+        $true {draft turning block into paragraph},
         $false {
           (offset equals 0) match [
             $true {draft with a paragraph before block},
             $false {
               draft writing (no text) in block at offset in the place of (size of rest) → cut.
-              cut adding ((TextKind [$toggle (Toggle [$isClosed (true), $level (nothing)])]) written with rest) at (after block in cut) → added.
+              cut adding ((TextKind [$toggle (Toggle [$isClosed true, $level nothing])]) written with rest) at (after block in cut) → added.
               (added $draft) with the caret at 0 of (added $block)
             }
           ]
@@ -531,33 +522,33 @@ core {Draft $draft with enter} Draft {
       focus $offset → offset.
       (written block in start) match [
         $none {
-          start adding (empty (paragraph)) at (after block in start) → added.
+          start adding (empty paragraph) at (after block in start) → added.
           (added $draft) with the caret at 0 of (added $block)
         },
         $some {
           _ → written.
           (written $kind) match [
-            $paragraph {start splitting block at offset into (paragraph)},
+            $paragraph {start splitting block at offset into paragraph},
             $heading {
               (offset equals 0) match [
                 $true {start with a paragraph before block},
-                $false {start splitting block at offset into (paragraph)}
+                $false {start splitting block at offset into paragraph}
               ]
             },
             $bulleted {
-              start with enter in the item block at offset going on as (TextKind [$bulleted (nothing)])
+              start with enter in the item block at offset going on as (TextKind [$bulleted nothing])
             },
             $numbered {
-              start with enter in the item block at offset going on as (TextKind [$numbered (nothing)])
+              start with enter in the item block at offset going on as (TextKind [$numbered nothing])
             },
             $todo {
-              start with enter in the item block at offset going on as (TextKind [$todo (false)])
+              start with enter in the item block at offset going on as (TextKind [$todo false])
             },
             $toggle {start with enter in the toggle block at offset that is _},
             $quote {
               (((length of (inside of block in start)) equals 0) and (offset at least (size of (written $text)))) match [
                 $true {start with an empty paragraph first in block},
-                $false {start splitting block at offset into (paragraph)}
+                $false {start splitting block at offset into paragraph}
               ]
             },
             $callout {start with an empty paragraph first in block},
@@ -579,7 +570,7 @@ core {Draft $draft with a new line} Draft {
       ((kind of block in start) match [$none {true}, $some {_ is code}]) match [
         $false {start typing "\n"},
         $true {
-          start adding (empty (paragraph)) at (after block in start) → added.
+          start adding (empty paragraph) at (after block in start) → added.
           (added $draft) with the caret at 0 of (added $block)
         }
       ]
@@ -591,7 +582,7 @@ core {Draft $draft with a new line} Draft {
 
 # The outermost blocks of some that follow each other on the page.
 core {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
-  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → chosen.
+  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → chosen.
   blocks keep {
     (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]
   }

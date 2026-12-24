@@ -59,9 +59,7 @@ core {page holds others} (Block [$input Page, $result Boolean]) {
   }
 }.
 
-core {WorkspaceParts $parts with the pages (Forest of Page named by PageId)? $pages} WorkspaceParts? {
-  pages match [$none {nothing}, $some {(WorkspaceParts?) [$some (parts with [$pages _])]}]
-}.
+core {WorkspaceParts $parts with the pages (Forest of Page named by PageId)? $pages} WorkspaceParts? {pages match [$none {nothing}, $some {parts with [$pages _]}]}.
 
 core {names in PageTree $tree} (List of PageId) {[tree $id] followed by (flattened ((tree $inside) map {names in _}))}.
 
@@ -75,13 +73,11 @@ core {WorkspaceParts $parts trashing Trashed $trashed} WorkspaceParts? {
     $none {nothing},
     $some {
       _ → left.
-      (WorkspaceParts?) [
-        $some (left with [
-          # As in the original, a page in the trash is no favorite, and neither are the ones inside it.
-          $favorites ((left $favorites) keep {not (gone contains _)}),
-          $trash ((left $trash) followed by [trashed])
-        ])
-      ]
+      (left with [
+        # As in the original, a page in the trash is no favorite, and neither are the ones inside it.
+        $favorites ((left $favorites) keep {not (gone contains _)}),
+        $trash ((left $trash) followed by [trashed])
+      ])
     }
   ]
 }.
@@ -139,11 +135,7 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
         $true {
           (parts with the pages (pages inserting [(restored $trashed) $tree] at (restored $place) when (page holds others))) match [
             $none {nothing},
-            $some {
-              (WorkspaceParts?) [
-                $some (_ with [$trash ((parts $trash) keep {not (_ equals (restored $trashed))})])
-              ]
-            }
+            $some {_ with [$trash ((parts $trash) keep {not (_ equals (restored $trashed))})]}
           ]
         }
       ]
@@ -151,9 +143,7 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
     $deleted {
       _ → deleted.
       (deleted all {(parts $trash) contains _}) match [
-        $true {
-          (WorkspaceParts?) [$some (parts with [$trash ((parts $trash) keep {not (deleted contains _)})])]
-        },
+        $true {parts with [$trash ((parts $trash) keep {not (deleted contains _)})]},
         $false {nothing}
       ]
     }
@@ -170,11 +160,11 @@ core {no parts} WorkspaceParts {
 
 # Whether no name is there twice.
 core {(List of PageId) $names are different} Boolean {
-  length of (names fold from ((Map [$key PageId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)}) → count.
+  length of (names fold from ((Map [$key PageId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true}) → count.
   count equals (length of names)
 }.
 
-core {start of the workspace} PagePlace {PagePlace [$parent (nothing), $after (nothing)]}.
+core {start of the workspace} PagePlace {PagePlace [$parent nothing, $after nothing]}.
 
 # The parts of a workspace that a file has, or nothing when they cannot be one.
 core {
@@ -202,11 +192,11 @@ WorkspaceParts made by [
   core {
     workspace with (List of PageTree) $pages and favorites (List of PageId) $favorites and trash (List of Trashed) $trash
   } Workspace? {
-    (parts with pages and favorites favorites and trash trash) match [$none {nothing}, $some {(Workspace?) [$some (Workspace of _)]}]
+    (parts with pages and favorites favorites and trash trash) match [$none {nothing}, $some {Workspace of _}]
   },
   # The workspace after a change, or nothing when the change is for another workspace.
   core {Workspace $workspace after WorkspaceChange $change} Workspace? {
-    ((WorkspaceParts of workspace) changed by change) match [$none {nothing}, $some {(Workspace?) [$some (Workspace of _)]}]
+    ((WorkspaceParts of workspace) changed by change) match [$none {nothing}, $some {Workspace of _}]
   }
 ] → Workspace.
 
@@ -233,16 +223,13 @@ core {place of PageId $page in Workspace $workspace} PagePlace {
 core {trashed PageId $page in Workspace $workspace} Trashed? {first of (workspace $trash) where {(names in (_ $tree)) contains page}}.
 
 core {content of PageId $page in (List of PageTree) $trees} Page? {
-  trees fold from ((Page?) of (nothing)) {
+  trees fold from ((Page?) of nothing) {
     _ → step.
     step $item → tree.
     ((step $accumulated) is there) match [
       $true {step $accumulated},
       $false {
-        ((tree $id) equals page) match [
-          $true {(Page?) [$some (tree $content)]},
-          $false {content of page in (tree $inside)}
-        ]
+        ((tree $id) equals page) match [$true {(tree $content)}, $false {content of page in (tree $inside)}]
       }
     ]
   }
@@ -251,7 +238,7 @@ core {content of PageId $page in (List of PageTree) $trees} Page? {
 # A page of the tree or of the trash.
 core {page PageId $page in Workspace $workspace} Page? {
   (page of workspace) match [
-    $some {(Page?) [$some (_ $content)]},
+    $some {(_ $content)},
     $none {content of page in ((workspace $trash) map {_ $tree})}
   ]
 }.
@@ -282,7 +269,7 @@ core {
   WorkspaceChange [
     $inserted [
       $place (parent match [$none {start of the workspace}, $some {end of parent in workspace}]),
-      $pages [PageTree [$id page, $content (Page [$name name, $icon (nothing)]), $inside []]]
+      $pages [PageTree [$id page, $content (Page [$name name, $icon nothing]), $inside []]]
     ]
   ]
 }.
@@ -327,7 +314,7 @@ core {place for Trashed $trashed in Workspace $workspace} PagePlace {
     $true {
       hasNeighbour match [$true {before}, $false {end of (before $parent) in workspace}]
     },
-    $false {end of (nothing) in workspace}
+    $false {end of nothing in workspace}
   ]
 }.
 
@@ -341,11 +328,9 @@ core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolea
 core {moving PageId $page to PagePlace $place in Workspace $workspace} WorkspaceChange? {
   place of page in workspace → from.
   # A place names the page before it, which cannot be the one that moves.
-  ((place $after) equals ((PageId?) [$some page])) match [$true {from}, $false {place}] → to.
+  ((place $after) equals page) match [$true {from}, $false {place}] → to.
   ((page can go inside (to $parent) in workspace) and (not (from equals to))) match [
-    $true {
-      (WorkspaceChange?) [$some (WorkspaceChange [$moved [$pages [page], $from from, $to to]])]
-    },
+    $true {WorkspaceChange [$moved [$pages [page], $from from, $to to]]},
     $false {nothing}
   ]
 }.

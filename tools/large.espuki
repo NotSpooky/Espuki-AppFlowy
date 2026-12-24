@@ -30,20 +30,20 @@ import "../backend/workspace.espuki".
 
 core {names} Names {names from "00000000000000aa"}.
 
-core {page NaturalNumber $place} PageId {new page place after (names)}.
+core {page NaturalNumber $place} PageId {new page place after names}.
 
 core {block NaturalNumber $place} BlockTree {
   rich text of [
     TextRun [$text "Some words of a block with ", $style (plain style)],
-    TextRun [$text "a part in bold", $style ((plain style) with [$bold (true)])],
+    TextRun [$text "a part in bold", $style ((plain style) with [$bold true])],
     TextRun [
       $text (" and its number " joined with (U8String of place)),
       $style (plain style)
     ]
   ] → text.
-  (((place at least 0) and ((remainder of place divided by 5) equals 0)) match [$true {TextKind [$bulleted (nothing)]}, $false {paragraph}]) → kind.
+  (((place at least 0) and ((remainder of place divided by 5) equals 0)) match [$true {TextKind [$bulleted nothing]}, $false {paragraph}]) → kind.
   BlockTree [
-    $id (new block place after (names)),
+    $id (new block place after names),
     $content (kind written with text),
     $inside []
   ]
@@ -59,7 +59,7 @@ core {pages} (List of PageTree) {
     _ → group.
     PageTree [
       $id (page (group times 10)!),
-      $content (Page [$name ("Group " joined with (U8String of group)), $icon (nothing)]),
+      $content (Page [$name ("Group " joined with (U8String of group)), $icon nothing]),
       $inside (((NaturalNumber of 1) until 10) map {
         _ → place.
         PageTree [
@@ -72,10 +72,10 @@ core {pages} (List of PageTree) {
   }
 }.
 
-core {large workspace} U8String {(whole file of (workspace with (pages) and favorites [] and trash [])!) $text}.
+core {large workspace} U8String {(whole file of (workspace with pages and favorites [] and trash [])!) $text}.
 
 core {open settings} U8String {
-  (first settings) with [$expanded ((pages) map {_ $id}), $last (page 0)] → settings.
+  (first settings) with [$expanded (pages map {_ $id}), $last (page 0)] → settings.
   (start of a file with (json from settings) holding "settings") $text
 }.
 
@@ -85,31 +85,31 @@ shell {save well U8String $text in KeptFile $file} Nothing {
   ((save text in file) is good) match [$true {nothing}, $false {throw "The folder cannot have the files."}]
 }.
 
-core {given folder in (List of U8String) $arguments} (Validated of DataFolder) {
+core {given folder in (List of U8String) $arguments} (Result of DataFolder) {
   (first of arguments) match [
     $none {
-      (Validated of DataFolder) [$invalid (ValidationError [$message "The first argument is an empty folder."])]
+      [$failed (ValidationError [$message "The first argument is an empty folder."])]
     },
-    $some {(Validated of DataFolder) [$valid (DataFolder of _)]}
+    $some {[$succeeded (DataFolder of _)]}
   ]
 }.
 
-input {given folder} (Validated of DataFolder) {given folder in (program arguments)}.
+input {given folder} (Result of DataFolder) {given folder in (program arguments)}.
 
-core {(Validated of FileContent) $read is missing} Boolean {
+core {(Result of FileContent) $read is missing} Boolean {
   read match [
-    $invalid {false},
-    $valid {_ match [$missing {true}, $text {false}, $problem {false}]}
+    $failed {false},
+    $succeeded {_ match [$missing {true}, $text {false}, $problem {false}]}
   ]
 }.
 
 shell {main} Nothing {
-  given folder; match [$invalid {throw (_ $message)}, $valid {_}] → folder.
+  given folder; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
   # It never takes the place of a workspace that somebody has.
-  file for (SavedFile [$workspace (nothing)]) in folder → file.
+  file for (SavedFile [$workspace nothing]) in folder → file.
   ((read file) is missing) match [$true {nothing}, $false {throw "The folder has a workspace already."}].
   (claim the folder folder) match [$ours {nothing}, $taken {throw "The app has the folder."}, $refused {throw _}].
   save well (large document) in (file for page (page 0) in folder).
   save well (large workspace) in file.
-  save well (open settings) in (file for (SavedFile [$settings (nothing)]) in folder).
+  save well (open settings) in (file for (SavedFile [$settings nothing]) in folder).
 }.

@@ -44,25 +44,23 @@ core {spaces at the start of (List of Char) $letters} (List of Char) {
   (first of ((letters numbered) keep {not ((_ $item) equals " ")})) match [$none {letters}, $some {first (_ $index) of letters}]
 }.
 
-core {level in U8String $digit} HeadingLevel? {
-  (Integer from digit) match [$none {nothing}, $some {(HeadingLevel?) [$some (HeadingLevel of _)!]}]
-}.
+core {level in U8String $digit} HeadingLevel? {(Integer from digit) match [$none {nothing}, $some {(HeadingLevel of _)!}]}.
 
 core {content for Line $line with U8String $text} BlockContent {
   line $word → word.
   (List of Char) of word → letters.
   U8String of (letters without first 1) → rest.
   ([
-    [$key "p", $value (paragraph)],
-    [$key "b", $value (TextKind [$bulleted (nothing)])],
-    [$key "t", $value (TextKind [$todo (false)])],
-    [$key "x", $value (TextKind [$todo (true)])],
-    [$key "q", $value (TextKind [$quote (nothing)])],
+    [$key "p", $value paragraph],
+    [$key "b", $value (TextKind [$bulleted nothing])],
+    [$key "t", $value (TextKind [$todo false])],
+    [$key "x", $value (TextKind [$todo true])],
+    [$key "q", $value (TextKind [$quote nothing])],
     [$key "c", $value (TextKind [$callout "📌"])],
-    [$key "code", $value (TextKind [$code (nothing)])],
+    [$key "code", $value (TextKind [$code nothing])],
     [
       $key "g-",
-      $value (TextKind [$toggle (Toggle [$isClosed (true), $level (nothing)])])
+      $value (TextKind [$toggle (Toggle [$isClosed true, $level nothing])])
     ]
   ]) → kinds.
   ((Map [$key U8String, $value TextKind]) of kinds) at word → found.
@@ -80,7 +78,7 @@ core {content for Line $line with U8String $text} BlockContent {
                 $true {(TextKind [$numbered (NaturalNumber from rest)]) written with (plain text)},
                 $false {
                   assert (sign equals "g") because "The outline has a word that is no kind of block.".
-                  (TextKind [$toggle (Toggle [$isClosed (false), $level (level in rest)])]) written with (plain text)
+                  (TextKind [$toggle (Toggle [$isClosed false, $level (level in rest)])]) written with (plain text)
                 }
               ]
             }
@@ -132,11 +130,11 @@ core {draft U8String $written} Draft {
   ((written split by "\n") numbered) map {line (_ $index) with (_ $item)} → lines.
   (document of (trees of lines))! → document.
   (place of "|" in lines) match [
-    $some {(Selection?) [$some (Selection [$anchor _, $focus _])]},
+    $some {Selection [$anchor _, $focus _]},
     $none {
       (place of "«" in lines) match [
         $none {nothing},
-        $some {(Selection?) [$some (Selection [$anchor _, $focus (place of "»" in lines)!])]}
+        $some {Selection [$anchor _, $focus (place of "»" in lines)!]}
       ]
     }
   ] → (Selection?) selection.

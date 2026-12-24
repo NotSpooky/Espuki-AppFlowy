@@ -4,13 +4,13 @@ import "../backend/files.espuki".
 import "tools/cases.espuki".
 
 # The folder for the files of the test, inside the one of the system for temporary files.
-core {test folder in U8String? $given} (Validated of DataFolder) {
-  (Validated of DataFolder) [
-    $valid (DataFolder of ([given match [$none {"/tmp"}, $some {_}], "espuki-appflowy-files-test"] separated by "/"))
+core {test folder in U8String? $given} (Result of DataFolder) {
+  [
+    $succeeded (DataFolder of ([given match [$none {"/tmp"}, $some {_}], "espuki-appflowy-files-test"] separated by "/"))
   ]
 }.
 
-input {test folder} (Validated of DataFolder) {test folder in (environment variable "TMPDIR")}.
+input {test folder} (Result of DataFolder) {test folder in (environment variable "TMPDIR")}.
 
 core {file U8String $name in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name name]}.
 
@@ -18,10 +18,10 @@ core {file on a full disk} KeptFile {KeptFile [$folder (DataFolder of "/dev"), $
 
 core {said SaveResult $result} U8String {result match [$saved {"saved"}, $failed {"failed"}]}.
 
-core {said (Validated of FileContent) $result} U8String {
+core {said (Result of FileContent) $result} U8String {
   result match [
-    $invalid {"invalid"},
-    $valid {
+    $failed {"invalid"},
+    $succeeded {
       _ match [$missing {"missing"}, $text {"text " joined with _}, $problem {"problem"}]
     }
   ]
@@ -30,7 +30,7 @@ core {said (Validated of FileContent) $result} U8String {
 core {said Claim $claim} U8String {claim match [$ours {"ours"}, $taken {"taken"}, $refused {"refused"}]}.
 
 shell {main} Nothing {
-  test folder; match [$invalid {throw (_ $message)}, $valid {_}] → folder.
+  test folder; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
   claim the folder folder → first.
   claim the folder folder → second.
   forget (file "a" in folder) → cleaned.
@@ -49,7 +49,7 @@ shell {main} Nothing {
 }.
 
 core {
-  cases for claims Claim $first and Claim $second reads (Sum [$invalid ValidationError, $valid FileContent]) $before and (Sum [$invalid ValidationError, $valid FileContent]) $both and (Sum [$invalid ValidationError, $valid FileContent]) $after and (Sum [$invalid ValidationError, $valid FileContent]) $fresh saves SaveResult $cleaned and SaveResult $written and SaveResult $added and SaveResult $replaced and SaveResult $full and SaveResult $lost and SaveResult $gone and SaveResult $again
+  cases for claims Claim $first and Claim $second reads (Sum [$failed ValidationError, $succeeded FileContent]) $before and (Sum [$failed ValidationError, $succeeded FileContent]) $both and (Sum [$failed ValidationError, $succeeded FileContent]) $after and (Sum [$failed ValidationError, $succeeded FileContent]) $fresh saves SaveResult $cleaned and SaveResult $written and SaveResult $added and SaveResult $replaced and SaveResult $full and SaveResult $lost and SaveResult $gone and SaveResult $again
 } (List of Case) {
   [
     it should "claim a folder" giving (said first) as "ours",

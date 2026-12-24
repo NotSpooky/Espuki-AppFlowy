@@ -30,10 +30,8 @@ core {
   names inside ((Type $name)?) $parent in (Forest of (Type $content) named by name) $forest
 } (List of name)? {
   parent match [
-    $none {((List of name)?) [$some (forest $top)]},
-    $some {
-      ((forest $placed) at _) match [$none {nothing}, $some {((List of name)?) [$some (_ $inside)]}]
-    }
+    $none {(forest $top)},
+    $some {((forest $placed) at _) match [$none {nothing}, $some {(_ $inside)}]}
   ]
 }.
 
@@ -47,9 +45,7 @@ core {
       _ → siblings.
       (place $after) match [
         $none {(NaturalNumber?) [$some 0]},
-        $some {
-          (position in siblings of _) match [$none {nothing}, $some {(NaturalNumber?) [$some (_ plus 1)!]}]
-        }
+        $some {(position in siblings of _) match [$none {nothing}, $some {(_ plus 1)!}]}
       ]
     }
   ]
@@ -146,7 +142,7 @@ core {
               $inside ((added $inside) map {_ $id})
             ] → placed.
             forest with [$placed ((forest $placed) with id as placed)] → next.
-            (((Forest of content named by name)?) [$some next]) with loose (added $inside) inside ((name?) [$some id]) when holds
+            next with loose (added $inside) inside id when holds
           }
         ]
       }
@@ -183,14 +179,12 @@ core {
         $none {nothing},
         $some {
           _ → position.
-          ((((Forest of content named by name)?) [$some forest]) with loose trees inside (place $parent) when holds) match [
+          (forest with loose trees inside (place $parent) when holds) match [
             $none {nothing},
             $some {
               _ → more.
               (names inside (place $parent) in more)! → siblings.
-              ((Forest of content named by name)?) [
-                $some (more with (siblings with (trees map {_ $id}) in the place of 0 at position) inside (place $parent))
-              ]
+              (more with (siblings with (trees map {_ $id}) in the place of 0 at position) inside (place $parent))
             }
           ]
         }
@@ -208,7 +202,7 @@ core {
     $some {
       _ → position.
       (names inside (place $parent) in forest)! → siblings.
-      (((length of wanted) items at position of siblings) equals wanted) match [$true {(NaturalNumber?) [$some position]}, $false {nothing}]
+      (((length of wanted) items at position of siblings) equals wanted) match [$true {position}, $false {nothing}]
     }
   ]
 }.
@@ -226,7 +220,7 @@ core {
         $true {
           (names inside (place $parent) in forest)! → siblings.
           forest with (siblings with [] in the place of (length of trees) at position) inside (place $parent) → left.
-          ((Forest of content named by name)?) [$some (left without all of trees)]
+          (left without all of trees)
         }
       ]
     }
@@ -250,15 +244,13 @@ core {
           _ → next.
           (names inside (to $parent) in left)! → others.
           left with (others with moved in the place of 0 at next) inside (to $parent) → placed.
-          ((Forest of content named by name)?) [
-            $some (placed with [
-              $placed (moved fold from (placed $placed) {
-                _ → step.
-                step $accumulated → all.
-                all with (step $item) as ((all at (step $item))! with [$parent (to $parent)])
-              })
-            ])
-          ]
+          (placed with [
+            $placed (moved fold from (placed $placed) {
+              _ → step.
+              step $accumulated → all.
+              all with (step $item) as ((all at (step $item))! with [$parent (to $parent)])
+            })
+          ])
         }
       ]
     }
