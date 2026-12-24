@@ -287,22 +287,32 @@ core {plain value of Type $wanted in Json $given} wanted? {
   ]
 }.
 
-# The variant with the name in a text, or in the only member of an object.
+# The variant with the name in a text, or in the only member of an object, which has its value.
 core {variant of Type $wanted in Json $given} wanted? {
-  (members of given) match [$none {0}, $some {length of _}] → members.
+  text of given → word.
+  word match [
+    $some {[]},
+    $none {(members of given) match [$none {[]}, $some {entries of _}]}
+  ] → (List of (Struct [$key U8String, $value Json])) members.
+  ((length of members) equals 1) match [$true {(members at 0) $value}, $false {nothing}] → (Json?) inner.
+  (inner match [$none {word}, $some {(members at 0) $key}]) → found.
   (variants of wanted)! fold from ((wanted?) of nothing) {
     _ → step.
     step $item → variant.
-    U8String of (variant $name) → name.
-    ((variant $type) equals Nothing) match [
+    (found equals (U8String of (variant $name))) match [
+      $false {step $accumulated},
       $true {
-        ((text of given) equals name) match [$true {wanted [(variant $name) nothing]}, $false {step $accumulated}]
-      },
-      $false {
-        ((members equals 1) match [$true {field name of given}, $false {nothing}]) match [
-          $none {step $accumulated},
-          $some {
-            (value of (variant $type) in _) match [$none {step $accumulated}, $some {wanted [(variant $name) _]}]
+        ((variant $type) equals Nothing) match [
+          $true {
+            (inner equals nothing) match [$true {wanted [(variant $name) nothing]}, $false {nothing}]
+          },
+          $false {
+            inner match [
+              $none {nothing},
+              $some {
+                (value of (variant $type) in _) match [$none {nothing}, $some {wanted [(variant $name) _]}]
+              }
+            ]
           }
         ]
       }

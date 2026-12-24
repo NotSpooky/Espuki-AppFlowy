@@ -485,7 +485,7 @@ core {
   }; map {_ $index} → starts.
   ((length of starts) equals 0) match [$true {[]}, $false {(starts without first 1) followed by [length of sorted]}] → ends.
   (starts paired with ends) map {sorted from (_ $first) until (_ $second)} → parts.
-  parts fold from ((Map [$key U8String, $value (List of GroupedRow)]) of []) {(_ $accumulated) with (((_ $item) at 0) $text) as (_ $item)} → found.
+  (Map [$key U8String, $value (List of GroupedRow)]) of (parts map {[$key ((_ at 0) $text), $value _]}) → found.
   groups without rows in column → fixed.
   fixed map {text of _} → fixedTexts.
   (parts keep {not (fixedTexts contains ((_ at 0) $text))}) map {(_ at 0) $key} → more.
@@ -512,6 +512,7 @@ core {
   ((name of kind (kind of column)) equals "url") match [
     $false {keys},
     $true {
+      # The first row with a text comes last here, so its place is the one that stays.
       (reversed (rows numbered)) fold from ((Map [$key U8String, $value NaturalNumber]) of []) {(_ $accumulated) with (((_ $item) $item) $text) as ((_ $item) $index)} → places.
       keys sorted by {(places at (text of _))!}
     }

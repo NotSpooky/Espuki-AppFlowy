@@ -1,8 +1,21 @@
-# Makes a folder with a workspace of 1,000 pages, all of them open in the tree, whose first page has 10,000 blocks, to
-# measure the app (`measure.mjs`). Its argument is an empty folder.
+# Makes a folder with a workspace of 1,000 pages, all of them open in the tree, to measure the app (`measure.mjs`). The
+# first page has 10,000 blocks, and the second one is a grid with 10,000 rows and 20 fields. Its argument is an empty
+# folder, and a second one, `grid`, makes the grid the page that opens.
 import "../backend/app.espuki" only [{file for page _ in _}, {file for _ in _}].
 
+import "../backend/amounts.espuki" only [AmountFormat, {amount in _ as _}].
+
 import "../backend/blocks.espuki".
+
+import "../backend/columns.espuki".
+
+import "../backend/conversions.espuki" only [Field, {option colors}].
+
+import "../backend/database.espuki" only [
+  Layout,
+  NewField,
+  {new database with _ and rows _ in the view _ named _ as _ by _ at _}
+].
 
 import "../backend/document.espuki" only [{document of _}].
 
@@ -21,6 +34,8 @@ import "../backend/identifiers.espuki".
 import "../backend/json_values.espuki" only [{json from _}].
 
 import "../backend/kept.espuki" only [{start of a file with _ holding _}, {whole file of _}].
+
+import "../backend/moments.espuki" only [DateFormat, Day, Moment, TimeFormat].
 
 import "../backend/rich_text.espuki".
 
@@ -71,7 +86,7 @@ core {pages} (List of PageTree) {
           $content (Page [
             $name ("Page " joined with (U8String of place)),
             $icon "📝",
-            $kind (PageKind [$document nothing])
+            $kind (((group equals 0) and (place equals 1)) match [$true {PageKind [$grid nothing]}, $false {PageKind [$document nothing]}])
           ]),
           $inside []
         ]
@@ -82,8 +97,86 @@ core {pages} (List of PageTree) {
 
 core {large workspace} U8String {(whole file of (workspace with pages and favorites [] and trash [])!) $text}.
 
-core {open settings} U8String {
-  (first settings) with [$expanded (pages map {_ $id}), $last (page 0)] → settings.
+# --- The grid ---
+
+core {row NaturalNumber $place} RowId {new row place after names}.
+
+core {options} (List of SelectOption) {
+  (["To Do", "Doing", "Done", "Later", "Never"] numbered) map {
+    SelectOption [
+      $id (new option (_ $index) after names),
+      $name (_ $item),
+      $color ((option colors) at (_ $index))
+    ]
+  }
+}.
+
+# The kinds of the 20 fields, again and again.
+core {kinds} (List of FieldKind) {
+  [
+    FieldKind [$text nothing],
+    FieldKind [$number (AmountFormat [$usd nothing])],
+    FieldKind [
+      $date (DateShape [$date (DateFormat [$iso nothing]), $time (TimeFormat [$hours24 nothing])])
+    ],
+    FieldKind [$single options],
+    FieldKind [$checkbox nothing]
+  ]
+}.
+
+core {cell NaturalNumber $row of field NaturalNumber $field} Cell {
+  # Numbers that look random, so that a sort has work to do.
+  remainder of ((row times 7919)! plus (field times 104729)!)! divided by 10007 → number.
+  remainder of field divided by 5 → kind.
+  (kind equals 0) match [
+    $true {Cell [$text ("Some words for the cell " joined with (U8String of number))]},
+    $false {
+      (kind equals 1) match [
+        $true {
+          Cell [$number ((amount in (U8String of number) as (AmountFormat [$plain nothing]))!)]
+        },
+        $false {
+          (kind equals 2) match [
+            $true {
+              Cell [
+                $date (DateCell [
+                  $start (DateSpot [$day (Day of (Integer of (number plus 15000)!)!), $time nothing]),
+                  $end nothing
+                ])
+              ]
+            },
+            $false {
+              (kind equals 3) match [
+                $true {Cell [$single ((options at (remainder of number divided by 5)) $id)]},
+                $false {Cell [$checkbox ((remainder of number divided by 2) equals 0)]}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {large grid} U8String {
+  ((NaturalNumber of 0) until 10000) map {row _} → rows.
+  Moment [$milliseconds 1767225600000, $offset 0] → now.
+  ((NaturalNumber of 0) until 20) map {
+    _ → place.
+    (rows numbered) fold from (empty column for (kinds at (remainder of place divided by 5))) {
+      _ → step.
+      ((step $accumulated) having (cell ((step $item) $index) of field place) for ((step $item) $item))!
+    } → column.
+    NewField [
+      $id (new field place after names),
+      $field (Field [$name ("Field " joined with (U8String of place)), $column column, $earlier []])
+    ]
+  } → fields.
+  (whole file of (new database with fields and rows rows in the view (new view 0 after names) named "Grid" as (Layout [$grid nothing]) by nothing at now)) $text
+}.
+
+core {open settings with PageId $last} U8String {
+  (first settings) with [$expanded (pages map {_ $id}), $last last] → settings.
   (start of a file with (json from settings) holding "settings") $text
 }.
 
@@ -93,16 +186,26 @@ shell {save well U8String $text in KeptFile $file} Nothing {
   ((save text in file) is good) match [$true {nothing}, $false {throw "The folder cannot have the files."}]
 }.
 
-core {given folder in (List of U8String) $arguments} (Result of DataFolder) {
+# The folder, and the page that opens.
+Struct [$folder DataFolder, $last PageId] → Wanted.
+
+core {wanted in (List of U8String) $arguments} (Result of Wanted) {
   (first of arguments) match [
     $none {
       [$failed (ValidationError [$message "The first argument is an empty folder."])]
     },
-    $some {[$succeeded (DataFolder of _)]}
+    $some {
+      [
+        $succeeded (Wanted [
+          $folder (DataFolder of _),
+          $last ((arguments contains "grid") match [$true {page 1}, $false {page 0}])
+        ])
+      ]
+    }
   ]
 }.
 
-input {given folder} (Result of DataFolder) {given folder in (program arguments)}.
+input {wanted} (Result of Wanted) {wanted in (program arguments)}.
 
 core {(Result of FileContent) $read is missing} Boolean {
   read match [
@@ -112,12 +215,14 @@ core {(Result of FileContent) $read is missing} Boolean {
 }.
 
 shell {main} Nothing {
-  given folder; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
+  wanted; match [$failed {throw (_ $message)}, $succeeded {_}] → given.
+  given $folder → folder.
   # It never takes the place of a workspace that somebody has.
   file for (SavedFile [$workspace nothing]) in folder → file.
   ((read file) is missing) match [$true {nothing}, $false {throw "The folder has a workspace already."}].
   (claim the folder folder) match [$ours {nothing}, $taken {throw "The app has the folder."}, $refused {throw _}].
   save well (large document) in (file for page (page 0) in folder).
+  save well (large grid) in (file for page (page 1) in folder).
   save well (large workspace) in file.
-  save well (open settings) in (file for (SavedFile [$settings nothing]) in folder).
+  save well (open settings with (given $last)) in (file for (SavedFile [$settings nothing]) in folder).
 }.

@@ -1,5 +1,6 @@
 // Measures the app with a document of 10,000 blocks and a tree of 1,000 pages: opening, typing a letter, a new line and
-// saving. It gives the same numbers for a small document, since typing must not depend on the size.
+// saving. It gives the same numbers for a small document, since typing must not depend on the size. Then it measures a
+// grid of 10,000 rows and 20 fields in the same tree: opening, scrolling, a letter in a cell, and a filter with a sort.
 //
 //   node tools/measure.mjs <program built from backend/browser.espuki> <program built from tools/large.espuki>
 //
@@ -7,7 +8,7 @@
 // `dom.mjs`. A real browser also has to lay out and paint the page, which nothing here measures.
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { newFolder, openPage, start } from '../tests/tools/app.mjs';
@@ -74,15 +75,71 @@ async function measure(name, folder, isLarge) {
   console.log(`  file of the page: ${(Math.max(...sizes) / 1024).toFixed(0)} KiB`);
 }
 
+// A grid is ready when it has some rows, and the program has answered when the page changed.
+async function measureGrid(folder) {
+  const app = await start(program, folder);
+  const before = performance.now();
+  const page = await openPage(app.line.replace('Open ', ''));
+  await until(() => page.grid && page.rows().length > 0);
+  console.log(`A grid of 10,000 rows and 20 fields\n  open: ${shown(performance.now() - before)}`);
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  const { grid } = page;
+  const first = () => grid.querySelector('.grid-row').querySelector('.cell').textContent;
+  console.log(`  rows in the page: ${page.rows().length}`);
+  console.log(`  scroll to other rows: ${await repeated(50, async (turn) => {
+    const last = first();
+    grid.scrollTop = 36 * (((turn + 1) * 3571) % 9900);
+    grid.dispatch('scroll', { bubbles: false });
+    await until(() => first() !== last);
+  })}`);
+  const used = processorTime(app.pid);
+  const row = () => page.all((node) => node.getAttribute('class') === 'grid-row').at(20);
+  row().querySelector('button.cell-text').dispatch('click');
+  await until(() => grid.querySelector('.cell-input'));
+  const field = grid.querySelector('.cell-input');
+  const file = () => statSync(join(folder, 'pages', page.name)).size;
+  const files = await readdir(join(folder, 'pages'));
+  const sizes = await Promise.all(files.map(async (name) => [(await stat(join(folder, 'pages', name))).size, name]));
+  [, page.name] = sizes.sort((one, other) => other[0] - one[0])[0];
+  console.log(`  a letter in a cell, until it is in the file: ${await repeated(100, async (turn) => {
+    const size = file();
+    field.value = `letters ${'x'.repeat(turn)}`;
+    field.dispatch('input');
+    await until(() => file() !== size);
+  })}`);
+  console.log(`  a letter, processor time of the program: ${shown((processorTime(app.pid) - used) / 100)}`);
+  field.parentNode.dispatch('submit');
+  await until(() => !grid.querySelector('.cell-input'));
+  const open = async (name) => { page.press(name); await until(() => page.dialog()?.getAttribute('aria-label') === name.replace('+ ', '').replace(/ \(.*/, '')); };
+  await open('Sort');
+  await open('+ Add sort');
+  console.log(`  a sort by a number: ${await repeated(1, async () => { const last = first(); page.press('Field 1', -1); await until(() => first() !== last); })}`);
+  page.press('Close');
+  await until(() => !page.dialog());
+  await open('Filter');
+  await open('+ Add filter');
+  page.press('Field 0', -1);
+  await until(() => page.field('Type a value...'));
+  console.log(`  a letter of a filter, with the sort: ${await repeated(6, async (turn) => {
+    const count = grid.getAttribute('aria-rowcount');
+    page.fill('Type a value...', ['1', '12', '2', '23', '3', '34'][turn]);
+    await until(() => grid.getAttribute('aria-rowcount') !== count);
+  })}`);
+  page.close();
+  await app.stop();
+  console.log(`  file of the page: ${(sizes[0][0] / 1024).toFixed(0)} KiB`);
+}
+
 // Each size has a process of its own, so that one does not leave work for the other.
 if (size === undefined) {
-  for (const each of ['small', 'large']) spawnSync(process.execPath, [process.argv[1], program, large, each], { stdio: 'inherit' });
+  for (const each of ['small', 'large', 'grid']) spawnSync(process.execPath, [process.argv[1], program, large, each], { stdio: 'inherit' });
 } else if (size === 'small') {
   await measure('A small document and one page', await newFolder(), false);
 } else {
   const folder = await newFolder();
-  const made = spawnSync(large, [folder], { encoding: 'utf8' });
+  const made = spawnSync(large, [folder, size], { encoding: 'utf8' });
   if (made.status !== 0) throw new Error(made.stderr);
-  await measure('10,000 blocks and 1,000 pages', folder, true);
+  if (size === 'grid') await measureGrid(folder);
+  else await measure('10,000 blocks and 1,000 pages', folder, true);
 }
 process.exit(0);
