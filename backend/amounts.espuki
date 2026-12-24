@@ -1,0 +1,436 @@
+# Amounts: decimal numbers of any size, and the forms in which a person can see them. The forms and the way to read a text
+# are the ones of the original (`collab-database/src/fields/type_option/number_type_option.rs`).
+
+# A number as its digits and how many of them are after the point: 12.50 is 1250 with 2. The zeros at the end stay, as the
+# person wrote them.
+Struct [$digits LargeInteger, $places NaturalNumber] → Amount.
+
+# How a column shows its amounts.
+Sum [
+  $plain Nothing,
+  $percent Nothing,
+  $usd Nothing,
+  $canadianDollar Nothing,
+  $newTaiwanDollar Nothing,
+  $hongKongDollar Nothing,
+  $newZealandDollar Nothing,
+  $euro Nothing,
+  $pound Nothing,
+  $yen Nothing,
+  $yuan Nothing,
+  $ruble Nothing,
+  $rupee Nothing,
+  $won Nothing,
+  $real Nothing,
+  $lira Nothing,
+  $rupiah Nothing,
+  $franc Nothing,
+  $krona Nothing,
+  $norwegianKrone Nothing,
+  $mexicanPeso Nothing,
+  $rand Nothing,
+  $danishKrone Nothing,
+  $baht Nothing,
+  $forint Nothing,
+  $koruna Nothing,
+  $shekel Nothing,
+  $chileanPeso Nothing,
+  $philippinePeso Nothing,
+  $dirham Nothing,
+  $colombianPeso Nothing,
+  $riyal Nothing,
+  $ringgit Nothing,
+  $leu Nothing,
+  $argentinePeso Nothing,
+  $uruguayanPeso Nothing
+] → AmountFormat.
+
+# The parts of a form: the sign of the currency and whether it goes first, what is between the groups of digits and before
+# the decimals, and whether the groups are the ones of India, of two digits after the first one.
+Struct [
+  $symbol U8String,
+  $isFirst Boolean,
+  $group U8String,
+  $point U8String,
+  $isIndian Boolean
+] → AmountShape.
+
+core {amount shapes} (Map [$key U8String, $value AmountShape]) {
+  (Map [$key U8String, $value AmountShape]) of [
+    [
+      $key "usd",
+      $value (AmountShape [$symbol "$", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "canadianDollar",
+      $value (AmountShape [$symbol "CA$", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "newTaiwanDollar",
+      $value (AmountShape [$symbol "NT$", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "hongKongDollar",
+      $value (AmountShape [$symbol "HZ$", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "newZealandDollar",
+      $value (AmountShape [$symbol "NZ$", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "euro",
+      $value (AmountShape [$symbol "€", $isFirst true, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "pound",
+      $value (AmountShape [$symbol "£", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "yen",
+      $value (AmountShape [$symbol "¥", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "yuan",
+      $value (AmountShape [$symbol "CN¥", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "ruble",
+      $value (AmountShape [$symbol "RUB", $isFirst false, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "rupee",
+      $value (AmountShape [$symbol "₹", $isFirst true, $group ",", $point ".", $isIndian true])
+    ],
+    [
+      $key "won",
+      $value (AmountShape [$symbol "₩", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "real",
+      $value (AmountShape [$symbol "R$", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "lira",
+      $value (AmountShape [$symbol "TRY", $isFirst true, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "rupiah",
+      $value (AmountShape [$symbol "IDR", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "franc",
+      $value (AmountShape [$symbol "CHF", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "krona",
+      $value (AmountShape [$symbol "SEK", $isFirst false, $group " ", $point ",", $isIndian false])
+    ],
+    [
+      $key "norwegianKrone",
+      $value (AmountShape [$symbol "NOK", $isFirst false, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "mexicanPeso",
+      $value (AmountShape [$symbol "MX$", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "rand",
+      $value (AmountShape [$symbol "ZAR", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "danishKrone",
+      $value (AmountShape [$symbol "DKK", $isFirst false, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "baht",
+      $value (AmountShape [$symbol "THB", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "forint",
+      $value (AmountShape [$symbol "HUF", $isFirst false, $group " ", $point ",", $isIndian false])
+    ],
+    [
+      $key "koruna",
+      $value (AmountShape [$symbol "CZK", $isFirst false, $group " ", $point ",", $isIndian false])
+    ],
+    [
+      $key "shekel",
+      $value (AmountShape [$symbol "Kč", $isFirst false, $group " ", $point ",", $isIndian false])
+    ],
+    [
+      $key "chileanPeso",
+      $value (AmountShape [$symbol "CLP", $isFirst true, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "philippinePeso",
+      $value (AmountShape [$symbol "₱", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "dirham",
+      $value (AmountShape [$symbol "AED", $isFirst false, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "colombianPeso",
+      $value (AmountShape [$symbol "COP", $isFirst true, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "riyal",
+      $value (AmountShape [$symbol "SAR", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "ringgit",
+      $value (AmountShape [$symbol "MYR", $isFirst true, $group ",", $point ".", $isIndian false])
+    ],
+    [
+      $key "leu",
+      $value (AmountShape [$symbol "RON", $isFirst false, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "argentinePeso",
+      $value (AmountShape [$symbol "ARS", $isFirst true, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "uruguayanPeso",
+      $value (AmountShape [$symbol "UYU", $isFirst true, $group ".", $point ",", $isIndian false])
+    ],
+    [
+      $key "percent",
+      $value (AmountShape [$symbol "%", $isFirst false, $group ",", $point ".", $isIndian true])
+    ]
+  ]
+}.
+
+core {name of AmountFormat $format} U8String {format match {U8String of (_ $name)}}.
+
+# --- Reading ---
+
+# The digits of an amount and the ones after its point.
+core {amount with U8String $whole and U8String $after below zero Boolean $isNegative} Amount {
+  LargeInteger from (whole joined with after) → digits.
+  assert (not (digits equals nothing)) because "The parts of an amount are digits.".
+  isNegative match [$true {(LargeInteger of 0) minus digits!}, $false {digits!}] → signed.
+  Amount [$digits signed, $places (length of after)]
+}.
+
+core {Char $letter is a digit} Boolean {(letter at least "0") and (letter at most "9")}.
+
+core {digits at the start of (List of Char) $letters} (List of Char) {
+  first of ((letters numbered) keep {not ((_ $item) is a digit)}); match [$none {letters}, $some {first (_ $index) of letters}]
+}.
+
+# A number at the start of some letters, as `12` or `12.5`, or nothing.
+Struct [$whole U8String, $after U8String, $rest (List of Char)] → ReadNumber.
+
+core {number at the start of (List of Char) $letters} ReadNumber? {
+  digits at the start of letters → whole.
+  ((length of whole) equals 0) match [
+    $true {nothing},
+    $false {
+      letters without first (length of whole) → next.
+      ((first of next) equals ".") match [$true {digits at the start of (next without first 1)}, $false {[]}] → after.
+      ((length of after) equals 0) match [$true {next}, $false {next without first ((length of after) plus 1)!}] → rest.
+      ReadNumber [$whole (U8String of whole), $after (U8String of after), $rest rest]
+    }
+  ]
+}.
+
+# Every number of a text, in order. A `-` right before a digit is of the number.
+Struct [$isNegative Boolean, $whole U8String, $after U8String] → FoundNumber.
+
+core {numbers in (List of Char) $letters} (List of FoundNumber) {
+  (first of letters) match [
+    $none {[]},
+    $some {
+      _ equals "-" → isDash.
+      isDash match [$true {letters without first 1}, $false {letters}] → next.
+      (number at the start of next) match [
+        $none {numbers in (letters without first 1)},
+        $some {
+          [FoundNumber [$isNegative isDash, $whole (_ $whole), $after (_ $after)]] followed by (numbers in (_ $rest))
+        }
+      ]
+    }
+  ]
+}.
+
+# `.5` as `0.5`, and only at the start.
+core {U8String $text with a zero before its point} U8String {
+  (List of Char) of text → letters.
+  ((length of letters) greater than 1) match [
+    $true {((letters at 0) equals ".") and ((letters at 1) is a digit)},
+    $false {false}
+  ]; match [$true {"0" joined with text}, $false {text}]
+}.
+
+# The exponent of a text such as `1.5e3`, with the part before it.
+core {scientific U8String $text} Amount? {
+  (text split by "E") separated by "e"; split by "e" → parts.
+  ((length of parts) equals 2) match [
+    $false {nothing},
+    $true {
+      Integer from ((parts at 1) without plus) → exponent.
+      numbers in ((List of Char) of (parts at 0)) → found.
+      ((exponent equals nothing) or (not ((length of found) equals 1))) match [
+        $true {nothing},
+        $false {
+          (absolute value of exponent!) at most 60 → isNear.
+          isNear match [
+            $false {nothing},
+            $true {
+              found at 0 → number.
+              amount with (number $whole) and (number $after) below zero (number $isNegative) → base.
+              base moved by exponent! places
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {U8String $text without plus} U8String {
+  (List of Char) of text → letters.
+  ((first of letters) equals "+") match [$true {U8String of (letters without first 1)}, $false {text}]
+}.
+
+core {ten to the NaturalNumber $power} LargeInteger {
+  ((NaturalNumber of 0) until power) fold from (LargeInteger of 1) {(_ $accumulated) times 10}
+}.
+
+# The amount times ten to a power.
+core {Amount $amount moved by Integer $power places} Amount {
+  ((Integer of (amount $places))! minus power)! → places.
+  (places less than 0) match [
+    $true {
+      (NaturalNumber of (0 minus places)!)! → more.
+      Amount [$digits ((amount $digits) times (ten to the more)), $places 0]
+    },
+    $false {Amount [$digits (amount $digits), $places (NaturalNumber of places)!]}
+  ]
+}.
+
+# The amount that a text says in a column with a form, or nothing. In a plain column it is the first number of the text.
+# With a currency, all the digits count, because `99,999` has a sign between them.
+core {amount in U8String $text as AmountFormat $format} Amount? {
+  text with a zero before its point → filled.
+  numbers in ((List of Char) of filled) → found.
+  ((length of found) equals 0) match [
+    $true {nothing},
+    $false {
+      (format equals (AmountFormat [$plain nothing])) match [
+        $true {
+          (scientific text) match [
+            $some {_},
+            $none {
+              found at 0 → number.
+              amount with (number $whole) and (number $after) below zero (number $isNegative)
+            }
+          ]
+        },
+        $false {
+          (last of found)! → last.
+          (found without last 1) map {(_ $whole) joined with (_ $after)}; _ followed by [last $whole]; separated by "" → whole.
+          ((first of ((List of Char) of text)) equals "-") → isNegative.
+          amount with whole and (last $after) below zero isNegative
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Showing ---
+
+# The digits in groups: the last three, and then groups of three, or of two in India.
+core {(List of Char) $digits in groups of NaturalNumber $size} (List of U8String) {
+  ((length of digits) at most size) match [
+    $true {[U8String of digits]},
+    $false {
+      ((digits without last size) in groups of size) followed by [U8String of (last size of digits)]
+    }
+  ]
+}.
+
+core {U8String $whole grouped as AmountShape $shape} U8String {
+  (List of Char) of whole → digits.
+  ((length of digits) at most 3) match [
+    $true {whole},
+    $false {
+      (shape $isIndian) match [$true {NaturalNumber of 2}, $false {NaturalNumber of 3}] → size.
+      ((digits without last 3) in groups of size) followed by [U8String of (last 3 of digits)]; separated by (shape $group)
+    }
+  ]
+}.
+
+# The digits before and after the point, without the sign.
+Struct [$whole U8String, $after U8String] → AmountDigits.
+
+core {digits of Amount $amount} AmountDigits {
+  (List of Char) of (U8String of (absolute value of (amount $digits))) → digits.
+  amount $places → places.
+  ((length of digits) greater than places) match [
+    $true {digits},
+    $false {
+      ((0 through ((Integer of places)! minus (Integer of (length of digits))!)!) map {(List of Char) of "0"}; flattened _) followed by digits
+    }
+  ] → filled.
+  AmountDigits [
+    $whole (U8String of (filled without last places)),
+    $after (U8String of (last places of filled))
+  ]
+}.
+
+core {Amount $amount is below zero} Boolean {(amount $digits) less than 0}.
+
+# The amount without a form, as a file or a field to write has it.
+core {plain text of Amount $amount} U8String {
+  digits of amount → digits.
+  (amount is below zero) match [$true {"-"}, $false {""}] → sign.
+  ((digits $after) equals "") match [
+    $true {sign joined with (digits $whole)},
+    $false {[sign, digits $whole, ".", digits $after] separated by ""}
+  ]
+}.
+
+core {Amount $amount as AmountFormat $format} U8String {
+  ((amount shapes) at (name of format)) match [
+    $none {plain text of amount},
+    $some {
+      _ → shape.
+      digits of amount → digits.
+      (digits $whole) grouped as shape → whole.
+      ((digits $after) equals "") match [$true {whole}, $false {[whole, shape $point, digits $after] separated by ""}] → number.
+      (amount is below zero) match [$true {"-"}, $false {""}] → sign.
+      (shape $isFirst) match [
+        $true {[sign, shape $symbol, number] separated by ""},
+        $false {[sign, number, shape $symbol] separated by ""}
+      ]
+    }
+  ]
+}.
+
+# --- Computing ---
+
+core {largest places of (List of Amount) $amounts} NaturalNumber {(maximum of (amounts map {_ $places})) match [$none {0}, $some {_}]}.
+
+# The digits of an amount when it has more places after the point, so that amounts can be compared and added.
+core {digits of Amount $amount with NaturalNumber $places places} LargeInteger {(amount $digits) times (ten to the (places minus (amount $places))!)}.
+
+# Whether an amount is less than another one, the same or more: -1, 0 or 1.
+core {order of Amount $first and Amount $second} Integer {
+  largest places of [first, second] → places.
+  digits of first with places places → one.
+  digits of second with places places → two.
+  (one equals two) match [$true {0}, $false {(one less than two) match [$true {-1}, $false {1}]}]
+}.
+
+# A quotient with two decimals, rounded to the nearest one and away from zero in the middle.
+core {
+  LargeInteger $digits with NaturalNumber $places places shared by NaturalNumber $count
+} Amount {
+  digits times 100 → scaled.
+  (ten to the places) times (LargeInteger of count) → divisor.
+  absolute value of scaled → size.
+  ((size times 2) plus divisor) divided by (divisor times 2) → rounded.
+  (scaled less than 0) match [$true {(LargeInteger of 0) minus rounded}, $false {rounded}] → signed.
+  Amount [$digits signed, $places 2]
+}.

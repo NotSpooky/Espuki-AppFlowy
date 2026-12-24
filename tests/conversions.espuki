@@ -1,0 +1,65 @@
+# What the cells become when a field gets another type, and the texts of cells, with the results of the original
+# (`rust-lib/flowy-database2/tests/database/field_test` and `share_test`).
+import "../backend/amounts.espuki" only [AmountFormat].
+
+import "../backend/columns.espuki" only [FieldKind, {kind of _}].
+
+import "../backend/conversions.espuki".
+
+import "../backend/database.espuki" only [{field _ of _}, {row _ of _}].
+
+import "tools/cases.espuki".
+
+import "tools/sheet.espuki".
+
+core {field NaturalNumber $place as FieldKind $kind} Field {
+  (((field (field place) of (original grid))!) as kind after (test names)) $field
+}.
+
+core {original places} (List of NaturalNumber) {[0, 1, 2, 3, 4, 5, 6]}.
+
+# The texts of a field in every row, with `|` between them.
+core {texts of Field $field} U8String {
+  (original places) map {
+    row _ → row.
+    text of row with ((row row of (original grid))! $times) in (field $column)
+  }; separated by "|"
+}.
+
+core {option names of Field $field} U8String {
+  (options of kind (kind of (field $column))) match [$none {"no options"}, $some {(_ map {_ $name}) separated by ","}]
+}.
+
+core {text kind} FieldKind {FieldKind [$text nothing]}.
+
+core {cases} (List of Case) {
+  [
+    # get_cell_data / csv_test: the texts of the grid
+    it should "show texts" giving (texts of (field 0 as (text kind))) as "A||C|DA|AE|AE|CB",
+    it should "turn numbers into texts with their format" giving (texts of (field 1 as (text kind))) as "$1|$2|$3|$14||$5|",
+    it should "turn dates into texts with their format" giving (texts of (field 2 as (text kind))) as "2022/03/14|2022/03/14|2022/03/14|2022/11/17|2022/11/13|2022/12/25|",
+    it should "turn an option into its name" giving (texts of (field 3 as (text kind))) as "||Completed|Completed|Planned|Planned|",
+    it should "turn options into their names" giving (texts of (field 4 as (text kind))) as "Google,Facebook|Google,Twitter|Facebook,Google,Twitter||Facebook,Twitter|Facebook|",
+    it should "turn a checkbox into Yes and No" giving (texts of (field 5 as (text kind))) as "Yes|Yes|No|No|No|Yes|",
+    it should "keep an address as a text" giving (texts of (field 6 as (text kind))) as "AppFlowy website - https://www.appflowy.io||||||",
+    # grid_switch_from_checkbox_to_select_option_test
+    it should "make the options Yes and No of a checkbox" giving (option names of (field 5 as (FieldKind [$single []]))) as "Yes,No",
+    it should "choose the option of a checkbox" giving (texts of (field 5 as (FieldKind [$single []]))) as "Yes|Yes|No|No|No|Yes|",
+    # grid_switch_from_select_option_to_checkbox_test
+    it should "check a box for an option Yes" giving (texts of ((field 5 as (FieldKind [$single []])) then as (FieldKind [$checkbox nothing]))) as "Yes|Yes|No|No|No|Yes|",
+    # grid_switch_from_multi_select_to_text_test and back
+    it should "take the first option when only one fits" giving (texts of (field 4 as (FieldKind [$single []]))) as "Google|Google|Facebook||Facebook|Facebook|",
+    it should "keep the options of a field with several" giving (option names of (field 4 as (FieldKind [$single []]))) as "Google,Facebook,Twitter",
+    it should "make options of texts" giving (option names of (field 0 as (FieldKind [$multiple []]))) as "A,C,DA,AE,CB",
+    it should "read the options of texts" giving (texts of ((field 4 as (text kind)) then as (FieldKind [$multiple []]))) as "Google,Facebook|Google,Twitter|Facebook,Google,Twitter||Facebook,Twitter|Facebook|",
+    # grid_switch_from_number_to_text_test and back
+    it should "read numbers of texts" giving (texts of ((field 1 as (text kind)) then as (FieldKind [$number (AmountFormat [$plain nothing])]))) as "1|2|3|14||5|",
+    it should "read dates of texts" giving (texts of ((field 2 as (text kind)) then as (FieldKind [$date (test dates)]))) as "2022/03/14|2022/03/14|2022/03/14|2022/11/17|2022/11/13|2022/12/25|",
+    it should "bring back the cells that did not fit" giving (texts of ((field 0 as (FieldKind [$number (AmountFormat [$plain nothing])])) then as (text kind))) as "A||C|DA|AE|AE|CB",
+    it should "show nothing of texts that are no numbers" giving (texts of (field 0 as (FieldKind [$number (AmountFormat [$plain nothing])]))) as "||||||"
+  ]
+}.
+
+core {Field $field then as FieldKind $kind} Field {(field as kind after (test names)) $field}.
+
+shell {main} Nothing {check cases}.

@@ -1,0 +1,344 @@
+# What each action of a person does to an open database. `table_editor.espuki` has the parts of the changes.
+import "columns.espuki".
+
+import "database.espuki".
+
+import "identifiers.espuki".
+
+import "lists.espuki" only [{_ is there}].
+
+import "arranging.espuki" only [Group].
+
+import "conversions.espuki" only [{trimmed _}].
+
+import "moments.espuki" only [ClockTime, Moment, {time of _}].
+
+import "table_changes.espuki".
+
+import "table_editor.espuki".
+
+core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor {
+  message match [
+    $seen {editor with [$window (RowWindow [$first (_ $first), $count (_ $count)])]},
+    $moved {editor moving _ at now},
+    $entered {
+      # Enter opens the chosen cell, and ends what the person writes in it.
+      (((editor $writing) is there) or ((editor $selected) equals nothing)) match [
+        $true {editor without what it was writing at now},
+        $false {
+          (editor $selected)! → place.
+          (kind at place in (editor $database)) match [$none {false}, $some {(name of kind _) equals "checkbox"}] → isBox.
+          isBox match [
+            $true {editor switching the box at place at now},
+            $false {editor choosing place at now}
+          ]
+        }
+      ]
+    },
+    $escaped {
+      (((editor $writing) is there) or (not ((editor $panel) equals (no table panel)))) match [
+        $true {(editor without what it was writing at now) with [$panel (no table panel)]},
+        $false {editor with [$selected nothing]}
+      ]
+    },
+    $wrote {
+      _ → text.
+      (editor $selected) match [$none {editor}, $some {editor starting to write text at _ at now}]
+    },
+    $pasted {
+      _ → text.
+      (editor $selected) match [
+        $none {editor},
+        $some {(editor starting to write text at _ at now) without what it was writing at now}
+      ]
+    },
+    $cleared {
+      (editor $selected) match [
+        $none {editor},
+        $some {
+          editor doing (changing _ with (CellChange [$cleared nothing]) in (editor $database) at now) at now
+        }
+      ]
+    },
+    $widened {
+      _ → widened.
+      editor changing its view with (SettingsChange [$widened [$field (widened $field), $width (widened $width)]]) at now
+    },
+    $undo {editor undoing at now},
+    $redo {editor redoing at now}
+  ]
+}.
+
+core {
+  TableEditor $editor starting to write U8String $text at CellPlace $place at Moment $now
+} TableEditor {
+  (kind at place in (editor $database)) match [
+    $none {editor},
+    $some {
+      (_ is written as a text) match [$true {editor writing text at place at now}, $false {editor}]
+    }
+  ]
+}.
+
+core {TableEditor $editor switching the box at CellPlace $place at Moment $now} TableEditor {
+  (cell of (place $row) and (place $field) in (editor $database)) match [$none {false}, $some {_ equals (Cell [$checkbox true])}] → isChecked.
+  (editor without what it was writing at now) with [$selected place, $panel (no table panel)] → ready.
+  ready doing (changing place with (CellChange [$checked (not isChecked)]) in (editor $database) at now) at now
+}.
+
+core {
+  TableEditor $editor changing its view with SettingsChange $change at Moment $now
+} TableEditor {
+  open view of editor → view.
+  editor doing (setting view to ((view $settings) after change)) at now
+}.
+
+# The panel that is open after a change of the settings that it shows.
+core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
+  change match [
+    $filterAdded {TablePanel [$filter (length of (((open view of editor) $settings) $filters))]},
+    $filterRemoved {TablePanel [$filters nothing]},
+    $sortAdded {TablePanel [$sorts nothing]},
+    $calculated {no table panel},
+    $groupHidden {no table panel},
+    $groupsPlaced {no table panel},
+    $named {editor $panel},
+    $hidden {editor $panel},
+    $shifted {editor $panel},
+    $dropped {editor $panel},
+    $widened {editor $panel},
+    $filterSet {editor $panel},
+    $joined {editor $panel},
+    $sortSet {editor $panel},
+    $sortRemoved {editor $panel},
+    $sortsRemoved {no table panel},
+    $grouped {editor $panel},
+    $datesGrouped {editor $panel}
+  ]
+}.
+
+core {TableEditor $editor without a panel} TableEditor {editor with [$panel (no table panel), $typed ""]}.
+
+# The groups that a board shows, with one of them a place to the left or to the right.
+core {(List of Group) $groups with GroupKey $key moved left Boolean $isLeft} (List of GroupKey) {
+  groups map {_ $key} → keys.
+  (groups keep {not (_ $isHidden)}) map {_ $key} → shown.
+  keys with key one place isLeft among shown
+}.
+
+core {TableEditor $editor dropping what it drags before RowId $next at Moment $now} TableEditor {
+  open view of editor → view.
+  (editor $dragged) match [
+    $none {editor},
+    $some {
+      _ match [
+        $row {(editor with [$dragged nothing]) doing (moving _ before next in view) at now},
+        $card {
+          (editor with [$dragged nothing]) doing (moving (_ $row) before next in view) at now
+        },
+        $field {editor with [$dragged nothing]}
+      ]
+    }
+  ]
+}.
+
+core {
+  TableEditor $editor after TableAction $action with BoardWords $words at Moment $now
+} TableEditor {
+  editor $database → database.
+  open view of editor → view.
+  action match [
+    $said {editor after _ at now},
+    $opened {(editor without what it was writing at now) with [$panel _, $typed ""]},
+    $closed {editor without a panel},
+    $typed {editor with [$typed _]},
+    $chose {editor choosing _ at now},
+    $wrote {
+      _ → wrote.
+      editor writing (wrote $text) at (wrote $place) at now
+    },
+    $finished {editor without what it was writing at now},
+    $cell {
+      _ → changed.
+      ((name of kind ((kind at (changed $place) in database) match [$none {FieldKind [$text nothing]}, $some {_}])) equals "single") → isSingle.
+      (editor doing (changing (changed $place) with (changed $change) in database at now) at now) → next.
+      # One option is all that such a cell takes.
+      isSingle match [$true {next without a panel}, $false {next}]
+    },
+    $optionMade {
+      _ → place.
+      editor making the option of (place $field) for place at now
+    },
+    $optionAdded {editor making the option of _ for nothing at now},
+    $itemMade {
+      _ → place.
+      trimmed (editor $typed) → name.
+      (name equals "") match [
+        $true {editor},
+        $false {
+          ChecklistItem [$id (new option 0 after (editor $names)), $name name, $isDone false] → item.
+          (editor with [$names ((editor $names) after giving 1), $typed ""]) doing (changing place with (CellChange [$itemAdded item]) in database at now) at now
+        }
+      ]
+    },
+    $timeShown {
+      _ → shown.
+      (shown $isShown) match [$true {time of now}, $false {nothing}] → (ClockTime?) time.
+      editor doing (changing (shown $place) with (CellChange [$timeShown time]) in database at now) at now
+    },
+    $rowAdded {
+      _ → added.
+      editor adding a row at (added $spot) in (added $group) opening it (added $opens) at now
+    },
+    $rowDuplicated {editor duplicating _ at now},
+    $rowRemoved {editor removing the row _ at now},
+    $rowShifted {
+      _ → shifted.
+      # On a board, the rows beside a card are the ones of its group.
+      (shifted $group) match [
+        $none {(editor $arranged) $rows},
+        $some {
+          _ → key.
+          (first of ((editor $arranged) $groups) where {(_ $key) equals key}) match [$none {[]}, $some {_ $rows}]
+        }
+      ] → (List of RowId) shown.
+      editor doing (shifting (shifted $row) up (shifted $isUp) among shown in view) at now
+    },
+    $rowOpened {
+      _ → row.
+      (editor without what it was writing at now) without a panel; _ with [
+        $row (((row row of database) is there) match [$true {row}, $false {nothing}]),
+        $selected nothing
+      ]
+    },
+    $rowLeft {
+      (editor without what it was writing at now) without a panel; _ with [$row nothing, $selected nothing]
+    },
+    $cardMoved {
+      _ → moved.
+      editor moving the card of (moved $row) from (moved $from) to (moved $to) before nothing at now
+    },
+    $dragged {editor with [$dragged _]},
+    $droppedOnRow {editor dropping what it drags before _ at now},
+    $droppedOnField {
+      _ → next.
+      (editor $dragged) match [
+        $none {editor},
+        $some {
+          _ match [
+            $field {
+              (editor with [$dragged nothing]) changing its view with (SettingsChange [$dropped [$field _, $before next]]) at now
+            },
+            $row {editor with [$dragged nothing]},
+            $card {editor with [$dragged nothing]}
+          ]
+        }
+      ]
+    },
+    $droppedInGroup {
+      _ → place.
+      (editor $dragged) match [
+        $none {editor},
+        $some {
+          _ match [
+            $card {
+              _ → card.
+              editor moving the card of (card $row) from (card $group) to (place $group) before (place $before) at now
+            },
+            $row {editor with [$dragged nothing]},
+            $field {editor with [$dragged nothing]}
+          ]
+        }
+      ]
+    },
+    $fieldAdded {
+      _ → added.
+      editor adding (added $kind) called (added $name) at (added $spot) at now
+    },
+    $fieldNamed {
+      _ → named.
+      (field (named $field) of database) match [
+        $none {editor},
+        $some {
+          _ $name → before.
+          (before equals (named $name)) match [
+            $true {editor},
+            $false {
+              editor doing [
+                DatabaseOperation [$fieldNamed [$field (named $field), $before before, $after (named $name)]]
+              ] at now
+            }
+          ]
+        }
+      ]
+    },
+    $fieldTurned {
+      _ → turned.
+      editor turning (turned $field) into (turned $kind) at now
+    },
+    $fieldSet {
+      _ → set.
+      # An option that goes away takes its panel with it.
+      (set $change) match [
+        $optionRemoved {TablePanel [$field (set $field)]},
+        $optionAdded {editor $panel},
+        $optionNamed {editor $panel},
+        $optionColored {editor $panel},
+        $optionShifted {editor $panel},
+        $numbers {editor $panel},
+        $dates {editor $panel},
+        $times {editor $panel},
+        $hasTime {editor $panel}
+      ] → panel.
+      (editor with [$panel panel]) doing (changing (set $field) with (set $change) in database) at now
+    },
+    $fieldCopied {
+      _ → copied.
+      (field (copied $field) of database) match [
+        $none {editor},
+        $some {
+          _ with [$name (copied $name)] → field.
+          new field 0 after (editor $names) → id.
+          (editor with [$names ((editor $names) after giving 1)]) without a panel; _ doing [
+            adding id as field at (FieldSpot [$after (copied $field)]) of (view $id) in database
+          ] at now
+        }
+      ]
+    },
+    $fieldCleared {(editor without a panel) doing (clearing _ in database) at now},
+    $fieldRemoved {editor removing the field _ at now},
+    $view {
+      _ → change.
+      panel after change in editor → panel.
+      (editor with [$panel panel, $typed ""]) changing its view with change at now
+    },
+    $groupShifted {
+      _ → shifted.
+      ((editor $arranged) $groups) with (shifted $key) moved left (shifted $isLeft) → order.
+      (editor without a panel) changing its view with (SettingsChange [$groupsPlaced order]) at now
+    },
+    $loadedMore {editor with [$loaded ((editor $loaded) followed by [_])]},
+    $viewAdded {
+      _ → added.
+      editor adding a view as (added $layout) named (added $name) with words at now
+    },
+    $laidOut {editor laying out as _ with words at now},
+    $viewOpened {
+      _ → id.
+      ((view id of database) is there) match [
+        $false {editor},
+        $true {
+          (editor without what it was writing at now) without a panel; _ with [
+            $view id,
+            $selected nothing,
+            $window (RowWindow [$first 0, $count ((editor $window) $count)]),
+            $loaded []
+          ]; _ arranged at now
+        }
+      ]
+    },
+    $viewRemoved {editor removing its view at now},
+    $undone {editor undoing at now},
+    $redone {editor redoing at now}
+  ]
+}.

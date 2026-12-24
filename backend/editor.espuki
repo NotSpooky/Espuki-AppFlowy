@@ -54,6 +54,8 @@ import "editing.espuki" only [
   {style of the caret in _}
 ].
 
+import "history.espuki".
+
 import "identifiers.espuki" only [BlockId, Names].
 
 import "lists.espuki" only [{_ is there}].
@@ -145,9 +147,6 @@ Struct [
 
 # --- The state ---
 
-# One change of a person, which undo takes back whole, with what was selected around it.
-Struct [$operations (List of Operation), $before Selection?, $after Selection?] → Change.
-
 # The blocks of the last copy, and the text that names it.
 Struct [$name U8String, $blocks (List of BlockTree)] → Copy.
 
@@ -172,10 +171,7 @@ Struct [
   $selection Selection?,
   $style TextStyle?,
   $names Names,
-  $undo (List of Change),
-  $redo (List of Change),
-  # When the last change was, in milliseconds. The ones that follow at once are the same change for undo.
-  $changedAt Integer?,
+  $history (History of Operation and Selection),
   $revision NaturalNumber,
   # The revision that has the whole document, and the ones after it that the page may not have.
   $start NaturalNumber,
@@ -208,9 +204,7 @@ core {editor of Document $document with Names $names} Editor {
     $selection nothing,
     $style nothing,
     $names (draft $names),
-    $undo [],
-    $redo [],
-    $changedAt nothing,
+    $history (no history of Operation and Selection),
     $revision 1,
     $start 1,
     $news [Revision [$number 1, $steps [start (trees of (draft $document))], $unseen []]],
@@ -263,20 +257,6 @@ core {steps for Operation $operation of Document $document} (List of PageStep) {
   ]
 }.
 
-# The limit of the original for the changes that undo knows (`maxHistoryItemSize`).
-core {undo limit} NaturalNumber {200}.
-
-core {(List of Change) $changes and then Change $next} (List of Change) {
-  ((length of changes) less than (undo limit)) match [$true {changes}, $false {changes without first 1}]; _ followed by [next]
-}.
-
-# The time in which changes are one for undo (`minHistoryItemDuration`).
-core {milliseconds of one change} Integer {50}.
-
-core {Editor $editor changed right before Integer $now} Boolean {
-  (editor $changedAt) match [$none {false}, $some {(now minus _)! less than (milliseconds of one change)}]
-}.
-
 # The editor with the document of some operations. The page gets the steps, and the disk the operations.
 core {Editor $editor showing Draft $draft with unseen (List of Operation) $unseen} Editor {
   draft $operations → operations.
@@ -316,22 +296,8 @@ core {Editor $editor doing Draft $draft at Integer? $now from Origin $origin} Ed
   ((length of operations) equals 0) match [
     $true {next},
     $false {
-      (now match [$none {false}, $some {editor changed right before _}]) and ((length of (editor $undo)) greater than 0) → goesOn.
-      goesOn match [
-        $true {
-          (last of (editor $undo))! → last.
-          ((editor $undo) without last 1) followed by [
-            last with [
-              $operations ((last $operations) followed by operations),
-              $after (draft $selection)
-            ]
-          ]
-        },
-        $false {
-          (editor $undo) and then (Change [$operations operations, $before (editor $selection), $after (draft $selection)])
-        }
-      ] → undo.
-      next with [$undo undo, $redo [], $changedAt now]
+      (Change of Operation and Selection) [$operations operations, $before (editor $selection), $after (draft $selection)] → change.
+      next with [$history ((editor $history) after change at now)]
     }
   ]
 }.
@@ -346,31 +312,21 @@ core {
 }.
 
 core {Editor $editor undoing} Editor {
-  (last of (editor $undo)) match [
+  (last of ((editor $history) $undo)) match [
     $none {editor},
     $some {
       _ → change.
-      (editor after the operations of (inverse of (change $operations)) selecting (change $before)) with [
-        $undo ((editor $undo) without last 1),
-        $redo ((editor $redo) followed by [change]),
-        $changedAt nothing,
-        $panel (no panel)
-      ]
+      (editor after the operations of (inverse of (change $operations)) selecting (change $before)) with [$history ((editor $history) undone), $panel (no panel)]
     }
   ]
 }.
 
 core {Editor $editor redoing} Editor {
-  (last of (editor $redo)) match [
+  (last of ((editor $history) $redo)) match [
     $none {editor},
     $some {
       _ → change.
-      (editor after the operations of (change $operations) selecting (change $after)) with [
-        $undo ((editor $undo) followed by [change]),
-        $redo ((editor $redo) without last 1),
-        $changedAt nothing,
-        $panel (no panel)
-      ]
+      (editor after the operations of (change $operations) selecting (change $after)) with [$history ((editor $history) redone), $panel (no panel)]
     }
   ]
 }.
@@ -508,7 +464,7 @@ core {Editor $editor after the last of U8String $added} Editor {
           ((length of (turned $operations)) equals 0) match [
             # Undo takes back the shortcut and not the letters.
             $false {
-              (editor with [$changedAt nothing]) doing turned at nothing from (Origin [$new nothing])
+              (editor with [$history ((editor $history) with a pause)]) doing turned at nothing from (Origin [$new nothing])
             },
             $true {
               ((kind of (end $block) in draft) match [$none {true}, $some {_ is code}]) → isCode.

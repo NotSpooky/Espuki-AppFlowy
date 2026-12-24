@@ -2,17 +2,21 @@
 # (`ui/editor.js`). A struct is an object with its fields, a variant of a sum without a value is its name, and another one
 # is an object with one member, as `{"todo":true}`.
 #
+# A map is an object whose members have the names of its keys, which are identifiers.
+#
 # A member that is not there means nothing, `false` or no items, and what is written leaves those out. The types that only
 # their own functions can make, such as an identifier or a link, go through those functions, so a text from outside never
 # becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
 # how a type is written changes both.
 import "blocks.espuki" only [TextKind, WrittenBlock, {_ with _}].
 
-import "identifiers.espuki" only [BlockId, PageId, {block identifier from _}, {page identifier from _}].
+import "identifiers.espuki".
 
 import "json".
 
 import "lists.espuki" only [{_ is there}].
+
+import "moments.espuki" only [Day].
 
 import "rich_text.espuki" only [LinkAddress, RichText, TextRun, {link to _}, {rich text of _}].
 
@@ -40,10 +44,12 @@ core {member of (Type $given) $value} JsonText? {
         $false {json from value}
       ]
     },
+    $map {
+      ((length of (entries of value)) equals 0) match [$true {nothing}, $false {json from value}]
+    },
     $struct {json from value},
     $bounded {json from value},
-    $map {json from value},
-    $other {json from value},
+    $other {(given equals Nothing) match [$true {nothing}, $false {json from value}]},
     $block {nothing},
     $promise {nothing},
     $deferred {nothing},
@@ -72,11 +78,31 @@ core {json from (Type $given) $value} JsonText {
           (given equals JsonText) match [
             $true {value},
             $false {
-              (is a name of texts given) match [$true {json of (U8String of value)}, $false {json of value}]
+              (is written as a text given) match [
+                $true {json of (U8String of value)},
+                $false {
+                  (given equals Day) match [
+                    $true {json of (Integer of value)},
+                    $false {(given equals Nothing) match [$true {json null}, $false {json of value}]}
+                  ]
+                }
+              ]
             }
           ]
         },
-        $map {no json for given},
+        $map {
+          # No value has the type Never, so a map of them is always empty.
+          ((_ $value) equals Never) match [
+            $true {json of ((Map [$key U8String, $value JsonText]) of [])},
+            $false {
+              json of ((entries of value) fold from ((Map [$key U8String, $value JsonText]) of []) {
+                _ → step.
+                step $item → entry.
+                (step $accumulated) with (U8String of (entry $key)) as (json from (entry $value))
+              })
+            }
+          ]
+        },
         $block {no json for given},
         $promise {no json for given},
         $deferred {no json for given},
@@ -86,7 +112,9 @@ core {json from (Type $given) $value} JsonText {
   ]
 }.
 
-core {is a name of texts Type $given} Boolean {[BlockId, PageId, LinkAddress] contains given}.
+core {identifiers} (List of Type) {[BlockId, PageId, RowId, FieldId, ViewId, OptionId]}.
+
+core {is written as a text Type $given} Boolean {(identifiers contains given) or ([LinkAddress, LargeInteger] contains given)}.
 
 core {json of variant (Type $given) $value} JsonText {
   value match {
@@ -100,34 +128,81 @@ core {json of variant (Type $given) $value} JsonText {
 }.
 
 core {no json for Type $given} JsonText {
-  assert (not (given equals given)) because "The app writes texts, numbers, Booleans, lists, optional values, structs and sums.".
+  assert (not (given equals given)) because "The app writes texts, numbers, Booleans, lists, maps, optional values, structs and sums.".
   json null
 }.
 
 # --- From JSON ---
 
 core {value of Type $wanted in Json $given} wanted? {
+  (identifiers contains wanted) match [
+    $true {(text of given) match [$none {nothing}, $some {wanted named _}]},
+    $false {
+      (wanted equals LinkAddress) match [
+        $true {(text of given) match [$none {nothing}, $some {link to _}]},
+        $false {
+          (wanted equals RichText) match [
+            $true {
+              (value of (List of TextRun) in given) match [$none {nothing}, $some {rich text of _}]
+            },
+            $false {
+              (wanted equals WrittenBlock) match [$true {written block in given}, $false {plain value of wanted in given}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The identifier of a type with a text, if the text can be one.
+core {Type $wanted named U8String $text} wanted? {
   (wanted equals BlockId) match [
-    $true {(text of given) match [$none {nothing}, $some {block identifier from _}]},
+    $true {block identifier from text},
     $false {
       (wanted equals PageId) match [
-        $true {(text of given) match [$none {nothing}, $some {page identifier from _}]},
+        $true {page identifier from text},
         $false {
-          (wanted equals LinkAddress) match [
-            $true {(text of given) match [$none {nothing}, $some {link to _}]},
+          (wanted equals RowId) match [
+            $true {row identifier from text},
             $false {
-              (wanted equals RichText) match [
-                $true {
-                  (value of (List of TextRun) in given) match [$none {nothing}, $some {rich text of _}]
-                },
+              (wanted equals FieldId) match [
+                $true {field identifier from text},
                 $false {
-                  (wanted equals WrittenBlock) match [$true {written block in given}, $false {plain value of wanted in given}]
+                  (wanted equals ViewId) match [$true {view identifier from text}, $false {option identifier from text}]
                 }
               ]
             }
           ]
         }
       ]
+    }
+  ]
+}.
+
+# A map with the members of an object, or nothing when one of them is wrong.
+core {map from Type $key to Type $item in Json $given} (Map [$key key, $value item])? {
+  Map [$key key, $value item] → wanted.
+  (members of given) match [
+    $none {nothing},
+    $some {
+      (entries of _) fold from ((wanted?) [$some (wanted of [])]) {
+        _ → step.
+        step $item → member.
+        (step $accumulated) match [
+          $none {(wanted?) of nothing},
+          $some {
+            _ → found.
+            (key named (member $key)) match [
+              $none {(wanted?) of nothing},
+              $some {
+                _ → name.
+                (value of item in (member $value)) match [$none {(wanted?) of nothing}, $some {(wanted?) [$some (found with name as _)]}]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }.
@@ -203,7 +278,16 @@ core {plain value of Type $wanted in Json $given} wanted? {
       (wanted equals Boolean) match [$true {truth of given}, $false {variant of wanted in given}]
     },
     $other {simple value of wanted in given},
-    $map {no value of wanted},
+    $map {
+      _ → parts.
+      ((parts $value) equals Never) match [
+        # No value has the type Never, so such a map is always empty.
+        $true {
+          ((members of given) match [$none {false}, $some {(length of (entries of _)) equals 0}]) match [$true {(wanted?) [$some (wanted of [])]}, $false {nothing}]
+        },
+        $false {map from (parts $key) to (parts $value) in given}
+      ]
+    },
     $block {no value of wanted},
     $promise {no value of wanted},
     $deferred {no value of wanted},
@@ -245,9 +329,11 @@ core {value of Type $wanted at U8String $name in Json $object} wanted? {
         $list {wanted of []},
         $sum {(wanted equals Boolean) match [$true {false}, $false {nothing}]},
         $struct {(wanted equals RichText) match [$true {rich text of []}, $false {nothing}]},
-        $other {nothing},
+        $other {
+          (wanted equals Nothing) match [$true {(wanted?) [$some nothing]}, $false {nothing}]
+        },
+        $map {(wanted?) [$some (wanted of [])]},
         $bounded {nothing},
-        $map {nothing},
         $block {nothing},
         $promise {nothing},
         $deferred {nothing},
@@ -267,7 +353,20 @@ core {simple value of Type $wanted in Json $given} wanted? {
           (wanted equals Integer) match [
             $true {integer of given},
             $false {
-              (wanted equals Float64) match [$true {float of given}, $false {no value of wanted}]
+              (wanted equals Float64) match [
+                $true {float of given},
+                $false {
+                  (wanted equals LargeInteger) match [
+                    $true {(text of given) match [$none {nothing}, $some {LargeInteger from _}]},
+                    $false {
+                      (wanted equals Day) match [
+                        $true {(integer of given) match [$none {nothing}, $some {Day of _}]},
+                        $false {empty value of wanted in given}
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -276,7 +375,14 @@ core {simple value of Type $wanted in Json $given} wanted? {
   ]
 }.
 
+core {empty value of Type $wanted in Json $given} wanted? {
+  (wanted equals Nothing) match [
+    $true {(given is null) match [$true {(wanted?) [$some nothing]}, $false {nothing}]},
+    $false {no value of wanted}
+  ]
+}.
+
 core {no value of Type $wanted} wanted? {
-  assert (not (wanted equals wanted)) because "The app reads texts, numbers, Booleans, lists, optional values, structs and sums.".
+  assert (not (wanted equals wanted)) because "The app reads texts, numbers, Booleans, lists, maps, optional values, structs and sums.".
   nothing
 }.

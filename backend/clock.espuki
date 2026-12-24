@@ -1,0 +1,62 @@
+# The time now, with how far the clocks of this place are from UTC. The dates that the app notes and the word "today" need
+# both.
+import "c".
+
+import "moments.espuki" only [Moment].
+
+import "results" only [{failed with _}].
+
+import "streams" only [{current time}, {message of _}].
+
+core {time functions} CLibrary {CLibrary [$name "c", $headers ["time.h"]]}.
+
+# How many bytes a `struct tm` takes in every system, with space to spare. The text comes after it.
+core {bytes before the text} NaturalNumber {128}.
+
+# The seconds as a C function takes them by their address.
+core {seconds in Integer $nanoseconds} (List of Integer) {[(nanoseconds divided by 1000000000)!]}.
+
+# What the clocks of this place show is `+0100` when they are one hour ahead of UTC.
+input {clock distance at Integer $nanoseconds in CAddress $memory} (Result of U8String) {
+  memory moved by (bytes before the text) bytes → place.
+  call "localtime_r" of (time functions) with [seconds in nanoseconds, pointer to memory] giving CAddress? → found.
+  address from found or "The system does not know the time of this place."; match [
+    $failed {failed with _},
+    $succeeded {
+      _ → local.
+      call "strftime" of (time functions) with [
+        pointer to place,
+        NaturalNumber of 16,
+        bytes of terminated text "%z",
+        pointer to local
+      ] giving NaturalNumber → length.
+      text of (read length of natural8 at place)
+    }
+  ]
+}.
+
+# The minutes in a text as `-0330`, or 0 for one that says nothing, as in a system without time zones.
+core {minutes in U8String $distance} Integer {
+  (List of Char) of distance → letters.
+  (Integer from (U8String of (letters from 1 until 3))) → hours.
+  (Integer from (U8String of (letters from 3 until 5))) → minutes.
+  ((hours equals nothing) or (minutes equals nothing)) match [
+    $true {0},
+    $false {
+      ((hours! times 60)! plus minutes!)! → count.
+      ((first of letters) equals "-") match [$true {(0 minus count)!}, $false {count}]
+    }
+  ]
+}.
+
+core {moment at Integer $nanoseconds with U8String $distance} Moment {
+  Moment [$milliseconds (nanoseconds divided by 1000000)!, $offset (minutes in distance)]
+}.
+
+shell {moment now} Moment {
+  current time; match [$failed {throw (message of _)}, $succeeded {_}] → nanoseconds.
+  new memory of 160 bytes; match [$failed {throw (_ $message)}, $succeeded {_}] → memory.
+  clock distance at nanoseconds in memory → distance.
+  free memory at memory.
+  distance match [$failed {throw (_ $message)}, $succeeded {moment at nanoseconds with _}]
+}.

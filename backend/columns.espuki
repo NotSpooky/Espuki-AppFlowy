@@ -1,0 +1,186 @@
+# The columns of a database. Each kind of field has its own variant, with its settings and with cells of its own type, so a
+# cell always has the type of its field.
+#
+# `Column` and `Cell` have the same names for the same kinds. The functions that do the same for every kind go through
+# these names while the program is compiled.
+import "amounts.espuki" only [Amount, AmountFormat, {_ as _}].
+
+import "identifiers.espuki" only [OptionId, RowId].
+
+import "moments.espuki" only [ClockTime, DateFormat, Day, TimeFormat].
+
+# --- Cells ---
+
+# The colors of the options, as in the original.
+Sum [
+  $purple Nothing,
+  $pink Nothing,
+  $lightPink Nothing,
+  $orange Nothing,
+  $yellow Nothing,
+  $lime Nothing,
+  $green Nothing,
+  $aqua Nothing,
+  $blue Nothing
+] → OptionColor.
+
+Struct [$id OptionId, $name U8String, $color OptionColor] → SelectOption.
+
+# A day, maybe with a time, and maybe with another one where the time ends.
+Struct [$day Day, $time ClockTime?] → DateSpot.
+
+Struct [$start DateSpot, $end DateSpot?] → DateCell.
+
+Struct [$id OptionId, $name U8String, $isDone Boolean] → ChecklistItem.
+
+# How a column shows its dates, and whether the times that the app notes show the time of the day.
+Struct [$date DateFormat, $time TimeFormat] → DateShape.
+
+Struct [$shape DateShape, $hasTime Boolean] → MomentShape.
+
+# A cell with something in it. An empty cell is not there.
+Sum [
+  $text U8String,
+  $number Amount,
+  $date DateCell,
+  $single OptionId,
+  $multiple (List of OptionId),
+  $checkbox Boolean,
+  $checklist (List of ChecklistItem),
+  $url U8String
+] → Cell.
+
+# --- Columns ---
+
+core {ColumnOf Type $settings and Type $cell} Type {Struct [$settings settings, $cells (Map [$key RowId, $value cell])]}.
+
+Sum [
+  $text (ColumnOf Nothing and U8String),
+  $number (ColumnOf AmountFormat and Amount),
+  $date (ColumnOf DateShape and DateCell),
+  $single (ColumnOf (List of SelectOption) and OptionId),
+  $multiple (ColumnOf (List of SelectOption) and (List of OptionId)),
+  $checkbox (ColumnOf Nothing and Boolean),
+  $checklist (ColumnOf Nothing and (List of ChecklistItem)),
+  $url (ColumnOf Nothing and U8String),
+  # The rows know these times, so the columns have no cells: no value has the type Never.
+  $created (ColumnOf MomentShape and Never),
+  $modified (ColumnOf MomentShape and Never)
+] → Column.
+
+# A kind of field with its settings, without cells.
+Sum [
+  $text Nothing,
+  $number AmountFormat,
+  $date DateShape,
+  $single (List of SelectOption),
+  $multiple (List of SelectOption),
+  $checkbox Nothing,
+  $checklist Nothing,
+  $url Nothing,
+  $created MomentShape,
+  $modified MomentShape
+] → FieldKind.
+
+# The value of a sum when it has a variant with a name.
+core {part Symbol $wanted of (Type $sum) $value as Type $part} part? {
+  value match {
+    _ → variant.
+    ((variant $name) equals wanted) match [$true {(part?) [$some (variant $value)]}, $false {(part?) of nothing}]
+  }
+}.
+
+core {kind of Column $column} FieldKind {
+  column match {
+    _ → variant.
+    FieldKind [(variant $name) ((variant $value) $settings)]
+  }
+}.
+
+core {empty column of Type $cell with (Type $settings) $given} (ColumnOf settings and cell) {(ColumnOf settings and cell) [$settings given, $cells []]}.
+
+core {empty column for FieldKind $kind} Column {
+  kind match [
+    $text {Column [$text (empty column of U8String with nothing)]},
+    $number {Column [$number (empty column of Amount with _)]},
+    $date {Column [$date (empty column of DateCell with _)]},
+    $single {Column [$single (empty column of OptionId with _)]},
+    $multiple {Column [$multiple (empty column of (List of OptionId) with _)]},
+    $checkbox {Column [$checkbox (empty column of Boolean with nothing)]},
+    $checklist {Column [$checklist (empty column of (List of ChecklistItem) with nothing)]},
+    $url {Column [$url (empty column of U8String with nothing)]},
+    $created {Column [$created (empty column of Never with _)]},
+    $modified {Column [$modified (empty column of Never with _)]}
+  ]
+}.
+
+core {name of kind FieldKind $kind} U8String {kind match {U8String of (_ $name)}}.
+
+core {Column $column has the kind of FieldKind $kind} Boolean {(name of kind (kind of column)) equals (name of kind kind)}.
+
+# The cell of a row under the name of its kind. The kinds of the times that a row knows have no cells.
+core {
+  cell under Symbol $name of RowId $row in (ColumnOf (Type $settings) and (Type $cell)) $column
+} Cell? {
+  (["created", "modified"] contains (U8String of name)) match [
+    $true {nothing},
+    $false {((column $cells) at row) match [$none {nothing}, $some {Cell [name _]}]}
+  ]
+}.
+
+# The cell of a row, if it has something.
+core {cell of RowId $row in Column $column} Cell? {
+  column match {
+    _ → variant.
+    cell under (variant $name) of row in (variant $value)
+  }
+}.
+
+core {
+  (ColumnOf (Type $settings) and (Type $cell)) $column with (cell?) $given at RowId $row
+} (ColumnOf settings and cell) {
+  column with [
+    $cells (given match [$none {(column $cells) without row}, $some {(column $cells) with row as _}])
+  ]
+}.
+
+core {
+  (ColumnOf (Type $settings) and (Type $cell)) $column with the Symbol $name in Cell $given at RowId $row
+} (ColumnOf settings and cell)? {
+  (part name of given as cell) match [$none {nothing}, $some {column with _ at row}]
+}.
+
+# The column with another cell for a row, or nothing when the cell has another type than the column.
+core {Column $column having Cell? $cell for RowId $row} Column? {
+  column match {
+    _ → variant.
+    cell match [
+      $none {
+        (Column?) [$some (Column [(variant $name) ((variant $value) with nothing at row)])]
+      },
+      $some {
+        ((variant $value) with the (variant $name) in _ at row) match [
+          $none {(Column?) of nothing},
+          $some {(Column?) [$some (Column [(variant $name) _])]}
+        ]
+      }
+    ]
+  }
+}.
+
+core {
+  (ColumnOf (Type $settings) and (Type $cell)) $column with the settings Symbol $name of FieldKind $kind
+} (ColumnOf settings and cell)? {
+  (part name of kind as settings) match [$none {nothing}, $some {column with [$settings _]}]
+}.
+
+# The column with other settings, or nothing when they are the ones of another kind.
+core {Column $column with the settings of FieldKind $kind} Column? {
+  column match {
+    _ → variant.
+    ((variant $value) with the settings (variant $name) of kind) match [
+      $none {(Column?) of nothing},
+      $some {(Column?) [$some (Column [(variant $name) _])]}
+    ]
+  }
+}.

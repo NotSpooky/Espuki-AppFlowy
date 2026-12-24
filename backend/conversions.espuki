@@ -1,0 +1,386 @@
+# Cells as text and back, and what happens to a column when its field gets another type. The rules are the ones of the
+# original (`src/services/field/type_options` of `rust-lib/flowy-database2`).
+import "amounts.espuki" only [{_ as _} as {_ shown as _}, {amount in _ as _}].
+
+import "columns.espuki".
+
+import "identifiers.espuki" only [Names, OptionId, RowId, {_ after giving _}, {new option _ after _}].
+
+import "kinds.espuki" only [{small letters of _}].
+
+import "lists.espuki" only [{_ is there}].
+
+import "moments.espuki" only [{_ as _}, Moment, {day in _}, {day of _}, {time in _}, {time of _}].
+
+# When a row was made and when it changed.
+Struct [$created Moment, $modified Moment] → RowTimes.
+
+# --- As text ---
+
+core {DateSpot $spot in DateShape $shape} U8String {
+  (spot $day) as (shape $date) → day.
+  (spot $time) match [$none {day}, $some {[day, _ as (shape $time)] separated by " "}]
+}.
+
+core {DateCell $cell shown in DateShape $shape} U8String {
+  (cell $start) in shape → start.
+  (cell $end) match [$none {start}, $some {[start, _ in shape] separated by " → "}]
+}.
+
+core {Moment $moment shown in MomentShape $shape} U8String {
+  (day of moment) as ((shape $shape) $date) → day.
+  (shape $hasTime) match [
+    $true {[day, (time of moment) as ((shape $shape) $time)] separated by " "},
+    $false {day}
+  ]
+}.
+
+core {option OptionId $id in (List of SelectOption) $options} SelectOption? {first of options where {(_ $id) equals id}}.
+
+# The options of a cell that still exist, in the order in which the person chose them.
+core {options (List of OptionId) $ids in (List of SelectOption) $options} (List of SelectOption) {ids map {option _ in options}; keep {_ is there}; map {_!}}.
+
+core {options of Cell? $cell in Column $column} (List of SelectOption) {
+  cell match [
+    $none {[]},
+    $some {
+      _ → given.
+      column match [
+        $single {
+          _ $settings → all.
+          (part $single of given as OptionId) match [$none {[]}, $some {options [_] in all}]
+        },
+        $multiple {
+          _ $settings → all.
+          (part $multiple of given as (List of OptionId)) match [$none {[]}, $some {options _ in all}]
+        },
+        $text {[]},
+        $number {[]},
+        $date {[]},
+        $checkbox {[]},
+        $checklist {[]},
+        $url {[]},
+        $created {[]},
+        $modified {[]}
+      ]
+    }
+  ]
+}.
+
+core {names of (List of SelectOption) $options} U8String {(options map {_ $name}) separated by ","}.
+
+# What a person reads in a cell, as a file and a search have it.
+core {text of RowId $row with RowTimes $times in Column $column} U8String {
+  cell of row in column → cell.
+  column match [
+    $text {((_ $cells) at row) match [$none {""}, $some {_}]},
+    $url {((_ $cells) at row) match [$none {""}, $some {_}]},
+    $number {
+      _ → numbers.
+      ((numbers $cells) at row) match [$none {""}, $some {_ shown as (numbers $settings)}]
+    },
+    $date {
+      _ → dates.
+      ((dates $cells) at row) match [$none {""}, $some {_ shown in (dates $settings)}]
+    },
+    $single {names of (options of cell in column)},
+    $multiple {names of (options of cell in column)},
+    $checkbox {
+      ((_ $cells) at row) match [$none {""}, $some {_ match [$true {"Yes"}, $false {"No"}]}]
+    },
+    $checklist {
+      ((_ $cells) at row) match [$none {""}, $some {(_ map {_ $name}) separated by ","}]
+    },
+    $created {(times $created) shown in (_ $settings)},
+    $modified {(times $modified) shown in (_ $settings)}
+  ]
+}.
+
+# --- From text ---
+
+core {truth in U8String $text} Boolean {["yes", "true", "1"] contains (small letters of text)}.
+
+core {seconds in U8String $text} Integer? {
+  # A number of seconds since 1970, from 2001 on, as the original reads it.
+  (Integer from text) match [
+    $none {nothing},
+    $some {
+      (_ greater than 1000000000) match [$true {Integer from text}, $false {nothing}]
+    }
+  ]
+}.
+
+core {date in U8String $text} DateCell? {
+  (seconds in text) match [
+    $some {
+      day of (Moment [$milliseconds (_ times 1000)!, $offset 0]) → day.
+      DateCell [$start (DateSpot [$day day, $time nothing]), $end nothing]
+    },
+    $none {
+      (day in text) match [
+        $some {DateCell [$start (DateSpot [$day _, $time nothing]), $end nothing]},
+        $none {
+          # A day and a time after it: `2022-03-14 18:05` or `2022-03-14 06:05 PM`.
+          text split by " " → words.
+          day in (words at 0) → day.
+          time in ((words without first 1) separated by " ") → time.
+          ((day equals nothing) or (time equals nothing)) match [
+            $true {nothing},
+            $false {DateCell [$start (DateSpot [$day day!, $time time]), $end nothing]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {names in U8String $text} (List of U8String) {(text split by ",") map {trimmed _}; keep {not (_ equals "")}}.
+
+core {trimmed U8String $text} U8String {
+  (List of Char) of text → letters.
+  (letters numbered) keep {not ([" ", "\t"] contains (U8String of ((List of Char) of [_ $item])))}; map {_ $index} → kept.
+  (first of kept) match [
+    $none {""},
+    $some {U8String of (letters from _ until ((last of kept)! plus 1)!)}
+  ]
+}.
+
+core {option colors} (List of OptionColor) {
+  [
+    OptionColor [$purple nothing],
+    OptionColor [$pink nothing],
+    OptionColor [$lightPink nothing],
+    OptionColor [$orange nothing],
+    OptionColor [$yellow nothing],
+    OptionColor [$lime nothing],
+    OptionColor [$green nothing],
+    OptionColor [$aqua nothing],
+    OptionColor [$blue nothing]
+  ]
+}.
+
+# Some options with the ones for more names, each with the next color, and the names that are left for others.
+Struct [$options (List of SelectOption), $names Names] → GrownOptions.
+
+core {
+  (List of SelectOption) $options with (List of U8String) $wanted after Names $names
+} GrownOptions {
+  options fold from ((Map [$key U8String, $value Boolean]) of []) {(_ $accumulated) with ((_ $item) $name) as true} → known.
+  Growing [$grown (GrownOptions [$options options, $names names]), $known known] → start.
+  wanted fold from start {
+    _ → step.
+    step $accumulated → growing.
+    growing $grown → grown.
+    step $item → name.
+    (((growing $known) at name) is there) match [
+      $true {growing},
+      $false {
+        (option colors) at (remainder of (length of (grown $options)) divided by 8) → color.
+        SelectOption [$id (new option 0 after (grown $names)), $name name, $color color] → option.
+        Growing [
+          $grown (GrownOptions [
+            $options ((grown $options) followed by [option]),
+            $names ((grown $names) after giving 1)
+          ]),
+          $known ((growing $known) with name as true)
+        ]
+      }
+    ]
+  } → grown.
+  grown $grown
+}.
+
+Struct [$grown GrownOptions, $known (Map [$key U8String, $value Boolean])] → Growing.
+
+core {option named U8String $name in (List of SelectOption) $options} SelectOption? {first of options where {(_ $name) equals name}}.
+
+# --- Another type for a field ---
+
+# What the cells of a column are read from when the field gets another type: the texts of some kinds, and nothing for the
+# others, as in the original.
+core {U8String $before turns into U8String $after} Boolean {
+  ["number", "date", "single", "multiple", "checkbox", "url"] → fromText.
+  (Map [$key U8String, $value (List of U8String)]) of [
+    [$key "text", $value fromText],
+    [$key "number", $value ["text"]],
+    [$key "date", $value ["text"]],
+    [$key "single", $value ["text", "multiple", "checkbox"]],
+    [$key "multiple", $value ["text", "single", "checkbox"]],
+    [$key "checkbox", $value ["text", "single", "multiple"]],
+    [$key "checklist", $value ["text"]],
+    [$key "url", $value ["text"]]
+  ] → rules.
+  (rules at before) match [$none {false}, $some {_ contains after}]
+}.
+
+# The cell that a text gives in a column of a kind, whose options have all the names already.
+core {cell in U8String $text for FieldKind $kind} Cell? {
+  (text equals "") match [
+    $true {nothing},
+    $false {
+      kind match [
+        $text {Cell [$text text]},
+        $url {Cell [$url text]},
+        $number {(amount in text as _) match [$none {nothing}, $some {Cell [$number _]}]},
+        $date {(date in text) match [$none {nothing}, $some {Cell [$date _]}]},
+        $checkbox {Cell [$checkbox (truth in text)]},
+        $single {
+          _ → options.
+          (names in text) map {option named _ in options}; keep {_ is there}; first of _; match [$none {nothing}, $some {Cell [$single (_! $id)]}]
+        },
+        $multiple {
+          _ → options.
+          (names in text) map {option named _ in options}; keep {_ is there}; map {_! $id} → ids.
+          ((length of ids) equals 0) match [$true {nothing}, $false {Cell [$multiple ids]}]
+        },
+        $checklist {nothing},
+        $created {nothing},
+        $modified {nothing}
+      ]
+    }
+  ]
+}.
+
+# The rows of a column that have a cell.
+core {rows in Column $column} (List of RowId) {
+  column match [
+    $text {(entries of (_ $cells)) map {_ $key}},
+    $number {(entries of (_ $cells)) map {_ $key}},
+    $date {(entries of (_ $cells)) map {_ $key}},
+    $single {(entries of (_ $cells)) map {_ $key}},
+    $multiple {(entries of (_ $cells)) map {_ $key}},
+    $checkbox {(entries of (_ $cells)) map {_ $key}},
+    $checklist {(entries of (_ $cells)) map {_ $key}},
+    $url {(entries of (_ $cells)) map {_ $key}},
+    $created {[]},
+    $modified {[]}
+  ]
+}.
+
+core {options of kind FieldKind $kind} (List of SelectOption)? {
+  kind match [
+    $single {_},
+    $multiple {_},
+    $text {nothing},
+    $number {nothing},
+    $date {nothing},
+    $checkbox {nothing},
+    $checklist {nothing},
+    $url {nothing},
+    $created {nothing},
+    $modified {nothing}
+  ]
+}.
+
+core {FieldKind $kind with options (List of SelectOption) $options} FieldKind {
+  kind match [
+    $single {FieldKind [$single options]},
+    $multiple {FieldKind [$multiple options]},
+    $text {kind},
+    $number {kind},
+    $date {kind},
+    $checkbox {kind},
+    $checklist {kind},
+    $url {kind},
+    $created {kind},
+    $modified {kind}
+  ]
+}.
+
+# The options that a new column of a kind needs: the ones of the column before, the two of a checkbox, or the ones in the
+# texts.
+core {
+  options for Column $before and its (List of U8String) $texts beside (List of SelectOption) $own after Names $names
+} GrownOptions {
+  (options of kind (kind of before)) match [
+    $some {
+      _ keep {(option named (_ $name) in own) equals nothing} → more.
+      GrownOptions [$options (own followed by more), $names names]
+    },
+    $none {
+      ((name of kind (kind of before)) equals "checkbox") match [
+        $true {own with ["Yes", "No"] after names},
+        $false {
+          ((length of own) greater than 0) match [
+            # Options that are there already stay as they are, and other names are left out.
+            $true {GrownOptions [$options own, $names names]},
+            $false {own with (flattened (texts map {names in _})) after names}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# A field: its name, its column, and the cells that it could not turn into the type that it has now. They come back when
+# the field gets their type again, unless the person wrote something else there.
+Struct [$name U8String, $column Column, $earlier (Map [$key RowId, $value Cell])] → Field.
+
+Struct [$field Field, $names Names] → RetypedField.
+
+core {no times} RowTimes {
+  RowTimes [
+    $created (Moment [$milliseconds 0, $offset 0]),
+    $modified (Moment [$milliseconds 0, $offset 0])
+  ]
+}.
+
+# A field with another type, whose cells come from the ones that it had.
+core {Field $field as FieldKind $wanted after Names $names} RetypedField {
+  ((name of kind (kind of (field $column))) equals (name of kind wanted)) match [
+    $true {RetypedField [$field field, $names names]},
+    $false {field turned into wanted after names}
+  ]
+}.
+
+core {Field $field turned into FieldKind $wanted after Names $names} RetypedField {
+  field $column → before.
+  name of kind (kind of before) → old.
+  name of kind wanted → new.
+  rows in before → rows.
+  (old turns into new) match [$true {rows}, $false {[]}] → turning.
+  turning map {text of _ with (no times) in before} → texts.
+  (options of kind wanted) match [
+    $none {GrownOptions [$options [], $names names]},
+    $some {
+      ((length of turning) equals 0) match [
+        $true {GrownOptions [$options _, $names names]},
+        $false {options for before and its texts beside _ after names}
+      ]
+    }
+  ] → grown.
+  wanted with options (grown $options) → kind.
+  (turning paired with texts) fold from (empty column for kind) {
+    _ → step.
+    step $accumulated → column.
+    step $item → pair.
+    (column having (cell in (pair $second) for kind) for (pair $first)) match [$none {column}, $some {_}]
+  } → filled.
+  # What the field had with this type before comes back.
+  (entries of (field $earlier)) fold from filled {
+    _ → step.
+    step $accumulated → column.
+    step $item → entry.
+    ((cell of (entry $key) in column) equals nothing) match [
+      $true {
+        (column having (entry $value) for (entry $key)) match [$none {column}, $some {_}]
+      },
+      $false {column}
+    ]
+  } → column.
+  rows fold from (field $earlier) {
+    _ → step.
+    step $item → row.
+    (cell of row in before) match [$none {step $accumulated}, $some {(step $accumulated) with row as _}]
+  } → known.
+  # Only the cells that are not in the column now are worth keeping.
+  (entries of known) keep {(cell of (_ $key) in column) equals nothing} → left.
+  RetypedField [
+    $field (Field [
+      $name (field $name),
+      $column column,
+      $earlier (left fold from ((Map [$key RowId, $value Cell]) of []) {(_ $accumulated) with ((_ $item) $key) as ((_ $item) $value)})
+    ]),
+    $names (grown $names)
+  ]
+}.

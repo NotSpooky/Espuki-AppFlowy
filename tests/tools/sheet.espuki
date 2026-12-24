@@ -1,0 +1,176 @@
+# The grid and the board of the tests of the original (`flowy-database2/tests/database/mock_data`), and databases written
+# as texts: a line for each row, with `|` between its cells. An item of a checklist that is done starts with `x `.
+import "../../backend/columns.espuki".
+
+import "../../backend/conversions.espuki" only [
+  Field,
+  RowTimes,
+  {cell in _ for _},
+  {names in _},
+  {text of _ with _ in _},
+  {trimmed _}
+].
+
+import "../../backend/database.espuki".
+
+import "../../backend/amounts.espuki" only [AmountFormat].
+
+import "../../backend/identifiers.espuki".
+
+import "../../backend/moments.espuki" only [DateFormat, Moment, TimeFormat].
+
+import "../../backend/rich_text.espuki" only [{_ begins with _}].
+
+core {test names} Names {names from "0123456789abcdef"}.
+
+core {row NaturalNumber $place} RowId {new row place after (test names)}.
+
+core {field NaturalNumber $place} FieldId {new field place after (test names)}.
+
+core {test view} ViewId {new view 0 after (test names)}.
+
+# Options with a name each, whose identifiers are their places after a number.
+core {options (List of U8String) $names from NaturalNumber $start} (List of SelectOption) {
+  (names numbered) map {
+    SelectOption [
+      $id (new option (start plus (_ $index))! after (test names)),
+      $name (_ $item),
+      $color (OptionColor [$purple nothing])
+    ]
+  }
+}.
+
+core {status options} (List of SelectOption) {options ["Completed", "Planned", "Paused"] from 100}.
+
+core {platform options} (List of SelectOption) {options ["Google", "Facebook", "Twitter"] from 200}.
+
+core {test dates} DateShape {
+  DateShape [
+    $date (DateFormat [$yearMonthDay nothing]),
+    $time (TimeFormat [$hours24 nothing])
+  ]
+}.
+
+Struct [$name U8String, $kind FieldKind] → TestField.
+
+core {original fields} (List of TestField) {
+  [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "Price", $kind (FieldKind [$number (AmountFormat [$usd nothing])])],
+    TestField [$name "Time", $kind (FieldKind [$date (test dates)])],
+    TestField [$name "Status", $kind (FieldKind [$single (status options)])],
+    TestField [$name "Platform", $kind (FieldKind [$multiple (platform options)])],
+    TestField [$name "is urgent", $kind (FieldKind [$checkbox nothing])],
+    TestField [$name "link", $kind (FieldKind [$url nothing])],
+    TestField [$name "TODO", $kind (FieldKind [$checklist nothing])]
+  ]
+}.
+
+core {items in U8String $text} Cell? {
+  (names in text) numbered; map {
+    _ → name.
+    (name $item) begins with "x " → isDone.
+    ChecklistItem [
+      $id (new option (name $index) after (test names)),
+      $name (isDone match [
+        $true {U8String of (((List of Char) of (name $item)) without first 2)},
+        $false {name $item}
+      ]),
+      $isDone isDone
+    ]
+  } → items.
+  ((length of items) equals 0) match [$true {nothing}, $false {Cell [$checklist items]}]
+}.
+
+core {cell U8String $text of FieldKind $kind} Cell? {
+  ((name of kind kind) equals "checklist") match [$true {items in text}, $false {cell in (trimmed text) for kind}]
+}.
+
+core {time NaturalNumber $minute} Moment {Moment [$milliseconds ((Integer of minute)! times 60000)!, $offset 0]}.
+
+core {plain settings for (List of FieldId) $fields} ViewSettings {
+  ViewSettings [
+    $name "Grid",
+    $layout (Layout [$grid nothing]),
+    $fields (fields map {ShownField [$field _, $width 150, $isHidden false]}),
+    $filters [],
+    $isAny false,
+    $sorts [],
+    $calculations [],
+    $grouping nothing
+  ]
+}.
+
+core {database with (List of TestField) $fields and rows (List of U8String) $lines} Database {
+  (lines numbered) map {row (_ $index)} → rows.
+  (fields numbered) map {
+    _ → place.
+    (place $item) $kind → kind.
+    (lines numbered) fold from (empty column for kind) {
+      _ → step.
+      step $item → line.
+      ((line $item) split by "|") at (place $index) → text.
+      ((step $accumulated) having (cell text of kind) for (row (line $index)))!
+    } → column.
+    Field [$name ((place $item) $name), $column column, $earlier []]
+  } → made.
+  (made numbered) map {field (_ $index)} → names.
+  DatabaseParts [
+    $primary (field 0),
+    $fields ((names paired with made) fold from ((Map [$key FieldId, $value Field]) of []) {(_ $accumulated) with ((_ $item) $first) as ((_ $item) $second)}),
+    $rows ((rows numbered) fold from ((Map [$key RowId, $value Row]) of []) {
+      _ → step.
+      (step $item) $index → place.
+      (step $accumulated) with ((step $item) $item) as (Row [
+        $times (RowTimes [$created (time place), $modified (time place)]),
+        $hasDocument false
+      ])
+    }),
+    $views [View [$id (test view), $settings (plain settings for names), $rows rows]]
+  ] → parts.
+  (database of parts)!
+}.
+
+core {original grid} Database {
+  database with (original fields) and rows [
+    "A|1|1647251762||Google,Facebook|true|AppFlowy website - https://www.appflowy.io|First thing",
+    "|2|1647251762||Google,Twitter|true||x Have breakfast,x Have lunch,Take a nap,x Have dinner,Shower and head to bed",
+    "C|3|1647251762|Completed|Facebook,Google,Twitter|false||",
+    "DA|14|1668704685|Completed||false||x Task 1",
+    "AE||1668359085|Planned|Facebook,Twitter|false||",
+    "AE|5|1671938394|Planned|Facebook|true||x Sprint,Sprint some more,x Rest",
+    "CB|||||||"
+  ]
+}.
+
+core {original board} Database {
+  database with (original fields) and rows [
+    "A|1|1647251762|Completed|Google,Facebook|true|https://appflowy.io|",
+    "B|2|1647251762|Completed|Google,Facebook|true||",
+    "C|3|1647251762|Planned|Google|false|https://github.com/AppFlowy-IO/AppFlowy|",
+    "DA|4|1668704685|Planned||false|https://appflowy.io|",
+    "AE||1668359085|Paused||false||"
+  ]
+}.
+
+core {text of RowId $row and FieldId $field in Database $database} U8String {
+  text of row with ((row row of database)! $times) in ((field field of database)! $column)
+}.
+
+core {(List of RowId) $rows in field NaturalNumber $place of Database $database} U8String {rows map {text of _ and (field place) in database}; separated by ","}.
+
+core {main view of Database $database} View {(database $views) at 0}.
+
+# The database with other settings in its view.
+core {
+  Database $database with settings (Block [$input ViewSettings, $result ViewSettings]) $change
+} Database {
+  main view of database → view.
+  (database after (DatabaseOperation [
+    $viewSet [
+      $view (view $id),
+      $before (view $settings),
+      $after (change of (view $settings))
+    ]
+  ]))!
+}.

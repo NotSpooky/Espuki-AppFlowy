@@ -1,0 +1,634 @@
+# A database: fields with their cells, rows, and the views that show them, with the operations that change it. The state of
+# the page, undo and the file of a database all use these operations, as the ones of a document (`document.espuki`).
+import "columns.espuki" only [
+  Cell,
+  FieldKind,
+  {_ having _ for _},
+  {_ with the settings of _},
+  {cell of _ in _},
+  {kind of _},
+  {name of kind _}
+].
+
+import "conversions.espuki" only [Field, RowTimes, {rows in _}].
+
+import "identifiers.espuki" only [FieldId, OptionId, RowId, ViewId].
+
+import "lists.espuki" only [
+  {_ are different},
+  {_ are the ones of _},
+  {_ is there},
+  {_ with _ after _},
+  {_ without the _},
+  {item before _ in _}
+].
+
+import "moments.espuki" only [Day, Moment].
+
+# --- Views ---
+
+Sum [
+  $is Nothing,
+  $isNot Nothing,
+  $contains Nothing,
+  $doesNotContain Nothing,
+  $startsWith Nothing,
+  $endsWith Nothing,
+  $isEmpty Nothing,
+  $isNotEmpty Nothing
+] → TextCondition.
+
+Sum [
+  $equal Nothing,
+  $notEqual Nothing,
+  $greater Nothing,
+  $less Nothing,
+  $atLeast Nothing,
+  $atMost Nothing,
+  $isEmpty Nothing,
+  $isNotEmpty Nothing
+] → NumberCondition.
+
+Sum [
+  $is Nothing,
+  $isNot Nothing,
+  $contains Nothing,
+  $doesNotContain Nothing,
+  $isEmpty Nothing,
+  $isNotEmpty Nothing
+] → OptionCondition.
+
+Sum [
+  $on Nothing,
+  $before Nothing,
+  $after Nothing,
+  $onOrBefore Nothing,
+  $onOrAfter Nothing,
+  $between Nothing,
+  $isEmpty Nothing,
+  $isNotEmpty Nothing
+] → DateCondition.
+
+# What a filter asks of the cells of a field. A condition that still has no value lets every row pass.
+Sum [
+  $text (Struct [$how TextCondition, $value U8String]),
+  $number (Struct [$how NumberCondition, $value U8String]),
+  $options (Struct [$how OptionCondition, $value (List of OptionId)]),
+  $date (Struct [$how DateCondition, $value Day?, $end Day?]),
+  $checkbox Boolean,
+  $checklist Boolean
+] → Condition.
+
+Struct [$field FieldId, $condition Condition] → Filter.
+
+Struct [$field FieldId, $isDescending Boolean] → Sort.
+
+Sum [
+  $average Nothing,
+  $max Nothing,
+  $median Nothing,
+  $min Nothing,
+  $sum Nothing,
+  $count Nothing,
+  $countEmpty Nothing,
+  $countNonEmpty Nothing
+] → Calculation.
+
+Struct [$field FieldId, $calculation Calculation] → FieldCalculation.
+
+# What the rows of a group have in common. The rows without a value are in the group `$none`.
+Sum [$none Nothing, $option OptionId, $checked Boolean, $url U8String, $day Day] → GroupKey.
+
+# How long the time of a group of dates is.
+Sum [$relative Nothing, $day Nothing, $week Nothing, $month Nothing, $year Nothing] → DateGrouping.
+
+# The groups of a board: their field, and the ones that a person put in another order or hid.
+Struct [
+  $field FieldId,
+  $dates DateGrouping,
+  $order (List of GroupKey),
+  $hidden (List of GroupKey)
+] → Grouping.
+
+Struct [$field FieldId, $width NaturalNumber, $isHidden Boolean] → ShownField.
+
+Sum [$grid Nothing, $board Nothing] → Layout.
+
+Struct [
+  $name U8String,
+  $layout Layout,
+  $fields (List of ShownField),
+  $filters (List of Filter),
+  # Whether a row passes with one of the filters. Without it, it needs all of them.
+  $isAny Boolean,
+  $sorts (List of Sort),
+  $calculations (List of FieldCalculation),
+  $grouping Grouping?
+] → ViewSettings.
+
+Struct [$id ViewId, $settings ViewSettings, $rows (List of RowId)] → View.
+
+# --- Rows ---
+
+Struct [$times RowTimes, $hasDocument Boolean] → Row.
+
+Struct [$field FieldId, $cell Cell] → FieldCell.
+
+# A row with all of its cells, and where it is in each view.
+Struct [$view ViewId, $after RowId?] → RowPlace.
+
+Struct [$id RowId, $row Row, $cells (List of FieldCell), $places (List of RowPlace)] → PlacedRow.
+
+Struct [$view ViewId, $after FieldId?, $shown ShownField] → FieldPlace.
+
+Struct [$id FieldId, $field Field, $places (List of FieldPlace)] → PlacedField.
+
+# --- Operations ---
+
+# A change of a database. Each one has what was there before, so the inverse of an operation is another one.
+Sum [
+  $rowAdded PlacedRow,
+  $rowRemoved PlacedRow,
+  $rowMoved (Struct [$view ViewId, $row RowId, $from RowId?, $to RowId?]),
+  $rowNoted (Struct [$row RowId, $hasDocument Boolean]),
+  $cellSet (Struct [
+    $row RowId,
+    $field FieldId,
+    $before Cell?,
+    $after Cell?,
+    $modifiedBefore Moment,
+    $modifiedAfter Moment
+  ]),
+  $fieldAdded PlacedField,
+  $fieldRemoved PlacedField,
+  $fieldNamed (Struct [$field FieldId, $before U8String, $after U8String]),
+  # Other settings for the same type, such as a format or another option.
+  $fieldSet (Struct [$field FieldId, $before FieldKind, $after FieldKind]),
+  $fieldTurned (Struct [$field FieldId, $before Field, $after Field]),
+  $viewAdded (Struct [$view View, $after ViewId?]),
+  $viewRemoved (Struct [$view View, $after ViewId?]),
+  $viewSet (Struct [$view ViewId, $before ViewSettings, $after ViewSettings])
+] → DatabaseOperation.
+
+core {inverse of DatabaseOperation $operation} DatabaseOperation {
+  operation match [
+    $rowAdded {DatabaseOperation [$rowRemoved _]},
+    $rowRemoved {DatabaseOperation [$rowAdded _]},
+    $rowMoved {
+      _ → moved.
+      DatabaseOperation [$rowMoved (moved with [$from (moved $to), $to (moved $from)])]
+    },
+    $rowNoted {
+      _ → noted.
+      DatabaseOperation [$rowNoted (noted with [$hasDocument (not (noted $hasDocument))])]
+    },
+    $cellSet {
+      _ → set.
+      DatabaseOperation [
+        $cellSet (set with [
+          $before (set $after),
+          $after (set $before),
+          $modifiedBefore (set $modifiedAfter),
+          $modifiedAfter (set $modifiedBefore)
+        ])
+      ]
+    },
+    $fieldAdded {DatabaseOperation [$fieldRemoved _]},
+    $fieldRemoved {DatabaseOperation [$fieldAdded _]},
+    $fieldNamed {
+      _ → named.
+      DatabaseOperation [$fieldNamed (named with [$before (named $after), $after (named $before)])]
+    },
+    $fieldSet {
+      _ → set.
+      DatabaseOperation [$fieldSet (set with [$before (set $after), $after (set $before)])]
+    },
+    $fieldTurned {
+      _ → turned.
+      DatabaseOperation [$fieldTurned (turned with [$before (turned $after), $after (turned $before)])]
+    },
+    $viewAdded {DatabaseOperation [$viewRemoved _]},
+    $viewRemoved {DatabaseOperation [$viewAdded _]},
+    $viewSet {
+      _ → set.
+      DatabaseOperation [$viewSet (set with [$before (set $after), $after (set $before)])]
+    }
+  ]
+}.
+
+# --- Changing ---
+
+# The parts of a database while something changes them. Only `Database` promises that they fit together.
+Struct [
+  # The field with the title of the rows.
+  $primary FieldId,
+  $fields (Map [$key FieldId, $value Field]),
+  $rows (Map [$key RowId, $value Row]),
+  $views (List of View)
+] → DatabaseParts.
+
+core {DatabaseParts $parts with Field $field named FieldId $id} DatabaseParts {parts with [$fields ((parts $fields) with id as field)]}.
+
+core {view ViewId $id in (List of View) $views} View? {first of views where {(_ $id) equals id}}.
+
+core {(List of View) $views with View $changed} (List of View) {
+  views map {
+    _ → view.
+    ((view $id) equals (changed $id)) match [$true {changed}, $false {view}]
+  }
+}.
+
+core {field names in ViewSettings $settings} (List of FieldId) {(settings $fields) map {_ $field}}.
+
+# Whether the settings of a view only name fields that are there, each one once.
+core {ViewSettings $settings fit (Map [$key FieldId, $value Field]) $fields} Boolean {
+  (entries of fields) map {_ $key} → names.
+  (field names in settings) are the ones of names → hasAll.
+  flattened [
+    (settings $filters) map {_ $field},
+    (settings $sorts) map {_ $field},
+    (settings $calculations) map {_ $field},
+    (settings $grouping) match [$none {(List of FieldId) of []}, $some {[_ $field]}]
+  ] → used.
+  hasAll and (used all {(fields at _) is there})
+}.
+
+# The view with a row at its place, or without it.
+core {View $view with RowId $row after RowId? $before} View? {
+  ((view $rows) with row after before) match [$none {nothing}, $some {view with [$rows _]}]
+}.
+
+core {(List of View) $views with RowId $row at (List of RowPlace) $places} (List of View)? {
+  ((places map {_ $view}) are the ones of (views map {_ $id})) match [
+    $false {nothing},
+    $true {
+      views map {
+        _ → view.
+        (first of places where {(_ $view) equals (view $id)})! → place.
+        view with row after (place $after)
+      } → placed.
+      (placed all {_ is there}) match [$true {placed map {_!}}, $false {nothing}]
+    }
+  ]
+}.
+
+core {DatabaseParts $parts with the cells (List of FieldCell) $cells of RowId $row} DatabaseParts? {
+  cells fold from ((DatabaseParts?) [$some parts]) {
+    _ → step.
+    step $item → given.
+    (step $accumulated) match [
+      $none {nothing},
+      $some {
+        _ → now.
+        ((now $fields) at (given $field)) match [
+          $none {nothing},
+          $some {
+            _ → field.
+            ((field $column) having (given $cell) for row) match [
+              $none {nothing},
+              $some {now with (field with [$column _]) named (given $field)}
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}.
+
+core {DatabaseParts $parts adding PlacedRow $placed} DatabaseParts? {
+  placed $id → id.
+  (((parts $rows) at id) is there) match [
+    $true {nothing},
+    $false {
+      ((parts $views) with id at (placed $places)) match [
+        $none {nothing},
+        $some {
+          (parts with [$rows ((parts $rows) with id as (placed $row)), $views _]) with the cells (placed $cells) of id
+        }
+      ]
+    }
+  ]
+}.
+
+# The cells of a row, in the order of the names of their fields.
+core {cells of RowId $row in DatabaseParts $parts} (List of FieldCell) {
+  (entries of (parts $fields)) map {
+    _ → entry.
+    (cell of row in ((entry $value) $column)) match [$none {nothing}, $some {FieldCell [$field (entry $key), $cell _]}]
+  }; keep {_ is there}; map {_!}
+}.
+
+core {places of RowId $row in DatabaseParts $parts} (List of RowPlace) {
+  (parts $views) map {RowPlace [$view (_ $id), $after (item before row in (_ $rows))]}
+}.
+
+core {placed row RowId $row in DatabaseParts $parts} PlacedRow? {
+  ((parts $rows) at row) match [
+    $none {nothing},
+    $some {
+      PlacedRow [
+        $id row,
+        $row _,
+        $cells (cells of row in parts),
+        $places (places of row in parts)
+      ]
+    }
+  ]
+}.
+
+# The cells of an earlier type stay, because the row can come back with undo.
+core {Field $field without the cell of RowId $row} Field {field with [$column ((field $column) having nothing for row)!]}.
+
+core {DatabaseParts $parts removing PlacedRow $placed} DatabaseParts? {
+  placed $id → id.
+  ((placed row id in parts) equals placed) match [
+    $false {nothing},
+    $true {
+      (placed $cells) fold from parts {
+        _ → step.
+        step $accumulated → now.
+        (step $item) $field → field.
+        now with (((now $fields) at field)! without the cell of id) named field
+      }; _ with [
+        $rows ((parts $rows) without id),
+        $views ((parts $views) map {_ with [$rows ((_ $rows) without the id)]})
+      ]
+    }
+  ]
+}.
+
+core {(List of ShownField) $fields with ShownField $shown after FieldId? $before} (List of ShownField)? {
+  before match [
+    $none {[shown] followed by fields},
+    $some {
+      _ → name.
+      (first of fields where {(_ $field) equals name}) match [$none {nothing}, $some {fields with shown after _}]
+    }
+  ]
+}.
+
+core {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
+  placed $id → id.
+  (rows in ((placed $field) $column)) all {((parts $rows) at _) is there} → fits.
+  ((placed $places) map {_ $view}) are the ones of ((parts $views) map {_ $id}) → hasPlaces.
+  ((fits and hasPlaces) and (((parts $fields) at id) equals nothing)) match [
+    $false {nothing},
+    $true {
+      (parts $views) map {
+        _ → view.
+        (first of (placed $places) where {(_ $view) equals (view $id)})! → place.
+        view $settings → settings.
+        ((settings $fields) with (place $shown) after (place $after)) match [$none {nothing}, $some {view with [$settings (settings with [$fields _])]}]
+      } → views.
+      (views all {_ is there}) match [
+        $true {
+          parts with [$fields ((parts $fields) with id as (placed $field)), $views (views map {_!})]
+        },
+        $false {nothing}
+      ]
+    }
+  ]
+}.
+
+core {places of FieldId $field in DatabaseParts $parts} (List of FieldPlace) {
+  (parts $views) map {
+    _ → view.
+    (view $settings) $fields → fields.
+    (first of fields where {(_ $field) equals field})! → shown.
+    (item before shown in fields) match [$none {nothing}, $some {_ $field}] → (FieldId?) before.
+    FieldPlace [$view (view $id), $after before, $shown shown]
+  }
+}.
+
+core {placed field FieldId $field in DatabaseParts $parts} PlacedField? {
+  ((parts $fields) at field) match [
+    $none {nothing},
+    $some {PlacedField [$id field, $field _, $places (places of field in parts)]}
+  ]
+}.
+
+core {DatabaseParts $parts removing PlacedField $placed} DatabaseParts? {
+  placed $id → id.
+  (((placed field id in parts) equals placed) and (not (id equals (parts $primary)))) match [
+    $false {nothing},
+    $true {
+      (parts $fields) without id → fields.
+      (parts $views) map {
+        _ → view.
+        view $settings → settings.
+        view with [
+          $settings (settings with [$fields ((settings $fields) keep {not ((_ $field) equals id)})])
+        ]
+      } → views.
+      # A filter or a sort has to let the field go before.
+      (views all {(_ $settings) fit fields}) match [$true {parts with [$fields fields, $views views]}, $false {nothing}]
+    }
+  ]
+}.
+
+core {DatabaseParts $parts with the times RowTimes $times of RowId $row} DatabaseParts {
+  (((parts $rows) at row)! with [$times times]) → changed.
+  parts with [$rows ((parts $rows) with row as changed)]
+}.
+
+core {DatabaseParts $parts with View? $view} DatabaseParts? {
+  view match [$none {nothing}, $some {parts with [$views ((parts $views) with _)]}]
+}.
+
+# The database with another field in the place of one, if its cells are of rows that are there.
+core {
+  DatabaseParts $parts turning FieldId $field from Field $before into Field $after
+} DatabaseParts? {
+  (((parts $fields) at field) equals before) and ((rows in (after $column)) all {((parts $rows) at _) is there}) → fits.
+  # The title of the rows is always a text.
+  (not (field equals (parts $primary))) or ((name of kind (kind of (after $column))) equals "text") → isRight.
+  (fits and isRight) match [$true {parts with after named field}, $false {nothing}]
+}.
+
+core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabaseParts? {
+  operation match [
+    $rowAdded {parts adding _},
+    $rowRemoved {parts removing _},
+    $rowMoved {
+      _ → moved.
+      (view (moved $view) in (parts $views)) match [
+        $none {nothing},
+        $some {
+          _ → view.
+          (((view $rows) contains (moved $row)) and ((item before (moved $row) in (view $rows)) equals (moved $from))) match [
+            $false {nothing},
+            $true {
+              view with [$rows ((view $rows) without the (moved $row))] → left.
+              parts with (left with (moved $row) after (moved $to))
+            }
+          ]
+        }
+      ]
+    },
+    $rowNoted {
+      _ → noted.
+      ((parts $rows) at (noted $row)) match [
+        $none {nothing},
+        $some {
+          ((_ $hasDocument) equals (noted $hasDocument)) match [
+            $true {nothing},
+            $false {
+              (((parts $rows) at (noted $row))! with [$hasDocument (noted $hasDocument)]) → row.
+              parts with [$rows ((parts $rows) with (noted $row) as row)]
+            }
+          ]
+        }
+      ]
+    },
+    $cellSet {
+      _ → set.
+      set $row → row.
+      (((parts $rows) at row) is there) and (((parts $fields) at (set $field)) is there) → areThere.
+      areThere match [
+        $false {nothing},
+        $true {
+          ((parts $fields) at (set $field))! → field.
+          ((parts $rows) at row)! $times → times.
+          ((cell of row in (field $column)) equals (set $before)) and ((times $modified) equals (set $modifiedBefore)) → fits.
+          (fits match [$true {(field $column) having (set $after) for row}, $false {nothing}]) match [
+            $none {nothing},
+            $some {
+              (parts with (field with [$column _]) named (set $field)) with the times (times with [$modified (set $modifiedAfter)]) of row
+            }
+          ]
+        }
+      ]
+    },
+    $fieldAdded {parts adding _},
+    $fieldRemoved {parts removing _},
+    $fieldNamed {
+      _ → named.
+      ((parts $fields) at (named $field)) match [
+        $none {nothing},
+        $some {
+          _ → field.
+          ((field $name) equals (named $before)) match [
+            $true {parts with (field with [$name (named $after)]) named (named $field)},
+            $false {nothing}
+          ]
+        }
+      ]
+    },
+    $fieldSet {
+      _ → set.
+      ((parts $fields) at (set $field)) match [
+        $none {nothing},
+        $some {
+          _ → field.
+          ((kind of (field $column)) equals (set $before)) match [
+            $false {nothing},
+            $true {
+              ((field $column) with the settings of (set $after)) match [
+                $none {nothing},
+                $some {parts with (field with [$column _]) named (set $field)}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    $fieldTurned {
+      _ → turned.
+      parts turning (turned $field) from (turned $before) into (turned $after)
+    },
+    $viewAdded {
+      _ → added.
+      added $view → view.
+      ((view $rows) are the ones of ((entries of (parts $rows)) map {_ $key})) and ((view $settings) fit (parts $fields)) → fits.
+      (fits and ((view (view $id) in (parts $views)) equals nothing)) match [
+        $false {nothing},
+        $true {
+          (added $after) match [$none {(View?) of nothing}, $some {view _ in (parts $views)}] → before.
+          (((added $after) is there) and (before equals nothing)) match [
+            $true {nothing},
+            $false {
+              ((parts $views) with view after before) match [$none {nothing}, $some {parts with [$views _]}]
+            }
+          ]
+        }
+      ]
+    },
+    $viewRemoved {
+      _ → removed.
+      removed $view → view.
+      # A database without a view would show nothing.
+      ((view (view $id) in (parts $views)) equals view) and ((length of (parts $views)) greater than 1) → fits.
+      fits match [
+        $true {parts with [$views ((parts $views) without the view)]},
+        $false {nothing}
+      ]
+    },
+    $viewSet {
+      _ → set.
+      (view (set $view) in (parts $views)) match [
+        $none {nothing},
+        $some {
+          _ → view.
+          (((view $settings) equals (set $before)) and ((set $after) fit (parts $fields))) match [
+            $true {parts with [$views ((parts $views) with (view with [$settings (set $after)]))]},
+            $false {nothing}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Whether the parts of a file can be a database.
+core {DatabaseParts $parts fit together} Boolean {
+  parts $rows → rows.
+  (entries of rows) map {_ $key} → names.
+  parts $views → views.
+  (views map {_ $id}) are different → hasNames.
+  views all {((_ $rows) are the ones of names) and ((_ $settings) fit (parts $fields))} → areRight.
+  (entries of (parts $fields)) all {(rows in ((_ $value) $column)) all {(rows at _) is there}} → haveRows.
+  ((parts $fields) at (parts $primary)) match [$none {false}, $some {(name of kind (kind of (_ $column))) equals "text"}] → hasTitle.
+  ((hasNames and areRight) and (haveRows and hasTitle)) and ((length of views) greater than 0)
+}.
+
+# In a database every view shows every row and names every field once, every cell is of a row that is there, and the field
+# with the title is a text. There is at least one view.
+DatabaseParts made by [
+  # The database of a file or of a new page, or nothing when its parts do not fit together.
+  core {database of DatabaseParts $parts} Database? {(parts fit together) match [$true {Database of parts}, $false {nothing}]},
+  # The database after a change, or nothing when the change is for another one.
+  core {Database $database after DatabaseOperation $operation} Database? {
+    ((DatabaseParts of database) changed by operation) match [$none {nothing}, $some {Database of _}]
+  }
+] → Database.
+
+core {Database $database after all of (List of DatabaseOperation) $operations} Database? {
+  operations fold from ((Database?) [$some database]) {
+    _ → step.
+    (step $accumulated) match [$none {nothing}, $some {_ after (step $item)}]
+  }
+}.
+
+# --- What the rest of the app asks ---
+
+core {field FieldId $id of Database $database} Field? {(database $fields) at id}.
+
+core {row RowId $id of Database $database} Row? {(database $rows) at id}.
+
+core {view ViewId $id of Database $database} View? {view id in (database $views)}.
+
+core {row RowId $id with its cells in Database $database} PlacedRow? {placed row id in (DatabaseParts of database)}.
+
+# A field without the cells of an earlier type that were in rows that are not there any more.
+core {Field $field for the rows of Database $database} Field {
+  (entries of (field $earlier)) keep {((database $rows) at (_ $key)) equals nothing} → gone.
+  field with [
+    $earlier (gone fold from (field $earlier) {(_ $accumulated) without ((_ $item) $key)})
+  ]
+}.
+
+core {field FieldId $id with its cells in Database $database} PlacedField? {placed field id in (DatabaseParts of database)}.
+
+core {cell of RowId $row and FieldId $field in Database $database} Cell? {
+  (field field of database) match [$none {nothing}, $some {cell of row in (_ $column)}]
+}.

@@ -1,0 +1,278 @@
+# Days, times of a day and instants, with the formats of the original.
+#
+# A date that a person writes is a day of the calendar, and maybe a time on the clock. It has no time zone, so it stays
+# the same wherever the page opens. What the app notes by itself, such as when a row was created, is an instant with the
+# offset of the place where it happened.
+
+# A day, by its number: 0 is 1 January 1970, and the days before that are negative.
+Integer → Day.
+
+Struct [
+  $year Integer,
+  $month (Bounded [$minimum 1, $maximum 12]),
+  $day (Bounded [$minimum 1, $maximum 31])
+] → CalendarDay.
+
+# The minutes since midnight.
+Bounded [$minimum 0, $maximum 1439] → ClockTime.
+
+# When something happened: the milliseconds since 1970, and the minutes that the clocks there are ahead of UTC.
+Struct [$milliseconds Integer, $offset Integer] → Moment.
+
+# --- Days ---
+
+# The quotient that is not more than the exact one, also for negative numbers.
+core {Integer $number shared by Integer $divisor} Integer {
+  (number divided by divisor)! → quotient.
+  ((remainder of number divided by divisor) less than 0) match [$true {(quotient minus 1)!}, $false {quotient}]
+}.
+
+core {what is left of Integer $number shared by Integer $divisor} Integer {(number minus ((number shared by divisor) times divisor)!)!}.
+
+# The day of a date, counting years from March, so that the day that some years have more is the last one.
+core {day of CalendarDay $date} Day {
+  Integer of (date $month) → month.
+  (month at most 2) match [$true {((date $year) minus 1)!}, $false {date $year}] → year.
+  (month at most 2) match [$true {(month plus 9)!}, $false {(month minus 3)!}] → sinceMarch.
+  year shared by 400 → era.
+  (year minus (era times 400)!)! → inEra.
+  ((((153 times sinceMarch)! plus 2)! divided by 5)! plus (Integer of (date $day)))! → inYear.
+  (((inEra times 365)! plus (inEra divided by 4)!)! minus (inEra divided by 100)!)! → before.
+  Day of ((((era times 146097)! plus before)! plus inYear)! minus 719469)!
+}.
+
+core {date of Day $day} CalendarDay {
+  ((Integer of day) plus 719468)! → days.
+  days shared by 146097 → era.
+  (days minus (era times 146097)!)! → inEra.
+  (((inEra minus (inEra divided by 1460)!)! plus (inEra divided by 36524)!)! minus (inEra divided by 146096)!)! → left.
+  (left divided by 365)! → year.
+  (inEra minus (((year times 365)! plus (year divided by 4)!)! minus (year divided by 100)!)!)! → inYear.
+  (((5 times inYear)! plus 2)! divided by 153)! → sinceMarch.
+  ((inYear minus (((153 times sinceMarch)! plus 2)! divided by 5)!)! plus 1)! → number.
+  (sinceMarch less than 10) match [$true {(sinceMarch plus 3)!}, $false {(sinceMarch minus 9)!}] → month.
+  (month at most 2) match [$true {1}, $false {0}] → more.
+  CalendarDay [
+    $year (((year plus (era times 400)!)!) plus more)!,
+    $month ((Bounded [$minimum 1, $maximum 12]) of month)!,
+    $day ((Bounded [$minimum 1, $maximum 31]) of number)!
+  ]
+}.
+
+# The day with some numbers, if the calendar has it: 30 February does not exist.
+core {day Integer $day of month Integer $month of year Integer $year} Day? {
+  (((month at least 1) and (month at most 12)) and ((day at least 1) and (day at most 31))) and ((year at least 0) and (year at most 9999)) → isNear.
+  isNear match [
+    $false {nothing},
+    $true {
+      CalendarDay [
+        $year year,
+        $month ((Bounded [$minimum 1, $maximum 12]) of month)!,
+        $day ((Bounded [$minimum 1, $maximum 31]) of day)!
+      ] → date.
+      day of date → found.
+      ((date of found) equals date) match [$true {found}, $false {nothing}]
+    }
+  ]
+}.
+
+core {Day $day moved by Integer $count} Day {Day of ((Integer of day) plus count)!}.
+
+core {days from Day $first to Day $second} Integer {((Integer of second) minus (Integer of first))!}.
+
+# 0 is Monday.
+core {weekday of Day $day} Integer {what is left of ((Integer of day) plus 3)! shared by 7}.
+
+core {first day of the month of Day $day} Day {day of ((date of day) with [$day 1])}.
+
+core {first day of the year of Day $day} Day {day of ((date of day) with [$day 1, $month 1])}.
+
+core {first day of the week of Day $day} Day {day moved by (0 minus (weekday of day))!}.
+
+# --- Instants ---
+
+core {minutes on the clock of Moment $moment} Integer {((moment $milliseconds) shared by 60000) plus (moment $offset); _!}.
+
+core {day of Moment $moment} Day {Day of ((minutes on the clock of moment) shared by 1440)}.
+
+core {time of Moment $moment} ClockTime {
+  (ClockTime of (what is left of (minutes on the clock of moment) shared by 1440))!
+}.
+
+# --- As text ---
+
+Sum [
+  # 03/14/2022
+  $monthDayYear Nothing,
+  # 2022/03/14
+  $yearMonthDay Nothing,
+  # 2022-03-14
+  $iso Nothing,
+  # Mar 14, 2022
+  $friendly Nothing,
+  # 14/03/2022
+  $dayMonthYear Nothing,
+  # March 14, 2022
+  $full Nothing
+] → DateFormat.
+
+Sum [$hours24 Nothing, $hours12 Nothing] → TimeFormat.
+
+core {Integer $number with NaturalNumber $count digits} U8String {
+  U8String of number → digits.
+  length of digits → length.
+  (length at least count) match [
+    $true {digits},
+    $false {
+      (0 until ((Integer of count)! minus (Integer of length)!)!) map {"0"}; _ followed by [digits]; separated by ""
+    }
+  ]
+}.
+
+core {month names} (List of U8String) {
+  [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+  ]
+}.
+
+core {name of the month of CalendarDay $date} U8String {(month names) at (NaturalNumber of ((Integer of (date $month)) minus 1)!)!}.
+
+core {first three letters of U8String $name} U8String {U8String of (first 3 of ((List of Char) of name))}.
+
+core {Day $day as DateFormat $format} U8String {
+  date of day → date.
+  (date $year) with 4 digits → year.
+  (Integer of (date $month)) with 2 digits → month.
+  Integer of (date $day) → number.
+  number with 2 digits → day2.
+  name of the month of date → name.
+  format match [
+    $monthDayYear {[month, day2, year] separated by "/"},
+    $yearMonthDay {[year, month, day2] separated by "/"},
+    $iso {[year, month, day2] separated by "-"},
+    $friendly {[first three letters of name, " ", day2, ", ", year] separated by ""},
+    $dayMonthYear {[day2, month, year] separated by "/"},
+    $full {[name, " ", U8String of number, ", ", year] separated by ""}
+  ]
+}.
+
+core {ClockTime $time as TimeFormat $format} U8String {
+  Integer of time → minutes.
+  (minutes divided by 60)! → hour.
+  (remainder of minutes divided by 60) with 2 digits → minute.
+  format match [
+    $hours24 {[hour with 2 digits, minute] separated by ":"},
+    $hours12 {
+      (remainder of hour divided by 12) → left.
+      (left equals 0) match [$true {12}, $false {left}] → shown.
+      (hour less than 12) match [$true {" AM"}, $false {" PM"}] → half.
+      [shown with 2 digits, ":", minute, half] separated by ""
+    }
+  ]
+}.
+
+# --- From text ---
+
+core {number in U8String $digits of at most NaturalNumber $count digits} Integer? {
+  (List of Char) of digits → letters.
+  (((length of letters) at least 1) and ((length of letters) at most count)) and (letters all {(_ at least "0") and (_ at most "9")}) → isNumber.
+  isNumber match [$true {Integer from digits}, $false {nothing}]
+}.
+
+# The day in three numbers of a text, whose places in the text are the ones of the year, the month and the day.
+core {
+  day in U8String $text between U8String $sign with year at NaturalNumber $year and month at NaturalNumber $month and day at NaturalNumber $day
+} Day? {
+  text split by sign → parts.
+  ((length of parts) equals 3) match [
+    $false {nothing},
+    $true {
+      number in (parts at year) of at most 4 digits → first.
+      number in (parts at month) of at most 2 digits → second.
+      number in (parts at day) of at most 2 digits → third.
+      ((not (first equals nothing)) and (not (second equals nothing))) and (not (third equals nothing)) → areThere.
+      areThere match [$true {day third! of month second! of year first!}, $false {nothing}]
+    }
+  ]
+}.
+
+# The day in a text such as `March 14, 2022` or `Mar 14, 2022`.
+core {day with the name of a month in U8String $text} Day? {
+  (text split by ",") separated by "" → plain.
+  (plain split by " ") keep {not (_ equals "")} → words.
+  ((length of words) equals 3) match [
+    $false {nothing},
+    $true {
+      words at 0 → name.
+      first of ((month names) numbered) where {((_ $item) equals name) or ((first three letters of (_ $item)) equals name)}; match [
+        $none {nothing},
+        $some {
+          (Integer of (_ $index))! → place.
+          number in (words at 1) of at most 2 digits → day.
+          number in (words at 2) of at most 4 digits → year.
+          ((day equals nothing) or (year equals nothing)) match [$true {nothing}, $false {day day! of month (place plus 1)! of year year!}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {first there of (List of (Day?)) $days} Day? {
+  first of days where {not (_ equals nothing)}; match [$none {nothing}, $some {_}]
+}.
+
+# The day that a text says, in the order in which the original tries its forms: `3/4/2022` is 4 March.
+core {day in U8String $text} Day? {
+  first there of [
+    day in text between "-" with year at 0 and month at 1 and day at 2,
+    day in text between "/" with year at 0 and month at 1 and day at 2,
+    day in text between "/" with year at 2 and month at 0 and day at 1,
+    day with the name of a month in text,
+    day in text between "/" with year at 2 and month at 1 and day at 0
+  ]
+}.
+
+# The time in a text such as `18:05` or `06:05 PM`.
+core {time in U8String $text} ClockTime? {
+  (text split by " ") keep {not (_ equals "")} → words.
+  ((length of words) at least 1) match [$true {(words at 0) split by ":"}, $false {[]}] → parts.
+  ((length of words) equals 2) match [$true {words at 1}, $false {""}] → half.
+  (((length of parts) equals 2) and ((length of words) at most 2)) and ((["", "AM", "PM", "am", "pm"]) contains half) → hasForm.
+  hasForm match [
+    $false {nothing},
+    $true {
+      number in (parts at 0) of at most 2 digits → hour.
+      number in (parts at 1) of at most 2 digits → minute.
+      ((hour equals nothing) or (minute equals nothing)) match [
+        $true {nothing},
+        $false {
+          ((half equals "") match [$true {hour! at most 23}, $false {(hour! at least 1) and (hour! at most 12)}]) and (minute! at most 59) → isTime.
+          isTime match [
+            $false {nothing},
+            $true {
+              (half equals "") match [
+                $true {hour!},
+                $false {
+                  remainder of hour! divided by 12 → before.
+                  (["PM", "pm"] contains half) match [$true {(before plus 12)!}, $false {before}]
+                }
+              ] → hours.
+              (ClockTime of ((hours times 60)! plus minute!)!)!
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.

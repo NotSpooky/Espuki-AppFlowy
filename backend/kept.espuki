@@ -15,17 +15,23 @@ import "blocks.espuki" only [BlockTree].
 
 import "document.espuki" only [Document, Operation, {_ after all of _}, {document of _}, {trees of _}].
 
+import "columns.espuki".
+
+import "conversions.espuki" only [Field].
+
+import "database.espuki".
+
 import "encodings" only [{hexadecimal text of _}].
 
 import "hashes" only [{sha256 of _}].
 
-import "identifiers.espuki" only [PageId].
+import "identifiers.espuki" only [FieldId, PageId, RowId].
 
 import "json" only [Json, JsonText, {json value of _}, {text of _}].
 
 import "json_values.espuki" only [{json from _}, {value of _ in _}].
 
-import "lists.espuki" only [{_ is there}].
+import "lists.espuki" only [{_ are different}, {_ is there}].
 
 import "streams" only [{utf8 bytes of _}].
 
@@ -67,6 +73,91 @@ core {Workspace $workspace after all of (List of WorkspaceChange) $changes} Work
   }
 }.
 
+# A whole database in a file, with a list for each row and not one for each column: a row has its name once, and its cells
+# in the order of the fields.
+Struct [
+  $id FieldId,
+  $name U8String,
+  $kind FieldKind,
+  $earlier (Map [$key RowId, $value Cell])
+] → KeptField.
+
+Struct [$id RowId, $row Row, $cells (List of Cell?)] → KeptRow.
+
+Struct [
+  $primary FieldId,
+  $fields (List of KeptField),
+  $rows (List of KeptRow),
+  $views (List of View)
+] → KeptDatabase.
+
+core {Database $database as kept} KeptDatabase {
+  entries of (database $fields) → fields.
+  KeptDatabase [
+    $primary (database $primary),
+    $fields (fields map {
+      _ → entry.
+      entry $value → field.
+      KeptField [
+        $id (entry $key),
+        $name (field $name),
+        $kind (kind of (field $column)),
+        $earlier (field $earlier)
+      ]
+    }),
+    $rows ((entries of (database $rows)) map {
+      _ → row.
+      KeptRow [
+        $id (row $key),
+        $row (row $value),
+        $cells (fields map {cell of (row $key) in ((_ $value) $column)})
+      ]
+    }),
+    $views (database $views)
+  ]
+}.
+
+core {column of KeptField $field at NaturalNumber $place in (List of KeptRow) $rows} Column? {
+  rows fold from ((Column?) [$some (empty column for (field $kind))]) {
+    _ → step.
+    step $item → row.
+    (step $accumulated) match [$none {nothing}, $some {_ having ((row $cells) at place) for (row $id)}]
+  }
+}.
+
+core {field of KeptField $kept with Column $column} Field {Field [$name (kept $name), $column column, $earlier (kept $earlier)]}.
+
+core {database from KeptDatabase $kept} Database? {
+  kept $fields → fields.
+  kept $rows → rows.
+  ((fields map {_ $id}) are different) and ((rows map {_ $id}) are different) → areDifferent.
+  # Every row has a cell, or nothing, for every field.
+  (areDifferent and (rows all {(length of (_ $cells)) equals (length of fields)})) match [
+    $false {nothing},
+    $true {
+      (fields numbered) map {column of (_ $item) at (_ $index) in rows} → columns.
+      (columns all {_ is there}) match [
+        $false {nothing},
+        $true {
+          database of (DatabaseParts [
+            $primary (kept $primary),
+            $fields ((fields paired with columns) fold from ((Map [$key FieldId, $value Field]) of []) {
+              _ → step.
+              step $item → pair.
+              (step $accumulated) with ((pair $first) $id) as (field of (pair $first) with (pair $second)!)
+            }),
+            $rows (rows fold from ((Map [$key RowId, $value Row]) of []) {
+              _ → step.
+              (step $accumulated) with ((step $item) $id) as ((step $item) $row)
+            }),
+            $views (kept $views)
+          ])
+        }
+      ]
+    }
+  ]
+}.
+
 # --- Writing ---
 
 core {code of U8String $content after U8String $before} U8String {
@@ -94,6 +185,8 @@ core {start of a file with JsonText $json holding U8String $what} KeptLine {
 core {whole file of Document $document} KeptLine {start of a file with (json from (trees of document)) holding "document"}.
 
 core {whole file of Workspace $workspace} KeptLine {start of a file with (json from (workspace as kept)) holding "workspace"}.
+
+core {whole file of Database $database} KeptLine {start of a file with (json from (database as kept)) holding "database"}.
 
 # --- Reading ---
 
@@ -235,5 +328,12 @@ core {workspace in the file U8String $text} (FileReading of Workspace) {
   } and changing with {
     _ → step.
     (value of (List of WorkspaceChange) in (step $change)) match [$none {nothing}, $some {(step $value) after all of _}]
+  }
+}.
+
+core {database in the file U8String $text} (FileReading of Database) {
+  Database kept in text holding "database" starting with {(value of KeptDatabase in _) match [$none {nothing}, $some {database from _}]} and changing with {
+    _ → step.
+    (value of (List of DatabaseOperation) in (step $change)) match [$none {nothing}, $some {(step $value) after all of _}]
   }
 }.

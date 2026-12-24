@@ -19,3 +19,32 @@ core {((Type $item)?) $value is there} Boolean {not (value equals ((item?) of no
 core {position in (List of (Type $item)) $items of (item) $wanted} NaturalNumber? {
   first of (items numbered) where {(_ $item) equals wanted}; match [$none {nothing}, $some {(_ $index)}]
 }.
+
+# Whether no name is there twice.
+core {(List of (Type $name)) $names are different} Boolean {
+  length of (names fold from ((Map [$key name, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true}) → count.
+  count equals (length of names)
+}.
+
+# Whether two lists have the same names, each one once, in any order.
+core {(List of (Type $name)) $names are the ones of (List of name) $others} Boolean {
+  others fold from ((Map [$key name, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → known.
+  (((length of names) equals (length of others)) and (names are different)) and (names all {(known at _) equals true})
+}.
+
+# The item right before another one, or nothing for the first one.
+core {item before (Type $item) $wanted in (List of item) $items} item? {
+  (position in items of wanted) match [$none {nothing}, $some {last of (first _ of items)}]
+}.
+
+# The list with an item after another one, or at its start, or nothing when that one is not there.
+core {(List of (Type $item)) $items with (item) $added after (item?) $before} (List of item)? {
+  before match [
+    $none {[added] followed by items},
+    $some {
+      (position in items of _) match [$none {nothing}, $some {items with [added] in the place of 0 at (_ plus 1)!}]
+    }
+  ]
+}.
+
+core {(List of (Type $item)) $items without the (item) $removed} (List of item) {items keep {not (_ equals removed)}}.

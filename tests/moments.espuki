@@ -1,0 +1,65 @@
+# Days and times in the formats of the original (`date_type_option.rs` and `template/date_parse.rs` of `collab-database` at
+# `4dfccef`), and the days of the calendar.
+import "../backend/moments.espuki".
+
+import "tools/cases.espuki".
+
+core {ides} Day {(day 14 of month 3 of year 2022)!}.
+
+core {all formats of Day $day} U8String {
+  [
+    DateFormat [$monthDayYear nothing],
+    DateFormat [$yearMonthDay nothing],
+    DateFormat [$iso nothing],
+    DateFormat [$friendly nothing],
+    DateFormat [$dayMonthYear nothing],
+    DateFormat [$full nothing]
+  ] map {day as _}; separated by " | "
+}.
+
+core {iso Day? $day} U8String {day match [$none {"none"}, $some {_ as (DateFormat [$iso nothing])}]}.
+
+core {iso days in (List of U8String) $texts} U8String {texts map {iso (day in _)}; separated by " "}.
+
+core {times in (List of U8String) $texts} U8String {
+  texts map {
+    (time in _) match [$none {"none"}, $some {_ as (TimeFormat [$hours24 nothing])}]
+  }; separated by " "
+}.
+
+# Every day of 1,000 years, whose number goes to a date and back.
+core {days that change in a round trip} NaturalNumber {
+  count of ((0 until 365250) map {(_ minus 200000)!}) where {
+    Day of _ → day.
+    not ((day of (date of day)) equals day)
+  }
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "show a day in every format" giving (all formats of ides) as "03/14/2022 | 2022/03/14 | 2022-03-14 | Mar 14, 2022 | 14/03/2022 | March 14, 2022",
+    it should "show a day with one digit" giving ((day 1 of month 1 of year 2023)! as (DateFormat [$friendly nothing])) as "Jan 01, 2023",
+    it should "count from 1970" giving (U8String of (Integer of ides)) as "19065",
+    it should "keep every day" giving (U8String of (days that change in a round trip)) as "0",
+    it should "read days" giving (iso days in [
+      "2022-03-14",
+      "2022/03/14",
+      "03/14/2022",
+      "March 14, 2022",
+      "14/03/2022",
+      "3/4/2022"
+    ]) as "2022-03-14 2022-03-14 2022-03-14 2022-03-14 2022-03-14 2022-03-04",
+    it should "refuse days that do not exist" giving (iso days in ["2022-02-30", "30/30/2022", "hello", "2022-3", ""]) as "none none none none none",
+    it should "read times" giving (times in ["18:05", "06:05 PM", "12:00 AM", "12:00 PM", "25:00", "13:00 PM", "5"]) as "18:05 18:05 00:00 12:00 none none none",
+    it should "show a time of twelve hours" giving ((time in "18:05")! as (TimeFormat [$hours12 nothing])) as "06:05 PM",
+    # group_id_name_test of the date groups
+    it should "find the start of a week, a month and a year" giving ([
+      first day of the week of (ides moved by 3),
+      first day of the month of ides,
+      first day of the year of ides
+    ] map {iso _}; separated by " ") as "2022-03-14 2022-03-01 2022-01-01",
+    it should "use the offset of the place where something happened" giving (iso (day of (Moment [$milliseconds 1647216000000, $offset -360]))) as "2022-03-13"
+  ]
+}.
+
+shell {main} Nothing {check cases}.

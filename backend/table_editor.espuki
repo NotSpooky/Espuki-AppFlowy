@@ -1,0 +1,1034 @@
+# The editor of a database: the view that a person sees, the cell that they chose, what is open over it, undo and redo,
+# and what the disk does not have yet. Every change goes through the operations of `database.espuki`.
+#
+# The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
+# does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "arranging.espuki" only [
+  Group,
+  {cell for _ after _ with _ in _},
+  {cells that pass in _ of _},
+  {groups of _ by _ in _ at _},
+  {result of _ for _ in _ of _},
+  {rows shown in _ of _},
+  {_ can make groups}
+].
+
+import "columns.espuki".
+
+import "conversions.espuki" only [
+  Field,
+  RowTimes,
+  {_ as _ after _},
+  {option colors},
+  {options of kind _},
+  {trimmed _}
+].
+
+import "amounts.espuki" only [{plain text of _}].
+
+import "database.espuki".
+
+import "history.espuki".
+
+import "identifiers.espuki".
+
+import "lists.espuki" only [{_ is there}, {item before _ in _}, {position in _ of _}].
+
+import "moments.espuki" only [Day, Moment, {day of _}].
+
+import "table_changes.espuki".
+
+# --- What the page and the editor say to each other ---
+
+Sum [
+  $up Nothing,
+  $down Nothing,
+  $left Nothing,
+  $right Nothing,
+  $next Nothing,
+  $previous Nothing
+] → Direction.
+
+# What a person did in the grid with keys or by dragging an edge, and what they see.
+# @contract grid-messages
+Sum [
+  # The first row in sight and how many fit.
+  $seen (Struct [$first NaturalNumber, $count NaturalNumber]),
+  $moved Direction,
+  $entered Nothing,
+  $escaped Nothing,
+  # Letters for the chosen cell, from a key or from the clipboard.
+  $wrote U8String,
+  $pasted U8String,
+  $cleared Nothing,
+  $widened (Struct [$field FieldId, $width NaturalNumber]),
+  $undo Nothing,
+  $redo Nothing
+] → GridMessage.
+
+# --- What a person does ---
+
+Struct [$row RowId, $field FieldId] → CellPlace.
+
+# What is open over the database. Only one thing can be.
+Sum [
+  $nothing Nothing,
+  # What writes in a cell that is not only a text: options, dates and checklists.
+  $cell CellPlace,
+  $option (Struct [$field FieldId, $option OptionId]),
+  $row RowId,
+  $card (Struct [$row RowId, $group GroupKey]),
+  $deleteRow RowId,
+  $field FieldId,
+  # The kinds for a new field to the side of another one, or at the end.
+  $newField FieldSpot,
+  $kind FieldId,
+  $deleteField FieldId,
+  $clearField FieldId,
+  $calculation FieldId,
+  $group GroupKey,
+  $filters Nothing,
+  $filter NaturalNumber,
+  $newFilter Nothing,
+  $sorts Nothing,
+  $newSort Nothing,
+  $properties Nothing,
+  $grouping Nothing,
+  $newView Nothing,
+  $view Nothing,
+  $deleteView Nothing,
+  $export Nothing
+] → TablePanel.
+
+Sum [$atEnd Nothing, $before FieldId, $after FieldId] → FieldSpot.
+
+Sum [$atStart Nothing, $atEnd Nothing, $above RowId, $below RowId] → RowSpot.
+
+Sum [$row RowId, $field FieldId, $card (Struct [$row RowId, $group GroupKey])] → Dragged.
+
+Sum [
+  $said GridMessage,
+  $opened TablePanel,
+  $closed Nothing,
+  # The text of the field of a panel: a search, a name or a new item.
+  $typed U8String,
+  $chose CellPlace,
+  # A text in a cell, which the person goes on writing until `$finished`.
+  $wrote (Struct [$place CellPlace, $text U8String]),
+  $finished Nothing,
+  $cell (Struct [$place CellPlace, $change CellChange]),
+  # From the text of the panel: the option with that name, a new one, or a new item.
+  $optionMade CellPlace,
+  $itemMade CellPlace,
+  $timeShown (Struct [$place CellPlace, $isShown Boolean]),
+  $rowAdded (Struct [$spot RowSpot, $group GroupKey?, $opens Boolean]),
+  $rowDuplicated RowId,
+  $rowRemoved RowId,
+  # Among the rows of the view, or among the cards of a group.
+  $rowShifted (Struct [$row RowId, $isUp Boolean, $group GroupKey?]),
+  $rowOpened RowId,
+  $rowLeft Nothing,
+  $cardMoved (Struct [$row RowId, $from GroupKey, $to GroupKey]),
+  $dragged Dragged,
+  # Before a row, a field or a card, or at the end of a group.
+  $droppedOnRow RowId,
+  $droppedOnField FieldId,
+  $droppedInGroup (Struct [$group GroupKey, $before RowId?]),
+  $fieldAdded (Struct [$kind FieldKind, $name U8String, $spot FieldSpot]),
+  $fieldNamed (Struct [$field FieldId, $name U8String]),
+  $fieldTurned (Struct [$field FieldId, $kind FieldKind]),
+  $fieldSet (Struct [$field FieldId, $change KindChange]),
+  $optionAdded FieldId,
+  $fieldCopied (Struct [$field FieldId, $name U8String]),
+  $fieldCleared FieldId,
+  $fieldRemoved FieldId,
+  $view SettingsChange,
+  $groupShifted (Struct [$key GroupKey, $isLeft Boolean]),
+  $loadedMore GroupKey,
+  $viewAdded (Struct [$layout Layout, $name U8String]),
+  $laidOut Layout,
+  $viewOpened ViewId,
+  $viewRemoved Nothing,
+  $undone Nothing,
+  $redone Nothing
+] → TableAction.
+
+# --- The state ---
+
+# What a person writes in a cell, which can be a text that is no number yet, and whether the cell has a part of it.
+Struct [$place CellPlace, $text U8String, $hasChanged Boolean] → Writing.
+
+# What the open view shows, which only a change computes again.
+Struct [
+  $rows (List of RowId),
+  $groups (List of Group),
+  $results (Map [$key FieldId, $value U8String])
+] → Arrangement.
+
+Struct [$first NaturalNumber, $count NaturalNumber] → RowWindow.
+
+Struct [
+  $database Database,
+  $names Names,
+  $view ViewId,
+  $arranged Arrangement,
+  $window RowWindow,
+  $selected CellPlace?,
+  $writing Writing?,
+  $panel TablePanel,
+  $typed U8String,
+  $history (History of DatabaseOperation and CellPlace),
+  $unsaved (List of DatabaseOperation),
+  # A group is here once for each time that the person asked for more of its cards.
+  $loaded (List of GroupKey),
+  # The row whose page is open.
+  $row RowId?,
+  $dragged Dragged?,
+  # The removed rows that had a document, whose files go when the database closes.
+  $gone (List of RowId)
+] → TableEditor.
+
+core {no table panel} TablePanel {TablePanel [$nothing nothing]}.
+
+core {main view of Database $database} View {(database $views) at 0}.
+
+# The view that a person sees.
+core {open view of TableEditor $editor} View {
+  (view (editor $view) of (editor $database)) match [$none {main view of (editor $database)}, $some {_}]
+}.
+
+core {arrangement of View $view in Database $database at Day $today} Arrangement {
+  rows shown in view of database → rows.
+  (view $settings) → settings.
+  ((settings $layout) equals (Layout [$board nothing])) match [
+    $true {
+      (settings $grouping) match [$none {[]}, $some {groups of rows by _ in database at today}]
+    },
+    $false {[]}
+  ] → (List of Group) groups.
+  Arrangement [
+    $rows rows,
+    $groups groups,
+    $results ((settings $calculations) fold from ((Map [$key FieldId, $value U8String]) of []) {
+      _ → step.
+      step $item → wanted.
+      (step $accumulated) with (wanted $field) as (result of (wanted $calculation) for rows in ((field (wanted $field) of database)! $column) of database)
+    })
+  ]
+}.
+
+core {TableEditor $editor arranged at Moment $now} TableEditor {
+  editor with [
+    $arranged (arrangement of (open view of editor) in (editor $database) at (day of now))
+  ]
+}.
+
+core {editor of Database $database with Names $names at Moment $now} TableEditor {
+  main view of database → view.
+  TableEditor [
+    $database database,
+    $names names,
+    $view (view $id),
+    $arranged (Arrangement [$rows [], $groups [], $results []]),
+    $window (RowWindow [$first 0, $count 40]),
+    $selected nothing,
+    $writing nothing,
+    $panel (no table panel),
+    $typed "",
+    $history (no history of DatabaseOperation and CellPlace),
+    $unsaved [],
+    $loaded [],
+    $row nothing,
+    $dragged nothing,
+    $gone []
+  ]; _ arranged at now
+}.
+
+# --- Changing ---
+
+# The rows with a document that an operation takes away.
+core {removed documents of DatabaseOperation $operation} (List of RowId) {
+  operation match [
+    $rowRemoved {
+      _ → removed.
+      ((removed $row) $hasDocument) match [$true {[removed $id]}, $false {[]}]
+    },
+    $rowAdded {[]},
+    $rowMoved {[]},
+    $rowNoted {[]},
+    $cellSet {[]},
+    $fieldAdded {[]},
+    $fieldRemoved {[]},
+    $fieldNamed {[]},
+    $fieldSet {[]},
+    $fieldTurned {[]},
+    $viewAdded {[]},
+    $viewRemoved {[]},
+    $viewSet {[]}
+  ]
+}.
+
+core {names of (List of DatabaseOperation) $operations} U8String {(operations map {_ match {U8String of (_ $name)}}) separated by ", "}.
+
+core {TableEditor $editor with (List of DatabaseOperation) $operations done} TableEditor {
+  (editor $database) after all of operations → next.
+  # The report of a failure shows the names.
+  names of operations → changes.
+  assert ((next is there) or (changes equals "")) because "The changes that the app makes fit the database that it has.".
+  flattened (operations map {removed documents of _}) → gone.
+  editor with [
+    $database next!,
+    $unsaved ((editor $unsaved) followed by operations),
+    $gone ((editor $gone) followed by gone)
+  ]
+}.
+
+# What a person had open goes away when what it is about is not there any more.
+core {TableEditor $editor checked} TableEditor {
+  editor $database → database.
+  (editor $selected) match [
+    $none {nothing},
+    $some {
+      ((row (_ $row) of database) is there) and ((field (_ $field) of database) is there) → isThere.
+      isThere match [$true {editor $selected}, $false {nothing}]
+    }
+  ] → (CellPlace?) selected.
+  (editor $row) match [
+    $none {nothing},
+    $some {((row _ of database) is there) match [$true {editor $row}, $false {nothing}]}
+  ] → (RowId?) row.
+  editor with [$selected selected, $row row, $view ((open view of editor) $id)]
+}.
+
+# Does some operations as one change for undo.
+core {
+  TableEditor $editor doing (List of DatabaseOperation) $operations at Moment $now
+} TableEditor {
+  ((length of operations) equals 0) match [
+    $true {editor},
+    $false {
+      (editor with operations done) with [
+        $history ((editor $history) after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before (editor $selected), $after (editor $selected)]) at nothing)
+      ] → next.
+      (next checked) arranged at now
+    }
+  ]
+}.
+
+core {
+  TableEditor $editor after the operations of (List of DatabaseOperation) $operations selecting CellPlace? $selected at Moment $now
+} TableEditor {
+  (editor with operations done) with [$selected selected, $writing nothing, $panel (no table panel)]; _ checked; _ arranged at now
+}.
+
+core {inverses of (List of DatabaseOperation) $operations} (List of DatabaseOperation) {(reversed operations) map {inverse of _}}.
+
+core {TableEditor $editor undoing at Moment $now} TableEditor {
+  (last of ((editor $history) $undo)) match [
+    $none {editor},
+    $some {
+      _ → change.
+      (editor after the operations of (inverses of (change $operations)) selecting (change $before) at now) with [$history ((editor $history) undone)]
+    }
+  ]
+}.
+
+core {TableEditor $editor redoing at Moment $now} TableEditor {
+  (last of ((editor $history) $redo)) match [
+    $none {editor},
+    $some {
+      _ → change.
+      (editor after the operations of (change $operations) selecting (change $after) at now) with [$history ((editor $history) redone)]
+    }
+  ]
+}.
+
+# --- Cells ---
+
+core {kind at CellPlace $place in Database $database} FieldKind? {
+  (field (place $field) of database) match [$none {nothing}, $some {kind of (_ $column)}]
+}.
+
+# Whether a cell has the type of a field. The field can have got another one after the page sent what a person did.
+core {Cell? $cell fits FieldKind $kind} Boolean {
+  cell match [
+    $none {true},
+    $some {(U8String of (_ match {_ $name})) equals (name of kind kind)}
+  ]
+}.
+
+core {
+  setting the cell at CellPlace $place to Cell? $cell in Database $database at Moment $now
+} (List of DatabaseOperation) {
+  (row (place $row) of database) match [
+    $none {[]},
+    $some {
+      _ $times → times.
+      cell of (place $row) and (place $field) in database → before.
+      (kind at place in database) match [$none {false}, $some {cell fits _}] → fits.
+      ((before equals cell) or (not fits)) match [
+        $true {[]},
+        $false {
+          [
+            DatabaseOperation [
+              $cellSet [
+                $row (place $row),
+                $field (place $field),
+                $before before,
+                $after cell,
+                $modifiedBefore (times $modified),
+                $modifiedAfter now
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {
+  changing CellPlace $place with CellChange $change in Database $database at Moment $now
+} (List of DatabaseOperation) {
+  (kind at place in database) match [
+    $none {[]},
+    $some {
+      _ → kind.
+      cell of (place $row) and (place $field) in database → before.
+      setting the cell at place to (before after change in kind) in database at now
+    }
+  ]
+}.
+
+core {FieldKind $kind is written as a text} Boolean {["text", "number", "url"] contains (name of kind kind)}.
+
+# The text that a person changes in a cell. A number shows without its format.
+core {text to write at CellPlace $place in Database $database} U8String {
+  (cell of (place $row) and (place $field) in database) match [
+    $none {""},
+    $some {
+      _ match [
+        $text {_},
+        $url {_},
+        $number {plain text of _},
+        $date {""},
+        $single {""},
+        $multiple {""},
+        $checkbox {""},
+        $checklist {""}
+      ]
+    }
+  ]
+}.
+
+core {TableEditor $editor without what it was writing at Moment $now} TableEditor {
+  (editor $writing) match [
+    $none {editor},
+    # The row can have another place now.
+    $some {(editor with [$writing nothing]) arranged at now}
+  ]
+}.
+
+# Chooses a cell, and opens what writes in it.
+core {TableEditor $editor choosing CellPlace $place at Moment $now} TableEditor {
+  editor without what it was writing at now; _ with [$selected place, $panel (no table panel), $typed ""] → next.
+  (kind at place in (next $database)) match [
+    $none {next with [$selected nothing]},
+    $some {
+      _ → kind.
+      (kind is written as a text) match [
+        $true {
+          next with [
+            $writing (Writing [
+              $place place,
+              $text (text to write at place in (next $database)),
+              $hasChanged false
+            ])
+          ]
+        },
+        $false {
+          (["single", "multiple", "date", "checklist"] contains (name of kind kind)) match [$true {next with [$panel (TablePanel [$cell place])]}, $false {next}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {TableEditor $editor writing U8String $text at CellPlace $place at Moment $now} TableEditor {
+  (editor $writing) match [
+    $none {nothing},
+    $some {((_ $place) equals place) match [$true {editor $writing}, $false {nothing}]}
+  ] → (Writing?) going.
+  (going is there) match [
+    $true {editor},
+    $false {(editor without what it was writing at now) with [$selected place]}
+  ] → ready.
+  changing place with (CellChange [$text text]) in (ready $database) at now → operations.
+  going match [$none {false}, $some {_ $hasChanged}] → goesOn.
+  ((length of operations) equals 0) match [
+    $true {ready with [$writing (Writing [$place place, $text text, $hasChanged goesOn])]},
+    $false {
+      # The rows stay where they are until the person ends, and undo takes everything back at once.
+      (goesOn match [
+        $true {(editor $history) with operations in its last change},
+        $false {
+          (editor $history) after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before place, $after place]) at nothing
+        }
+      ]) → history.
+      (ready with operations done) with [
+        $history history,
+        $writing (Writing [$place place, $text text, $hasChanged true])
+      ]
+    }
+  ]
+}.
+
+core {names of the fields in View $view} (List of FieldId) {((view $settings) $fields) keep {not (_ $isHidden)}; map {_ $field}}.
+
+core {(List of (Type $item)) $items at place Integer $place} item? {
+  ((place less than 0) or (place at least (Integer of (length of items))!)) match [$true {nothing}, $false {items at (NaturalNumber of place)!}]
+}.
+
+# The cell beside another one. After the last one of a row comes the first one of the next row.
+core {CellPlace $place moved Direction $direction in TableEditor $editor} CellPlace {
+  (editor $arranged) $rows → rows.
+  names of the fields in (open view of editor) → fields.
+  position in rows of (place $row) → row.
+  position in fields of (place $field) → field.
+  ((row equals nothing) or (field equals nothing)) match [
+    $true {place},
+    $false {
+      (Integer of row!)! → down.
+      (Integer of field!)! → right.
+      (Integer of (length of fields))! → width.
+      direction match [
+        $up {[(down minus 1)!, right]},
+        $down {[(down plus 1)!, right]},
+        $left {[down, (right minus 1)!]},
+        $right {[down, (right plus 1)!]},
+        $next {
+          ((right plus 1)! equals width) match [$true {[(down plus 1)!, 0]}, $false {[down, (right plus 1)!]}]
+        },
+        $previous {
+          (right equals 0) match [$true {[(down minus 1)!, (width minus 1)!]}, $false {[down, (right minus 1)!]}]
+        }
+      ] → (List of Integer) moved.
+      rows at place (moved at 0) → newRow.
+      fields at place (moved at 1) → newField.
+      ((newRow equals nothing) or (newField equals nothing)) match [$true {place}, $false {CellPlace [$row newRow!, $field newField!]}]
+    }
+  ]
+}.
+
+core {TableEditor $editor moving Direction $direction at Moment $now} TableEditor {
+  editor without what it was writing at now → next.
+  (next $selected) match [
+    $some {next with [$selected (_ moved direction in next), $panel (no table panel)]},
+    $none {
+      ((first of ((next $arranged) $rows)) equals nothing) match [
+        $true {next},
+        $false {
+          next with [
+            $selected (CellPlace [
+              $row (first of ((next $arranged) $rows))!,
+              $field ((names of the fields in (open view of next)) at 0)
+            ])
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Rows ---
+
+# The cells of a new row in the order that a database gives them. When a field is there twice, the first one counts.
+core {(List of FieldCell) $cells as Database $database has them} (List of FieldCell) {
+  (entries of (database $fields)) map {
+    _ $key → field.
+    first of cells where {(_ $field) equals field}
+  }; keep {_ is there}; map {_!}
+}.
+
+core {RowSpot $spot in (List of RowId) $rows} RowId? {
+  spot match [
+    $atStart {nothing},
+    $atEnd {last of rows},
+    $above {item before _ in rows},
+    $below {_}
+  ]
+}.
+
+core {
+  adding RowId $id with (List of FieldCell) $cells at RowSpot $spot of ViewId $view in Database $database at Moment $now
+} DatabaseOperation {
+  DatabaseOperation [
+    $rowAdded (PlacedRow [
+      $id id,
+      $row (Row [$times (RowTimes [$created now, $modified now]), $hasDocument false]),
+      $cells (cells as database has them),
+      $places ((database $views) map {
+        _ → shown.
+        ((shown $id) equals view) match [$true {spot}, $false {RowSpot [$atEnd nothing]}] → place.
+        RowPlace [$view (shown $id), $after (place in (shown $rows))]
+      })
+    ])
+  ]
+}.
+
+# The cell that puts a row in a group, if it needs one.
+core {cells for GroupKey? $group in View $view of Database $database} (List of FieldCell) {
+  (((view $settings) $grouping) match [$none {nothing}, $some {_ $field}]) → (FieldId?) field.
+  ((group equals nothing) or (field equals nothing)) match [
+    $true {[]},
+    $false {
+      (cell for group! after (GroupKey [$none nothing]) with nothing in ((field field! of database)! $column)) match [$none {[]}, $some {[FieldCell [$field field!, $cell _]]}]
+    }
+  ]
+}.
+
+core {
+  TableEditor $editor adding a row at RowSpot $spot in GroupKey? $group opening it Boolean $opens at Moment $now
+} TableEditor {
+  editor without what it was writing at now → ready.
+  ready $database → database.
+  open view of ready → view.
+  new row 0 after (ready $names) → id.
+  (cells for group in view of database) followed by (cells that pass in view of database) → cells.
+  ready with [$names ((ready $names) after giving 1), $panel (no table panel)]; _ doing [adding id with cells at spot of (view $id) in database at now] at now → added.
+  opens match [
+    $true {added with [$row id, $selected nothing]},
+    $false {
+      # The person can write the title at once.
+      added choosing (CellPlace [$row id, $field (database $primary)]) at now
+    }
+  ]
+}.
+
+core {TableEditor $editor duplicating RowId $row at Moment $now} TableEditor {
+  editor $database → database.
+  (row row with its cells in database) match [
+    $none {editor},
+    $some {
+      _ $cells → cells.
+      new row 0 after (editor $names) → id.
+      (editor with [$names ((editor $names) after giving 1), $panel (no table panel)]) doing [
+        adding id with cells at (RowSpot [$below row]) of ((open view of editor) $id) in database at now
+      ] at now
+    }
+  ]
+}.
+
+core {TableEditor $editor removing the row RowId $row at Moment $now} TableEditor {
+  (row row with its cells in (editor $database)) match [
+    $none {editor},
+    $some {
+      (editor with [$panel (no table panel), $writing nothing]) doing [DatabaseOperation [$rowRemoved _]] at now
+    }
+  ]
+}.
+
+# Moves a row of the open view after another one, or to its start.
+core {moving RowId $row after RowId? $to in View $view} (List of DatabaseOperation) {
+  view $rows → rows.
+  item before row in rows → from.
+  (((rows contains row) and (not (to equals row))) and (not (from equals to))) match [
+    $true {
+      [DatabaseOperation [$rowMoved [$view (view $id), $row row, $from from, $to to]]]
+    },
+    $false {[]}
+  ]
+}.
+
+core {moving RowId $row before RowId $next in View $view} (List of DatabaseOperation) {
+  ((view $rows) contains next) match [
+    $false {[]},
+    $true {
+      item before next in (view $rows) → before.
+      # It is there already when it is the one before.
+      (before equals row) match [$true {[]}, $false {moving row after before in view}]
+    }
+  ]
+}.
+
+core {(List of RowId) $shown beside RowId $row going up Boolean $isUp} RowId? {
+  (position in shown of row) match [
+    $none {nothing},
+    $some {
+      shown at place (isUp match [$true {((Integer of _)! minus 1)!}, $false {((Integer of _)! plus 1)!}])
+    }
+  ]
+}.
+
+# One place up or down among the rows that show, or among the cards of its group.
+core {
+  shifting RowId $row up Boolean $isUp among (List of RowId) $shown in View $view
+} (List of DatabaseOperation) {
+  (shown beside row going up isUp) match [
+    $none {[]},
+    $some {
+      isUp match [$true {moving row before _ in view}, $false {moving row after _ in view}]
+    }
+  ]
+}.
+
+core {
+  TableEditor $editor moving the card of RowId $row from GroupKey $from to GroupKey $to before RowId? $next at Moment $now
+} TableEditor {
+  editor $database → database.
+  open view of editor → view.
+  ((view $settings) $grouping) match [
+    $none {editor},
+    $some {
+      _ $field → field.
+      CellPlace [$row row, $field field] → place.
+      (cell for to after from with (cell of row and field in database) in ((field field of database)! $column)) → cell.
+      (from equals to) match [$true {[]}, $false {setting the cell at place to cell in database at now}] → set.
+      next match [
+        $none {
+          # At the end of the group.
+          (first of ((editor $arranged) $groups) where {(_ $key) equals to}) match [
+            $none {[]},
+            $some {(last of (_ $rows)) match [$none {[]}, $some {moving row after _ in view}]}
+          ]
+        },
+        $some {moving row before _ in view}
+      ] → moves.
+      (editor with [$panel (no table panel), $dragged nothing]) doing (set followed by moves) at now
+    }
+  ]
+}.
+
+# --- Fields ---
+
+core {
+  adding FieldId $id as Field $field at FieldSpot $spot of ViewId $view in Database $database
+} DatabaseOperation {
+  DatabaseOperation [
+    $fieldAdded (PlacedField [
+      $id id,
+      $field field,
+      $places ((database $views) map {
+        _ → shown.
+        ((shown $settings) $fields) map {_ $field} → names.
+        ((shown $id) equals view) match [$true {spot}, $false {FieldSpot [$atEnd nothing]}]; match [$atEnd {last of names}, $before {item before _ in names}, $after {_}] → before.
+        FieldPlace [
+          $view (shown $id),
+          $after before,
+          $shown (ShownField [$field id, $width 150, $isHidden false])
+        ]
+      })
+    ])
+  ]
+}.
+
+core {
+  TableEditor $editor adding FieldKind $kind called U8String $name at FieldSpot $spot at Moment $now
+} TableEditor {
+  new field 0 after (editor $names) → id.
+  Field [$name name, $column (empty column for kind), $earlier []] → field.
+  (editor with [
+    $names ((editor $names) after giving 1),
+    $panel (TablePanel [$field id]),
+    $typed ""
+  ]) doing [
+    adding id as field at spot of ((open view of editor) $id) in (editor $database)
+  ] at now
+}.
+
+core {TableEditor $editor turning FieldId $field into FieldKind $kind at Moment $now} TableEditor {
+  (field field of (editor $database)) match [
+    $none {editor},
+    $some {
+      _ → before.
+      ((field equals ((editor $database) $primary)) or ((before $column) has the kind of kind)) match [
+        $true {editor},
+        $false {
+          (before for the rows of (editor $database)) as kind after (editor $names) → turned.
+          # The filters of the field ask what only the other type has.
+          operations for the views of (editor $database) without the filters of field → cleaned.
+          (editor with [$names (turned $names), $panel (TablePanel [$field field])]) doing (cleaned followed by [
+            DatabaseOperation [$fieldTurned [$field field, $before before, $after (turned $field)]]
+          ]) at now
+        }
+      ]
+    }
+  ]
+}.
+
+core {setting View $view to ViewSettings $after} (List of DatabaseOperation) {
+  ((view $settings) equals after) match [
+    $true {[]},
+    $false {
+      [
+        DatabaseOperation [$viewSet [$view (view $id), $before (view $settings), $after after]]
+      ]
+    }
+  ]
+}.
+
+core {
+  operations for the views of Database $database without the filters of FieldId $field
+} (List of DatabaseOperation) {
+  flattened ((database $views) map {
+    _ → shown.
+    shown $settings → settings.
+    setting shown to (settings with [$filters ((settings $filters) keep {not ((_ $field) equals field)})])
+  })
+}.
+
+# The views without anything that looks at a field, before it goes.
+core {operations for the views of Database $database leaving FieldId $field} (List of DatabaseOperation) {
+  flattened ((database $views) map {
+    _ → shown.
+    shown $settings → settings.
+    (settings $grouping) match [$none {false}, $some {(_ $field) equals field}] → groups.
+    groups match [$true {another grouping than field in database}, $false {settings $grouping}] → (Grouping?) grouping.
+    setting shown to (settings with [
+      $filters ((settings $filters) keep {not ((_ $field) equals field)}),
+      $sorts ((settings $sorts) keep {not ((_ $field) equals field)}),
+      $calculations ((settings $calculations) keep {not ((_ $field) equals field)}),
+      $grouping grouping
+    ])
+  })
+}.
+
+# The first field that can make the groups of a board, if there is one. A field with options goes first, as in the original.
+core {field for groups in Database $database without FieldId? $gone} FieldId? {
+  (entries of (database $fields)) keep {
+    ((kind of ((_ $value) $column)) can make groups) and (not (gone equals (_ $key)))
+  } → able.
+  (first of able where {(options of kind (kind of ((_ $value) $column))) is there}) match [
+    $some {_ $key},
+    $none {(first of able) match [$none {nothing}, $some {_ $key}]}
+  ]
+}.
+
+core {another grouping than FieldId $field in Database $database} Grouping? {
+  (field for groups in database without field) match [$none {nothing}, $some {grouping by _}]
+}.
+
+core {TableEditor $editor removing the field FieldId $field at Moment $now} TableEditor {
+  editor $database → database.
+  ((field equals (database $primary)) or ((field field of database) equals nothing)) match [
+    $true {editor},
+    $false {
+      operations for the views of database leaving field → cleaned.
+      ((database after all of cleaned)!) → ready.
+      (editor with [$panel (no table panel), $writing nothing]) doing (cleaned followed by [DatabaseOperation [$fieldRemoved (field field with its cells in ready)!]]) at now
+    }
+  ]
+}.
+
+core {clearing FieldId $field in Database $database} (List of DatabaseOperation) {
+  (field field of database) match [
+    $none {[]},
+    $some {
+      _ → before.
+      before with [$column (empty column for (kind of (before $column))), $earlier []] → after.
+      (before equals after) match [
+        $true {[]},
+        $false {
+          [DatabaseOperation [$fieldTurned [$field field, $before before, $after after]]]
+        }
+      ]
+    }
+  ]
+}.
+
+core {changing FieldId $field with KindChange $change in Database $database} (List of DatabaseOperation) {
+  (field field of database) match [
+    $none {[]},
+    $some {
+      kind of (_ $column) → before.
+      before after change → after.
+      (before equals after) match [
+        $true {[]},
+        $false {[DatabaseOperation [$fieldSet [$field field, $before before, $after after]]]}
+      ]
+    }
+  ]
+}.
+
+# The next color for an option, as the original gives them.
+core {color after (List of SelectOption) $options} OptionColor {
+  (option colors) at (remainder of (length of options) divided by (length of (option colors)))
+}.
+
+# Adds the option with the name in the panel, or finds the one that is there, and puts it in the cell when there is one.
+core {
+  TableEditor $editor making the option of FieldId $field for CellPlace? $place at Moment $now
+} TableEditor {
+  trimmed (editor $typed) → name.
+  editor $database → database.
+  (field field of database) match [$none {nothing}, $some {options of kind (kind of (_ $column))}] → ((List of SelectOption)?) known.
+  ((name equals "") or (known equals nothing)) match [
+    $true {editor},
+    $false {
+      (first of known! where {(_ $name) equals name}) match [
+        $some {[]},
+        $none {
+          [
+            SelectOption [
+              $id (new option 0 after (editor $names)),
+              $name name,
+              $color (color after known!)
+            ]
+          ]
+        }
+      ] → made.
+      (first of (made followed by known!) where {(_ $name) equals name})! $id → option.
+      flattened (made map {changing field with (KindChange [$optionAdded _]) in database}) → added.
+      place match [
+        $none {[]},
+        $some {
+          _ → chosen.
+          (cell of (chosen $row) and field in database) → before.
+          (["single", "multiple"] contains (name of kind (kind at chosen in database)!)) and (not ((ids in before) contains option)) → isNew.
+          isNew match [
+            $true {
+              changing chosen with (CellChange [$option option]) in ((database after all of added)!) at now
+            },
+            $false {[]}
+          ]
+        }
+      ] → set.
+      (editor with [$names ((editor $names) after giving 1), $typed ""]) doing (added followed by set) at now
+    }
+  ]
+}.
+
+core {ids in Cell? $cell} (List of OptionId) {
+  cell match [
+    $none {[]},
+    $some {
+      _ match [
+        $single {[_]},
+        $multiple {_},
+        $text {[]},
+        $number {[]},
+        $date {[]},
+        $checkbox {[]},
+        $checklist {[]},
+        $url {[]}
+      ]
+    }
+  ]
+}.
+
+# --- Views ---
+
+# The options of a board that has no field for its groups, as in the original.
+core {
+  TableEditor $editor with a field for groups named U8String $name and options (List of U8String) $options
+} FieldForGroups {
+  editor $database → database.
+  (field for groups in database without nothing) match [
+    $some {FieldForGroups [$field _, $names (editor $names), $operations []]},
+    $none {
+      new field 0 after (editor $names) → id.
+      (options numbered) map {
+        SelectOption [
+          $id (new option ((_ $index) plus 1)! after (editor $names)),
+          $name (_ $item),
+          $color ((option colors) at (remainder of (_ $index) divided by 9))
+        ]
+      } → made.
+      Field [$name name, $column (empty column for (FieldKind [$single made])), $earlier []] → field.
+      FieldForGroups [
+        $field id,
+        $names ((editor $names) after giving ((length of options) plus 1)!),
+        $operations [
+          adding id as field at (FieldSpot [$atEnd nothing]) of ((open view of editor) $id) in database
+        ]
+      ]
+    }
+  ]
+}.
+
+Struct [$field FieldId, $names Names, $operations (List of DatabaseOperation)] → FieldForGroups.
+
+# The words for the field that a board makes when there is none for its groups.
+Struct [$status U8String, $options (List of U8String)] → BoardWords.
+
+core {ViewSettings $settings as Layout $layout grouped by FieldId $field} ViewSettings {
+  (((settings $grouping) is there) or (layout equals (Layout [$grid nothing]))) match [
+    $true {settings with [$layout layout]},
+    $false {settings with [$layout layout, $grouping (grouping by field)]}
+  ]
+}.
+
+core {
+  TableEditor $editor adding a view as Layout $layout named U8String $name with BoardWords $words at Moment $now
+} TableEditor {
+  editor without what it was writing at now → ready.
+  (layout equals (Layout [$board nothing])) match [
+    $true {
+      ready with a field for groups named (words $status) and options (words $options)
+    },
+    $false {
+      FieldForGroups [$field ((ready $database) $primary), $names (ready $names), $operations []]
+    }
+  ] → made.
+  ((ready $database) after all of (made $operations))! → database.
+  main view of database → first.
+  first $settings → settings.
+  new view 0 after (made $names) → id.
+  # The new view has the rows and the fields of the first one, and nothing else.
+  ViewSettings [
+    $name name,
+    $layout (Layout [$grid nothing]),
+    $fields ((settings $fields) map {_ with [$isHidden false]}),
+    $filters [],
+    $isAny false,
+    $sorts [],
+    $calculations [],
+    $grouping nothing
+  ] → fresh.
+  View [
+    $id id,
+    $settings (fresh as layout grouped by (made $field)),
+    $rows (first $rows)
+  ] → view.
+  (ready with [$names ((made $names) after giving 1), $panel (no table panel), $view id]) doing ((made $operations) followed by [
+    DatabaseOperation [
+      $viewAdded [
+        $view view,
+        $after ((last of (database $views)) match [$none {nothing}, $some {_ $id}])
+      ]
+    ]
+  ]) at now
+}.
+
+core {
+  TableEditor $editor laying out as Layout $layout with BoardWords $words at Moment $now
+} TableEditor {
+  editor without what it was writing at now → ready.
+  (layout equals (Layout [$board nothing])) match [
+    $true {
+      ready with a field for groups named (words $status) and options (words $options)
+    },
+    $false {
+      FieldForGroups [$field ((ready $database) $primary), $names (ready $names), $operations []]
+    }
+  ] → made.
+  ((ready $database) after all of (made $operations))! → database.
+  (view ((open view of ready) $id) of database)! → view.
+  (ready with [$names (made $names), $panel (no table panel)]) doing ((made $operations) followed by (setting view to ((view $settings) as layout grouped by (made $field)))) at now
+}.
+
+core {TableEditor $editor removing its view at Moment $now} TableEditor {
+  editor $database → database.
+  ((length of (database $views)) less than 2) match [
+    $true {editor with [$panel (no table panel)]},
+    $false {
+      open view of editor → view.
+      item before view in (database $views) → before.
+      (editor with [$panel (no table panel), $writing nothing]) doing [
+        DatabaseOperation [
+          $viewRemoved [$view view, $after (before match [$none {nothing}, $some {_ $id}])]
+        ]
+      ] at now
+    }
+  ]
+}.

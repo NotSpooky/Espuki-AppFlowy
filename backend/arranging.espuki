@@ -1,0 +1,768 @@
+# What a view of a database shows: the rows that its filters let pass, in the order of its sorts, in their groups, and the
+# calculations below its columns. The rules are the ones of the original (`services/filter`, `services/sort`,
+# `services/group` and `services/calculations` of `rust-lib/flowy-database2`).
+import "amounts.espuki" only [
+  Amount,
+  AmountFormat,
+  {amount in _ as _},
+  {digits of _ with _ places},
+  {largest places of _},
+  {order of _ and _},
+  {plain text of _},
+  {_ with _ places shared by _}
+].
+
+import "columns.espuki".
+
+import "conversions.espuki" only [RowTimes, {options of _ in _}, {text of _ with _ in _}].
+
+import "database.espuki".
+
+import "identifiers.espuki" only [OptionId, RowId].
+
+import "kinds.espuki" only [{_ has _}, {small letters of _}].
+
+import "lists.espuki" only [{_ is there}].
+
+import "moments.espuki" only [
+  Day,
+  {_ moved by _},
+  {day of _},
+  {days from _ to _},
+  {first day of the month of _},
+  {first day of the week of _},
+  {first day of the year of _}
+].
+
+import "rich_text.espuki" only [{_ begins with _}].
+
+# --- Filters ---
+
+core {U8String $text ends with U8String $end} Boolean {
+  (List of Char) of text → letters.
+  (U8String of (last (length of end) of letters)) equals end
+}.
+
+core {U8String $text passes TextCondition $how with U8String $value} Boolean {
+  small letters of text → given.
+  small letters of value → wanted.
+  wanted equals "" → isOpen.
+  how match [
+    $is {isOpen or (given equals wanted)},
+    $isNot {isOpen or (not (given equals wanted))},
+    $contains {isOpen or (given has wanted)},
+    $doesNotContain {isOpen or (not (given has wanted))},
+    $startsWith {isOpen or (given begins with wanted)},
+    $endsWith {isOpen or (given ends with wanted)},
+    $isEmpty {given equals ""},
+    $isNotEmpty {not (given equals "")}
+  ]
+}.
+
+core {decimal in U8String $text} Amount? {
+  (List of Char) of text → letters.
+  letters all {((_ at least "0") and (_ at most "9")) or ((_ equals ".") or (_ equals "-"))} → isNumber.
+  isNumber match [$true {amount in text as (AmountFormat [$plain nothing])}, $false {nothing}]
+}.
+
+core {Amount? $amount passes NumberCondition $how with U8String $value} Boolean {
+  decimal in value → wanted.
+  how match [
+    $isEmpty {amount equals nothing},
+    $isNotEmpty {amount is there},
+    $equal {amount being {_ equals 0} beside wanted},
+    $notEqual {amount being {not (_ equals 0)} beside wanted},
+    $greater {amount being {_ greater than 0} beside wanted},
+    $less {amount being {_ less than 0} beside wanted},
+    $atLeast {amount being {_ at least 0} beside wanted},
+    $atMost {amount being {_ at most 0} beside wanted}
+  ]
+}.
+
+# Whether the order of a number and the one of a filter is right. A filter without a number lets everything pass, and an
+# empty cell passes no comparison.
+core {
+  Amount? $amount being (Block [$input Integer, $result Boolean]) $test beside Amount? $wanted
+} Boolean {
+  wanted match [
+    $none {true},
+    $some {
+      _ → limit.
+      amount match [$none {false}, $some {test of (order of _ and limit)}]
+    }
+  ]
+}.
+
+core {
+  (List of OptionId) $chosen passes OptionCondition $how with (List of OptionId) $wanted
+} Boolean {
+  (length of wanted) equals 0 → isOpen.
+  (length of chosen) equals 0 → isEmpty.
+  chosen all {wanted contains _} → areWanted.
+  chosen any {wanted contains _} → hasWanted.
+  how match [
+    $is {isOpen or ((not isEmpty) and areWanted)},
+    $isNot {isOpen or (isEmpty or (not areWanted))},
+    $contains {isOpen or hasWanted},
+    $doesNotContain {isOpen or (not hasWanted)},
+    $isEmpty {isEmpty},
+    $isNotEmpty {not isEmpty}
+  ]
+}.
+
+core {Day? $day passes DateCondition $how with Day? $value and Day? $end} Boolean {
+  how match [
+    $isEmpty {day equals nothing},
+    $isNotEmpty {day is there},
+    $on {day being {_ equals 0} from value},
+    $before {day being {_ less than 0} from value},
+    $after {day being {_ greater than 0} from value},
+    $onOrBefore {day being {_ at most 0} from value},
+    $onOrAfter {day being {_ at least 0} from value},
+    $between {
+      ((value equals nothing) or (end equals nothing)) match [
+        $true {true},
+        $false {(day being {_ at least 0} from value) and (day being {_ at most 0} from end)}
+      ]
+    }
+  ]
+}.
+
+core {
+  Day? $day being (Block [$input Integer, $result Boolean]) $test from Day? $wanted
+} Boolean {
+  wanted match [
+    $none {true},
+    $some {
+      _ → limit.
+      day match [$none {false}, $some {test of (days from limit to _)}]
+    }
+  ]
+}.
+
+core {times of RowId $row in Database $database} RowTimes {(row row of database)! $times}.
+
+core {chosen options of RowId $row in Column $column} (List of OptionId) {(options of (cell of row in column) in column) map {_ $id}}.
+
+# The day that a row has in a column of dates.
+core {day of RowId $row in Column $column of Database $database} Day? {
+  column match [
+    $date {((_ $cells) at row) match [$none {nothing}, $some {(_ $start) $day}]},
+    $created {day of ((times of row in database) $created)},
+    $modified {day of ((times of row in database) $modified)},
+    $text {nothing},
+    $number {nothing},
+    $single {nothing},
+    $multiple {nothing},
+    $checkbox {nothing},
+    $checklist {nothing},
+    $url {nothing}
+  ]
+}.
+
+core {written RowId $row in Column $column} U8String {
+  column match [
+    $text {((_ $cells) at row) match [$none {""}, $some {_}]},
+    $url {((_ $cells) at row) match [$none {""}, $some {_}]},
+    $number {""},
+    $date {""},
+    $single {""},
+    $multiple {""},
+    $checkbox {""},
+    $checklist {""},
+    $created {""},
+    $modified {""}
+  ]
+}.
+
+core {amount of RowId $row in Column $column} Amount? {
+  column match [
+    $number {(_ $cells) at row},
+    $text {nothing},
+    $url {nothing},
+    $date {nothing},
+    $single {nothing},
+    $multiple {nothing},
+    $checkbox {nothing},
+    $checklist {nothing},
+    $created {nothing},
+    $modified {nothing}
+  ]
+}.
+
+core {RowId $row is checked in Column $column} Boolean {
+  column match [
+    $checkbox {((_ $cells) at row) equals true},
+    $number {false},
+    $text {false},
+    $url {false},
+    $date {false},
+    $single {false},
+    $multiple {false},
+    $checklist {false},
+    $created {false},
+    $modified {false}
+  ]
+}.
+
+core {items of RowId $row in Column $column} (List of ChecklistItem) {
+  column match [
+    $checklist {((_ $cells) at row) match [$none {[]}, $some {_}]},
+    $checkbox {[]},
+    $number {[]},
+    $text {[]},
+    $url {[]},
+    $date {[]},
+    $single {[]},
+    $multiple {[]},
+    $created {[]},
+    $modified {[]}
+  ]
+}.
+
+core {(List of ChecklistItem) $items are complete} Boolean {((length of items) greater than 0) and (items all {_ $isDone})}.
+
+# What a filter asks of a row, for many rows.
+core {test of Filter $filter in Database $database} (Block [$input RowId, $result Boolean]) {
+  (field (filter $field) of database)! $column → column.
+  (filter $condition) match [
+    $text {
+      _ → condition.
+      {(written _ in column) passes (condition $how) with (condition $value)} → (Block [$input RowId, $result Boolean]) test.
+      test
+    },
+    $number {
+      _ → condition.
+      {(amount of _ in column) passes (condition $how) with (condition $value)} → (Block [$input RowId, $result Boolean]) test.
+      test
+    },
+    $options {
+      _ → condition.
+      {
+        (chosen options of _ in column) passes (condition $how) with (condition $value)
+      } → (Block [$input RowId, $result Boolean]) test.
+      test
+    },
+    $date {
+      _ → condition.
+      {
+        (day of _ in column of database) passes (condition $how) with (condition $value) and (condition $end)
+      } → (Block [$input RowId, $result Boolean]) test.
+      test
+    },
+    $checkbox {
+      _ → isChecked.
+      {(_ is checked in column) equals isChecked} → (Block [$input RowId, $result Boolean]) test.
+      test
+    },
+    $checklist {
+      _ → isComplete.
+      {((items of _ in column) are complete) equals isComplete} → (Block [$input RowId, $result Boolean]) test.
+      test
+    }
+  ]
+}.
+
+core {rows of View $view that pass in Database $database} (List of RowId) {
+  view $settings → settings.
+  (settings $filters) map {test of _ in database} → tests.
+  ((length of tests) equals 0) match [
+    $true {view $rows},
+    $false {
+      (settings $isAny) match [
+        $true {
+          (view $rows) keep {
+            _ → row.
+            tests any {_ of row}
+          }
+        },
+        $false {
+          (view $rows) keep {
+            _ → row.
+            tests all {_ of row}
+          }
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Sorts ---
+
+core {KeyedRow of Type $key} Type {Struct [$row RowId, $key key]}.
+
+# The rows in the order of their keys. The ones without a key go last in both orders, and equal ones keep their order.
+core {
+  (List of RowId) $rows by (Block [$input RowId, $result (Type $key)?]) $give backwards Boolean $isDescending
+} (List of RowId) {
+  rows map {
+    _ → row.
+    (give of row) match [
+      $none {((KeyedRow of key)?) of nothing},
+      $some {((KeyedRow of key)?) [$some ((KeyedRow of key) [$row row, $key _])]}
+    ]
+  } → keyed.
+  keyed keep {not (_ equals (((KeyedRow of key)?) of nothing))}; map {_!} → full.
+  isDescending match [
+    $true {reversed ((reversed full) sorted by {_ $key})},
+    $false {full sorted by {_ $key}}
+  ] → sorted.
+  ((length of full) equals (length of rows)) match [
+    $true {sorted map {_ $row}},
+    $false {
+      (sorted map {_ $row}) followed by ((rows paired with keyed) keep {(_ $second) equals (((KeyedRow of key)?) of nothing)}; map {_ $first})
+    }
+  ]
+}.
+
+core {filled U8String $text} U8String? {(text equals "") match [$true {nothing}, $false {text}]}.
+
+# The options of a row as a text whose order is the one of the original: how many there are, and then their names.
+core {order of the options of RowId $row in Column $column} U8String? {
+  options of (cell of row in column) in column → options.
+  ((length of options) equals 0) match [
+    $true {nothing},
+    $false {
+      [Char of ((length of options) plus 1)!] map {_!}; U8String of _; joined with ((options map {_ $name}) separated by "\u{1}")
+    }
+  ]
+}.
+
+core {first name of (List of SelectOption) $options} U8String? {(first of options) match [$none {nothing}, $some {_ $name}]}.
+
+core {part that is done of (List of ChecklistItem) $items} Float64? {
+  ((length of items) equals 0) match [
+    $true {nothing},
+    $false {
+      (rounded Float64 of (length of (items keep {_ $isDone}))) divided by (rounded Float64 of (length of items)); _!
+    }
+  ]
+}.
+
+core {minutes of DateCell $cell} Integer {
+  cell $start → start.
+  ((start $time) match [$none {0}, $some {Integer of _}]) → minutes.
+  (((Integer of (start $day)) times 1440)! plus minutes)!
+}.
+
+core {(List of RowId) $rows after Sort $sort in Database $database} (List of RowId) {
+  sort $isDescending → isDescending.
+  (field (sort $field) of database)! $column → column.
+  column match [
+    $text {rows by {filled (written _ in column)} backwards isDescending},
+    $url {rows by {filled (written _ in column)} backwards isDescending},
+    $number {
+      _ $cells → cells.
+      largest places of ((entries of cells) map {_ $value}) → places.
+      rows by {(cells at _) match [$none {nothing}, $some {digits of _ with places places}]} backwards isDescending
+    },
+    $date {
+      _ $cells → cells.
+      rows by {(cells at _) match [$none {nothing}, $some {minutes of _}]} backwards isDescending
+    },
+    $single {
+      rows by {first name of (options of (cell of _ in column) in column)} backwards isDescending
+    },
+    $multiple {rows by {order of the options of _ in column} backwards isDescending},
+    $checkbox {
+      rows by {
+        (_ is checked in column) match [$true {(Integer?) of 1}, $false {(Integer?) of 0}]
+      } backwards isDescending
+    },
+    $checklist {rows by {part that is done of (items of _ in column)} backwards isDescending},
+    $created {
+      rows by {(Integer?) of (((times of _ in database) $created) $milliseconds)} backwards isDescending
+    },
+    $modified {
+      rows by {(Integer?) of (((times of _ in database) $modified) $milliseconds)} backwards isDescending
+    }
+  ]
+}.
+
+# The rows that a view shows, in its order. The last sort goes first, so that the first one decides.
+core {rows shown in View $view of Database $database} (List of RowId) {
+  (reversed ((view $settings) $sorts)) fold from (rows of view that pass in database) {(_ $accumulated) after (_ $item) in database}
+}.
+
+# --- Groups ---
+
+Struct [$key GroupKey, $rows (List of RowId), $isHidden Boolean] → Group.
+
+# A text for a key, to find the rows of one group. Two keys never have the same one.
+core {text of GroupKey $key} U8String {
+  key match [
+    $none {"none"},
+    $option {"option " joined with (U8String of _)},
+    $checked {_ match [$true {"checked"}, $false {"unchecked"}]},
+    $url {"url " joined with _},
+    # The days sort as they follow each other.
+    $day {"day " joined with (U8String of ((Integer of _) plus 1000000)!)}
+  ]
+}.
+
+core {none} GroupKey {GroupKey [$none nothing]}.
+
+# The first day of the group of a day, as the original decides it.
+core {start of the group of Day $day by DateGrouping $dates at Day $today} Day {
+  dates match [
+    $day {day},
+    $week {first day of the week of day},
+    $month {first day of the month of day},
+    $year {first day of the year of day},
+    $relative {
+      days from today to day → distance.
+      first of [
+        Near [$from 0, $to 0, $start 0],
+        Near [$from -1, $to -1, $start -1],
+        Near [$from 1, $to 1, $start 1],
+        Near [$from -7, $to -2, $start -7],
+        Near [$from 2, $to 7, $start 2],
+        Near [$from -30, $to -8, $start -30],
+        Near [$from 8, $to 30, $start 8]
+      ] where {(distance at least (_ $from)) and (distance at most (_ $to))}; match [
+        $some {today moved by (_ $start)},
+        $none {
+          first day of the month of day → first.
+          days from today to first → before.
+          # A month that starts in the next 30 days starts here after them, where the other groups end.
+          ((before greater than 7) and (before at most 30)) match [$true {today moved by 31}, $false {first}]
+        }
+      ]
+    }
+  ]
+}.
+
+# Some days around today: the first and the last one, and the day that names the group.
+Struct [$from Integer, $to Integer, $start Integer] → Near.
+
+# The groups that a row is in.
+core {
+  keys of RowId $row in Column $column by DateGrouping $dates of Database $database at Day $today
+} (List of GroupKey) {
+  column match [
+    $single {(chosen options of row in column) map {GroupKey [$option _]}},
+    $multiple {(chosen options of row in column) map {GroupKey [$option _]}},
+    $checkbox {[GroupKey [$checked (row is checked in column)]]},
+    $url {
+      (filled (written row in column)) match [$none {[]}, $some {[GroupKey [$url _]]}]
+    },
+    $date {
+      (day of row in column of database) match [
+        $none {[]},
+        $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
+      ]
+    },
+    $created {
+      (day of row in column of database) match [
+        $none {[]},
+        $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
+      ]
+    },
+    $modified {
+      (day of row in column of database) match [
+        $none {[]},
+        $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
+      ]
+    },
+    $text {[]},
+    $number {[]},
+    $checklist {[]}
+  ] → keys.
+  ((length of keys) equals 0) match [$true {[none]}, $false {keys}]
+}.
+
+# Whether a board can have its columns from a field.
+core {FieldKind $kind can make groups} Boolean {
+  ["single", "multiple", "checkbox", "url", "date", "created", "modified"] contains (name of kind kind)
+}.
+
+# The groups that are there without any row: the options, or the two of a checkbox.
+core {groups without rows in Column $column} (List of GroupKey) {
+  column match [
+    $single {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
+    $multiple {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
+    $checkbox {[GroupKey [$checked true], GroupKey [$checked false]]},
+    $url {[none]},
+    $date {[none]},
+    $created {[none]},
+    $modified {[none]},
+    $text {[none]},
+    $number {[none]},
+    $checklist {[none]}
+  ]
+}.
+
+Struct [$key GroupKey, $text U8String, $row RowId] → GroupedRow.
+
+# The groups of some rows, with the ones that a person moved first in their order, and then the others.
+core {
+  groups of (List of RowId) $rows by Grouping $grouping in Database $database at Day $today
+} (List of Group) {
+  (field (grouping $field) of database)! $column → column.
+  flattened (rows map {
+    _ → row.
+    (keys of row in column by (grouping $dates) of database at today) map {GroupedRow [$key _, $text (text of _), $row row]}
+  }) → placed.
+  placed sorted by {_ $text} → sorted.
+  # Where the rows of each group start.
+  (sorted numbered) keep {
+    _ → place.
+    ((place $index) equals 0) match [
+      $true {true},
+      $false {
+        not (((sorted at ((place $index) minus 1)!) $text) equals ((place $item) $text))
+      }
+    ]
+  }; map {_ $index} → starts.
+  ((length of starts) equals 0) match [$true {[]}, $false {(starts without first 1) followed by [length of sorted]}] → ends.
+  (starts paired with ends) map {sorted from (_ $first) until (_ $second)} → parts.
+  parts fold from ((Map [$key U8String, $value (List of GroupedRow)]) of []) {(_ $accumulated) with (((_ $item) at 0) $text) as (_ $item)} → found.
+  groups without rows in column → fixed.
+  fixed map {text of _} → fixedTexts.
+  (parts keep {not (fixedTexts contains ((_ at 0) $text))}) map {(_ at 0) $key} → more.
+  # Addresses go in the order in which the rows have them, and days in the one of the calendar.
+  fixed followed by (more in the order of placed for column) → natural.
+  natural map {text of _} → naturalTexts.
+  (grouping $order) keep {naturalTexts contains (text of _)} → moved.
+  moved map {text of _} → movedTexts.
+  (grouping $hidden) map {text of _} → hidden.
+  moved followed by (natural keep {not (movedTexts contains (text of _))}); map {
+    _ → key.
+    text of key → text.
+    Group [
+      $key key,
+      $rows ((found at text) match [$none {[]}, $some {_ map {_ $row}}]),
+      $isHidden (hidden contains text)
+    ]
+  }
+}.
+
+core {
+  (List of GroupKey) $keys in the order of (List of GroupedRow) $rows for Column $column
+} (List of GroupKey) {
+  ((name of kind (kind of column)) equals "url") match [
+    $false {keys},
+    $true {
+      (reversed (rows numbered)) fold from ((Map [$key U8String, $value NaturalNumber]) of []) {(_ $accumulated) with (((_ $item) $item) $text) as ((_ $item) $index)} → places.
+      keys sorted by {(places at (text of _))!}
+    }
+  ]
+}.
+
+core {options of Cell? $cell} (List of OptionId) {
+  cell match [
+    $none {[]},
+    $some {
+      _ match [
+        $multiple {_},
+        $single {[_]},
+        $text {[]},
+        $number {[]},
+        $date {[]},
+        $checkbox {[]},
+        $checklist {[]},
+        $url {[]}
+      ]
+    }
+  ]
+}.
+
+core {option of GroupKey $key} OptionId? {
+  key match [
+    $option {_},
+    $none {nothing},
+    $checked {nothing},
+    $url {nothing},
+    $day {nothing}
+  ]
+}.
+
+# The cell that a row gets when it goes from one group to another, or nothing for an empty one. A row with several options
+# only changes the one of the group that it leaves.
+core {
+  cell for GroupKey $to after GroupKey $from with Cell? $before in Column $column
+} Cell? {
+  (name of kind (kind of column)) equals "multiple" → isMultiple.
+  isMultiple match [
+    $true {
+      option of from → old.
+      option of to → new.
+      (options of before) keep {not ((old equals _) or (new equals _))} → left.
+      new match [$none {left}, $some {left followed by [_]}] → ids.
+      ((length of ids) equals 0) match [$true {nothing}, $false {Cell [$multiple ids]}]
+    },
+    $false {
+      to match [
+        $none {nothing},
+        $option {Cell [$single _]},
+        $checked {Cell [$checkbox _]},
+        $url {Cell [$url _]},
+        $day {
+          Cell [$date (DateCell [$start (DateSpot [$day _, $time nothing]), $end nothing])]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Calculations ---
+
+core {RowId $row is empty in Column $column of Database $database} Boolean {(text of row with (times of row in database) in column) equals ""}.
+
+core {total of (List of LargeInteger) $numbers} LargeInteger {numbers fold from (LargeInteger of 0) {(_ $accumulated) plus (_ $item)}}.
+
+# A number with two decimals, as the original shows the results.
+core {LargeInteger $digits with NaturalNumber $places places as a result} U8String {plain text of (digits with places places shared by 1)}.
+
+# What a calculation gives for the rows that a view shows, or nothing when there is no number.
+core {
+  result of Calculation $calculation for (List of RowId) $rows in Column $column of Database $database
+} U8String {
+  rows map {amount of _ in column}; keep {_ is there}; map {_!} → amounts.
+  largest places of amounts → places.
+  amounts map {digits of _ with places places} → numbers.
+  length of numbers → count.
+  calculation match [
+    $count {U8String of (length of rows)},
+    $countEmpty {U8String of (length of (rows keep {_ is empty in column of database}))},
+    $countNonEmpty {U8String of (length of (rows keep {not (_ is empty in column of database)}))},
+    $sum {
+      (count equals 0) match [$true {""}, $false {(total of numbers) with places places as a result}]
+    },
+    $average {
+      (count equals 0) match [
+        $true {""},
+        $false {plain text of ((total of numbers) with places places shared by count)}
+      ]
+    },
+    $min {
+      (minimum of numbers) match [$none {""}, $some {_ with places places as a result}]
+    },
+    $max {
+      (maximum of numbers) match [$none {""}, $some {_ with places places as a result}]
+    },
+    $median {
+      (count equals 0) match [
+        $true {""},
+        $false {
+          sorted numbers → sorted.
+          count divided by 2 → middle.
+          ((remainder of count divided by 2) equals 0) match [
+            $true {
+              plain text of (((sorted at (middle minus 1)!) plus (sorted at middle)) with places places shared by 2)
+            },
+            $false {(sorted at middle) with places places as a result}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- New rows ---
+
+core {Amount $amount moved by one down Boolean $isDown} Amount {
+  digits of (Amount [$digits 1, $places 0]) with (amount $places) places → one.
+  amount with [
+    $digits (isDown match [$true {(amount $digits) minus one}, $false {(amount $digits) plus one}])
+  ]
+}.
+
+core {date cell on Day $day} Cell {
+  Cell [$date (DateCell [$start (DateSpot [$day day, $time nothing]), $end nothing])]
+}.
+
+# A cell that a filter lets pass, for a row that a person adds under it, when the filter says enough.
+core {cell that passes Filter $filter in Database $database} Cell? {
+  (field (filter $field) of database)! $column → column.
+  (name of kind (kind of column)) → kind.
+  (filter $condition) match [
+    $text {
+      _ → condition.
+      condition $value → value.
+      (["is", "contains", "startsWith", "endsWith"] contains ((condition $how) match {U8String of (_ $name)})) and (not (value equals "")) → isKnown.
+      isKnown match [
+        $false {nothing},
+        $true {
+          (kind equals "url") match [$true {Cell [$url value]}, $false {Cell [$text value]}]
+        }
+      ]
+    },
+    $number {
+      _ → condition.
+      (decimal in (condition $value)) match [
+        $none {nothing},
+        $some {
+          _ → amount.
+          (condition $how) match [
+            $equal {Cell [$number amount]},
+            $atLeast {Cell [$number amount]},
+            $atMost {Cell [$number amount]},
+            $greater {Cell [$number (amount moved by one down false)]},
+            $less {Cell [$number (amount moved by one down true)]},
+            $notEqual {nothing},
+            $isEmpty {nothing},
+            $isNotEmpty {nothing}
+          ]
+        }
+      ]
+    },
+    $options {
+      _ → condition.
+      (condition $how) match [
+        $is {first of (condition $value)},
+        $contains {first of (condition $value)},
+        $isNotEmpty {
+          (first of ((groups without rows in column) without first 1)) match [$none {nothing}, $some {option of _}]
+        },
+        $isNot {nothing},
+        $doesNotContain {nothing},
+        $isEmpty {nothing}
+      ] → (OptionId?) option.
+      option match [
+        $none {nothing},
+        $some {
+          (kind equals "multiple") match [$true {Cell [$multiple [_]]}, $false {Cell [$single _]}]
+        }
+      ]
+    },
+    $date {
+      _ → condition.
+      ((kind equals "date") and ((condition $value) is there)) match [
+        $false {nothing},
+        $true {
+          (condition $value)! → day.
+          (condition $how) match [
+            $on {date cell on day},
+            $onOrBefore {date cell on day},
+            $onOrAfter {date cell on day},
+            $between {date cell on day},
+            $before {date cell on (day moved by -1)},
+            $after {date cell on (day moved by 1)},
+            $isEmpty {nothing},
+            $isNotEmpty {nothing}
+          ]
+        }
+      ]
+    },
+    $checkbox {_ match [$true {Cell [$checkbox true]}, $false {nothing}]},
+    $checklist {nothing}
+  ]
+}.
+
+# The cells of a new row that a view with filters shows. With `any` filter, the first one is enough.
+core {cells that pass in View $view of Database $database} (List of FieldCell) {
+  (view $settings) $filters → filters.
+  ((view $settings) $isAny) match [$true {first 1 of filters}, $false {filters}]; map {
+    _ → filter.
+    (cell that passes filter in database) match [$none {nothing}, $some {FieldCell [$field (filter $field), $cell _]}]
+  }; keep {_ is there}; map {_!} → cells.
+  # Two filters of one field give one cell.
+  cells fold from ((List of FieldCell) of []) {
+    _ → step.
+    ((step $accumulated) any {(_ $field) equals ((step $item) $field)}) match [
+      $true {step $accumulated},
+      $false {(step $accumulated) followed by [step $item]}
+    ]
+  }
+}.

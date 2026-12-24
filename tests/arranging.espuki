@@ -1,0 +1,219 @@
+# Filters, sorts, groups, calculations and the cells of new rows, with the data and the results of the original
+# (`rust-lib/flowy-database2/tests/database`). The numbers of the text filters there run in a task that nobody waits for, and
+# some of them are wrong, so the ones here come from the rule (`TextFilterPB::is_visible`).
+import "../backend/arranging.espuki".
+
+import "../backend/columns.espuki" only [SelectOption, {_ having _ for _}].
+
+import "../backend/conversions.espuki" only [{text of _ with _ in _}].
+
+import "../backend/database.espuki".
+
+import "../backend/identifiers.espuki" only [OptionId].
+
+import "../backend/moments.espuki" only [DateFormat, {_ as _}, {day in _}].
+
+import "tools/cases.espuki".
+
+import "tools/sheet.espuki".
+
+core {text TextCondition $how U8String $value} Condition {Condition [$text [$how how, $value value]]}.
+
+core {number NumberCondition $how U8String $value} Condition {Condition [$number [$how how, $value value]]}.
+
+core {date DateCondition $how U8String $value} Condition {Condition [$date [$how how, $value (day in value), $end nothing]]}.
+
+core {options OptionCondition $how (List of OptionId) $value} Condition {Condition [$options [$how how, $value value]]}.
+
+# The names of the rows that some filters let pass, by the places of their fields.
+core {
+  shown with (List of (Struct [$field NaturalNumber, $condition Condition])) $filters any Boolean $isAny
+} U8String {
+  (original grid) with settings {
+    _ with [
+      $isAny isAny,
+      $filters (filters map {Filter [$field (field (_ $field)), $condition (_ $condition)]})
+    ]
+  } → database.
+  (rows shown in (main view of database) of database) in field 0 of database
+}.
+
+core {shown by NaturalNumber $place where Condition $condition} U8String {shown with [[$field place, $condition condition]] any false}.
+
+core {option NaturalNumber $place of (List of SelectOption) $options} OptionId {(options at place) $id}.
+
+core {filter cases} (List of Case) {
+  [
+    it should "find empty texts" giving (shown by 0 where (text (TextCondition [$isEmpty nothing]) "")) as "",
+    it should "find texts" giving (shown by 0 where (text (TextCondition [$isNotEmpty nothing]) "")) as "A,C,DA,AE,AE,CB",
+    it should "find a text" giving (shown by 0 where (text (TextCondition [$is nothing]) "a")) as "A",
+    it should "find a part of a text" giving (shown by 0 where (text (TextCondition [$contains nothing]) "A")) as "A,DA,AE,AE",
+    it should "find texts without a part" giving (shown by 0 where (text (TextCondition [$doesNotContain nothing]) "AB")) as "A,,C,DA,AE,AE,CB",
+    it should "find the start of a text" giving (shown by 0 where (text (TextCondition [$startsWith nothing]) "A")) as "A,AE,AE",
+    it should "find the end of a text" giving (shown by 0 where (text (TextCondition [$endsWith nothing]) "A")) as "A,DA",
+    it should "let all pass without a text" giving (shown by 0 where (text (TextCondition [$is nothing]) "")) as "A,,C,DA,AE,AE,CB",
+    it should "find a number" giving (shown by 1 where (number (NumberCondition [$equal nothing]) "1")) as "A",
+    it should "find smaller numbers" giving (shown by 1 where (number (NumberCondition [$less nothing]) "3")) as "A,",
+    it should "find numbers up to one" giving (shown by 1 where (number (NumberCondition [$atMost nothing]) "3")) as "A,,C",
+    it should "find cells without a number" giving (shown by 1 where (number (NumberCondition [$isEmpty nothing]) "")) as "AE,CB",
+    it should "find cells with a number" giving (shown by 1 where (number (NumberCondition [$isNotEmpty nothing]) "")) as "A,,C,DA,AE",
+    it should "find checked rows" giving (shown by 5 where (Condition [$checkbox true])) as "A,,AE",
+    it should "find unchecked rows" giving (shown by 5 where (Condition [$checkbox false])) as "C,DA,AE,CB",
+    it should "find complete checklists" giving (shown by 7 where (Condition [$checklist true])) as "DA",
+    it should "find incomplete checklists" giving (shown by 7 where (Condition [$checklist false])) as "A,,C,AE,AE,CB",
+    it should "find rows without an option" giving (shown by 3 where (options (OptionCondition [$isEmpty nothing]) [])) as "A,,CB",
+    it should "find rows with an option" giving (shown by 3 where (options (OptionCondition [$is nothing]) [option 0 of (status options)])) as "C,DA",
+    it should "find rows with one of some options" giving (shown by 4 where (options (OptionCondition [$contains nothing]) [option 0 of (platform options), option 1 of (platform options)])) as "A,,C,AE,AE",
+    it should "find rows with the second option" giving (shown by 4 where (options (OptionCondition [$contains nothing]) [option 1 of (platform options)])) as "A,C,AE,AE",
+    it should "find a day" giving (shown by 2 where (date (DateCondition [$on nothing]) "2022/03/14")) as "A,,C",
+    it should "find later days" giving (shown by 2 where (date (DateCondition [$after nothing]) "2022/03/14")) as "DA,AE,AE",
+    it should "find a day and later ones" giving (shown by 2 where (date (DateCondition [$onOrAfter nothing]) "2022/11/13")) as "DA,AE,AE",
+    it should "find a day and earlier ones" giving (shown by 2 where (date (DateCondition [$onOrBefore nothing]) "2022/11/13")) as "A,,C,AE",
+    it should "find the days between two" giving (shown by 2 where (Condition [
+      $date [
+        $how (DateCondition [$between nothing]),
+        $value (day in "2022/03/14"),
+        $end (day in "2022/11/17")
+      ]
+    ])) as "A,,C,DA,AE",
+    # advanced_filter_test.rs
+    it should "need all the filters" giving (shown with [
+      [$field 5, $condition (Condition [$checkbox true])],
+      [$field 0, $condition (text (TextCondition [$isNotEmpty nothing]) "")]
+    ] any false) as "A,AE",
+    it should "need one of the filters" giving (shown with [
+      [$field 5, $condition (Condition [$checkbox true])],
+      [$field 0, $condition (text (TextCondition [$is nothing]) "CB")]
+    ] any true) as "A,,AE,CB"
+  ]
+}.
+
+core {
+  sorted by (List of (Struct [$field NaturalNumber, $isDescending Boolean])) $sorts in field NaturalNumber $shown
+} U8String {
+  (original grid) with settings {
+    _ with [
+      $sorts (sorts map {Sort [$field (field (_ $field)), $isDescending (_ $isDescending)]})
+    ]
+  } → database.
+  (rows shown in (main view of database) of database) in field shown of database
+}.
+
+core {sort cases} (List of Case) {
+  [
+    it should "sort texts" giving (sorted by [[$field 0, $isDescending false]] in field 0) as "A,AE,AE,C,CB,DA,",
+    it should "sort texts backwards with the empty ones last" giving (sorted by [[$field 0, $isDescending true]] in field 0) as "DA,CB,C,AE,AE,A,",
+    it should "sort checkboxes" giving (sorted by [[$field 5, $isDescending false]] in field 5) as "No,No,No,,Yes,Yes,Yes",
+    it should "sort checkboxes backwards" giving (sorted by [[$field 5, $isDescending true]] in field 5) as "Yes,Yes,Yes,No,No,No,",
+    it should "sort dates" giving (sorted by [[$field 2, $isDescending false]] in field 2) as "2022/03/14,2022/03/14,2022/03/14,2022/11/13,2022/11/17,2022/12/25,",
+    it should "sort dates backwards" giving (sorted by [[$field 2, $isDescending true]] in field 2) as "2022/12/25,2022/11/17,2022/11/13,2022/03/14,2022/03/14,2022/03/14,",
+    it should "sort numbers" giving (sorted by [[$field 1, $isDescending false]] in field 1) as "$1,$2,$3,$5,$14,,",
+    it should "sort numbers backwards" giving (sorted by [[$field 1, $isDescending true]] in field 1) as "$14,$5,$3,$2,$1,,",
+    # multi_sort_test.rs
+    it should "sort by the first field and then by the second" giving (sorted by [[$field 5, $isDescending true], [$field 0, $isDescending false]] in field 0) as "A,AE,,AE,C,CB,DA",
+    it should "sort by the second field and then by the first" giving (sorted by [[$field 0, $isDescending false], [$field 5, $isDescending true]] in field 5) as "Yes,Yes,No,No,,No,Yes"
+  ]
+}.
+
+core {groups by NaturalNumber $place of Database $database on U8String $today} (List of Group) {
+  Grouping [
+    $field (field place),
+    $dates (DateGrouping [$relative nothing]),
+    $order [],
+    $hidden []
+  ] → grouping.
+  main view of database → view.
+  groups of (view $rows) by grouping in database at (day in today)!
+}.
+
+core {(List of Group) $groups with names in Database $database} U8String {
+  groups map {
+    _ → group.
+    [
+      (group $key) match [
+        $none {"none"},
+        $option {"option"},
+        $checked {_ match [$true {"checked"}, $false {"unchecked"}]},
+        $url {_},
+        $day {_ as (DateFormat [$yearMonthDay nothing])}
+      ],
+      (group $rows) in field 0 of database
+    ] separated by ": "
+  }; separated by "; "
+}.
+
+core {board by NaturalNumber $place} U8String {
+  (groups by place of (original board) on "2026/12/24") with names in (original board)
+}.
+
+# group_by_date_test: rows of yesterday, today, a week later and half a month before.
+core {dated board} Database {
+  database with (original fields) and rows [
+    "A||2022/03/14|||||",
+    "B||2022/11/13|||||",
+    "yesterday||2026/12/23|||||",
+    "today||2026/12/24|||||",
+    "week||2026/12/31|||||",
+    "half||2026/12/09|||||"
+  ]
+}.
+
+core {group cases} (List of Case) {
+  [
+    it should "group by one option" giving (board by 3) as "none: ; option: A,B; option: C,DA; option: AE",
+    it should "group by several options" giving (board by 4) as "none: DA,AE; option: A,B,C; option: A,B; option: ",
+    it should "group by address" giving (board by 6) as "none: B,AE; https://appflowy.io: A,DA; https://github.com/AppFlowy-IO/AppFlowy: C",
+    it should "group by checkbox" giving (board by 5) as "checked: A,B; unchecked: C,DA,AE",
+    it should "group by month for days far away" giving (board by 2) as "none: ; 2022/03/01: A,B,C; 2022/11/01: DA,AE",
+    it should "group by how far a day is" giving ((groups by 2 of (dated board) on "2026/12/24") with names in (dated board)) as "none: ; 2022/03/01: A; 2022/11/01: B; 2026/11/24: half; 2026/12/23: yesterday; 2026/12/24: today; 2026/12/26: week"
+  ]
+}.
+
+core {result Calculation $calculation in field NaturalNumber $place} U8String {
+  original grid → database.
+  result of calculation for ((main view of database) $rows) in ((field (field place) of database)! $column) of database
+}.
+
+core {calculation cases} (List of Case) {
+  [
+    it should "add numbers" giving (result (Calculation [$sum nothing]) in field 1) as "25.00",
+    it should "find the smallest number" giving (result (Calculation [$min nothing]) in field 1) as "1.00",
+    it should "compute the mean" giving (result (Calculation [$average nothing]) in field 1) as "5.00",
+    it should "find the largest number" giving (result (Calculation [$max nothing]) in field 1) as "14.00",
+    it should "find the median" giving (result (Calculation [$median nothing]) in field 1) as "3.00",
+    it should "count empty cells" giving (result (Calculation [$countEmpty nothing]) in field 0) as "1",
+    it should "count cells with something" giving (result (Calculation [$countNonEmpty nothing]) in field 0) as "6",
+    it should "count rows" giving (result (Calculation [$count nothing]) in field 0) as "7"
+  ]
+}.
+
+core {new cells under NaturalNumber $place where Condition $condition} U8String {
+  (original grid) with settings {_ with [$filters [Filter [$field (field place), $condition condition]]]} → database.
+  (cells that pass in (main view of database) of database) map {
+    _ → cell.
+    (((field (cell $field) of database)! $column) having (cell $cell) for (row 0))! → column.
+    text of (row 0) with ((row (row 0) of database)! $times) in column
+  }; separated by ","
+}.
+
+# pre_fill_row_according_to_filter_test.rs
+core {new row cases} (List of Case) {
+  [
+    it should "fill the text of a filter" giving (new cells under 0 where (text (TextCondition [$contains nothing]) "sample")) as "sample",
+    it should "fill nothing without a text" giving (new cells under 0 where (text (TextCondition [$contains nothing]) "")) as "",
+    it should "fill nothing for any text" giving (new cells under 0 where (text (TextCondition [$isNotEmpty nothing]) "")) as "",
+    it should "fill nothing for an unchecked box" giving (new cells under 5 where (Condition [$checkbox false])) as "",
+    it should "check a box" giving (new cells under 5 where (Condition [$checkbox true])) as "Yes",
+    it should "fill a day" giving (new cells under 2 where (date (DateCondition [$on nothing]) "2024/06/22")) as "2024/06/22",
+    it should "fill no day without one" giving (new cells under 2 where (date (DateCondition [$on nothing]) "")) as "",
+    it should "fill the first option of a filter" giving (new cells under 4 where (options (OptionCondition [$is nothing]) [option 1 of (platform options), option 0 of (platform options)])) as "Facebook",
+    it should "fill the first option of the field" giving (new cells under 4 where (options (OptionCondition [$isNotEmpty nothing]) [])) as "Google",
+    it should "fill a larger number" giving (new cells under 1 where (number (NumberCondition [$greater nothing]) "2.5")) as "$3.5"
+  ]
+}.
+
+core {all cases} (List of Case) {
+  flattened [filter cases, sort cases, group cases, calculation cases, new row cases]
+}.
+
+shell {main} Nothing {check (all cases)}.

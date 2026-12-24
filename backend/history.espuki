@@ -1,0 +1,100 @@
+# Undo and redo for anything that changes with operations: documents and databases. The history only knows which changes a
+# person made. The caller does the operations of a change again, or their inverses.
+
+# One change of a person, which undo takes back whole, with what was selected around it.
+core {Change of Type $operation and Type $selection} Type {
+  Struct [$operations (List of operation), $before selection?, $after selection?]
+}.
+
+core {History of Type $operation and Type $selection} Type {
+  Struct [
+    $undo (List of (Change of operation and selection)),
+    $redo (List of (Change of operation and selection)),
+    # When the last change was, in milliseconds. The ones that follow at once are the same change for undo.
+    $changedAt Integer?
+  ]
+}.
+
+core {no history of Type $operation and Type $selection} (History of operation and selection) {(History of operation and selection) [$undo [], $redo [], $changedAt nothing]}.
+
+# The limit of the original for the changes that undo knows (`maxHistoryItemSize`).
+core {undo limit} NaturalNumber {200}.
+
+# The time in which changes are one for undo (`minHistoryItemDuration`).
+core {milliseconds of one change} Integer {50}.
+
+# The history after a change at a time. A change without a time never joins the one before it.
+core {
+  (History of (Type $operation) and (Type $selection)) $history after (Change of operation and selection) $change at Integer? $now
+} (History of operation and selection) {
+  ((history $changedAt) match [
+    $none {false},
+    $some {
+      _ → last.
+      now match [$none {false}, $some {(_ minus last)! less than (milliseconds of one change)}]
+    }
+  ]) and ((length of (history $undo)) greater than 0) → goesOn.
+  goesOn match [
+    $true {
+      (last of (history $undo))! → last.
+      ((history $undo) without last 1) followed by [
+        last with [
+          $operations ((last $operations) followed by (change $operations)),
+          $after (change $after)
+        ]
+      ]
+    },
+    $false {
+      ((length of (history $undo)) less than (undo limit)) match [$true {history $undo}, $false {(history $undo) without first 1}]; _ followed by [change]
+    }
+  ] → undo.
+  (History of operation and selection) [$undo undo, $redo [], $changedAt now]
+}.
+
+# The history with more operations in its last change, as while a person goes on writing in a cell.
+core {
+  (History of (Type $operation) and (Type $selection)) $history with (List of operation) $operations in its last change
+} (History of operation and selection) {
+  (last of (history $undo)) match [
+    $none {history},
+    $some {
+      _ → last.
+      (History of operation and selection) [
+        $undo (((history $undo) without last 1) followed by [last with [$operations ((last $operations) followed by operations)]]),
+        $redo [],
+        $changedAt nothing
+      ]
+    }
+  ]
+}.
+
+# The history when the next change has to be one of its own.
+core {(History of (Type $operation) and (Type $selection)) $history with a pause} (History of operation and selection) {history with [$changedAt nothing]}.
+
+# The history after its last change was undone.
+core {(History of (Type $operation) and (Type $selection)) $history undone} (History of operation and selection) {
+  (last of (history $undo)) match [
+    $none {history},
+    $some {
+      (History of operation and selection) [
+        $undo ((history $undo) without last 1),
+        $redo ((history $redo) followed by [_]),
+        $changedAt nothing
+      ]
+    }
+  ]
+}.
+
+# The history after its last undone change was done again.
+core {(History of (Type $operation) and (Type $selection)) $history redone} (History of operation and selection) {
+  (last of (history $redo)) match [
+    $none {history},
+    $some {
+      (History of operation and selection) [
+        $undo ((history $undo) followed by [_]),
+        $redo ((history $redo) without last 1),
+        $changedAt nothing
+      ]
+    }
+  ]
+}.

@@ -1,0 +1,78 @@
+# Numbers as the original reads and shows them: the tests of `collab-database/src/fields/type_option/number_type_option.rs` at
+# `4dfccef`, and its table of currencies.
+import "../backend/amounts.espuki".
+
+import "tools/cases.espuki".
+
+core {plain} AmountFormat {AmountFormat [$plain nothing]}.
+
+core {dollars} AmountFormat {AmountFormat [$usd nothing]}.
+
+core {euros} AmountFormat {AmountFormat [$euro nothing]}.
+
+core {U8String $text shown as AmountFormat $format} U8String {(amount in text as format) match [$none {""}, $some {_ as format}]}.
+
+# Several texts and what a person sees for each one.
+core {it should U8String $what in AmountFormat $format for (List of U8String) $texts} Case {
+  (texts numbered) keep {(remainder of (_ $index) divided by 2) equals 0}; map {_ $item} → written.
+  (texts numbered) keep {(remainder of (_ $index) divided by 2) equals 1}; map {_ $item} → expected.
+  it should what giving ((written map {_ shown as format}) separated by " | ") as (expected separated by " | ")
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "read plain numbers" in plain for [
+      "",
+      "",
+      "abc",
+      "",
+      "-123",
+      "-123",
+      "abc-123",
+      "-123",
+      "+123",
+      "123",
+      "0.2",
+      "0.2",
+      "-0.2",
+      "-0.2",
+      "-$0.2",
+      "0.2",
+      ".2",
+      "0.2"
+    ],
+    it should "read dollars" in dollars for [
+      "",
+      "",
+      "abc",
+      "",
+      "-123",
+      "-$123",
+      "+123",
+      "$123",
+      "0.2",
+      "$0.2",
+      "-0.2",
+      "-$0.2",
+      "-$0.2",
+      "-$0.2",
+      "-€0.2",
+      "-$0.2",
+      ".2",
+      "$0.2"
+    ],
+    it should "put signs between the digits of dollars" in dollars for ["99999999999", "$99,999,999,999", "$99,999,999,999", "$99,999,999,999"],
+    it should "read other currencies as dollars" in dollars for ["€0.2", "$0.2", "-€0.2", "-$0.2", "-CN¥0.2", "-$0.2", "CN¥0.2", "$0.2"],
+    it should "show euros" in euros for ["0.2", "€0,2", "1000", "€1.000", "1234.56", "€1.234,56"],
+    it should "show rupees in the groups of India" in (AmountFormat [$rupee nothing]) for ["1234567.5", "₹12,34,567.5"],
+    it should "show percents" in (AmountFormat [$percent nothing]) for ["12.5", "12.5%"],
+    it should "read an exponent" in plain for ["1.5e3", "1500", "25e-3", "0.025", "1e999", "1"],
+    it should "compute a mean with two decimals" giving (plain text of ((LargeInteger of 25) with 0 places shared by 6)) as "4.17",
+    it should "compare amounts with other places" giving ([
+      order of (amount in "1.50" as plain)! and (amount in "1.5" as plain)!,
+      order of (amount in "-2" as plain)! and (amount in "1.5" as plain)!
+    ] map {U8String of _}; separated by " ") as "0 -1"
+  ]
+}.
+
+shell {main} Nothing {check cases}.

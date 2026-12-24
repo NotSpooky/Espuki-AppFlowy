@@ -35,6 +35,38 @@ change, or nothing when the change does not fit. `forests.espuki` has the order 
   is a function from a draft to the next one.
 - A server can come later. It would use the same core functions on the same changes. Nothing here has code for it yet.
 
+## Databases
+
+A page is a document or a database. A database has columns, rows and views.
+
+- A **column** (`columns.espuki`) is a field with its cells: `$number` has a format and a map from rows to amounts, `$single`
+  has its options and a map from rows to one option. So a cell cannot have another type than its field, and reading one
+  column for a filter or a sort does not touch the others.
+- A **row** has a name, when it was created and changed, and whether it has a document. That document is a file of its own,
+  with the same editor as a page.
+- A **view** has a layout (grid or board), its order of rows, and its settings: the order, width and visibility of the
+  fields, filters, sorts, groups and calculations. Every view of a database shows the same rows.
+- `arranging.espuki` gives what a view shows: the rows after its filters and sorts, their groups, and the calculations. The
+  editor keeps the result, and computes it again only after a change that a filter, a sort or a group looks at.
+
+`Database` has constructors, as `Document` has. Its operations are values with an inverse, and undo (`history.espuki`), the
+file of a page (`kept.espuki`) and the flush are the ones of documents.
+
+| Operation | What it has |
+| --- | --- |
+| a row added, removed or moved | The row with all of its cells, and its place in each view |
+| a cell changed | The cell before and after, and when the row changed before and after |
+| a field added or removed | The column with all of its cells, and its place in each view |
+| a field changed | Its name and settings before and after. With another type, the whole column before and after |
+| a view added, removed or changed | The view, or its settings before and after |
+
+A day (`moments.espuki`) is a day of the calendar and not an instant, so a date stays the same in every time zone. The times
+of the app, such as when a row was created, are instants with the offset of the place where they happened.
+
+**Only what a person sees is drawn.** The program makes the rows around the ones in sight, and `ui/grid.js` says which ones
+those are. It also turns the arrows, Enter and Escape into messages. Everything else of a database is components in Espuki.
+On a small screen the same rows are cards, which open the page of the row.
+
 ## The document on the page
 
 The browser writes inside a text by itself, so typing does not wait for the program and works with input methods and with
@@ -79,11 +111,20 @@ The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for
 | `state.espuki` | The state, the events, the dialogs, and what has to go to the disk |
 | `workspace.espuki` | The pages, the favorites and the trash |
 | `document.espuki` | The document and its operations |
+| `database.espuki` | A database: its fields, rows and views, and its operations |
+| `columns.espuki` | The kinds of field, with their settings and cells |
+| `conversions.espuki` | Cells as texts and back, and what a field keeps when its type changes |
+| `amounts.espuki`, `moments.espuki` | Numbers with their formats, and days, times and instants |
+| `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
+| `table_changes.espuki` | How a view, a cell and a field change |
+| `table_editor.espuki`, `table_actions.espuki` | The open database: the chosen cell, undo, and what each action does |
+| `history.espuki` | Undo and redo, for documents and databases |
+| `clock.espuki` | The time now and how far the clocks of this place are from UTC |
 | `forests.espuki` | Things in order with others inside them, for documents and workspaces |
 | `blocks.espuki` | The kinds of block |
 | `rich_text.espuki` | Texts with styles, colors and links |
-| `identifiers.espuki` | The names of pages and blocks |
-| `lists.espuki` | The splice, which every change of an order or a text is |
+| `identifiers.espuki` | The names of pages, blocks, rows, fields, views and options |
+| `lists.espuki` | The splice, which every change of an order or a text is, and what else lists need |
 | `drafts.espuki` | The steps that all the changes of a document share |
 | `editing.espuki` | Enter, Backspace, Delete, Tab, typing, selections and styles |
 | `shortcuts.espuki` | The Markdown shortcuts |
@@ -104,7 +145,7 @@ The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for
 | `tauri.espuki` | The messages of the window, a copy from espuki-tauri |
 | `backend/html` | The components, a copy of espuki-html |
 
-`app.espuki`, `files.espuki`, `browser.espuki` and `window.espuki` have shell functions, and `places.espuki` an input
+`app.espuki`, `clock.espuki`, `files.espuki`, `browser.espuki` and `window.espuki` have shell functions, and `places.espuki` an input
 function. The other files of the app only have core functions, which know nothing about windows, processes or paths.
 
 ## ui (the page)
@@ -135,13 +176,18 @@ toggle has no menu: there, cut and paste do the same.
 | `editing.espuki`, `shortcuts.espuki` | The keys, the shortcuts and the actions on blocks, with the results of the original |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |
+| `moments.espuki`, `amounts.espuki` | The formats of dates and numbers of the original |
+| `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
+| `conversions.espuki` | Another type for a field, with the results of the original |
+| `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
 | `kept.espuki`, `files.espuki`, `saving.espuki` | Files that are whole, cut or damaged, a full disk, and when lines are flushed |
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `writing.mjs`, `workspace.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
-| `tests/tools/outline.espuki`, `tests/tools/cases.espuki` | Documents as texts, and lists of cases |
+| `tests/tools/outline.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
+| `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 
 ## tools

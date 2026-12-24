@@ -1,0 +1,495 @@
+# What a person changes in a database, as functions from what is there to what comes next: the settings of a view, a cell
+# and the type of a field. `table_editor.espuki` turns the results into operations.
+import "amounts.espuki" only [AmountFormat, {amount in _ as _}].
+
+import "columns.espuki".
+
+import "conversions.espuki" only [{option _ in _}, {options of kind _}, {_ with options _}].
+
+import "database.espuki".
+
+import "identifiers.espuki" only [FieldId, OptionId].
+
+import "lists.espuki" only [
+  {_ is there},
+  {_ with _ after _},
+  {_ with _ in the place of _ at _},
+  {_ without the _},
+  {item before _ in _},
+  {position in _ of _}
+].
+
+import "moments.espuki" only [ClockTime, DateFormat, Day, TimeFormat].
+
+# --- Settings of a view ---
+
+Sum [
+  $named U8String,
+  $hidden (Struct [$field FieldId, $isHidden Boolean]),
+  # One place to the left or to the right among the fields that show.
+  $shifted (Struct [$field FieldId, $isLeft Boolean]),
+  $dropped (Struct [$field FieldId, $before FieldId]),
+  $widened (Struct [$field FieldId, $width NaturalNumber]),
+  $filterAdded Filter,
+  $filterSet (Struct [$place NaturalNumber, $condition Condition]),
+  $filterRemoved NaturalNumber,
+  $joined Boolean,
+  $sortAdded Sort,
+  $sortSet (Struct [$place NaturalNumber, $sort Sort]),
+  $sortRemoved NaturalNumber,
+  $sortsRemoved Nothing,
+  $calculated (Struct [$field FieldId, $calculation Calculation?]),
+  $grouped FieldId,
+  $datesGrouped DateGrouping,
+  $groupHidden (Struct [$key GroupKey, $isHidden Boolean]),
+  # The groups in the order that they get.
+  $groupsPlaced (List of GroupKey)
+] → SettingsChange.
+
+# The narrowest and the widest column.
+core {width near NaturalNumber $width} NaturalNumber {
+  (width less than 60) match [
+    $true {60},
+    $false {(width greater than 1200) match [$true {1200}, $false {width}]}
+  ]
+}.
+
+core {
+  ViewSettings $settings with (Block [$input ShownField, $result ShownField]) $change of FieldId $field
+} ViewSettings {
+  settings with [
+    $fields ((settings $fields) map {
+      _ → shown.
+      ((shown $field) equals field) match [$true {change of shown}, $false {shown}]
+    })
+  ]
+}.
+
+core {(List of (Type $item)) $items with (item) $changed at NaturalNumber $place} (List of item) {
+  (place less than (length of items)) match [$true {items with [changed] in the place of 1 at place}, $false {items}]
+}.
+
+core {(List of (Type $item)) $items without the one at NaturalNumber $place} (List of item) {
+  (place less than (length of items)) match [$true {items with [] in the place of 1 at place}, $false {items}]
+}.
+
+# The list with an item one place before or after, among the ones that count.
+core {
+  (List of (Type $item)) $items with (item) $moved one place Boolean $isBack among (List of item) $shown
+} (List of item) {
+  (position in shown of moved) match [
+    $none {items},
+    $some {
+      _ → place.
+      items without the moved → left.
+      isBack match [
+        $true {
+          (place equals 0) match [
+            $true {items},
+            $false {
+              (left with moved after (item before (shown at (place minus 1)!) in left)) match [$none {items}, $some {_}]
+            }
+          ]
+        },
+        $false {
+          ((place plus 1)! at least (length of shown)) match [
+            $true {items},
+            $false {
+              (left with moved after ((item?) [$some (shown at (place plus 1)!)])) match [$none {items}, $some {_}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {ViewSettings $settings after SettingsChange $change} ViewSettings {
+  settings $fields → fields.
+  change match [
+    $named {settings with [$name _]},
+    $hidden {
+      _ → hidden.
+      settings with {_ with [$isHidden (hidden $isHidden)]} of (hidden $field)
+    },
+    $widened {
+      _ → widened.
+      settings with {_ with [$width (width near (widened $width))]} of (widened $field)
+    },
+    $shifted {
+      _ → shifted.
+      (first of fields where {(_ $field) equals (shifted $field)}) match [
+        $none {settings},
+        $some {
+          settings with [
+            $fields (fields with _ one place (shifted $isLeft) among (fields keep {not (_ $isHidden)}))
+          ]
+        }
+      ]
+    },
+    $dropped {
+      _ → dropped.
+      first of fields where {(_ $field) equals (dropped $field)} → moved.
+      first of fields where {(_ $field) equals (dropped $before)} → next.
+      (((moved is there) and (next is there)) and (not (moved equals next))) match [
+        $false {settings},
+        $true {
+          fields without the moved! → left.
+          settings with [$fields (left with moved! after (item before next! in left))!]
+        }
+      ]
+    },
+    $filterAdded {settings with [$filters ((settings $filters) followed by [_])]},
+    $filterSet {
+      _ → set.
+      (first of ((settings $filters) without first (set $place))) match [
+        $none {settings},
+        $some {
+          settings with [
+            $filters ((settings $filters) with (_ with [$condition (set $condition)]) at (set $place))
+          ]
+        }
+      ]
+    },
+    $filterRemoved {settings with [$filters ((settings $filters) without the one at _)]},
+    $joined {settings with [$isAny _]},
+    $sortAdded {
+      _ → added.
+      ((settings $sorts) any {(_ $field) equals (added $field)}) match [
+        $true {settings},
+        $false {settings with [$sorts ((settings $sorts) followed by [added])]}
+      ]
+    },
+    $sortSet {settings with [$sorts ((settings $sorts) with (_ $sort) at (_ $place))]},
+    $sortRemoved {settings with [$sorts ((settings $sorts) without the one at _)]},
+    $sortsRemoved {settings with [$sorts []]},
+    $calculated {
+      _ → calculated.
+      (settings $calculations) keep {not ((_ $field) equals (calculated $field))} → others.
+      (calculated $calculation) match [
+        $none {settings with [$calculations others]},
+        $some {
+          settings with [
+            $calculations (others followed by [FieldCalculation [$field (calculated $field), $calculation _]])
+          ]
+        }
+      ]
+    },
+    $grouped {settings with [$grouping (grouping by _)]},
+    $datesGrouped {
+      _ → dates.
+      (settings $grouping) match [
+        $none {settings},
+        $some {settings with [$grouping (_ with [$dates dates, $order [], $hidden []])]}
+      ]
+    },
+    $groupHidden {
+      _ → hidden.
+      (settings $grouping) match [
+        $none {settings},
+        $some {
+          _ → grouping.
+          (grouping $hidden) without the (hidden $key) → others.
+          settings with [
+            $grouping (grouping with [
+              $hidden ((hidden $isHidden) match [$true {others followed by [hidden $key]}, $false {others}])
+            ])
+          ]
+        }
+      ]
+    },
+    $groupsPlaced {
+      _ → order.
+      (settings $grouping) match [$none {settings}, $some {settings with [$grouping (_ with [$order order])]}]
+    }
+  ]
+}.
+
+core {grouping by FieldId $field} Grouping {
+  Grouping [$field field, $dates (DateGrouping [$relative nothing]), $order [], $hidden []]
+}.
+
+# --- Filters ---
+
+# The condition that a new filter for a kind of field starts with, as in the original, or nothing for the kinds without
+# one.
+core {first condition for FieldKind $kind} Condition? {
+  Condition [$date [$how (DateCondition [$on nothing]), $value nothing, $end nothing]] → day.
+  Condition [$text [$how (TextCondition [$contains nothing]), $value ""]] → words.
+  kind match [
+    $text {words},
+    $url {words},
+    $number {Condition [$number [$how (NumberCondition [$equal nothing]), $value ""]]},
+    $single {Condition [$options [$how (OptionCondition [$is nothing]), $value []]]},
+    $multiple {Condition [$options [$how (OptionCondition [$contains nothing]), $value []]]},
+    $checkbox {Condition [$checkbox true]},
+    $checklist {Condition [$checklist false]},
+    $date {day},
+    $created {day},
+    $modified {day}
+  ]
+}.
+
+# --- Cells ---
+
+Sum [
+  # What a person wrote in the place of the text, the number or the address.
+  $text U8String,
+  $checked Boolean,
+  # On when it was off, and off when it was on.
+  $option OptionId,
+  $day (Struct [$isEnd Boolean, $day Day]),
+  $time (Struct [$isEnd Boolean, $time ClockTime]),
+  # The time that a date starts to show, or no time.
+  $timeShown ClockTime?,
+  $endShown Boolean,
+  $itemAdded ChecklistItem,
+  $itemSwitched OptionId,
+  $itemNamed (Struct [$item OptionId, $name U8String]),
+  $itemRemoved OptionId,
+  $cleared Nothing
+] → CellChange.
+
+core {cell with U8String $text in FieldKind $kind} Cell? {
+  (text equals "") match [
+    $true {nothing},
+    $false {
+      kind match [
+        $text {Cell [$text text]},
+        $url {Cell [$url text]},
+        $number {(amount in text as _) match [$none {nothing}, $some {Cell [$number _]}]},
+        $date {nothing},
+        $single {nothing},
+        $multiple {nothing},
+        $checkbox {nothing},
+        $checklist {nothing},
+        $created {nothing},
+        $modified {nothing}
+      ]
+    }
+  ]
+}.
+
+core {minutes of DateSpot $spot} Integer {
+  (((Integer of (spot $day)) times 1440)! plus ((spot $time) match [$none {0}, $some {Integer of _}]))!
+}.
+
+# A date whose end is not before its start.
+core {DateCell $date in order} DateCell {
+  (date $end) match [
+    $none {date},
+    $some {
+      ((minutes of _) less than (minutes of (date $start))) match [$true {DateCell [$start _, $end (date $start)]}, $false {date}]
+    }
+  ]
+}.
+
+core {
+  DateCell $date with (Block [$input DateSpot, $result DateSpot]) $change at the end Boolean $isEnd
+} DateCell {
+  isEnd match [
+    $false {date with [$start (change of (date $start))]},
+    $true {(date $end) match [$none {date}, $some {date with [$end (change of _)]}]}
+  ]; _ in order
+}.
+
+core {dates of Cell? $cell} DateCell? {cell match [$none {nothing}, $some {part $date of _ as DateCell}]}.
+
+core {items of Cell? $cell} (List of ChecklistItem) {
+  cell match [
+    $none {[]},
+    $some {
+      (part $checklist of _ as (List of ChecklistItem)) match [$none {[]}, $some {_}]
+    }
+  ]
+}.
+
+core {checklist of (List of ChecklistItem) $items} Cell? {
+  ((length of items) equals 0) match [$true {nothing}, $false {Cell [$checklist items]}]
+}.
+
+core {
+  (List of ChecklistItem) $items with (Block [$input ChecklistItem, $result ChecklistItem]) $change of OptionId $id
+} (List of ChecklistItem) {
+  items map {
+    _ → item.
+    ((item $id) equals id) match [$true {change of item}, $false {item}]
+  }
+}.
+
+core {date of DateCell $date} Cell? {Cell [$date date]}.
+
+core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
+  change match [
+    $cleared {nothing},
+    $text {cell with _ in kind},
+    $checked {Cell [$checkbox _]},
+    $option {
+      _ → option.
+      ((name of kind kind) equals "multiple") match [
+        $false {
+          Cell [$single option] → chosen.
+          (cell equals chosen) match [$true {nothing}, $false {chosen}]
+        },
+        $true {
+          cell match [
+            $none {[]},
+            $some {(part $multiple of _ as (List of OptionId)) match [$none {[]}, $some {_}]}
+          ] → (List of OptionId) before.
+          (before contains option) match [$true {before without the option}, $false {before followed by [option]}] → after.
+          ((length of after) equals 0) match [$true {nothing}, $false {Cell [$multiple after]}]
+        }
+      ]
+    },
+    $day {
+      _ → set.
+      DateSpot [$day (set $day), $time nothing] → spot.
+      (dates of cell) match [
+        $none {date of (DateCell [$start spot, $end nothing])},
+        $some {date of (_ with {_ with [$day (set $day)]} at the end (set $isEnd))}
+      ]
+    },
+    $time {
+      _ → set.
+      (dates of cell) match [
+        $none {cell},
+        $some {date of (_ with {_ with [$time (set $time)]} at the end (set $isEnd))}
+      ]
+    },
+    $timeShown {
+      _ → time.
+      (dates of cell) match [
+        $none {cell},
+        $some {
+          _ → dates.
+          (dates $end) match [$none {nothing}, $some {_ with [$time time]}] → (DateSpot?) end.
+          date of ((DateCell [$start ((dates $start) with [$time time]), $end end]) in order)
+        }
+      ]
+    },
+    $endShown {
+      _ → isShown.
+      (dates of cell) match [
+        $none {cell},
+        $some {
+          _ → dates.
+          date of (dates with [$end (isShown match [$true {dates $start}, $false {nothing}])])
+        }
+      ]
+    },
+    $itemAdded {checklist of ((items of cell) followed by [_])},
+    $itemSwitched {checklist of ((items of cell) with {_ with [$isDone (not (_ $isDone))]} of _)},
+    $itemNamed {
+      _ → named.
+      checklist of ((items of cell) with {_ with [$name (named $name)]} of (named $item))
+    },
+    $itemRemoved {
+      _ → id.
+      checklist of ((items of cell) keep {not ((_ $id) equals id)})
+    }
+  ]
+}.
+
+# --- The settings of a field ---
+
+Sum [
+  $optionAdded SelectOption,
+  $optionNamed (Struct [$option OptionId, $name U8String]),
+  $optionColored (Struct [$option OptionId, $color OptionColor]),
+  $optionRemoved OptionId,
+  $optionShifted (Struct [$option OptionId, $isUp Boolean]),
+  $numbers AmountFormat,
+  $dates DateFormat,
+  $times TimeFormat,
+  $hasTime Boolean
+] → KindChange.
+
+core {
+  FieldKind $kind with the options after (Block [$input (List of SelectOption), $result (List of SelectOption)]) $change
+} FieldKind {
+  (options of kind kind) match [$none {kind}, $some {kind with options (change of _)}]
+}.
+
+core {
+  (List of SelectOption) $options with (Block [$input SelectOption, $result SelectOption]) $change of OptionId $id
+} (List of SelectOption) {
+  options map {
+    _ → option.
+    ((option $id) equals id) match [$true {change of option}, $false {option}]
+  }
+}.
+
+core {
+  FieldKind $kind with the dates after (Block [$input DateShape, $result DateShape]) $change
+} FieldKind {
+  kind match [
+    $date {FieldKind [$date (change of _)]},
+    $created {FieldKind [$created (_ with [$shape (change of (_ $shape))])]},
+    $modified {FieldKind [$modified (_ with [$shape (change of (_ $shape))])]},
+    $text {kind},
+    $number {kind},
+    $single {kind},
+    $multiple {kind},
+    $checkbox {kind},
+    $checklist {kind},
+    $url {kind}
+  ]
+}.
+
+core {FieldKind $kind after KindChange $change} FieldKind {
+  change match [
+    $optionAdded {
+      _ → added.
+      kind with the options after {_ followed by [added]}
+    },
+    $optionNamed {
+      _ → named.
+      kind with the options after {_ with {_ with [$name (named $name)]} of (named $option)}
+    },
+    $optionColored {
+      _ → colored.
+      kind with the options after {_ with {_ with [$color (colored $color)]} of (colored $option)}
+    },
+    $optionRemoved {
+      _ → id.
+      kind with the options after {_ keep {not ((_ $id) equals id)}}
+    },
+    $optionShifted {
+      _ → shifted.
+      kind with the options after {
+        _ → options.
+        (option (shifted $option) in options) match [
+          $none {options},
+          $some {options with _ one place (shifted $isUp) among options}
+        ]
+      }
+    },
+    $numbers {
+      _ → format.
+      ((name of kind kind) equals "number") match [$true {FieldKind [$number format]}, $false {kind}]
+    },
+    $dates {
+      _ → format.
+      kind with the dates after {_ with [$date format]}
+    },
+    $times {
+      _ → format.
+      kind with the dates after {_ with [$time format]}
+    },
+    $hasTime {
+      _ → hasTime.
+      kind match [
+        $created {FieldKind [$created (_ with [$hasTime hasTime])]},
+        $modified {FieldKind [$modified (_ with [$hasTime hasTime])]},
+        $text {kind},
+        $number {kind},
+        $date {kind},
+        $single {kind},
+        $multiple {kind},
+        $checkbox {kind},
+        $checklist {kind},
+        $url {kind}
+      ]
+    }
+  ]
+}.

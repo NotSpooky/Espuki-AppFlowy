@@ -1,0 +1,339 @@
+# What a person does in a grid and a board, with the results of the original, and many random actions on a database: undo
+# gives back the database before them, redo the one after them, and the file has the same database.
+import "../backend/amounts.espuki" only [AmountFormat].
+
+import "../backend/columns.espuki".
+
+import "../backend/database.espuki".
+
+import "../backend/identifiers.espuki".
+
+import "../backend/json_values.espuki" only [{json from _}].
+
+import "../backend/kept.espuki".
+
+import "../backend/moments.espuki" only [Moment, {day in _}].
+
+import "../backend/table_actions.espuki".
+
+import "../backend/table_changes.espuki".
+
+import "../backend/table_editor.espuki".
+
+import "tools/cases.espuki".
+
+import "tools/chance.espuki".
+
+import "tools/sheet.espuki".
+
+core {words} BoardWords {BoardWords [$status "Status", $options ["To Do", "Doing", "Done"]]}.
+
+core {(TableEditor) $editor then TableAction $action} TableEditor {
+  editor after action with (words) at (Moment [$milliseconds 1800000000000, $offset 60])
+}.
+
+core {grid of Database $database} TableEditor {
+  editor of database with (names from "00ff00ff") at (Moment [$milliseconds 1800000000000, $offset 60])
+}.
+
+core {start} TableEditor {grid of (original grid)}.
+
+core {place NaturalNumber $row and NaturalNumber $field} CellPlace {CellPlace [$row (row row), $field (field field)]}.
+
+core {titles of (TableEditor) $editor} U8String {((editor $arranged) $rows) in field 0 of (editor $database)}.
+
+core {board of (TableEditor) $editor} U8String {
+  ((editor $arranged) $groups) map {(_ $rows) in field 0 of (editor $database)}; separated by " | "
+}.
+
+# --- What a person does ---
+
+core {changing the view with SettingsChange $change} TableAction {TableAction [$view change]}.
+
+core {cases of rows} (List of Case) {
+  (start) then (TableAction [$rowAdded [$spot (RowSpot [$below (row 0)]), $group nothing, $opens false]]) → added.
+  [
+    it should "add a row after another one" giving (titles of (added then (TableAction [$wrote [$place (added $selected)!, $text "new"]]))) as "A,new,,C,DA,AE,AE,CB",
+    it should "write the title of a new row at once" giving ((added $writing) match [$none {"nothing"}, $some {(_ $text)}]) as "",
+    it should "duplicate a row after itself" giving (titles of ((start) then (TableAction [$rowDuplicated (row 2)]))) as "A,,C,C,DA,AE,AE,CB",
+    it should "delete a row" giving (titles of ((start) then (TableAction [$rowRemoved (row 2)]))) as "A,,DA,AE,AE,CB",
+    it should "move a row up" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 2), $isUp true, $group nothing]]))) as "A,C,,DA,AE,AE,CB",
+    it should "move a row down" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 2), $isUp false, $group nothing]]))) as "A,,DA,C,AE,AE,CB",
+    it should "keep the last row at the end" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 6), $isUp false, $group nothing]]))) as "A,,C,DA,AE,AE,CB",
+    it should "drop a row before another one" giving (titles of (((start) then (TableAction [$dragged (Dragged [$row (row 6)])])) then (TableAction [$droppedOnRow (row 0)]))) as "CB,A,,C,DA,AE,AE"
+  ]
+}.
+
+core {wrote U8String $text in NaturalNumber $field} U8String {
+  ((start) then (TableAction [$chose (place 0 and field)])) then (TableAction [$wrote [$place (place 0 and field), $text text]]); _ then (TableAction [$finished nothing]) → after.
+  text of (row 0) and (field field) in (after $database)
+}.
+
+core {cases of cells} (List of Case) {
+  # Three letters one after another.
+  ["n", "ne", "new"] fold from ((start) then (TableAction [$chose (place 0 and 0)])) {
+    (_ $accumulated) then (TableAction [$wrote [$place (place 0 and 0), $text (_ $item)]])
+  } → written.
+  [
+    it should "write a text" giving (wrote "new" in 0) as "new",
+    it should "write a number in its format" giving (wrote "1234.5" in 1) as "$1,234.5",
+    it should "leave a number empty when the text is none" giving (wrote "abc" in 1) as "",
+    it should "take back at once what a person wrote in a cell" giving (titles of (written then (TableAction [$undone nothing]))) as "A,,C,DA,AE,AE,CB",
+    it should "write it again" giving (titles of ((written then (TableAction [$undone nothing])) then (TableAction [$redone nothing]))) as "new,,C,DA,AE,AE,CB",
+    it should "turn a checkbox around with Enter" giving (text of (row 0) and (field 5) in (((start with [$selected (place 0 and 5)]) then (TableAction [$said (GridMessage [$entered nothing])])) $database)) as "No"
+  ]
+}.
+
+core {
+  moved (List of Direction) $directions from NaturalNumber $row and NaturalNumber $field
+} U8String {
+  directions fold from ((start) with [$selected (place row and field)]) {(_ $accumulated) then (TableAction [$said (GridMessage [$moved (_ $item)])])} → end.
+  [
+    number in (U8String of ((end $selected)! $row)),
+    number in (U8String of ((end $selected)! $field))
+  ] separated by " "
+}.
+
+# The number of an identifier, which is its place in the grid of the original.
+core {number in U8String $name} U8String {(last of (name split by "-"))!}.
+
+core {cases of keys} (List of Case) {
+  [
+    it should "go down and to the right" giving (moved [Direction [$down nothing], Direction [$right nothing]] from 0 and 0) as "1 1",
+    it should "stay at the start" giving (moved [Direction [$up nothing], Direction [$left nothing]] from 0 and 0) as "0 0",
+    it should "go from the end of a row to the next one" giving (moved [Direction [$next nothing]] from 0 and 7) as "1 0",
+    it should "go back to the row before" giving (moved [Direction [$previous nothing]] from 1 and 0) as "0 7"
+  ]
+}.
+
+core {sorted by the title} TableEditor {
+  (start) then (changing the view with (SettingsChange [$sortAdded (Sort [$field (field 0), $isDescending false])]))
+}.
+
+core {fields of (TableEditor) $editor} U8String {
+  ((open view of editor) $settings) $fields; keep {not (_ $isHidden)}; map {((field (_ $field) of (editor $database))! $name)}; separated by ","
+}.
+
+core {cases of views} (List of Case) {
+  [
+    it should "keep the order of the rows while a person writes in a sorted field" giving (titles of ((sorted by the title) then (TableAction [$wrote [$place (place 0 and 0), $text "Z"]]))) as "Z,AE,AE,C,CB,DA,",
+    it should "sort again when the person ends" giving (titles of (((sorted by the title) then (TableAction [$wrote [$place (place 0 and 0), $text "Z"]])) then (TableAction [$finished nothing]))) as "AE,AE,C,CB,DA,Z,",
+    it should "hide a field" giving (fields of ((start) then (changing the view with (SettingsChange [$hidden [$field (field 1), $isHidden true]])))) as "Name,Time,Status,Platform,is urgent,link,TODO",
+    it should "move a field to the left" giving (fields of ((start) then (changing the view with (SettingsChange [$shifted [$field (field 2), $isLeft true]])))) as "Name,Time,Price,Status,Platform,is urgent,link,TODO",
+    it should "drop a field before another one" giving (fields of (((start) then (TableAction [$dragged (Dragged [$field (field 7)])])) then (TableAction [$droppedOnField (field 1)]))) as "Name,TODO,Price,Time,Status,Platform,is urgent,link",
+    it should "add a field to the left of another one" giving (fields of ((start) then (TableAction [
+      $fieldAdded [
+        $kind (FieldKind [$text nothing]),
+        $name "Note",
+        $spot (FieldSpot [$before (field 1)])
+      ]
+    ]))) as "Name,Note,Price,Time,Status,Platform,is urgent,link,TODO",
+    it should "delete a field that sorts and filters" giving (fields of ((((start) then (changing the view with (SettingsChange [$sortAdded (Sort [$field (field 1), $isDescending true])]))) then (changing the view with (SettingsChange [
+      $filterAdded (Filter [
+        $field (field 1),
+        $condition (Condition [$number [$how (NumberCondition [$isNotEmpty nothing]), $value ""]])
+      ])
+    ]))) then (TableAction [$fieldRemoved (field 1)]))) as "Name,Time,Status,Platform,is urgent,link,TODO",
+    it should "keep the field with the titles" giving (fields of ((start) then (TableAction [$fieldRemoved (field 0)]))) as "Name,Price,Time,Status,Platform,is urgent,link,TODO"
+  ]
+}.
+
+# --- Boards ---
+
+core {board start} TableEditor {
+  (grid of (original board)) then (TableAction [$laidOut (Layout [$board nothing])])
+}.
+
+core {option NaturalNumber $place} GroupKey {GroupKey [$option (((status options) at place) $id)]}.
+
+core {no group} GroupKey {GroupKey [$none nothing]}.
+
+core {cards moved from GroupKey $from to GroupKey $to} TableAction {TableAction [$cardMoved [$row (row 0), $from from, $to to]]}.
+
+core {cases of boards} (List of Case) {
+  [
+    # group_group_by_single_select, group_move_row_test, group_move_group_row_test
+    it should "group by the first field with options" giving (board of (board start)) as " | A,B | C,DA | AE",
+    it should "move a card to another group" giving (board of ((board start) then (cards moved from (option 0) to (option 1)))) as " | B | C,DA,A | AE",
+    it should "take the option away in the group without one" giving (board of ((board start) then (cards moved from (option 0) to (no group)))) as "A | B | C,DA | AE",
+    it should "drop a card before another one" giving (board of (((board start) then (TableAction [$dragged (Dragged [$card [$row (row 0), $group (option 0)]])])) then (TableAction [$droppedInGroup [$group (option 1), $before (row 3)]]))) as " | B | C,A,DA | AE",
+    it should "move a card down in its group" giving (board of ((board start) then (TableAction [$rowShifted [$row (row 0), $isUp false, $group (option 0)]]))) as " | B,A | C,DA | AE",
+    it should "add a card to a group" giving (board of (((board start) then (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group (option 2), $opens false]])) then (TableAction [
+      $wrote [
+        $place (CellPlace [$row (new row 0 after (names from "00ff00ff")), $field (field 0)]),
+        $text "new"
+      ]
+    ]))) as " | A,B | C,DA | AE,new",
+    # group_insert_single_select_option_test
+    it should "make a group for a new option" giving (board of (((board start) then (TableAction [$typed "Later"])) then (TableAction [$optionAdded (field 3)]))) as " | A,B | C,DA | AE | ",
+    # group_group_by_other_field, group_by_url
+    it should "group by several options" giving (board of ((board start) then (changing the view with (SettingsChange [$grouped (field 4)])))) as "DA,AE | A,B,C | A,B | ",
+    it should "group by address" giving (board of ((board start) then (changing the view with (SettingsChange [$grouped (field 6)])))) as "B,AE | A,DA | C",
+    # change_date_on_moving_row_to_another_group
+    it should "set the day of the group" giving (moved by date) as "2022/11/01",
+    it should "make a field for the groups when there is none" giving (fields of ((grid of (only titles)) then (TableAction [$laidOut (Layout [$board nothing])]))) as "Name,Status"
+  ]
+}.
+
+core {only titles} Database {
+  database with [TestField [$name "Name", $kind (FieldKind [$text nothing])]] and rows ["A"]
+}.
+
+core {moved by date} U8String {
+  (board start) then (changing the view with (SettingsChange [$grouped (field 2)])) → board.
+  board then (cards moved from (GroupKey [$day (day in "2022/03/01")!]) to (GroupKey [$day (day in "2022/11/01")!])) → after.
+  text of (row 0) and (field 2) in (after $database)
+}.
+
+# --- Random actions ---
+
+core {Chance $chance row of TableEditor $editor} RowId {
+  (entries of ((editor $database) $rows)) map {_ $key} → rows.
+  ((length of rows) equals 0) match [$true {row 0}, $false {rows at (chance below (length of rows))}]
+}.
+
+core {Chance $chance field of TableEditor $editor} FieldId {
+  ((entries of ((editor $database) $fields)) map {_ $key}) → fields.
+  fields at (chance below (length of fields))
+}.
+
+core {kinds} (List of FieldKind) {
+  [
+    FieldKind [$text nothing],
+    FieldKind [$number (AmountFormat [$euro nothing])],
+    FieldKind [$date (test dates)],
+    FieldKind [$single []],
+    FieldKind [$multiple []],
+    FieldKind [$checkbox nothing],
+    FieldKind [$checklist nothing],
+    FieldKind [$url nothing]
+  ]
+}.
+
+core {random action Chance $chance for TableEditor $editor} TableAction {
+  chance after 1 → second.
+  chance after 2 → third.
+  second row of editor → row.
+  third field of editor → field.
+  CellPlace [$row row, $field field] → place.
+  (editor $arranged) $groups → groups.
+  ((length of groups) equals 0) match [$true {no group}, $false {(groups at (third below (length of groups))) $key}] → group.
+  [
+    TableAction [$chose place],
+    TableAction [
+      $wrote [$place place, $text (["a", "12.5", "", "Yes", "x, y"] at (second below 5))]
+    ],
+    TableAction [$finished nothing],
+    TableAction [$rowAdded [$spot (RowSpot [$above row]), $group group, $opens false]],
+    TableAction [$rowDuplicated row],
+    TableAction [$rowRemoved row],
+    TableAction [$rowShifted [$row row, $isUp ((third below 2) equals 0), $group nothing]],
+    TableAction [$cardMoved [$row row, $from group, $to (GroupKey [$none nothing])]],
+    TableAction [
+      $fieldAdded [
+        $kind ((kinds) at (second below 8)),
+        $name "More",
+        $spot (FieldSpot [$after field])
+      ]
+    ],
+    TableAction [$fieldTurned [$field field, $kind ((kinds) at (second below 8))]],
+    TableAction [$fieldCopied [$field field, $name "Copy"]],
+    TableAction [$fieldCleared field],
+    TableAction [$fieldRemoved field],
+    TableAction [$typed "New option"],
+    TableAction [$optionMade place],
+    TableAction [$itemMade place],
+    TableAction [$cell [$place place, $change (CellChange [$checked true])]],
+    TableAction [
+      $view (SettingsChange [$sortAdded (Sort [$field field, $isDescending ((second below 2) equals 0)])])
+    ],
+    TableAction [$view (SettingsChange [$sortsRemoved nothing])],
+    TableAction [$view (SettingsChange [$filterRemoved 0])],
+    TableAction [
+      $view (SettingsChange [
+        $filterAdded (Filter [
+          $field field,
+          $condition (first condition for (kind of ((field field of (editor $database))! $column)))!
+        ])
+      ])
+    ],
+    TableAction [$view (SettingsChange [$shifted [$field field, $isLeft true]])],
+    TableAction [
+      $view (SettingsChange [$calculated [$field field, $calculation (Calculation [$sum nothing])]])
+    ],
+    TableAction [$viewAdded [$layout (Layout [$board nothing]), $name "Board"]],
+    TableAction [$viewRemoved nothing],
+    TableAction [$laidOut (Layout [$board nothing])],
+    TableAction [$laidOut (Layout [$grid nothing])],
+    TableAction [$said (GridMessage [$pasted "7"])],
+    TableAction [$said (GridMessage [$cleared nothing])],
+    TableAction [$said (GridMessage [$moved (Direction [$next nothing])])]
+  ] → actions.
+  actions at (chance below (length of actions))
+}.
+
+core {run NaturalNumber $count from NaturalNumber $seed} (List of TableEditor) {
+  chance seed → chance.
+  (1 through count) fold from [start] {
+    _ → step.
+    step $accumulated → editors.
+    (last of editors)! → editor.
+    editors followed by [editor then (random action (chance after ((step $item) times 7)!) for editor)]
+  }
+}.
+
+core {text of Database $database} U8String {(whole file of database) $text}.
+
+# Whether undo gives the first database after all the changes, and redo the last one after that.
+core {undone (List of TableEditor) $editors} Boolean {
+  (last of editors)! then (TableAction [$finished nothing]) → end.
+  (1 through (length of ((end $history) $undo))) → times.
+  times fold from end {(_ $accumulated) then (TableAction [$undone nothing])} → first.
+  times fold from first {(_ $accumulated) then (TableAction [$redone nothing])} → again.
+  ((text of (first $database)) equals (text of ((start) $database))) and ((text of (again $database)) equals (text of (end $database)))
+}.
+
+core {kept (List of TableEditor) $editors} Boolean {
+  (last of editors)! → end.
+  whole file of ((start) $database) → first.
+  (end $unsaved) fold from first {
+    _ → step.
+    step $accumulated → before.
+    line with (json from [step $item]) after (before $code) → line.
+    line with [$text ((before $text) joined with (line $text))]
+  }; _ $text → file.
+  ((database in the file file) match [$damaged {_}, $kept {text of (_ $value)}]) equals (text of (end $database)) → isSame.
+  (database in the file (text of (end $database))) match [
+    $damaged {false},
+    $kept {(text of (_ $value)) equals (text of (end $database))}
+  ] → isWhole.
+  isSame and isWhole
+}.
+
+core {seeds} (List of NaturalNumber) {1 through 60}.
+
+core {
+  seeds that fail (Block [$input (List of TableEditor), $result Boolean]) $promise
+} U8String {
+  (seeds) keep {not (promise of (run 40 from (_ times 104729)!))}; map {U8String of _}; separated by " "
+}.
+
+core {cases of random actions} (List of Case) {
+  [
+    it should "undo and redo every change" giving (seeds that fail {undone _}) as "",
+    it should "read the same database from its file" giving (seeds that fail {kept _}) as ""
+  ]
+}.
+
+core {all cases} (List of Case) {
+  flattened [
+    cases of rows,
+    cases of cells,
+    cases of keys,
+    cases of views,
+    cases of boards,
+    cases of random actions
+  ]
+}.
+
+shell {main} Nothing {check (all cases)}.
