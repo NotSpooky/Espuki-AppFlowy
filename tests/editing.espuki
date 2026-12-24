@@ -3,13 +3,21 @@
 # `frontend/appflowy_flutter/integration_test/desktop/document`, or the code of its commands when no test has the case.
 # `tools/outline.espuki` explains the texts.
 import "../backend/block_actions.espuki".
+
 import "../backend/blocks.espuki".
+
 import "../backend/document.espuki" only [{trees of _}].
+
 import "../backend/drafts.espuki".
+
 import "../backend/editing.espuki".
+
 import "../backend/identifiers.espuki" only [BlockId].
+
 import "../backend/rich_text.espuki".
+
 import "tools/cases.espuki".
+
 import "tools/outline.espuki".
 
 core {bold} Mark {Mark [$bold (nothing)]}.
@@ -75,6 +83,16 @@ core {backspace cases} (List of Case) {
   ]
 }.
 
+# Where this app does something else than the original on purpose (`COVERAGE.md`).
+core {different cases} (List of Case) {
+  [
+    it should "join the next block of the page after the last one inside another one" giving (outline of ((draft "p A\n  p B|\np C") with delete)) as "p A\n  p B|C",
+    it should "end a list inside a quote" giving (outline of ((draft "q A\n  b |") with enter)) as "q A\n  p |",
+    it should "write before the blocks inside a callout" giving (outline of ((draft "c A|\n  p B") with enter)) as "c A\n  p |\n  p B",
+    it should "join to a closed toggle and not to what it hides" giving (outline of ((draft "g- A\n  p B\np |C") with backspace)) as "g- A|C\n  p B"
+  ]
+}.
+
 core {delete cases} (List of Case) {
   [
     # custom_delete_command.dart, delete_command_test.dart
@@ -120,12 +138,19 @@ core {style cases} (List of Case) {
 core {first block} BlockId {(first of (((draft "p a") $document) $top))!}.
 
 core {whole first text} Selection? {
-  (Selection?) [$some (Selection [$anchor (Position [$block (first block), $offset 0]), $focus (Position [$block (first block), $offset 7])])]
+  (Selection?) [
+    $some (Selection [
+      $anchor (Position [$block (first block), $offset 0]),
+      $focus (Position [$block (first block), $offset 7])
+    ])
+  ]
 }.
 
 core {heading of level Integer $level} TextKind {TextKind [$heading (HeadingLevel of level)!]}.
 
-core {toggle of level Integer $level} TextKind {TextKind [$toggle (Toggle [$isClosed (false), $level (HeadingLevel of level)!])]}.
+core {toggle of level Integer $level} TextKind {
+  TextKind [$toggle (Toggle [$isClosed (false), $level (HeadingLevel of level)!])]
+}.
 
 core {bulleted} TextKind {TextKind [$bulleted (nothing)]}.
 
@@ -145,9 +170,7 @@ core {turn cases} (List of Case) {
 
 core {block NaturalNumber $place of Draft $draft} BlockId {((draft $document) $top) at place}.
 
-core {pasting U8String $pasted in U8String $written} U8String {
-  outline of ((draft written) pasting (trees of ((draft pasted) $document)))
-}.
+core {pasting U8String $pasted in U8String $written} U8String {outline of ((draft written) pasting (trees of ((draft pasted) $document)))}.
 
 core {side after} Side {Side [$after (nothing)]}.
 
@@ -173,5 +196,14 @@ core {move cases} (List of Case) {
 }.
 
 shell {main} Nothing {
-  check (flattened [enter cases, backspace cases, delete cases, tab cases, style cases, turn cases, move cases])
+  check (flattened [
+    enter cases,
+    backspace cases,
+    different cases,
+    delete cases,
+    tab cases,
+    style cases,
+    turn cases,
+    move cases
+  ])
 }.

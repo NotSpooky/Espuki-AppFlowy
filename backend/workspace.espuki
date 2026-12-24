@@ -1,7 +1,20 @@
 # The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
 # the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
-import "forests.espuki" only [{Forest of _ named by _}, {Placed of _ named by _}, {_ in order after _ in _}, {_ inserting _ at _ when _}, {_ is in _ of _}, {_ moving _ from _ to _ when _}, {_ of _ in _}, {_ removing _ at _}, {around _ in _}, {names inside _ in _}].
+import "forests.espuki" only [
+  {Forest of _ named by _},
+  {Placed of _ named by _},
+  {_ in order after _ in _},
+  {_ inserting _ at _ when _},
+  {_ is in _ of _},
+  {_ moving _ from _ to _ when _},
+  {_ of _ in _},
+  {_ removing _ at _},
+  {around _ in _},
+  {names inside _ in _}
+].
+
 import "identifiers.espuki" only [PageId].
+
 import "lists.espuki" only [{_ is there}].
 
 Struct [
@@ -50,9 +63,7 @@ core {WorkspaceParts $parts with the pages (Forest of Page named by PageId)? $pa
   pages match [$none {nothing}, $some {(WorkspaceParts?) [$some (parts with [$pages _])]}]
 }.
 
-core {names in PageTree $tree} (List of PageId) {
-  [tree $id] followed by (flattened ((tree $inside) map {names in _}))
-}.
+core {names in PageTree $tree} (List of PageId) {[tree $id] followed by (flattened ((tree $inside) map {names in _}))}.
 
 # Whether a page of the trash has the name of a page: no name is in the tree and in the trash.
 core {WorkspaceParts $parts have PageId $page in the trash} Boolean {(parts $trash) any {(names in (_ $tree)) contains page}}.
@@ -67,7 +78,8 @@ core {WorkspaceParts $parts trashing Trashed $trashed} WorkspaceParts? {
       (WorkspaceParts?) [
         $some (left with [
           # As in the original, a page in the trash is no favorite, and neither are the ones inside it.
-          $favorites ((left $favorites) keep {not (gone contains _)}), $trash ((left $trash) followed by [trashed])
+          $favorites ((left $favorites) keep {not (gone contains _)}),
+          $trash ((left $trash) followed by [trashed])
         ])
       ]
     }
@@ -82,10 +94,14 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
       flattened ((inserted $pages) map {names in _}) → names.
       (names any {parts have _ in the trash}) match [
         $true {nothing},
-        $false {parts with the pages (pages inserting (inserted $pages) at (inserted $place) when (page holds others))}
+        $false {
+          parts with the pages (pages inserting (inserted $pages) at (inserted $place) when (page holds others))
+        }
       ]
     },
-    $moved {parts with the pages (pages moving (_ $pages) from (_ $from) to (_ $to) when (page holds others))},
+    $moved {
+      parts with the pages (pages moving (_ $pages) from (_ $from) to (_ $to) when (page holds others))
+    },
     $changed {
       _ → changed.
       ((pages $placed) at (changed $page)) match [
@@ -124,7 +140,9 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
           (parts with the pages (pages inserting [(restored $trashed) $tree] at (restored $place) when (page holds others))) match [
             $none {nothing},
             $some {
-              (WorkspaceParts?) [$some (_ with [$trash ((parts $trash) keep {not (_ equals (restored $trashed))})])]
+              (WorkspaceParts?) [
+                $some (_ with [$trash ((parts $trash) keep {not (_ equals (restored $trashed))})])
+              ]
             }
           ]
         }
@@ -133,14 +151,22 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
     $deleted {
       _ → deleted.
       (deleted all {(parts $trash) contains _}) match [
-        $true {(WorkspaceParts?) [$some (parts with [$trash ((parts $trash) keep {not (deleted contains _)})])]},
+        $true {
+          (WorkspaceParts?) [$some (parts with [$trash ((parts $trash) keep {not (deleted contains _)})])]
+        },
         $false {nothing}
       ]
     }
   ]
 }.
 
-core {no parts} WorkspaceParts {WorkspaceParts [$pages ((Forest of Page named by PageId) [$top [], $placed []]), $favorites [], $trash []]}.
+core {no parts} WorkspaceParts {
+  WorkspaceParts [
+    $pages ((Forest of Page named by PageId) [$top [], $placed []]),
+    $favorites [],
+    $trash []
+  ]
+}.
 
 # Whether no name is there twice.
 core {(List of PageId) $names are different} Boolean {
@@ -156,11 +182,15 @@ core {
 } WorkspaceParts? {
   (flattened (pages map {names in _})) followed by (flattened (trash map {names in (_ $tree)})) → names.
   ((names are different) match [
-    $true {(no parts) changed by (WorkspaceChange [$inserted [$place (start of the workspace), $pages pages]])},
+    $true {
+      (no parts) changed by (WorkspaceChange [$inserted [$place (start of the workspace), $pages pages]])
+    },
     $false {nothing}
   ]) match [
     $none {nothing},
-    $some {(_ with [$trash trash]) changed by (WorkspaceChange [$favored [$before [], $after favorites]])}
+    $some {
+      (_ with [$trash trash]) changed by (WorkspaceChange [$favored [$before [], $after favorites]])
+    }
   ]
 }.
 
@@ -188,22 +218,19 @@ core {tree of PageId $page in Workspace $workspace} PageTree {PageTree of page i
 
 core {trees of Workspace $workspace} (List of PageTree) {((workspace $pages) $top) map {tree of _ in workspace}}.
 
-core {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {
-  (names inside parent in (workspace $pages)) match [$none {[]}, $some {_}]
-}.
+core {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {(names inside parent in (workspace $pages)) match [$none {[]}, $some {_}]}.
 
-core {order of Workspace $workspace} (List of PageId) {
-  ((workspace $pages) $top) in order after [] in (workspace $pages)
-}.
+core {order of Workspace $workspace} (List of PageId) {((workspace $pages) $top) in order after [] in (workspace $pages)}.
 
 core {place of PageId $page in Workspace $workspace} PagePlace {
-  PagePlace [$parent ((page of workspace)! $parent), $after ((around page in (workspace $pages)) $before)]
+  PagePlace [
+    $parent ((page of workspace)! $parent),
+    $after ((around page in (workspace $pages)) $before)
+  ]
 }.
 
 # The page in the trash with a name, and what it is inside of there.
-core {trashed PageId $page in Workspace $workspace} Trashed? {
-  first of (workspace $trash) where {(names in (_ $tree)) contains page}
-}.
+core {trashed PageId $page in Workspace $workspace} Trashed? {first of (workspace $trash) where {(names in (_ $tree)) contains page}}.
 
 core {content of PageId $page in (List of PageTree) $trees} Page? {
   trees fold from ((Page?) of (nothing)) {
@@ -212,7 +239,10 @@ core {content of PageId $page in (List of PageTree) $trees} Page? {
     ((step $accumulated) is there) match [
       $true {step $accumulated},
       $false {
-        ((tree $id) equals page) match [$true {(Page?) [$some (tree $content)]}, $false {content of page in (tree $inside)}]
+        ((tree $id) equals page) match [
+          $true {(Page?) [$some (tree $content)]},
+          $false {content of page in (tree $inside)}
+        ]
       }
     ]
   }
@@ -230,7 +260,9 @@ core {page PageId $page in Workspace $workspace} Page? {
 core {way to PageId $page in Workspace $workspace} (List of PageId) {
   (page of workspace) match [
     $none {[]},
-    $some {(_ $parent) match [$none {[]}, $some {(way to _ in workspace) followed by [_]}]}
+    $some {
+      (_ $parent) match [$none {[]}, $some {(way to _ in workspace) followed by [_]}]
+    }
   ]
 }.
 
@@ -244,7 +276,9 @@ core {end of PageId? $parent in Workspace $workspace} PagePlace {
 }.
 
 # As in the original, a new page goes after the others inside a page, and before the others at the top.
-core {adding PageId $page named U8String $name inside PageId? $parent in Workspace $workspace} WorkspaceChange {
+core {
+  adding PageId $page named U8String $name inside PageId? $parent in Workspace $workspace
+} WorkspaceChange {
   WorkspaceChange [
     $inserted [
       $place (parent match [$none {start of the workspace}, $some {end of parent in workspace}]),
@@ -273,7 +307,9 @@ core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChang
 }.
 
 core {trashing PageId $page in Workspace $workspace} WorkspaceChange {
-  WorkspaceChange [$trashed (Trashed [$tree (tree of page in workspace), $place (place of page in workspace)])]
+  WorkspaceChange [
+    $trashed (Trashed [$tree (tree of page in workspace), $place (place of page in workspace)])
+  ]
 }.
 
 # Where a page of the trash goes back to: after the same page as before when that one is there, at the end of the page
@@ -283,10 +319,14 @@ core {place for Trashed $trashed in Workspace $workspace} PagePlace {
   (before $parent) match [$none {true}, $some {(_ of workspace) is there}] → hasParent.
   (before $after) match [
     $none {true},
-    $some {(_ of workspace) match [$none {false}, $some {(_ $parent) equals (before $parent)}]}
+    $some {
+      (_ of workspace) match [$none {false}, $some {(_ $parent) equals (before $parent)}]
+    }
   ] → hasNeighbour.
   hasParent match [
-    $true {hasNeighbour match [$true {before}, $false {end of (before $parent) in workspace}]},
+    $true {
+      hasNeighbour match [$true {before}, $false {end of (before $parent) in workspace}]
+    },
     $false {end of (nothing) in workspace}
   ]
 }.
@@ -296,31 +336,30 @@ core {restoring Trashed $trashed in Workspace $workspace} WorkspaceChange {
 }.
 
 # Whether a page can go inside another one: not inside itself.
-core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolean {
-  not (parent is in [page] of (workspace $pages))
-}.
+core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolean {not (parent is in [page] of (workspace $pages))}.
 
 core {moving PageId $page to PagePlace $place in Workspace $workspace} WorkspaceChange? {
   place of page in workspace → from.
   # A place names the page before it, which cannot be the one that moves.
   ((place $after) equals ((PageId?) [$some page])) match [$true {from}, $false {place}] → to.
   ((page can go inside (to $parent) in workspace) and (not (from equals to))) match [
-    $true {(WorkspaceChange?) [$some (WorkspaceChange [$moved [$pages [page], $from from, $to to]])]},
+    $true {
+      (WorkspaceChange?) [$some (WorkspaceChange [$moved [$pages [page], $from from, $to to]])]
+    },
     $false {nothing}
   ]
 }.
 
 core {moving PageId $page up in Workspace $workspace} WorkspaceChange? {
-  ((around page in (workspace $pages)) $before) match [
-    $none {nothing},
-    $some {moving page to (place of _ in workspace) in workspace}
-  ]
+  ((around page in (workspace $pages)) $before) match [$none {nothing}, $some {moving page to (place of _ in workspace) in workspace}]
 }.
 
 core {moving PageId $page down in Workspace $workspace} WorkspaceChange? {
   ((around page in (workspace $pages)) $after) match [
     $none {nothing},
-    $some {moving page to (PagePlace [$parent ((page of workspace)! $parent), $after _]) in workspace}
+    $some {
+      moving page to (PagePlace [$parent ((page of workspace)! $parent), $after _]) in workspace
+    }
   ]
 }.
 
@@ -333,12 +372,18 @@ core {place before PageId $page in Workspace $workspace} PagePlace {place of pag
 Struct [$page PageId, $copy PageId] → CopiedPage.
 
 core {copy of PageTree $tree with (Map [$key PageId, $value PageId]) $names} PageTree {
-  PageTree [$id (names at (tree $id))!, $content (tree $content), $inside ((tree $inside) map {copy of _ with names})]
+  PageTree [
+    $id (names at (tree $id))!,
+    $content (tree $content),
+    $inside ((tree $inside) map {copy of _ with names})
+  ]
 }.
 
 # A copy of a page right after it, with the pages inside it. Only the name of the first one says that it is a copy, as in
 # the original.
-core {duplicating PageId $page as (List of CopiedPage) $copies named U8String $name in Workspace $workspace} WorkspaceChange {
+core {
+  duplicating PageId $page as (List of CopiedPage) $copies named U8String $name in Workspace $workspace
+} WorkspaceChange {
   copies fold from ((Map [$key PageId, $value PageId]) of []) {(_ $accumulated) with ((_ $item) $page) as ((_ $item) $copy)} → names.
   copy of (tree of page in workspace) with names → tree.
   WorkspaceChange [

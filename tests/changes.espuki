@@ -1,15 +1,25 @@
 # Many random actions on a document: undo gives back the document before them, redo the one after them, and the file has
 # the same document. No result here comes from the original: they are promises about all documents, on some of them.
 import "../backend/blocks.espuki".
+
 import "../backend/document.espuki" only [Document, {document of _}, {order of _}, {trees of _}].
+
 import "../backend/drafts.espuki".
+
 import "../backend/editing.espuki" only [Mark].
+
 import "../backend/editor.espuki".
+
 import "../backend/identifiers.espuki" only [BlockId, {names from _}].
+
 import "../backend/json_values.espuki" only [{json from _}].
+
 import "../backend/kept.espuki".
+
 import "../backend/rich_text.espuki" only [{size of _}].
+
 import "tools/cases.espuki".
+
 import "tools/outline.espuki".
 
 core {next random NaturalNumber $seed} NaturalNumber {remainder of (((seed times 1103515245)! plus 12345)!) divided by 2147483648}.
@@ -25,9 +35,18 @@ core {random position NaturalNumber $seed in Document $document} Position {
 
 core {actions} (List of EditorAction) {
   [
-    EditorAction [$enter (nothing)], EditorAction [$backspace (nothing)], EditorAction [$delete (nothing)], EditorAction [$tab (nothing)],
-    EditorAction [$backTab (nothing)], EditorAction [$newLine (nothing)], EditorAction [$wrote "words"], EditorAction [$copied "one"],
-    EditorAction [$cut "two"], EditorAction [$marked (Mark [$bold (nothing)])], EditorAction [$enter (nothing)], EditorAction [$wrote "- "],
+    EditorAction [$enter (nothing)],
+    EditorAction [$backspace (nothing)],
+    EditorAction [$delete (nothing)],
+    EditorAction [$tab (nothing)],
+    EditorAction [$backTab (nothing)],
+    EditorAction [$newLine (nothing)],
+    EditorAction [$wrote "words"],
+    EditorAction [$copied "one"],
+    EditorAction [$cut "two"],
+    EditorAction [$marked (Mark [$bold (nothing)])],
+    EditorAction [$enter (nothing)],
+    EditorAction [$wrote "- "],
     EditorAction [$pasted [$copy "one", $page [], $text "# a\n- b\n  - c", $isPlain (false)]],
     EditorAction [$pasted [$copy (nothing), $page [], $text "# a\n- b\n  - c", $isPlain (false)]],
     EditorAction [$typed [$block (first name), $at 0, $removed 0, $added "# "]]
@@ -36,7 +55,9 @@ core {actions} (List of EditorAction) {
 
 core {first name} BlockId {((order of ((sample) $document)) at 0)}.
 
-core {sample} Draft {draft "p One\nb Two\n  b Three\n    p Four\n  n Five\nh2 Six\ng Seven\n  t Eight\nq Nine\n---\ncode a/b"}.
+core {sample} Draft {
+  draft "p One\nb Two\n  b Three\n    p Four\n  n Five\nh2 Six\ng Seven\n  t Eight\nq Nine\n---\ncode a/b"
+}.
 
 core {random message NaturalNumber $seed for Editor $editor} EditorMessage {
   next random seed → second.
@@ -44,7 +65,12 @@ core {random message NaturalNumber $seed for Editor $editor} EditorMessage {
   random position seed in (editor $document) → anchor.
   ((third below 3) equals 0) match [$true {random position second in (editor $document)}, $false {anchor}] → focus.
   (actions) at (second below (length of (actions))) → action.
-  EditorMessage [$number 0, $seen (editor $revision), $selection (Selection [$anchor anchor, $focus focus]), $action action]
+  EditorMessage [
+    $number 0,
+    $seen (editor $revision),
+    $selection (Selection [$anchor anchor, $focus focus]),
+    $action action
+  ]
 }.
 
 core {start} Editor {editor of ((sample) $document) with (names from "0a1b2c3d")}.
@@ -57,7 +83,9 @@ core {run NaturalNumber $count from NaturalNumber $seed} (List of Editor) {
     (last of editors)! → editor.
     ((Integer of seed)! plus ((step $item) times 7919)!)! → number.
     (NaturalNumber of number)! → natural.
-    editors followed by [editor after (random message (next random natural) for editor) at ((step $item) times 1000)!]
+    editors followed by [
+      editor after (random message (next random natural) for editor) at ((step $item) times 1000)!
+    ]
   }
 }.
 

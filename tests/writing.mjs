@@ -153,6 +153,10 @@ const tests = {
       page.fill('Link', 'appflowy.com').parentNode.dispatch('submit');
       await page.until(() => !page.field('Link'), 'no field');
       await page.shows('p a <l https://appflowy.com:link|>');
+      const opened = [];
+      globalThis.open = (address, target, features) => opened.push([address, target, features]);
+      page.all((node) => node.localName === 'a')[0].dispatch('click', { ctrlKey: true });
+      assert.deepEqual(opened, [['https://appflowy.com', '_blank', 'noopener']]);
     });
   },
 

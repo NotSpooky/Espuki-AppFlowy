@@ -5,16 +5,32 @@
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one number, so taking it and
 # putting it back is one step for the other pages. Between programs, the folder has a lock.
 import "document.espuki" only [{document of _}, {trees of _}].
+
 import "block_actions.espuki" only [{copies of _ with _}].
+
 import "encodings" only [{hexadecimal text of _}].
+
 import "files.espuki".
+
 import "html/pages.espuki" only [{Page of _}, {send _ to _}].
+
 import "identifiers.espuki" only [Names, PageId, {names from _}].
-import "kept.espuki" only [{Kept of _}, {document in the file _}, {whole file of _}, {workspace in the file _}].
+
+import "kept.espuki" only [
+  {Kept of _},
+  {document in the file _},
+  {whole file of _},
+  {workspace in the file _}
+].
+
 import "labels.espuki" only [{english labels}].
+
 import "sessions.espuki".
+
 import "state.espuki".
+
 import "streams" only [{current time}, {message of _}, {random list of _ bytes}].
+
 import "workspace.espuki" only [CopiedPage, Workspace].
 
 core {file for SavedFile $file in DataFolder $folder} KeptFile {
@@ -72,7 +88,9 @@ core {copy of the page (Validated of FileContent) $read for PageId $copy} (Valid
     $invalid {(Validated of U8String) [$invalid _]},
     $valid {
       _ match [
-        $missing {(Validated of U8String) [$invalid (ValidationError [$message "The file of the page is not there."])]},
+        $missing {
+          (Validated of U8String) [$invalid (ValidationError [$message "The file of the page is not there."])]
+        },
         $problem {(Validated of U8String) [$invalid (ValidationError [$message _])]},
         $text {
           (document in the file _) match [
@@ -88,9 +106,7 @@ core {copy of the page (Validated of FileContent) $read for PageId $copy} (Valid
   ]
 }.
 
-core {result of App $app after SaveResult $result} TaskResult {
-  result match [$saved {done app}, $failed {failed _}]
-}.
+core {result of App $app after SaveResult $result} TaskResult {result match [$saved {done app}, $failed {failed _}]}.
 
 shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskResult {
   (first of pages) match [
@@ -100,10 +116,7 @@ shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskR
       copy of the page (read (file for page (copied $page) in folder)) for (copied $copy); match [
         $invalid {failed (_ $message)},
         $valid {
-          (save _ in (file for page (copied $copy) in folder)) match [
-            $failed {failed _},
-            $saved {app copying (rest of pages) in folder}
-          ]
+          (save _ in (file for page (copied $copy) in folder)) match [$failed {failed _}, $saved {app copying (rest of pages) in folder}]
         }
       ]
     }
@@ -145,10 +158,7 @@ shell {App $app doing all of (List of Task) $tasks in DataFolder $folder} TaskRe
   (first of tasks) match [
     $none {done app},
     $some {
-      (app doing _ in folder) match [
-        $failed {failed _},
-        $done {_ doing all of (rest of tasks) in folder}
-      ]
+      (app doing _ in folder) match [$failed {failed _}, $done {_ doing all of (rest of tasks) in folder}]
     }
   ]
 }.
@@ -160,10 +170,7 @@ shell {keep (List of Save) $saves in DataFolder $folder} SaveResult {
     $some {
       _ → next.
       file for (next $file) in folder → file.
-      ((next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]) match [
-        $failed {failure _},
-        $saved {keep (rest of saves) in folder}
-      ]
+      ((next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]) match [$failed {failure _}, $saved {keep (rest of saves) in folder}]
     }
   ]
 }.
@@ -195,10 +202,7 @@ shell {App $before then Step $step in DataFolder $folder on (Page of AppEvent) $
       (keep (saving $saves) in folder) match [
         $failed {changed waiting to save because _ on page},
         $saved {
-          ((saving $app) doing all of (step $after) in folder) match [
-            $failed {(saving $app) waiting to save because _ on page},
-            $done {_}
-          ]
+          ((saving $app) doing all of (step $after) in folder) match [$failed {(saving $app) waiting to save because _ on page}, $done {_}]
         }
       ]
     }
@@ -208,16 +212,28 @@ shell {App $before then Step $step in DataFolder $folder on (Page of AppEvent) $
 core {step for a first app of Names $names} Step {first app with names in (english labels)}.
 
 # What the folder has when the app starts.
-Sum [$new Nothing, $old (Struct [$workspace (Kept of Workspace), $settings Settings]), $refused U8String] → FolderContent.
+Sum [
+  $new Nothing,
+  $old (Struct [$workspace (Kept of Workspace), $settings Settings]),
+  $refused U8String
+] → FolderContent.
 
 core {settings in (Validated of FileContent) $read} Settings {
   read match [
     $invalid {first settings},
-    $valid {_ match [$missing {first settings}, $problem {first settings}, $text {settings in the file _}]}
+    $valid {
+      _ match [
+        $missing {first settings},
+        $problem {first settings},
+        $text {settings in the file _}
+      ]
+    }
   ]
 }.
 
-core {folder with the workspace (Validated of FileContent) $read and settings (Validated of FileContent) $settings} FolderContent {
+core {
+  folder with the workspace (Validated of FileContent) $read and settings (Validated of FileContent) $settings
+} FolderContent {
   read match [
     $invalid {FolderContent [$refused (_ $message)]},
     $valid {
@@ -235,12 +251,16 @@ core {folder with the workspace (Validated of FileContent) $read and settings (V
   ]
 }.
 
-core {step for (Struct [$workspace (Kept of Workspace), $settings Settings]) $content with Names $names} Step {
+core {
+  step for (Struct [$workspace (Kept of Workspace), $settings Settings]) $content with Names $names
+} Step {
   app with (content $workspace) and (content $settings) and names in (english labels)
 }.
 
 # Opens the workspace of the folder, or makes the first one.
-shell {session NaturalNumber $number opening DataFolder $folder on (Page of AppEvent) $page} Session {
+shell {
+  session NaturalNumber $number opening DataFolder $folder on (Page of AppEvent) $page
+} Session {
   random list of 8 bytes; match [
     $invalid {session number refused because (message of _)},
     $valid {
@@ -265,14 +285,14 @@ core {NaturalNumber $number and one more} NaturalNumber {(number plus 1)!}.
 core {folder of another program} U8String {(english labels) $folderTaken}.
 
 # Whether this program has the folder: it claims it for its first page, and the number of the queue grows after that.
-shell {claim DataFolder $folder after number NaturalNumber $number} Claim {
-  (number is 0) match [$true {claim the folder folder}, $false {our claim}]
-}.
+shell {claim DataFolder $folder after number NaturalNumber $number} Claim {(number is 0) match [$true {claim the folder folder}, $false {our claim}]}.
 
 core {our claim} Claim {Claim [$ours (nothing)]}.
 
 # Takes the workspace from the page that has it.
-shell {session taking (Queue of NaturalNumber) $owner in DataFolder $folder on (Page of AppEvent) $page} Session {
+shell {
+  session taking (Queue of NaturalNumber) $owner in DataFolder $folder on (Page of AppEvent) $page
+} Session {
   (take from owner) match [
     $none {throw "The queue with the owner of the workspace is always open."},
     $some {
@@ -335,7 +355,9 @@ shell {
                 $true {
                   time in milliseconds; match [
                     $invalid {throw (_ $message)},
-                    $valid {session showing (app then (app after event at _) in folder on page) after event}
+                    $valid {
+                      session showing (app then (app after event at _) in folder on page) after event
+                    }
                   ]
                 }
               ]

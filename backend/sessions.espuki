@@ -1,6 +1,8 @@
 # What a page of the program has: the app, or why it does not show it, and the tree of its pages.
 import "html/html.espuki" only [{Html of _}, {no html}].
+
 import "state.espuki".
+
 import "tree_view.espuki" only [{tree of _}].
 
 Sum [$starting Nothing, $ready App, $refused U8String, $elsewhere Nothing] → Screen.
@@ -11,9 +13,7 @@ Struct [$number NaturalNumber, $screen Screen, $tree (Html of AppEvent)] → Ses
 
 core {new session} Session {Session [$number 0, $screen (Screen [$starting (nothing)]), $tree (no html)]}.
 
-core {App $app shown for number NaturalNumber $number} Session {
-  Session [$number number, $screen (Screen [$ready app]), $tree (tree of app)]
-}.
+core {App $app shown for number NaturalNumber $number} Session {Session [$number number, $screen (Screen [$ready app]), $tree (tree of app)]}.
 
 core {Session $session showing App $app after AppEvent $event} Session {
   (event is only about the text) match [
@@ -22,8 +22,6 @@ core {Session $session showing App $app after AppEvent $event} Session {
   ]
 }.
 
-core {session NaturalNumber $number refused because U8String $problem} Session {
-  Session [$number number, $screen (Screen [$refused problem]), $tree (no html)]
-}.
+core {session NaturalNumber $number refused because U8String $problem} Session {Session [$number number, $screen (Screen [$refused problem]), $tree (no html)]}.
 
 core {Session $session elsewhere} Session {session with [$screen (Screen [$elsewhere (nothing)]), $tree (no html)]}.

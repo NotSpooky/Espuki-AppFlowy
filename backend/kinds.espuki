@@ -1,15 +1,35 @@
 # The kinds of block that the menus offer, with their names and the words that find them. The words are the ones of the
 # original (`slash_menu_items` in `editor_plugins/slash_menu`).
-import "blocks.espuki" only [BlockContent, HeadingLevel, TextKind, Toggle, {_ written with _}, {divider}, {paragraph}].
+import "blocks.espuki" only [
+  BlockContent,
+  HeadingLevel,
+  TextKind,
+  Toggle,
+  {_ written with _},
+  {divider},
+  {paragraph}
+].
+
 import "labels.espuki" only [Labels].
+
 import "rich_text.espuki" only [{no text}].
 
-Struct [$name U8String, $icon U8String, $words (List of U8String), $content BlockContent] → KindChoice.
+Struct [
+  $name U8String,
+  $icon U8String,
+  $words (List of U8String),
+  $content BlockContent
+] → KindChoice.
 
 core {
   choice U8String $name shown as U8String $icon found by U8String $words giving TextKind $kind
 } KindChoice {
-  KindChoice [$name name, $icon icon, $words (words split by ", "), $content (kind written with (no text))]
+  KindChoice [
+    $name name,
+    $icon icon,
+    $words (words split by ", "),
+    $content (kind written with (no text))
+  ]
 }.
 
 core {heading Integer $level} TextKind {TextKind [$heading (HeadingLevel of level)!]}.
@@ -28,14 +48,15 @@ core {choices in Labels $labels} (List of KindChoice) {
     choice (labels $numberedList) shown as "1." found by "numbered list, list, ordered list, ol" giving (TextKind [$numbered (nothing)]),
     choice (labels $todoList) shown as "☑" found by "checkbox, todo, list, to-do, task" giving (TextKind [$todo (false)]),
     KindChoice [
-      $name (labels $divider), $icon "—", $words ["divider", "separator", "line", "break", "horizontal line"], $content (divider)
+      $name (labels $divider),
+      $icon "—",
+      $words ["divider", "separator", "line", "break", "horizontal line"],
+      $content (divider)
     ],
     choice (labels $quote) shown as "❝" found by "quote, refer, blockquote, citation" giving (TextKind [$quote (nothing)]),
     choice (labels $callout) shown as "📌" found by "callout" giving (TextKind [$callout "📌"]),
     choice (labels $code) shown as "</>" found by "code, code block, codeblock" giving (TextKind [$code (nothing)]),
-    choice (labels $toggleList) shown as "▸" found by "collapsed list, toggle list, list, dropdown" giving (TextKind [
-      $toggle (Toggle [$isClosed (false), $level (nothing)])
-    ]),
+    choice (labels $toggleList) shown as "▸" found by "collapsed list, toggle list, list, dropdown" giving (TextKind [$toggle (Toggle [$isClosed (false), $level (nothing)])]),
     choice (labels $toggleHeading1) shown as "▸1" found by "toggle heading 1, toggle h1, toggleheading1" giving (toggle heading 1),
     choice (labels $toggleHeading2) shown as "▸2" found by "toggle heading 2, toggle h2, toggleheading2" giving (toggle heading 2),
     choice (labels $toggleHeading3) shown as "▸3" found by "toggle heading 3, toggle h3, toggleheading3" giving (toggle heading 3)
@@ -51,10 +72,7 @@ core {choices to turn into in Labels $labels} (List of KindChoice) {
 core {small letters of U8String $text} U8String {
   U8String of (((List of Char) of text) map {
     _ → letter.
-    ((letter at least "A") and (letter at most "Z")) match [
-      $true {(Char of ((NaturalNumber of letter) plus 32)!)!},
-      $false {letter}
-    ]
+    ((letter at least "A") and (letter at most "Z")) match [$true {(Char of ((NaturalNumber of letter) plus 32)!)!}, $false {letter}]
   })
 }.
 

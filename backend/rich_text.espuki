@@ -3,13 +3,29 @@
 import "lists.espuki" only [{_ is there}].
 
 Sum [
-  $gray Nothing, $brown Nothing, $orange Nothing, $yellow Nothing, $green Nothing, $blue Nothing, $purple Nothing,
-  $pink Nothing, $red Nothing
+  $gray Nothing,
+  $brown Nothing,
+  $orange Nothing,
+  $yellow Nothing,
+  $green Nothing,
+  $blue Nothing,
+  $purple Nothing,
+  $pink Nothing,
+  $red Nothing
 ] → TextColor.
 
 Sum [
-  $gray Nothing, $brown Nothing, $orange Nothing, $yellow Nothing, $green Nothing, $blue Nothing, $purple Nothing,
-  $pink Nothing, $red Nothing, $lime Nothing, $aqua Nothing
+  $gray Nothing,
+  $brown Nothing,
+  $orange Nothing,
+  $yellow Nothing,
+  $green Nothing,
+  $blue Nothing,
+  $purple Nothing,
+  $pink Nothing,
+  $red Nothing,
+  $lime Nothing,
+  $aqua Nothing
 ] → BackgroundColor.
 
 # The kinds of address that a link can have. Any other one, such as `javascript:`, could run code.
@@ -33,18 +49,25 @@ U8String made by [
     (address is safe for a link) match [
       $true {(LinkAddress?) [$some (LinkAddress of address)]},
       $false {
-        ((address split by "/") at 0) split by ":" → parts.
-        "https://" joined with address → complete.
-        ((((length of parts) equals 1) and ((parts at 0) looks like a host)) and (complete is safe for a link)) match [
-          $true {(LinkAddress?) [$some (LinkAddress of complete)]},
-          $false {nothing}
+        (address says its kind) match [
+          $true {nothing},
+          $false {
+            "https://" joined with address → complete.
+            (((address split by "/") at 0) looks like a host) and (complete is safe for a link) → isSite.
+            isSite match [$true {(LinkAddress?) [$some (LinkAddress of complete)]}, $false {nothing}]
+          }
         ]
       }
     ]
   }
 ] → LinkAddress.
 
-# Whether a text without `:` and `/` can be the name of a site: at least two parts between points.
+# Whether an address starts with its kind, as `javascript:`: it has a `:` before any `/`.
+core {U8String $address says its kind} Boolean {
+  first of ((List of Char) of address) where {(_ equals ":") or (_ equals "/")}; match [$none {false}, $some {_ equals ":"}]
+}.
+
+# Whether a text without `/` can be the name of a site: at least two parts between points.
 core {U8String $text looks like a host} Boolean {
   text split by "." → parts.
   ((length of parts) greater than 1) and (parts all {not (_ equals "")})
@@ -63,8 +86,14 @@ Struct [
 
 core {plain style} TextStyle {
   TextStyle [
-    $bold (false), $italic (false), $underline (false), $strikethrough (false), $code (false), $color (nothing),
-    $background (nothing), $link (nothing)
+    $bold (false),
+    $italic (false),
+    $underline (false),
+    $strikethrough (false),
+    $code (false),
+    $color (nothing),
+    $background (nothing),
+    $link (nothing)
   ]
 }.
 
@@ -80,7 +109,9 @@ core {(List of TextRun) $runs and then TextRun $next} (List of TextRun) {
         $some {
           _ → before.
           ((before $style) equals (next $style)) match [
-            $true {(runs without last 1) followed by [before with [$text ((before $text) joined with (next $text))]]},
+            $true {
+              (runs without last 1) followed by [before with [$text ((before $text) joined with (next $text))]]
+            },
             $false {runs followed by [next]}
           ]
         }
@@ -92,7 +123,9 @@ core {(List of TextRun) $runs and then TextRun $next} (List of TextRun) {
 # Two equal texts always have equal runs: none is empty, and two that follow each other have different styles.
 Struct [$runs (List of TextRun)] made by [
   core {rich text of (List of TextRun) $runs} RichText {
-    RichText [$runs (runs fold from ((List of TextRun) of []) {(_ $accumulated) and then (_ $item)})]
+    RichText [
+      $runs (runs fold from ((List of TextRun) of []) {(_ $accumulated) and then (_ $item)})
+    ]
   }
 ] → RichText.
 
@@ -112,9 +145,7 @@ core {RichText $text is empty} Boolean {(length of (text $runs)) equals 0}.
 
 core {RichText $first and RichText $second} RichText {rich text of ((first $runs) followed by (second $runs))}.
 
-core {letters of U8String $text from NaturalNumber $start until NaturalNumber $stop} U8String {
-  U8String of (((List of Char) of text) from start until stop)
-}.
+core {letters of U8String $text from NaturalNumber $start until NaturalNumber $stop} U8String {U8String of (((List of Char) of text) from start until stop)}.
 
 # A position in a text, or the end of the text for one that is past it.
 core {NaturalNumber $position within RichText $text} NaturalNumber {
@@ -125,13 +156,9 @@ core {NaturalNumber $position within RichText $text} NaturalNumber {
 # The runs of a part of a text, while they are counted: the position of the next one and what is already there.
 Struct [$position NaturalNumber, $runs (List of TextRun)] → Cutting.
 
-core {least of NaturalNumber $first and NaturalNumber $second} NaturalNumber {
-  (first less than second) match [$true {first}, $false {second}]
-}.
+core {least of NaturalNumber $first and NaturalNumber $second} NaturalNumber {(first less than second) match [$true {first}, $false {second}]}.
 
-core {greatest of NaturalNumber $first and NaturalNumber $second} NaturalNumber {
-  (first greater than second) match [$true {first}, $false {second}]
-}.
+core {greatest of NaturalNumber $first and NaturalNumber $second} NaturalNumber {(first greater than second) match [$true {first}, $false {second}]}.
 
 # The part of a run that is between two positions, for a run that goes from one position to another.
 core {
@@ -160,7 +187,10 @@ core {part of RichText $text from NaturalNumber $start until NaturalNumber $stop
     step $item → run.
     cutting $position → first.
     (first plus (length of (run $text)))! → last.
-    Cutting [$position last, $runs ((cutting $runs) followed by (run from first until last between start and stop))]
+    Cutting [
+      $position last,
+      $runs ((cutting $runs) followed by (run from first until last between start and stop))
+    ]
   } → cut.
   rich text of (cut $runs)
 }.
@@ -172,20 +202,20 @@ core {RichText $text from NaturalNumber $start} RichText {part of text from star
 # The text with another one in the place of `count` letters.
 core {
   RichText $text with RichText $added in the place of NaturalNumber $count letters at NaturalNumber $start
-} RichText {
-  ((text until start) and added) and (text from (start plus count)!)
-}.
+} RichText {((text until start) and added) and (text from (start plus count)!)}.
 
-core {RichText $text with each style after (Block [$input TextStyle, $result TextStyle]) $change} RichText {
+core {
+  RichText $text with each style after (Block [$input TextStyle, $result TextStyle]) $change
+} RichText {
   rich text of ((text $runs) map {
     _ → run.
     run with [$style (change of (run $style))]
   })
 }.
 
-core {every style of RichText $text meets (Block [$input TextStyle, $result Boolean]) $condition} Boolean {
-  (text $runs) all {condition of (_ $style)}
-}.
+core {
+  every style of RichText $text meets (Block [$input TextStyle, $result Boolean]) $condition
+} Boolean {(text $runs) all {condition of (_ $style)}}.
 
 # The style that a letter gets when a person writes it at a position, as in the original: the one of the letter before
 # it, or at the start of a text the one of the first letter, unless it is a link. Code and links only grow from the inside.

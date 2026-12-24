@@ -5,10 +5,21 @@
 # a crash or a full disk leaves the old file or the new one. A change is a line at the end of a file. When only a part of
 # the line gets there, the reader leaves it out (`kept.espuki`), and the next save writes the whole file.
 import "c".
-import "streams" only [{all bytes of _}, {byte list}, {message of _}, {text from _}, {utf8 bytes of _}, {write _ to _}].
+
+import "streams" only [
+  {all bytes of _},
+  {byte list},
+  {message of _},
+  {text from _},
+  {utf8 bytes of _},
+  {write _ to _}
+].
 
 core {file system} CLibrary {
-  CLibrary [$name "c", $headers ["stdio.h", "stdlib.h", "unistd.h", "fcntl.h", "sys/stat.h", "sys/file.h"]]
+  CLibrary [
+    $name "c",
+    $headers ["stdio.h", "stdlib.h", "unistd.h", "fcntl.h", "sys/stat.h", "sys/file.h"]
+  ]
 }.
 
 # The folder where a person has a workspace.
@@ -84,17 +95,11 @@ input {file handle of U8String $path as U8String $mode} (Validated of CAddress) 
   address from (call "fopen" of (file system) with [bytes of terminated text path, bytes of terminated text mode] giving CAddress?) or "The system refused to open a file."
 }.
 
-input {descriptor of CAddress $file} (Validated of (integer32)) {
-  number (call "fileno" of (file system) with [file] giving (integer32))
-}.
+input {descriptor of CAddress $file} (Validated of (integer32)) {number (call "fileno" of (file system) with [file] giving (integer32))}.
 
-input {flushed (integer32) $descriptor} (Validated of (integer32)) {
-  number (call "fsync" of (file system) with [descriptor] giving (integer32))
-}.
+input {flushed (integer32) $descriptor} (Validated of (integer32)) {number (call "fsync" of (file system) with [descriptor] giving (integer32))}.
 
-input {ended handle CAddress $file} (Validated of (integer32)) {
-  number (call "fclose" of (file system) with [file] giving (integer32))
-}.
+input {ended handle CAddress $file} (Validated of (integer32)) {number (call "fclose" of (file system) with [file] giving (integer32))}.
 
 # 6 is LOCK_EX with LOCK_NB: the lock is for one program, and the call does not wait for another one.
 core {one program without waiting} (integer32) {6}.
@@ -116,7 +121,9 @@ core {failure U8String $problem} SaveResult {SaveResult [$failed problem]}.
 core {save failure SystemError $problem} SaveResult {failure (message of problem)}.
 
 core {refusal to U8String $action KeptFile $file} SaveResult {
-  SaveResult [$failed (["The system refused to ", action, " ", path of file, "."] separated by "")]
+  SaveResult [
+    $failed (["The system refused to ", action, " ", path of file, "."] separated by "")
+  ]
 }.
 
 # Writes some text to a stream and closes it, also when the write fails.
@@ -131,10 +138,7 @@ shell {put U8String $text in SystemStream $stream} SaveResult {
 
 # Adds a line at the end of a file that exists.
 shell {add U8String $line to KeptFile $file} SaveResult {
-  open file (file path file) to append; match [
-    $failed {save failure _},
-    $succeeded {put line in _}
-  ]
+  open file (file path file) to append; match [$failed {save failure _}, $succeeded {put line in _}]
 }.
 
 core {new version of KeptFile $file} KeptFile {file with [$name ((file $name) joined with ".new")]}.
@@ -167,10 +171,7 @@ shell {save U8String $text in KeptFile $file} SaveResult {
           (flush fresh) match [
             $failed {failure _},
             $saved {
-              ((renamed (path of fresh) as (path of file)) is success) match [
-                $true {saved},
-                $false {refusal to "replace" file}
-              ]
+              ((renamed (path of fresh) as (path of file)) is success) match [$true {saved}, $false {refusal to "replace" file}]
             }
           ]
         }
@@ -179,16 +180,11 @@ shell {save U8String $text in KeptFile $file} SaveResult {
   ]
 }.
 
-core {deletion FileContent $refusal} SaveResult {
-  refusal match [$missing {saved}, $text {saved}, $problem {failure _}]
-}.
+core {deletion FileContent $refusal} SaveResult {refusal match [$missing {saved}, $text {saved}, $problem {failure _}]}.
 
 # Deletes a file. One that does not exist is what the caller wants.
 shell {forget KeptFile $file} SaveResult {
-  delete file (file path file); match [
-    $succeeded {saved},
-    $failed {deletion (content _)}
-  ]
+  delete file (file path file); match [$succeeded {saved}, $failed {deletion (content _)}]
 }.
 
 core {page folder of DataFolder $folder} U8String {[U8String of folder, "pages"] separated by "/"}.

@@ -1,13 +1,21 @@
 # What the app reads from files that are whole, cut or damaged. Losing what a person wrote is worse than an error, so a
 # file with something wrong in it never gives a document with less.
 import "../backend/document.espuki" only [Document, {_ of _}].
+
 import "../backend/drafts.espuki".
+
 import "../backend/editing.espuki" only [{_ typing _}, {_ with enter}].
+
 import "../backend/identifiers.espuki" only [PageId, {page identifier from _}].
+
 import "../backend/json_values.espuki" only [{json from _}].
+
 import "../backend/kept.espuki".
+
 import "../backend/workspace.espuki".
+
 import "tools/cases.espuki".
+
 import "tools/outline.espuki".
 
 core {first} Draft {draft "h1 Ti|tle\ng Toggle\n  n3 Item\nt Task\nc Callout\n---\ncode a/b"}.
@@ -17,7 +25,10 @@ core {second} Draft {((first) typing "t \"é\" 😀 \\") with enter}.
 # The file of a document, and one more line for its change.
 core {file} U8String {
   whole file of ((first) $document) → whole.
-  [whole $text, (line with (json from ((second) $operations)) after (whole $code)) $text] separated by ""
+  [
+    whole $text,
+    (line with (json from ((second) $operations)) after (whole $code)) $text
+  ] separated by ""
 }.
 
 core {seen (FileReading of Document) $reading} U8String {
@@ -43,9 +54,7 @@ core {before the change} U8String {outline of ((first) with [$selection (nothing
 
 core {file with U8String $text in the place of U8String $other} U8String {((file) split by other) separated by text}.
 
-core {file without the last NaturalNumber $count letters} U8String {
-  (List of Char) of (file); _ without last count; U8String of _
-}.
+core {file without the last NaturalNumber $count letters} U8String {(List of Char) of (file); _ without last count; U8String of _}.
 
 core {page U8String $name} PageId {(page identifier from name)!}.
 
@@ -74,7 +83,9 @@ core {cases} (List of Case) {
     ] separated by "")) as "damaged: A change in the file does not fit with what is before it.",
     it should "read a workspace" giving ((workspace in the file ((whole file of (workspace)) $text)) match [
       $damaged {_},
-      $kept {((_ $value) equals (workspace)) match [$true {"the same"}, $false {"another one"}]}
+      $kept {
+        ((_ $value) equals (workspace)) match [$true {"the same"}, $false {"another one"}]
+      }
     ]) as "the same"
   ]
 }.

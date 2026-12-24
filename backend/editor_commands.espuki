@@ -1,19 +1,43 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 import "block_actions.espuki" only [
-  {_ choosing _ at _}, {_ making _ _}, {_ making the selection _}, {_ moving _ down}, {_ moving _ up}, {_ with a copy of _}
+  {_ choosing _ at _},
+  {_ making _ _},
+  {_ making the selection _},
+  {_ moving _ down},
+  {_ moving _ up},
+  {_ with a copy of _}
 ].
+
 import "blocks.espuki" only [BlockContent, TextKind].
+
 import "document.espuki" only [{_ of _}].
+
 import "drafts.espuki".
+
 import "editing.espuki" only [
-  Mark, StyleChange, {_ styling the selection after _}, {_ toggling _}, {styles of the selection in _}, {_ typing _}, {_ with enter}, {_ with shift and tab}, {_ with tab}, {_ without the block _}
+  Mark,
+  StyleChange,
+  {_ styling the selection after _},
+  {_ toggling _},
+  {styles of the selection in _},
+  {_ typing _},
+  {_ with enter},
+  {_ with shift and tab},
+  {_ with tab},
+  {_ without the block _}
 ].
+
 import "editor.espuki".
+
 import "identifiers.espuki" only [BlockId].
+
 import "kinds.espuki" only [{choices for _ in _}].
+
 import "labels.espuki" only [Labels].
+
 import "lists.espuki" only [{_ is there}].
+
 import "rich_text.espuki" only [BackgroundColor, TextColor, {link to _}].
 
 Sum [
@@ -50,13 +74,9 @@ core {Editor $editor opening Panel $panel} Editor {editor with [$panel panel]}.
 
 core {Editor $editor and back to the text} Editor {(editor opening (no panel)) calling the caret}.
 
-# A block of the document, since a menu can be open while a change takes its block away.
-core {Editor $editor changing BlockId $block with (Block [$input Draft, $result Draft]) $change at Integer $now} Editor {
-  ((block of (editor $document)) is there) match [
-    $true {editor turning a draft with change at now},
-    $false {editor}
-  ]; _ and back to the text
-}.
+core {
+  Editor $editor changing BlockId $block with (Block [$input Draft, $result Draft]) $change at Integer $now
+} Editor {(editor if block is there after change at now) and back to the text}.
 
 # The address of the link that the caret or the selection is on.
 core {address in Editor $editor} U8String {
@@ -100,7 +120,12 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
             }
           ]
         },
-        $nothing {editor}, $slash {editor}, $kinds {editor}, $colors {editor}, $block {editor}, $blockKinds {editor}
+        $nothing {editor},
+        $slash {editor},
+        $kinds {editor},
+        $colors {editor},
+        $block {editor},
+        $blockKinds {editor}
       ]
     },
     $removedLink {
@@ -122,10 +147,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     },
     $chose {(editor choosing _ at now) and back to the text},
     $blockMenu {
-      (editor $selection) match [
-        $none {editor},
-        $some {editor opening (Panel [$block ((_ $focus) $block)])}
-      ]
+      (editor $selection) match [$none {editor}, $some {editor opening (Panel [$block ((_ $focus) $block)])}]
     },
     $up {
       _ → block.
@@ -165,9 +187,16 @@ core {Editor $editor taking the chosen kind in Labels $labels at Integer $now} E
       choices for ((letters for menu in editor) match [$none {""}, $some {_}]) in labels → found.
       ((length of found) equals 0) match [
         $true {(editor opening (no panel)) turning a draft with {_ with enter} at now},
-        $false {editor after (EditorCommand [$chose ((found at (place (menu $chosen) in (length of found))) $content)]) at now}
+        $false {
+          editor after (EditorCommand [$chose ((found at (place (menu $chosen) in (length of found))) $content)]) at now
+        }
       ]
     },
-    $nothing {editor}, $kinds {editor}, $colors {editor}, $link {editor}, $block {editor}, $blockKinds {editor}
+    $nothing {editor},
+    $kinds {editor},
+    $colors {editor},
+    $link {editor},
+    $block {editor},
+    $blockKinds {editor}
   ]
 }.

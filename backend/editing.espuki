@@ -1,14 +1,36 @@
 # What the keys of a writer do to a document, with the rules of the original: Enter, Backspace, Delete, Tab, typing over a
 # selection and the styles. Each function gives the draft after it.
 import "blocks.espuki" only [TextKind, Toggle, {_ is code}, {_ written with _}, {paragraph}].
+
 import "document.espuki" only [Document, Place, {_ of _}, {around _ in _}, {order of _}, {place of _ in _}].
+
 import "drafts.espuki".
+
 import "identifiers.espuki" only [BlockId].
+
 import "lists.espuki" only [{_ is there}, {position in _ of _}].
+
 import "rich_text.espuki" only [
-  BackgroundColor, LinkAddress, RichText, TextColor, TextStyle, {_ and _}, {_ from _}, {_ is empty}, {_ styled as _}, {_ until _},
-  {_ with each style after _}, {_ within _}, {every style of _ meets _}, {letters of _}, {no text}, {part of _ from _ until _},
-  {plain _}, {plain style}, {size of _}, {style for writing in _ at _}
+  BackgroundColor,
+  LinkAddress,
+  RichText,
+  TextColor,
+  TextStyle,
+  {_ and _},
+  {_ from _},
+  {_ is empty},
+  {_ styled as _},
+  {_ until _},
+  {_ with each style after _},
+  {_ within _},
+  {every style of _ meets _},
+  {letters of _},
+  {no text},
+  {part of _ from _ until _},
+  {plain _},
+  {plain style},
+  {size of _},
+  {style for writing in _ at _}
 ].
 
 # --- What is selected ---
@@ -30,8 +52,16 @@ core {range of Selection $selection in Document $document} Range? {
         $none {nothing},
         $some {
           ((anchor $offset) less than (focus $offset)) match [
-            $true {(Range?) [$some (Range [$from (anchor $offset), $until (focus $offset), $blocks [anchor $block]])]},
-            $false {(Range?) [$some (Range [$from (focus $offset), $until (anchor $offset), $blocks [anchor $block]])]}
+            $true {
+              (Range?) [
+                $some (Range [$from (anchor $offset), $until (focus $offset), $blocks [anchor $block]])
+              ]
+            },
+            $false {
+              (Range?) [
+                $some (Range [$from (focus $offset), $until (anchor $offset), $blocks [anchor $block]])
+              ]
+            }
           ]
         }
       ]
@@ -44,8 +74,20 @@ core {range of Selection $selection in Document $document} Range? {
         $false {nothing},
         $true {
           (first! less than second!) match [
-            $true {Range [$from (anchor $offset), $until (focus $offset), $blocks (order from first! until (second! plus 1)!)]},
-            $false {Range [$from (focus $offset), $until (anchor $offset), $blocks (order from second! until (first! plus 1)!)]}
+            $true {
+              Range [
+                $from (anchor $offset),
+                $until (focus $offset),
+                $blocks (order from first! until (second! plus 1)!)
+              ]
+            },
+            $false {
+              Range [
+                $from (focus $offset),
+                $until (anchor $offset),
+                $blocks (order from second! until (first! plus 1)!)
+              ]
+            }
           ] → range.
           (Range?) [$some range]
         }
@@ -66,8 +108,15 @@ core {TextKind? $kind is indentable} Boolean {
     $none {false},
     $some {
       _ match [
-        $paragraph {true}, $bulleted {true}, $numbered {true}, $todo {true}, $heading {false}, $toggle {false},
-        $quote {false}, $callout {false}, $code {false}
+        $paragraph {true},
+        $bulleted {true},
+        $numbered {true},
+        $todo {true},
+        $heading {false},
+        $toggle {false},
+        $quote {false},
+        $callout {false},
+        $code {false}
       ]
     }
   ]
@@ -139,8 +188,15 @@ core {BlockId $block is closed in Draft $draft} Boolean {
     $none {false},
     $some {
       _ match [
-        $toggle {_ $isClosed}, $paragraph {false}, $heading {false}, $bulleted {false}, $numbered {false}, $todo {false},
-        $quote {false}, $callout {false}, $code {false}
+        $toggle {_ $isClosed},
+        $paragraph {false},
+        $heading {false},
+        $bulleted {false},
+        $numbered {false},
+        $todo {false},
+        $quote {false},
+        $callout {false},
+        $code {false}
       ]
     }
   ]
@@ -152,10 +208,7 @@ core {last written in (List of BlockId) $blocks of Draft $draft} BlockId? {
     $none {nothing},
     $some {
       _ → block.
-      (block is closed in draft) match [
-        $true {nothing},
-        $false {last written in (inside of block in draft) of draft}
-      ] → (BlockId?) deeper.
+      (block is closed in draft) match [$true {nothing}, $false {last written in (inside of block in draft) of draft}] → (BlockId?) deeper.
       deeper match [
         $some {deeper},
         $none {
@@ -201,10 +254,7 @@ core {written before BlockId $block in Draft $draft} BlockId? {
         $none {nothing},
         $some {
           _ → holder.
-          ((written holder in draft) is there) match [
-            $true {(BlockId?) [$some holder]},
-            $false {written before holder in draft}
-          ]
+          ((written holder in draft) is there) match [$true {(BlockId?) [$some holder]}, $false {written before holder in draft}]
         }
       ]
     }
@@ -269,7 +319,9 @@ core {kind before TextKind $kind at the start} TextKind? {
         $false {nothing}
       ]
     },
-    $paragraph {nothing}, $callout {nothing}, $code {nothing}
+    $paragraph {nothing},
+    $callout {nothing},
+    $code {nothing}
   ]
 }.
 
@@ -318,7 +370,10 @@ core {Draft $draft with backspace} Draft {
       (written (focus $block) in draft) match [
         $none {
           (((focus $block) of (draft $document)) is there) and (selection is a caret) → isDivider.
-          isDivider match [$true {draft without the block (focus $block)}, $false {draft without the selection}]
+          isDivider match [
+            $true {draft without the block (focus $block)},
+            $false {draft without the selection}
+          ]
         },
         $some {
           _ $text → text.
@@ -391,7 +446,9 @@ core {Draft $draft with delete} Draft {
 # --- Enter ---
 
 # A new block after one, with the text after a position and the blocks inside the first one.
-core {Draft $draft splitting BlockId $block at NaturalNumber $offset into TextKind $kind} Draft {
+core {
+  Draft $draft splitting BlockId $block at NaturalNumber $offset into TextKind $kind
+} Draft {
   (written block in draft)! $text → text.
   text from (offset within text) → rest.
   (draft writing (no text) in block at offset in the place of (size of rest)) adding (kind written with rest) at (after block in draft) → added.
@@ -410,20 +467,21 @@ core {Draft $draft with an empty paragraph first in BlockId $block} Draft {
 }.
 
 # Enter in an item of a list: a new item, or for an empty one a step out of the list.
-core {Draft $draft with enter in the item BlockId $block at NaturalNumber $offset going on as TextKind $next} Draft {
+core {
+  Draft $draft with enter in the item BlockId $block at NaturalNumber $offset going on as TextKind $next
+} Draft {
   (((written block in draft)! $text) is empty) match [
     $false {draft splitting block at offset into next},
     $true {
       draft outdenting [block] → out.
-      ((length of (out $operations)) greater than (length of (draft $operations))) match [
-        $true {out},
-        $false {draft turning block into (paragraph)}
-      ]
+      ((length of (out $operations)) greater than (length of (draft $operations))) match [$true {out}, $false {draft turning block into (paragraph)}]
     }
   ]
 }.
 
-core {Draft $draft with enter in the toggle BlockId $block at NaturalNumber $offset that is Toggle $toggle} Draft {
+core {
+  Draft $draft with enter in the toggle BlockId $block at NaturalNumber $offset that is Toggle $toggle
+} Draft {
   (written block in draft)! $text → text.
   text from (offset within text) → rest.
   (toggle $isClosed) match [
@@ -459,9 +517,9 @@ core {margin at NaturalNumber $offset of RichText $text} U8String {
   (first of ((line numbered) where the letter is no blank)) match [$none {U8String of line}, $some {U8String of (first _ of line)}]
 }.
 
-core {(List of (Struct [$index NaturalNumber, $item Char])) $letters where the letter is no blank} (List of NaturalNumber) {
-  letters keep {not ((_ $item) is a blank)}; map {_ $index}
-}.
+core {
+  (List of (Struct [$index NaturalNumber, $item Char])) $letters where the letter is no blank
+} (List of NaturalNumber) {letters keep {not ((_ $item) is a blank)}; map {_ $index}}.
 
 core {Draft $draft with enter} Draft {
   draft without the selection → start.
@@ -486,9 +544,15 @@ core {Draft $draft with enter} Draft {
                 $false {start splitting block at offset into (paragraph)}
               ]
             },
-            $bulleted {start with enter in the item block at offset going on as (TextKind [$bulleted (nothing)])},
-            $numbered {start with enter in the item block at offset going on as (TextKind [$numbered (nothing)])},
-            $todo {start with enter in the item block at offset going on as (TextKind [$todo (false)])},
+            $bulleted {
+              start with enter in the item block at offset going on as (TextKind [$bulleted (nothing)])
+            },
+            $numbered {
+              start with enter in the item block at offset going on as (TextKind [$numbered (nothing)])
+            },
+            $todo {
+              start with enter in the item block at offset going on as (TextKind [$todo (false)])
+            },
             $toggle {start with enter in the toggle block at offset that is _},
             $quote {
               (((length of (inside of block in start)) equals 0) and (offset at least (size of (written $text)))) match [
@@ -528,7 +592,9 @@ core {Draft $draft with a new line} Draft {
 # The outermost blocks of some that follow each other on the page.
 core {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
   blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → chosen.
-  blocks keep {(parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]}
+  blocks keep {
+    (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]
+  }
 }.
 
 # The first group of blocks inside the same one: the ones that Tab moves together, as in the original.
@@ -573,7 +639,9 @@ core {Draft $draft outdenting (List of BlockId) $blocks} Draft {
 core {code tab} U8String {"  "}.
 
 # The positions in a text where the lines that a part of it touches start.
-core {line starts of RichText $text from NaturalNumber $from until NaturalNumber $until} (List of NaturalNumber) {
+core {
+  line starts of RichText $text from NaturalNumber $from until NaturalNumber $until
+} (List of NaturalNumber) {
   (List of Char) of (letters of text) → letters.
   (letters numbered) keep {(_ $item) equals "\n"}; map {((_ $index) plus 1)!} → starts.
   ([0] followed by starts) → all.
@@ -582,7 +650,9 @@ core {line starts of RichText $text from NaturalNumber $from until NaturalNumber
 }.
 
 # The selection after some letters came or went at a position of its text.
-core {Draft $draft with the selection after (Block [$input NaturalNumber, $result NaturalNumber]) $change} Draft {
+core {
+  Draft $draft with the selection after (Block [$input NaturalNumber, $result NaturalNumber]) $change
+} Draft {
   (draft $selection) match [
     $none {draft},
     $some {
@@ -706,19 +776,31 @@ core {Draft $draft typing U8String $letters} Draft {
 # --- Styles ---
 
 # The styles that go on and off.
-Sum [$bold Nothing, $italic Nothing, $underline Nothing, $strikethrough Nothing, $code Nothing] → Mark.
+Sum [
+  $bold Nothing,
+  $italic Nothing,
+  $underline Nothing,
+  $strikethrough Nothing,
+  $code Nothing
+] → Mark.
 
 core {TextStyle $style has Mark $mark} Boolean {
   mark match [
-    $bold {style $bold}, $italic {style $italic}, $underline {style $underline}, $strikethrough {style $strikethrough},
+    $bold {style $bold},
+    $italic {style $italic},
+    $underline {style $underline},
+    $strikethrough {style $strikethrough},
     $code {style $code}
   ]
 }.
 
 core {TextStyle $style with Mark $mark being Boolean $isOn} TextStyle {
   mark match [
-    $bold {style with [$bold isOn]}, $italic {style with [$italic isOn]}, $underline {style with [$underline isOn]},
-    $strikethrough {style with [$strikethrough isOn]}, $code {style with [$code isOn]}
+    $bold {style with [$bold isOn]},
+    $italic {style with [$italic isOn]},
+    $underline {style with [$underline isOn]},
+    $strikethrough {style with [$strikethrough isOn]},
+    $code {style with [$code isOn]}
   ]
 }.
 
@@ -794,9 +876,7 @@ core {Draft $draft toggling Mark $mark} Draft {
           draft with [$style (style with mark being (not (style has mark)))]
         },
         $false {
-          draft styling range after (StyleChange [
-            $mark [$mark mark, $isOn (not (range in draft has every letter with mark))]
-          ])
+          draft styling range after (StyleChange [$mark [$mark mark, $isOn (not (range in draft has every letter with mark))]])
         }
       ]
     }

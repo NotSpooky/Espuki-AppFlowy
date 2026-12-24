@@ -1,10 +1,13 @@
 # Saving and reading files on a real disk. `/dev/full` is a disk of Linux without space.
 import "../backend/files.espuki".
+
 import "tools/cases.espuki".
 
 # The folder for the files of the test, inside the one of the system for temporary files.
 core {test folder in U8String? $given} (Validated of DataFolder) {
-  (Validated of DataFolder) [$valid (DataFolder of ([given match [$none {"/tmp"}, $some {_}], "espuki-appflowy-files-test"] separated by "/"))]
+  (Validated of DataFolder) [
+    $valid (DataFolder of ([given match [$none {"/tmp"}, $some {_}], "espuki-appflowy-files-test"] separated by "/"))
+  ]
 }.
 
 input {test folder} (Validated of DataFolder) {test folder in (environment variable "TMPDIR")}.
@@ -18,7 +21,9 @@ core {said SaveResult $result} U8String {result match [$saved {"saved"}, $failed
 core {said (Validated of FileContent) $result} U8String {
   result match [
     $invalid {"invalid"},
-    $valid {_ match [$missing {"missing"}, $text {"text " joined with _}, $problem {"problem"}]}
+    $valid {
+      _ match [$missing {"missing"}, $text {"text " joined with _}, $problem {"problem"}]
+    }
   ]
 }.
 

@@ -221,6 +221,8 @@ export function openDocument() {
     hear: (event, isGoingDown) => heard.hear(event, isGoingDown),
   };
   globalThis.DOMParser = DOMParser;
+  globalThis.addEventListener ??= () => {};
+  globalThis.innerHeight ??= 800;
   const root = document.createElement('div');
   body.insertBefore(root, null);
   return root;

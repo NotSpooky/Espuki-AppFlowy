@@ -1,12 +1,31 @@
 # A change of a document while the app makes it: the steps that the commands of `editing.espuki` and
 # `shortcuts.espuki` share. A draft keeps every operation, so undo can take the change back and the disk gets only what
 # changed.
-import "blocks.espuki" only [{_ as _ has it}, BlockContent, BlockTree, TextKind, WrittenBlock, {_ can hold blocks}, {_ written with _}, {written part of _}].
-import "document.espuki" only [
-  Document, Operation, Place, {_ after _}, {_ of _}, {place of _ in _}, {tree of _ in _}
+import "blocks.espuki" only [
+  {_ as _ has it},
+  BlockContent,
+  BlockTree,
+  TextKind,
+  WrittenBlock,
+  {_ can hold blocks},
+  {_ written with _},
+  {written part of _}
 ].
+
+import "document.espuki" only [
+  Document,
+  Operation,
+  Place,
+  {_ after _},
+  {_ of _},
+  {place of _ in _},
+  {tree of _ in _}
+].
+
 import "identifiers.espuki" only [BlockId, Names, {_ after giving _}, {new block _ after _}].
+
 import "lists.espuki" only [{_ is there}].
+
 import "rich_text.espuki" only [RichText, TextStyle, {_ within _}, {no text}, {part of _ from _ until _}].
 
 # A place in the text of a block.
@@ -32,7 +51,13 @@ Struct [
 ] → Draft.
 
 core {draft of Document $document with Selection? $selection and Names $names} Draft {
-  Draft [$document document, $selection selection, $style (nothing), $names names, $operations []]
+  Draft [
+    $document document,
+    $selection selection,
+    $style (nothing),
+    $names names,
+    $operations []
+  ]
 }.
 
 core {Draft $draft doing Operation $operation} Draft {
@@ -41,9 +66,7 @@ core {Draft $draft doing Operation $operation} Draft {
   draft with [$document next!, $operations ((draft $operations) followed by [operation])]
 }.
 
-core {Draft $draft with the caret at NaturalNumber $offset of BlockId $block} Draft {
-  draft with [$selection (caret at offset of block)]
-}.
+core {Draft $draft with the caret at NaturalNumber $offset of BlockId $block} Draft {draft with [$selection (caret at offset of block)]}.
 
 # --- Asking ---
 
@@ -79,7 +102,9 @@ core {
       added as (written $kind) has it → fitting.
       (removed equals fitting) match [
         $true {draft},
-        $false {draft doing (Operation [$edited [$block block, $at first, $removed removed, $added fitting]])}
+        $false {
+          draft doing (Operation [$edited [$block block, $at first, $removed removed, $added fitting]])
+        }
       ]
     }
   ]
@@ -89,7 +114,9 @@ core {Draft $draft with the content BlockContent $content in BlockId $block} Dra
   content of block in draft → before.
   (before equals content) match [
     $true {draft},
-    $false {draft doing (Operation [$turned [$block block, $before before, $after content]])}
+    $false {
+      draft doing (Operation [$turned [$block block, $before before, $after content]])
+    }
   ]
 }.
 

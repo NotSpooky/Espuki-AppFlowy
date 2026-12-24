@@ -1,5 +1,6 @@
 # The blocks of a document: what each kind has.
 import "identifiers.espuki" only [BlockId].
+
 import "rich_text.espuki" only [RichText, TextRun, {plain style}, {rich text of _}].
 
 Bounded [$minimum 1, $maximum 6] → HeadingLevel.
@@ -26,15 +27,24 @@ Sum [
 
 core {TextKind $kind is code} Boolean {
   kind match [
-    $paragraph {false}, $heading {false}, $bulleted {false}, $numbered {false}, $todo {false}, $toggle {false},
-    $quote {false}, $callout {false}, $code {true}
+    $paragraph {false},
+    $heading {false},
+    $bulleted {false},
+    $numbered {false},
+    $todo {false},
+    $toggle {false},
+    $quote {false},
+    $callout {false},
+    $code {true}
   ]
 }.
 
 # The text that a kind of block can have: the letters of code have no style.
 core {RichText $text as TextKind $kind has it} RichText {
   (kind is code) match [
-    $true {rich text of ((text $runs) map {TextRun [$text (_ $text), $style (plain style)]})},
+    $true {
+      rich text of ((text $runs) map {TextRun [$text (_ $text), $style (plain style)]})
+    },
     $false {text}
   ]
 }.
@@ -53,8 +63,15 @@ core {BlockContent $content can hold blocks} Boolean {
     $divider {false},
     $written {
       (_ $kind) match [
-        $paragraph {true}, $heading {false}, $bulleted {true}, $numbered {true}, $todo {true}, $toggle {true},
-        $quote {true}, $callout {true}, $code {false}
+        $paragraph {true},
+        $heading {false},
+        $bulleted {true},
+        $numbered {true},
+        $todo {true},
+        $toggle {true},
+        $quote {true},
+        $callout {true},
+        $code {false}
       ]
     }
   ]
@@ -69,6 +86,4 @@ core {paragraph} TextKind {TextKind [$paragraph (nothing)]}.
 
 core {divider} BlockContent {BlockContent [$divider (nothing)]}.
 
-core {written part of BlockContent $content} WrittenBlock? {
-  content match [$divider {nothing}, $written {(WrittenBlock?) [$some _]}]
-}.
+core {written part of BlockContent $content} WrittenBlock? {content match [$divider {nothing}, $written {(WrittenBlock?) [$some _]}]}.

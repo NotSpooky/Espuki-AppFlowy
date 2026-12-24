@@ -95,9 +95,12 @@ export default function draw(element, given, send) {
   let selected = null;
   // Whether the letters that a person composes go to the program and not to the text of the page.
   let isAside = false;
+  // The blocks where the browser wrote. It can put a letter in the element of another style than the program does.
+  const touched = new Set();
   let active = null;
   let dragged = null;
   let isPlainPaste = false;
+  let isSettling = false;
 
   // --- Drawing ---
 
@@ -355,6 +358,17 @@ export default function draw(element, given, send) {
     block.node.scrollIntoView?.({ block: 'nearest' });
   }
 
+  // Whether the browser has a selection, with both ends in the texts. After a step takes away the element with the caret,
+  // the browser leaves it beside the text, where the next letter would be outside of every block.
+  function isSelected(wanted) {
+    const { anchorNode, focusNode } = document.getSelection();
+    const isInText = (node) => {
+      const block = blockAt(node);
+      return block !== null && (block.text === null || block.text.contains(node));
+    };
+    return isSame(wanted, selectionNow()) && isInText(anchorNode) && isInText(focusNode);
+  }
+
   // --- Talking with the program ---
 
   function tell(action, { withSelection = true } = {}) {
@@ -372,6 +386,15 @@ export default function draw(element, given, send) {
 
   // Shows what the program has once it has seen everything that the person did here.
   function settle() {
+    isSettling = true;
+    try {
+      showNews();
+    } finally {
+      isSettling = false;
+    }
+  }
+
+  function showNews() {
     if ((shown.answered ?? 0) < sent) return;
     element.removeAttribute('data-waiting');
     if (composing) return;
@@ -386,11 +409,15 @@ export default function draw(element, given, send) {
       for (const step of next) for (const [name, value] of Object.entries(step)) steps[name](value);
       seen = number;
     }
+    for (const block of touched) {
+      if (blocks.has(block.id) && block.text !== null && !isSame(shownRuns(block), runsOf(block.content.written.text))) drawText(block, block.content.written.text);
+    }
+    touched.clear();
     const isCalled = (shown.calls ?? 0) > calls;
     calls = shown.calls ?? 0;
     if (isCalled) root.focus({ preventScroll: true });
     const isHere = isCalled || root.contains(document.activeElement);
-    if (isHere && shown.selection && (isCalled || !isSame(shown.selection, selectionNow()))) select(shown.selection);
+    if (isHere && shown.selection && (isCalled || !isSelected(shown.selection))) select(shown.selection);
     if (shown.selection) selected = shown.selection;
     activate(blocks.get(selected?.focus.block) ?? active);
     placeMenus();
@@ -409,9 +436,14 @@ export default function draw(element, given, send) {
     const caret = now?.focus.block === block.id ? now.focus.offset : count(after);
     const change = difference(block.letters, after, caret);
     block.letters = after;
+    touched.add(block);
     markEmpty(block);
     if (now) selected = now;
-    if (change.removed === 0 && change.added === '') return;
+    // The same letters again, maybe in another element.
+    if (change.removed === 0 && change.added === '') {
+      tell('looked');
+      return;
+    }
     tell({ typed: { block: block.id, ...change } });
     // The program puts the caret after the letters. Some input methods leave it in another place.
     if (now && caret !== change.at + count(change.added)) tell('looked');
@@ -531,8 +563,9 @@ export default function draw(element, given, send) {
     }
   }
 
+  // A person moved the caret. Drawing and giving the focus move it too, and then `settle` puts it where the program says.
   function selectionChange() {
-    if (composing || waiting > 0) return;
+    if (composing || waiting > 0 || isSettling || !root.contains(document.activeElement)) return;
     const now = selectionNow();
     if (now === null) return;
     activate(blocks.get(now.focus.block));

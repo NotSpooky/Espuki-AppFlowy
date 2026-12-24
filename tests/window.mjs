@@ -1,0 +1,82 @@
+// The program of the window with the page of the window (`ui/main.js`), and the messages between them that
+// `src-tauri/src/main.rs` passes on. The window itself does not open:
+//
+//   node tests/window.mjs <program built from backend/window.espuki> [part of the name of a test]
+
+import assert from 'node:assert/strict';
+import { createInterface } from 'node:readline';
+import { newFolder, outline, run, runTests } from './tools/app.mjs';
+import { find, openDocument, Writer } from './tools/dom.mjs';
+
+const program = process.argv[2];
+assert(program, 'Write the path of the program.');
+
+// What Tauri gives to the page. `ui/espuki.js` loads once, so it asks for the window that is open now.
+let current;
+globalThis.window = {
+  __TAURI__: {
+    core: { invoke: (...given) => current.invoke(...given) },
+    event: { listen: (...given) => current.listen(...given) },
+  },
+};
+
+async function openWindow(folder) {
+  const child = run(program, { env: { ...process.env, ESPUKI_APPFLOWY_FOLDER: folder }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const waiting = new Map();
+  const listeners = [];
+  let last = 0;
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    const [kind, target, ...content] = line.split('\t');
+    if (kind === 'event') {
+      for (const { name, receive } of listeners) if (name === target) receive({ payload: content.join('\t') });
+    } else {
+      waiting.get(target)([kind, content.join('\t')]);
+      waiting.delete(target);
+    }
+  });
+  const root = openDocument();
+  root.setAttribute('id', 'page');
+  current = {
+    invoke: (name, { command, value }) => new Promise((resolve) => {
+      last += 1;
+      waiting.set(String(last), resolve);
+      child.stdin.write(`${last}\t${command}\t${value}\n`);
+    }),
+    listen: async (name, receive) => { listeners.push({ name, receive }); },
+  };
+  // Each window runs the module again.
+  await import(`../ui/main.js?${performance.now()}`);
+  return {
+    root,
+    writer: new Writer(root),
+    outline: () => outline(find(root, (node) => node.getAttribute?.('class') === 'document')),
+    async until(isTrue, what) {
+      for (let turn = 0; turn < 1000 && !isTrue(); turn += 1) await new Promise((resolve) => { setTimeout(resolve, 5); });
+      assert(isTrue(), `This did not happen: ${what}. The page: ${root.textContent.slice(0, 500)}`);
+    },
+    // The window closes, and the program has time to end by itself.
+    close: () => new Promise((resolve) => {
+      child.once('exit', resolve);
+      child.stdin.end();
+    }),
+  };
+}
+
+const tests = {
+  async 'should show, change and keep a page in the window'() {
+    const folder = await newFolder();
+    const first = await openWindow(folder);
+    await first.until(() => first.outline().startsWith('h1 Welcome'), 'the first page');
+    first.writer.put(0, 0);
+    first.writer.type('Hello. ');
+    first.writer.press('Enter');
+    await first.until(() => first.outline().startsWith('p Hello. \nh1 |Welcome') || first.outline().startsWith('h1 Hello. \np |Welcome'), 'two lines');
+    await first.until(() => !first.writer.editor.parentNode.hasAttribute('data-waiting'), 'the answer');
+    assert.equal(await first.close(), 0);
+    const second = await openWindow(folder);
+    await second.until(() => second.outline().startsWith('h1 Hello. \np Welcome'), 'the text again');
+    assert.equal(await second.close(), 0);
+  },
+};
+
+process.exit(await runTests(tests) ? 0 : 1);

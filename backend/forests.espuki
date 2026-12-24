@@ -4,15 +4,21 @@
 # `Forest` is only the data while a change is on its way. `Document` and `Workspace` are the types whose functions promise
 # that nothing is in two places or inside itself: all of them go through the functions here, which give nothing when a
 # change does not fit.
-import "lists.espuki" only [{_ is there}, {_ with _ in the place of _ at _}, {position in _ of _}, {_ items at _ of _}].
+import "lists.espuki" only [
+  {_ is there},
+  {_ with _ in the place of _ at _},
+  {position in _ of _},
+  {_ items at _ of _}
+].
 
 # Something in its place: what it has inside, in order, and what it is inside of, if anything.
-core {Placed of Type $content named by Type $name} Type {
-  Struct [$content content, $parent name?, $inside (List of name)]
-}.
+core {Placed of Type $content named by Type $name} Type {Struct [$content content, $parent name?, $inside (List of name)]}.
 
 core {Forest of Type $content named by Type $name} Type {
-  Struct [$top (List of name), $placed (Map [$key name, $value (Placed of content named by name)])]
+  Struct [
+    $top (List of name),
+    $placed (Map [$key name, $value (Placed of content named by name)])
+  ]
 }.
 
 # A place is any struct with `$parent` and `$after`, each a name or nothing: inside another one or at the top, and after one
@@ -25,7 +31,9 @@ core {
 } (List of name)? {
   parent match [
     $none {((List of name)?) [$some (forest $top)]},
-    $some {((forest $placed) at _) match [$none {nothing}, $some {((List of name)?) [$some (_ $inside)]}]}
+    $some {
+      ((forest $placed) at _) match [$none {nothing}, $some {((List of name)?) [$some (_ $inside)]}]
+    }
   ]
 }.
 
@@ -48,9 +56,15 @@ core {
 }.
 
 # Something with everything inside it, as a type of trees with `$id`, `$content` and `$inside`.
-core {Type $tree of (Type $name) $wanted in (Forest of (Type $content) named by name) $forest} tree {
+core {
+  Type $tree of (Type $name) $wanted in (Forest of (Type $content) named by name) $forest
+} tree {
   ((forest $placed) at wanted)! → placed.
-  tree [$id wanted, $content (placed $content), $inside ((placed $inside) map {tree of _ in forest})]
+  tree [
+    $id wanted,
+    $content (placed $content),
+    $inside ((placed $inside) map {tree of _ in forest})
+  ]
 }.
 
 # Everything in the order of the page: each thing before the ones inside it.
@@ -67,7 +81,9 @@ core {
 # What is around something: its position, and what is right before it and after it inside the same one.
 core {Around Type $name} Type {Struct [$position NaturalNumber, $before name?, $after name?]}.
 
-core {around (Type $name) $wanted in (Forest of (Type $content) named by name) $forest} (Around name) {
+core {
+  around (Type $name) $wanted in (Forest of (Type $content) named by name) $forest
+} (Around name) {
   (names inside (((forest $placed) at wanted)! $parent) in forest)! → siblings.
   (position in siblings of wanted)! → position.
   last of (first position of siblings) → before.
@@ -85,7 +101,9 @@ core {
       _ → id.
       (others contains id) match [
         $true {true},
-        $false {((forest $placed) at id) match [$none {false}, $some {(_ $parent) is in others of forest}]}
+        $false {
+          ((forest $placed) at id) match [$none {false}, $some {(_ $parent) is in others of forest}]
+        }
       ]
     }
   ]
@@ -123,7 +141,9 @@ core {
           $true {nothing},
           $false {
             (Placed of content named by name) [
-              $content (added $content), $parent parent, $inside ((added $inside) map {_ $id})
+              $content (added $content),
+              $parent parent,
+              $inside ((added $inside) map {_ $id})
             ] → placed.
             forest with [$placed ((forest $placed) with id as placed)] → next.
             (((Forest of content named by name)?) [$some next]) with loose (added $inside) inside ((name?) [$some id]) when holds
@@ -188,10 +208,7 @@ core {
     $some {
       _ → position.
       (names inside (place $parent) in forest)! → siblings.
-      (((length of wanted) items at position of siblings) equals wanted) match [
-        $true {(NaturalNumber?) [$some position]},
-        $false {nothing}
-      ]
+      (((length of wanted) items at position of siblings) equals wanted) match [$true {(NaturalNumber?) [$some position]}, $false {nothing}]
     }
   ]
 }.

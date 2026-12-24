@@ -1,7 +1,7 @@
 // Measures the app with a document of 10,000 blocks and a tree of 1,000 pages: opening, typing a letter, a new line and
 // saving. It gives the same numbers for a small document, since typing must not depend on the size.
 //
-//   node tests/tools/measure.mjs <program built from backend/browser.espuki> <program built from tests/tools/large.espuki>
+//   node tools/measure.mjs <program built from backend/browser.espuki> <program built from tools/large.espuki>
 //
 // The times are from the event of the browser to its last change of the page, over the real server and with the DOM of
 // `dom.mjs`. A real browser also has to lay out and paint the page, which nothing here measures.
@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { newFolder, openPage, start } from './app.mjs';
+import { newFolder, openPage, start } from '../tests/tools/app.mjs';
 
 const [program, large, size] = process.argv.slice(2);
 
@@ -81,7 +81,7 @@ if (size === undefined) {
   await measure('A small document and one page', await newFolder(), false);
 } else {
   const folder = await newFolder();
-  const made = spawnSync(large, { env: { ...process.env, ESPUKI_APPFLOWY_FOLDER: folder }, encoding: 'utf8' });
+  const made = spawnSync(large, [folder], { encoding: 'utf8' });
   if (made.status !== 0) throw new Error(made.stderr);
   await measure('10,000 blocks and 1,000 pages', folder, true);
 }

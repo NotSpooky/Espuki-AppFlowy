@@ -13,9 +13,21 @@ import { find, findAll, openDocument, Writer } from './dom.mjs';
 
 export const newFolder = () => mkdtemp(join(tmpdir(), 'espuki-appflowy-'));
 
+// No program of a test stays when the test ends, however it does.
+const running = new Set();
+process.on('exit', () => { for (const child of running) child.kill('SIGKILL'); });
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
+
+export function run(program, options) {
+  const child = spawn(program, [], options);
+  running.add(child);
+  child.once('exit', () => running.delete(child));
+  return child;
+}
+
 // Runs a program of the app, and gives the first line that it prints, or what it says when it ends before that.
 export async function start(program, folder) {
-  const child = spawn(program, [], {
+  const child = run(program, {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     env: { ...process.env, ESPUKI_APPFLOWY_FOLDER: folder },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -91,7 +103,6 @@ export async function openPage(address, options = {}) {
   globalThis.fetch = (path, { method, body }) => ask(path, { method, body });
   globalThis.addEventListener = () => {};
   globalThis.scrollTo = () => {};
-  globalThis.innerHeight = 800;
   globalThis.location = Object.assign(new URL(site.origin), { assign() {}, reload() {} });
   globalThis.history = { pushState() {} };
   ({ connect } = connect ? { connect } : await import('../../ui/client.js'));
@@ -181,7 +192,7 @@ export function outline(node, margin = '') {
       const style = [...classes.map((name) => signs[name] ?? name), ...run.localName === 'a' ? [`l ${run.getAttribute('href')}`] : []].join(' ');
       return style ? `<${style}:${shown}>` : shown;
     }).join('').replace(/\n/g, '/');
-    const isEmptyCaret = text !== undefined && selection.focusNode === text;
+    const isEmptyCaret = letters === '' && text !== undefined && selection.focusNode === text;
     const word = kind === 'todo' && block.hasAttribute('data-done') ? 'x' : words[kind] + (block.getAttribute('data-level') ?? '') + (block.hasAttribute('data-closed') ? '-' : '');
     lines.push(`${margin}${[word, isEmptyCaret ? '|' : letters].filter(Boolean).join(' ')}`);
     const inner = outline(inside, `${margin}  `);

@@ -1,0 +1,115 @@
+# Makes a folder with a workspace of 1,000 pages, all of them open in the tree, whose first page has 10,000 blocks, to
+# measure the app (`measure.mjs`). Its argument is an empty folder.
+import "../backend/app.espuki" only [{file for page _ in _}, {file for _ in _}].
+
+import "../backend/blocks.espuki".
+
+import "../backend/document.espuki" only [{document of _}].
+
+import "../backend/files.espuki" only [
+  DataFolder,
+  FileContent,
+  KeptFile,
+  SaveResult,
+  {claim the folder _},
+  {read _},
+  {save _ in _}
+].
+
+import "../backend/identifiers.espuki".
+
+import "../backend/json_values.espuki" only [{json from _}].
+
+import "../backend/kept.espuki" only [{start of a file with _ holding _}, {whole file of _}].
+
+import "../backend/rich_text.espuki".
+
+import "../backend/state.espuki" only [SavedFile, {first settings}].
+
+import "../backend/workspace.espuki".
+
+core {names} Names {names from "00000000000000aa"}.
+
+core {page NaturalNumber $place} PageId {new page place after (names)}.
+
+core {block NaturalNumber $place} BlockTree {
+  rich text of [
+    TextRun [$text "Some words of a block with ", $style (plain style)],
+    TextRun [$text "a part in bold", $style ((plain style) with [$bold (true)])],
+    TextRun [
+      $text (" and its number " joined with (U8String of place)),
+      $style (plain style)
+    ]
+  ] → text.
+  (((place at least 0) and ((remainder of place divided by 5) equals 0)) match [$true {TextKind [$bulleted (nothing)]}, $false {paragraph}]) → kind.
+  BlockTree [
+    $id (new block place after (names)),
+    $content (kind written with text),
+    $inside []
+  ]
+}.
+
+core {large document} U8String {
+  (whole file of (document of (((NaturalNumber of 0) until 10000) map {block _}))!) $text
+}.
+
+# 100 pages with 9 pages inside each one.
+core {pages} (List of PageTree) {
+  ((NaturalNumber of 0) until 100) map {
+    _ → group.
+    PageTree [
+      $id (page (group times 10)!),
+      $content (Page [$name ("Group " joined with (U8String of group)), $icon (nothing)]),
+      $inside (((NaturalNumber of 1) until 10) map {
+        _ → place.
+        PageTree [
+          $id (page ((group times 10)! plus place)!),
+          $content (Page [$name ("Page " joined with (U8String of place)), $icon "📝"]),
+          $inside []
+        ]
+      })
+    ]
+  }
+}.
+
+core {large workspace} U8String {(whole file of (workspace with (pages) and favorites [] and trash [])!) $text}.
+
+core {open settings} U8String {
+  (first settings) with [$expanded ((pages) map {_ $id}), $last (page 0)] → settings.
+  (start of a file with (json from settings) holding "settings") $text
+}.
+
+core {(SaveResult) $result is good} Boolean {result match [$saved {true}, $failed {false}]}.
+
+shell {save well U8String $text in KeptFile $file} Nothing {
+  ((save text in file) is good) match [$true {nothing}, $false {throw "The folder cannot have the files."}]
+}.
+
+core {given folder in (List of U8String) $arguments} (Validated of DataFolder) {
+  (first of arguments) match [
+    $none {
+      (Validated of DataFolder) [$invalid (ValidationError [$message "The first argument is an empty folder."])]
+    },
+    $some {(Validated of DataFolder) [$valid (DataFolder of _)]}
+  ]
+}.
+
+input {given folder} (Validated of DataFolder) {given folder in (program arguments)}.
+
+core {(Validated of FileContent) $read is missing} Boolean {
+  read match [
+    $invalid {false},
+    $valid {_ match [$missing {true}, $text {false}, $problem {false}]}
+  ]
+}.
+
+shell {main} Nothing {
+  given folder; match [$invalid {throw (_ $message)}, $valid {_}] → folder.
+  # It never takes the place of a workspace that somebody has.
+  file for (SavedFile [$workspace (nothing)]) in folder → file.
+  ((read file) is missing) match [$true {nothing}, $false {throw "The folder has a workspace already."}].
+  (claim the folder folder) match [$ours {nothing}, $taken {throw "The app has the folder."}, $refused {throw _}].
+  save well (large document) in (file for page (page 0) in folder).
+  save well (large workspace) in file.
+  save well (open settings) in (file for (SavedFile [$settings (nothing)]) in folder).
+}.

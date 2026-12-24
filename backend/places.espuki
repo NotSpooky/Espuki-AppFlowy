@@ -6,13 +6,26 @@ input {folder of the app} (Validated of DataFolder) {
 }.
 
 # The folder that the person chose, or the one of the system for the data of programs.
-core {data folder chosen as U8String? $chosen or in U8String? $data or in the home U8String? $home} (Validated of DataFolder) {
+core {
+  data folder chosen as U8String? $chosen or in U8String? $data or in the home U8String? $home
+} (Validated of DataFolder) {
   [
-    chosen, data match [$none {nothing}, $some {(U8String?) [$some ([_, "/espuki-appflowy"] separated by "")]}],
-    home match [$none {nothing}, $some {(U8String?) [$some ([_, "/.local/share/espuki-appflowy"] separated by "")]}]
+    chosen,
+    data match [
+      $none {nothing},
+      $some {(U8String?) [$some ([_, "/espuki-appflowy"] separated by "")]}
+    ],
+    home match [
+      $none {nothing},
+      $some {(U8String?) [$some ([_, "/.local/share/espuki-appflowy"] separated by "")]}
+    ]
   ] → folders.
   (first of folders where {not (_ equals ((U8String?) of (nothing)))}) match [
-    $none {(Validated of DataFolder) [$invalid (ValidationError [$message "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER."])]},
+    $none {
+      (Validated of DataFolder) [
+        $invalid (ValidationError [$message "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER."])
+      ]
+    },
     $some {(Validated of DataFolder) [$valid (DataFolder of _!)]}
   ]
 }.

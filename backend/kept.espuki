@@ -12,25 +12,48 @@
 # understand the versions before it too.
 # @contract kept-files
 import "blocks.espuki" only [BlockTree].
+
 import "document.espuki" only [Document, Operation, {_ after all of _}, {document of _}, {trees of _}].
+
 import "encodings" only [{hexadecimal text of _}].
+
 import "hashes" only [{sha256 of _}].
+
 import "identifiers.espuki" only [PageId].
+
 import "json" only [Json, JsonText, {json value of _}, {text of _}].
+
 import "json_values.espuki" only [{json from _}, {value of _ in _}].
+
 import "lists.espuki" only [{_ is there}].
+
 import "streams" only [{utf8 bytes of _}].
+
 import "workspace.espuki" only [
-  PageTree, Trashed, Workspace, WorkspaceChange, {_ after _}, {trees of _}, {workspace with _ and favorites _ and trash _}
+  PageTree,
+  Trashed,
+  Workspace,
+  WorkspaceChange,
+  {_ after _},
+  {trees of _},
+  {workspace with _ and favorites _ and trash _}
 ].
 
 core {form version} NaturalNumber {1}.
 
 # A whole workspace in a file.
-Struct [$pages (List of PageTree), $favorites (List of PageId), $trash (List of Trashed)] → KeptWorkspace.
+Struct [
+  $pages (List of PageTree),
+  $favorites (List of PageId),
+  $trash (List of Trashed)
+] → KeptWorkspace.
 
 core {Workspace $workspace as kept} KeptWorkspace {
-  KeptWorkspace [$pages (trees of workspace), $favorites (workspace $favorites), $trash (workspace $trash)]
+  KeptWorkspace [
+    $pages (trees of workspace),
+    $favorites (workspace $favorites),
+    $trash (workspace $trash)
+  ]
 }.
 
 core {workspace from KeptWorkspace $kept} Workspace? {
@@ -70,17 +93,13 @@ core {start of a file with JsonText $json holding U8String $what} KeptLine {
 
 core {whole file of Document $document} KeptLine {start of a file with (json from (trees of document)) holding "document"}.
 
-core {whole file of Workspace $workspace} KeptLine {
-  start of a file with (json from (workspace as kept)) holding "workspace"
-}.
+core {whole file of Workspace $workspace} KeptLine {start of a file with (json from (workspace as kept)) holding "workspace"}.
 
 # --- Reading ---
 
 # What a file has: the value after all of its changes, the code of the last line, how many changes there were, and
 # whether the last line has no end, because the app stopped while it wrote it.
-core {Kept of Type $value} Type {
-  Struct [$value value, $code U8String, $changes NaturalNumber, $isTorn Boolean]
-}.
+core {Kept of Type $value} Type {Struct [$value value, $code U8String, $changes NaturalNumber, $isTorn Boolean]}.
 
 # A file that the app reads, or why it does not. A problem says what a person can do nothing about, for the ones who help.
 core {FileReading of Type $value} Type {Sum [$kept (Kept of value), $damaged U8String]}.
@@ -97,11 +116,19 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
       U8String of (first 16 of letters) → code.
       U8String of (letters without first 17) → content.
       ((code of content after (checked $code)) equals code) match [
-        $false {checked with [$problem (["Line ", U8String of number, " is not what the app wrote."] separated by "")]},
+        $false {
+          checked with [
+            $problem (["Line ", U8String of number, " is not what the app wrote."] separated by "")
+          ]
+        },
         $true {
           (json value of content) match [
-            $invalid {checked with [$problem (["Line ", U8String of number, " is not JSON."] separated by "")]},
-            $valid {CheckedLines [$lines ((checked $lines) followed by [_]), $code code, $problem (nothing)]}
+            $invalid {
+              checked with [$problem (["Line ", U8String of number, " is not JSON."] separated by "")]
+            },
+            $valid {
+              CheckedLines [$lines ((checked $lines) followed by [_]), $code code, $problem (nothing)]
+            }
           ]
         }
       ]
@@ -118,13 +145,21 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
         $some {
           _ → heading.
           ((heading $holds) equals what) match [
-            $false {(U8String?) [$some (["The file holds a ", heading $holds, " and not a ", what, "."] separated by "")]},
+            $false {
+              (U8String?) [
+                $some (["The file holds a ", heading $holds, " and not a ", what, "."] separated by "")
+              ]
+            },
             $true {
               ((heading $version) equals (form version)) match [
                 $true {nothing},
                 $false {
                   (U8String?) [
-                    $some (["A newer version of the app wrote the file. It has the form ", U8String of (heading $version), "."] separated by "")
+                    $some ([
+                      "A newer version of the app wrote the file. It has the form ",
+                      U8String of (heading $version),
+                      "."
+                    ] separated by "")
                   ]
                 }
               ]
@@ -170,11 +205,16 @@ core {
         _ → step.
         (step $accumulated) match [$none {nothing}, $some {change of [$value _, $change ((step $item) $item)]}]
       }; match [
-        $none {(FileReading of value) [$damaged "A change in the file does not fit with what is before it."]},
+        $none {
+          (FileReading of value) [$damaged "A change in the file does not fit with what is before it."]
+        },
         $some {
           (FileReading of value) [
             $kept ((Kept of value) [
-              $value _, $code (checked $code), $changes ((length of lines) minus 1)!, $isTorn (text ends in the middle of a line)
+              $value _,
+              $code (checked $code),
+              $changes ((length of lines) minus 1)!,
+              $isTorn (text ends in the middle of a line)
             ])
           ]
         }
@@ -197,9 +237,6 @@ core {workspace in the file U8String $text} (FileReading of Workspace) {
     (value of KeptWorkspace in _) match [$none {nothing}, $some {workspace from _}]
   } and changing with {
     _ → step.
-    (value of (List of WorkspaceChange) in (step $change)) match [
-      $none {nothing},
-      $some {(step $value) after all of _}
-    ]
+    (value of (List of WorkspaceChange) in (step $change)) match [$none {nothing}, $some {(step $value) after all of _}]
   }
 }.

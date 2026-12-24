@@ -5,13 +5,25 @@
 # It prints the address to open. `ESPUKI_APPFLOWY_FOLDER` names another folder for the workspace, and the first argument
 # is a port, which the system chooses when there is none.
 import "app.espuki" only [{_ after _ with _ in _ on _}].
+
 import "html/addresses.espuki" only [Address].
+
 import "html/html.espuki" only [{url _}].
-import "html/server.espuki" only [{serve _ at _ from _ showing _ answering _ visiting _ with styles _ with files in _}].
+
+import "html/server.espuki" only [
+  {
+    serve _ at _ from _ showing _ answering _ visiting _ with styles _ with files in _
+  }
+].
+
 import "page_view.espuki" only [{page of _}].
+
 import "places.espuki".
+
 import "sessions.espuki" only [{new session}].
+
 import "state.espuki" only [AppEvent].
+
 import "streams" only [{port number}].
 
 # The app has one address, where it starts.
@@ -22,12 +34,20 @@ core {event at Address $address} AppEvent? {
 core {port in (List of U8String) $arguments} (Validated of (port number)) {
   (first of arguments) match [$none {(Integer?) [$some 0]}, $some {Integer from _}] → number.
   number match [
-    $none {(Validated of (port number)) [$invalid (ValidationError [$message "The first argument is the number of a port."])]},
+    $none {
+      (Validated of (port number)) [
+        $invalid (ValidationError [$message "The first argument is the number of a port."])
+      ]
+    },
     $some {
       ((port number) of _) match [
         $value {(Validated of (port number)) [$valid _]},
-        $overflow {(Validated of (port number)) [$invalid (ValidationError [$message "A port is at most 65535."])]},
-        $underflow {(Validated of (port number)) [$invalid (ValidationError [$message "A port is at least 0."])]}
+        $overflow {
+          (Validated of (port number)) [$invalid (ValidationError [$message "A port is at most 65535."])]
+        },
+        $underflow {
+          (Validated of (port number)) [$invalid (ValidationError [$message "A port is at least 0."])]
+        }
       ]
     }
   ]

@@ -1,11 +1,33 @@
 # What a person pastes from a page of another program, as blocks. `ui/editor.js` gives the parts of the page as plain
 # values: the names of its elements, their letters and what their styles mean. Nothing of the page becomes HTML again, and
 # an address only becomes a link when it is safe.
-import "blocks.espuki" only [BlockTree, HeadingLevel, TextKind, {_ written with _}, {divider}, {paragraph}, {written part of _}].
+import "blocks.espuki" only [
+  BlockTree,
+  HeadingLevel,
+  TextKind,
+  {_ written with _},
+  {divider},
+  {paragraph},
+  {written part of _}
+].
+
 import "lists.espuki" only [{_ is there}].
+
 import "markdown.espuki" only [{new _ around _}].
+
 import "rich_text.espuki" only [
-  RichText, TextRun, TextStyle, {_ begins with _}, {_ is a space}, {_ is empty}, {_ from _}, {letters of _}, {link to _}, {no text}, {plain _}, {plain style},
+  RichText,
+  TextRun,
+  TextStyle,
+  {_ begins with _},
+  {_ is a space},
+  {_ is empty},
+  {_ from _},
+  {letters of _},
+  {link to _},
+  {no text},
+  {plain _},
+  {plain style},
   {rich text of _}
 ].
 
@@ -35,7 +57,9 @@ core {nothing read} Reading {Reading [$blocks [], $line [], $isDone (nothing)]}.
 core {(List of TextRun) $line ends with a space} Boolean {
   (last of line) match [
     $none {true},
-    $some {(last of ((List of Char) of (_ $text))) match [$none {true}, $some {_ is a space}]}
+    $some {
+      (last of ((List of Char) of (_ $text))) match [$none {true}, $some {_ is a space}]
+    }
   ]
 }.
 
@@ -60,7 +84,9 @@ core {line without a space at its end (List of TextRun) $line} RichText {
       _ → run.
       (List of Char) of (run $text) → letters.
       ((last of letters) match [$none {false}, $some {_ is a space}]) match [
-        $true {rich text of ((line without last 1) followed by [run with [$text (U8String of (letters without last 1))]])},
+        $true {
+          rich text of ((line without last 1) followed by [run with [$text (U8String of (letters without last 1))]])
+        },
         $false {rich text of line}
       ]
     }
@@ -75,7 +101,9 @@ core {Reading $reading at the end of a line} Reading {
     $true {reading with [$line []]},
     $false {
       Reading [
-        $blocks ((reading $blocks) followed by [new (kind written with text) around []]), $line [], $isDone (nothing)
+        $blocks ((reading $blocks) followed by [new (kind written with text) around []]),
+        $line [],
+        $isDone (nothing)
       ]
     }
   ]
@@ -95,8 +123,39 @@ core {TextStyle $style inside PageElement $element} TextStyle {
 }.
 
 core {elements inside a line} (List of U8String) {
-  ["a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em", "font", "i", "ins", "kbd", "label", "mark", "q", "s", "samp",
-    "small", "span", "strike", "strong", "sub", "sup", "time", "tt", "u", "var"]
+  [
+    "a",
+    "abbr",
+    "b",
+    "bdi",
+    "bdo",
+    "big",
+    "cite",
+    "code",
+    "data",
+    "del",
+    "dfn",
+    "em",
+    "font",
+    "i",
+    "ins",
+    "kbd",
+    "label",
+    "mark",
+    "q",
+    "s",
+    "samp",
+    "small",
+    "span",
+    "strike",
+    "strong",
+    "sub",
+    "sup",
+    "time",
+    "tt",
+    "u",
+    "var"
+  ]
 }.
 
 # All the letters inside some parts, as they are.
@@ -132,9 +191,7 @@ core {language in U8String $classes} U8String? {
 
 core {code in PageElement $element} BlockTree {
   raw letters of (element $parts) → text.
-  ((element $language) match [$none {first language in (element $parts)}, $some {(U8String?) [$some _]}]) match [
-    $none {nothing}, $some {language in _}
-  ] → (U8String?) language.
+  ((element $language) match [$none {first language in (element $parts)}, $some {(U8String?) [$some _]}]) match [$none {nothing}, $some {language in _}] → (U8String?) language.
   (List of Char) of text → letters.
   ((last of letters) equals ((Char?) [$some "\n"])) match [$true {U8String of (letters without last 1)}, $false {text}] → code.
   new ((TextKind [$code language]) written with (plain code)) around []
@@ -151,13 +208,20 @@ core {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
         $some {
           _ → written.
           (written $kind) match [
-            $paragraph {new (kind written with (written $text)) around ((first $inside) followed by (blocks without first 1))},
+            $paragraph {
+              new (kind written with (written $text)) around ((first $inside) followed by (blocks without first 1))
+            },
             # A task in a list of the page is a task here.
-            $todo {new (first $content) around ((first $inside) followed by (blocks without first 1))},
+            $todo {
+              new (first $content) around ((first $inside) followed by (blocks without first 1))
+            },
             $heading {new (kind written with (written $text)) around (blocks without first 1)},
-            $bulleted {new (kind written with (no text)) around blocks}, $numbered {new (kind written with (no text)) around blocks},
-            $toggle {new (kind written with (no text)) around blocks}, $quote {new (kind written with (no text)) around blocks},
-            $callout {new (kind written with (no text)) around blocks}, $code {new (kind written with (no text)) around blocks}
+            $bulleted {new (kind written with (no text)) around blocks},
+            $numbered {new (kind written with (no text)) around blocks},
+            $toggle {new (kind written with (no text)) around blocks},
+            $quote {new (kind written with (no text)) around blocks},
+            $callout {new (kind written with (no text)) around blocks},
+            $code {new (kind written with (no text)) around blocks}
           ]
         }
       ]
@@ -165,9 +229,7 @@ core {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
   ]
 }.
 
-core {blocks in (List of PagePart) $parts with TextStyle $style} (List of BlockTree) {
-  ((nothing read) after parts with style) at the end of a line; _ $blocks
-}.
+core {blocks in (List of PagePart) $parts with TextStyle $style} (List of BlockTree) {((nothing read) after parts with style) at the end of a line; _ $blocks}.
 
 # The items of a list. What is not an item goes inside the one before it, as browsers show a list right inside a list.
 core {items in (List of PagePart) $parts as TextKind $kind with TextStyle $style} (List of BlockTree) {
@@ -179,12 +241,16 @@ core {items in (List of PagePart) $parts as TextKind $kind with TextStyle $style
       $element {
         _ → element.
         ((element $tag) equals "li") match [
-          $true {items followed by [kind holding (blocks in (element $parts) with (style inside element))]},
+          $true {
+            items followed by [kind holding (blocks in (element $parts) with (style inside element))]
+          },
           $false {
             blocks in [PagePart [$element element]] with style → others.
             (last of items) match [
               $none {others},
-              $some {(items without last 1) followed by [_ with [$inside ((_ $inside) followed by others)]]}
+              $some {
+                (items without last 1) followed by [_ with [$inside ((_ $inside) followed by others)]]
+              }
             ]
           }
         ]
@@ -224,7 +290,9 @@ core {Reading $reading after PageElement $element with TextStyle $style} Reading
         $true {reading after parts with inner},
         $false {
           (tag equals "br") match [
-            $true {reading with [$line ((reading $line) followed by [TextRun [$text "\n", $style style]])]},
+            $true {
+              reading with [$line ((reading $line) followed by [TextRun [$text "\n", $style style]])]
+            },
             $false {
               (tag equals "input") match [
                 $true {

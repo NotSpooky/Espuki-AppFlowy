@@ -1,23 +1,42 @@
 # The app in its window, with the state and the page that the browser has. The window (`src-tauri`) starts this program and
 # passes on the messages of `ui/main.js`: `open` when the page starts, and `page` for each message of `ui/client.js`.
 import "app.espuki" only [{_ after _ with _ in _ on _}].
+
 import "files.espuki" only [DataFolder].
+
 import "html/pages.espuki" only [
-  BrowserMessage, {News of _}, {browser message in _}, {browser news for _ with _}, {empty screen for _},
-  {keep page _ of _ seen until _ hearing _ showing _ visiting _ changing _ telling _}, {last news for _}, {page hearing _ for visitor _},
+  BrowserMessage,
+  {News of _},
+  {browser message in _},
+  {browser news for _ with _},
+  {empty screen for _},
+  {
+    keep page _ of _ seen until _ hearing _ showing _ visiting _ changing _ telling _
+  },
+  {last news for _},
+  {page hearing _ for visitor _},
   {program news _}
 ].
+
 import "json" only [{json null}].
+
 import "page_view.espuki" only [{page of _}].
+
 import "places.espuki".
+
 import "sessions.espuki" only [{new session}].
+
 import "state.espuki" only [AppEvent].
+
 import "tauri.espuki".
 
 core {TauriRequest $request opens a page} Boolean {(request $command) equals "open"}.
 
 core {message in TauriRequest $request} (Validated of BrowserMessage) {
-  (request $payload) match [$invalid {(Validated of BrowserMessage) [$invalid _]}, $valid {browser message in _}]
+  (request $payload) match [
+    $invalid {(Validated of BrowserMessage) [$invalid _]},
+    $valid {browser message in _}
+  ]
 }.
 
 core {start} AppEvent {AppEvent [$started (nothing)]}.

@@ -1,13 +1,33 @@
 # A document: blocks with other blocks inside them, and the operations that change it. The state of the page, undo and the
 # file of a document all use these operations.
-import "blocks.espuki" only [{_ as _ has it}, BlockContent, BlockTree, {_ can hold blocks}, {written part of _}, {_ written with _}].
-import "forests.espuki" only [
-  {Around _}, {Forest of _ named by _}, {Placed of _ named by _}, {_ in order after _ in _}, {_ inserting _ at _ when _},
-  {_ moving _ from _ to _ when _}, {_ removing _ at _}, {around _ in _}, {_ of _ in _}
+import "blocks.espuki" only [
+  {_ as _ has it},
+  BlockContent,
+  BlockTree,
+  {_ can hold blocks},
+  {written part of _},
+  {_ written with _}
 ].
+
+import "forests.espuki" only [
+  {Around _},
+  {Forest of _ named by _},
+  {Placed of _ named by _},
+  {_ in order after _ in _},
+  {_ inserting _ at _ when _},
+  {_ moving _ from _ to _ when _},
+  {_ removing _ at _},
+  {around _ in _},
+  {_ of _ in _}
+].
+
 import "identifiers.espuki" only [BlockId].
+
 import "rich_text.espuki" only [
-  RichText, {part of _ from _ until _}, {size of _}, {_ with _ in the place of _ letters at _}
+  RichText,
+  {part of _ from _ until _},
+  {size of _},
+  {_ with _ in the place of _ letters at _}
 ].
 
 # The blocks of a document while something changes them. Only `Document` promises that they are a tree.
@@ -32,9 +52,13 @@ core {inverse of Operation $operation} Operation {
     $inserted {Operation [$removed [$place (_ $place), $blocks (_ $blocks)]]},
     $removed {Operation [$inserted [$place (_ $place), $blocks (_ $blocks)]]},
     $moved {Operation [$moved [$blocks (_ $blocks), $from (_ $to), $to (_ $from)]]},
-    $turned {Operation [$turned [$block (_ $block), $before (_ $after), $after (_ $before)]]},
+    $turned {
+      Operation [$turned [$block (_ $block), $before (_ $after), $after (_ $before)]]
+    },
     $edited {
-      Operation [$edited [$block (_ $block), $at (_ $at), $removed (_ $added), $added (_ $removed)]]
+      Operation [
+        $edited [$block (_ $block), $at (_ $at), $removed (_ $added), $added (_ $removed)]
+      ]
     }
   ]
 }.
@@ -43,7 +67,9 @@ core {inverse of (List of Operation) $operations} (List of Operation) {(reversed
 
 # --- Changing ---
 
-core {Blocks $blocks turning BlockId $block from BlockContent $before into BlockContent $after} Blocks? {
+core {
+  Blocks $blocks turning BlockId $block from BlockContent $before into BlockContent $after
+} Blocks? {
   ((blocks $placed) at block) match [
     $none {nothing},
     $some {
@@ -52,7 +78,9 @@ core {Blocks $blocks turning BlockId $block from BlockContent $before into Block
       fits match [
         $false {nothing},
         $true {
-          (Blocks?) [$some (blocks with [$placed ((blocks $placed) with block as (placed with [$content after]))])]
+          (Blocks?) [
+            $some (blocks with [$placed ((blocks $placed) with block as (placed with [$content after]))])
+          ]
         }
       ]
     }
@@ -79,7 +107,9 @@ core {
             $false {nothing},
             $true {
               (written $kind) written with (text with added in the place of count letters at start) → next.
-              (Blocks?) [$some (blocks with [$placed ((blocks $placed) with block as (placed with [$content next]))])]
+              (Blocks?) [
+                $some (blocks with [$placed ((blocks $placed) with block as (placed with [$content next]))])
+              ]
             }
           ]
         }
@@ -88,9 +118,7 @@ core {
   ]
 }.
 
-core {(Forest of BlockContent named by BlockId)? $changed as blocks} Blocks? {
-  changed match [$none {nothing}, $some {(Blocks?) [$some (Blocks of _)]}]
-}.
+core {(Forest of BlockContent named by BlockId)? $changed as blocks} Blocks? {changed match [$none {nothing}, $some {(Blocks?) [$some (Blocks of _)]}]}.
 
 core {holding blocks} (Block [$input BlockContent, $result Boolean]) {{_ can hold blocks}}.
 
@@ -99,7 +127,9 @@ core {Blocks $blocks changed by Operation $operation} Blocks? {
   operation match [
     $inserted {(forest inserting (_ $blocks) at (_ $place) when (holding blocks)) as blocks},
     $removed {(forest removing (_ $blocks) at (_ $place)) as blocks},
-    $moved {(forest moving (_ $blocks) from (_ $from) to (_ $to) when (holding blocks)) as blocks},
+    $moved {
+      (forest moving (_ $blocks) from (_ $from) to (_ $to) when (holding blocks)) as blocks
+    },
     $turned {blocks turning (_ $block) from (_ $before) into (_ $after)},
     $edited {blocks editing (_ $block) at (_ $at) from (_ $removed) to (_ $added)}
   ]
@@ -126,17 +156,13 @@ core {Document $document after all of (List of Operation) $operations} Document?
 }.
 
 # A document with some blocks, or nothing when they cannot be one, such as with a name twice.
-core {document of (List of BlockTree) $trees} Document? {
-  (empty document) after (Operation [$inserted [$place (start), $blocks trees]])
-}.
+core {document of (List of BlockTree) $trees} Document? {(empty document) after (Operation [$inserted [$place (start), $blocks trees]])}.
 
 core {start} Place {Place [$parent (nothing), $after (nothing)]}.
 
 # --- What the rest of the app asks ---
 
-core {forest of Document $document} (Forest of BlockContent named by BlockId) {
-  (Forest of BlockContent named by BlockId) of (Blocks of document)
-}.
+core {forest of Document $document} (Forest of BlockContent named by BlockId) {(Forest of BlockContent named by BlockId) of (Blocks of document)}.
 
 core {BlockId $block of Document $document} (Placed of BlockContent named by BlockId)? {(document $placed) at block}.
 
@@ -152,5 +178,8 @@ core {order of Document $document} (List of BlockId) {(document $top) in order a
 core {around BlockId $block in Document $document} (Around BlockId) {around block in (forest of document)}.
 
 core {place of BlockId $block in Document $document} Place {
-  Place [$parent ((block of document)! $parent), $after ((around block in document) $before)]
+  Place [
+    $parent ((block of document)! $parent),
+    $after ((around block in document) $before)
+  ]
 }.

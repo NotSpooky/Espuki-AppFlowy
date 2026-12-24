@@ -1,28 +1,44 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
 import "emojis.espuki".
+
 import "html/html.espuki".
+
 import "identifiers.espuki" only [PageId].
+
 import "kinds.espuki" only [{_ has _}, {small letters of _}].
+
 import "labels.espuki" only [Labels].
+
 import "state.espuki".
+
 import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
+
 import "workspace.espuki".
 
 core {closing} AppEvent {AppEvent [$closedDialog (nothing)]}.
 
-core {sheet U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts} (Html of AppEvent) {
+core {
+  sheet U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
+} (Html of AppEvent) {
   $dialog [$class "sheet", $open (true), $ariaLabel title, $onclose (closing)] [
     $header [] [
       $strong [] title,
-      $button [$class "icon", $ariaLabel (labels $close), $title (labels $close), $onclick (closing)] "✕"
+      $button [
+        $class "icon",
+        $ariaLabel (labels $close),
+        $title (labels $close),
+        $onclick (closing)
+      ] "✕"
     ],
     group of parts
   ]
 }.
 
 core {action U8String $name shown as U8String $icon sending AppEvent $event} (Item of AppEvent) {
-  $li [] [$button [$class "wide", $onclick event] [$span [$class "action-icon", $ariaHidden (true)] icon, text name]]
+  $li [] [
+    $button [$class "wide", $onclick event] [$span [$class "action-icon", $ariaHidden (true)] icon, text name]
+  ]
 }.
 
 core {menu of PageId $page in App $app} (Html of AppEvent) {
@@ -53,7 +69,10 @@ core {rename U8String $name in Labels $labels} (Html of AppEvent) {
   sheet (labels $rename) in labels around [
     $form [$class "field", $onsubmit (AppEvent [$acceptedName (nothing)])] [
       $input [
-        $value name, $ariaLabel (labels $pageName), $placeholder (labels $untitled), $autofocus (true),
+        $value name,
+        $ariaLabel (labels $pageName),
+        $placeholder (labels $untitled),
+        $autofocus (true),
         $oninput (with text {AppEvent [$typedName _]})
       ] [],
       $button [$type "submit", $class "main"] (labels $save)
@@ -63,13 +82,21 @@ core {rename U8String $name in Labels $labels} (Html of AppEvent) {
 
 core {search field U8String $text called U8String $label} (Html of AppEvent) {
   $input [
-    $type "search", $class "search", $value text, $ariaLabel label, $placeholder label, $oninput (with text {AppEvent [$searched _]})
+    $type "search",
+    $class "search",
+    $value text,
+    $ariaLabel label,
+    $placeholder label,
+    $oninput (with text {AppEvent [$searched _]})
   ] []
 }.
 
 core {emoji button EmojiChoice $choice} (Html of AppEvent) {
   $button [
-    $class "emoji", $ariaLabel (choice $words), $title (choice $words), $onclick (AppEvent [$gaveIcon (choice $emoji)])
+    $class "emoji",
+    $ariaLabel (choice $words),
+    $title (choice $words),
+    $onclick (AppEvent [$gaveIcon (choice $emoji)])
   ] (choice $emoji)
 }.
 
@@ -92,7 +119,9 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
   small letters of search → wanted.
-  (order of workspace) keep {(page can go inside ((PageId?) [$some _]) in workspace) and ((small letters of (name of ((_ of workspace)! $content) in labels)) has wanted)} → places.
+  (order of workspace) keep {
+    (page can go inside ((PageId?) [$some _]) in workspace) and ((small letters of (name of ((_ of workspace)! $content) in labels)) has wanted)
+  } → places.
   sheet (labels $movePageTo) in labels around [
     search field search called (labels $searchPages),
     $ul [$class "actions"] [
@@ -102,7 +131,8 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
         (place of workspace)! $content → content.
         $li [$key (U8String of place)] [
           $button [$class "wide", $onclick (AppEvent [$movedInside place])] [
-            $span [$class "action-icon", $ariaHidden (true)] (icon of content), text (name of content in labels)
+            $span [$class "action-icon", $ariaHidden (true)] (icon of content),
+            text (name of content in labels)
           ]
         ]
       })
@@ -110,7 +140,9 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels} (Html of AppEvent) {
+core {
+  question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels
+} (Html of AppEvent) {
   sheet title in labels around [
     $p [] hint,
     $div [$class "answers"] [
@@ -131,7 +163,11 @@ core {theme choices with Theme $chosen in Labels $labels} (Html of AppEvent) {
       _ → choice.
       (choice $theme) equals chosen → isChosen.
       $li [] [
-        $button [$class ["wide", "chosen" when isChosen], $ariaPressed isChosen, $onclick (AppEvent [$themed (choice $theme)])] (choice $name)
+        $button [
+          $class ["wide", "chosen" when isChosen],
+          $ariaPressed isChosen,
+          $onclick (AppEvent [$themed (choice $theme)])
+        ] (choice $name)
       ]
     })
   ]

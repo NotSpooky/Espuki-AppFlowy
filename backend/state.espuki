@@ -1,17 +1,36 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
 import "block_actions.espuki" only [{copies of _ with _}].
+
 import "blocks.espuki" only [BlockTree].
+
 import "document.espuki" only [Document, {document of _}].
-import "editor.espuki" only [EditorAction, Editor, EditorMessage, {_ after _ at _}, {_ entered from the title}, {editor of _ with _}].
+
+import "editor.espuki" only [
+  EditorAction,
+  Editor,
+  EditorMessage,
+  {_ after _ at _},
+  {_ entered from the title},
+  {editor of _ with _}
+].
+
 import "editor_commands.espuki" only [EditorCommand, {_ after _ at _}, {_ taking the chosen kind in _ at _}].
+
 import "identifiers.espuki" only [Names, PageId, {_ after giving _}, {names from _}, {new page _ after _}].
+
 import "json" only [{json value of _}].
+
 import "json_values.espuki" only [{json from _}, {value of _ in _}].
+
 import "kept.espuki".
+
 import "labels.espuki" only [Labels].
+
 import "lists.espuki" only [{_ is there}].
+
 import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
+
 import "workspace.espuki".
 
 Sum [$system Nothing, $light Nothing, $dark Nothing] → Theme.
@@ -30,7 +49,12 @@ Struct [$code U8String, $isWhole Boolean] → FileState.
 Struct [$page PageId, $editor Editor, $file FileState] → OpenPage.
 
 # What the place of the document shows.
-Sum [$nothing Nothing, $page OpenPage, $trash Nothing, $damaged (Struct [$page PageId, $problem U8String])] → Shown.
+Sum [
+  $nothing Nothing,
+  $page OpenPage,
+  $trash Nothing,
+  $damaged (Struct [$page PageId, $problem U8String])
+] → Shown.
 
 # What is open over the page. Only one thing can be.
 Sum [
@@ -130,7 +154,10 @@ core {new file} FileState {FileState [$code "", $isWhole (true)]}.
 
 core {file after (Kept of (Type $value)) $kept} FileState {
   # A long list of changes makes the file slow to read, so the next save writes it again without them.
-  FileState [$code (kept $code), $isWhole ((kept $isTorn) or ((kept $changes) greater than 1000))]
+  FileState [
+    $code (kept $code),
+    $isWhole ((kept $isTorn) or ((kept $changes) greater than 1000))
+  ]
 }.
 
 # The names for the blocks of a page that opens, which come from a name that nothing else gets.
@@ -142,8 +169,17 @@ core {text of a new page with (List of BlockTree) $trees} U8String {(whole file 
 core {first app with Names $names in Labels $labels} Step {
   new page 1 after names → page.
   App [
-    $labels labels, $names (names after giving 2), $workspace (empty workspace), $file (new file), $unsaved [], $settings (first settings),
-    $savedSettings (first settings), $shown (Shown [$nothing (nothing)]), $dialog (no dialog), $isTreeOpen (false), $dragged (nothing),
+    $labels labels,
+    $names (names after giving 2),
+    $workspace (empty workspace),
+    $file (new file),
+    $unsaved [],
+    $settings (first settings),
+    $savedSettings (first settings),
+    $shown (Shown [$nothing (nothing)]),
+    $dialog (no dialog),
+    $isTreeOpen (false),
+    $dragged (nothing),
     $problem (nothing)
   ] → app.
   (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
@@ -152,15 +188,32 @@ core {first app with Names $names in Labels $labels} Step {
 }.
 
 # The app with a workspace that was on the disk, which opens the last page again.
-core {app with (Kept of Workspace) $kept and Settings $settings and Names $names in Labels $labels} Step {
+core {
+  app with (Kept of Workspace) $kept and Settings $settings and Names $names in Labels $labels
+} Step {
   App [
-    $labels labels, $names names, $workspace (kept $value), $file (file after kept), $unsaved [], $settings settings, $savedSettings settings,
-    $shown (Shown [$nothing (nothing)]), $dialog (no dialog), $isTreeOpen (false), $dragged (nothing), $problem (nothing)
+    $labels labels,
+    $names names,
+    $workspace (kept $value),
+    $file (file after kept),
+    $unsaved [],
+    $settings settings,
+    $savedSettings settings,
+    $shown (Shown [$nothing (nothing)]),
+    $dialog (no dialog),
+    $isTreeOpen (false),
+    $dragged (nothing),
+    $problem (nothing)
   ] → app.
-  (settings $last) match [$none {nothing}, $some {(_ of (kept $value)) match [$none {nothing}, $some {settings $last}]}] → (PageId?) last.
+  (settings $last) match [
+    $none {nothing},
+    $some {(_ of (kept $value)) match [$none {nothing}, $some {settings $last}]}
+  ] → (PageId?) last.
   last match [
     $some {app opening _},
-    $none {(first of (((kept $value) $pages) $top)) match [$none {app alone}, $some {app opening _}]}
+    $none {
+      (first of (((kept $value) $pages) $top)) match [$none {app alone}, $some {app opening _}]
+    }
   ]
 }.
 
@@ -173,16 +226,18 @@ core {App $app without a dialog} App {app with [$dialog (no dialog)]}.
 core {App $app opening PageId $page} Step {
   ((app $problem) is there) match [
     $true {app alone},
-    $false {(((app without a dialog) with [$isTreeOpen (false)]) alone) after first (Task [$read page])}
+    $false {
+      (((app without a dialog) with [$isTreeOpen (false)]) alone) after first (Task [$read page])
+    }
   ]
 }.
 
 core {App $app remembering Settings $settings} App {app with [$settings settings]}.
 
-core {(Validated of (FileReading of (Type $value)) or U8String) $reading or its problem} Boolean {reading match [$invalid {false}, $valid {true}]}.
-
 # The app after it read the file of a page.
-core {App $app with the file of PageId $page read as (FileReading of Document) $reading} App {
+core {
+  App $app with the file of PageId $page read as (FileReading of Document) $reading
+} App {
   (app remembering ((app $settings) with [$last page])) → next.
   reading match [
     $damaged {next with [$shown (Shown [$damaged [$page page, $problem _]])]},
@@ -199,17 +254,25 @@ core {App $app with the file of PageId $page read as (FileReading of Document) $
   ]
 }.
 
-core {App $app without the file of PageId $page because U8String $problem} App {
-  app with [$shown (Shown [$damaged [$page page, $problem problem]])]
-}.
+core {App $app without the file of PageId $page because U8String $problem} App {app with [$shown (Shown [$damaged [$page page, $problem problem]])]}.
 
 # The page that a person sees, if there is one.
 core {page in Shown $shown} PageId? {
-  shown match [$nothing {nothing}, $trash {nothing}, $page {(PageId?) [$some (_ $page)]}, $damaged {(PageId?) [$some (_ $page)]}]
+  shown match [
+    $nothing {nothing},
+    $trash {nothing},
+    $page {(PageId?) [$some (_ $page)]},
+    $damaged {(PageId?) [$some (_ $page)]}
+  ]
 }.
 
 core {editor in App $app} Editor? {
-  (app $shown) match [$page {(Editor?) [$some (_ $editor)]}, $nothing {nothing}, $trash {nothing}, $damaged {nothing}]
+  (app $shown) match [
+    $page {(Editor?) [$some (_ $editor)]},
+    $nothing {nothing},
+    $trash {nothing},
+    $damaged {nothing}
+  ]
 }.
 
 core {App $app with Editor $editor} App {
@@ -218,13 +281,15 @@ core {App $app with Editor $editor} App {
       _ → open.
       app with [$shown (Shown [$page (open with [$editor editor])])]
     },
-    $nothing {app}, $trash {app}, $damaged {app}
+    $nothing {app},
+    $trash {app},
+    $damaged {app}
   ]
 }.
 
-core {App $app changing its editor with (Block [$input Editor, $result Editor]) $change} App {
-  (editor in app) match [$none {app}, $some {app with (change of _)}]
-}.
+core {
+  App $app changing its editor with (Block [$input Editor, $result Editor]) $change
+} App {(editor in app) match [$none {app}, $some {app with (change of _)}]}.
 
 # --- The workspace ---
 
@@ -245,7 +310,9 @@ core {App $app with PageId $page expanded} App {
   (app $settings) $expanded → expanded.
   (expanded contains page) match [
     $true {app},
-    $false {app remembering ((app $settings) with [$expanded (expanded followed by [page])])}
+    $false {
+      app remembering ((app $settings) with [$expanded (expanded followed by [page])])
+    }
   ]
 }.
 
@@ -276,7 +343,10 @@ core {App $app duplicating PageId $page} Step {
     $true {
       names in (tree of page in workspace) → pages.
       (pages numbered) map {CopiedPage [$page (_ $item), $copy (new page (_ $index) after (app $names))]} → copies.
-      [name shown for (((page of workspace)! $content) $name) in app, (app $labels) $copySuffix] separated by "" → name.
+      [
+        name shown for (((page of workspace)! $content) $name) in app,
+        (app $labels) $copySuffix
+      ] separated by "" → name.
       (app with [$names ((app $names) after giving (length of pages))]) changing [duplicating page as copies named name in workspace] → copied.
       (copied opening ((copies at 0) $copy)) after first (Task [$copy copies])
     }
@@ -294,6 +364,7 @@ core {App $app throwing away PageId $page} Step {
   ]
 }.
 
+# Restores pages from the last one that went to the trash, so that each one finds the page that it was after.
 core {App $app restoring (List of Trashed) $pages} App {
   pages fold from app {
     _ → step.
@@ -316,7 +387,10 @@ core {App $app dropping PageId $page at DropPlace $place} WorkspaceChange? {
   place match [
     $before {
       _ → next.
-      ((next of workspace) is there) match [$true {moving page to (place before next in workspace) in workspace}, $false {nothing}]
+      ((next of workspace) is there) match [
+        $true {moving page to (place before next in workspace) in workspace},
+        $false {nothing}
+      ]
     },
     $inside {
       _ → holder.
@@ -335,10 +409,7 @@ core {App $app renaming PageId $page to U8String $name} App {
   (page of (app $workspace)) match [
     $none {app},
     $some {
-      (((_ $content) $name) equals name) match [
-        $true {app},
-        $false {app changing [renaming page to name in (app $workspace)]}
-      ]
+      (((_ $content) $name) equals name) match [$true {app}, $false {app changing [renaming page to name in (app $workspace)]}]
     }
   ]
 }.
@@ -346,7 +417,14 @@ core {App $app renaming PageId $page to U8String $name} App {
 core {App $app accepting its dialog} App {
   (app $dialog) match [
     $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
-    $nothing {app}, $menu {app}, $icon {app}, $move {app}, $delete {app}, $deleteAll {app}, $restoreAll {app}, $theme {app}
+    $nothing {app},
+    $menu {app},
+    $icon {app},
+    $move {app},
+    $delete {app},
+    $deleteAll {app},
+    $restoreAll {app},
+    $theme {app}
   ]
 }.
 
@@ -355,7 +433,12 @@ core {App $app searching U8String $text} App {
     $icon {app with [$dialog (Dialog [$icon (_ with [$search text])])]},
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
-    $nothing {app}, $menu {app}, $delete {app}, $deleteAll {app}, $restoreAll {app}, $theme {app}
+    $nothing {app},
+    $menu {app},
+    $delete {app},
+    $deleteAll {app},
+    $restoreAll {app},
+    $theme {app}
   ]
 }.
 
@@ -364,26 +447,43 @@ core {App $app giving its page the icon U8String? $icon} App {
     $icon {
       _ $page → page.
       ((page of (app $workspace)) is there) match [
-        $true {(app changing [giving page the icon icon in (app $workspace)]) without a dialog},
+        $true {
+          (app changing [giving page the icon icon in (app $workspace)]) without a dialog
+        },
         $false {app without a dialog}
       ]
     },
-    $nothing {app}, $rename {app}, $menu {app}, $move {app}, $delete {app}, $deleteAll {app}, $restoreAll {app}, $theme {app}
+    $nothing {app},
+    $rename {app},
+    $menu {app},
+    $move {app},
+    $delete {app},
+    $deleteAll {app},
+    $restoreAll {app},
+    $theme {app}
   ]
 }.
 
 core {page to move in App $app} PageId? {
   (app $dialog) match [
     $move {(PageId?) [$some (_ $page)]},
-    $nothing {nothing}, $rename {nothing}, $menu {nothing}, $icon {nothing}, $delete {nothing}, $deleteAll {nothing},
-    $restoreAll {nothing}, $theme {nothing}
+    $nothing {nothing},
+    $rename {nothing},
+    $menu {nothing},
+    $icon {nothing},
+    $delete {nothing},
+    $deleteAll {nothing},
+    $restoreAll {nothing},
+    $theme {nothing}
   ]
 }.
 
 # --- Events ---
 
 # A change of a page that another change may have taken away.
-core {App $app if PageId $page is there after (Block [$input Workspace, $result WorkspaceChange?]) $change} App {
+core {
+  App $app if PageId $page is there after (Block [$input Workspace, $result WorkspaceChange?]) $change
+} App {
   ((page of (app $workspace)) is there) match [
     $true {(app trying (change of (app $workspace))) without a dialog},
     $false {app without a dialog}
@@ -407,7 +507,9 @@ core {App $app after AppEvent $event at Integer $now} Step {
         $some {
           _ → message.
           ((message $action) equals (EditorAction [$menuAccepted (nothing)])) match [
-            $true {(app changing its editor with {((_ after message at now) taking the chosen kind in (app $labels) at now)}) alone},
+            $true {
+              (app changing its editor with {((_ after message at now) taking the chosen kind in (app $labels) at now)}) alone
+            },
             $false {(app changing its editor with {_ after message at now}) alone}
           ]
         }
@@ -421,21 +523,22 @@ core {App $app after AppEvent $event at Integer $now} Step {
     $showedTrash {
       ((app $problem) is there) match [
         $true {app alone},
-        $false {((app without a dialog) with [$shown (Shown [$trash (nothing)]), $isTreeOpen (false)]) alone}
+        $false {
+          ((app without a dialog) with [$shown (Shown [$trash (nothing)]), $isTreeOpen (false)]) alone
+        }
       ]
     },
     $added {app adding a page inside _},
     $expanded {
       _ → page.
-      (((app $settings) $expanded) contains page) match [
-        $true {app with [page] collapsed},
-        $false {app with page expanded}
-      ]; _ alone
+      (((app $settings) $expanded) contains page) match [$true {app with [page] collapsed}, $false {app with page expanded}]; _ alone
     },
     $collapsedAll {
       _ → page.
       ((page of (app $workspace)) is there) match [
-        $true {(app with (names in (tree of page in (app $workspace))) collapsed) without a dialog},
+        $true {
+          (app with (names in (tree of page in (app $workspace))) collapsed) without a dialog
+        },
         $false {app without a dialog}
       ]; _ alone
     },
@@ -459,7 +562,7 @@ core {App $app after AppEvent $event at Integer $now} Step {
     $restored {
       (trashed _ in (app $workspace)) match [$none {app}, $some {app restoring [_]}]; _ alone
     },
-    $restoredAll {((app restoring ((app $workspace) $trash)) without a dialog) alone},
+    $restoredAll {((app restoring (reversed ((app $workspace) $trash))) without a dialog) alone},
     $deleted {
       (trashed _ in (app $workspace)) match [$none {(app without a dialog) alone}, $some {app deleting [_]}]
     },
@@ -489,7 +592,9 @@ core {App $app after AppEvent $event at Integer $now} Step {
         $none {app alone},
         $some {
           ((_ of (app $workspace)) is there) match [
-            $true {((app trying (app dropping (app $dragged)! at place)) with [$dragged (nothing)]) alone},
+            $true {
+              ((app trying (app dropping (app $dragged)! at place)) with [$dragged (nothing)]) alone
+            },
             $false {(app with [$dragged (nothing)]) alone}
           ]
         }
@@ -529,17 +634,26 @@ core {Saving $saving with the page} Saving {
             $true {whole file of (editor $document)},
             $false {line with (json from operations) after (file $code)}
           ] → line.
-          open with [$editor (editor with [$unsaved []]), $file (FileState [$code (line $code), $isWhole (false)])] → saved.
+          open with [
+            $editor (editor with [$unsaved []]),
+            $file (FileState [$code (line $code), $isWhole (false)])
+          ] → saved.
           Saving [
             $app (app with [$shown (Shown [$page saved])]),
             $saves ((saving $saves) followed by [
-              Save [$file (SavedFile [$page (open $page)]), $isWhole (file $isWhole), $text (line $text)]
+              Save [
+                $file (SavedFile [$page (open $page)]),
+                $isWhole (file $isWhole),
+                $text (line $text)
+              ]
             ])
           ]
         }
       ]
     },
-    $nothing {saving}, $trash {saving}, $damaged {saving}
+    $nothing {saving},
+    $trash {saving},
+    $damaged {saving}
   ]
 }.
 
@@ -557,7 +671,11 @@ core {Saving $saving with the workspace} Saving {
       Saving [
         $app (app with [$unsaved [], $file (FileState [$code (line $code), $isWhole (false)])]),
         $saves ((saving $saves) followed by [
-          Save [$file (SavedFile [$workspace (nothing)]), $isWhole (file $isWhole), $text (line $text)]
+          Save [
+            $file (SavedFile [$workspace (nothing)]),
+            $isWhole (file $isWhole),
+            $text (line $text)
+          ]
         ])
       ]
     }
@@ -572,7 +690,11 @@ core {Saving $saving with the settings} Saving {
       Saving [
         $app (app with [$savedSettings (app $settings)]),
         $saves ((saving $saves) followed by [
-          Save [$file (SavedFile [$settings (nothing)]), $isWhole (true), $text ((start of a file with (json from (app $settings)) holding "settings") $text)]
+          Save [
+            $file (SavedFile [$settings (nothing)]),
+            $isWhole (true),
+            $text ((start of a file with (json from (app $settings)) holding "settings") $text)
+          ]
         ])
       ]
     }
@@ -599,7 +721,9 @@ core {App $app after a save that failed because U8String $problem} App {
       _ → open.
       failed with [$shown (Shown [$page (open with [$file ((open $file) to write whole)])])]
     },
-    $nothing {failed}, $trash {failed}, $damaged {failed}
+    $nothing {failed},
+    $trash {failed},
+    $damaged {failed}
   ]
 }.
 
@@ -607,6 +731,8 @@ core {settings in the file U8String $text} Settings {
   lines of the file text holding "settings" → checked.
   ((checked $problem) is there) match [
     $true {first settings},
-    $false {(value of Settings in ((checked $lines) at 0)) match [$none {first settings}, $some {_}]}
+    $false {
+      (value of Settings in ((checked $lines) at 0)) match [$none {first settings}, $some {_}]
+    }
   ]
 }.

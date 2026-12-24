@@ -171,6 +171,49 @@ const tests = {
     await now.app.stop();
   },
 
+  async 'should restore and delete all the pages of the trash'() {
+    const folder = await newFolder();
+    const { app, page } = await open(folder);
+    const throwAway = async () => {
+      for (const name of ['One', 'Two']) {
+        await inMenu(page, name, 'Delete');
+        await page.until(() => !page.tree().includes(name), `the page ${name} in the trash`);
+      }
+      page.press('Trash');
+      await page.until(() => page.has('Delete All'), 'the trash');
+    };
+    await add(page, 'One');
+    await add(page, 'Two');
+    await throwAway();
+    page.press('Restore All');
+    await page.until(() => page.has('All the pages go back'), 'the question');
+    page.press('Restore All', -1);
+    await page.until(() => page.tree().join() === 'Two,One,Getting started', 'the pages in the tree');
+    await throwAway();
+    page.press('Delete All');
+    await page.until(() => page.has('This action cannot be undone'), 'the question');
+    page.press('Delete All', -1);
+    await page.until(() => page.has('No pages or spaces in Trash'), 'an empty trash');
+    assert.equal((await pageFiles(folder)).length, 1);
+    await app.stop();
+  },
+
+  async 'should go to a page around the open one, and close all the pages inside one'() {
+    const { app, page } = await open(await newFolder());
+    await add(page, 'One');
+    await add(page, 'Two', 'One');
+    await add(page, 'Three', 'Two');
+    const way = () => page.all((node) => node.getAttribute('class') === 'way')[0].childNodes;
+    assert.deepEqual(way().map((node) => node.textContent), ['One', 'Two']);
+    way()[0].dispatch('click');
+    await page.until(() => page.field('Page name').value === 'One', 'the first page');
+    await inMenu(page, 'One', 'Collapse all subpages');
+    await page.until(() => page.tree().join() === 'One,Getting started', 'a closed tree');
+    page.press('Show the pages inside: One');
+    await page.until(() => page.tree().join() === 'One, Two,Getting started', 'the page inside, closed too');
+    await app.stop();
+  },
+
   async 'should keep every letter when the app stops at any moment'() {
     const folder = await newFolder();
     let now = await open(folder);

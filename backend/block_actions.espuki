@@ -1,11 +1,42 @@
 # What a person does with whole blocks: turn them into another kind, move them, copy them and put others in.
-import "blocks.espuki" only [BlockContent, BlockTree, HeadingLevel, TextKind, Toggle, {_ can hold blocks}, {_ written with _}, {divider}, {paragraph}, {written part of _}].
+import "blocks.espuki" only [
+  BlockContent,
+  BlockTree,
+  HeadingLevel,
+  TextKind,
+  Toggle,
+  {_ can hold blocks},
+  {_ written with _},
+  {divider},
+  {paragraph},
+  {written part of _}
+].
+
 import "document.espuki" only [Place, {_ of _}, {around _ in _}, {place of _ in _}, {tree of _ in _}].
+
 import "drafts.espuki".
-import "editing.espuki" only [{_ without the selection}, {level of _ in _}, {range in _}, {siblings of _ in _}].
+
+import "editing.espuki" only [
+  {_ without the selection},
+  {level of _ in _},
+  {range in _},
+  {siblings of _ in _}
+].
+
 import "identifiers.espuki" only [BlockId, Names, {_ after giving _}, {new block _ after _}].
+
 import "lists.espuki" only [{_ is there}, {position in _ of _}].
-import "rich_text.espuki" only [RichText, {_ and _}, {_ from _}, {_ is empty}, {_ until _}, {_ within _}, {no text}, {size of _}].
+
+import "rich_text.espuki" only [
+  RichText,
+  {_ and _},
+  {_ from _},
+  {_ is empty},
+  {_ until _},
+  {_ within _},
+  {no text},
+  {size of _}
+].
 
 # --- Turn into ---
 
@@ -15,8 +46,15 @@ core {level of kind TextKind? $kind} HeadingLevel? {
     $none {nothing},
     $some {
       _ match [
-        $heading {(HeadingLevel?) [$some _]}, $toggle {_ $level}, $paragraph {nothing}, $bulleted {nothing}, $numbered {nothing},
-        $todo {nothing}, $quote {nothing}, $callout {nothing}, $code {nothing}
+        $heading {(HeadingLevel?) [$some _]},
+        $toggle {_ $level},
+        $paragraph {nothing},
+        $bulleted {nothing},
+        $numbered {nothing},
+        $todo {nothing},
+        $quote {nothing},
+        $callout {nothing},
+        $code {nothing}
       ]
     }
   ]
@@ -39,8 +77,15 @@ core {Draft $draft turning BlockId $block into a toggle of level HeadingLevel $l
     $none {false},
     $some {
       _ match [
-        $toggle {_ $isClosed}, $paragraph {false}, $heading {false}, $bulleted {false}, $numbered {false}, $todo {false},
-        $quote {false}, $callout {false}, $code {false}
+        $toggle {_ $isClosed},
+        $paragraph {false},
+        $heading {false},
+        $bulleted {false},
+        $numbered {false},
+        $todo {false},
+        $quote {false},
+        $callout {false},
+        $code {false}
       ]
     }
   ] → isClosed.
@@ -56,8 +101,14 @@ core {Draft $draft making BlockId $block TextKind $kind} Draft {
       _ → level.
       kind match [
         $toggle {draft turning block into a toggle of level level},
-        $heading {draft turning block into kind}, $paragraph {draft}, $bulleted {draft}, $numbered {draft}, $todo {draft},
-        $quote {draft}, $callout {draft}, $code {draft}
+        $heading {draft turning block into kind},
+        $paragraph {draft},
+        $bulleted {draft},
+        $numbered {draft},
+        $todo {draft},
+        $quote {draft},
+        $callout {draft},
+        $code {draft}
       ]
     }
   ]
@@ -89,7 +140,10 @@ core {copies of (List of BlockTree) $trees with Names $names} Copies {
     step $item → tree.
     new block 0 after (copies $names) → id.
     copies of (tree $inside) with ((copies $names) after giving 1) → inside.
-    Copies [$names (inside $names), $trees ((copies $trees) followed by [tree with [$id id, $inside (inside $trees)]])]
+    Copies [
+      $names (inside $names),
+      $trees ((copies $trees) followed by [tree with [$id id, $inside (inside $trees)]])
+    ]
   }
 }.
 
@@ -108,10 +162,7 @@ core {Draft $draft moving BlockId $block up} Draft {
 }.
 
 core {Draft $draft moving BlockId $block down} Draft {
-  ((around block in (draft $document)) $after) match [
-    $none {draft},
-    $some {draft moving [block] to (after _ in draft)}
-  ]
+  ((around block in (draft $document)) $after) match [$none {draft}, $some {draft moving [block] to (after _ in draft)}]
 }.
 
 # Where a dragged block goes: before or after another one, or inside it.
@@ -130,7 +181,10 @@ core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
 core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Draft {
   draft $document → document.
   ((block of document) is there) and ((target of document) is there) → areThere.
-  (areThere match [$true {((BlockId?) [$some target]) is block or inside it in draft}, $false {true}]) match [
+  (areThere match [
+    $true {((BlockId?) [$some target]) is block or inside it in draft},
+    $false {true}
+  ]) match [
     $true {draft},
     $false {
       side match [
@@ -142,10 +196,11 @@ core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Dra
         $after {after target in draft},
         $inside {first place in target}
       ] → place.
-      (side match [$before {true}, $after {true}, $inside {(content of target in draft) can hold blocks}]) match [
-        $true {draft moving [block] to place},
-        $false {draft}
-      ]
+      (side match [
+        $before {true},
+        $after {true},
+        $inside {(content of target in draft) can hold blocks}
+      ]) match [$true {draft moving [block] to place}, $false {draft}]
     }
   ]
 }.
@@ -244,16 +299,21 @@ core {Draft $given pasting (List of BlockTree) $trees} Draft {
 
 # Puts blocks in the place of one. The rest of its text goes at the end of the last of them, or in a paragraph after it,
 # and the blocks that were inside go after all.
-core {Draft $draft with (List of BlockTree) $trees in the place of BlockId $block and RichText $rest after it} Draft {
+core {
+  Draft $draft with (List of BlockTree) $trees in the place of BlockId $block and RichText $rest after it
+} Draft {
   end of trees → end.
   size of (text of end) → offset.
   draft inserting trees at (place of block in (draft $document)) → placed.
   placed moving (inside of block in placed) to (after block in placed); _ removing [block] → left.
   ((written part of (end $content)) is there) match [
-    $true {left writing rest in (end $id) at offset in the place of 0; _ with the caret at offset of (end $id)},
+    $true {
+      left writing rest in (end $id) at offset in the place of 0; _ with the caret at offset of (end $id)
+    },
     $false {
       left adding ((paragraph) written with rest) at (Place [
-        $parent (parent of ((last of trees)! $id) in left), $after ((last of trees)! $id)
+        $parent (parent of ((last of trees)! $id) in left),
+        $after ((last of trees)! $id)
       ]) → added.
       (added $draft) with the caret at 0 of (added $block)
     }

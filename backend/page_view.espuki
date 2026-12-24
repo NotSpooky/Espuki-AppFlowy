@@ -1,12 +1,20 @@
 # The whole page: the tree beside the page that is open, and what is over them.
 import "dialogs_view.espuki" only [{dialog of _}].
+
 import "editor_view.espuki" only [{document _ in _}, {menus of _ in _}, {toolbar of _ in _}].
+
 import "html/html.espuki".
+
 import "identifiers.espuki" only [PageId].
+
 import "labels.espuki" only [Labels, {english labels}].
+
 import "sessions.espuki" only [Session].
+
 import "state.espuki".
+
 import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
+
 import "workspace.espuki".
 
 core {name of theme Theme $theme} U8String {theme match {U8String of (_ $name)}}.
@@ -24,8 +32,15 @@ core {way of PageId $page in App $app} (Html of AppEvent) {
 core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $end} (Html of AppEvent) {
   app $labels → labels.
   $header [$class "bar"] [
-    $button [$class ["icon", "only-small"], $ariaLabel (labels $openTree), $title (labels $openTree), $onclick (AppEvent [$switchedTree (true)])] "☰",
-    middle, $span [$class "space"] [], end
+    $button [
+      $class ["icon", "only-small"],
+      $ariaLabel (labels $openTree),
+      $title (labels $openTree),
+      $onclick (AppEvent [$switchedTree (true)])
+    ] "☰",
+    middle,
+    $span [$class "space"] [],
+    end
   ]
 }.
 
@@ -34,23 +49,42 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
   page is a favorite in (app $workspace) → isFavorite.
   group of [
     $button [
-      $class ["icon", "star"], $ariaPressed isFavorite, $ariaLabel (labels $favorites), $title (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]),
+      $class ["icon", "star"],
+      $ariaPressed isFavorite,
+      $ariaLabel (labels $favorites),
+      $title (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]),
       $onclick (AppEvent [$marked page])
     ] (isFavorite match [$true {"★"}, $false {"☆"}]),
-    $button [$class "icon", $ariaLabel (labels $moreActions), $title (labels $moreActions), $onclick (opening of dialog (Dialog [$menu page]))] "⋯"
+    $button [
+      $class "icon",
+      $ariaLabel (labels $moreActions),
+      $title (labels $moreActions),
+      $onclick (opening of dialog (Dialog [$menu page]))
+    ] "⋯"
   ]
 }.
 
-core {title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels} (Html of AppEvent) {
+core {
+  title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
+} (Html of AppEvent) {
   $div [$class "title"] [
     $button [
-      $class "title-icon", $ariaLabel (labels $changeIcon), $title (labels $changeIcon), $onclick (opening of dialog (Dialog [$icon [$page page, $search ""]]))
+      $class "title-icon",
+      $ariaLabel (labels $changeIcon),
+      $title (labels $changeIcon),
+      $onclick (opening of dialog (Dialog [$icon [$page page, $search ""]]))
     ] ((content $icon) match [$none {labels $addIcon}, $some {_}]),
     $h1 [$class "hidden"] (name of content in labels),
     $form [$onsubmit (AppEvent [$leftTitle (nothing)])] [
       $input [
-        $class "title-text", $value (content $name), $ariaLabel (labels $pageName), $placeholder (labels $untitled), $autofocus hasFocus, $autocomplete "off",
-        $oninput (with text {AppEvent [$titled _]}), $onkeydown ((AppEvent [$leftTitle (nothing)]) on key "ArrowDown")
+        $class "title-text",
+        $value (content $name),
+        $ariaLabel (labels $pageName),
+        $placeholder (labels $untitled),
+        $autofocus hasFocus,
+        $autocomplete "off",
+        $oninput (with text {AppEvent [$titled _]}),
+        $onkeydown ((AppEvent [$leftTitle (nothing)]) on key "ArrowDown")
       ] []
     ]
   ]
@@ -157,7 +191,10 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
       problem of app,
       (app $shown) match [
         $nothing {
-          group of [bar of app with (no html) and (no html), $article [$class "page"] [$p [$class "quiet"] (labels $noPageOpen)]]
+          group of [
+            bar of app with (no html) and (no html),
+            $article [$class "page"] [$p [$class "quiet"] (labels $noPageOpen)]
+          ]
         },
         $page {open page _ in app},
         $trash {trash of app},

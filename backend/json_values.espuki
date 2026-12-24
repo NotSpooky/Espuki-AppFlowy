@@ -7,10 +7,15 @@
 # becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
 # how a type is written changes both.
 import "blocks.espuki" only [TextKind, WrittenBlock, {_ with _}].
+
 import "identifiers.espuki" only [BlockId, PageId, {block identifier from _}, {page identifier from _}].
+
 import "json".
+
 import "lists.espuki" only [{_ is there}].
+
 import "rich_text.espuki" only [LinkAddress, RichText, TextRun, {link to _}, {rich text of _}].
+
 import "types" only [{fields of _}, {variants of _}].
 
 # --- To JSON ---
@@ -28,7 +33,9 @@ core {object with (List of Member) $members} JsonText {
 core {member of (Type $given) $value} JsonText? {
   (structure of given) match [
     $optional {value match [$none {nothing}, $some {(JsonText?) [$some (json from _)]}]},
-    $list {((length of value) equals 0) match [$true {nothing}, $false {(JsonText?) [$some (json from value)]}]},
+    $list {
+      ((length of value) equals 0) match [$true {nothing}, $false {(JsonText?) [$some (json from value)]}]
+    },
     $sum {
       (given equals Boolean) match [
         $true {value match [$true {(JsonText?) [$some (json of value)]}, $false {nothing}]},
@@ -57,14 +64,18 @@ core {json from (Type $given) $value} JsonText {
             Member [$name (U8String of name), $value (member of (value name))]
           })
         },
-        $sum {(given equals Boolean) match [$true {json of value}, $false {json of variant value}]},
+        $sum {
+          (given equals Boolean) match [$true {json of value}, $false {json of variant value}]
+        },
         $list {json of (value map {json from _})},
         $optional {value match [$none {json null}, $some {json from _}]},
         $bounded {json of (Integer of value)},
         $other {
           (given equals JsonText) match [
             $true {value},
-            $false {(is a name of texts given) match [$true {json of (U8String of value)}, $false {json of value}]}
+            $false {
+              (is a name of texts given) match [$true {json of (U8String of value)}, $false {json of value}]
+            }
           ]
         },
         $map {no json for given},
@@ -85,7 +96,9 @@ core {json of variant (Type $given) $value} JsonText {
     U8String of (variant $name) → name.
     ((variant $type) equals Nothing) match [
       $true {json of name},
-      $false {object with [Member [$name name, $value ((JsonText?) [$some (json from (variant $value))])]]}
+      $false {
+        object with [Member [$name name, $value ((JsonText?) [$some (json from (variant $value))])]]
+      }
     ]
   }
 }.
@@ -109,10 +122,7 @@ core {value of Type $wanted in Json $given} wanted? {
             $false {
               (wanted equals RichText) match [
                 $true {
-                  (value of (List of TextRun) in given) match [
-                    $none {nothing},
-                    $some {(wanted?) [$some (rich text of _)]}
-                  ]
+                  (value of (List of TextRun) in given) match [$none {nothing}, $some {(wanted?) [$some (rich text of _)]}]
                 },
                 $false {
                   (wanted equals WrittenBlock) match [$true {written block in given}, $false {plain value of wanted in given}]
@@ -131,10 +141,7 @@ core {written block in Json $given} WrittenBlock? {
     $none {nothing},
     $some {
       _ → kind.
-      (value of RichText at "text" in given) match [
-        $none {nothing},
-        $some {(WrittenBlock?) [$some (kind with _)]}
-      ]
+      (value of RichText at "text" in given) match [$none {nothing}, $some {(WrittenBlock?) [$some (kind with _)]}]
     }
   ]
 }.
@@ -193,14 +200,13 @@ core {plain value of Type $wanted in Json $given} wanted? {
         $none {nothing},
         $some {
           _ → number.
-          ((number at least (bounds $minimum)) and (number at most (bounds $maximum))) match [
-            $true {(wanted?) [$some (wanted of number)!]},
-            $false {nothing}
-          ]
+          ((number at least (bounds $minimum)) and (number at most (bounds $maximum))) match [$true {(wanted?) [$some (wanted of number)!]}, $false {nothing}]
         }
       ]
     },
-    $sum {(wanted equals Boolean) match [$true {truth of given}, $false {variant of wanted in given}]},
+    $sum {
+      (wanted equals Boolean) match [$true {truth of given}, $false {variant of wanted in given}]
+    },
     $other {simple value of wanted in given},
     $map {no value of wanted},
     $block {no value of wanted},
@@ -248,8 +254,12 @@ core {value of Type $wanted at U8String $name in Json $object} wanted? {
       (structure of wanted) match [
         $optional {(wanted?) [$some (wanted of (nothing))]},
         $list {(wanted?) [$some (wanted of [])]},
-        $sum {(wanted equals Boolean) match [$true {(wanted?) [$some (false)]}, $false {nothing}]},
-        $struct {(wanted equals RichText) match [$true {(wanted?) [$some (rich text of [])]}, $false {nothing}]},
+        $sum {
+          (wanted equals Boolean) match [$true {(wanted?) [$some (false)]}, $false {nothing}]
+        },
+        $struct {
+          (wanted equals RichText) match [$true {(wanted?) [$some (rich text of [])]}, $false {nothing}]
+        },
         $other {nothing},
         $bounded {nothing},
         $map {nothing},
@@ -271,7 +281,9 @@ core {simple value of Type $wanted in Json $given} wanted? {
         $false {
           (wanted equals Integer) match [
             $true {integer of given},
-            $false {(wanted equals Float64) match [$true {float of given}, $false {no value of wanted}]}
+            $false {
+              (wanted equals Float64) match [$true {float of given}, $false {no value of wanted}]
+            }
           ]
         }
       ]
