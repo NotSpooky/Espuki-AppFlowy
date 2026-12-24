@@ -74,7 +74,7 @@ async function measure(name, folder, isLarge) {
   console.log(`  file of the page: ${(Math.max(...sizes) / 1024).toFixed(0)} KiB`);
 }
 
-// Each size has a process of its own, because the editor of the page keeps the document of the browser that loaded it.
+// Each size has a process of its own, so that one does not leave work for the other.
 if (size === undefined) {
   for (const each of ['small', 'large']) spawnSync(process.execPath, [process.argv[1], program, large, each], { stdio: 'inherit' });
 } else if (size === 'small') {

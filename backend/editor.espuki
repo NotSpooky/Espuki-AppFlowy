@@ -111,6 +111,8 @@ Struct [
   # When the last change was, in milliseconds. The ones that follow at once are the same change for undo.
   $changedAt Integer?,
   $revision NaturalNumber,
+  # The revision that has the whole document, and the ones after it that the page may not have.
+  $start NaturalNumber,
   $news (List of Revision),
   # What the disk does not have.
   $unsaved (List of Operation),
@@ -134,7 +136,7 @@ core {editor of Document $document with Names $names} Editor {
   ((number of blocks in document) equals 0) match [$true {(opened with an empty paragraph) with [$selection (nothing)]}, $false {opened}] → draft.
   Editor [
     $document (draft $document), $selection (nothing), $style (nothing), $names (draft $names), $undo [], $redo [], $changedAt (nothing),
-    $revision 1, $news [Revision [$number 1, $steps [start (trees of (draft $document))], $unseen []]],
+    $revision 1, $start 1, $news [Revision [$number 1, $steps [start (trees of (draft $document))], $unseen []]],
     $unsaved (draft $operations), $panel (no panel), $copy (nothing), $leaves (false), $calls 0, $answered 0
   ]
 }.
@@ -656,6 +658,19 @@ core {Editor $editor seen until NaturalNumber $number} Editor {
   ]
 }.
 
+# The editor for a page that has nothing of the document, when the revisions that made it are gone.
+core {Editor $editor with everything for a page that saw NaturalNumber $seen} Editor {
+  (first of (editor $news)) match [$none {true}, $some {not ((_ $number) equals (editor $start))}] → isPart.
+  ((seen equals 0) and isPart) match [
+    $false {editor},
+    $true {
+      editor with [
+        $start (editor $revision), $news [Revision [$number (editor $revision), $steps [start (trees of (editor $document))], $unseen []]]
+      ]
+    }
+  ]
+}.
+
 core {Editor $editor after EditorAction $action seen NaturalNumber $seen at Integer $now} Editor {
   action match [
     $looked {editor},
@@ -734,5 +749,5 @@ core {Editor $editor after EditorMessage $message at Integer $now} Editor {
       ]
     }
   ] → selected.
-  (selected with [$answered (message $number)]) after (message $action) seen seen at now; _ seen until seen; _ with its menu checked
+  (selected with [$answered (message $number)]) after (message $action) seen seen at now; _ seen until seen; _ with everything for a page that saw seen; _ with its menu checked
 }.

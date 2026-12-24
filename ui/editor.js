@@ -12,8 +12,6 @@
 
 import { copied, pasted } from './clipboard.js';
 
-const { document: page } = globalThis;
-
 // Positions count characters (code points), as the program does, and not the units of UTF-16 of the DOM.
 const count = (text) => { let length = 0; for (const letter of text) length += letter ? 1 : 0; return length; };
 const units = (text, characters) => {
@@ -36,14 +34,14 @@ export function difference(before, after, caret) {
 }
 
 const create = (tag, className, parts = []) => {
-  const node = page.createElement(tag);
+  const node = document.createElement(tag);
   if (className) node.setAttribute('class', className);
   for (const part of parts) node.insertBefore(part, null);
   return node;
 };
 
 const button = (className, label, sign) => {
-  const node = create('button', className, [page.createTextNode(sign)]);
+  const node = create('button', className, [document.createTextNode(sign)]);
   node.setAttribute('type', 'button');
   node.setAttribute('aria-label', label);
   node.setAttribute('title', label);
@@ -88,7 +86,8 @@ export default function draw(element, given, send) {
   const listening = new AbortController();
   let shown = first;
   let seen = 0;
-  let sent = 0;
+  // Another page of the same document may have counted messages before.
+  let sent = first.answered;
   let calls = 0;
   let composing = false;
   // An action that the program has not answered can change any block, so until then the letters go to the program too.
@@ -107,7 +106,7 @@ export default function draw(element, given, send) {
     for (const name of ['bold', 'italic', 'underline', 'strikethrough', 'code']) if (style[name]) classes.push(name);
     if (style.color) classes.push(`color-${style.color}`);
     if (style.background) classes.push(`background-${style.background}`);
-    const node = create(style.link ? 'a' : 'span', classes.join(' '), [page.createTextNode(text)]);
+    const node = create(style.link ? 'a' : 'span', classes.join(' '), [document.createTextNode(text)]);
     // The program only has addresses that are safe (`LinkAddress`).
     if (style.link) {
       node.setAttribute('href', style.link);
@@ -150,7 +149,7 @@ export default function draw(element, given, send) {
       arrow.setAttribute('aria-expanded', String(!value.isClosed));
       return arrow;
     }
-    if (kind === 'callout') return create('span', 'marker', [page.createTextNode(value)]);
+    if (kind === 'callout') return create('span', 'marker', [document.createTextNode(value)]);
     if (kind === 'bulleted' || kind === 'numbered') return create('span', 'marker');
     return null;
   }
@@ -319,7 +318,7 @@ export default function draw(element, given, send) {
   }
 
   function selectionNow() {
-    const selection = page.getSelection();
+    const selection = document.getSelection();
     if (!selection || selection.anchorNode === null || !root.contains(selection.anchorNode) || !root.contains(selection.focusNode)) return null;
     const anchor = positionOf(selection.anchorNode, selection.anchorOffset);
     const focus = positionOf(selection.focusNode, selection.focusOffset);
@@ -351,7 +350,7 @@ export default function draw(element, given, send) {
     const from = placeOf(anchor);
     const to = placeOf(focus);
     if (from === null || to === null) return;
-    page.getSelection().setBaseAndExtent(from[0], from[1], to[0], to[1]);
+    document.getSelection().setBaseAndExtent(from[0], from[1], to[0], to[1]);
     const block = blocks.get(focus.block);
     block.node.scrollIntoView?.({ block: 'nearest' });
   }
@@ -377,6 +376,11 @@ export default function draw(element, given, send) {
     element.removeAttribute('data-waiting');
     if (composing) return;
     waiting = 0;
+    // The program forgets what a page has drawn, so a new page of the same document asks for all of it.
+    if (seen === 0 && shown.revisions?.[0]?.number !== shown.start) {
+      tell('looked');
+      return;
+    }
     const news = (shown.revisions ?? []).filter(({ number }) => number > seen);
     for (const { number, steps: next = [] } of news) {
       for (const step of next) for (const [name, value] of Object.entries(step)) steps[name](value);
@@ -385,7 +389,7 @@ export default function draw(element, given, send) {
     const isCalled = (shown.calls ?? 0) > calls;
     calls = shown.calls ?? 0;
     if (isCalled) root.focus({ preventScroll: true });
-    const isHere = isCalled || root.contains(page.activeElement);
+    const isHere = isCalled || root.contains(document.activeElement);
     if (isHere && shown.selection && (isCalled || !isSame(shown.selection, selectionNow()))) select(shown.selection);
     if (shown.selection) selected = shown.selection;
     activate(blocks.get(selected?.focus.block) ?? active);
@@ -463,7 +467,7 @@ export default function draw(element, given, send) {
       return;
     }
     if (isAside) return;
-    const block = blockAt(page.getSelection().focusNode) ?? blocks.get(selected?.focus.block);
+    const block = blockAt(document.getSelection().focusNode) ?? blocks.get(selected?.focus.block);
     if (block?.text) typed(block);
   }
 
@@ -496,7 +500,7 @@ export default function draw(element, given, send) {
     const block = blocks.get(selected.focus.block);
     if (block?.node !== root.childNodes[0]) return false;
     if (key === 'ArrowLeft') return (selected.focus.offset ?? 0) === 0;
-    const caret = page.getSelection().getRangeAt?.(0).getBoundingClientRect();
+    const caret = document.getSelection().getRangeAt?.(0).getBoundingClientRect();
     const box = block.text?.getBoundingClientRect();
     // An empty text has a caret without a size.
     return !caret || !box || caret.height === 0 || caret.top - box.top < caret.height;
@@ -641,8 +645,8 @@ export default function draw(element, given, send) {
   // Tells the styles where the selection and the block with the buttons are, for the menus that the program draws, and how
   // much of the page the keyboard on the screen covers (`ui/app.css`).
   function placeMenus() {
-    const { style } = page.documentElement;
-    const selection = page.getSelection();
+    const { style } = document.documentElement;
+    const selection = document.getSelection();
     const range = selection && root.contains(selection.focusNode) ? selection.getRangeAt?.(0) : null;
     const line = blocks.get(selected?.focus.block)?.line.getBoundingClientRect();
     const box = range?.getBoundingClientRect();
@@ -699,8 +703,8 @@ export default function draw(element, given, send) {
     tell({ opened: active.id });
   });
   hear(tail, 'click', () => tell('below', { withSelection: false }));
-  hear(page, 'selectionchange', selectionChange);
-  hear(page, 'mousedown', keepCaret);
+  hear(document, 'selectionchange', selectionChange);
+  hear(document, 'mousedown', keepCaret);
   if (globalThis.visualViewport) hear(globalThis.visualViewport, 'resize', placeMenus);
   hear(globalThis, 'scroll', placeMenus, { capture: true, passive: true });
 

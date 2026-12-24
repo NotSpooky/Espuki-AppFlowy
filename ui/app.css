@@ -1,0 +1,566 @@
+/* The look of the app in the light and dark themes, on wide pages and on phones.
+ *
+ * `backend/page_view.espuki`, `backend/tree_view.espuki`, `backend/dialogs_view.espuki` and `backend/editor_view.espuki`
+ * have the elements, and `ui/editor.js` draws the document and says where the selection is (`--selection-left` and the
+ * others). Nothing here is the only way to an action: what shows with a pointer is also in a menu or in the toolbar. */
+
+:root {
+  color-scheme: light dark;
+  --keyboard: 0px;
+  --selection-left: 16px;
+  --selection-top: 120px;
+  --selection-bottom: 140px;
+  --block-left: 16px;
+  --block-top: 120px;
+}
+
+.app, .notice {
+  --surface: #ffffff;
+  --side: #f7f8fa;
+  --raised: #ffffff;
+  --words: #1f2329;
+  --quiet: #646a73;
+  --edge: #dcdfe4;
+  --hover: #eceef2;
+  --chosen: #dcebfd;
+  --main: #0b66d0;
+  --on-main: #ffffff;
+  --code-back: #f1f3f5;
+  --code-words: #b4233c;
+  --shadow: 0 4px 24px rgb(0 0 0 / 16%);
+  --text-gray: #6b7280;
+  --text-brown: #8a5a3b;
+  --text-orange: #b45309;
+  --text-yellow: #8a6a00;
+  --text-green: #15803d;
+  --text-blue: #1d4ed8;
+  --text-purple: #7e22ce;
+  --text-pink: #be185d;
+  --text-red: #b91c1c;
+  --back-gray: #e5e7eb;
+  --back-brown: #eadfd8;
+  --back-orange: #fde4cf;
+  --back-yellow: #fbf0bf;
+  --back-green: #d5f0dd;
+  --back-blue: #d9e6fd;
+  --back-purple: #ecdffb;
+  --back-pink: #fbdcea;
+  --back-red: #fbdada;
+  --back-lime: #e6f5c4;
+  --back-aqua: #d0f1f3;
+  color-scheme: light;
+}
+
+.app[data-theme="dark"] {
+  --surface: #1b1d21;
+  --side: #222429;
+  --raised: #26292f;
+  --words: #e6e8eb;
+  --quiet: #9aa1ab;
+  --edge: #383c44;
+  --hover: #2e3138;
+  --chosen: #28415f;
+  --main: #5aa2f5;
+  --on-main: #0d1b2a;
+  --code-back: #2a2d33;
+  --code-words: #f28b9b;
+  --shadow: 0 4px 24px rgb(0 0 0 / 50%);
+  --text-gray: #a1a7b3;
+  --text-brown: #d0a184;
+  --text-orange: #f0a35e;
+  --text-yellow: #e3c64f;
+  --text-green: #6fcf8e;
+  --text-blue: #7fb0ff;
+  --text-purple: #c79bf2;
+  --text-pink: #f28dbb;
+  --text-red: #f58a8a;
+  --back-gray: #3a3f49;
+  --back-brown: #4a382d;
+  --back-orange: #553a20;
+  --back-yellow: #4d4419;
+  --back-green: #22452f;
+  --back-blue: #253d63;
+  --back-purple: #432e5c;
+  --back-pink: #542b40;
+  --back-red: #572c2c;
+  --back-lime: #3b471c;
+  --back-aqua: #1d474a;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  .app[data-theme="system"], .notice {
+    --surface: #1b1d21;
+    --side: #222429;
+    --raised: #26292f;
+    --words: #e6e8eb;
+    --quiet: #9aa1ab;
+    --edge: #383c44;
+    --hover: #2e3138;
+    --chosen: #28415f;
+    --main: #5aa2f5;
+    --on-main: #0d1b2a;
+    --code-back: #2a2d33;
+    --code-words: #f28b9b;
+    --shadow: 0 4px 24px rgb(0 0 0 / 50%);
+    --text-gray: #a1a7b3;
+    --text-brown: #d0a184;
+    --text-orange: #f0a35e;
+    --text-yellow: #e3c64f;
+    --text-green: #6fcf8e;
+    --text-blue: #7fb0ff;
+    --text-purple: #c79bf2;
+    --text-pink: #f28dbb;
+    --text-red: #f58a8a;
+    --back-gray: #3a3f49;
+    --back-brown: #4a382d;
+    --back-orange: #553a20;
+    --back-yellow: #4d4419;
+    --back-green: #22452f;
+    --back-blue: #253d63;
+    --back-purple: #432e5c;
+    --back-pink: #542b40;
+    --back-red: #572c2c;
+    --back-lime: #3b471c;
+    --back-aqua: #1d474a;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif, "Noto Color Emoji";
+}
+
+.app, .notice { background: var(--surface); color: var(--words); }
+
+.app { display: flex; height: 100dvh; overflow: hidden; }
+
+.app main { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; }
+
+.notice { min-height: 100dvh; display: grid; place-content: center; justify-items: center; text-align: center; padding: 24px; gap: 8px; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 4px 12px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+button:hover { background: var(--hover); }
+
+button.main { background: var(--main); border-color: var(--main); color: var(--on-main); }
+
+button.icon { border: 0; min-width: 28px; min-height: 28px; padding: 0; flex: none; }
+
+button.wide { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; text-align: start; padding: 6px 12px; }
+
+button.chosen { background: var(--chosen); }
+
+:focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
+
+input {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 6px 10px;
+  min-height: 36px;
+  width: 100%;
+}
+
+ul { list-style: none; margin: 0; padding: 0; }
+
+h2, h3 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 12px 0 4px; }
+
+.quiet { color: var(--quiet); }
+
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* --- The tree of pages --- */
+
+.tree {
+  width: 268px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--side);
+  border-inline-end: 1px solid var(--edge);
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.tree > header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; }
+
+.tree > footer { margin-top: auto; padding-top: 12px; }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; }
+
+.tree h2 { padding-inline-start: 8px; }
+
+.tree ul ul { padding-inline-start: 14px; }
+
+.row { display: flex; align-items: center; border-radius: 6px; min-height: 30px; }
+
+.row:hover { background: var(--hover); }
+
+.row.chosen { background: var(--chosen); }
+
+.page-name { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; text-align: start; padding: 2px 4px; }
+
+.page-name:hover { background: transparent; }
+
+.page-icon { flex: none; }
+
+.page-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.row-buttons { display: flex; flex: none; }
+
+.gap { height: 8px; margin: -2px 0; border-radius: 4px; }
+
+.gap:hover { background: var(--main); }
+
+.gap.end { height: 32px; }
+
+.behind-tree { display: none; }
+
+/* --- The bar and the page --- */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px 12px;
+  background: var(--surface);
+}
+
+.space { flex: 1; }
+
+.way { display: flex; min-width: 0; overflow: hidden; }
+
+.way button { border: 0; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.way button::after { content: " /"; color: var(--quiet); }
+
+.star[aria-pressed="true"] { color: #d99a00; }
+
+.only-small { display: none; }
+
+.page { position: relative; max-width: 800px; margin: 0 auto; padding: 24px 56px 40vh; }
+
+.title-icon { border: 0; font-size: 14px; color: var(--quiet); padding: 2px 6px; margin-inline-start: -6px; }
+
+.title-text { font-size: 34px; font-weight: 700; line-height: 1.2; border: 0; padding: 4px 0; background: transparent; }
+
+.title-text:focus { outline: none; }
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--chosen);
+}
+
+.banner.problem { background: var(--back-red); position: sticky; top: 0; z-index: 3; }
+
+.trashed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--edge); }
+
+.trashed .page-text { flex: 1; min-width: 120px; }
+
+.answers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 12px 0; }
+
+/* --- The document --- */
+
+espuki-widget { position: relative; }
+
+.document { outline: none; counter-reset: item; }
+
+.tail { min-height: 120px; cursor: text; }
+
+.block { counter-set: item 0; }
+
+.line { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; }
+
+.text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5em; position: relative; }
+
+/* What an empty text is for. It is no text, so nobody copies it. */
+.text[data-empty]::before { content: attr(data-hint); color: var(--quiet); opacity: 0.7; position: absolute; pointer-events: none; }
+
+.block[data-kind="paragraph"] > .line > .text[data-empty]::before { content: none; }
+
+.document:focus-within .block[data-kind="paragraph"]:only-child > .line > .text[data-empty]::before { content: attr(data-hint); }
+
+.inside { padding-inline-start: 26px; counter-reset: item; }
+
+.block[data-kind="heading"] > .inside:empty, .block[data-kind="code"] > .inside:empty { display: none; }
+
+.block[data-level] > .line { font-weight: 700; line-height: 1.3; padding-top: 12px; }
+
+.block[data-level="1"] > .line { font-size: 28px; }
+
+.block[data-level="2"] > .line { font-size: 24px; }
+
+.block[data-level="3"] > .line { font-size: 20px; }
+
+.block[data-level="4"] > .line { font-size: 18px; }
+
+.marker { flex: none; min-width: 20px; min-height: 1.5em; text-align: center; user-select: none; border: 0; padding: 0; color: inherit; font-weight: 400; }
+
+.block[data-kind="bulleted"] > .line > .marker::before { content: "•"; }
+
+.block[data-kind="bulleted"] .block[data-kind="bulleted"] > .line > .marker::before { content: "◦"; }
+
+.block[data-kind="bulleted"] .block[data-kind="bulleted"] .block[data-kind="bulleted"] > .line > .marker::before { content: "▪"; }
+
+/* The first item of a list has the number of the person, and each one after it counts on. */
+.block[data-kind="numbered"] { counter-set: item var(--start, 1); }
+
+.block[data-kind="numbered"] + .block[data-kind="numbered"] { counter-set: none; counter-increment: item; }
+
+.block[data-kind="numbered"] > .line > .marker { min-width: 24px; }
+
+.block[data-kind="numbered"] > .line > .marker::before { content: counter(item) "."; }
+
+.block[data-kind="numbered"] .block[data-kind="numbered"] > .line > .marker::before { content: counter(item, lower-alpha) "."; }
+
+.block[data-kind="numbered"] .block[data-kind="numbered"] .block[data-kind="numbered"] > .line > .marker::before { content: counter(item, lower-roman) "."; }
+
+.box { width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 3px 1px; border: 1.5px solid var(--quiet); border-radius: 4px; line-height: 14px; font-size: 13px; }
+
+.block[data-done] > .line > .box { background: var(--main); border-color: var(--main); color: var(--on-main); }
+
+.block[data-done] > .line > .text { color: var(--quiet); text-decoration: line-through; }
+
+.block[data-closed] > .inside { display: none; }
+
+.block[data-kind="quote"] { border-inline-start: 3px solid var(--main); padding-inline-start: 12px; margin: 4px 0; }
+
+.block[data-kind="callout"] { background: var(--side); border: 1px solid var(--edge); border-radius: 8px; padding: 6px 12px; margin: 4px 0; }
+
+.block[data-kind="code"] { background: var(--code-back); border-radius: 8px; padding: 8px 12px; margin: 4px 0; }
+
+/* Code is the only part that can be wider than a small screen. */
+.block[data-kind="code"] > .line { overflow-x: auto; }
+
+.block[data-kind="code"] > .line > .text { font: 14px/1.5 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; white-space: pre; overflow-wrap: normal; min-width: max-content; }
+
+.block hr { flex: 1; border: 0; border-top: 1px solid var(--edge); margin: 10px 0; }
+
+.run.bold { font-weight: 700; }
+
+.run.italic { font-style: italic; }
+
+.run.underline { text-decoration: underline; }
+
+.run.strikethrough { text-decoration: line-through; }
+
+.run.underline.strikethrough { text-decoration: underline line-through; }
+
+.run.code { font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; font-size: 0.9em; background: var(--code-back); color: var(--code-words); border-radius: 4px; padding: 1px 4px; }
+
+a.run { color: var(--main); text-decoration: underline; }
+
+.color-gray { color: var(--text-gray); }
+
+.color-brown { color: var(--text-brown); }
+
+.color-orange { color: var(--text-orange); }
+
+.color-yellow { color: var(--text-yellow); }
+
+.color-green { color: var(--text-green); }
+
+.color-blue { color: var(--text-blue); }
+
+.color-purple { color: var(--text-purple); }
+
+.color-pink { color: var(--text-pink); }
+
+.color-red { color: var(--text-red); }
+
+.background-gray { background: var(--back-gray); }
+
+.background-brown { background: var(--back-brown); }
+
+.background-orange { background: var(--back-orange); }
+
+.background-yellow { background: var(--back-yellow); }
+
+.background-green { background: var(--back-green); }
+
+.background-blue { background: var(--back-blue); }
+
+.background-purple { background: var(--back-purple); }
+
+.background-pink { background: var(--back-pink); }
+
+.background-red { background: var(--back-red); }
+
+.background-lime { background: var(--back-lime); }
+
+.background-aqua { background: var(--back-aqua); }
+
+/* The buttons beside a block. `ui/editor.js` moves them to the one with the pointer or the caret. */
+.handle { position: absolute; inset-inline-start: -48px; display: flex; gap: 2px; padding-top: 3px; user-select: none; }
+
+.handle button { border: 0; min-width: 22px; min-height: 24px; padding: 0; color: var(--quiet); line-height: 1; }
+
+.handle-grip { cursor: grab; }
+
+.drop-mark { display: none; position: absolute; inset-inline: 0; height: 3px; border-radius: 2px; background: var(--main); pointer-events: none; }
+
+.drop-mark[data-shown] { display: block; }
+
+/* --- The toolbar and the menus of the document --- */
+
+.toolbar {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 2px;
+}
+
+.tool { border: 0; min-width: 32px; padding: 0 6px; flex: none; }
+
+.tool[aria-pressed="true"] { background: var(--chosen); }
+
+.mark-bold { font-weight: 700; }
+
+.mark-italic { font-style: italic; }
+
+.mark-underline { text-decoration: underline; }
+
+.mark-strikethrough { text-decoration: line-through; }
+
+.panel {
+  position: fixed;
+  z-index: 6;
+  width: 280px;
+  max-height: min(360px, 50dvh);
+  overflow-y: auto;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+}
+
+.panel .quiet { margin: 4px 8px; font-size: 14px; }
+
+.behind { position: fixed; inset: 0; z-index: 4; }
+
+.action-icon { flex: none; min-width: 28px; text-align: center; color: var(--quiet); }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.swatch { min-width: 32px; padding: 0; }
+
+.field { display: flex; gap: 8px; }
+
+.field button { flex: none; }
+
+/* With a mouse and space, the toolbar is over the selected letters, and the menus are beside the text. */
+@media (min-width: 721px) and (pointer: fine) {
+  .toolbar { left: clamp(8px, var(--selection-left), calc(100vw - 400px)); top: max(8px, calc(var(--selection-top) - 46px)); }
+
+  .toolbar:not(.for-letters), .toolbar .only-touch { display: none; }
+
+  .panel { left: clamp(8px, var(--selection-left), calc(100vw - 300px)); top: min(calc(var(--selection-bottom) + 6px), calc(100dvh - 370px)); }
+
+  .panel.for-block { left: clamp(8px, var(--block-left), calc(100vw - 300px)); top: min(calc(var(--block-top) + 28px), calc(100dvh - 370px)); }
+
+  /* The buttons of a row show with the pointer or the focus on it. The menu "⋯" of the bar has the same actions. */
+  .row .row-buttons { opacity: 0; }
+
+  .row:hover .row-buttons, .row:focus-within .row-buttons { opacity: 1; }
+}
+
+/* On a small screen or with a finger, the toolbar is above the keyboard and the menus are over it. */
+@media (max-width: 720px), (pointer: coarse) {
+  .toolbar { left: 0; right: 0; bottom: var(--keyboard); border-radius: 0; border-width: 1px 0 0; overflow-x: auto; overscroll-behavior-x: contain; box-shadow: none; }
+
+  .panel { left: 0; right: 0; bottom: calc(var(--keyboard) + 50px); width: auto; border-radius: 12px 12px 0 0; }
+
+  .page { padding-bottom: calc(60vh + 60px); }
+
+  .handle { display: none; }
+
+  button, button.icon, .tool, .swatch { min-width: 44px; min-height: 44px; }
+
+  .row { min-height: 44px; }
+
+  input { min-height: 44px; }
+
+  /* The box stays small, and a finger can press around it. */
+  .marker.box { min-width: 20px; min-height: 20px; width: 20px; height: 20px; position: relative; }
+
+  .marker.box::after, .marker.arrow::after { content: ""; position: absolute; inset: -12px; }
+
+  .marker.arrow { min-width: 24px; min-height: 1.5em; position: relative; }
+}
+
+/* --- Sheets --- */
+
+.sheet {
+  color: var(--words);
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 12px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: 80dvh;
+}
+
+.sheet::backdrop { background: rgb(0 0 0 / 35%); }
+
+.sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+
+.sheet > header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.search { margin-bottom: 8px; }
+
+.emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); max-height: 45dvh; overflow-y: auto; }
+
+.emoji { border: 0; font-size: 22px; padding: 0; min-height: 44px; }
+
+/* --- Small screens: the tree is a drawer --- */
+
+@media (max-width: 720px) {
+  .only-small { display: inline-block; }
+
+  .tree { position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 8; width: min(320px, 88vw); visibility: hidden; transform: translateX(-100%); transition: transform 0.2s, visibility 0.2s; }
+
+  .tree.open { visibility: visible; transform: none; box-shadow: var(--shadow); }
+
+  .behind-tree { display: block; position: fixed; inset: 0; z-index: 7; background: rgb(0 0 0 / 35%); }
+
+  .page { padding-inline: 16px; }
+
+  .title-text { font-size: 28px; }
+
+  .inside { padding-inline-start: 18px; }
+
+  .sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 12px 12px 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree { transition: none; }
+}

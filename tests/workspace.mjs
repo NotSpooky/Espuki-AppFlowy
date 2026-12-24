@@ -1,0 +1,314 @@
+// A person works with pages in the app over its real server, and the app stops at bad moments:
+//
+//   node tests/workspace.mjs <program built from backend/browser.espuki> [part of the name of a test]
+//
+// The rules of the tree have their own tests with the results of the original (`workspace.espuki`).
+
+import assert from 'node:assert/strict';
+import { appendFile, chmod, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+
+const program = process.argv[2];
+assert(program, 'Write the path of the program.');
+
+async function open(folder) {
+  const app = await start(program, folder);
+  const page = await openPage(app.line.replace('Open ', ''));
+  await page.until(() => page.root.textContent !== '' && !page.has('Opening...'), 'the app');
+  return { app, page };
+}
+
+// Stops the app at once, as a crash does, and opens it again.
+async function again({ app, page }, folder) {
+  await page.leave();
+  await app.stop();
+  return open(folder);
+}
+
+// A new page with a name, inside another one if there is one.
+async function add(page, name, around) {
+  page.press(around ? `Quickly add a page inside: ${around}` : 'Add a new page');
+  await page.until(() => page.field('Page name')?.value === '' && page.writer.editor, 'an empty page');
+  page.fill('Page name', name);
+  await page.until(() => page.tree().some((line) => line.trim() === name), `the page ${name}`);
+}
+
+async function inMenu(page, name, action) {
+  page.press(`Remove, rename, and more...: ${name}`);
+  await page.until(() => page.has('Collapse all subpages'), 'the menu of the page');
+  page.press(action);
+  await page.until(() => !page.has('Collapse all subpages'), 'no menu');
+}
+
+const pageFiles = async (folder) => (await readdir(join(folder, 'pages'))).sort();
+
+const tests = {
+  async 'should keep the tree, the open page and the theme after the app starts again'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    assert.deepEqual(now.page.tree(), ['Getting started']);
+    await add(now.page, 'One');
+    await add(now.page, 'Two', 'One');
+    await add(now.page, 'Three', 'Two');
+    assert.deepEqual(now.page.tree(), ['One', ' Two', '  Three', 'Getting started']);
+    now.page.press('Theme Mode');
+    await now.page.until(() => now.page.has('Dark Mode'), 'the themes');
+    now.page.press('Dark Mode');
+    const theme = () => now.page.all((node) => node.hasAttribute('data-theme'))[0].getAttribute('data-theme');
+    await now.page.until(() => theme() === 'dark', 'the dark theme');
+    now = await again(now, folder);
+    assert.deepEqual(now.page.tree(), ['One', ' Two', '  Three', 'Getting started']);
+    assert.equal(now.page.field('Page name').value, 'Three');
+    assert.equal(theme(), 'dark');
+    await now.app.stop();
+  },
+
+  async 'should rename, mark, give icons and move with the menu of a page'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const { page } = now;
+    await add(page, 'One');
+    await add(page, 'Two');
+    assert.deepEqual(page.tree(), ['Two', 'One', 'Getting started']);
+    await inMenu(page, 'One', 'Rename');
+    const field = await page.until(() => page.all((node) => node.localName === 'dialog').length === 1, 'the name') ?? page.all((node) => node.localName === 'dialog')[0];
+    const input = field.querySelector('input');
+    input.value = 'First';
+    input.dispatch('input');
+    input.parentNode.dispatch('submit');
+    await page.until(() => page.tree().includes('First'), 'the new name');
+    await inMenu(page, 'First', 'Change icon');
+    page.fill('Search emoji', 'rocket');
+    await page.until(() => page.all((node) => node.getAttribute('class') === 'emoji').length === 1, 'one emoji');
+    page.press('rocket launch');
+    await page.until(() => page.has('🚀'), 'the icon');
+    await inMenu(page, 'First', 'Add to Favorites');
+    await page.until(() => page.has('Favorites') && page.tree()[0] === 'First', 'the favorite');
+    await inMenu(page, 'First', 'Move up');
+    await page.until(() => page.tree().join() === 'First,First,Two,Getting started', 'the page above');
+    await inMenu(page, 'First', 'Move to');
+    await page.until(() => page.has('Move page to'), 'the places');
+    page.press('Two', -1);
+    await page.until(() => !page.has('Move page to'), 'no places');
+    page.press('Show the pages inside: Two');
+    await page.until(() => page.tree().join() === 'First,Two, First,Getting started', 'the page inside the other one');
+    now = await again(now, folder);
+    assert.deepEqual(now.page.tree(), ['First', 'Two', ' First', 'Getting started']);
+    assert(now.page.has('🚀'));
+    await now.app.stop();
+  },
+
+  async 'should drag a page into another one and before another one'() {
+    const now = await open(await newFolder());
+    const { page } = now;
+    await add(page, 'One');
+    await add(page, 'Two');
+    const row = (name) => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'row').find((node) => node.textContent.includes(name));
+    row('Two').dispatch('dragstart');
+    await page.until(() => page.all((node) => node.getAttribute('class') === 'gap').length === 3, 'the places between pages');
+    row('Getting started').dispatch('drop', { dataTransfer: { files: [] } });
+    page.press('Show the pages inside: Getting started');
+    await page.until(() => page.tree().join() === 'One,Getting started, Two', 'the page inside');
+    row('Two').dispatch('dragstart');
+    await page.until(() => page.all((node) => node.getAttribute('class') === 'gap').length === 3, 'the places between pages');
+    page.all((node) => node.getAttribute('class') === 'gap')[0].dispatch('drop');
+    await page.until(() => page.tree().join() === 'Two,One,Getting started', 'the page before the others');
+    await now.app.stop();
+  },
+
+  async 'should duplicate a page with its text and the pages inside it'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const { page } = now;
+    await add(page, 'One');
+    page.writer.put(0, 0);
+    page.writer.type('- text');
+    await page.shows('b text|');
+    await add(page, 'Two', 'One');
+    page.writer.put(0, 0);
+    page.writer.type('inside');
+    await page.shows('p inside|');
+    await inMenu(page, 'One', 'Duplicate');
+    await page.until(() => page.tree().includes('One (copy)') && page.outline() === 'b text', 'the copy');
+    page.writer.put(0, 4);
+    page.writer.type(' of the copy');
+    await page.shows('b text of the copy|');
+    page.press('Show the pages inside: One (copy)');
+    await page.until(() => page.tree().join() === 'One, Two,One (copy), Two,Getting started', 'the pages inside the copy');
+    now = await again(now, folder);
+    assert.equal(now.page.outline(), 'b text of the copy');
+    now.page.press('One');
+    await now.page.until(() => now.page.outline() === 'b text', 'the first page as it was');
+    await now.app.stop();
+  },
+
+  async 'should take a page to the trash, restore it and delete it for good'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const { page } = now;
+    await add(page, 'One');
+    page.writer.put(0, 0);
+    page.writer.type('precious');
+    await page.shows('p precious|');
+    await inMenu(page, 'One', 'Delete');
+    await page.until(() => page.has('This page is in Trash'), 'the banner');
+    page.press('Restore page');
+    await page.until(() => page.tree().join() === 'One,Getting started', 'the page in the tree');
+    await page.until(() => page.outline().startsWith('p precious'), 'its text');
+    await inMenu(page, 'One', 'Delete');
+    await page.until(() => page.has('This page is in Trash'), 'the banner');
+    now = await again(now, folder);
+    assert.deepEqual(now.page.tree(), ['Getting started']);
+    assert.equal((await pageFiles(folder)).length, 2);
+    now.page.press('Trash');
+    await now.page.until(() => now.page.has('Delete permanently'), 'the trash');
+    now.page.press('Delete permanently');
+    await now.page.until(() => now.page.has('This is irreversible'), 'the question');
+    now.page.press('Delete permanently', -1);
+    await now.page.until(() => now.page.has('No pages or spaces in Trash'), 'an empty trash');
+    assert.equal((await pageFiles(folder)).length, 1);
+    await now.app.stop();
+  },
+
+  async 'should keep every letter when the app stops at any moment'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    await add(now.page, 'One');
+    now.page.writer.put(0, 0);
+    // Each time the app stops while more letters are on their way. What the page saw saved has to be there.
+    let safe = '';
+    for (let turn = 0; turn < 4; turn += 1) {
+      const { page } = now;
+      const { writer } = page;
+      const element = writer.editor.parentNode;
+      writer.put(0, safe.length);
+      for (let letter = 0; letter < 20; letter += 1) {
+        writer.type(String.fromCharCode(97 + letter));
+        if (letter % 5 === 4) await page.until(() => !element.hasAttribute('data-waiting'), 'an answer');
+        if (letter === 14) safe = writer.texts[0].textContent;
+      }
+      page.close();
+      await now.app.stop();
+      now = await open(folder);
+      await now.page.until(() => now.page.outline() !== '', 'the document');
+      const found = now.page.writer.texts[0].textContent;
+      assert(found.startsWith(safe), `${found} does not start with ${safe}`);
+      safe = found;
+    }
+    await now.app.stop();
+  },
+
+  async 'should go on after a line that the disk only has in part'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    await add(now.page, 'One');
+    now.page.writer.put(0, 0);
+    now.page.writer.type('text');
+    await now.page.shows('p text|');
+    await now.page.leave();
+    await now.app.stop();
+    const files = await pageFiles(folder);
+    for (const file of [...files.map((name) => join('pages', name)), 'workspace.txt']) await appendFile(join(folder, file), 'a1b2c3d4e5f60718 [{"edi');
+    now = await open(folder);
+    assert.deepEqual(now.page.tree(), ['One', 'Getting started']);
+    await now.page.until(() => now.page.outline() === 'p text', 'the text without the part');
+    now.page.writer.put(0, 4);
+    now.page.writer.type(' and more');
+    now.page.fill('Page name', 'New name');
+    await now.page.until(() => now.page.tree()[0] === 'New name', 'the new name');
+    now = await again(now, folder);
+    assert.equal(now.page.outline(), 'p text and more');
+    assert.deepEqual(now.page.tree(), ['New name', 'Getting started']);
+    await now.app.stop();
+  },
+
+  async 'should leave a damaged page as it is and say so'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    await now.page.leave();
+    await now.app.stop();
+    const [name] = await pageFiles(folder);
+    const file = join(folder, 'pages', name);
+    const damaged = (await readFile(file, 'utf8')).replace('Welcome', 'Wellcome');
+    await writeFile(file, damaged);
+    now = await open(folder);
+    await now.page.until(() => now.page.has('This page cannot be opened. Its file stays as it is.'), 'the problem');
+    assert(now.page.has('Line 2 is not what the app wrote.'));
+    await add(now.page, 'Another one');
+    await now.page.leave();
+    await now.app.stop();
+    assert.equal(await readFile(file, 'utf8'), damaged);
+  },
+
+  async 'should not open a damaged workspace, nor change it'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    await now.page.leave();
+    await now.app.stop();
+    const file = join(folder, 'workspace.txt');
+    const damaged = (await readFile(file, 'utf8')).replace('Getting', 'Setting');
+    await writeFile(file, damaged);
+    now = await open(folder);
+    assert(now.page.has('The workspace cannot be opened. Its files stay as they are.'));
+    now.page.press('Try again');
+    await now.page.leave();
+    await now.app.stop();
+    assert.equal(await readFile(file, 'utf8'), damaged);
+  },
+
+  async 'should say that a save failed, keep the text and save it later'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const { page } = now;
+    await add(page, 'One');
+    page.writer.put(0, 0);
+    page.writer.type('before');
+    await page.shows('p before|');
+    await page.until(() => !page.writer.editor.parentNode.hasAttribute('data-waiting'), 'an answer');
+    const files = (await pageFiles(folder)).map((name) => join(folder, 'pages', name));
+    for (const file of files) await chmod(file, 0o400);
+    await chmod(join(folder, 'pages'), 0o500);
+    page.writer.type(' and after');
+    await page.until(() => page.has('The last changes are not saved.'), 'the problem');
+    page.press('Getting started');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    assert.equal(page.outline(), 'p before and after|', 'The page stays open while it is not saved.');
+    await chmod(join(folder, 'pages'), 0o700);
+    page.press('Try again');
+    await page.until(() => !page.has('The last changes are not saved.'), 'the save');
+    now = await again(now, folder);
+    assert.equal(now.page.outline(), 'p before and after');
+    await now.app.stop();
+  },
+
+  async 'should let one program and one page at a time change the workspace'() {
+    const folder = await newFolder();
+    const { app, page } = await open(folder);
+    await assert.rejects(start(program, folder), /Another window of AppFlowy has this workspace/);
+    await add(page, 'One');
+    const second = await openPage(app.line.replace('Open ', ''));
+    await second.until(() => second.tree().join() === 'One,Getting started', 'the workspace in the second page');
+    await add(second, 'Two');
+    page.press('Add a new page');
+    await page.until(() => page.has('This workspace is open in another window.'), 'the message in the first page');
+    page.press('Use it here');
+    await page.until(() => page.has('Two'), 'the workspace again');
+    await app.stop();
+  },
+
+  async 'should give the pages names that no other run gives'() {
+    const names = new Set();
+    for (let turn = 0; turn < 3; turn += 1) {
+      const folder = await newFolder();
+      const { app, page } = await open(folder);
+      await page.leave();
+      await app.stop();
+      for (const name of await pageFiles(folder)) names.add(name);
+      await rm(folder, { recursive: true });
+    }
+    assert.equal(names.size, 3);
+  },
+};
+
+process.exit(await runTests(tests) ? 0 : 1);

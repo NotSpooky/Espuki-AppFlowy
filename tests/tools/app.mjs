@@ -31,12 +31,16 @@ export async function start(program, folder) {
   return { line, errors: () => errors, pid: child.pid, stop(signal = 'SIGKILL') { child.kill(signal); return ended; } };
 }
 
+// The pages of the tests are of one browser, which has the cookies of each site.
+const jars = new Map();
+
 let connect;
 
 // Opens a page of a program that runs.
 export async function openPage(address, options = {}) {
   const site = new URL(address);
-  const cookies = new Map();
+  const cookies = jars.get(site.host) ?? new Map();
+  jars.set(site.host, cookies);
   const ask = (path, { method = 'GET', body } = {}) => new Promise((resolve, reject) => {
     const cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
     const request = http.request({ host: site.hostname, port: site.port, path, method, headers: { ...cookie && { cookie }, origin: site.origin }, agent: false });
@@ -121,7 +125,8 @@ function page(root, streams, options) {
     },
     // The names in the tree, with a space for each page around them.
     tree() {
-      const nav = all((node) => node.getAttribute('class')?.startsWith('tree'))[0];
+      const [nav] = all((node) => node.getAttribute('class')?.startsWith('tree'));
+      if (!nav) return [];
       return findAll(nav, (node) => node.getAttribute?.('class') === 'page-text').map((node) => {
         let depth = -1;
         for (let at = node; at !== nav; at = at.parentNode) if (at.localName === 'ul') depth += 1;
