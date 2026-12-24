@@ -81,7 +81,8 @@ which answers with revisions: steps that change some blocks.
 
 ## Files on the disk
 
-The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for each page. `kept.espuki` has their form and
+The folder has `workspace.txt`, `settings.txt`, `lock`, a file in `pages` for each page, and a file in `rows` for each row of
+a database with a document. `kept.espuki` has their form and
 `files.espuki` is the only code that touches the disk.
 
 - A file has a line with its version, a line with everything, and a line for each change after that.
@@ -96,6 +97,10 @@ The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for
   nothing. The folder is flushed too after a new file takes the place of the old one.
 - Only one page has the workspace at a time. It does not go to another one while a save fails in the first one, unless the
   person decides to leave those changes.
+- The document of a row gets a file when somebody writes in it, and that file is saved before the database that names it.
+  The files of deleted rows go when the database closes, because undo can bring a row back until then.
+- The version of the form is 2. Version 1 only had documents. Its files open as they are, and the next save writes them in
+  the new form.
 - Settings that the app cannot read get another name in the same folder, and the person sees which one.
 
 ## backend (Espuki)
@@ -118,6 +123,8 @@ The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for
 | `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
 | `table_changes.espuki` | How a view, a cell and a field change |
 | `table_editor.espuki`, `table_actions.espuki` | The open database: the chosen cell, undo, and what each action does |
+| `first_databases.espuki` | The grid and the board that a new page starts with |
+| `csv.espuki` | Databases as CSV and back, without formulas for a spreadsheet |
 | `history.espuki` | Undo and redo, for documents and databases |
 | `clock.espuki` | The time now and how far the clocks of this place are from UTC |
 | `forests.espuki` | Things in order with others inside them, for documents and workspaces |
@@ -141,7 +148,13 @@ The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for
 | `page_view.espuki` | The whole page, the bar, the title, the trash and the notices |
 | `tree_view.espuki` | The tree of pages |
 | `dialogs_view.espuki` | The menu of a page, its icon, where it goes, and the questions |
+| `sheets_view.espuki` | What a menu, a question or a panel is made of |
 | `editor_view.espuki` | The document, its toolbar and its menus |
+| `table_view.espuki` | The page of a database: its views, its buttons, and the grid or the board |
+| `grid_view.espuki`, `board_view.espuki` | The two views |
+| `cell_view.espuki` | What a cell shows and what writes in it |
+| `row_view.espuki` | The page of a row |
+| `panels_view.espuki` | The panels of fields, filters, sorts, groups, rows and views |
 | `tauri.espuki` | The messages of the window, a copy from espuki-tauri |
 | `backend/html` | The components, a copy of espuki-html |
 
@@ -154,12 +167,16 @@ function. The other files of the app only have core functions, which know nothin
 | --- | --- |
 | `editor.js` | Draws the document, and says what a person typed, selected, pasted or dragged |
 | `clipboard.js` | What goes to the clipboard and what comes from it |
+| `grid.js` | The rows in sight, the keys, the clipboard and the edges of the columns of a grid |
+| `files.js` | Reads a CSV file of the person, and gives them one |
 | `app.css` | The themes, and the page for wide and small screens |
+| `table.css` | Grids, boards, the page of a row and the panels |
 | `client.js` | The page of espuki-html, a copy |
 | `index.html`, `main.js` | The page in the window |
 | `espuki.js` | The messages with the window, a copy from espuki-tauri |
 
-On a screen of less than 720 pixels the tree is a drawer and the dialogs are sheets at the bottom. With a finger, the toolbar
+On a screen of less than 720 pixels the tree is a drawer, the dialogs are sheets at the bottom, and the rows of a grid are
+cards. With a finger, the toolbar
 is above the keyboard and also has what other people do with keys: indent, outdent, undo, redo, the menu of `/` and the menu
 of the block. A page and a block also move with their menus. Only a drop inside a quote, a callout or a
 toggle has no menu: there, cut and paste do the same.
@@ -183,7 +200,8 @@ toggle has no menu: there, cut and paste do the same.
 | `kept.espuki`, `files.espuki`, `saving.espuki` | Files that are whole, cut or damaged, a full disk, and when lines are flushed |
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
-| `writing.mjs`, `workspace.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `csv.espuki` | CSV files, and cells that a spreadsheet would run |
+| `writing.mjs`, `workspace.mjs`, `databases.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
@@ -202,4 +220,6 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | Name | What it is |
 | --- | --- |
 | `editor-messages` | The messages between `editor.espuki` and `ui/editor.js`, and how `json_values.espuki` writes them |
+| `grid-messages` | The messages between `table_editor.espuki`, `grid_view.espuki` and `ui/grid.js` |
+| `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

@@ -68,6 +68,37 @@ class Heard {
 
 const camelCase = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
 
+class Style {
+  set cssText(text) {
+    for (const name of Object.keys(this)) delete this[name];
+    for (const rule of text.split(';')) {
+      const [property, setting] = rule.split(':').map((part) => part.trim());
+      if (setting) this.setProperty(property, setting);
+    }
+  }
+
+  setProperty(name, value) {
+    this[name] = value;
+    if (!name.startsWith('--')) this[camelCase(name)] = value;
+  }
+
+  getPropertyValue(name) { return this[name] ?? ''; }
+
+  removeProperty(name) { delete this[name]; }
+}
+
+// The selectors that the scripts of the app have: `tag`, `.class`, `[name]`, `[name="value"]`, and several of them together.
+function matches(node, selector) {
+  const parts = selector.match(/[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]/g);
+  if (parts?.join('') !== selector) throw new Error(`The tests do not know the selector ${selector}.`);
+  return parts.every((part) => {
+    if (part[0] === '.') return (node.getAttribute('class') ?? '').split(' ').includes(part.slice(1));
+    if (part[0] !== '[') return node.localName === part;
+    const [, name, value] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(part);
+    return node.hasAttribute(name) && (value === undefined || node.getAttribute(name) === value);
+  });
+}
+
 class Element extends Node {
   nodeType = 1;
 
@@ -78,11 +109,8 @@ class Element extends Node {
   constructor(localName, namespaceURI) {
     super();
     Object.assign(this, { localName, namespaceURI });
-    this.style = {
-      cssText: '',
-      setProperty(name, value) { this[name] = value; },
-      removeProperty(name) { delete this[name]; },
-    };
+    this.style = new Style();
+    this.scrollTop = 0;
     if (['input', 'textarea', 'select'].includes(localName)) this.value = '';
     if (localName === 'input') this.checked = false;
     if (localName === 'dialog') this.open = false;
@@ -91,11 +119,7 @@ class Element extends Node {
   setAttribute(name, value) {
     if (typeof value !== 'string') throw new Error(`The attribute ${name} is not a text.`);
     this.attributes.set(name, value);
-    if (name !== 'style') return;
-    for (const rule of value.split(';')) {
-      const [property, setting] = rule.split(':').map((part) => part.trim());
-      if (setting) this.style[camelCase(property)] = setting;
-    }
+    if (name === 'style') this.style.cssText = value;
   }
 
   removeAttribute(name) { this.attributes.delete(name); }
@@ -108,10 +132,18 @@ class Element extends Node {
 
   get target() { return this.getAttribute('target') ?? ''; }
 
-  // Only the selector that `client.js` has.
-  closest() { return this.localName === 'a' && this.hasAttribute('href') ? this : this.parentNode?.closest?.() ?? null; }
+  closest(selector) { return matches(this, selector) ? this : this.parentNode?.closest?.(selector) ?? null; }
 
-  querySelector(name) { return find(this, (node) => node !== this && node.localName === name); }
+  querySelector(selector) { return find(this, (node) => node !== this && node.localName !== undefined && matches(node, selector)); }
+
+  querySelectorAll(selector) { return findAll(this, (node) => node !== this && node.localName !== undefined && matches(node, selector)); }
+
+  // How high the part of a grid is that a person sees.
+  get clientHeight() { return globalThis.innerHeight - 300; }
+
+  setPointerCapture() {}
+
+  click() { this.dispatch('click'); }
 
   addEventListener(...given) { this.#heard.addEventListener(...given); }
 
@@ -122,7 +154,9 @@ class Element extends Node {
   focus() {
     const { document } = globalThis;
     if (document.activeElement === this) return;
+    const before = document.activeElement;
     document.activeElement = this;
+    if (before !== document.body) before.dispatch('focusout');
     this.dispatch('focus', { bubbles: false });
   }
 
@@ -130,6 +164,8 @@ class Element extends Node {
 
   // Every line of a document is 20 pixels high, one below the other.
   getBoundingClientRect() {
+    const height = gridParts.get(this.getAttribute('class')?.split(' ')[0]);
+    if (height !== undefined) return { left: 0, top: 0, height, width: this.hasAttribute('draggable') ? 150 : 1000 };
     lines ??= new Map(findAll(globalThis.document.body, (node) => node.getAttribute?.('class') === 'line').map((line, place) => [line, place]));
     let line = this;
     while (line && !lines.has(line)) line = line.parentNode;
@@ -150,6 +186,9 @@ class Element extends Node {
     return event;
   }
 }
+
+// The heights of the parts of a grid (`ui/table.css`).
+const gridParts = new Map([['grid-row', 36], ['grid-head', 36], ['grid-feet', 36], ['grid-field', 36]]);
 
 const HTML = 'http://www.w3.org/1999/xhtml';
 

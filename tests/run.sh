@@ -35,7 +35,7 @@ check_format() {
 check_page() {
   "$espuki" build --without-proofs backend/browser.espuki "$results/browser" || return 1
   status=0
-  for test in writing workspace random; do node "tests/$test.mjs" "$results/browser" || status=1; done
+  for test in writing workspace databases random; do node "tests/$test.mjs" "$results/browser" || status=1; done
   return $status
 }
 

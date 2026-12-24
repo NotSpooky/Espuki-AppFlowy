@@ -168,6 +168,41 @@ function page(root, streams, options, show) {
         assert.equal(this.outline(), expected);
       }
     },
+    // The grid of a database: the names of its fields, and the texts of the rows that the page has.
+    get grid() { return all((node) => node.getAttribute('class') === 'grid')[0]; },
+    fields: () => all((node) => node.getAttribute('class') === 'grid-field').map((field) => field.querySelector('.field-text').textContent),
+    rows: () => all((node) => node.getAttribute('class') === 'grid-row').map((row) => row.querySelectorAll('.cell').map((cell) => cell.querySelector('input')?.value ?? cell.textContent).join('|')),
+    cell(row, name) {
+      const cells = all((node) => node.getAttribute('class') === 'grid-row')[row].querySelectorAll('.cell');
+      return cells[this.fields().indexOf(name)];
+    },
+    // A key where the focus is.
+    key(key, details = {}) {
+      return globalThis.document.activeElement.dispatch('keydown', { key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...details });
+    },
+    // The columns of a board: the name of each one and its cards.
+    board: () => all((node) => node.getAttribute('class') === 'group').map((group) => [
+      group.querySelector('.group-name').textContent, ...group.querySelectorAll('.card-title').map((title) => title.textContent),
+    ].join(': ')),
+    dialog: () => all((node) => node.localName === 'dialog')[0],
+    // Opens a panel, does something there and closes it.
+    async inPanel(name, act) {
+      if (typeof name === 'string') this.press(name);
+      else name();
+      await this.until(() => this.dialog() !== undefined, `the panel ${name}`);
+      await act(this.dialog());
+      if (this.dialog()) this.press('Close');
+      await this.until(() => this.dialog() === undefined, 'no panel');
+    },
+    // Chooses an item of a field `select` by its text.
+    choose(label, text) {
+      const field = all((node) => node.localName === 'select' && node.getAttribute('aria-label') === label)[0];
+      assert(field, `There is no field "${label}". The page: ${root.textContent.slice(0, 2000)}`);
+      const option = field.childNodes.find((node) => node.textContent === text);
+      assert(option, `The field "${label}" does not have "${text}".`);
+      field.value = option.getAttribute('value');
+      field.dispatch('change');
+    },
     // The last messages reach the program before the person leaves.
     async leave() {
       await new Promise((resolve) => { setTimeout(resolve, 100); });

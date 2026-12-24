@@ -1,4 +1,8 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "columns.espuki" only [Cell].
+
+import "database.espuki" only [Database, {cell of _ and _ in _}].
+
 import "dialogs_view.espuki" only [{dialog of _}].
 
 import "editor.espuki" only [Editor].
@@ -7,15 +11,19 @@ import "editor_view.espuki" only [{document _ in _}, {menus of _ in _}, {toolbar
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [PageId].
+import "identifiers.espuki" only [PageId, RowId].
 
 import "labels.espuki" only [Labels, {english labels}].
+
+import "panels_view.espuki" only [{panel of _ for page _ in _}].
+
+import "row_view.espuki" only [{page of _ in _ with focus _ in _}].
 
 import "sessions.espuki" only [Session].
 
 import "state.espuki".
 
-import "table_view.espuki" only [{table of _ in _}].
+import "table_view.espuki" only [{table of _ for page _ in _}].
 
 import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
 
@@ -103,27 +111,54 @@ core {writing Editor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-# The page of a row: its fields and its document.
-core {content of OpenPage $open for Page $page in Labels $labels} (Html of AppEvent) {
-  open $page → id.
-  (document in (open $document)) match [$none {nothing}, $some {(_ $editor)}] → (Editor?) editor.
-  (open $database) match [
+core {ShownDocument? $shown in Labels $labels} (Html of AppEvent) {
+  shown match [
+    $none {no html},
+    $some {
+      (_ $read) match [
+        $ready {writing (_ $editor) in labels},
+        $damaged {group of [$p [$role "alert"] (labels $rowCannotOpen), $p [$class "quiet"] _]}
+      ]
+    }
+  ]
+}.
+
+# Whether the title of a row is still empty, so that the person starts there.
+core {RowId $row of Database $database has no title} Boolean {
+  ((cell of row and (database $primary) in database) match [$none {true}, $some {_ equals (Cell [$text ""])}])
+}.
+
+core {
+  database OpenDatabase $open of OpenPage $shown for Page $page in Labels $labels
+} (Html of AppEvent) {
+  shown $page → id.
+  open $editor → editor.
+  name of page in labels → name.
+  (editor $row) match [
     $none {
-      editor match [
-        $none {no html},
-        $some {
-          $article [$class "page", $key (U8String of id)] [
-            title of page for id with focus (_ $leaves) in labels,
-            writing editor! in labels
-          ]
-        }
+      $article [$class ["page", "database"], $key (U8String of id)] [
+        title of page for id with focus ((page $name) equals "") in labels,
+        table of editor for page name in labels
       ]
     },
     $some {
-      $article [$class ["page", "database"], $key (U8String of id)] [
-        title of page for id with focus false in labels,
-        table of (_ $editor) in labels
+      _ → row.
+      $article [$class "page", $key ([U8String of id, U8String of row] separated by "/")] [
+        page of row in editor with focus (row of (editor $database) has no title) in labels,
+        (shown $document) in labels,
+        panel of editor for page name in labels
       ]
+    }
+  ]
+}.
+
+core {content of OpenPage $open for Page $page in Labels $labels} (Html of AppEvent) {
+  open $page → id.
+  (open $database) match [
+    $some {database _ of open for page in labels},
+    $none {
+      (document in (open $document)) match [$none {false}, $some {(_ $editor) $leaves}] → hasFocus.
+      $article [$class "page", $key (U8String of id)] [title of page for id with focus hasFocus in labels, (open $document) in labels]
     }
   ]
 }.

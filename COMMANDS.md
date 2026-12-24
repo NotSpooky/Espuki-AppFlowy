@@ -1,6 +1,6 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `c4698bf`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `e74167a`
 of Espuki, or a newer one.
 
 ## Check
@@ -26,6 +26,7 @@ name of a test, to run only some.
 
 - `node tests/writing.mjs /tmp/browser [name]`: a person writes, copies, pastes and uses the menus.
 - `node tests/workspace.mjs /tmp/browser [name]`: pages, crashes, damaged files and full disks.
+- `node tests/databases.mjs /tmp/browser [name]`: grids, boards, rows with documents, and CSV files.
 - `node tests/random.mjs /tmp/browser [name]`: random writing at full speed.
 - `node tests/window.mjs /tmp/window`: the same page in the window, with a program built from `backend/window.espuki`.
 

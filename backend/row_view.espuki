@@ -1,0 +1,111 @@
+# The page of a row: its title, its fields and what writes in them. `page_view.espuki` adds the document. The fields with a
+# text are always fields of HTML here, so on a phone one press opens the keyboard.
+import "cell_view.espuki".
+
+import "columns.espuki".
+
+import "database.espuki".
+
+import "grid_view.espuki" only [{name of _ in _}, {resting cell of _ in _ of _ called _ in _}].
+
+import "html/html.espuki".
+
+import "identifiers.espuki" only [RowId].
+
+import "labels.espuki" only [Labels].
+
+import "state.espuki" only [AppEvent].
+
+import "table_editor.espuki".
+
+core {text of CellPlace $place in TableEditor $editor} U8String {
+  ((editor $writing) is at place) match [$some {_}, $none {text to write at place in (editor $database)}]
+}.
+
+core {
+  property ShownField $shown of RowId $row in TableEditor $editor in Labels $labels
+} (Html of AppEvent) {
+  shown $field → id.
+  editor $database → database.
+  (field id of database)! → field.
+  field $column → column.
+  kind of column → kind.
+  name of field in labels → name.
+  CellPlace [$row row, $field id] → place.
+  $div [$class "property", $key (U8String of id)] [
+    $button [$class "field-name", $title name, $onclick (opening (TablePanel [$field id]))] [
+      $span [$class "sign", $ariaHidden true] (sign of kind),
+      $span [$class "field-text"] name
+    ],
+    $div [$class ["value", name of kind kind]] [
+      (kind is written as a text) match [
+        $true {
+          group of [
+            writing field for place of kind with (text of place in editor) called name focused false in labels,
+            way out to (link in row of column) in labels
+          ]
+        },
+        $false {resting cell of place in column of database called name in labels}
+      ]
+    ]
+  ]
+}.
+
+core {
+  title of RowId $row in TableEditor $editor with focus Boolean $hasFocus in Labels $labels
+} (Html of AppEvent) {
+  CellPlace [$row row, $field ((editor $database) $primary)] → place.
+  text of place in editor → title.
+  $div [$class "title"] [
+    $h1 [$class "hidden"] ((title equals "") match [$true {labels $untitled}, $false {title}]),
+    # Enter goes to the document, as in the title of a page.
+    $form [$onsubmit (AppEvent [$leftTitle nothing])] [
+      $input [
+        $class "title-text",
+        $value title,
+        $ariaLabel (name of ((field ((editor $database) $primary) of (editor $database))!) in labels),
+        $placeholder (labels $untitled),
+        $autofocus hasFocus,
+        $autocomplete "off",
+        $oninput (with text {doing (TableAction [$wrote [$place place, $text _]])}),
+        $onfocusout (doing (TableAction [$finished nothing])),
+        $onkeydown ((AppEvent [$leftTitle nothing]) on key "ArrowDown")
+      ] []
+    ]
+  ]
+}.
+
+core {
+  page of RowId $row in TableEditor $editor with focus Boolean $hasFocus in Labels $labels
+} (Html of AppEvent) {
+  editor $database → database.
+  open view of editor → view.
+  ((view $settings) $fields) keep {not ((_ $field) equals (database $primary))} → fields.
+  fields keep {_ $isHidden} → hidden.
+  $section [$class "row-page", $key (U8String of row)] [
+    $div [$class "row-bar"] [
+      $button [$class "wide", $onclick (doing (TableAction [$rowLeft nothing]))] (["← ", labels $backToView, " ", (view $settings) $name] separated by ""),
+      $button [
+        $class "icon",
+        $ariaLabel (labels $rowActions),
+        $title (labels $rowActions),
+        $onclick (opening (TablePanel [$row row]))
+      ] "⋮"
+    ],
+    title of row in editor with focus hasFocus in labels,
+    $div [$class "properties"] ((fields keep {not (_ $isHidden)}) map {property _ of row in editor in labels}),
+    ((length of hidden) equals 0) match [
+      $true {no html},
+      $false {
+        $details [$class "hidden-properties"] [
+          $summary [] (labels $hiddenFields),
+          group of (hidden map {property _ of row in editor in labels})
+        ]
+      }
+    ],
+    $button [
+      $class "wide",
+      $onclick (opening (TablePanel [$newField (FieldSpot [$atEnd nothing])]))
+    ] (["+ ", labels $addProperty] separated by "")
+  ]
+}.

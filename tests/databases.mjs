@@ -1,0 +1,412 @@
+// A person works with grids and boards in the app over its real server:
+//
+//   node tests/databases.mjs <program built from backend/browser.espuki> [part of the name of a test]
+//
+// The rules of filters, sorts, groups and types have their own tests with the results of the original
+// (`arranging.espuki`, `conversions.espuki`, `tables.espuki`).
+
+import assert from 'node:assert/strict';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { Clipboard } from './tools/dom.mjs';
+
+const program = process.argv[2];
+assert(program, 'Write the path of the program.');
+
+async function open(folder, options) {
+  const app = await start(program, folder);
+  const page = await openPage(app.line.replace('Open ', ''), options);
+  await page.until(() => page.root.textContent !== '' && !page.has('Opening...'), 'the app');
+  return { app, page };
+}
+
+async function again({ app, page }, folder) {
+  await page.leave();
+  await app.stop();
+  return open(folder);
+}
+
+async function withNew(kind, options) {
+  const folder = await newFolder();
+  const now = await open(folder, options);
+  await now.page.add(kind);
+  await now.page.until(() => (kind === 'Grid' ? now.page.grid : now.page.board().length > 0), `the ${kind}`);
+  return { folder, ...now };
+}
+
+// Writes in a cell as a person with a keyboard: a press, the letters and Enter.
+async function write(page, row, name, text) {
+  page.cell(row, name).querySelector('button').dispatch('click');
+  await page.until(() => page.cell(row, name).querySelector('input'), `the field of ${name}`);
+  const field = page.cell(row, name).querySelector('input');
+  field.value = text;
+  field.dispatch('input');
+  field.parentNode.dispatch('submit');
+  await page.until(() => !page.cell(row, name).querySelector('input'), `the text in ${name}`);
+}
+
+// Adds an option to a cell from its panel.
+async function option(page, row, name, text) {
+  page.cell(row, name).querySelector('button').dispatch('click');
+  await page.until(() => page.field('Search for an option or create one'), 'the options');
+  page.fill('Search for an option or create one', text);
+  await page.until(() => page.has(`Create ${text}`), 'the button for a new option');
+  page.dialog().querySelector('form').dispatch('submit');
+  await page.until(() => page.cell(row, name).textContent.includes(text), 'the option in the cell');
+  if (page.dialog()) page.press('Close');
+  await page.until(() => !page.dialog(), 'no panel');
+}
+
+const rowFiles = async (folder) => (await readdir(join(folder, 'rows'))).sort();
+
+// Reads a file of the person as a new page.
+async function importFile(page, file) {
+  page.press('Add a new page');
+  const field = () => page.all((node) => node.getAttribute('type') === 'file')[0];
+  await page.until(field, 'the field for a file');
+  const chosen = field();
+  chosen.files = [file];
+  chosen.dispatch('change');
+}
+
+const tests = {
+  async 'should start a grid with the fields and the rows of the original, and keep what a person writes'() {
+    const now = await withNew('Grid');
+    const { page, folder } = now;
+    assert.deepEqual(page.fields(), ['Name', 'Type', 'Done']);
+    assert.deepEqual(page.rows(), ['||☐', '||☐', '||☐']);
+    page.fill('Page name', 'Things');
+    await write(page, 0, 'Name', 'One "thing", = 1');
+    await write(page, 1, 'Name', 'Two');
+    await option(page, 1, 'Type', 'Tool');
+    page.cell(2, 'Done').querySelector('button').dispatch('click');
+    await page.until(() => page.rows()[2] === '||☑', 'the checked box');
+    page.press('+ New row', -1);
+    await page.until(() => page.rows().length === 4 && page.cell(3, 'Name').querySelector('input'), 'a new row with the field of its title');
+    const { app, page: other } = await again(now, folder);
+    await other.until(() => other.grid, 'the grid again');
+    assert.deepEqual(other.rows(), ['One "thing", = 1||☐', 'Two|Tool|☐', '||☑', '||☐']);
+    assert.deepEqual(other.tree(), ['Things', 'Getting started']);
+    await app.stop();
+  },
+
+  async 'should move, write, copy and undo with the keys'() {
+    const { page, app } = await withNew('Grid');
+    page.grid.focus();
+    const chosen = () => page.all((node) => node.getAttribute('aria-selected') === 'true')[0];
+    page.key('ArrowDown');
+    await page.until(() => chosen() === page.cell(0, 'Name'), 'the first cell');
+    page.key('ArrowDown');
+    await page.until(() => chosen() === page.cell(1, 'Name'), 'the cell below');
+    // A letter starts a new text, and the keys after it go to the field.
+    page.key('h');
+    await page.until(() => page.cell(1, 'Name').querySelector('input')?.value === 'h', 'the letter');
+    const field = page.cell(1, 'Name').querySelector('input');
+    assert.equal(document.activeElement, field);
+    field.value = 'hello';
+    field.dispatch('input');
+    page.key('Tab');
+    await page.until(() => chosen() === page.cell(1, 'Type'), 'the next cell');
+    assert.deepEqual(page.rows(), ['||☐', 'hello||☐', '||☐']);
+    // The keys are for the grid again.
+    assert.equal(document.activeElement, page.grid);
+    page.key('ArrowLeft');
+    await page.until(() => chosen() === page.cell(1, 'Name'), 'the cell with the text');
+    const clipboard = new Clipboard();
+    page.grid.dispatch('copy', { clipboardData: clipboard });
+    assert.equal(clipboard.getData('text/plain'), 'hello');
+    page.key('ArrowDown');
+    await page.until(() => chosen() === page.cell(2, 'Name'), 'the last row');
+    page.grid.dispatch('paste', { clipboardData: clipboard });
+    await page.until(() => page.rows()[2] === 'hello||☐', 'the pasted text');
+    page.key('Delete');
+    await page.until(() => page.rows()[2] === '||☐', 'an empty cell');
+    page.key('z', { ctrlKey: true });
+    await page.until(() => page.rows()[2] === 'hello||☐', 'the text again');
+    page.key('z', { ctrlKey: true });
+    page.key('z', { ctrlKey: true });
+    await page.until(() => page.rows()[1] === '||☐', 'the text of the first keys gone at once');
+    page.key('z', { ctrlKey: true, shiftKey: true });
+    await page.until(() => page.rows()[1] === 'hello||☐', 'the text again after redo');
+    await app.stop();
+  },
+
+  async 'should add, name, turn, hide, move and delete fields'() {
+    const { page, app } = await withNew('Grid');
+    await write(page, 0, 'Name', 'Shoes');
+    page.press('New property');
+    await page.until(() => page.has('Numbers'), 'the types');
+    page.press('Numbers');
+    await page.until(() => page.fields().length === 4, 'a new field');
+    page.fill('Property name', 'Price');
+    await page.until(() => page.fields()[3] === 'Price', 'its name');
+    page.choose('Number format', 'Euro');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no panel');
+    await write(page, 0, 'Price', '1234.5');
+    assert.equal(page.rows()[0], 'Shoes||☐|€1.234,5');
+    await page.inPanel('Price', async () => {
+      page.press('Move left');
+      await page.until(() => page.fields().join() === 'Name,Type,Price,Done', 'the field one place to the left');
+      page.press('Property type: Numbers');
+      await page.until(() => page.has('Multiselect'), 'the types');
+      page.press('Text');
+      await page.until(() => page.dialog().textContent.includes('Property type: Text'), 'a text');
+    });
+    assert.equal(page.rows()[0], 'Shoes||€1.234,5|☐');
+    await page.inPanel('Type', async () => {
+      page.press('Hide property');
+      await page.until(() => !page.fields().includes('Type'), 'no field Type');
+    });
+    await page.inPanel('Properties', async () => {
+      page.press('Show property: Type');
+      await page.until(() => page.fields().includes('Type'), 'the field Type');
+    });
+    page.press('Price');
+    await page.until(() => page.dialog(), 'the menu of the field');
+    page.press('Delete');
+    await page.until(() => page.has('This property and all its data will be deleted'), 'the question');
+    page.press('Delete');
+    await page.until(() => page.fields().join() === 'Name,Type,Done', 'three fields');
+    page.press('Undo');
+    await page.until(() => page.rows()[0] === 'Shoes||€1.234,5|☐', 'the field with its cells');
+    // The edge of a column.
+    const [edge] = page.all((node) => node.getAttribute('class') === 'edge');
+    edge.dispatch('pointerdown', { clientX: 150, pointerId: 1 });
+    edge.dispatch('pointermove', { clientX: 210, pointerId: 1 });
+    edge.dispatch('pointerup', { clientX: 210, pointerId: 1 });
+    await page.until(() => page.grid.style.getPropertyValue('--columns').split(' ')[1] === '210px', 'a wider column');
+    await app.stop();
+  },
+
+  async 'should filter, sort and calculate, with the rows in their place while a person writes'() {
+    const { page, app } = await withNew('Grid');
+    for (const [row, name] of ['banana', 'Cherry', 'apple'].entries()) await write(page, row, 'Name', name);
+    const first = () => page.dialog().querySelector('li').querySelector('button').dispatch('click');
+    await page.inPanel('Sort', async () => {
+      page.press('+ Add sort');
+      await page.until(() => page.dialog().getAttribute('aria-label') === 'Add sort', 'the fields');
+      first();
+      // As in the original, uppercase letters go before the others.
+      await page.until(() => page.rows()[0].startsWith('Cherry'), 'the rows in order');
+      page.choose('Name', 'Descending');
+      await page.until(() => page.rows()[0].startsWith('banana'), 'the rows backwards');
+    });
+    await page.inPanel('Filter', async () => {
+      page.press('+ Add filter');
+      await page.until(() => page.dialog().getAttribute('aria-label') === 'Add filter', 'the fields');
+      first();
+      await page.until(() => page.field('Type a value...'), 'the filter');
+      page.fill('Type a value...', 'AN');
+      await page.until(() => page.rows().join() === 'banana||☐', 'the rows with "an"');
+      page.choose('Condition', 'Does not contain');
+      await page.until(() => page.rows().join() === 'apple||☐,Cherry||☐', 'the other rows');
+    });
+    page.press('Calculate');
+    await page.until(() => page.has('Count not empty'), 'the calculations');
+    page.press('Count');
+    await page.until(() => page.has('Count 2'), 'the number of rows');
+    // The row stays while the person writes, and goes to its place at the end.
+    page.cell(1, 'Name').querySelector('button').dispatch('click');
+    await page.until(() => page.cell(1, 'Name').querySelector('input'), 'the field');
+    const field = page.cell(1, 'Name').querySelector('input');
+    field.value = 'zebra';
+    field.dispatch('input');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    assert.equal(page.cell(1, 'Name').querySelector('input'), field);
+    field.parentNode.dispatch('submit');
+    await page.until(() => page.rows()[0] === 'zebra||☐', 'the row in its place');
+    await app.stop();
+  },
+
+  async 'should start a board with the cards of the original, and move them with the menu and with a drag'() {
+    const now = await withNew('Board');
+    const { page, folder } = now;
+    assert.deepEqual(page.board(), ['No Status', 'To Do: Card 1: Card 2: Card 3', 'Doing', 'Done']);
+    page.press('Remove, rename, and more...: Card 2');
+    await page.until(() => page.dialog(), 'the menu of the card');
+    page.press('Doing');
+    await page.until(() => page.board()[2] === 'Doing: Card 2', 'the card in its new group');
+    const card = (name) => page.all((node) => node.getAttribute('class') === 'card' && node.textContent.includes(name))[0];
+    card('Card 3').dispatch('dragstart');
+    card('Card 2').dispatch('drop');
+    await page.until(() => page.board()[2] === 'Doing: Card 3: Card 2', 'the dragged card before the other one');
+    page.press('Group', 0);
+    await page.until(() => page.dialog(), 'the menu of the group');
+    page.press('Hide');
+    await page.until(() => page.has('Hidden Groups') && page.board()[0].startsWith('To Do'), 'the hidden group');
+    const board = page.board();
+    const later = await again(now, folder);
+    await later.page.until(() => later.page.board().length > 0, 'the board again');
+    assert.deepEqual(later.page.board(), board);
+    await later.app.stop();
+  },
+
+  async 'should show one database in several views'() {
+    const { page, app } = await withNew('Grid');
+    await write(page, 0, 'Name', 'One');
+    await option(page, 0, 'Type', 'Tool');
+    page.press('New view');
+    await page.until(() => page.dialog(), 'the kinds of view');
+    page.press('Board');
+    await page.until(() => page.board().length > 0, 'the board');
+    assert.deepEqual(page.board(), ['No Type: Untitled: Untitled', 'Tool: One']);
+    page.press('Grid');
+    await page.until(() => page.grid, 'the grid');
+    await write(page, 1, 'Name', 'Two');
+    page.press('Board');
+    await page.until(() => page.board()[0] === 'No Type: Two: Untitled', 'the text in the other view');
+    page.press('Board');
+    await page.until(() => page.field('View name'), 'the menu of the view');
+    page.fill('View name', 'By type');
+    await page.until(() => page.has('By type'), 'the name of the view');
+    page.press('Delete view');
+    await page.until(() => page.has('Are you sure you want to delete this view?'), 'the question');
+    page.press('Delete view');
+    await page.until(() => page.grid && !page.has('By type'), 'only the grid');
+    await app.stop();
+  },
+
+  async 'should open the page of a row with a document, which goes with the row'() {
+    const now = await withNew('Grid');
+    let { page, app } = now;
+    const { folder } = now;
+    page.press('Open as a page', 1);
+    await page.until(() => page.writer.editor && page.field('Name'), 'the page of the row');
+    assert.deepEqual(await rowFiles(folder), []);
+    page.fill('Name', 'Second');
+    page.writer.put(0, 0);
+    page.writer.type('# Notes');
+    await page.until(() => page.outline().startsWith('h1 Notes'), 'the heading');
+    page.press('← Back to Grid');
+    await page.until(() => page.grid, 'the grid');
+    assert.deepEqual(page.rows(), ['||☐', 'Second🗒||☐', '||☐']);
+    assert.equal((await rowFiles(folder)).length, 1);
+    // A copy of the page has its own documents.
+    page.press('Remove, rename, and more...: Untitled');
+    await page.until(() => page.dialog(), 'the menu of the page');
+    page.press('Duplicate');
+    await page.until(() => page.has('Untitled (copy)') && page.grid, 'the copy');
+    assert.equal((await rowFiles(folder)).length, 2);
+    ({ page, app } = await again({ page, app }, folder));
+    await page.until(() => page.grid, 'the copy again');
+    page.press('Open as a page', 1);
+    await page.until(() => page.outline().startsWith('h1 Notes'), 'the document of the copy');
+    page.press('Row actions');
+    await page.until(() => page.dialog(), 'the menu of the row');
+    page.press('Delete');
+    await page.until(() => page.has('Are you sure you want to delete this row?'), 'the question');
+    page.press('Delete');
+    await page.until(() => page.grid && page.rows().length === 2, 'two rows');
+    // Undo can still bring the row back with its document.
+    assert.equal((await rowFiles(folder)).length, 2);
+    page.press('Undo');
+    await page.until(() => page.rows().length === 3, 'the row again');
+    page.press('Redo');
+    await page.until(() => page.rows().length === 2, 'two rows again');
+    page.press('Untitled');
+    await page.until(() => page.rows()[1] === 'Second🗒||☐', 'the other database with its row');
+    assert.equal((await rowFiles(folder)).length, 1);
+    // The files of a page that goes away for good go with it.
+    page.press('Remove, rename, and more...: Untitled');
+    await page.until(() => page.dialog(), 'the menu of the page');
+    page.press('Delete');
+    await page.until(() => page.has('Delete permanently'), 'the page in the trash');
+    page.press('Trash');
+    await page.until(() => page.has('Delete All'), 'the trash');
+    page.press('Delete All');
+    await page.until(() => page.dialog(), 'the question');
+    page.press('Delete All', -1);
+    await page.until(() => !page.has('Restore All'), 'an empty trash');
+    assert.deepEqual(await rowFiles(folder), []);
+    await app.stop();
+  },
+
+  async 'should not open or change a damaged document of a row'() {
+    const now = await withNew('Grid');
+    const { folder } = now;
+    now.page.press('Open as a page', 0);
+    await now.page.until(() => now.page.writer.editor, 'the page of the row');
+    now.page.writer.put(0, 0);
+    now.page.writer.type('important');
+    await now.page.until(() => now.page.outline().startsWith('p important'), 'the text');
+    await now.page.leave();
+    await now.app.stop();
+    const [name] = await rowFiles(folder);
+    const damaged = (await readFile(join(folder, 'rows', name), 'utf8')).replace(/\n(.)/, (all, first) => `\n${first === '0' ? '1' : '0'}`);
+    await writeFile(join(folder, 'rows', name), damaged);
+    const { page, app } = await open(folder);
+    await page.until(() => page.grid, 'the grid');
+    page.press('Open as a page', 0);
+    await page.until(() => page.has('The document of this row cannot be opened.'), 'the message');
+    page.fill('Name', 'Still works');
+    await page.leave();
+    assert.equal(await readFile(join(folder, 'rows', name), 'utf8'), damaged);
+    await app.stop();
+  },
+
+  async 'should import and export CSV, without formulas for a spreadsheet'() {
+    const { page, app } = await open(await newFolder());
+    const lines = ['Name,Sum', '"Two\nlines, and ""quotes""",=1+1', ...Array.from({ length: 6000 }, (_, place) => `Row ${place} with a long text to fill the message,${place}`)];
+    await importFile(page, new File([`\ufeff${lines.join('\n')}`], 'Money.2026.csv'));
+    await page.until(() => page.grid, 'the grid of the file');
+    assert.deepEqual(page.fields(), ['Name', 'Sum']);
+    assert.equal(page.rows()[0], 'Two\nlines, and "quotes"|=1+1');
+    assert.equal(page.tree()[0], 'Money.2026');
+    page.press('Edit View');
+    await page.until(() => page.dialog(), 'the menu of the view');
+    page.press('Export as CSV');
+    await page.until(() => page.has('Save the file'), 'the button for the file');
+    let saved;
+    const { createObjectURL } = URL;
+    URL.createObjectURL = (blob) => { saved = blob; return 'blob:file'; };
+    page.press('Save the file');
+    URL.createObjectURL = createObjectURL;
+    const written = (await saved.text()).split('\r\n');
+    assert.equal(written[1], '"Two\nlines, and ""quotes""",\'=1+1');
+    assert.equal(written.length, 6003);
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no panel');
+    // A file that is no CSV makes no page.
+    await importFile(page, new File(['a,"b'], 'Broken.csv'));
+    await page.until(() => page.has('The file is not a CSV file that the app can read.'), 'the notice');
+    assert.equal(page.tree().length, 2);
+    await app.stop();
+  },
+
+  async 'should only have the rows around the ones in sight'() {
+    const { page, app } = await open(await newFolder());
+    await importFile(page, new File([['Name', ...Array.from({ length: 5000 }, (_, place) => `Row ${place}`)].join('\n')], 'Long.csv'));
+    await page.until(() => page.grid, 'the grid');
+    assert(page.rows().length <= 60, `The page has ${page.rows().length} rows.`);
+    page.grid.scrollTop = 36 * 3000;
+    page.grid.dispatch('scroll', { bubbles: false });
+    await page.until(() => page.rows().includes('Row 3000') && page.rows().includes('Row 3013'), 'the rows in the middle');
+    assert(page.rows().length <= 60, `The page has ${page.rows().length} rows.`);
+    const heights = page.all((node) => node.getAttribute('class') === 'grid-space').map((space) => Number(/\* (\d+)\)/.exec(space.style.height)[1]));
+    assert.equal(heights[0] + page.rows().length + heights[1], 5000);
+    // A new row at the end comes into sight.
+    page.press('+ New row', -1);
+    await page.until(() => page.all((node) => node.getAttribute('class') === 'cell-input').length === 1, 'the field of the new row');
+    assert(page.grid.scrollTop > 36 * 4900);
+    await app.stop();
+  },
+
+  async 'should work with a keyboard on a screen'() {
+    const { page, app } = await withNew('Grid', { hasKeys: false });
+    // On a small screen this button is the one for new rows (`ui/table.css`). The row opens its page.
+    page.all((node) => node.getAttribute('class')?.includes('new-record'))[0].dispatch('click');
+    await page.until(() => page.field('Name') && page.writer.editor, 'the page of the new row');
+    page.fill('Name', 'From a phone');
+    page.field('Name').parentNode.dispatch('submit');
+    page.writer.put(0, 0);
+    page.writer.type('hi');
+    await page.until(() => page.outline().startsWith('p hi'), 'the document');
+    page.press('← Back to Grid');
+    await page.until(() => page.rows().at(-1) === 'From a phone🗒||☐', 'the row in the grid');
+    await app.stop();
+  },
+};
+
+process.exit(await runTests(tests) ? 0 : 1);

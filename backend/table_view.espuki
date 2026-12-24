@@ -1,16 +1,103 @@
-# The page of a database: the view that is open, as a grid or a board.
+# The page of a database: its views, what a person does with the open one, and the grid or the board.
 import "board_view.espuki" only [{board of _ in _}].
+
+import "cell_view.espuki".
+
+import "database.espuki".
 
 import "grid_view.espuki" only [{grid of _ in _}].
 
-import "html/html.espuki" only [{Html of _}].
+import "html/html.espuki".
 
 import "labels.espuki" only [Labels].
 
+import "panels_view.espuki" only [{panel of _ for page _ in _}].
+
 import "state.espuki" only [AppEvent].
 
-import "table_editor.espuki" only [TableEditor, {open view of _}].
+import "table_editor.espuki".
 
-core {table of TableEditor $editor in Labels $labels} (Html of AppEvent) {
-  ((open view of editor) $settings) $layout; match [$grid {grid of editor in labels}, $board {board of editor in labels}]
+core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}]}.
+
+core {tabs of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+  (open view of editor) $id → open.
+  $nav [$class "views", $ariaLabel (labels $layout)] [
+    group of (((editor $database) $views) map {
+      _ → view.
+      (view $id) equals open → isOpen.
+      # A press on the open view opens its menu, as in the original.
+      isOpen match [
+        $true {opening (TablePanel [$view nothing])},
+        $false {doing (TableAction [$viewOpened (view $id)])}
+      ] → event.
+      $button [
+        $class ["view", "chosen" when isOpen],
+        $key (U8String of (view $id)),
+        $ariaCurrent (isOpen match [$true {"page"}, $false {nothing}]),
+        $onclick event
+      ] [
+        $span [$ariaHidden true] ([sign of ((view $settings) $layout), " "] separated by ""),
+        text ((view $settings) $name)
+      ]
+    }),
+    $button [
+      $class "icon",
+      $ariaLabel (labels $newView),
+      $title (labels $newView),
+      $onclick (opening (TablePanel [$newView nothing]))
+    ] "+"
+  ]
+}.
+
+core {tool U8String $name with NaturalNumber $count opening TablePanel $panel} (Html of AppEvent) {
+  $button [
+    $class ["tool-button", "chosen" when (count greater than 0)],
+    $onclick (opening panel)
+  ] ((count equals 0) match [$true {name}, $false {[name, " (", U8String of count, ")"] separated by ""}])
+}.
+
+core {tools of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+  (open view of editor) $settings → settings.
+  editor $history → history.
+  $div [$class "table-tools", $role "toolbar", $ariaLabel ((settings $name))] [
+    tool (labels $filter) with (length of (settings $filters)) opening (TablePanel [$filters nothing]),
+    tool (labels $sort) with (length of (settings $sorts)) opening (TablePanel [$sorts nothing]),
+    (tool (labels $groupBy) with 0 opening (TablePanel [$grouping nothing])) when ((settings $layout) equals (Layout [$board nothing])),
+    tool (labels $properties) with 0 opening (TablePanel [$properties nothing]),
+    $span [$class "space"] [],
+    $button [
+      $class "icon",
+      $ariaLabel (labels $undo),
+      $title (labels $undo),
+      $disabled ((history $done) equals 0),
+      $onclick (doing (TableAction [$undone nothing]))
+    ] "↶",
+    $button [
+      $class "icon",
+      $ariaLabel (labels $redo),
+      $title (labels $redo),
+      $disabled ((history $done) equals (length of (history $changes))),
+      $onclick (doing (TableAction [$redone nothing]))
+    ] "↷",
+    $button [
+      $class "icon",
+      $ariaLabel (labels $editView),
+      $title (labels $editView),
+      $onclick (opening (TablePanel [$view nothing]))
+    ] "⋯",
+    # On a small screen a new row opens its page, since a card has no space to write.
+    $button [
+      $class ["main", "only-small", "new-record"],
+      $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group nothing, $opens true]]))
+    ] (["+ ", labels $newRow] separated by "")
+  ]
+}.
+
+core {table of TableEditor $editor for page U8String $title in Labels $labels} (Html of AppEvent) {
+  group of [
+    tabs of editor in labels,
+    tools of editor in labels,
+    ((open view of editor) $settings) $layout; match [$grid {grid of editor in labels}, $board {board of editor in labels}],
+    panel of editor for page title in labels
+  ]
 }.
