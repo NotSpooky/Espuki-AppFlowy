@@ -3,6 +3,13 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "calendars.espuki" only [
+  {_ by the days of _ in _},
+  {cell on _ after _},
+  {no calendar rows},
+  CalendarRows
+].
+
 import "json" only [Json].
 
 import "conversions.espuki" only [
@@ -36,7 +43,7 @@ import "identifiers.espuki".
 
 import "lists.espuki" only [{_ is there}, {item before _ in _}, {position in _ of _}].
 
-import "moments.espuki" only [Day, Moment, {day of _}].
+import "moments.espuki" only [{first day of the month of _}, Day, Moment, {day of _}].
 
 import "table_changes.espuki".
 
@@ -99,7 +106,10 @@ Sum [
   $newView Nothing,
   $view Nothing,
   $deleteView Nothing,
-  $export Nothing
+  $export Nothing,
+  # The settings of a calendar, and its rows without a day.
+  $calendar Nothing,
+  $noDay Nothing
 ] → TablePanel.
 
 Sum [$atEnd Nothing, $before FieldId, $after FieldId] → FieldSpot.
@@ -133,6 +143,12 @@ Sum [
   $rowOpened RowId,
   $rowLeft Nothing,
   $cardMoved (Struct [$row RowId, $from GroupKey, $to GroupKey]),
+  # A new row on a day of the calendar, whose page opens, and the row that a person drags to one.
+  $rowAddedOn Day,
+  $droppedOnDay Day,
+  # The month that the calendar shows, by one of its days, and the day whose rows a small screen lists.
+  $monthShown Day,
+  $dayChosen Day,
   $dragged Dragged,
   # Before a row, a field or a card, or at the end of a group.
   $droppedOnRow RowId,
@@ -171,6 +187,7 @@ Struct [
   $today Day,
   $rows (List of RowId),
   $groups (List of Group),
+  $calendar CalendarRows,
   $results (Map [$key FieldId, $value U8String])
 ] → Arrangement.
 
@@ -203,6 +220,9 @@ Struct [
   $subject Subject?,
   $goesOn Boolean,
   $unsaved (List of DatabaseOperation),
+  # The first day of the month that the calendar shows, and the day whose rows a small screen lists.
+  $month Day,
+  $day Day,
   # A group is here once for each time that the person asked for more of its cards.
   $loaded (List of GroupKey),
   # The row whose page is open.
@@ -221,19 +241,60 @@ core {open view of TableEditor $editor} View {
   (view (editor $view) of (editor $database)) match [$none {main view of (editor $database)}, $some {_}]
 }.
 
+core {FieldId $field of Database $database has days} Boolean {
+  (field field of database) match [
+    $none {false},
+    $some {
+      (kind of (_ $column)) match [
+        $date {true},
+        [
+          $text,
+          $number,
+          $single,
+          $multiple,
+          $checkbox,
+          $checklist,
+          $url,
+          $media,
+          $created,
+          $modified
+        ] {false}
+      ]
+    }
+  ]
+}.
+
+# The field of a calendar, while it still has dates. A person can give it another type.
+core {field with the days of ViewSettings $settings in Database $database} FieldId? {
+  (settings $calendar) match [
+    $none {nothing},
+    $some {
+      _ $field → field.
+      (field of database has days) match [$true {(FieldId?) of field}, $false {nothing}]
+    }
+  ]
+}.
+
 core {arrangement of View $view in Database $database at Day $today} Arrangement {
   rows shown in view of database → rows.
   (view $settings) → settings.
-  ((settings $layout) equals (Layout [$board nothing])) match [
-    $true {
+  (settings $layout) match [
+    $board {
       (settings $grouping) match [$none {[]}, $some {groups of rows by _ in database at today}]
     },
-    $false {[]}
+    [$grid, $calendar] {[]}
   ] → (List of Group) groups.
+  (settings $layout) match [
+    $calendar {
+      (field with the days of settings in database) match [$none {no calendar rows}, $some {rows by the days of _ in database}]
+    },
+    [$grid, $board] {no calendar rows}
+  ] → calendar.
   Arrangement [
     $today today,
     $rows rows,
     $groups groups,
+    $calendar calendar,
     $results ((settings $calculations) fold from ((Map [$key FieldId, $value U8String]) of []) {
       _ → step.
       step $item → wanted.
@@ -257,7 +318,13 @@ core {
     $database database,
     $names names,
     $view (view $id),
-    $arranged (Arrangement [$today (day of now), $rows [], $groups [], $results []]),
+    $arranged (Arrangement [
+      $today (day of now),
+      $rows [],
+      $groups [],
+      $calendar (no calendar rows),
+      $results []
+    ]),
     $window (RowWindow [$first 0, $count 16]),
     $selected nothing,
     $writing nothing,
@@ -267,6 +334,8 @@ core {
     $subject nothing,
     $goesOn false,
     $unsaved [],
+    $month (first day of the month of (day of now)),
+    $day (day of now),
     $loaded [],
     $row nothing,
     $dragged nothing,
@@ -637,13 +706,13 @@ core {cells for GroupKey? $group in View $view of Database $database} (List of F
 }.
 
 core {
-  TableEditor $editor adding a row at RowSpot $spot in GroupKey? $group opening it Boolean $opens at Moment $now
+  TableEditor $editor adding a row at RowSpot $spot with (List of FieldCell) $given opening it Boolean $opens at Moment $now
 } TableEditor {
   editor without what it was writing at now → ready.
   ready $database → database.
   open view of ready → view.
   new row 0 after (ready $names) → id.
-  (cells for group in view of database) followed by (cells that pass in view of database) → cells.
+  given followed by (cells that pass in view of database) → cells.
   ready with [$names ((ready $names) after giving 1), $panel (no table panel)]; _ doing [adding id with cells at spot of (view $id) in database at now] at now → added.
   opens match [
     $true {added with [$row id, $selected nothing]},
@@ -651,6 +720,38 @@ core {
       # The person can write the title at once.
       added choosing (CellPlace [$row id, $field (database $primary)]) at now
     }
+  ]
+}.
+
+# --- The calendar ---
+
+core {TableEditor $editor adding a row on Day $day at Moment $now} TableEditor {
+  (field with the days of ((open view of editor) $settings) in (editor $database)) match [
+    $none {editor},
+    $some {
+      editor adding a row at (RowSpot [$atEnd nothing]) with [FieldCell [$field _, $cell (cell on day after nothing)]] opening it true at now
+    }
+  ]
+}.
+
+core {TableEditor $editor moving RowId $row to Day $day at Moment $now} TableEditor {
+  editor $database → database.
+  (field with the days of ((open view of editor) $settings) in database) match [
+    $none {editor},
+    $some {
+      _ → field.
+      editor doing (setting the cell at (CellPlace [$row row, $field field]) to (cell on day after (cell of row and field in database)) in database at now) at now
+    }
+  ]
+}.
+
+# Another month starts with its first day, and the one of today with today.
+core {TableEditor $editor showing the month of Day $day} TableEditor {
+  first day of the month of day → month.
+  (editor $arranged) $today → today.
+  editor with [
+    $month month,
+    $day ((month equals (first day of the month of today)) match [$true {today}, $false {month}])
   ]
 }.
 
@@ -834,11 +935,19 @@ core {operations for the views of Database $database leaving FieldId $field} (Li
     shown $settings → settings.
     (settings $grouping) match [$none {false}, $some {(_ $field) equals field}] → groups.
     groups match [$true {another grouping than field in database}, $false {settings $grouping}] → (Grouping?) grouping.
+    (settings $calendar) match [$none {false}, $some {(_ $field) equals field}] → hasDays.
+    hasDays match [
+      $true {
+        (field for days in database without field) match [$none {nothing}, $some {(settings $calendar)! with [$field _]}]
+      },
+      $false {settings $calendar}
+    ] → (CalendarDays?) calendar.
     setting shown to (settings with [
       $filters ((settings $filters) keep {not ((_ $field) equals field)}),
       $sorts ((settings $sorts) keep {not ((_ $field) equals field)}),
       $calculations ((settings $calculations) keep {not ((_ $field) equals field)}),
-      $grouping grouping
+      $grouping grouping,
+      $calendar calendar
     ])
   })
 }.
@@ -852,6 +961,11 @@ core {field for groups in Database $database without FieldId? $gone} FieldId? {
     $some {_ $key},
     $none {(first of able) match [$none {nothing}, $some {_ $key}]}
   ]
+}.
+
+# The first field with dates.
+core {field for days in Database $database without FieldId? $gone} FieldId? {
+  (field names in ((main view of database) $settings)) keep {(_ of database has days) and (not (gone equals _))}; first of _
 }.
 
 core {another grouping than FieldId $field in Database $database} Grouping? {
@@ -963,15 +1077,16 @@ core {ids in Cell? $cell} (List of OptionId) {
 
 # --- Views ---
 
-# The options of a board that has no field for its groups, as in the original.
-core {
-  TableEditor $editor with a field for groups named U8String $name and options (List of U8String) $options
-} FieldForGroups {
+# What a layout needs of the fields: one for the groups of a board or for the days of a calendar. When there is none, the
+# app makes it, as the original does.
+Struct [$field FieldId?, $names Names, $operations (List of DatabaseOperation)] → FieldForLayout.
+
+core {TableEditor $editor with a field for groups named in LayoutWords $words} FieldForLayout {
   editor $database → database.
   (field for groups in database without nothing) match [
-    $some {FieldForGroups [$field _, $names (editor $names), $operations []]},
+    $some {FieldForLayout [$field _, $names (editor $names), $operations []]},
     $none {
-      new field 0 after (editor $names) → id.
+      words $options → options.
       (options numbered) map {
         SelectOption [
           $id (new option ((_ $index) plus 1)! after (editor $names)),
@@ -979,42 +1094,71 @@ core {
           $color ((option colors) at (remainder of (_ $index) divided by 9))
         ]
       } → made.
-      Field [$name name, $column (empty column for (FieldKind [$single made])), $earlier []] → field.
-      FieldForGroups [
-        $field id,
-        $names ((editor $names) after giving ((length of options) plus 1)!),
-        $operations [
-          adding id as field at (FieldSpot [$atEnd nothing]) of ((open view of editor) $id) in database
-        ]
+      editor with the field (FieldKind [$single made]) named (words $status) for its layout giving ((length of options) plus 1)!
+    }
+  ]
+}.
+
+# The field is a new one at the end.
+core {
+  TableEditor $editor with the field FieldKind $kind named U8String $name for its layout giving NaturalNumber $used
+} FieldForLayout {
+  new field 0 after (editor $names) → id.
+  Field [$name name, $column (empty column for kind), $earlier []] → field.
+  FieldForLayout [
+    $field id,
+    $names ((editor $names) after giving used),
+    $operations [
+      adding id as field at (FieldSpot [$atEnd nothing]) of ((open view of editor) $id) in (editor $database)
+    ]
+  ]
+}.
+
+core {TableEditor $editor with what Layout $layout needs named in LayoutWords $words} FieldForLayout {
+  layout match [
+    $grid {FieldForLayout [$field nothing, $names (editor $names), $operations []]},
+    $board {editor with a field for groups named in words},
+    $calendar {
+      (field for days in (editor $database) without nothing) match [
+        $some {FieldForLayout [$field _, $names (editor $names), $operations []]},
+        $none {
+          editor with the field (FieldKind [$date (first shape of dates)]) named (words $date) for its layout giving 1
+        }
       ]
     }
   ]
 }.
 
-Struct [$field FieldId, $names Names, $operations (List of DatabaseOperation)] → FieldForGroups.
+# The names of the fields that a layout makes when there is none for it.
+Struct [$status U8String, $options (List of U8String), $date U8String] → LayoutWords.
 
-# The words for the field that a board makes when there is none for its groups.
-Struct [$status U8String, $options (List of U8String)] → BoardWords.
-
-core {ViewSettings $settings as Layout $layout grouped by FieldId $field} ViewSettings {
-  (((settings $grouping) is there) or (layout equals (Layout [$grid nothing]))) match [
-    $true {settings with [$layout layout]},
-    $false {settings with [$layout layout, $grouping (grouping by field)]}
+# A view that had the layout before keeps its field.
+core {
+  ViewSettings $settings as Layout $layout with FieldId? $field in Database $database
+} ViewSettings {
+  settings with [$layout layout] → laid.
+  field match [
+    $none {laid},
+    $some {
+      _ → wanted.
+      layout match [
+        $grid {laid},
+        $board {
+          ((laid $grouping) is there) match [$true {laid}, $false {laid with [$grouping (grouping by wanted)]}]
+        },
+        $calendar {
+          ((field with the days of laid in database) is there) match [$true {laid}, $false {laid with [$calendar (calendar of wanted)]}]
+        }
+      ]
+    }
   ]
 }.
 
 core {
-  TableEditor $editor adding a view as Layout $layout named U8String $name with BoardWords $words at Moment $now
+  TableEditor $editor adding a view as Layout $layout named U8String $name with LayoutWords $words at Moment $now
 } TableEditor {
   editor without what it was writing at now → ready.
-  (layout equals (Layout [$board nothing])) match [
-    $true {
-      ready with a field for groups named (words $status) and options (words $options)
-    },
-    $false {
-      FieldForGroups [$field ((ready $database) $primary), $names (ready $names), $operations []]
-    }
-  ] → made.
+  ready with what layout needs named in words → made.
   ((ready $database) after all of (made $operations))! → database.
   main view of database → first.
   first $settings → settings.
@@ -1028,11 +1172,12 @@ core {
     $isAny false,
     $sorts [],
     $calculations [],
-    $grouping nothing
+    $grouping nothing,
+    $calendar nothing
   ] → fresh.
   View [
     $id id,
-    $settings (fresh as layout grouped by (made $field)),
+    $settings (fresh as layout with (made $field) in database),
     $rows (first $rows)
   ] → view.
   (ready with [$names ((made $names) after giving 1), $panel (no table panel), $view id]) doing ((made $operations) followed by [
@@ -1046,20 +1191,13 @@ core {
 }.
 
 core {
-  TableEditor $editor laying out as Layout $layout with BoardWords $words at Moment $now
+  TableEditor $editor laying out as Layout $layout with LayoutWords $words at Moment $now
 } TableEditor {
   editor without what it was writing at now → ready.
-  (layout equals (Layout [$board nothing])) match [
-    $true {
-      ready with a field for groups named (words $status) and options (words $options)
-    },
-    $false {
-      FieldForGroups [$field ((ready $database) $primary), $names (ready $names), $operations []]
-    }
-  ] → made.
+  ready with what layout needs named in words → made.
   ((ready $database) after all of (made $operations))! → database.
   (view ((open view of ready) $id) of database)! → view.
-  (ready with [$names (made $names), $panel (no table panel)]) doing ((made $operations) followed by (setting view to ((view $settings) as layout grouped by (made $field)))) at now
+  (ready with [$names (made $names), $panel (no table panel)]) doing ((made $operations) followed by (setting view to ((view $settings) as layout with (made $field) in database))) at now
 }.
 
 core {TableEditor $editor removing its view at Moment $now} TableEditor {

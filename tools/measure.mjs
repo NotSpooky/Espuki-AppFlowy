@@ -1,6 +1,7 @@
 // Measures the app with a document of 10,000 blocks and a tree of 1,000 pages: opening, typing a letter, a new line and
 // saving. It gives the same numbers for a small document, since typing must not depend on the size. Then it measures a
-// grid of 10,000 rows and 20 fields in the same tree: opening, scrolling, a letter in a cell, and a filter with a sort.
+// grid of 10,000 rows and 20 fields in the same tree: opening, scrolling, a letter in a cell, and a filter with a sort. The
+// same rows are a calendar too, and the last document has 200 images of 200 KB.
 //
 //   node tools/measure.mjs <program built from backend/browser.espuki> <program built from tools/large.espuki>
 //
@@ -9,7 +10,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { newFolder, openPage, start } from '../tests/tools/app.mjs';
 
@@ -130,9 +131,53 @@ async function measureGrid(folder) {
   console.log(`  file of the page: ${(sizes[0][0] / 1024).toFixed(0)} KiB`);
 }
 
+async function measureCalendar(folder) {
+  const app = await start(program, folder);
+  const before = performance.now();
+  const page = await openPage(app.line.replace('Open ', ''));
+  const month = () => page.all('.month-name')[0]?.textContent;
+  await until(month);
+  console.log(`A calendar of 10,000 rows\n  open: ${shown(performance.now() - before)}`);
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  console.log(`  another month: ${await repeated(20, async () => { const last = month(); page.press('Next Month'); await until(() => month() !== last); })}`);
+  page.close();
+  await app.stop();
+}
+
+// The images of the document are files of the workspace, so each one goes to the page in parts.
+async function measureImages(folder) {
+  const pages = await Promise.all((await readdir(join(folder, 'pages'))).map((name) => readFile(join(folder, 'pages', name), 'utf8')));
+  const names = pages.flatMap((text) => text.match(/[0-9a-f]+-\d+\.png/g) ?? []);
+  await mkdir(join(folder, 'files'), { recursive: true });
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  await Promise.all(names.map((name) => writeFile(join(folder, 'files', name), Buffer.concat([signature, Buffer.alloc(200_000, 1)]))));
+  const app = await start(program, folder);
+  const before = performance.now();
+  const page = await openPage(app.line.replace('Open ', ''));
+  await until(() => page.writer.editor && page.writer.texts.length > 199);
+  console.log(`A document with ${names.length} images of 200 KB\n  open: ${shown(performance.now() - before)}`);
+  const letters = async () => {
+    const { writer } = page;
+    writer.put(100, 5);
+    return repeated(50, async () => {
+      writer.type('a');
+      await until(() => !writer.editor.parentNode.hasAttribute('data-waiting'));
+    });
+  };
+  console.log(`  a letter while the images arrive: ${await letters()}`);
+  // Without a part of the page in sight, as here, all of them load. A browser only loads the ones near what a person sees.
+  await until(() => page.all('img').filter((image) => image.getAttribute('src')).length >= names.length);
+  console.log(`  all the images: ${shown(performance.now() - before)}`);
+  console.log(`  a letter after that: ${await letters()}`);
+  const memory = readFileSync(`/proc/${app.pid}/status`, 'utf8').match(/Vm(HWM|RSS):\s+\d+/g).join(', ');
+  console.log(`  memory of the program in KiB: ${memory}`);
+  page.close();
+  await app.stop();
+}
+
 // Each size has a process of its own, so that one does not leave work for the other.
 if (size === undefined) {
-  for (const each of ['small', 'large', 'grid']) spawnSync(process.execPath, [process.argv[1], program, large, each], { stdio: 'inherit' });
+  for (const each of ['small', 'large', 'grid', 'calendar', 'images']) spawnSync(process.execPath, [process.argv[1], program, large, each], { stdio: 'inherit' });
 } else if (size === 'small') {
   await measure('A small document and one page', await newFolder(), false);
 } else {
@@ -140,6 +185,8 @@ if (size === undefined) {
   const made = spawnSync(large, [folder, size], { encoding: 'utf8' });
   if (made.status !== 0) throw new Error(made.stderr);
   if (size === 'grid') await measureGrid(folder);
+  else if (size === 'calendar') await measureCalendar(folder);
+  else if (size === 'images') await measureImages(folder);
   else await measure('10,000 blocks and 1,000 pages', folder, true);
 }
 process.exit(0);

@@ -1,6 +1,6 @@
 # AppFlowy in Espuki
 
-A workspace app for this computer: a tree of pages, documents made of blocks, and databases as grids and boards. It is a
+A workspace app for this computer: a tree of pages, documents made of blocks, and databases as grids, boards and calendars. It is a
 migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with the same features and new code inside.
 The license is the one of the original, AGPL-3.0 (`LICENSE`).
 
@@ -17,7 +17,7 @@ espuki build backend/browser.espuki appflowy
 ```
 
 It prints an address with a key, which only works on this computer. `Add a new page` offers a document, a grid, a board,
-or a CSV file. The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
+a calendar, or a file (Markdown, text, HTML or CSV). The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
 
 ## Open it in its window
 

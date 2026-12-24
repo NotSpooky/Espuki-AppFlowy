@@ -108,7 +108,7 @@ async function pressing(seed) {
   const app = await start(program, folder);
   const page = await openPage(app.line.replace('Open ', ''));
   await page.until(() => page.outline() !== '', 'the first page');
-  const kind = ['Grid', 'Board', 'Document'][seed % 3];
+  const kind = ['Grid', 'Board', 'Document', 'Calendar'][seed % 4];
   await page.add(kind);
   if (kind === 'Document') {
     page.writer.put(0, 0);
@@ -120,7 +120,7 @@ async function pressing(seed) {
   const views = () => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'view');
   for (let turn = 0; turn < 150; turn += 1) {
     const found = parts(page.dialog() ?? page.all('[data-place]')[0] ?? page.all((node) => node.localName === 'article')[0]);
-    use(random, found[random(found.length)], found.filter((node) => node.getAttribute('draggable') === 'true'));
+    use(random, found[random(found.length)], [...found.filter((node) => node.getAttribute('draggable') === 'true'), ...page.all('.day')]);
     if (page.grid && random(6) === 0) page.grid.dispatch('keydown', { key: ['ArrowDown', 'ArrowRight', 'Enter', 'Tab', 'Delete', 'q', 'Escape'][random(7)] });
     const [undo, redo] = ['Undo', 'Redo'].map((name) => page.all((node) => node.getAttribute('aria-label') === name)[0]);
     if (random(8) === 0) (random(3) === 0 ? redo : undo)?.dispatch('click');
@@ -140,14 +140,18 @@ async function pressing(seed) {
   await new Promise((resolve) => { setTimeout(resolve, 100); });
   await closed();
   page.grid?.querySelector('.cell-input')?.dispatch('focusout');
+  // A calendar starts with the month of today.
+  if (page.all('.month').length > 0) page.press('Today');
   await new Promise((resolve) => { setTimeout(resolve, 100); });
-  const seen = (shown) => (shown.grid ? shown.rows() : shown.board()).join('\n');
+  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  const days = (shown) => shown.all((node) => node.getAttribute('class')?.split(' ')[0] === 'day').map((day) => day.querySelectorAll('.event').map((event) => event.textContent).join('|'));
+  const seen = (shown) => (shown.grid ? shown.rows() : [...shown.board(), ...days(shown)]).join('\n');
   const shown = seen(page);
   await page.leave();
   await app.stop();
   const next = await start(program, folder);
   const reopened = await openPage(next.line.replace('Open ', ''));
-  await reopened.until(() => reopened.grid || reopened.board().length > 0 || reopened.has('No group by property'), 'the page again');
+  await reopened.until(() => reopened.grid || reopened.board().length > 0 || days(reopened).length > 0 || reopened.has('No group by property') || reopened.has('Hidden Groups') || reopened.has('The calendar needs a property with dates'), 'the page again');
   assert.equal(seen(reopened), shown, `The page and the disk differ with the seed ${seed}.`);
   reopened.close();
   await next.stop();

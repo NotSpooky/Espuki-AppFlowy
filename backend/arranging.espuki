@@ -349,12 +349,6 @@ core {part that is done of (List of ChecklistItem) $items} Float64? {
   ]
 }.
 
-core {minutes of DateCell $cell} Integer {
-  cell $start → start.
-  ((start $time) match [$none {0}, $some {Integer of _}]) → minutes.
-  (((Integer of (start $day)) times 1440)! plus minutes)!
-}.
-
 core {(List of RowId) $rows after Sort $sort in Database $database} (List of RowId) {
   sort $isDescending → isDescending.
   (field (sort $field) of database)! $column → column.
@@ -367,7 +361,7 @@ core {(List of RowId) $rows after Sort $sort in Database $database} (List of Row
     },
     $date {
       _ $cells → cells.
-      rows by {(cells at _) match [$none {nothing}, $some {minutes of _}]} backwards isDescending
+      rows by {(cells at _) match [$none {nothing}, $some {minutes of (_ $start)}]} backwards isDescending
     },
     $single {
       rows by {first name of (options of (cell of _ in column) in column)} backwards isDescending

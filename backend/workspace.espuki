@@ -1,5 +1,7 @@
 # The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
 # the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
+import "database.espuki" only [Layout].
+
 import "types" only [{_ in _}].
 
 import "media.espuki" only [FileName].
@@ -25,7 +27,7 @@ import "identifiers.espuki" only [PageId].
 import "lists.espuki" only [{_ are different}, {_ is there}].
 
 # What the file of a page has. The two last ones are databases, with the view that they started with.
-Sum [$document Nothing, $grid Nothing, $board Nothing] → PageKind.
+Sum [$document Nothing, $grid Nothing, $board Nothing, $calendar Nothing] → PageKind.
 
 Struct [
   # The name as the person wrote it. An empty one shows as "Untitled".
@@ -52,7 +54,17 @@ Sum [
 # What a page has over its title. An image is a copy in the folder of the workspace.
 Sum [$color BackgroundColor, $gradient Gradient, $file FileName] → Cover.
 
-core {PageKind $kind is a database} Boolean {kind match [$document {false}, [$grid, $board] {true}]}.
+# How the database of a new page shows its rows, or nothing for a document.
+core {layout of PageKind $kind} Layout? {
+  kind match [
+    $document {nothing},
+    $grid {(Layout?) of (Layout [$grid nothing])},
+    $board {(Layout?) of (Layout [$board nothing])},
+    $calendar {(Layout?) of (Layout [$calendar nothing])}
+  ]
+}.
+
+core {PageKind $kind is a database} Boolean {(layout of kind) is there}.
 
 # A page with the ones inside it.
 Struct [$id PageId, $content Page, $inside (List of PageTree)] → PageTree.

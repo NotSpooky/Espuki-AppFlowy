@@ -6,7 +6,9 @@
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
 import { newFolder, outline, run, runTests } from './tools/app.mjs';
-import { Writer, find, findAll, openDocument } from './tools/dom.mjs';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Clipboard, Writer, find, findAll, openDocument } from './tools/dom.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -76,6 +78,21 @@ const tests = {
     const second = await openWindow(folder);
     await second.until(() => second.outline().startsWith('h1 Hello. \np Welcome'), 'the text again');
     assert.equal(await second.close(), 0);
+  },
+
+  async 'should keep a pasted image in the window'() {
+    const folder = await newFolder();
+    const window = await openWindow(folder);
+    await window.until(() => window.outline().startsWith('h1 Welcome'), 'the first page');
+    const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(400_000, 7)]);
+    const clipboard = new Clipboard();
+    clipboard.files = [new File([bytes], 'cat.png')];
+    window.writer.put(0, 0);
+    window.writer.paste(clipboard);
+    await window.until(() => findAll(window.root, (node) => node.localName === 'img' && node.getAttribute('src')?.startsWith('blob:')).length === 1, 'the image');
+    const [name] = (await readdir(join(folder, 'files'))).filter((file) => file.endsWith('.png'));
+    assert.deepEqual(await readFile(join(folder, 'files', name)), bytes);
+    assert.equal(await window.close(), 0);
   },
 
   async 'should show a grid in the window'() {

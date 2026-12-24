@@ -9,7 +9,7 @@ import "columns.espuki".
 
 import "database.espuki".
 
-import "grid_view.espuki" only [GridField, {fields of _ in _}, {name of _ in _}].
+import "grid_view.espuki" only [{face of _ in _ with _ in _}, GridField, {fields of _ in _}, {name of _ in _}].
 
 import "html/html.espuki".
 
@@ -18,13 +18,13 @@ import "identifiers.espuki" only [FieldId, RowId].
 import "labels.espuki" only [Labels].
 
 import "moments.espuki" only [
+  {month of _},
   DateFormat,
   Day,
   {_ as _},
   {_ moved by _},
   {date of _},
-  {days from _ to _},
-  {name of the month of _}
+  {days from _ to _}
 ].
 
 import "table_editor.espuki".
@@ -45,11 +45,6 @@ core {name of Day $day near Day $today in Labels $labels} U8String {
     [$key 8, $value (labels $nextThirtyDays)]
   ] → names.
   (names at distance) match [$some {_}, $none {month of day}]
-}.
-
-core {month of Day $day} U8String {
-  date of day → date.
-  [name of the month of date, U8String of (date $year)] separated by " "
 }.
 
 core {name of Day $day by DateGrouping $dates at Day $today in Labels $labels} U8String {
@@ -106,18 +101,7 @@ core {
     $ondragstart (doing (TableAction [$dragged (Dragged [$card [$row row, $group (group $key)]])])),
     $ondrop (doing (TableAction [$droppedInGroup [$group (group $key), $before row]]))
   ] [
-    $button [$class "card-open", $onclick (doing (TableAction [$rowOpened row]))] [
-      $strong [$class ["card-title", "quiet" when (title equals "")]] ((title equals "") match [$true {labels $untitled}, $false {title}]),
-      group of (fields map {
-        _ → given.
-        (given $field) $column → column.
-        text of row with times in column → words.
-        (((given $id) equals primary) or (words equals "")) match [
-          $true {no html},
-          $false {$span [$class "card-field"] [shown cell of row in column of database]}
-        ]
-      })
-    ],
+    $button [$class "card-open", $onclick (doing (TableAction [$rowOpened row]))] [face of row in database with fields in labels],
     $button [
       $class ["icon", "card-menu"],
       $ariaLabel ([labels $moreActions, title] separated by ": "),

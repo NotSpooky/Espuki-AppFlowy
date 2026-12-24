@@ -12,9 +12,7 @@ import "../backend/json_values.espuki" only [{json from _}].
 
 import "../backend/kept.espuki".
 
-import "../backend/moments.espuki" only [Moment, {day in _}].
-
-import "../backend/table_actions.espuki".
+import "../backend/moments.espuki" only [{day in _}].
 
 import "../backend/table_changes.espuki".
 
@@ -26,15 +24,7 @@ import "tools/chance.espuki".
 
 import "tools/sheet.espuki".
 
-core {words} BoardWords {BoardWords [$status "Status", $options ["To Do", "Doing", "Done"]]}.
-
-core {(TableEditor) $editor then TableAction $action} TableEditor {
-  editor after action with (words) at (Moment [$milliseconds 1800000000000, $offset 60])
-}.
-
-core {grid of Database $database} TableEditor {
-  editor of database of the page (new page 0 after (names from "00ff00ff")) with (names from "00ff00ff") at (Moment [$milliseconds 1800000000000, $offset 60])
-}.
+import "tools/table_use.espuki".
 
 core {start} TableEditor {grid of (original grid)}.
 
@@ -330,6 +320,11 @@ core {random action Chance $chance for TableEditor $editor} TableAction {
     TableAction [$viewRemoved nothing],
     TableAction [$laidOut (Layout [$board nothing])],
     TableAction [$laidOut (Layout [$grid nothing])],
+    TableAction [$laidOut (Layout [$calendar nothing])],
+    TableAction [$viewAdded [$layout (Layout [$calendar nothing]), $name "Calendar"]],
+    TableAction [$rowAddedOn (day in "2027/01/20")!],
+    TableAction [$droppedOnDay (day in "2027/02/03")!],
+    TableAction [$view (SettingsChange [$daysFrom field])],
     TableAction [$said (GridMessage [$pasted "7"])],
     TableAction [$said (GridMessage [$cleared nothing])],
     TableAction [$said (GridMessage [$moved (Direction [$next nothing])])]

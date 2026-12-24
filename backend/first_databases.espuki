@@ -1,5 +1,5 @@
 # The databases that a new page starts with, as in the original (`rust-lib/flowy-database2/src/template.rs`): a grid with
-# three empty rows, and a board with three cards.
+# three empty rows, a board with three cards, and an empty calendar.
 import "columns.espuki".
 
 import "conversions.espuki" only [Field].
@@ -12,17 +12,16 @@ import "labels.espuki" only [Labels].
 
 import "moments.espuki" only [Moment].
 
-import "table_changes.espuki" only [{grouping by _}].
+import "table_changes.espuki" only [{calendar of _}, {grouping by _}].
 
-import "table_editor.espuki" only [BoardWords].
+import "table_editor.espuki" only [LayoutWords].
 
-import "workspace.espuki" only [PageKind].
-
-# The words for the field that a board has for its groups.
-core {board words in Labels $labels} BoardWords {
-  BoardWords [
+# The names of the fields that a layout makes when there is none for it.
+core {layout words in Labels $labels} LayoutWords {
+  LayoutWords [
     $status (labels $status),
-    $options [labels $statusToDo, labels $statusDoing, labels $statusDone]
+    $options [labels $statusToDo, labels $statusDoing, labels $statusDone],
+    $date (labels $kindDate)
   ]
 }.
 
@@ -40,13 +39,13 @@ core {first grid in Labels $labels with Names $names at Moment $now} Database {
     started field of (FieldKind [$text nothing]) named (labels $firstName) as 0 with names,
     started field of (FieldKind [$single []]) named (labels $firstType) as 1 with names,
     started field of (FieldKind [$checkbox nothing]) named (labels $firstDone) as 2 with names
-  ] and rows [new row 3 after names, new row 4 after names, new row 5 after names] in the view (new view 6 after names) named (labels $grid) as (Layout [$grid nothing]) by nothing at now
+  ] and rows [new row 3 after names, new row 4 after names, new row 5 after names] in the view (new view 6 after names) named (labels $grid) as (Layout [$grid nothing]) by nothing and nothing at now
 }.
 
 core {Field $field with Cell $cell in RowId $row} Field {field with [$column ((field $column) having cell for row)!]}.
 
 core {first board in Labels $labels with Names $names at Moment $now} Database {
-  (board words in labels) $options → words.
+  (layout words in labels) $options → words.
   [
     OptionColor [$purple nothing],
     OptionColor [$orange nothing],
@@ -71,18 +70,24 @@ core {first board in Labels $labels with Names $names at Moment $now} Database {
     (step $accumulated) with (Cell [$text ([labels $firstCard, number $item] separated by " ")]) in ((step $item) $first)
   } → titled.
   rows fold from (status $field) {(_ $accumulated) with (Cell [$single ((options at 0) $id)]) in (_ $item)} → sorted.
-  new database with [titles with [$field titled], status with [$field sorted]] and rows rows in the view (new view 8 after names) named (labels $board) as (Layout [$board nothing]) by (grouping by (status $id)) at now
+  new database with [titles with [$field titled], status with [$field sorted]] and rows rows in the view (new view 8 after names) named (labels $board) as (Layout [$board nothing]) by (grouping by (status $id)) and nothing at now
+}.
+
+core {first calendar in Labels $labels with Names $names at Moment $now} Database {
+  started field of (FieldKind [$date (first shape of dates)]) named (labels $kindDate) as 1 with names → days.
+  new database with [
+    started field of (FieldKind [$text nothing]) named (labels $firstTitle) as 0 with names,
+    days,
+    started field of (FieldKind [$multiple []]) named (labels $firstTags) as 2 with names
+  ] and rows [] in the view (new view 3 after names) named (labels $calendar) as (Layout [$calendar nothing]) by nothing and (calendar of (days $id)) at now
 }.
 
 core {
-  first database as PageKind $kind in Labels $labels with Names $names at Moment $now
+  first database as Layout $layout in Labels $labels with Names $names at Moment $now
 } Database {
-  kind match [
+  layout match [
     $board {first board in labels with names at now},
     $grid {first grid in labels with names at now},
-    $document {
-      assert (not (kind equals kind)) because "A document has no database.".
-      first grid in labels with names at now
-    }
+    $calendar {first calendar in labels with names at now}
   ]
 }.

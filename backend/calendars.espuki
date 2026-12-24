@@ -1,0 +1,105 @@
+# A calendar: the weeks of a month, the rows of each day, and the cell of a row that goes to another day. The settings are
+# the ones of the original (`rust-lib/flowy-database2/src/services/setting/entities.rs`), whose weeks start on Sunday until
+# a person changes it.
+import "algorithms" only [{runs of _ where _}].
+
+import "columns.espuki" only [{minutes of _}, {cell of _ in _}, Cell, DateCell, DateSpot].
+
+import "database.espuki" only [Database, WeekStart, {field _ of _}].
+
+import "identifiers.espuki" only [FieldId, RowId].
+
+import "moments.espuki".
+
+# The rows of each day, the earliest one first, and the ones without a day in the order of the view.
+Struct [$days (Map [$key Day, $value (List of RowId)]), $noDay (List of RowId)] → CalendarRows.
+
+core {no calendar rows} CalendarRows {CalendarRows [$days [], $noDay []]}.
+
+# How many days are between the start of the week and a day.
+core {place of Day $day in a week from WeekStart $start} Integer {
+  weekday of day → fromMonday.
+  start match [
+    $monday {fromMonday},
+    $sunday {what is left of (fromMonday plus 1)! shared by 7}
+  ]
+}.
+
+core {first day after the month of Day $day} Day {
+  # The 28th and four days more are always in the next month.
+  first day of the month of ((first day of the month of day) moved by 31)
+}.
+
+core {month before the one of Day $day} Day {first day of the month of ((first day of the month of day) moved by -1)}.
+
+# All the days that the calendar of a month shows, from the start of the week with its first day to the end of the one with
+# its last day.
+core {days around the month of Day $day in weeks from WeekStart $start} (List of Day) {
+  first day of the month of day → first.
+  place of first in a week from start → before.
+  (before plus (days from first to (first day after the month of day)))! → used.
+  # Whole weeks.
+  (((used plus 6)! shared by 7) times 7)! → count.
+  first moved by (0 minus before)! → shown.
+  (0 until count) map {shown moved by _}
+}.
+
+# Where a row is in the calendar, which only a date can say.
+core {start of Cell? $cell} DateSpot? {
+  cell match [
+    $none {nothing},
+    $some {
+      _ match [
+        $date {(DateSpot?) of (_ $start)},
+        [$text, $number, $single, $multiple, $checkbox, $checklist, $url, $media] {nothing}
+      ]
+    }
+  ]
+}.
+
+# A row of the calendar with its start.
+Struct [$row RowId, $start DateSpot] → DatedRow.
+
+core {(List of RowId) $rows by the days of FieldId $field in Database $database} CalendarRows {
+  (field field of database) match [
+    $none {no calendar rows},
+    $some {
+      _ $column → column.
+      flattened (rows map {
+        _ → row.
+        (start of (cell of row in column)) match [$none {[]}, $some {[DatedRow [$row row, $start _]]}]
+      }) → dated.
+      dated sorted by {minutes of (_ $start)} → sorted.
+      runs of sorted where {(((_ $first) $start) $day) equals (((_ $second) $start) $day)} → days.
+      CalendarRows [
+        $days ((Map [$key Day, $value (List of RowId)]) of (days map {[$key (((_ at 0) $start) $day), $value (_ map {_ $row})]})),
+        $noDay (rows keep {(start of (cell of _ in column)) equals nothing})
+      ]
+    }
+  ]
+}.
+
+core {rows of Day $day in CalendarRows $calendar} (List of RowId) {((calendar $days) at day) match [$none {[]}, $some {_}]}.
+
+# The cell of a row that goes to a day. It keeps its time, and an end goes as many days forward or back as the start.
+core {cell on Day $day after Cell? $cell} Cell {
+  (DateCell [$start (DateSpot [$day day, $time nothing]), $end nothing]) → fresh.
+  cell match [
+    $none {Cell [$date fresh]},
+    $some {
+      _ match [
+        $date {
+          _ → date.
+          days from ((date $start) $day) to day → distance.
+          Cell [
+            $date (DateCell [
+              $start ((date $start) with [$day day]),
+              $end ((date $end) match [$none {nothing}, $some {_ with [$day ((_ $day) moved by distance)]}])
+            ])
+          ]
+        },
+        [$text, $number, $single, $multiple, $checkbox, $checklist, $url, $media] {Cell [$date fresh]}
+      ]
+    }
+  ]
+}.

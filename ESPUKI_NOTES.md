@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `dd00b39`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `9de5de2`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -13,6 +13,13 @@ most expensive ones come first in each section. Each note says what the app need
   true]})` stops the program when a name is there twice. A set of names, or the first place of each name, still needs a
   fold with `_ with _ as _`, as in `lists.espuki` and `arranging.espuki`. A form that keeps the last value would be
   enough.
+- **A variable hides a word of a pattern.** After `→ page.`, the call `page of _` does not find its function, and the
+  error talks about the arguments. With names such as `text`, `page`, `name`, `before` and `new` this happens all the time
+  in this app, and the way out is a worse name for the variable. An error that names the variable would be enough.
+- **Asking for a variant without a value.** `$link in value` gives an optional, so `is there` answers whether a value has
+  that variant. For a variant with `Nothing` both answers look the same, and the code needs a `match` with every other
+  variant. In the meantime this app asked for the name of a kind in a list of texts (`["single", "date"] contains (name of
+  kind kind)`), and the new kind for files was missing in one of these lists, which no check could see.
 - **Literals for a named range.** After `Bounded [$minimum 1, $maximum 6] → Level.`, the call `signs for 2` does not find
   `signs for Level $level`. The code writes `signs for (Level of 2)`.
 - **The words of an assertion are fixed.** `assert _ because _` only takes a text of the code. To say which change did
@@ -39,6 +46,9 @@ most expensive ones come first in each section. Each note says what the app need
 - **`sha256 of _`.** 8 MB take 0.3 seconds, and the C library behind Python takes 0.004. The app needs it for each line of its
   files, so it is a third of the time to open a large one: `sha256 of (utf8 bytes of text)`.
 
+- **Checking the whole app.** `espuki check backend/browser.espuki` takes 13 to 17 seconds of one processor, also when only
+  a comment of one file changed. The app has about 24,000 lines of Espuki.
+
 ## The system
 
 - **Replacing a file in one step, and knowing that the disk has it.** The streams have no operation for either, so
@@ -62,6 +72,13 @@ most expensive ones come first in each section. Each note says what the app need
 - **The choices of a `select`.** `$onchange (with text …)` gives the text of the chosen option, and each option often
   stands for an event. The app numbers the options and looks for the number again (`choice of _ among _` in
   `panels_view.espuki`). An event for each `$option` would be shorter.
+- **Program and widget in the same place.** A document draws itself in a widget, and a database inside it is made of
+  components. A widget cannot have components of the program inside, so the app draws the databases beside the document and
+  `ui/editor.js` puts each one over an empty place with its height. The keys go through the parts of the page in another
+  order than the eyes because of that.
+- **Files of a person.** `$onchange (with files …)` gives a whole file in one event, which has a limit of size, and no
+  type of the program can show an image that is not in a file of the page. The app sends parts through its own widgets
+  (`ui/media.js`) in both directions, and the page makes the address of each image itself.
 - **What a grid needs from the browser.** The first row in sight, the size of an element, and dragging with a pointer
   have no event in the library. `ui/grid.js` is a widget without content that listens to the element around it, which no
   document of the library describes as allowed.
@@ -75,6 +92,9 @@ most expensive ones come first in each section. Each note says what the app need
 - **Proofs about parts of a text.** `(address split by "/") at 0` stops a proof, because the tool does not know that
   splitting always gives a part. `link to _` looks at the start of the address in another way first, and then "no link
   runs code" has a proof.
+- **No tests is a success.** Outside of a git repository, `espuki test` finds no test, says "No test or property of the
+  project is about this code" and ends with the status 0. A copy of this app passed all of its checks that way while two
+  tests did not even compile. `tests/run.sh` now looks for the name of each test in the output.
 - **Unused functions in imported files.** `espuki build` does not report them. `espuki search backend/browser.espuki
   is:unused` does, among the ones of the libraries.
 - **The proofs of a build.** `espuki build` takes 20 seconds for this app and 4 with `--without-proofs`, so the tests use

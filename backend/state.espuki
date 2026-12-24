@@ -78,7 +78,7 @@ import "identifiers.espuki" only [
   {new page _ after _}
 ].
 
-import "first_databases.espuki" only [{board words in _}, {first database as _ in _ with _ at _}].
+import "first_databases.espuki" only [{layout words in _}, {first database as _ in _ with _ at _}].
 
 import "json" only [Json].
 
@@ -694,9 +694,9 @@ core {App $app with (List of PageId) $pages collapsed} App {
 core {
   file text for PageKind $kind with Names $names in Labels $labels at Moment $now
 } U8String {
-  (kind is a database) match [
-    $false {text of a new page with []},
-    $true {(whole file of (first database as kind in labels with names at now)) $text}
+  (layout of kind) match [
+    $none {text of a new page with []},
+    $some {(whole file of (first database as _ in labels with names at now)) $text}
   ]
 }.
 
@@ -962,7 +962,7 @@ core {
     $some {
       _ → database.
       database $editor → before.
-      before after action with (board words in (app $labels)) at now → next.
+      before after action with (layout words in (app $labels)) at now → next.
       (length of (next $unsaved)) greater than (length of (before $unsaved)) → hasChanged.
       ((next $row) equals (before $row)) → stays.
       ((hasChanged and (page is locked in app)) or ((not stays) and ((app $problem) is there))) match [

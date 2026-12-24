@@ -16,7 +16,7 @@ import "csv.espuki" only [{csv of _ in _}].
 
 import "database.espuki".
 
-import "grid_view.espuki" only [{name of _ in _}].
+import "grid_view.espuki" only [{face of _ in _ with _ in _}, {name of _ in _}].
 
 import "html/html.espuki".
 
@@ -30,7 +30,7 @@ import "labels.espuki" only [Labels].
 
 import "lists.espuki" only [{_ without the _}].
 
-import "moments.espuki" only [DateFormat, Day, TimeFormat, {day in _}].
+import "moments.espuki" only [{week day names}, DateFormat, Day, TimeFormat, {day in _}].
 
 import "sheets_view.espuki".
 
@@ -71,7 +71,7 @@ core {choice of U8String $label among (List of ListedChoice) $choices} (Html of 
 }.
 
 core {kinds to choose} (List of FieldKind) {
-  DateShape [$date (DateFormat [$friendly nothing]), $time (TimeFormat [$hours24 nothing])] → shape.
+  first shape of dates → shape.
   MomentShape [$shape shape, $hasTime true] → noted.
   [
     FieldKind [$text nothing],
@@ -793,6 +793,67 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of TableEvent) {
 
 Struct [$dates DateGrouping, $name U8String] → DatesChoice.
 
+# --- The calendar ---
+
+core {settings of the calendar of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  editor $database → database.
+  ((open view of editor) $settings) $calendar → calendar.
+  (calendar match [$none {nothing}, $some {_ $field}]) → (FieldId?) chosen.
+  panel (labels $calendarSettings) in labels around [
+    $p [$class "quiet"] (labels $layoutBy),
+    $ul [$class "actions"] (((all fields of editor) keep {_ of database has days}) map {
+      _ → id.
+      (field id of database)! → given.
+      $li [$key (U8String of id)] [
+        $button [
+          $class ["wide", "chosen" when (chosen equals id)],
+          $ariaPressed (chosen equals id),
+          $onclick (setting (SettingsChange [$daysFrom id]))
+        ] [
+          $span [$class "action-icon", $ariaHidden true] (sign of (kind of (given $column))),
+          text (name of given in labels)
+        ]
+      ]
+    }),
+    calendar match [
+      $none {no html},
+      $some {
+        _ $start → start.
+        choice of (labels $startWeekOn) among [
+          ListedChoice [
+            $name ((week day names) at 6),
+            $event (setting (SettingsChange [$weeksFrom (WeekStart [$sunday nothing])])),
+            $isChosen (start equals (WeekStart [$sunday nothing]))
+          ],
+          ListedChoice [
+            $name ((week day names) at 0),
+            $event (setting (SettingsChange [$weeksFrom (WeekStart [$monday nothing])])),
+            $isChosen (start equals (WeekStart [$monday nothing]))
+          ]
+        ]
+      }
+    ]
+  ]
+}.
+
+core {rows without a day of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  editor $database → database.
+  ((editor $arranged) $calendar) $noDay → rows.
+  panel (labels $unscheduled) in labels around [
+    ((length of rows) equals 0) match [
+      $true {$p [$class "quiet"] (labels $noUnscheduled)},
+      $false {
+        $ul [$class "actions"] (rows map {
+          _ → row.
+          $li [$key (U8String of row)] [
+            $button [$class "wide", $onclick (doing (TableAction [$rowOpened row]))] [face of row in database with [] in labels]
+          ]
+        })
+      }
+    ]
+  ]
+}.
+
 core {menu of group GroupKey $key in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (first of ((editor $arranged) $groups) where {(_ $key) equals key}) match [
     $none {no html},
@@ -892,7 +953,8 @@ core {new view in Labels $labels} (Html of TableEvent) {
   panel (labels $newView) in labels around [
     $ul [$class "actions"] [
       action (labels $grid) shown as "▦" sending (doing (TableAction [$viewAdded [$layout (Layout [$grid nothing]), $name (labels $grid)]])),
-      action (labels $board) shown as "▥" sending (doing (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name (labels $board)]]))
+      action (labels $board) shown as "▥" sending (doing (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name (labels $board)]])),
+      action (labels $calendar) shown as "▤" sending (doing (TableAction [$viewAdded [$layout (Layout [$calendar nothing]), $name (labels $calendar)]]))
     ]
   ]
 }.
@@ -918,6 +980,11 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
         $name (labels $board),
         $event (doing (TableAction [$laidOut (Layout [$board nothing])])),
         $isChosen (layout equals (Layout [$board nothing]))
+      ],
+      ListedChoice [
+        $name (labels $calendar),
+        $event (doing (TableAction [$laidOut (Layout [$calendar nothing])])),
+        $isChosen (layout equals (Layout [$calendar nothing]))
       ]
     ],
     $ul [$class "actions"] [
@@ -961,7 +1028,7 @@ core {panel of TableEditor $editor for page U8String $title in Labels $labels} (
     $card {menu of card (_ $row) in (_ $group) of editor in labels},
     $deleteRow {
       _ → row.
-      (((open view of editor) $settings) $layout) match [$grid {labels $deleteRow}, $board {labels $deleteCard}] → question.
+      (((open view of editor) $settings) $layout) match [$grid {labels $deleteRow}, [$board, $calendar] {labels $deleteCard}] → question.
       asking question answered by (labels $delete) sending (TableAction [$rowRemoved row]) in labels
     },
     $field {menu of field _ in editor in labels},
@@ -987,6 +1054,8 @@ core {panel of TableEditor $editor for page U8String $title in Labels $labels} (
     $deleteView {
       asking (labels $deleteViewQuestion) answered by (labels $deleteView) sending (TableAction [$viewRemoved nothing]) in labels
     },
-    $export {export of editor as title in labels}
+    $export {export of editor as title in labels},
+    $calendar {settings of the calendar of editor in labels},
+    $noDay {rows without a day of editor in labels}
   ]
 }.

@@ -56,6 +56,27 @@ core {fields of View $view in Database $database} (List of GridField) {
   ((view $settings) $fields) keep {not (_ $isHidden)}; map {GridField [$id (_ $field), $field ((field (_ $field) of database)!), $shown _]}
 }.
 
+# The texts of a row on a card: its title, and the other fields that have something.
+core {
+  face of RowId $row in Database $database with (List of GridField) $fields in Labels $labels
+} (Html of Never) {
+  database $primary → primary.
+  ((row row of database)! $times) → times.
+  text of row with times in ((field primary of database)! $column) → title.
+  group of [
+    $strong [$class ["card-title", "quiet" when (title equals "")]] ((title equals "") match [$true {labels $untitled}, $false {title}]),
+    group of (fields map {
+      _ → given.
+      (given $field) $column → column.
+      text of row with times in column → words.
+      (((given $id) equals primary) or (words equals "")) match [
+        $true {no html},
+        $false {$span [$class "card-field"] [shown cell of row in column of database]}
+      ]
+    })
+  ]
+}.
+
 core {name of Field $field in Labels $labels} U8String {
   ((field $name) equals "") match [$true {labels $untitled}, $false {field $name}]
 }.

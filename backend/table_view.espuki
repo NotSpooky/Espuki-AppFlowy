@@ -1,5 +1,7 @@
 # The page of a database: its views, what a person does with the open one, and the grid or the board.
 
+import "calendar_view.espuki" only [{calendar of _ in _}].
+
 import "panels_view.espuki" only [{panel of _ for page _ in _}].
 
 import "board_view.espuki" only [{board of _ in _}].
@@ -16,7 +18,7 @@ import "labels.espuki" only [Labels].
 
 import "table_editor.espuki".
 
-core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}]}.
+core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}, $calendar {"▤"}]}.
 
 core {tabs of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (open view of editor) $id → open.
@@ -61,7 +63,13 @@ core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   $div [$class "table-tools", $role "toolbar", $ariaLabel ((settings $name))] [
     tool (labels $filter) with (length of (settings $filters)) opening (TablePanel [$filters nothing]),
     tool (labels $sort) with (length of (settings $sorts)) opening (TablePanel [$sorts nothing]),
-    (tool (labels $groupBy) with 0 opening (TablePanel [$grouping nothing])) when ((settings $layout) equals (Layout [$board nothing])),
+    (settings $layout) match [
+      $grid {no html},
+      $board {tool (labels $groupBy) with 0 opening (TablePanel [$grouping nothing])},
+      $calendar {
+        tool (labels $calendarSettings) with 0 opening (TablePanel [$calendar nothing])
+      }
+    ],
     tool (labels $properties) with 0 opening (TablePanel [$properties nothing]),
     $span [$class "space"] [],
     $button [
@@ -87,7 +95,12 @@ core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
     # On a small screen a new row opens its page, since a card has no space to write.
     $button [
       $class ["main", "only-small", "new-record"],
-      $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group nothing, $opens true]]))
+      $onclick (doing ((settings $layout) match [
+        [$grid, $board] {
+          TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group nothing, $opens true]]
+        },
+        $calendar {TableAction [$rowAddedOn (editor $day)]}
+      ]))
     ] (["+ ", labels $newRow] separated by "")
   ]
 }.
@@ -96,7 +109,11 @@ core {table of TableEditor $editor for page U8String $title in Labels $labels} (
   group of [
     tabs of editor in labels,
     tools of editor in labels,
-    ((open view of editor) $settings) $layout; match [$grid {grid of editor in labels}, $board {board of editor in labels}],
+    ((open view of editor) $settings) $layout; match [
+      $grid {grid of editor in labels},
+      $board {board of editor in labels},
+      $calendar {calendar of editor in labels}
+    ],
     panel of editor for page title in labels
   ]
 }.

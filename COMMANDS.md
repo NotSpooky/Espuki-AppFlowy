@@ -1,11 +1,11 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `dd00b39`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `9de5de2`
 of Espuki, or a newer one.
 
 ## Check
 
-- `tests/run.sh [espuki]`: every check, in about a minute. It needs Node.js 24 or newer.
+- `tests/run.sh [espuki]`: every check, in about two minutes. It needs Node.js 24 or newer.
 - `espuki check backend/browser.espuki`: the errors and warnings of the app.
 - `espuki test tests/editing.espuki`: the tests of the core functions that use the same files, and the proofs.
 - `espuki prove tests/proofs/safety.espuki`: only some proofs.
@@ -25,12 +25,19 @@ They need a program: `espuki build --without-proofs backend/browser.espuki /tmp/
 the name of a test, to run only some.
 
 - `node tests/writing.mjs /tmp/browser [name]`: a person writes, copies, pastes and uses the menus.
+- `node tests/blocks.mjs /tmp/browser [name]`: tables, columns, the outline, callouts, code and the looks of blocks.
+- `node tests/mentions.mjs /tmp/browser [name]`: pages and days in a text, links, emojis, and pages inside a document.
+- `node tests/media.mjs /tmp/browser [name]`: images and files, in a document and in a database.
+- `node tests/pages.mjs /tmp/browser [name]`: export and import, cover, lock, find and replace.
 - `node tests/workspace.mjs /tmp/browser [name]`: pages, crashes, damaged files and full disks.
 - `node tests/databases.mjs /tmp/browser [name]`: grids, boards, rows with documents, and CSV files.
-- `node tests/random.mjs /tmp/browser [name]`: random writing at full speed.
+- `node tests/calendar.mjs /tmp/browser [name]`: the months of a calendar and the rows of each day.
+- `node tests/inner.mjs /tmp/browser [name]`: databases inside a document.
+- `node tests/random.mjs /tmp/browser [name]`: random writing at full speed, and random presses in databases.
 - `node tests/window.mjs /tmp/window`: the same page in the window, with a program built from `backend/window.espuki`.
 
 ## Measure
 
 - `espuki build --without-proofs tools/large.espuki /tmp/large && node tools/measure.mjs /tmp/browser /tmp/large`:
-  a document of 10,000 blocks in a tree of 1,000 pages, beside a small one.
+  a document of 10,000 blocks in a tree of 1,000 pages beside a small one, a grid and a calendar of 10,000 rows, and a
+  document with 200 images.

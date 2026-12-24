@@ -228,7 +228,47 @@ button:disabled { opacity: 0.45; cursor: default; }
   .colors .chip { min-height: 44px; }
 }
 
+/* --- The calendar --- */
+
+.calendar { flex: 1; min-height: 160px; overflow: auto; border-top: 1px solid var(--edge); padding-bottom: 24px; }
+
+.month { display: flex; align-items: center; gap: 4px; position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 4px 0; }
+
+.month-name { padding-inline: 8px; }
+
+.week-days, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+
+.week-days { color: var(--quiet); font-size: 12px; text-align: center; padding: 4px 0; }
+
+.days { border-top: 1px solid var(--edge); border-inline-start: 1px solid var(--edge); }
+
+.day { position: relative; min-height: 112px; border-bottom: 1px solid var(--edge); border-inline-end: 1px solid var(--edge); padding: 4px; }
+
+.day.weekend { background: var(--side); }
+
+.day-number { display: block; margin-inline-start: auto; border: 0; border-radius: 12px; min-height: 24px; min-width: 24px; padding: 0 6px; font-size: 12px; text-align: center; background: transparent; }
+
+.day.other-month .day-number { color: var(--quiet); }
+
+.day-number.today { background: var(--main); color: var(--surface); }
+
+.day-mark { display: none; }
+
+.new-event { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; }
+
+.events { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; margin-top: 4px; }
+
+.event { border: 1px solid var(--edge); border-radius: 6px; background: var(--raised); flex: none; }
+
+.event-open { display: flex; flex-direction: column; align-items: start; gap: 2px; width: 100%; border: 0; padding: 4px 8px; text-align: start; background: transparent; overflow: hidden; }
+
+.event-time { color: var(--quiet); font-size: 12px; }
+
 @media (hover: hover) and (min-width: 721px) {
+  .new-event { opacity: 0; }
+
+  .day:hover .new-event, .new-event:focus-visible { opacity: 1; }
+
   .row-tools button { opacity: 0; }
 
   .grid-row:hover .row-tools button, .row-tools button:focus-visible { opacity: 1; }
@@ -236,6 +276,27 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 @media (max-width: 720px) {
   .app { --row-height: 104px; }
+
+  /* A day is one button, and its rows are in the list below. */
+  .day { min-height: 52px; padding: 0; }
+
+  .day.chosen { box-shadow: inset 0 0 0 2px var(--main); }
+
+  .day .events, .day .new-event, .not-small { display: none; }
+
+  .day-number { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 6px 0 0; border-radius: 0; font-size: 14px; display: block; }
+
+  .day-number.today { background: transparent; color: var(--main); font-weight: 700; }
+
+  .day-mark { display: block; position: absolute; inset-block-end: 2px; inset-inline: 0; text-align: center; pointer-events: none; color: var(--quiet); }
+
+  .chosen-day { display: block; padding: 8px 0; }
+
+  .chosen-day > header { display: flex; align-items: center; }
+
+  .chosen-day .event { margin-bottom: 8px; }
+
+  .chosen-day .event-open { min-height: 44px; padding: 10px 12px; }
 
   .page.database { padding: 4px 12px 0; }
 

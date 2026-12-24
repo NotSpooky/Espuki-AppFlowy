@@ -116,7 +116,13 @@ Struct [
 
 Struct [$field FieldId, $width NaturalNumber, $isHidden Boolean] → ShownField.
 
-Sum [$grid Nothing, $board Nothing] → Layout.
+# The day that starts the weeks of a calendar.
+Sum [$sunday Nothing, $monday Nothing] → WeekStart.
+
+# The field with the days of a calendar, and how its weeks start.
+Struct [$field FieldId, $start WeekStart] → CalendarDays.
+
+Sum [$grid Nothing, $board Nothing, $calendar Nothing] → Layout.
 
 Struct [
   $name U8String,
@@ -127,7 +133,8 @@ Struct [
   $isAny Boolean,
   $sorts (List of Sort),
   $calculations (List of FieldCalculation),
-  $grouping Grouping?
+  $grouping Grouping?,
+  $calendar CalendarDays?
 ] → ViewSettings.
 
 Struct [$id ViewId, $settings ViewSettings, $rows (List of RowId)] → View.
@@ -252,7 +259,8 @@ core {ViewSettings $settings fit (Map [$key FieldId, $value Field]) $fields} Boo
     (settings $filters) map {_ $field},
     (settings $sorts) map {_ $field},
     (settings $calculations) map {_ $field},
-    (settings $grouping) match [$none {(List of FieldId) of []}, $some {[_ $field]}]
+    (settings $grouping) match [$none {(List of FieldId) of []}, $some {[_ $field]}],
+    (settings $calendar) match [$none {(List of FieldId) of []}, $some {[_ $field]}]
   ] → used.
   hasAll and (used all {(fields at _) is there})
 }.
@@ -608,7 +616,7 @@ DatabaseParts made by [
 Struct [$id FieldId, $field Field] → NewField.
 
 core {
-  new database with (List of NewField) $fields and rows (List of RowId) $rows in the view ViewId $view named U8String $name as Layout $layout by Grouping? $grouping at Moment $now
+  new database with (List of NewField) $fields and rows (List of RowId) $rows in the view ViewId $view named U8String $name as Layout $layout by Grouping? $grouping and CalendarDays? $calendar at Moment $now
 } Database {
   Row [$times (RowTimes [$created now, $modified now]), $hasDocument false] → row.
   ViewSettings [
@@ -619,7 +627,8 @@ core {
     $isAny false,
     $sorts [],
     $calculations [],
-    $grouping grouping
+    $grouping grouping,
+    $calendar calendar
   ] → settings.
   (database of (DatabaseParts [
     $primary ((fields at 0) $id),

@@ -35,6 +35,11 @@ Struct [$day Day, $time ClockTime?] → DateSpot.
 
 Struct [$start DateSpot, $end DateSpot?] → DateCell.
 
+# The place of a date in time, for an order. A day without a time goes before its times.
+core {minutes of DateSpot $spot} Integer {
+  (((Integer of (spot $day)) times 1440)! plus ((spot $time) match [$none {0}, $some {Integer of _}]))!
+}.
+
 Struct [$id OptionId, $name U8String, $isDone Boolean] → ChecklistItem.
 
 # How a column shows its dates, and whether the times that the app notes show the time of the day.
@@ -88,6 +93,11 @@ Sum [
   $created MomentShape,
   $modified MomentShape
 ] → FieldKind.
+
+# How a new field shows its dates.
+core {first shape of dates} DateShape {
+  DateShape [$date (DateFormat [$friendly nothing]), $time (TimeFormat [$hours24 nothing])]
+}.
 
 # The value of a sum when it has a variant with a name.
 core {part Symbol $wanted of (Type $sum) $value as Type $part} part? {

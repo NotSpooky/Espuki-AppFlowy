@@ -1,0 +1,22 @@
+# A person who uses a database at one moment: 2027-01-15 09:00, an hour ahead of UTC.
+import "../../backend/database.espuki" only [Database].
+
+import "../../backend/identifiers.espuki" only [{names from _}, {new page _ after _}].
+
+import "../../backend/moments.espuki" only [Moment].
+
+import "../../backend/table_actions.espuki" only [{_ after _ with _ at _}].
+
+import "../../backend/table_editor.espuki" only [LayoutWords, TableAction, TableEditor, {editor of _ of the page _ with _ at _}].
+
+core {words} LayoutWords {
+  LayoutWords [$status "Status", $options ["To Do", "Doing", "Done"], $date "Date"]
+}.
+
+core {(TableEditor) $editor then TableAction $action} TableEditor {
+  editor after action with (words) at (Moment [$milliseconds 1800000000000, $offset 60])
+}.
+
+core {grid of Database $database} TableEditor {
+  editor of database of the page (new page 0 after (names from "00ff00ff")) with (names from "00ff00ff") at (Moment [$milliseconds 1800000000000, $offset 60])
+}.

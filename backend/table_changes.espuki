@@ -50,7 +50,10 @@ Sum [
   $datesGrouped DateGrouping,
   $groupHidden (Struct [$key GroupKey, $isHidden Boolean]),
   # The groups in the order that they get.
-  $groupsPlaced (List of GroupKey)
+  $groupsPlaced (List of GroupKey),
+  # The field with the days of a calendar, and the day that starts its weeks.
+  $daysFrom FieldId,
+  $weeksFrom WeekStart
 ] → SettingsChange.
 
 # The narrowest and the widest column.
@@ -216,6 +219,16 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
     $groupsPlaced {
       _ → order.
       (settings $grouping) match [$none {settings}, $some {settings with [$grouping (_ with [$order order])]}]
+    },
+    $daysFrom {
+      _ → field.
+      settings with [
+        $calendar ((settings $calendar) match [$none {calendar of field}, $some {_ with [$field field]}])
+      ]
+    },
+    $weeksFrom {
+      _ → start.
+      (settings $calendar) match [$none {settings}, $some {settings with [$calendar (_ with [$start start])]}]
     }
   ]
 }.
@@ -223,6 +236,8 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
 core {grouping by FieldId $field} Grouping {
   Grouping [$field field, $dates (DateGrouping [$relative nothing]), $order [], $hidden []]
 }.
+
+core {calendar of FieldId $field} CalendarDays {CalendarDays [$field field, $start (WeekStart [$sunday nothing])]}.
 
 # --- Filters ---
 
@@ -277,10 +292,6 @@ core {cell with U8String $text in FieldKind $kind} Cell? {
       ]
     }
   ]
-}.
-
-core {minutes of DateSpot $spot} Integer {
-  (((Integer of (spot $day)) times 1440)! plus ((spot $time) match [$none {0}, $some {Integer of _}]))!
 }.
 
 # A date whose end is not before its start.

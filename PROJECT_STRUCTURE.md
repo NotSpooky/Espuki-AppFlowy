@@ -46,13 +46,14 @@ A page is a document or a database. A database has columns, rows and views.
   reading one column for a filter or a sort does not touch the others.
 - A **row** has a name, when it was created and changed, and whether it has a document. That document is a file of its
   own, with the same editor as a page.
-- A **view** has a layout (grid or board), its order of rows, and its settings: the order, width and visibility of the
-  fields, filters, sorts, groups and calculations. Every view of a database shows the same rows.
+- A **view** has a layout (grid, board or calendar), its order of rows, and its settings: the order, width and visibility
+  of the fields, filters, sorts, groups, calculations and the days of a calendar. Every view of a database shows the same
+  rows.
 - `arranging.espuki` gives what a view shows: the rows after its filters and sorts, their groups, and the calculations.
   The editor (`table_editor.espuki`) keeps the result and computes it again after each change. While a person writes in
   a cell it waits until they end, so the row stays in its place.
 - The document that a person writes in is in one place of the state: it is the one of the page, or the one of the open
-  row.
+  row. The databases that this document shows are in its part of the state, each one with its own undo and its own file.
 
 `Database` has constructors, as `Document` has. Its operations are values with an inverse, and undo (`history.espuki`),
 the file of a page (`kept.espuki`) and the flush are the ones of documents.
@@ -82,13 +83,17 @@ which answers with revisions: steps that change some blocks.
   `editor.espuki` moves its positions over the changes that the page had not seen.
 - The page draws the answers when the program has answered everything and nobody composes a letter.
 - Only the blocks that changed travel, so a letter costs the same in a document of 10 blocks and in one of 10,000.
+- An image goes to the page in parts through a widget of its own (`ui/media.js`), when it comes near the part of the page
+  that the person sees.
+- The databases of a document are parts of the page beside it, which `ui/editor.js` puts over the empty places of their
+  blocks. The editor says which blocks the page shows, and the app reads the databases that it does not have.
 - The program keeps the drawn tree of pages while a person only writes (`sessions.espuki`).
 
 ## Files on the disk
 
-The folder has `workspace.txt`, `settings.txt`, `lock`, a file in `pages` for each page, and a file in `rows` for each
-row of a database with a document. `kept.espuki` has their form and `files.espuki` is the only code that touches the
-disk.
+The folder has `workspace.txt`, `settings.txt`, `lock`, a file in `pages` for each page, a file in `rows` for each
+row of a database with a document, and the images and files of the person in `files`. `kept.espuki` has the form of the
+pages and rows, and `files.espuki` is the only code that touches the disk.
 
 - A file has a line with its version, a line with everything, and a line for each change after that.
 - Saving a change adds a line. A whole file is written beside the old one, flushed to the disk, and takes its place in one
@@ -104,6 +109,11 @@ disk.
   person decides to leave those changes.
 - The document of a row gets a file when somebody writes in it, and that file is saved before the database that names it.
   The files of deleted rows go when the database closes, because undo can bring a row back until then.
+- An image or a file of the person is a copy with a name that the app makes. Its type comes from its first bytes, and a
+  file of another type is only a file to save again. The app never runs or opens one, and an SVG only shows as an image.
+- `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
+  the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
+  read something, all of them stay for another start.
 - The version of the form is 3. Version 1 only had documents, and version 2 no tables, columns, images or looks of blocks.
   Their files open as they are, and the next save writes them in the new form.
 - Settings that the app cannot read get another name in the same folder, and the person sees which one.
@@ -126,9 +136,10 @@ disk.
 | `conversions.espuki` | Cells as texts and back, and what a field keeps when its type changes |
 | `amounts.espuki`, `moments.espuki` | Numbers with their formats, and days, times and instants |
 | `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
+| `calendars.espuki` | The weeks of a month, the rows of each day, and a row that goes to another day |
 | `table_changes.espuki` | How a view, a cell and a field change |
 | `table_editor.espuki`, `table_actions.espuki` | The open database: the chosen cell, undo, and what each action does |
-| `first_databases.espuki` | The grid and the board that a new page starts with |
+| `first_databases.espuki` | The grid, the board and the calendar that a new page starts with |
 | `csv.espuki` | Databases as CSV and back, without formulas for a spreadsheet |
 | `history.espuki` | Undo and redo, for documents and databases |
 | `clock.espuki` | The time now and how far the clocks of this place are from UTC |
@@ -168,8 +179,8 @@ disk.
 | `sheets_view.espuki` | What a menu, a question or a panel is made of |
 | `editor_view.espuki` | The document, its toolbar and its menus |
 | `block_panels.espuki`, `menu_parts.espuki` | The menus of a block and of a cell, and the parts that all the menus share |
-| `table_view.espuki` | The page of a database: its views, its buttons, and the grid or the board |
-| `grid_view.espuki`, `board_view.espuki` | The two views |
+| `table_view.espuki` | The page of a database: its views, its buttons, and the layout of the open one |
+| `grid_view.espuki`, `board_view.espuki`, `calendar_view.espuki` | The three layouts |
 | `cell_view.espuki` | What a cell shows and what writes in it |
 | `row_view.espuki` | The page of a row |
 | `panels_view.espuki` | The panels of fields, filters, sorts, groups, rows and views |
@@ -223,15 +234,17 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `moments.espuki`, `amounts.espuki` | The formats of dates and numbers of the original |
 | `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
 | `conversions.espuki` | Another type for a field, with the results of the original |
+| `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
 | `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
 | `kept.espuki`, `files.espuki`, `saving.espuki` | Files that are whole, cut or damaged, a full disk, and when lines are flushed |
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `databases.mjs`, `inner.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
+| `tests/tools/table_use.espuki` | A person who uses a database at one moment |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 

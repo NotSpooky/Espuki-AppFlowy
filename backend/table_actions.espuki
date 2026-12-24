@@ -111,7 +111,9 @@ core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
       $sortSet,
       $sortRemoved,
       $grouped,
-      $datesGrouped
+      $datesGrouped,
+      $daysFrom,
+      $weeksFrom
     ] {editor $panel}
   ]
 }.
@@ -142,7 +144,7 @@ core {TableEditor $editor dropping what it drags before RowId $next at Moment $n
 }.
 
 core {
-  TableEditor $editor acting on TableAction $action with BoardWords $words at Moment $now
+  TableEditor $editor acting on TableAction $action with LayoutWords $words at Moment $now
 } TableEditor {
   editor $database → database.
   open view of editor → view.
@@ -160,7 +162,26 @@ core {
     $finished {editor without what it was writing at now},
     $cell {
       _ → changed.
-      ((name of kind ((kind at (changed $place) in database) match [$none {FieldKind [$text nothing]}, $some {_}])) equals "single") → isSingle.
+      (kind at (changed $place) in database) match [
+        $none {false},
+        $some {
+          _ match [
+            $single {true},
+            [
+              $text,
+              $number,
+              $date,
+              $multiple,
+              $checkbox,
+              $checklist,
+              $url,
+              $media,
+              $created,
+              $modified
+            ] {false}
+          ]
+        }
+      ] → isSingle.
       (editor doing (changing (changed $place) with (changed $change) in database at now) at now) → next.
       # One option is all that such a cell takes.
       isSingle match [$true {next without a panel}, $false {next}]
@@ -188,8 +209,19 @@ core {
     },
     $rowAdded {
       _ → added.
-      editor adding a row at (added $spot) in (added $group) opening it (added $opens) at now
+      editor adding a row at (added $spot) with (cells for (added $group) in view of database) opening it (added $opens) at now
     },
+    $rowAddedOn {editor adding a row on _ at now},
+    $droppedOnDay {
+      _ → day.
+      editor with [$dragged nothing] → ready.
+      (editor $dragged) match [
+        $none {editor},
+        $some {_ match [$row {ready moving _ to day at now}, [$card, $field] {ready}]}
+      ]
+    },
+    $monthShown {editor showing the month of _},
+    $dayChosen {editor with [$day _]},
     $rowDuplicated {editor duplicating _ at now},
     $rowRemoved {editor removing the row _ at now},
     $rowShifted {
@@ -402,7 +434,9 @@ core {subject of TableAction $action} Subject? {
           $grouped,
           $datesGrouped,
           $groupHidden,
-          $groupsPlaced
+          $groupsPlaced,
+          $daysFrom,
+          $weeksFrom
         ] {nothing}
       ]
     },
@@ -425,6 +459,10 @@ core {subject of TableAction $action} Subject? {
       $rowOpened,
       $rowLeft,
       $cardMoved,
+      $rowAddedOn,
+      $droppedOnDay,
+      $monthShown,
+      $dayChosen,
       $dragged,
       $droppedOnRow,
       $droppedOnField,
@@ -482,7 +520,7 @@ core {TableAction $action is about what Database $database has} Boolean {
 }.
 
 core {
-  TableEditor $editor after TableAction $action with BoardWords $words at Moment $now
+  TableEditor $editor after TableAction $action with LayoutWords $words at Moment $now
 } TableEditor {
   (action is about what (editor $database) has) match [
     $false {editor},

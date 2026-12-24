@@ -1,0 +1,172 @@
+# The month of a calendar with the rows of each day. On a wide screen the days have their rows, which a person drags from
+# one to another. On a small one a day only shows that it has some, and the rows of the chosen day are in a list below, as
+# in the original. The day of a row is also a property on its page, for a person who cannot drag.
+import "types" only [{_ in _}].
+
+import "grid_view.espuki" only [{face of _ in _ with _ in _}, {fields of _ in _}].
+
+import "columns.espuki" only [{cell of _ in _}, Column].
+
+import "calendars.espuki".
+
+import "cell_view.espuki".
+
+import "database.espuki" only [{field _ of _}].
+
+import "html/html.espuki".
+
+import "identifiers.espuki" only [FieldId, RowId].
+
+import "labels.espuki" only [Labels].
+
+import "moments.espuki".
+
+import "table_editor.espuki".
+
+core {time of RowId $row in Column $column} (Html of Never) {
+  (start of (cell of row in column)) match [
+    $none {no html},
+    $some {
+      (_ $time) match [
+        $none {no html},
+        $some {
+          _ → time.
+          ($date in column) match [
+            $none {no html},
+            $some {$span [$class "event-time"] (time as ((_ $settings) $time))}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {event RowId $row of FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  editor $database → database.
+  fields of (open view of editor) in database → fields.
+  $div [
+    $class "event",
+    $key (U8String of row),
+    $draggable true,
+    $ondragstart (doing (TableAction [$dragged (Dragged [$row row])]))
+  ] [
+    $button [$class "event-open", $onclick (doing (TableAction [$rowOpened row]))] [
+      time of row in ((field field of database)! $column),
+      face of row in database with (fields keep {not ((_ $id) equals field)}) in labels
+    ]
+  ]
+}.
+
+core {day Day $day of FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  editor $arranged → arranged.
+  editor $month → month.
+  date of day → date.
+  rows of day in (arranged $calendar) → rows.
+  day equals (arranged $today) → isToday.
+  day as (DateFormat [$full nothing]) → name.
+  $div [
+    $class [
+      "day",
+      "other-month" when (not ((first day of the month of day) equals month)),
+      "weekend" when ((weekday of day) at least 5),
+      "chosen" when (day equals (editor $day))
+    ],
+    $key (U8String of (Integer of day)),
+    $ondblclick (doing (TableAction [$rowAddedOn day])),
+    $ondrop (doing (TableAction [$droppedOnDay day]))
+  ] [
+    $button [
+      $class ["day-number", "today" when isToday],
+      $ariaLabel ([name of the week day of day, name] separated by ", "),
+      $ariaCurrent (isToday match [$true {"date"}, $false {nothing}]),
+      $onclick (doing (TableAction [$dayChosen day]))
+    ] [
+      ($span [$class "not-small"] ([first three letters of (name of the month of date), " "] separated by "")) when ((Integer of (date $day)) equals 1),
+      text (U8String of (Integer of (date $day)))
+    ],
+    ($span [$class "day-mark", $ariaHidden true] "•") when ((length of rows) greater than 0),
+    $button [
+      $class ["icon", "new-event"],
+      $ariaLabel ([labels $newEvent, name] separated by ": "),
+      $title (labels $newEvent),
+      $onclick (doing (TableAction [$rowAddedOn day]))
+    ] "+",
+    $div [$class "events"] (rows map {event _ of field in editor in labels})
+  ]
+}.
+
+# The rows of the chosen day, on a small screen.
+core {chosen day of FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  editor $day → day.
+  rows of day in ((editor $arranged) $calendar) → rows.
+  $section [$class ["only-small", "chosen-day"]] [
+    $header [] [
+      $strong [] (day as (DateFormat [$full nothing])),
+      $span [$class "space"] [],
+      $button [
+        $class "icon",
+        $ariaLabel (labels $newEvent),
+        $title (labels $newEvent),
+        $onclick (doing (TableAction [$rowAddedOn day]))
+      ] "+"
+    ],
+    ((length of rows) equals 0) match [
+      $true {
+        group of [$p [] (labels $noEvents), $p [$class "quiet"] (labels $noEventsHint)]
+      },
+      $false {group of (rows map {event _ of field in editor in labels})}
+    ]
+  ]
+}.
+
+core {way of TableEditor $editor through the months in Labels $labels} (Html of TableEvent) {
+  editor $month → month.
+  length of (((editor $arranged) $calendar) $noDay) → count.
+  $div [$class "month"] [
+    $strong [$class "month-name", $ariaLive "polite"] (month of month),
+    $span [$class "space"] [],
+    $button [
+      $class "icon",
+      $ariaLabel (labels $previousMonth),
+      $title (labels $previousMonth),
+      $onclick (doing (TableAction [$monthShown (month before the one of month)]))
+    ] "‹",
+    $button [
+      $class "tool-button",
+      $title (labels $jumpToday),
+      $onclick (doing (TableAction [$monthShown ((editor $arranged) $today)]))
+    ] (labels $today),
+    $button [
+      $class "icon",
+      $ariaLabel (labels $nextMonth),
+      $title (labels $nextMonth),
+      $onclick (doing (TableAction [$monthShown (first day after the month of month)]))
+    ] "›",
+    $button [$class "tool-button", $onclick (opening (TablePanel [$noDay nothing]))] ([labels $noDate, " (", U8String of count, ")"] separated by "")
+  ]
+}.
+
+core {calendar of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  (open view of editor) $settings → settings.
+  (field with the days of settings in (editor $database)) match [
+    $none {
+      $div [$class "no-groups"] [$p [] (labels $noDays), $p [$class "quiet"] (labels $noDaysHint)]
+    },
+    $some {
+      _ → field.
+      days around the month of (editor $month) in weeks from ((settings $calendar)! $start) → days.
+      $div [$class "calendar", $role "group", $ariaLabel (settings $name)] [
+        way of editor through the months in labels,
+        $div [$class "week-days", $ariaHidden true] ((first 7 of days) map {
+          name of the week day of _ → name.
+          $span [] [
+            first three letters of name; text _,
+            $span [$class "not-small"] (U8String of (((List of Char) of name) without first 3))
+          ]
+        }),
+        $div [$class "days"] (days map {day _ of field in editor in labels}),
+        chosen day of field in editor in labels
+      ]
+    }
+  ]
+}.

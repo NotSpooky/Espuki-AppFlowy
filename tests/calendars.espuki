@@ -1,0 +1,154 @@
+# The days of a calendar and what a person does in one, with the data of the original
+# (`rust-lib/flowy-database2/tests/database/mock_data/calendar_mock_data.rs`, `layout_test`) and what its page does
+# (`integration_test/desktop/database/database_calendar_test.dart`, `calendar_bloc.dart`).
+import "../backend/calendars.espuki".
+
+import "../backend/columns.espuki".
+
+import "../backend/conversions.espuki" only [{text of _ with _ in _}].
+
+import "../backend/database.espuki".
+
+import "../backend/moments.espuki".
+
+import "../backend/table_changes.espuki" only [CellChange].
+
+import "../backend/table_editor.espuki".
+
+import "tools/cases.espuki".
+
+import "tools/sheet.espuki".
+
+import "tools/table_use.espuki".
+
+core {day U8String $text} Day {(day in text)!}.
+
+core {written Day $day} U8String {day as (DateFormat [$yearMonthDay nothing])}.
+
+core {sunday} WeekStart {WeekStart [$sunday nothing]}.
+
+core {monday} WeekStart {WeekStart [$monday nothing]}.
+
+# --- The days of a month ---
+
+core {page of U8String $text from WeekStart $start} U8String {
+  days around the month of (day text) in weeks from start → days.
+  [
+    written (days at 0),
+    written (days at ((length of days) minus 1)!),
+    U8String of (length of days)
+  ] separated by " "
+}.
+
+core {cases of months} (List of Case) {
+  [
+    it should "start on Sunday" giving (page of "2023/03/19" from (sunday)) as "2023/02/26 2023/04/01 35",
+    it should "start on Monday" giving (page of "2023/03/19" from (monday)) as "2023/02/27 2023/04/02 35",
+    it should "show four weeks for a February that fits in them" giving (page of "2026/02/10" from (sunday)) as "2026/02/01 2026/02/28 28",
+    it should "show six weeks for a month that starts on a Saturday" giving (page of "2026/08/31" from (sunday)) as "2026/07/26 2026/09/05 42",
+    it should "go to the next year" giving (written (first day after the month of (day "2026/12/31"))) as "2027/01/01",
+    it should "go to the month after a short one" giving (written (first day after the month of (day "2024/02/01"))) as "2024/03/01",
+    it should "go to the year before" giving (written (month before the one of (day "2027/01/31"))) as "2026/12/01"
+  ]
+}.
+
+# --- The rows ---
+
+core {original calendar} Database {
+  database with [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "Date", $kind (FieldKind [$date (test dates)])],
+    TestField [$name "Tags", $kind (FieldKind [$multiple []])]
+  ] and rows [
+    "A|1678090778|",
+    "B|1677917978|",
+    "C|1679213978|",
+    "D|1678695578|",
+    "E|1678695578|"
+  ]
+}.
+
+core {calendar start} TableEditor {
+  (grid of (original calendar)) then (TableAction [$laidOut (Layout [$calendar nothing])])
+}.
+
+# The days that have rows, each one with them, and then the rows without a day.
+core {calendar of (TableEditor) $editor} U8String {
+  (editor $arranged) $calendar → calendar.
+  (entries of (calendar $days)) sorted by {Integer of (_ $key)}; map {
+    [written (_ $key), (_ $value) in field 0 of (editor $database)] separated by " "
+  } → days.
+  days followed by [["-", (calendar $noDay) in field 0 of (editor $database)] separated by " "]; separated by " | "
+}.
+
+core {dropped NaturalNumber $row on U8String $text in (TableEditor) $editor} TableEditor {
+  (editor then (TableAction [$dragged (Dragged [$row (row row)])])) then (TableAction [$droppedOnDay (day text)])
+}.
+
+core {date of NaturalNumber $row in (TableEditor) $editor} U8String {
+  editor $database → database.
+  text of (row row) with ((row (row row) of database)! $times) in ((field (field 1) of database)! $column)
+}.
+
+# The first row with a time and an end three days later.
+core {timed} TableEditor {
+  CellPlace [$row (row 0), $field (field 1)] → place.
+  ((calendar start) then (TableAction [
+    $cell [
+      $place place,
+      $change (CellChange [$time [$time (time in "18:05")!, $isEnd false]])
+    ]
+  ])) then (TableAction [$cell [$place place, $change (CellChange [$endShown true])]]) → shown.
+  shown then (TableAction [
+    $cell [
+      $place place,
+      $change (CellChange [$day [$day (day "2023/03/09"), $isEnd true]])
+    ]
+  ])
+}.
+
+core {cases of rows} (List of Case) {
+  [
+    # calendar_get_events_test
+    it should "have each row on its day" giving (calendar of (calendar start)) as "2023/03/04 B | 2023/03/06 A | 2023/03/13 D,E | 2023/03/19 C | - ",
+    # rescheduling events
+    it should "move a row to the day where a person drops it" giving (calendar of (dropped 0 on "2023/03/13" in (calendar start))) as "2023/03/04 B | 2023/03/13 A,D,E | 2023/03/19 C | - ",
+    it should "keep the time of a row that goes to another day" giving (date of 0 in (dropped 0 on "2023/03/31" in (timed))) as "2023/03/31 18:05 → 2023/04/03 18:05",
+    it should "take back a row with undo" giving (calendar of ((dropped 0 on "2023/03/13" in (calendar start)) then (TableAction [$undone nothing]))) as (calendar of (calendar start)),
+    it should "list a row without its date apart" giving (calendar of ((calendar start) then (TableAction [
+      $cell [
+        $place (CellPlace [$row (row 2), $field (field 1)]),
+        $change (CellChange [$cleared nothing])
+      ]
+    ]))) as "2023/03/04 B | 2023/03/06 A | 2023/03/13 D,E | - C",
+    # creating and editing calendar events
+    it should "put a new row on the day of its button" giving (calendar of ((calendar start) then (TableAction [$rowAddedOn (day "2023/03/06")]))) as "2023/03/04 B | 2023/03/06 A, | 2023/03/13 D,E | 2023/03/19 C | - ",
+    # grid_to_calendar_layout_test
+    it should "make a field with dates when there is none" giving (calendar of ((grid of (without dates)) then (TableAction [$laidOut (Layout [$calendar nothing])]))) as "- A,B,C",
+    it should "put the earlier rows of a day first" giving (calendar of (dropped 3 on "2023/03/06" in (timed))) as "2023/03/04 B | 2023/03/06 D,A | 2023/03/13 E | 2023/03/19 C | - ",
+    it should "have no days when its field is not a date any more" giving (calendar of ((calendar start) then (TableAction [$fieldTurned [$field (field 1), $kind (FieldKind [$text nothing])]]))) as "- ",
+    it should "have no days when its field is gone" giving (calendar of ((calendar start) then (TableAction [$fieldRemoved (field 1)]))) as "- "
+  ]
+}.
+
+core {without dates} Database {
+  database with [TestField [$name "Name", $kind (FieldKind [$text nothing])]] and rows ["A", "B", "C"]
+}.
+
+# --- The months that a person sees ---
+
+core {shown in (TableEditor) $editor} U8String {[written (editor $month), written (editor $day)] separated by " "}.
+
+core {cases of the page} (List of Case) {
+  [
+    it should "start with the month of today" giving (shown in (calendar start)) as "2027/01/01 2027/01/15",
+    it should "choose the first day of another month" giving (shown in ((calendar start) then (TableAction [$monthShown (day "2027/02/20")]))) as "2027/02/01 2027/02/01",
+    it should "choose today when its month comes back" giving (shown in (((calendar start) then (TableAction [$monthShown (day "2027/02/20")])) then (TableAction [$monthShown (day "2027/01/03")]))) as "2027/01/01 2027/01/15"
+  ]
+}.
+
+shell {main} Nothing {
+  check (cases of months).
+  check (cases of rows).
+  check (cases of the page).
+}.
