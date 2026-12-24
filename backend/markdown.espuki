@@ -1,0 +1,240 @@
+# Text in Markdown as blocks, for what a person pastes from other programs. A sign that has no end stays as text, so any
+# text gives a document with all of its letters.
+import "blocks.espuki" only [BlockContent, BlockTree, HeadingLevel, TextKind, {_ can hold blocks}, {_ written with _}, {divider}, {paragraph}].
+import "identifiers.espuki" only [BlockId, {block identifier from _}].
+import "lists.espuki" only [{_ is there}].
+import "rich_text.espuki" only [LinkAddress, RichText, TextStyle, {_ and _}, {_ begins with _}, {_ is a space}, {_ styled as _}, {link to _}, {no text}, {plain _}, {plain style}].
+
+# The name of the blocks that are in no document yet. A paste gives each one a name of its own.
+core {name of a new block} BlockId {(block identifier from "new")!}.
+
+core {new BlockContent $content around (List of BlockTree) $inside} BlockTree {
+  BlockTree [$id (name of a new block), $content content, $inside inside]
+}.
+
+# --- Inside a line ---
+
+# The part before a sign and the part after it, or nothing when the sign is not there.
+Struct [$before U8String, $after U8String] → Cut.
+
+core {U8String $text cut at U8String $sign} Cut? {
+  text split by sign → parts.
+  ((length of parts) greater than 1) match [
+    $true {(Cut?) [$some (Cut [$before (parts at 0), $after ((parts without first 1) separated by sign)])]},
+    $false {nothing}
+  ]
+}.
+
+# A sign that goes around some letters, and their style.
+Struct [$sign U8String, $style TextStyle, $isCode Boolean] → Wrapping.
+
+core {wrappings in TextStyle $style} (List of Wrapping) {
+  [
+    Wrapping [$sign "`", $style (style with [$code (true)]), $isCode (true)],
+    Wrapping [$sign "**", $style (style with [$bold (true)]), $isCode (false)],
+    Wrapping [$sign "__", $style (style with [$bold (true)]), $isCode (false)],
+    Wrapping [$sign "~~", $style (style with [$strikethrough (true)]), $isCode (false)],
+    Wrapping [$sign "*", $style (style with [$italic (true)]), $isCode (false)],
+    Wrapping [$sign "_", $style (style with [$italic (true)]), $isCode (false)]
+  ]
+}.
+
+core {U8String $text without first U8String $start} U8String {U8String of (((List of Char) of text) without first (length of start))}.
+
+core {U8String $text is blank} Boolean {((List of Char) of text) all {_ is a space}}.
+
+# The letters that a sign at the start of a text goes around, and what follows them.
+core {U8String $text wrapped by U8String $sign} Cut? {
+  (text begins with sign) match [
+    $false {nothing},
+    $true {
+      ((text without first sign) cut at sign) match [
+        $none {nothing},
+        $some {
+          _ $before → inner.
+          (List of Char) of inner → letters.
+          # `2 * 3 * 4` has no style: the letters next to the signs are not spaces.
+          ((first of letters) match [$none {true}, $some {_ is a space}]) or ((last of letters) match [$none {true}, $some {_ is a space}]) → isLoose.
+          isLoose match [$true {nothing}, $false {(text without first sign) cut at sign}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {link at the start of U8String $text} (Struct [$title U8String, $link LinkAddress, $after U8String])? {
+  (text begins with "[") match [$true {(text without first "[") cut at "]("}, $false {nothing}] → (Cut?) opened.
+  opened match [
+    $none {nothing},
+    $some {
+      _ → opening.
+      ((opening $after) cut at ")") match [
+        $none {nothing},
+        $some {
+          _ → closing.
+          (link to (closing $before)) match [
+            $none {nothing},
+            $some {
+              ((Struct [$title U8String, $link LinkAddress, $after U8String])?) [
+                $some [$title (opening $before), $link _, $after (closing $after)]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {U8String $letter can start a style} Boolean {["`", "*", "_", "~", "["] contains letter}.
+
+# The letters of a text up to the first one that can start a style, which is not the first letter of all.
+core {plain start of U8String $text} U8String {
+  (List of Char) of text → letters.
+  first of ((letters numbered) keep {
+    _ → place.
+    ((place $index) greater than 0) and ((U8String of ((List of Char) of [place $item])) can start a style)
+  }); match [$none {text}, $some {U8String of (first (_ $index) of letters)}]
+}.
+
+core {styled line U8String $text in TextStyle $style} RichText {
+  (text equals "") match [
+    $true {no text},
+    $false {
+      (link at the start of text) match [
+        $some {
+          _ → found.
+          (styled line (found $title) in (style with [$link (found $link)])) and (styled line (found $after) in style)
+        },
+        $none {
+          first of ((wrappings in style) keep {(text wrapped by (_ $sign)) is there}); match [
+            $some {
+              _ → wrapping.
+              (text wrapped by (wrapping $sign))! → cut.
+              (wrapping $isCode) match [
+                $true {(cut $before) styled as (wrapping $style)},
+                $false {styled line (cut $before) in (wrapping $style)}
+              ]; _ and (styled line (cut $after) in style)
+            },
+            $none {
+              plain start of text → start.
+              (start styled as style) and (styled line (text without first start) in style)
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Lines ---
+
+# A line with its margin in spaces, its content and whether the content was in lines of code.
+Struct [$margin NaturalNumber, $content BlockContent] → MarkdownLine.
+
+core {margin of U8String $line} NaturalNumber {
+  (List of Char) of line → letters.
+  first of ((letters numbered) keep {not ((_ $item) is a space)}); match [$none {0}, $some {_ $index}]
+}.
+
+Struct [$sign U8String, $kind TextKind] → LineStart.
+
+core {line starts} (List of LineStart) {
+  ((["# ", "## ", "### ", "#### ", "##### ", "###### "] numbered) map {
+    LineStart [$sign (_ $item), $kind (TextKind [$heading (HeadingLevel of (Integer of ((_ $index) plus 1)!)!)!])]
+  }) followed by [
+    LineStart [$sign "- [ ] ", $kind (TextKind [$todo (false)])],
+    LineStart [$sign "- [x] ", $kind (TextKind [$todo (true)])],
+    LineStart [$sign "* [ ] ", $kind (TextKind [$todo (false)])],
+    LineStart [$sign "* [x] ", $kind (TextKind [$todo (true)])],
+    LineStart [$sign "- ", $kind (TextKind [$bulleted (nothing)])],
+    LineStart [$sign "* ", $kind (TextKind [$bulleted (nothing)])],
+    LineStart [$sign "+ ", $kind (TextKind [$bulleted (nothing)])],
+    LineStart [$sign "> ", $kind (TextKind [$quote (nothing)])]
+  ]
+}.
+
+core {number at the start of U8String $line} NaturalNumber? {
+  (line cut at ". ") match [
+    $none {nothing},
+    $some {
+      _ $before → digits.
+      (((List of Char) of digits) all {(_ at least "0") and (_ at most "9")}) match [
+        $true {NaturalNumber from digits},
+        $false {nothing}
+      ]
+    }
+  ]
+}.
+
+core {content of the line U8String $line} BlockContent {
+  (["---", "***", "___"] contains line) match [
+    $true {divider},
+    $false {
+      first of (line starts) where {line begins with (_ $sign)}; match [
+        $some {(_ $kind) written with (styled line (line without first (_ $sign)) in (plain style))},
+        $none {
+          (number at the start of line) match [
+            $some {(TextKind [$numbered _]) written with (styled line ((line cut at ". ")! $after) in (plain style))},
+            $none {(paragraph) written with (styled line line in (plain style))}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {trees of (List of MarkdownLine) $lines} (List of BlockTree) {
+  (first of lines) match [
+    $none {[]},
+    $some {
+      _ → line.
+      lines without first 1 → rest.
+      ((line $content) can hold blocks) match [
+        $true {
+          (first of ((rest numbered) keep {((_ $item) $margin) at most (line $margin)})) match [$none {length of rest}, $some {_ $index}]
+        },
+        $false {0}
+      ] → inside.
+      [new (line $content) around (trees of (first inside of rest))] followed by (trees of (rest without first inside))
+    }
+  ]
+}.
+
+core {code in U8String $text as U8String $language} BlockContent {
+  (language equals "") match [$true {nothing}, $false {(U8String?) [$some language]}] → (U8String?) named.
+  (TextKind [$code named]) written with (plain text)
+}.
+
+core {lines of the text U8String $text} (List of MarkdownLine) {
+  text split by "\n"; keep {not (_ is blank)}; map {
+    _ → line.
+    margin of line → margin.
+    (List of Char) of line; _ without first margin; U8String of _ → content.
+    MarkdownLine [$margin margin, $content (content of the line content)]
+  }
+}.
+
+# The blocks of a text in Markdown. The parts between lines with three backquotes are code.
+core {blocks in the markdown U8String $text} (List of BlockTree) {
+  (("\n" joined with ((text split by "\r") separated by "")) split by "\n```") numbered → parts.
+  # A last sign without an end is text.
+  ((remainder of (length of parts) divided by 2) equals 1) → isWhole.
+  parts fold from ((List of MarkdownLine) of []) {
+    _ → step.
+    (step $item) $item → part.
+    ((remainder of ((step $item) $index) divided by 2) equals 1) and (isWhole or (((step $item) $index) less than ((length of parts) minus 1)!)) → isCode.
+    isCode match [
+      $true {
+        (part cut at "\n") match [$none {Cut [$before part, $after ""]}, $some {_}] → cut.
+        (step $accumulated) followed by [MarkdownLine [$margin 0, $content (code in (cut $after) as (cut $before))]]
+      },
+      $false {(step $accumulated) followed by (lines of the text part)}
+    ]
+  }; trees of _
+}.
+
+# The blocks of a text without any signs: a paragraph for each line, as the original pastes plain text.
+core {blocks in the plain text U8String $text} (List of BlockTree) {
+  ((text split by "\r") separated by "") split by "\n"; map {new ((paragraph) written with (plain _)) around []}
+}.

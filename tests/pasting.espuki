@@ -1,0 +1,57 @@
+# What a person gets when they paste a page or a text in Markdown. The results are the ones of the decoders of
+# `appflowy-editor` at `470c4e7` (`test/plugins/html`, `test/plugins/markdown`), and of how browsers show the spaces of a
+# page.
+import "../backend/blocks.espuki" only [BlockTree].
+import "../backend/document.espuki" only [{document of _}].
+import "../backend/drafts.espuki".
+import "../backend/json_values.espuki" only [{value of _ in _}].
+import "../backend/block_actions.espuki" only [{copies of _ with _}].
+import "../backend/markdown.espuki" only [{blocks in the markdown _}].
+import "../backend/pasted_pages.espuki" only [PagePart, {blocks in the page _}].
+import "json" only [{json value of _}].
+import "tools/cases.espuki".
+import "tools/outline.espuki".
+
+core {(List of BlockTree) $trees as an outline} U8String {
+  outline of (draft of (document of ((copies of trees with (test names)) $trees))! with (nothing) and (test names))
+}.
+
+# The parts of a page as `ui/editor.js` sends them.
+core {page U8String $json} U8String {
+  (json value of json) match [
+    $invalid {_ $message},
+    $valid {
+      (value of (List of PagePart) in _) match [
+        $none {"The JSON is not a page."},
+        $some {(blocks in the page _) as an outline}
+      ]
+    }
+  ]
+}.
+
+core {markdown U8String $text} U8String {(blocks in the markdown text) as an outline}.
+
+core {page cases} (List of Case) {
+  [
+    it should "read headings and paragraphs" giving (page "[{\"element\":{\"tag\":\"h2\",\"parts\":[{\"text\":\"Title\"}]}},{\"text\":\"\\n  \"},{\"element\":{\"tag\":\"p\",\"parts\":[{\"text\":\"Some \\n   words\"}]}}]") as "h2 Title\np Some words",
+    it should "read the styles of tags and of the page" giving (page "[{\"element\":{\"tag\":\"p\",\"parts\":[{\"element\":{\"tag\":\"strong\",\"parts\":[{\"text\":\"a\"}]}},{\"text\":\" \"},{\"element\":{\"tag\":\"span\",\"isItalic\":true,\"parts\":[{\"text\":\"b\"}]}}]}}]") as "p <b:a> <i:b>",
+    it should "read lists inside lists" giving (page "[{\"element\":{\"tag\":\"ul\",\"parts\":[{\"text\":\"\\n\"},{\"element\":{\"tag\":\"li\",\"parts\":[{\"text\":\"One\"},{\"element\":{\"tag\":\"ol\",\"parts\":[{\"element\":{\"tag\":\"li\",\"parts\":[{\"element\":{\"tag\":\"p\",\"parts\":[{\"text\":\"Two\"}]}}]}}]}}]}},{\"element\":{\"tag\":\"li\",\"parts\":[{\"text\":\"Three\"}]}}]}}]") as "b One\n  n Two\nb Three",
+    it should "read the tasks of a list" giving (page "[{\"element\":{\"tag\":\"ul\",\"parts\":[{\"element\":{\"tag\":\"li\",\"parts\":[{\"element\":{\"tag\":\"input\",\"isBox\":true,\"isDone\":true}},{\"text\":\" Done\"}]}},{\"element\":{\"tag\":\"li\",\"parts\":[{\"element\":{\"tag\":\"input\",\"isBox\":true}},{\"text\":\" To do\"}]}}]}}]") as "x Done\nt To do",
+    it should "keep the spaces of code and its language" giving (page "[{\"element\":{\"tag\":\"pre\",\"parts\":[{\"element\":{\"tag\":\"code\",\"language\":\"hljs language-rust\",\"parts\":[{\"text\":\"fn a() {\\n  b\\n}\\n\"}]}}]}}]") as "code fn a() {/  b/}",
+    it should "read quotes, lines and breaks" giving (page "[{\"element\":{\"tag\":\"blockquote\",\"parts\":[{\"element\":{\"tag\":\"p\",\"parts\":[{\"text\":\"One\"}]}},{\"element\":{\"tag\":\"p\",\"parts\":[{\"text\":\"Two\"}]}}]}},{\"element\":{\"tag\":\"hr\"}},{\"text\":\"a\"},{\"element\":{\"tag\":\"br\"}},{\"text\":\" b\"}]") as "q One\n  p Two\n---\np a/b",
+    it should "read links and leave the ones that run code as text" giving (page "[{\"element\":{\"tag\":\"a\",\"link\":\"https://appflowy.com/a?b=1\",\"parts\":[{\"text\":\"good\"}]}},{\"element\":{\"tag\":\"a\",\"link\":\"javascript:alert(1)\",\"parts\":[{\"text\":\"bad\"}]}}]") as "p <l https://appflowy.com/a?b=1:good>bad"
+  ]
+}.
+
+core {markdown cases} (List of Case) {
+  [
+    it should "read headings, lists and quotes" giving (markdown "# Title\n\nSome text\n- One\n  - Two\n1. Three\n> Four\n---\n- [ ] To do\n- [x] Done") as "h1 Title\np Some text\nb One\n  b Two\nn1 Three\nq Four\n---\nt To do\nx Done",
+    it should "read the styles of a line" giving (markdown "a **bold** and *it* and `co*de` and ~~no~~ [link](https://a.b)") as "p a <b:bold> and <i:it> and <m:co*de> and <s:no> <l https://a.b:link>",
+    it should "read a style inside another one" giving (markdown "**bold *both* end**") as "p <b:bold ><b i:both><b: end>",
+    it should "keep signs without an end" giving (markdown "2 * 3 * 4 and [a] and **b") as "p 2 * 3 * 4 and [a] and **b",
+    it should "read code with its lines" giving (markdown "Before\n```rust\nfn a() {\n  # b\n}\n```\nAfter") as "p Before\ncode fn a() {/  # b/}\np After",
+    it should "keep code without an end" giving (markdown "a\n```\nb") as "p a\np b"
+  ]
+}.
+
+shell {main} Nothing {check (flattened [page cases, markdown cases])}.
