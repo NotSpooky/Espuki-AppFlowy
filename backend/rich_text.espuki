@@ -1,0 +1,215 @@
+# The text of a block: letters with their style. A position in a text counts characters (code points), and a run is a part
+# whose letters have the same style.
+import "lists.espuki" only [{_ is there}].
+
+Sum [
+  $gray Nothing, $brown Nothing, $orange Nothing, $yellow Nothing, $green Nothing, $blue Nothing, $purple Nothing,
+  $pink Nothing, $red Nothing
+] → TextColor.
+
+Sum [
+  $gray Nothing, $brown Nothing, $orange Nothing, $yellow Nothing, $green Nothing, $blue Nothing, $purple Nothing,
+  $pink Nothing, $red Nothing, $lime Nothing, $aqua Nothing
+] → BackgroundColor.
+
+# The kinds of address that a link can have. Any other one, such as `javascript:`, could run code.
+core {link starts} (List of U8String) {["https://", "http://", "mailto:"]}.
+
+core {U8String $text begins with U8String $start} Boolean {
+  (U8String of (first (length of start) of ((List of Char) of text))) equals start
+}.
+
+core {Char $letter is a space} Boolean {[" ", "\n", "\t", "\r"] contains (U8String of ((List of Char) of [letter]))}.
+
+core {U8String $address is safe for a link} Boolean {
+  (List of Char) of address → letters.
+  ((link starts) any {address begins with _}) and (not (letters any {(_ less than "!") or (_ equals "\u{7f}")}))
+}.
+
+U8String made by [
+  # The address that a person wrote or that a document from outside has. One without its kind, such as `appflowy.com`, is
+  # one of the web, as in the original.
+  core {link to U8String $address} LinkAddress? {
+    (address is safe for a link) match [
+      $true {(LinkAddress?) [$some (LinkAddress of address)]},
+      $false {
+        ((address split by "/") at 0) split by ":" → parts.
+        "https://" joined with address → complete.
+        ((((length of parts) equals 1) and ((parts at 0) looks like a host)) and (complete is safe for a link)) match [
+          $true {(LinkAddress?) [$some (LinkAddress of complete)]},
+          $false {nothing}
+        ]
+      }
+    ]
+  }
+] → LinkAddress.
+
+# Whether a text without `:` and `/` can be the name of a site: at least two parts between points.
+core {U8String $text looks like a host} Boolean {
+  text split by "." → parts.
+  ((length of parts) greater than 1) and (parts all {not (_ equals "")})
+}.
+
+Struct [
+  $bold Boolean,
+  $italic Boolean,
+  $underline Boolean,
+  $strikethrough Boolean,
+  $code Boolean,
+  $color TextColor?,
+  $background BackgroundColor?,
+  $link LinkAddress?
+] → TextStyle.
+
+core {plain style} TextStyle {
+  TextStyle [
+    $bold (false), $italic (false), $underline (false), $strikethrough (false), $code (false), $color (nothing),
+    $background (nothing), $link (nothing)
+  ]
+}.
+
+Struct [$text U8String, $style TextStyle] → TextRun.
+
+# The runs so far, and the one that is still growing.
+core {(List of TextRun) $runs and then TextRun $next} (List of TextRun) {
+  ((next $text) equals "") match [
+    $true {runs},
+    $false {
+      (last of runs) match [
+        $none {[next]},
+        $some {
+          _ → before.
+          ((before $style) equals (next $style)) match [
+            $true {(runs without last 1) followed by [before with [$text ((before $text) joined with (next $text))]]},
+            $false {runs followed by [next]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Two equal texts always have equal runs: none is empty, and two that follow each other have different styles.
+Struct [$runs (List of TextRun)] made by [
+  core {rich text of (List of TextRun) $runs} RichText {
+    RichText [$runs (runs fold from ((List of TextRun) of []) {(_ $accumulated) and then (_ $item)})]
+  }
+] → RichText.
+
+core {U8String $text styled as TextStyle $style} RichText {rich text of [TextRun [$text text, $style style]]}.
+
+core {plain U8String $text} RichText {text styled as (plain style)}.
+
+core {no text} RichText {rich text of []}.
+
+core {letters of RichText $text} U8String {((text $runs) map {_ $text}) separated by ""}.
+
+core {size of RichText $text} NaturalNumber {
+  (text $runs) fold from (NaturalNumber of 0) {((_ $accumulated) plus (length of ((_ $item) $text)))!}
+}.
+
+core {RichText $text is empty} Boolean {(length of (text $runs)) equals 0}.
+
+core {RichText $first and RichText $second} RichText {rich text of ((first $runs) followed by (second $runs))}.
+
+core {letters of U8String $text from NaturalNumber $start until NaturalNumber $stop} U8String {
+  U8String of (((List of Char) of text) from start until stop)
+}.
+
+# A position in a text, or the end of the text for one that is past it.
+core {NaturalNumber $position within RichText $text} NaturalNumber {
+  size of text → end.
+  (position less than end) match [$true {position}, $false {end}]
+}.
+
+# The runs of a part of a text, while they are counted: the position of the next one and what is already there.
+Struct [$position NaturalNumber, $runs (List of TextRun)] → Cutting.
+
+core {least of NaturalNumber $first and NaturalNumber $second} NaturalNumber {
+  (first less than second) match [$true {first}, $false {second}]
+}.
+
+core {greatest of NaturalNumber $first and NaturalNumber $second} NaturalNumber {
+  (first greater than second) match [$true {first}, $false {second}]
+}.
+
+# The part of a run that is between two positions, for a run that goes from one position to another.
+core {
+  TextRun $run from NaturalNumber $first until NaturalNumber $last between NaturalNumber $start and NaturalNumber $stop
+} (List of TextRun) {
+  ((first at least start) and (last at most stop)) match [
+    $true {[run]},
+    $false {
+      ((first less than stop) and (last greater than start)) match [
+        $true {
+          ((greatest of first and start) minus first)! → from.
+          ((least of last and stop) minus first)! → until.
+          [run with [$text (letters of (run $text) from from until until)]]
+        },
+        $false {[]}
+      ]
+    }
+  ]
+}.
+
+# The part of a text between two positions. A position past the end is the end.
+core {part of RichText $text from NaturalNumber $start until NaturalNumber $stop} RichText {
+  (text $runs) fold from (Cutting [$position 0, $runs []]) {
+    _ → step.
+    step $accumulated → cutting.
+    step $item → run.
+    cutting $position → first.
+    (first plus (length of (run $text)))! → last.
+    Cutting [$position last, $runs ((cutting $runs) followed by (run from first until last between start and stop))]
+  } → cut.
+  rich text of (cut $runs)
+}.
+
+core {RichText $text until NaturalNumber $stop} RichText {part of text from 0 until stop}.
+
+core {RichText $text from NaturalNumber $start} RichText {part of text from start until (size of text)}.
+
+# The text with another one in the place of `count` letters.
+core {
+  RichText $text with RichText $added in the place of NaturalNumber $count letters at NaturalNumber $start
+} RichText {
+  ((text until start) and added) and (text from (start plus count)!)
+}.
+
+core {RichText $text with each style after (Block [$input TextStyle, $result TextStyle]) $change} RichText {
+  rich text of ((text $runs) map {
+    _ → run.
+    run with [$style (change of (run $style))]
+  })
+}.
+
+core {every style of RichText $text meets (Block [$input TextStyle, $result Boolean]) $condition} Boolean {
+  (text $runs) all {condition of (_ $style)}
+}.
+
+# The style that a letter gets when a person writes it at a position, as in the original: the one of the letter before
+# it, or at the start of a text the one of the first letter, unless it is a link. Code and links only grow from the inside.
+core {style for writing in RichText $text at NaturalNumber $position} TextStyle {
+  first of (((text from position) $runs) map {_ $style}) → next.
+  (position equals 0) match [
+    $true {
+      next match [
+        $none {plain style},
+        $some {
+          _ → first.
+          ((first $link) is there) match [$true {plain style}, $false {first}]
+        }
+      ]
+    },
+    $false {
+      last of (((text until position) $runs) map {_ $style}); match [
+        $none {plain style},
+        $some {
+          _ → before.
+          next match [$none {false}, $some {(_ $code) or ((_ $link) is there)}] → goesOn.
+          goesOn match [$true {before}, $false {before with [$code (false), $link (nothing)]}]
+        }
+      ]
+    }
+  ]
+}.

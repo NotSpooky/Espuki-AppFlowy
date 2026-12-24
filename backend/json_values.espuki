@@ -1,0 +1,285 @@
+# The values of the app as JSON and back, for the files of the disk and for the messages with the editor of the page
+# (`ui/editor.js`). A struct is an object with its fields, a variant of a sum without a value is its name, and another one
+# is an object with one member, as `{"todo":true}`.
+#
+# A member that is not there means nothing, `false` or no items, and what is written leaves those out. The types that only
+# their own functions can make, such as an identifier or a link, go through those functions, so a text from outside never
+# becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
+# how a type is written changes both.
+import "blocks.espuki" only [TextKind, WrittenBlock, {_ with _}].
+import "identifiers.espuki" only [BlockId, PageId, {block identifier from _}, {page identifier from _}].
+import "json".
+import "lists.espuki" only [{_ is there}].
+import "rich_text.espuki" only [LinkAddress, RichText, TextRun, {link to _}, {rich text of _}].
+import "types" only [{fields of _}, {variants of _}].
+
+# --- To JSON ---
+
+Struct [$name U8String, $value JsonText?] → Member.
+
+core {object with (List of Member) $members} JsonText {
+  json of ((members keep {(_ $value) is there}) fold from ((Map [$key U8String, $value JsonText]) of []) {
+    _ → step.
+    (step $accumulated) with ((step $item) $name) as ((step $item) $value)!
+  })
+}.
+
+# The value of a member, or nothing for one that the reader fills in.
+core {member of (Type $given) $value} JsonText? {
+  (structure of given) match [
+    $optional {value match [$none {nothing}, $some {(JsonText?) [$some (json from _)]}]},
+    $list {((length of value) equals 0) match [$true {nothing}, $false {(JsonText?) [$some (json from value)]}]},
+    $sum {
+      (given equals Boolean) match [
+        $true {value match [$true {(JsonText?) [$some (json of value)]}, $false {nothing}]},
+        $false {(JsonText?) [$some (json from value)]}
+      ]
+    },
+    $struct {(JsonText?) [$some (json from value)]},
+    $bounded {(JsonText?) [$some (json from value)]},
+    $map {(JsonText?) [$some (json from value)]},
+    $other {(JsonText?) [$some (json from value)]},
+    $block {nothing},
+    $promise {nothing},
+    $deferred {nothing},
+    $queue {nothing}
+  ]
+}.
+
+core {json from (Type $given) $value} JsonText {
+  (given equals RichText) match [
+    $true {json from (value $runs)},
+    $false {
+      (structure of given) match [
+        $struct {
+          object with (_ map {
+            _ $name → name.
+            Member [$name (U8String of name), $value (member of (value name))]
+          })
+        },
+        $sum {(given equals Boolean) match [$true {json of value}, $false {json of variant value}]},
+        $list {json of (value map {json from _})},
+        $optional {value match [$none {json null}, $some {json from _}]},
+        $bounded {json of (Integer of value)},
+        $other {
+          (given equals JsonText) match [
+            $true {value},
+            $false {(is a name of texts given) match [$true {json of (U8String of value)}, $false {json of value}]}
+          ]
+        },
+        $map {no json for given},
+        $block {no json for given},
+        $promise {no json for given},
+        $deferred {no json for given},
+        $queue {no json for given}
+      ]
+    }
+  ]
+}.
+
+core {is a name of texts Type $given} Boolean {[BlockId, PageId, LinkAddress] contains given}.
+
+core {json of variant (Type $given) $value} JsonText {
+  value match {
+    _ → variant.
+    U8String of (variant $name) → name.
+    ((variant $type) equals Nothing) match [
+      $true {json of name},
+      $false {object with [Member [$name name, $value ((JsonText?) [$some (json from (variant $value))])]]}
+    ]
+  }
+}.
+
+core {no json for Type $given} JsonText {
+  assert (not (given equals given)) because "The app writes texts, numbers, Booleans, lists, optional values, structs and sums.".
+  json null
+}.
+
+# --- From JSON ---
+
+core {value of Type $wanted in Json $given} wanted? {
+  (wanted equals BlockId) match [
+    $true {(text of given) match [$none {nothing}, $some {block identifier from _}]},
+    $false {
+      (wanted equals PageId) match [
+        $true {(text of given) match [$none {nothing}, $some {page identifier from _}]},
+        $false {
+          (wanted equals LinkAddress) match [
+            $true {(text of given) match [$none {nothing}, $some {link to _}]},
+            $false {
+              (wanted equals RichText) match [
+                $true {
+                  (value of (List of TextRun) in given) match [
+                    $none {nothing},
+                    $some {(wanted?) [$some (rich text of _)]}
+                  ]
+                },
+                $false {
+                  (wanted equals WrittenBlock) match [$true {written block in given}, $false {plain value of wanted in given}]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {written block in Json $given} WrittenBlock? {
+  (value of TextKind at "kind" in given) match [
+    $none {nothing},
+    $some {
+      _ → kind.
+      (value of RichText at "text" in given) match [
+        $none {nothing},
+        $some {(WrittenBlock?) [$some (kind with _)]}
+      ]
+    }
+  ]
+}.
+
+# The fields of a struct while the program reads them: each one is there or not.
+core {Parts of Type $wanted} Type {
+  Struct ((fields of wanted)! map {TypeMember [$name (_ $name), $type ((_ $type)?)]})
+}.
+
+core {plain value of Type $wanted in Json $given} wanted? {
+  (structure of wanted) match [
+    $struct {
+      _ → members.
+      (Parts of wanted) (members map {
+        _ → member.
+        (member $name) (value of (member $type) at (U8String of (member $name)) in given)
+      }) → parts.
+      (members map {
+        _ $name → name.
+        (parts name) is there
+      }) → found.
+      (((kind of given) equals (JsonKind [$object (nothing)])) and (found all {_})) match [
+        $false {nothing},
+        $true {
+          (wanted?) [
+            $some (wanted (members map {
+              _ $name → name.
+              name (parts name)!
+            }))
+          ]
+        }
+      ]
+    },
+    $list {
+      _ → item.
+      (items of given) match [
+        $none {nothing},
+        $some {
+          _ map {value of item in _} → found.
+          (found all {_ is there}) match [$true {(wanted?) [$some (found map {_!})]}, $false {nothing}]
+        }
+      ]
+    },
+    $optional {
+      _ → inner.
+      (given is null) match [
+        $true {(wanted?) [$some (wanted of ((inner?) of (nothing)))]},
+        $false {
+          (value of inner in given) match [$none {nothing}, $some {(wanted?) [$some (wanted of ((inner?) [$some _]))]}]
+        }
+      ]
+    },
+    $bounded {
+      _ → bounds.
+      (integer of given) match [
+        $none {nothing},
+        $some {
+          _ → number.
+          ((number at least (bounds $minimum)) and (number at most (bounds $maximum))) match [
+            $true {(wanted?) [$some (wanted of number)!]},
+            $false {nothing}
+          ]
+        }
+      ]
+    },
+    $sum {(wanted equals Boolean) match [$true {truth of given}, $false {variant of wanted in given}]},
+    $other {simple value of wanted in given},
+    $map {no value of wanted},
+    $block {no value of wanted},
+    $promise {no value of wanted},
+    $deferred {no value of wanted},
+    $queue {no value of wanted}
+  ]
+}.
+
+# The variant with the name in a text, or in the only member of an object.
+core {variant of Type $wanted in Json $given} wanted? {
+  (members of given) match [$none {0}, $some {length of _}] → members.
+  (variants of wanted)! fold from ((wanted?) of (nothing)) {
+    _ → step.
+    step $item → variant.
+    U8String of (variant $name) → name.
+    ((variant $type) equals Nothing) match [
+      $true {
+        ((text of given) equals ((U8String?) [$some name])) match [
+          $true {(wanted?) [$some (wanted [(variant $name) (nothing)])]},
+          $false {step $accumulated}
+        ]
+      },
+      $false {
+        ((members equals 1) match [$true {field name of given}, $false {nothing}]) match [
+          $none {step $accumulated},
+          $some {
+            (value of (variant $type) in _) match [
+              $none {step $accumulated},
+              $some {(wanted?) [$some (wanted [(variant $name) _])]}
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}.
+
+core {Json $given is null} Boolean {(kind of given) equals (JsonKind [$null (nothing)])}.
+
+core {value of Type $wanted at U8String $name in Json $object} wanted? {
+  (field name of object) match [
+    $some {value of wanted in _},
+    $none {
+      (structure of wanted) match [
+        $optional {(wanted?) [$some (wanted of (nothing))]},
+        $list {(wanted?) [$some (wanted of [])]},
+        $sum {(wanted equals Boolean) match [$true {(wanted?) [$some (false)]}, $false {nothing}]},
+        $struct {(wanted equals RichText) match [$true {(wanted?) [$some (rich text of [])]}, $false {nothing}]},
+        $other {nothing},
+        $bounded {nothing},
+        $map {nothing},
+        $block {nothing},
+        $promise {nothing},
+        $deferred {nothing},
+        $queue {nothing}
+      ]
+    }
+  ]
+}.
+
+core {simple value of Type $wanted in Json $given} wanted? {
+  (wanted equals U8String) match [
+    $true {text of given},
+    $false {
+      (wanted equals NaturalNumber) match [
+        $true {natural number of given},
+        $false {
+          (wanted equals Integer) match [
+            $true {integer of given},
+            $false {(wanted equals Float64) match [$true {float of given}, $false {no value of wanted}]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {no value of Type $wanted} wanted? {
+  assert (not (wanted equals wanted)) because "The app reads texts, numbers, Booleans, lists, optional values, structs and sums.".
+  nothing
+}.

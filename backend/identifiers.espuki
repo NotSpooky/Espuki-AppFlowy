@@ -1,0 +1,45 @@
+# The names of pages and blocks. Two devices that never talked to each other never make the same one: each run of the app
+# has an origin of its own, made of random bytes, and counts from there. So changes can go from one device to another
+# without a server that gives names.
+
+core {Char $letter can be in an identifier} Boolean {
+  ((letter at least "a") and (letter at most "z")) or ((letter at least "0") and (letter at most "9")) → isPlain.
+  isPlain or (letter equals "-")
+}.
+
+# A text that is also safe as the name of a file: letters from a to z, digits and `-`.
+core {U8String $text is an identifier} Boolean {
+  (List of Char) of text → letters.
+  (((length of letters) greater than 0) and ((length of letters) at most 64)) and (letters all {_ can be in an identifier})
+}.
+
+# What names what this run of the app makes: random letters, and how many names it has given.
+Struct [$origin U8String, $given NaturalNumber] made by [
+  # A run of the app. The text comes from at least 8 random bytes.
+  core {names from U8String $random} Names {
+    assert (random is an identifier) because "The origin of the names of pages and blocks has only letters from a to z and digits.".
+    assert ((length of random) at most 40) because "The origin of the names of pages and blocks leaves space for a number.".
+    Names [$origin random, $given 0]
+  },
+  core {Names $names after giving NaturalNumber $count} Names {names with [$given ((names $given) plus count)!]}
+] → Names.
+
+# The name that a run of the app gives after some others.
+core {name NaturalNumber $place after Names $names} U8String {
+  [names $origin, U8String of ((names $given) plus place)!] separated by "-"
+}.
+
+U8String made by [
+  core {block identifier from U8String $text} BlockId? {
+    (text is an identifier) match [$true {(BlockId?) [$some (BlockId of text)]}, $false {nothing}]
+  },
+  # The new block at a place among the ones of a change. The change then counts them in the names.
+  core {new block NaturalNumber $place after Names $names} BlockId {BlockId of (name place after names)}
+] → BlockId.
+
+U8String made by [
+  core {page identifier from U8String $text} PageId? {
+    (text is an identifier) match [$true {(PageId?) [$some (PageId of text)]}, $false {nothing}]
+  },
+  core {new page NaturalNumber $place after Names $names} PageId {PageId of (name place after names)}
+] → PageId.

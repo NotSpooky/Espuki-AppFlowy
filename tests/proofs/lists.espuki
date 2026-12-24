@@ -1,0 +1,21 @@
+# What the splice of `backend/lists.espuki` promises for lists of any type. Undo relies on it: a change of a text, of the
+# order of the blocks and of the tree of pages is a splice, and the splice that takes it back is another one.
+import "../../backend/lists.espuki" only [{_ with _ in the place of _ at _}, {_ items at _ of _}].
+import "proofs".
+
+core {
+  undoing a splice of Type $item with (List of item) $before and (List of item) $removed and (List of item) $after and (List of item) $added
+} Property {
+  (before followed by removed) followed by after → items.
+  items with added in the place of (length of removed) at (length of before) → changed.
+  changed with (((length of removed) items at (length of before) of items)) in the place of (length of added) at (length of before) → back.
+  always (back equals items)
+}.
+
+core {
+  the place of a splice of Type $item with (List of item) $before and (List of item) $removed and (List of item) $after and (List of item) $added
+} Property {
+  (before followed by removed) followed by after → items.
+  items with added in the place of (length of removed) at (length of before) → changed.
+  always (((length of added) items at (length of before) of changed) equals added)
+}.

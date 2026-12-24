@@ -1,0 +1,75 @@
+# The blocks of a document: what each kind has.
+import "identifiers.espuki" only [BlockId].
+import "rich_text.espuki" only [RichText, TextRun, {plain style}, {rich text of _}].
+
+Bounded [$minimum 1, $maximum 6] → HeadingLevel.
+
+# A list that opens and closes. With a level, its text looks like a heading.
+Struct [$isClosed Boolean, $level HeadingLevel?] → Toggle.
+
+# The kinds of block that have a text.
+Sum [
+  $paragraph Nothing,
+  $heading HeadingLevel,
+  $bulleted Nothing,
+  # The number of the first item, when the person wrote another one than 1.
+  $numbered NaturalNumber?,
+  # Whether it is done.
+  $todo Boolean,
+  $toggle Toggle,
+  $quote Nothing,
+  # Its icon, an emoji.
+  $callout U8String,
+  # Its language, or nothing to leave it to the app.
+  $code U8String?
+] → TextKind.
+
+core {TextKind $kind is code} Boolean {
+  kind match [
+    $paragraph {false}, $heading {false}, $bulleted {false}, $numbered {false}, $todo {false}, $toggle {false},
+    $quote {false}, $callout {false}, $code {true}
+  ]
+}.
+
+# A block with a text. The letters of code have no style.
+Struct [$kind TextKind, $text RichText] made by [
+  core {TextKind $kind with RichText $text} WrittenBlock {
+    (kind is code) match [
+      $true {
+        WrittenBlock [
+          $kind kind, $text (rich text of ((text $runs) map {TextRun [$text (_ $text), $style (plain style)]}))
+        ]
+      },
+      $false {WrittenBlock [$kind kind, $text text]}
+    ]
+  }
+] → WrittenBlock.
+
+Sum [$written WrittenBlock, $divider Nothing] → BlockContent.
+
+# Whether other blocks can be inside. The ones inside a heading would be a part of the document that no list shows, so
+# they go after it, as in the original.
+core {BlockContent $content can hold blocks} Boolean {
+  content match [
+    $divider {false},
+    $written {
+      (_ $kind) match [
+        $paragraph {true}, $heading {false}, $bulleted {true}, $numbered {true}, $todo {true}, $toggle {true},
+        $quote {true}, $callout {true}, $code {false}
+      ]
+    }
+  ]
+}.
+
+# A block with the ones inside it.
+Struct [$id BlockId, $content BlockContent, $inside (List of BlockTree)] → BlockTree.
+
+core {TextKind $kind written with RichText $text} BlockContent {BlockContent [$written (kind with text)]}.
+
+core {paragraph} TextKind {TextKind [$paragraph (nothing)]}.
+
+core {divider} BlockContent {BlockContent [$divider (nothing)]}.
+
+core {written part of BlockContent $content} WrittenBlock? {
+  content match [$divider {nothing}, $written {(WrittenBlock?) [$some _]}]
+}.
