@@ -1,19 +1,17 @@
 # A document: blocks with other blocks inside them, and the operations that change it. The state of the page, undo and the
 # file of a document all use these operations.
 import "blocks.espuki" only [BlockContent, BlockTree, {_ can hold blocks}, {written part of _}, {_ written with _}].
-import "identifiers.espuki" only [BlockId].
-import "lists.espuki" only [
-  {_ is there}, {_ with _ in the place of _ at _}, {position in _ of _}, {_ items at _ of _}
+import "forests.espuki" only [
+  {Around _}, {Forest of _ named by _}, {Placed of _ named by _}, {_ in order after _ in _}, {_ inserting _ at _ when _},
+  {_ moving _ from _ to _ when _}, {_ removing _ at _}, {around _ in _}, {_ of _ in _}
 ].
+import "identifiers.espuki" only [BlockId].
 import "rich_text.espuki" only [
   RichText, {part of _ from _ until _}, {size of _}, {_ with _ in the place of _ letters at _}
 ].
 
-# A block in its place: the one that it is inside of, if any, and the ones inside it, in their order.
-Struct [$content BlockContent, $parent BlockId?, $inside (List of BlockId)] → PlacedBlock.
-
 # The blocks of a document while something changes them. Only `Document` promises that they are a tree.
-Struct [$top (List of BlockId), $placed (Map [$key BlockId, $value PlacedBlock])] → Blocks.
+Forest of BlockContent named by BlockId → Blocks.
 
 # Between which blocks something is: inside a block or at the top, and after one of the blocks there or before all.
 Struct [$parent BlockId?, $after BlockId?] → Place.
@@ -43,191 +41,7 @@ core {inverse of Operation $operation} Operation {
 
 core {inverse of (List of Operation) $operations} (List of Operation) {(reversed operations) map {inverse of _}}.
 
-# --- Reading ---
-
-core {blocks inside BlockId? $parent in Blocks $blocks} (List of BlockId)? {
-  parent match [
-    $none {((List of BlockId)?) [$some (blocks $top)]},
-    $some {((blocks $placed) at _) match [$none {nothing}, $some {((List of BlockId)?) [$some (_ $inside)]}]}
-  ]
-}.
-
-# The position among the blocks inside the same one where something goes.
-core {position of Place $place in Blocks $blocks} NaturalNumber? {
-  (blocks inside (place $parent) in blocks) match [
-    $none {nothing},
-    $some {
-      _ → siblings.
-      (place $after) match [
-        $none {(NaturalNumber?) [$some 0]},
-        $some {
-          (position in siblings of _) match [$none {nothing}, $some {(NaturalNumber?) [$some (_ plus 1)!]}]
-        }
-      ]
-    }
-  ]
-}.
-
-# A block with everything inside it.
-core {tree of BlockId $block in Blocks $blocks} BlockTree {
-  ((blocks $placed) at block)! → placed.
-  BlockTree [
-    $id block, $content (placed $content), $inside ((placed $inside) map {tree of _ in blocks})
-  ]
-}.
-
 # --- Changing ---
-
-core {Blocks $blocks with (List of BlockId) $order inside BlockId? $parent} Blocks {
-  parent match [
-    $none {blocks with [$top order]},
-    $some {
-      _ → id.
-      ((blocks $placed) at id)! → holder.
-      blocks with [$placed ((blocks $placed) with id as (holder with [$inside order]))]
-    }
-  ]
-}.
-
-core {BlockId? $parent can have blocks in Blocks $blocks} Boolean {
-  parent match [
-    $none {true},
-    $some {((blocks $placed) at _) match [$none {false}, $some {(_ $content) can hold blocks}]}
-  ]
-}.
-
-# The blocks with some trees that are in no list yet, or nothing when a name repeats or a block cannot hold others.
-core {Blocks? $given with loose (List of BlockTree) $trees inside BlockId? $parent} Blocks? {
-  trees fold from given {
-    _ → step.
-    step $item → tree.
-    (step $accumulated) match [
-      $none {nothing},
-      $some {
-        _ → blocks.
-        tree $id → id.
-        (((blocks $placed) at id) is there) or (((length of (tree $inside)) greater than 0) and (not ((tree $content) can hold blocks))) → isWrong.
-        isWrong match [
-          $true {nothing},
-          $false {
-            PlacedBlock [$content (tree $content), $parent parent, $inside ((tree $inside) map {_ $id})] → placed.
-            blocks with [$placed ((blocks $placed) with id as placed)] → next.
-            ((Blocks?) [$some next]) with loose (tree $inside) inside ((BlockId?) [$some id])
-          }
-        ]
-      }
-    ]
-  }
-}.
-
-core {Blocks $blocks without all of (List of BlockTree) $trees} Blocks {
-  trees fold from blocks {
-    _ → step.
-    step $accumulated → left.
-    (left with [$placed ((left $placed) without ((step $item) $id))]) without all of ((step $item) $inside)
-  }
-}.
-
-core {Blocks $blocks inserting (List of BlockTree) $trees at Place $place} Blocks? {
-  ((place $parent) can have blocks in blocks) match [
-    $false {nothing},
-    $true {
-      (position of place in blocks) match [
-        $none {nothing},
-        $some {
-          _ → position.
-          (((Blocks?) [$some blocks]) with loose trees inside (place $parent)) match [
-            $none {nothing},
-            $some {
-              _ → more.
-              (blocks inside (place $parent) in more)! → siblings.
-              (Blocks?) [
-                $some (more with (siblings with (trees map {_ $id}) in the place of 0 at position) inside (place $parent))
-              ]
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}.
-
-# The position of some blocks that follow each other after a place, if they are there.
-core {position of (List of BlockId) $wanted after Place $place in Blocks $blocks} NaturalNumber? {
-  (position of place in blocks) match [
-    $none {nothing},
-    $some {
-      _ → position.
-      (blocks inside (place $parent) in blocks)! → siblings.
-      (((length of wanted) items at position of siblings) equals wanted) match [
-        $true {(NaturalNumber?) [$some position]},
-        $false {nothing}
-      ]
-    }
-  ]
-}.
-
-core {Blocks $blocks removing (List of BlockTree) $trees at Place $place} Blocks? {
-  (position of (trees map {_ $id}) after place in blocks) match [
-    $none {nothing},
-    $some {
-      _ → position.
-      ((trees map {tree of (_ $id) in blocks}) equals trees) match [
-        $false {nothing},
-        $true {
-          (blocks inside (place $parent) in blocks)! → siblings.
-          blocks with (siblings with [] in the place of (length of trees) at position) inside (place $parent) → left.
-          (Blocks?) [$some (left without all of trees)]
-        }
-      ]
-    }
-  ]
-}.
-
-# Whether a block is one of some others or inside one of them.
-core {BlockId? $block is in (List of BlockId) $others of Blocks $blocks} Boolean {
-  block match [
-    $none {false},
-    $some {
-      _ → id.
-      (others contains id) match [
-        $true {true},
-        $false {
-          ((blocks $placed) at id) match [$none {false}, $some {(_ $parent) is in others of blocks}]
-        }
-      ]
-    }
-  ]
-}.
-
-core {Blocks $blocks moving (List of BlockId) $moved from Place $from to Place $to} Blocks? {
-  (not ((to $parent) is in moved of blocks)) and ((to $parent) can have blocks in blocks) → fits.
-  (fits match [$true {position of moved after from in blocks}, $false {nothing}]) match [
-    $none {nothing},
-    $some {
-      _ → position.
-      (blocks inside (from $parent) in blocks)! → siblings.
-      blocks with (siblings with [] in the place of (length of moved) at position) inside (from $parent) → left.
-      (position of to in left) match [
-        $none {nothing},
-        $some {
-          _ → next.
-          (blocks inside (to $parent) in left)! → others.
-          left with (others with moved in the place of 0 at next) inside (to $parent) → placed.
-          (Blocks?) [
-            $some (placed with [
-              $placed (moved fold from (placed $placed) {
-                _ → step.
-                step $accumulated → all.
-                all with (step $item) as ((all at (step $item))! with [$parent (to $parent)])
-              })
-            ])
-          ]
-        }
-      ]
-    }
-  ]
-}.
 
 core {Blocks $blocks turning BlockId $block from BlockContent $before into BlockContent $after} Blocks? {
   ((blocks $placed) at block) match [
@@ -272,11 +86,18 @@ core {
   ]
 }.
 
+core {(Forest of BlockContent named by BlockId)? $changed as blocks} Blocks? {
+  changed match [$none {nothing}, $some {(Blocks?) [$some (Blocks of _)]}]
+}.
+
+core {holding blocks} (Block [$input BlockContent, $result Boolean]) {{_ can hold blocks}}.
+
 core {Blocks $blocks changed by Operation $operation} Blocks? {
+  (Forest of BlockContent named by BlockId) of blocks → forest.
   operation match [
-    $inserted {blocks inserting (_ $blocks) at (_ $place)},
-    $removed {blocks removing (_ $blocks) at (_ $place)},
-    $moved {blocks moving (_ $blocks) from (_ $from) to (_ $to)},
+    $inserted {(forest inserting (_ $blocks) at (_ $place) when (holding blocks)) as blocks},
+    $removed {(forest removing (_ $blocks) at (_ $place)) as blocks},
+    $moved {(forest moving (_ $blocks) from (_ $from) to (_ $to) when (holding blocks)) as blocks},
     $turned {blocks turning (_ $block) from (_ $before) into (_ $after)},
     $edited {blocks editing (_ $block) at (_ $at) from (_ $removed) to (_ $added)}
   ]
@@ -311,40 +132,23 @@ core {start} Place {Place [$parent (nothing), $after (nothing)]}.
 
 # --- What the rest of the app asks ---
 
-core {BlockId $block of Document $document} PlacedBlock? {(document $placed) at block}.
+core {forest of Document $document} (Forest of BlockContent named by BlockId) {
+  (Forest of BlockContent named by BlockId) of (Blocks of document)
+}.
 
-core {trees of Document $document} (List of BlockTree) {(document $top) map {tree of _ in (Blocks of document)}}.
+core {BlockId $block of Document $document} (Placed of BlockContent named by BlockId)? {(document $placed) at block}.
 
-core {tree of BlockId $block in Document $document} BlockTree {tree of block in (Blocks of document)}.
+core {tree of BlockId $block in Document $document} BlockTree {BlockTree of block in (forest of document)}.
 
-core {blocks inside BlockId? $parent of Document $document} (List of BlockId) {(blocks inside parent in (Blocks of document))!}.
+core {trees of Document $document} (List of BlockTree) {(document $top) map {tree of _ in document}}.
 
 core {number of blocks in Document $document} NaturalNumber {length of (document $placed)}.
 
 # Every block in the order of the page: each one before the ones inside it.
-core {order of Document $document} (List of BlockId) {(document $top) in order after [] in document}.
+core {order of Document $document} (List of BlockId) {(document $top) in order after [] in (forest of document)}.
 
-core {(List of BlockId) $blocks in order after (List of BlockId) $listed in Document $document} (List of BlockId) {
-  blocks fold from listed {
-    _ → step.
-    step $item → block.
-    ((block of document)! $inside) in order after ((step $accumulated) followed by [block]) in document
-  }
-}.
+core {around BlockId $block in Document $document} (Around BlockId) {around block in (forest of document)}.
 
-# The blocks around one, inside the same one: its position, the one before it and the one after it.
-Struct [$position NaturalNumber, $before BlockId?, $after BlockId?] → Around.
-
-core {around BlockId $block in Document $document} Around {
-  (block of document)! $parent → parent.
-  blocks inside parent of document → siblings.
-  (position in siblings of block)! → position.
-  last of (first position of siblings) → before.
-  first of (siblings without first (position plus 1)!) → after.
-  Around [$position position, $before before, $after after]
-}.
-
-# The place where a block is.
 core {place of BlockId $block in Document $document} Place {
   Place [$parent ((block of document)! $parent), $after ((around block in document) $before)]
 }.

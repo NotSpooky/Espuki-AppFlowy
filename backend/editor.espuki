@@ -1,0 +1,682 @@
+# The editor of a document: what a person sees and has selected, undo and redo, and what the page and the disk do not have
+# yet.
+#
+# The page (`ui/editor.js`) draws the blocks and lets the browser write inside a text, so typing never waits and works
+# with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
+# which answers with steps for the page. A person can type while an answer is on its way, so each message says which
+# revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "block_actions.espuki" only [Side, {_ choosing _ at _}, {_ dropping _ at _ of _}, {_ pasting _}, {_ with a new paragraph after _}].
+import "blocks.espuki" only [BlockContent, BlockTree, TextKind, {_ is code}, {_ written with _}, {paragraph}].
+import "document.espuki" only [Document, Operation, {_ of _}, {document of _}, {inverse of _}, {number of blocks in _}, {trees of _}].
+import "drafts.espuki".
+import "editing.espuki" only [Mark, StyleChange, {_ styling the selection after _}, {_ toggling _}, {_ typing _}, {_ with an empty paragraph}, {_ with backspace}, {_ with delete}, {_ with enter}, {_ with a new line}, {_ with shift and tab}, {_ with tab}, {_ without the block _}, {_ without the selection}, {pieces of _ in _}, {range in _}, {style of the caret in _}].
+import "identifiers.espuki" only [BlockId, Names].
+import "lists.espuki" only [{_ is there}].
+import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain text _}, {new _ around _}].
+import "pasted_pages.espuki" only [PagePart, {blocks in the page _}].
+import "rich_text.espuki" only [LinkAddress, RichText, TextStyle, {_ begins with _}, {_ from _}, {_ styled as _}, {_ until _}, {_ within _}, {letters of _}, {link to _}, {part of _ from _ until _}, {size of _}, {style for writing in _ at _}].
+import "shortcuts.espuki" only [{_ after the letter _ at _ of _}].
+
+# --- What the page and the editor say to each other ---
+
+# What the page has to change. The names of the variants and of the fields are the ones of `ui/editor.js`.
+# @contract editor-messages
+Sum [
+  $put (Struct [$parent BlockId?, $after BlockId?, $blocks (List of BlockTree)]),
+  $taken (List of BlockId),
+  $moved (Struct [$blocks (List of BlockId), $parent BlockId?, $after BlockId?]),
+  $shown (Struct [$block BlockId, $content BlockContent])
+] → PageStep.
+
+# A change that the page may not have yet: its number, what to do, and the operations that the page did not know of when
+# it said what a person typed.
+Struct [$number NaturalNumber, $steps (List of PageStep), $unseen (List of Operation)] → Revision.
+
+# What a person did in the page.
+# @contract editor-messages
+Sum [
+  # The page has drawn everything, or the selection is another one.
+  $looked Nothing,
+  # The browser changed some letters of a block.
+  $typed (Struct [$block BlockId, $at NaturalNumber, $removed NaturalNumber, $added U8String]),
+  # Letters to put in the place of the selection.
+  $wrote U8String,
+  $enter Nothing,
+  $newLine Nothing,
+  $backspace Nothing,
+  $delete Nothing,
+  $tab Nothing,
+  $backTab Nothing,
+  $undo Nothing,
+  $redo Nothing,
+  $marked Mark,
+  # The page put the selection in the clipboard, with a text that names this copy.
+  $copied U8String,
+  $cut U8String,
+  $pasted (Struct [$copy U8String?, $page (List of PagePart), $text U8String, $isPlain Boolean]),
+  # A person ticked a task, or opened or closed a toggle.
+  $switched BlockId,
+  $dropped (Struct [$block BlockId, $side Side, $target BlockId]),
+  # Up, down, Enter and Escape while the menu of `/` is open.
+  $menuUp Nothing,
+  $menuDown Nothing,
+  $menuAccepted Nothing,
+  $menuClosed Nothing,
+  # The buttons beside a block.
+  $added BlockId,
+  $opened BlockId,
+  # From the first line to the title.
+  $leftUp Nothing
+] → EditorAction.
+
+# @contract editor-messages
+Struct [$seen NaturalNumber, $selection Selection?, $action EditorAction] → EditorMessage.
+
+# --- The state ---
+
+# One change of a person, which undo takes back whole, with what was selected around it.
+Struct [$operations (List of Operation), $before Selection?, $after Selection?] → Change.
+
+# The blocks of the last copy, and the text that names it.
+Struct [$name U8String, $blocks (List of BlockTree)] → Copy.
+
+# The menu of `/`: the place after the sign, and which of its items is the chosen one.
+Struct [$block BlockId, $from NaturalNumber, $chosen NaturalNumber] → SlashMenu.
+
+# What is open over the document. Only one thing can be.
+Sum [
+  $nothing Nothing,
+  $slash SlashMenu,
+  # The kinds, the colors and the address for the selection.
+  $kinds Nothing,
+  $colors Nothing,
+  $link U8String,
+  # What to do with a block, and the kinds that it can turn into.
+  $block BlockId,
+  $blockKinds BlockId
+] → Panel.
+
+Struct [
+  $document Document,
+  $selection Selection?,
+  $style TextStyle?,
+  $names Names,
+  $undo (List of Change),
+  $redo (List of Change),
+  # When the last change was, in milliseconds. The ones that follow at once are the same change for undo.
+  $changedAt Integer?,
+  $revision NaturalNumber,
+  $news (List of Revision),
+  # What the disk does not have.
+  $unsaved (List of Operation),
+  $panel Panel,
+  $copy Copy?,
+  # Whether the caret goes to the title.
+  $leaves Boolean
+] → Editor.
+
+core {no panel} Panel {Panel [$nothing (nothing)]}.
+
+core {start (List of BlockTree) $trees} PageStep {PageStep [$put [$parent (nothing), $after (nothing), $blocks trees]]}.
+
+# The editor of a document that was just opened. A document without blocks gets a paragraph, as in the original.
+core {editor of Document $document with Names $names} Editor {
+  draft of document with (nothing) and names → opened.
+  ((number of blocks in document) equals 0) match [$true {(opened with an empty paragraph) with [$selection (nothing)]}, $false {opened}] → draft.
+  Editor [
+    $document (draft $document), $selection (nothing), $style (nothing), $names (draft $names), $undo [], $redo [], $changedAt (nothing),
+    $revision 1, $news [Revision [$number 1, $steps [start (trees of (draft $document))], $unseen []]],
+    $unsaved (draft $operations), $panel (no panel), $copy (nothing), $leaves (false)
+  ]
+}.
+
+core {draft of Editor $editor} Draft {
+  (draft of (editor $document) with (editor $selection) and (editor $names)) with [$style (editor $style)]
+}.
+
+# --- Steps for the page ---
+
+core {content of BlockId $block now in Document $document} (List of PageStep) {
+  (block of document) match [
+    # The block came and went in the same change.
+    $none {[]},
+    $some {[PageStep [$shown [$block block, $content (_ $content)]]]}
+  ]
+}.
+
+core {steps for Operation $operation of Document $document} (List of PageStep) {
+  operation match [
+    $inserted {
+      _ → inserted.
+      inserted $place → place.
+      [PageStep [$put [$parent (place $parent), $after (place $after), $blocks (inserted $blocks)]]]
+    },
+    $removed {[PageStep [$taken ((_ $blocks) map {_ $id})]]},
+    $moved {
+      _ → moved.
+      moved $to → place.
+      [PageStep [$moved [$blocks (moved $blocks), $parent (place $parent), $after (place $after)]]]
+    },
+    $turned {content of (_ $block) now in document},
+    $edited {content of (_ $block) now in document}
+  ]
+}.
+
+# The limit of the original for the changes that undo knows (`maxHistoryItemSize`).
+core {undo limit} NaturalNumber {200}.
+
+core {(List of Change) $changes and then Change $next} (List of Change) {
+  ((length of changes) less than (undo limit)) match [$true {changes}, $false {changes without first 1}]; _ followed by [next]
+}.
+
+# The time in which changes are one for undo (`minHistoryItemDuration`).
+core {milliseconds of one change} Integer {50}.
+
+core {Editor $editor changed right before Integer $now} Boolean {
+  (editor $changedAt) match [$none {false}, $some {(now minus _)! less than (milliseconds of one change)}]
+}.
+
+# The editor with the document of some operations. The page gets the steps, and the disk the operations.
+core {Editor $editor showing Draft $draft with unseen (List of Operation) $unseen} Editor {
+  draft $operations → operations.
+  draft $document → document.
+  ((length of operations) equals 0) match [
+    $true {editor with [$selection (draft $selection), $style (draft $style), $names (draft $names)]},
+    $false {
+      ((editor $revision) plus 1)! → number.
+      editor with [
+        $document document, $selection (draft $selection), $style (nothing), $names (draft $names), $revision number,
+        $news ((editor $news) followed by [
+          Revision [$number number, $steps (flattened (operations map {steps for _ of document})), $unseen unseen]
+        ]),
+        $unsaved ((editor $unsaved) followed by operations)
+      ]
+    }
+  ]
+}.
+
+# Whether the page already knows a change.
+Sum [$known Nothing, $new Nothing] → Origin.
+
+# Makes the changes of a draft, so that undo can take them back.
+core {Editor $editor doing Draft $draft at Integer? $now from Origin $origin} Editor {
+  draft $operations → operations.
+  editor showing draft with unseen (origin match [$known {[]}, $new {operations}]) → next.
+  ((length of operations) equals 0) match [
+    $true {next},
+    $false {
+      (now match [$none {false}, $some {editor changed right before _}]) and ((length of (editor $undo)) greater than 0) → goesOn.
+      goesOn match [
+        $true {
+          (last of (editor $undo))! → last.
+          ((editor $undo) without last 1) followed by [
+            last with [$operations ((last $operations) followed by operations), $after (draft $selection)]
+          ]
+        },
+        $false {
+          (editor $undo) and then (Change [$operations operations, $before (editor $selection), $after (draft $selection)])
+        }
+      ] → undo.
+      next with [$undo undo, $redo [], $changedAt now]
+    }
+  ]
+}.
+
+core {Editor $editor doing Draft $draft at Integer $now} Editor {editor doing draft at ((Integer?) [$some now]) from (Origin [$new (nothing)])}.
+
+core {Editor $editor after the operations of (List of Operation) $operations selecting Selection? $selection} Editor {
+  operations fold from (draft of editor) {(_ $accumulated) doing (_ $item)} → draft.
+  editor showing (draft with [$selection selection]) with unseen operations
+}.
+
+core {Editor $editor undoing} Editor {
+  (last of (editor $undo)) match [
+    $none {editor},
+    $some {
+      _ → change.
+      (editor after the operations of (inverse of (change $operations)) selecting (change $before)) with [
+        $undo ((editor $undo) without last 1), $redo ((editor $redo) followed by [change]), $changedAt (nothing), $panel (no panel)
+      ]
+    }
+  ]
+}.
+
+core {Editor $editor redoing} Editor {
+  (last of (editor $redo)) match [
+    $none {editor},
+    $some {
+      _ → change.
+      (editor after the operations of (change $operations) selecting (change $after)) with [
+        $undo ((editor $undo) followed by [change]), $redo ((editor $redo) without last 1), $changedAt (nothing), $panel (no panel)
+      ]
+    }
+  ]
+}.
+
+# --- Positions of a page that is behind ---
+
+core {NaturalNumber $offset of BlockId $block after Operation $operation} NaturalNumber {
+  operation match [
+    $inserted {offset}, $removed {offset}, $moved {offset}, $turned {offset},
+    $edited {
+      _ → edited.
+      edited $at → at.
+      (at plus (size of (edited $removed)))! → end.
+      (((edited $block) equals block) and (offset greater than at)) match [
+        $false {offset},
+        $true {
+          (at plus (size of (edited $added)))! → newEnd.
+          (offset at least end) match [$true {(newEnd plus (offset minus end)!)!}, $false {newEnd}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {NaturalNumber $offset of BlockId $block rebased from NaturalNumber $seen in Editor $editor} NaturalNumber {
+  flattened (((editor $news) keep {(_ $number) greater than seen}) map {_ $unseen}); fold from offset {(_ $accumulated) of block after (_ $item)}
+}.
+
+core {Position $position rebased from NaturalNumber $seen in Editor $editor} Position {
+  position with [$offset ((position $offset) of (position $block) rebased from seen in editor)]
+}.
+
+# The selection that the page says, if its blocks are still there.
+core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} Selection? {
+  ((((selection $anchor) $block) of (editor $document)) is there) and ((((selection $focus) $block) of (editor $document)) is there) → isThere.
+  isThere match [
+    $false {nothing},
+    $true {
+      (Selection?) [
+        $some (Selection [
+          $anchor ((selection $anchor) rebased from seen in editor), $focus ((selection $focus) rebased from seen in editor)
+        ])
+      ]
+    }
+  ]
+}.
+
+# --- The menu of `/` ---
+
+# The letters after the sign, which choose the items, or nothing when the caret left them.
+core {letters for SlashMenu $menu in Editor $editor} U8String? {
+  (editor $selection) match [
+    $none {nothing},
+    $some {
+      _ $focus → focus.
+      (written (menu $block) in (draft of editor)) match [
+        $none {nothing},
+        $some {
+          _ $text → text.
+          (focus $offset) within text → offset.
+          (((focus $block) equals (menu $block)) and (offset at least (menu $from))) and ((menu $from) greater than 0) → isInside.
+          (isInside match [
+            $true {(letters of (part of text from ((menu $from) minus 1)! until (menu $from))) equals "/"},
+            $false {false}
+          ]) match [
+            $true {(U8String?) [$some (letters of (part of text from (menu $from) until offset))]},
+            $false {nothing}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Closes the menu when the caret is not after its sign any more.
+core {Editor $editor with its menu checked} Editor {
+  (editor $panel) match [
+    $slash {(letters for _ in editor) match [$none {editor with [$panel (no panel)]}, $some {editor}]},
+    $nothing {editor}, $kinds {editor}, $colors {editor}, $link {editor}, $block {editor}, $blockKinds {editor}
+  ]
+}.
+
+core {Editor $editor with the menu after a sign at NaturalNumber $offset of BlockId $block} Editor {
+  editor with [$panel (Panel [$slash (SlashMenu [$block block, $from offset, $chosen 0])])]
+}.
+
+# Takes away the sign and the letters after it, and puts in the block that the person chose.
+core {Editor $editor choosing BlockContent $content at Integer $now} Editor {
+  (editor $panel) match [
+    $slash {
+      _ → menu.
+      (letters for menu in editor) match [$none {0}, $some {length of _}] → count.
+      (menu $block) → block.
+      (draft of editor) writing ((U8String of "") styled as (style of the caret in (draft of editor))) in block at ((menu $from) minus 1)! in the place of (count plus 1)! → cut.
+      editor doing (cut choosing content at block) at now; _ with [$panel (no panel)]
+    },
+    $nothing {editor}, $kinds {editor}, $colors {editor}, $link {editor}, $block {editor}, $blockKinds {editor}
+  ]
+}.
+
+# --- What a person typed ---
+
+# The letters that the browser wrote in a text, and what they turn into.
+core {
+  Editor $editor after typing U8String $added in the place of NaturalNumber $count letters at NaturalNumber $at of BlockId $block at Integer $now
+} Editor {
+  draft of editor → draft.
+  (written block in draft) match [
+    $none {editor},
+    $some {
+      _ → written.
+      at within (written $text) → start.
+      (((start plus count)! within (written $text)) minus start)! → removed.
+      (editor $style) match [$some {_}, $none {style for writing in (written $text) at (((start equals 0) and (removed greater than 0)) match [$true {removed}, $false {start}])}] → style.
+      (added styled as style) → letters.
+      (start plus (size of letters))! → end.
+      draft writing letters in block at start in the place of removed; _ with the caret at end of block → typed.
+      editor doing typed at ((Integer?) [$some now]) from (Origin [$known (nothing)]) → next.
+      (last of ((List of Char) of added)) match [
+        $none {next},
+        $some {
+          _ → letter.
+          ((draft of next) after the letter letter at end of block) → turned.
+          ((length of (turned $operations)) equals 0) match [
+            $false {(next with [$changedAt (nothing)]) doing turned at (nothing) from (Origin [$new (nothing)])},
+            $true {
+              ((letter equals "/") and (not ((written $kind) is code))) match [
+                $true {next with the menu after a sign at end of block},
+                $false {next}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- The clipboard ---
+
+# The selected parts of the blocks. With a caret it is its whole block, as in the original.
+core {selected blocks of Editor $editor} (List of BlockTree) {
+  draft of editor → draft.
+  (range in draft) match [
+    $none {[]},
+    $some {
+      _ → range.
+      ((editor $selection)! is a caret) match [
+        $true {trees of (first 1 of (range $blocks)) in draft},
+        $false {
+          pieces of range in draft → pieces.
+          trees of the outermost (range $blocks) in draft with (pieces fold from ((Map [$key BlockId, $value RichText]) of []) {
+            (_ $accumulated) with ((_ $item) $block) as ((_ $item) $text)
+          })
+        }
+      ]
+    }
+  ]
+}.
+
+core {trees of (List of BlockId) $blocks in Draft $draft} (List of BlockTree) {
+  blocks map {new (content of _ in draft) around (trees of (inside of _ in draft) in draft)}
+}.
+
+# The blocks of a range as trees with only the letters that are selected.
+core {
+  trees of the outermost (List of BlockId) $blocks in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
+} (List of BlockTree) {
+  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → chosen.
+  blocks keep {(parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]} → outermost.
+  outermost map {tree of _ among chosen in draft with texts}
+}.
+
+core {
+  tree of BlockId $block among (Map [$key BlockId, $value Boolean]) $chosen in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
+} BlockTree {
+  content of block in draft → content.
+  content match [
+    $divider {content},
+    $written {
+      _ → written.
+      (written $kind) written with ((texts at block) match [$none {written $text}, $some {_}])
+    }
+  ] → part.
+  new part around (((inside of block in draft) keep {(chosen at _) is there}) map {tree of _ among chosen in draft with texts})
+}.
+
+core {Editor $editor copying as U8String $name} Editor {
+  selected blocks of editor → blocks.
+  ((length of blocks) equals 0) match [$true {editor}, $false {editor with [$copy (Copy [$name name, $blocks blocks])]}]
+}.
+
+# What a cut takes away: the selection, or the whole block with the caret.
+core {Draft $draft after a cut} Draft {
+  (draft $selection) match [
+    $none {draft},
+    $some {
+      _ → selection.
+      (selection is a caret) match [
+        $true {draft without the block ((selection $focus) $block)},
+        $false {draft without the selection}
+      ]
+    }
+  ]
+}.
+
+core {selection is a part of one text in Draft $draft} Boolean {
+  (range in draft) match [
+    $none {false},
+    $some {((length of (_ $blocks)) equals 1) and (not ((draft $selection)! is a caret))}
+  ]
+}.
+
+core {caret is in code in Draft $draft} Boolean {
+  (draft $selection) match [
+    $none {false},
+    $some {(kind of ((_ $focus) $block) in draft) match [$none {false}, $some {_ is code}]}
+  ]
+}.
+
+# What a paste does: letters in code, a link on a selected text, or blocks.
+core {
+  Draft $draft after pasting U8String $text or the page (List of PagePart) $page or the copy (List of BlockTree) $copy plainly Boolean $isPlain
+} Draft {
+  (caret is in code in draft) match [
+    $true {draft typing ((text split by "\r") separated by "")},
+    $false {
+      (selection is a part of one text in draft) match [
+        $true {(text begins with "http") match [$true {link to text}, $false {nothing}]},
+        $false {nothing}
+      ] → (LinkAddress?) link.
+      link match [
+        $some {draft styling the selection after (StyleChange [$link _])},
+        $none {
+          isPlain match [
+            $true {blocks in the plain text text},
+            $false {
+              ((length of copy) greater than 0) match [
+                $true {copy},
+                $false {
+                  blocks in the page page → blocks.
+                  ((length of blocks) greater than 0) match [$true {blocks}, $false {blocks in the markdown text}]
+                }
+              ]
+            }
+          ] → pasted.
+          draft pasting pasted
+        }
+      ]
+    }
+  ]
+}.
+
+# --- What each action does ---
+
+core {Editor $editor turning a draft with (Block [$input Draft, $result Draft]) $change at Integer $now} Editor {
+  editor doing (change of (draft of editor)) at now
+}.
+
+# A tick of a task, or a toggle that opens or closes.
+core {Draft $draft switching BlockId $block} Draft {
+  (kind of block in draft) match [
+    $none {draft},
+    $some {
+      _ match [
+        $todo {draft turning block into (TextKind [$todo (not _)])},
+        $toggle {
+          _ → toggle.
+          draft turning block into (TextKind [$toggle (toggle with [$isClosed (not (toggle $isClosed))])])
+        },
+        $paragraph {draft}, $heading {draft}, $bulleted {draft}, $numbered {draft}, $quote {draft}, $callout {draft}, $code {draft}
+      ]
+    }
+  ]
+}.
+
+# The first line of a document, when the caret is at its start and it is a paragraph: from there, Backspace goes to the
+# title and takes the line away when it is empty.
+core {caret is at the start of Draft $draft} Boolean {
+  (draft $selection) match [
+    $none {false},
+    $some {
+      _ → selection.
+      selection $focus → focus.
+      (((first of ((draft $document) $top)) equals ((BlockId?) [$some (focus $block)])) and ((focus $offset) equals 0)) and (selection is a caret) → isStart.
+      isStart and ((kind of (focus $block) in draft) equals ((TextKind?) [$some (paragraph)]))
+    }
+  ]
+}.
+
+core {Editor $editor going to the title} Editor {editor with [$selection (nothing), $panel (no panel), $leaves (true)]}.
+
+core {Editor $editor after backspace at Integer $now} Editor {
+  draft of editor → draft.
+  (caret is at the start of draft) match [
+    $false {editor doing (draft with backspace) at now},
+    $true {
+      ((draft $selection)! $focus) $block → block.
+      ((size of ((written block in draft)! $text)) equals 0) and ((number of blocks in (draft $document)) greater than 1) → isEmpty.
+      (isEmpty and ((length of (inside of block in draft)) equals 0)) match [
+        $true {editor doing (draft removing [block]) at now},
+        $false {editor}
+      ]; _ going to the title
+    }
+  ]
+}.
+
+# A block may have gone away in another change while the message was on its way.
+core {Editor $editor if BlockId $block is there after (Block [$input Draft, $result Draft]) $change at Integer $now} Editor {
+  ((block of (editor $document)) is there) match [
+    $true {editor turning a draft with change at now},
+    $false {editor}
+  ]
+}.
+
+# A new paragraph for the button beside a block, with the menu of `/` open. An empty paragraph takes the menu itself.
+core {Editor $editor adding a block after BlockId $block at Integer $now} Editor {
+  draft of editor → draft.
+  (written block in draft) match [
+    $none {draft with a new paragraph after block},
+    $some {
+      (((_ $kind) equals (paragraph)) and ((size of (_ $text)) equals 0)) match [
+        $true {draft with the caret at 0 of block},
+        $false {draft with a new paragraph after block}
+      ]
+    }
+  ] → placed.
+  (placed typing "/") → written.
+  (written $selection)! $focus → focus.
+  editor doing written at now; _ with the menu after a sign at (focus $offset) of (focus $block)
+}.
+
+core {Editor $editor choosing another item by Integer $steps} Editor {
+  (editor $panel) match [
+    $slash {
+      _ → menu.
+      (Integer of (menu $chosen))! plus steps; _! → next.
+      (NaturalNumber of next) match [$value {_}, $overflow {0}, $underflow {0}] → chosen.
+      editor with [$panel (Panel [$slash (menu with [$chosen chosen])])]
+    },
+    $nothing {editor}, $kinds {editor}, $colors {editor}, $link {editor}, $block {editor}, $blockKinds {editor}
+  ]
+}.
+
+# The page has everything up to a revision, so the editor forgets what it kept for it.
+core {Editor $editor seen until NaturalNumber $number} Editor {
+  (((first of (editor $news)) match [$none {true}, $some {(_ $number) greater than number}])) match [
+    $true {editor},
+    $false {editor with [$news ((editor $news) keep {(_ $number) greater than number})]}
+  ]
+}.
+
+core {Editor $editor after EditorAction $action seen NaturalNumber $seen at Integer $now} Editor {
+  action match [
+    $looked {editor},
+    $typed {
+      _ → typed.
+      typed $block → block.
+      (typed $at) of block rebased from seen in editor → start.
+      ((typed $at) plus (typed $removed))! of block rebased from seen in editor → end.
+      editor after typing (typed $added) in the place of (end minus start)! letters at start of block at now
+    },
+    $wrote {
+      _ → letters.
+      editor turning a draft with {_ typing letters} at now
+    },
+    $enter {editor turning a draft with {_ with enter} at now},
+    $newLine {editor turning a draft with {_ with a new line} at now},
+    $backspace {editor after backspace at now},
+    $delete {editor turning a draft with {_ with delete} at now},
+    $tab {editor turning a draft with {_ with tab} at now},
+    $backTab {editor turning a draft with {_ with shift and tab} at now},
+    $undo {editor undoing},
+    $redo {editor redoing},
+    $marked {
+      _ → mark.
+      editor turning a draft with {_ toggling mark} at now
+    },
+    $copied {editor copying as _},
+    $cut {(editor copying as _) turning a draft with {_ after a cut} at now},
+    $pasted {
+      _ → pasted.
+      (editor $copy) match [
+        $none {[]},
+        $some {((pasted $copy) equals ((U8String?) [$some (_ $name)])) match [$true {(editor $copy)! $blocks}, $false {[]}]}
+      ] → copy.
+      editor turning a draft with {_ after pasting (pasted $text) or the page (pasted $page) or the copy copy plainly (pasted $isPlain)} at now
+    },
+    $switched {
+      _ → block.
+      editor if block is there after {_ switching block} at now
+    },
+    $dropped {
+      _ → dropped.
+      editor turning a draft with {_ dropping (dropped $block) at (dropped $side) of (dropped $target)} at now
+    },
+    $menuUp {editor choosing another item by -1},
+    $menuDown {editor choosing another item by 1},
+    $menuAccepted {editor},
+    $menuClosed {editor with [$panel (no panel)]},
+    $added {
+      _ → block.
+      ((block of (editor $document)) is there) match [$true {editor adding a block after block at now}, $false {editor}]
+    },
+    $opened {
+      _ → block.
+      ((block of (editor $document)) is there) match [$true {editor with [$panel (Panel [$block block])]}, $false {editor}]
+    },
+    $leftUp {editor going to the title}
+  ]
+}.
+
+# Whether the page only says what the browser wrote. The caret is then after the letters, which the editor does not have yet.
+core {EditorAction $action is typing} Boolean {(action match {_ $name}) equals $typed}.
+
+# The editor after a message of the page. A message can name blocks that are gone, and then only the rest of it counts.
+core {Editor $editor after EditorMessage $message at Integer $now} Editor {
+  message $seen → seen.
+  (((message $action) is typing) match [$true {nothing}, $false {message $selection}]) match [
+    $none {editor with [$leaves (false)]},
+    $some {
+      (_ rebased from seen in editor) → selection.
+      # The style that a person chose is for the place where the caret was.
+      (selection equals (editor $selection)) match [
+        $true {editor with [$leaves (false)]},
+        $false {editor with [$selection selection, $style (nothing), $leaves (false)]}
+      ]
+    }
+  ] → selected.
+  selected after (message $action) seen seen at now; _ seen until seen; _ with its menu checked
+}.

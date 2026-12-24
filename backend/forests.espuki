@@ -1,0 +1,249 @@
+# Things in order, with others inside them: the blocks of a document and the pages of a workspace. Each one has a name, and
+# is at the top or inside another one.
+#
+# `Forest` is only the data while a change is on its way. `Document` and `Workspace` are the types whose functions promise
+# that nothing is in two places or inside itself: all of them go through the functions here, which give nothing when a
+# change does not fit.
+import "lists.espuki" only [{_ is there}, {_ with _ in the place of _ at _}, {position in _ of _}, {_ items at _ of _}].
+
+# Something in its place: what it has inside, in order, and what it is inside of, if anything.
+core {Placed of Type $content named by Type $name} Type {
+  Struct [$content content, $parent name?, $inside (List of name)]
+}.
+
+core {Forest of Type $content named by Type $name} Type {
+  Struct [$top (List of name), $placed (Map [$key name, $value (Placed of content named by name)])]
+}.
+
+# A place is any struct with `$parent` and `$after`, each a name or nothing: inside another one or at the top, and after one
+# of the things there or before all of them.
+
+# --- Reading ---
+
+core {
+  names inside ((Type $name)?) $parent in (Forest of (Type $content) named by name) $forest
+} (List of name)? {
+  parent match [
+    $none {((List of name)?) [$some (forest $top)]},
+    $some {((forest $placed) at _) match [$none {nothing}, $some {((List of name)?) [$some (_ $inside)]}]}
+  ]
+}.
+
+# The position among the others where something goes.
+core {
+  position of (Type $where) $place in (Forest of (Type $content) named by (Type $name)) $forest
+} NaturalNumber? {
+  (names inside (place $parent) in forest) match [
+    $none {nothing},
+    $some {
+      _ → siblings.
+      (place $after) match [
+        $none {(NaturalNumber?) [$some 0]},
+        $some {
+          (position in siblings of _) match [$none {nothing}, $some {(NaturalNumber?) [$some (_ plus 1)!]}]
+        }
+      ]
+    }
+  ]
+}.
+
+# Something with everything inside it, as a type of trees with `$id`, `$content` and `$inside`.
+core {Type $tree of (Type $name) $wanted in (Forest of (Type $content) named by name) $forest} tree {
+  ((forest $placed) at wanted)! → placed.
+  tree [$id wanted, $content (placed $content), $inside ((placed $inside) map {tree of _ in forest})]
+}.
+
+# Everything in the order of the page: each thing before the ones inside it.
+core {
+  (List of (Type $name)) $names in order after (List of name) $listed in (Forest of (Type $content) named by name) $forest
+} (List of name) {
+  names fold from listed {
+    _ → step.
+    step $item → next.
+    (((forest $placed) at next)! $inside) in order after ((step $accumulated) followed by [next]) in forest
+  }
+}.
+
+# What is around something: its position, and what is right before it and after it inside the same one.
+core {Around Type $name} Type {Struct [$position NaturalNumber, $before name?, $after name?]}.
+
+core {around (Type $name) $wanted in (Forest of (Type $content) named by name) $forest} (Around name) {
+  (names inside (((forest $placed) at wanted)! $parent) in forest)! → siblings.
+  (position in siblings of wanted)! → position.
+  last of (first position of siblings) → before.
+  first of (siblings without first (position plus 1)!) → after.
+  (Around name) [$position position, $before before, $after after]
+}.
+
+# Whether something is one of some others or inside one of them.
+core {
+  ((Type $name)?) $wanted is in (List of name) $others of (Forest of (Type $content) named by name) $forest
+} Boolean {
+  wanted match [
+    $none {false},
+    $some {
+      _ → id.
+      (others contains id) match [
+        $true {true},
+        $false {((forest $placed) at id) match [$none {false}, $some {(_ $parent) is in others of forest}]}
+      ]
+    }
+  ]
+}.
+
+# --- Changing ---
+
+core {
+  (Forest of (Type $content) named by (Type $name)) $forest with (List of name) $order inside (name?) $parent
+} (Forest of content named by name) {
+  parent match [
+    $none {forest with [$top order]},
+    $some {
+      _ → id.
+      ((forest $placed) at id)! → holder.
+      forest with [$placed ((forest $placed) with id as (holder with [$inside order]))]
+    }
+  ]
+}.
+
+# The forest with some trees that are in no list yet, or nothing when a name repeats or something cannot hold others.
+core {
+  ((Forest of (Type $content) named by (Type $name))?) $given with loose (List of (Type $tree)) $trees inside (name?) $parent when (Block [$input content, $result Boolean]) $holds
+} (Forest of content named by name)? {
+  trees fold from given {
+    _ → step.
+    step $item → added.
+    (step $accumulated) match [
+      $none {nothing},
+      $some {
+        _ → forest.
+        added $id → id.
+        (((forest $placed) at id) is there) or (((length of (added $inside)) greater than 0) and (not (holds of (added $content)))) → isWrong.
+        isWrong match [
+          $true {nothing},
+          $false {
+            (Placed of content named by name) [
+              $content (added $content), $parent parent, $inside ((added $inside) map {_ $id})
+            ] → placed.
+            forest with [$placed ((forest $placed) with id as placed)] → next.
+            (((Forest of content named by name)?) [$some next]) with loose (added $inside) inside ((name?) [$some id]) when holds
+          }
+        ]
+      }
+    ]
+  }
+}.
+
+core {
+  (Forest of (Type $content) named by (Type $name)) $forest without all of (List of (Type $tree)) $trees
+} (Forest of content named by name) {
+  trees fold from forest {
+    _ → step.
+    step $accumulated → left.
+    (left with [$placed ((left $placed) without ((step $item) $id))]) without all of ((step $item) $inside)
+  }
+}.
+
+core {
+  ((Type $name)?) $parent can have others in (Forest of (Type $content) named by name) $forest when (Block [$input content, $result Boolean]) $holds
+} Boolean {
+  parent match [
+    $none {true},
+    $some {((forest $placed) at _) match [$none {false}, $some {holds of (_ $content)}]}
+  ]
+}.
+
+core {
+  (Forest of (Type $content) named by (Type $name)) $forest inserting (List of (Type $tree)) $trees at (Type $where) $place when (Block [$input content, $result Boolean]) $holds
+} (Forest of content named by name)? {
+  ((place $parent) can have others in forest when holds) match [
+    $false {nothing},
+    $true {
+      (position of place in forest) match [
+        $none {nothing},
+        $some {
+          _ → position.
+          ((((Forest of content named by name)?) [$some forest]) with loose trees inside (place $parent) when holds) match [
+            $none {nothing},
+            $some {
+              _ → more.
+              (names inside (place $parent) in more)! → siblings.
+              ((Forest of content named by name)?) [
+                $some (more with (siblings with (trees map {_ $id}) in the place of 0 at position) inside (place $parent))
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The position of some things that follow each other after a place, if they are there.
+core {
+  position of (List of (Type $name)) $wanted after (Type $where) $place in (Forest of (Type $content) named by name) $forest
+} NaturalNumber? {
+  (position of place in forest) match [
+    $none {nothing},
+    $some {
+      _ → position.
+      (names inside (place $parent) in forest)! → siblings.
+      (((length of wanted) items at position of siblings) equals wanted) match [
+        $true {(NaturalNumber?) [$some position]},
+        $false {nothing}
+      ]
+    }
+  ]
+}.
+
+# Takes away some trees that are at a place, or gives nothing when what is there is something else.
+core {
+  (Forest of (Type $content) named by (Type $name)) $forest removing (List of (Type $tree)) $trees at (Type $where) $place
+} (Forest of content named by name)? {
+  (position of (trees map {_ $id}) after place in forest) match [
+    $none {nothing},
+    $some {
+      _ → position.
+      ((trees map {tree of (_ $id) in forest}) equals trees) match [
+        $false {nothing},
+        $true {
+          (names inside (place $parent) in forest)! → siblings.
+          forest with (siblings with [] in the place of (length of trees) at position) inside (place $parent) → left.
+          ((Forest of content named by name)?) [$some (left without all of trees)]
+        }
+      ]
+    }
+  ]
+}.
+
+# Moves things that follow each other from one place to another. Both places are the ones without them.
+core {
+  (Forest of (Type $content) named by (Type $name)) $forest moving (List of name) $moved from (Type $where) $from to (where) $to when (Block [$input content, $result Boolean]) $holds
+} (Forest of content named by name)? {
+  (not ((to $parent) is in moved of forest)) and ((to $parent) can have others in forest when holds) → fits.
+  (fits match [$true {position of moved after from in forest}, $false {nothing}]) match [
+    $none {nothing},
+    $some {
+      _ → position.
+      (names inside (from $parent) in forest)! → siblings.
+      forest with (siblings with [] in the place of (length of moved) at position) inside (from $parent) → left.
+      (position of to in left) match [
+        $none {nothing},
+        $some {
+          _ → next.
+          (names inside (to $parent) in left)! → others.
+          left with (others with moved in the place of 0 at next) inside (to $parent) → placed.
+          ((Forest of content named by name)?) [
+            $some (placed with [
+              $placed (moved fold from (placed $placed) {
+                _ → step.
+                step $accumulated → all.
+                all with (step $item) as ((all at (step $item))! with [$parent (to $parent)])
+              })
+            ])
+          ]
+        }
+      ]
+    }
+  ]
+}.

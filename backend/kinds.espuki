@@ -1,0 +1,72 @@
+# The kinds of block that the menus offer, with their names and the words that find them. The words are the ones of the
+# original (`slash_menu_items` in `editor_plugins/slash_menu`).
+import "blocks.espuki" only [BlockContent, HeadingLevel, TextKind, Toggle, {_ written with _}, {divider}, {paragraph}].
+import "labels.espuki" only [Labels].
+import "rich_text.espuki" only [{no text}].
+
+Struct [$name U8String, $icon U8String, $words (List of U8String), $content BlockContent] → KindChoice.
+
+core {
+  choice U8String $name shown as U8String $icon found by U8String $words giving TextKind $kind
+} KindChoice {
+  KindChoice [$name name, $icon icon, $words (words split by ", "), $content (kind written with (no text))]
+}.
+
+core {heading Integer $level} TextKind {TextKind [$heading (HeadingLevel of level)!]}.
+
+core {toggle heading Integer $level} TextKind {
+  TextKind [$toggle (Toggle [$isClosed (false), $level (HeadingLevel of level)!])]
+}.
+
+core {choices in Labels $labels} (List of KindChoice) {
+  [
+    choice (labels $text) shown as "T" found by "text, paragraph" giving (paragraph),
+    choice (labels $heading1) shown as "H1" found by "heading 1, h1, heading1" giving (heading 1),
+    choice (labels $heading2) shown as "H2" found by "heading 2, h2, heading2" giving (heading 2),
+    choice (labels $heading3) shown as "H3" found by "heading 3, h3, heading3" giving (heading 3),
+    choice (labels $bulletedList) shown as "•" found by "bulleted list, list, unordered list, ul" giving (TextKind [$bulleted (nothing)]),
+    choice (labels $numberedList) shown as "1." found by "numbered list, list, ordered list, ol" giving (TextKind [$numbered (nothing)]),
+    choice (labels $todoList) shown as "☑" found by "checkbox, todo, list, to-do, task" giving (TextKind [$todo (false)]),
+    KindChoice [
+      $name (labels $divider), $icon "—", $words ["divider", "separator", "line", "break", "horizontal line"], $content (divider)
+    ],
+    choice (labels $quote) shown as "❝" found by "quote, refer, blockquote, citation" giving (TextKind [$quote (nothing)]),
+    choice (labels $callout) shown as "📌" found by "callout" giving (TextKind [$callout "📌"]),
+    choice (labels $code) shown as "</>" found by "code, code block, codeblock" giving (TextKind [$code (nothing)]),
+    choice (labels $toggleList) shown as "▸" found by "collapsed list, toggle list, list, dropdown" giving (TextKind [
+      $toggle (Toggle [$isClosed (false), $level (nothing)])
+    ]),
+    choice (labels $toggleHeading1) shown as "▸1" found by "toggle heading 1, toggle h1, toggleheading1" giving (toggle heading 1),
+    choice (labels $toggleHeading2) shown as "▸2" found by "toggle heading 2, toggle h2, toggleheading2" giving (toggle heading 2),
+    choice (labels $toggleHeading3) shown as "▸3" found by "toggle heading 3, toggle h3, toggleheading3" giving (toggle heading 3)
+  ]
+}.
+
+# The kinds that a block with a text can turn into: all but the divider, which has none.
+core {choices to turn into in Labels $labels} (List of KindChoice) {
+  (choices in labels) keep {(_ $content) match [$divider {false}, $written {true}]}
+}.
+
+# The letters from A to Z as the small ones, for searches.
+core {small letters of U8String $text} U8String {
+  U8String of (((List of Char) of text) map {
+    _ → letter.
+    ((letter at least "A") and (letter at most "Z")) match [
+      $true {(Char of ((NaturalNumber of letter) plus 32)!)!},
+      $false {letter}
+    ]
+  })
+}.
+
+core {U8String $text has U8String $part} Boolean {
+  (part equals "") match [$true {true}, $false {(length of (text split by part)) greater than 1}]
+}.
+
+# The choices that some letters find.
+core {choices for U8String $letters in Labels $labels} (List of KindChoice) {
+  small letters of letters → wanted.
+  (choices in labels) keep {
+    _ → choice.
+    ([small letters of (choice $name)] followed by (choice $words)) any {_ has wanted}
+  }
+}.
