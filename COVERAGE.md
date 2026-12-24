@@ -178,7 +178,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 | Undo after a shortcut at the start of a block gives back the signs with their space | It gives back the signs without it |
 | A link in Markdown with an address that is not safe stays as text | It becomes a link |
 | On a small screen the rows of a grid are cards that open the page of the row | They are rows that move sideways |
-| A cell that a spreadsheet would run as a formula leaves the app with a `'` before it, and comes back without it | It leaves as it is |
+| A text that a spreadsheet would run as a formula leaves the app with a `'` before it. A spreadsheet can show the sign, and this app takes it away when it reads the file | It leaves as it is |
 | Undo and redo work for every change of a database | Databases have no undo |
 | What writes in a cell with options, dates or tasks opens in the middle of the page | It opens beside the cell |
 | `Link` and `Remove link` in the toolbar need a selection | A menu opens with the pointer over a link |

@@ -6,6 +6,10 @@ import "../backend/database.espuki" only [Database].
 
 import "../backend/moments.espuki" only [Moment].
 
+import "../backend/amounts.espuki" only [AmountFormat, {_ as _}, {amount formats}, {amount in _ as _}, {name of _}].
+
+import "../backend/columns.espuki" only [FieldKind].
+
 import "tools/cases.espuki".
 
 import "tools/sheet.espuki".
@@ -25,6 +29,27 @@ core {titled U8String $title} Database {
 }.
 
 core {cell written for U8String $title} U8String {csv of (main view of (titled title)) in (titled title)}.
+
+# The formats whose negative amount does not leave the app as the grid shows it.
+core {formats that change a negative amount} U8String {
+  (amount formats) keep {
+    _ → format.
+    database with [
+      TestField [$name "Name", $kind (((original fields) at 0) $kind)],
+      TestField [$name "Sum", $kind (FieldKind [$number format])]
+    ] and rows ["A|-1234.5"] → sheet.
+    ((cells in (csv of (main view of sheet) in sheet))! at 1) at 1 → left.
+    not (left equals ((amount in "-1234.5" as format)! as format))
+  }; map {name of _}; separated by " "
+}.
+
+core {left by a sheet with FieldKind $kind and U8String $text} U8String {
+  database with [
+    TestField [$name "Name", $kind (((original fields) at 0) $kind)],
+    TestField [$name "=Field", $kind kind]
+  ] and rows [["A", text] separated by "|"] → sheet.
+  cells (csv of (main view of sheet) in sheet)
+}.
 
 core {cases} (List of Case) {
   [
@@ -47,6 +72,10 @@ core {cases} (List of Case) {
     it should "mark a formula after a number" giving (cell written for "-5+cmd()") as "Name\r\n'-5+cmd()\r\n",
     it should "leave a negative number" giving (cell written for "-5.25") as "Name\r\n-5.25\r\n",
     it should "leave a text with a sign inside" giving (cell written for "a=b") as "Name\r\na=b\r\n",
+    it should "leave a negative amount as it is in every format" giving (formats that change a negative amount) as "",
+    it should "leave an amount and mark the name of its field" giving (left by a sheet with (FieldKind [$number (AmountFormat [$usd nothing])]) and "-5") as "Name|'=Field\nA|-$5",
+    it should "mark an address" giving (left by a sheet with (FieldKind [$url nothing]) and "@SUM(A1)") as "Name|'=Field\nA|'@SUM(A1)",
+    it should "mark the name of an option" giving (left by a sheet with (FieldKind [$single (options ["=now"] from 100)]) and "=now") as "Name|'=Field\nA|'=now",
     it should "take the mark away" giving (cells of (csv (cell written for "=1+1") as read)) as "=1+1",
     it should "keep a mark of the person" giving (cells of (csv (cell written for "'=1") as read)) as "'=1"
   ]

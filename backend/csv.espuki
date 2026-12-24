@@ -2,8 +2,9 @@
 # file only has texts, and the first field has the titles.
 #
 # A spreadsheet runs a cell that starts as a formula, and such a cell can send what is in the sheet to somebody else. So a
-# cell that would start as one leaves with a `'` before it, which a spreadsheet does not show, and which goes away when
-# the app reads its file again. Numbers such as `-5` stay as they are.
+# text that would start as one leaves with a `'` before it. A spreadsheet that opens the file can show this sign, and it
+# goes away when the app reads its own file again. A text such as `-5` is a number for a spreadsheet and stays as it is, and
+# so does what the app itself writes for numbers, dates and times, such as `-$5.00`.
 import "columns.espuki" only [Column, FieldKind, {_ having _ for _}, {empty column for _}, Cell].
 
 import "conversions.espuki" only [Field, {text of _ with _ in _}].
@@ -69,32 +70,44 @@ core {U8String $text with its formula again} U8String {
 
 # --- Writing ---
 
-core {written U8String $text} U8String {
-  text without formulas → safe.
-  (List of Char) of safe → letters.
+core {quoted U8String $text} U8String {
+  (List of Char) of text → letters.
   letters any {((List of Char) of [",", "\"", "\n", "\r"]) contains _} → needsQuotes.
   # Some readers take away the spaces around a cell without quotes.
   ((first of letters) equals " ") or ((last of letters) equals " ") → hasSpace.
   (needsQuotes or hasSpace) match [
-    $true {["\"", (safe split by "\"") separated by "\"\"", "\""] separated by ""},
-    $false {safe}
+    $true {["\"", (text split by "\"") separated by "\"\"", "\""] separated by ""},
+    $false {text}
   ]
 }.
 
-core {line with (List of U8String) $cells} U8String {[(cells map {written _}) separated by ",", "\r\n"] separated by ""}.
+# Whether the texts of a column are only what the app writes for values, so none of them can be a formula.
+core {the app writes the texts of Column $column} Boolean {
+  column match [
+    [$number, $date, $checkbox, $created, $modified] {true},
+    [$text, $single, $multiple, $checklist, $url] {false}
+  ]
+}.
+
+core {written U8String $text in Column $column} U8String {
+  (the app writes the texts of column) match [$true {quoted text}, $false {quoted (text without formulas)}]
+}.
+
+core {line with (List of U8String) $cells} U8String {[cells separated by ",", "\r\n"] separated by ""}.
 
 # All the fields of a view in their order, also the hidden ones, and all the rows in the order of the view.
-core {table of View $view in Database $database} (List of (List of U8String)) {
+core {csv of View $view in Database $database} U8String {
   ((view $settings) $fields) map {(field (_ $field) of database)!} → fields.
   (view $rows) map {
     _ → row.
     (row row of database)! $times → times.
-    fields map {text of row with times in (_ $column)}
+    line with (fields map {
+      _ $column → column.
+      written (text of row with times in column) in column
+    })
   } → rows.
-  [fields map {_ $name}] followed by rows
+  ([line with (fields map {quoted ((_ $name) without formulas)})] followed by rows) separated by ""
 }.
-
-core {csv of View $view in Database $database} U8String {((table of view in database) map {line with _}) separated by ""}.
 
 # --- Reading ---
 
