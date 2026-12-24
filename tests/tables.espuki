@@ -187,8 +187,24 @@ core {cases of boards} (List of Case) {
     it should "group by address" giving (board of ((board start) then (changing the view with (SettingsChange [$grouped (field 6)])))) as "B,AE | A,DA | C",
     # change_date_on_moving_row_to_another_group
     it should "set the day of the group" giving (moved by date) as "2022/11/01",
+    it should "add a card to a group of the time when rows were created" giving (added by creation) as "A,new",
     it should "make a field for the groups when there is none" giving (fields of ((grid of (only titles)) then (TableAction [$laidOut (Layout [$board nothing])]))) as "Name,Status"
   ]
+}.
+
+core {added by creation} U8String {
+  MomentShape [$shape (test dates), $hasTime true] → shape.
+  (grid of (only titles)) then (TableAction [
+    $fieldAdded [
+      $kind (FieldKind [$created shape]),
+      $name "Created at",
+      $spot (FieldSpot [$atEnd nothing])
+    ]
+  ]) → timed.
+  timed then (TableAction [$laidOut (Layout [$board nothing])]) → board.
+  (((board $arranged) $groups) at 1) $key → key.
+  board then (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group key, $opens false]]) → added.
+  added then (TableAction [$wrote [$place (added $selected)!, $text "new"]]); titles of _
 }.
 
 core {only titles} Database {

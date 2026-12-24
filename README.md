@@ -1,11 +1,11 @@
 # AppFlowy in Espuki
 
 A workspace app for this computer: a tree of pages, documents made of blocks, and databases as grids and boards. It is a
-migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with the same features and new code inside. The
-license is the one of the original, AGPL-3.0 (`LICENSE`).
+migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with the same features and new code inside.
+The license is the one of the original, AGPL-3.0 (`LICENSE`).
 
-This is a first version, with the workspace, the documents and the databases. [COVERAGE.md](COVERAGE.md) lists the features
-of the original and their state here, and what is different on purpose.
+This is a first version, with the workspace, the documents and the databases. [COVERAGE.md](COVERAGE.md) lists the
+features of the original and their state here, and what is different on purpose.
 
 ## Try it in a browser
 
@@ -16,9 +16,8 @@ espuki build backend/browser.espuki appflowy
 ./appflowy
 ```
 
-It prints an address with a key, which only works on this computer. `Add a new page` offers a document, a grid, a board, or a
-CSV file. The pages go to `~/.local/share/espuki-appflowy`, or to
-the folder in `ESPUKI_APPFLOWY_FOLDER`.
+It prints an address with a key, which only works on this computer. `Add a new page` offers a document, a grid, a board,
+or a CSV file. The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
 
 ## Open it in its window
 
@@ -31,6 +30,6 @@ cargo run --locked
 
 ## Change it
 
-[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) says how the app works and what each file has, and [COMMANDS.md](COMMANDS.md)
-has the commands for tests and measurements. [ESPUKI_NOTES.md](ESPUKI_NOTES.md) lists where the language or its tools got in
-the way.
+[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) says how the app works and what each file has, and
+[COMMANDS.md](COMMANDS.md) has the commands for tests and measurements. [ESPUKI_NOTES.md](ESPUKI_NOTES.md) lists where
+the language or its tools got in the way.

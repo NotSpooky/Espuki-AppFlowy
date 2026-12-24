@@ -21,8 +21,8 @@ of Espuki, or a newer one.
 
 ## Test the page
 
-They need a program: `espuki build --without-proofs backend/browser.espuki /tmp/browser`. The last argument is a part of the
-name of a test, to run only some.
+They need a program: `espuki build --without-proofs backend/browser.espuki /tmp/browser`. The last argument is a part of
+the name of a test, to run only some.
 
 - `node tests/writing.mjs /tmp/browser [name]`: a person writes, copies, pastes and uses the menus.
 - `node tests/workspace.mjs /tmp/browser [name]`: pages, crashes, damaged files and full disks.
