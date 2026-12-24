@@ -108,15 +108,8 @@ core {TextKind? $kind is indentable} Boolean {
     $none {false},
     $some {
       _ match [
-        $paragraph {true},
-        $bulleted {true},
-        $numbered {true},
-        $todo {true},
-        $heading {false},
-        $toggle {false},
-        $quote {false},
-        $callout {false},
-        $code {false}
+        [$paragraph, $bulleted, $numbered, $todo] {true},
+        [$heading, $toggle, $quote, $callout, $code] {false}
       ]
     }
   ]
@@ -189,14 +182,7 @@ core {BlockId $block is closed in Draft $draft} Boolean {
     $some {
       _ match [
         $toggle {_ $isClosed},
-        $paragraph {false},
-        $heading {false},
-        $bulleted {false},
-        $numbered {false},
-        $todo {false},
-        $quote {false},
-        $callout {false},
-        $code {false}
+        [$paragraph, $heading, $bulleted, $numbered, $todo, $quote, $callout, $code] {false}
       ]
     }
   ]
@@ -301,18 +287,12 @@ core {Draft $draft with an empty paragraph} Draft {
 # The kinds that Backspace turns into a paragraph at the start of their text, and what stays of a toggle heading.
 core {kind before TextKind $kind at the start} TextKind? {
   kind match [
-    $bulleted {paragraph},
-    $numbered {paragraph},
-    $todo {paragraph},
-    $quote {paragraph},
-    $heading {paragraph},
+    [$bulleted, $numbered, $todo, $quote, $heading] {paragraph},
     $toggle {
       _ → toggle.
       ((toggle $level) is there) match [$true {TextKind [$toggle (toggle with [$level nothing])]}, $false {nothing}]
     },
-    $paragraph {nothing},
-    $callout {nothing},
-    $code {nothing}
+    [$paragraph, $callout, $code] {nothing}
   ]
 }.
 

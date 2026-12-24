@@ -12,6 +12,8 @@ import "lists.espuki" only [{_ is there}].
 
 import "moments.espuki" only [{_ as _}, Moment, {day in _}, {day of _}, {time in _}, {time of _}].
 
+import "types" only [{_ in _}].
+
 # When a row was made and when it changed.
 Struct [$created Moment, $modified Moment] → RowTimes.
 
@@ -48,20 +50,13 @@ core {options of Cell? $cell in Column $column} (List of SelectOption) {
       column match [
         $single {
           _ $settings → all.
-          (part $single of given as OptionId) match [$none {[]}, $some {options [_] in all}]
+          ($single in given) match [$none {[]}, $some {options [_] in all}]
         },
         $multiple {
           _ $settings → all.
-          (part $multiple of given as (List of OptionId)) match [$none {[]}, $some {options _ in all}]
+          ($multiple in given) match [$none {[]}, $some {options _ in all}]
         },
-        $text {[]},
-        $number {[]},
-        $date {[]},
-        $checkbox {[]},
-        $checklist {[]},
-        $url {[]},
-        $created {[]},
-        $modified {[]}
+        [$text, $number, $date, $checkbox, $checklist, $url, $created, $modified] {[]}
       ]
     }
   ]
@@ -73,8 +68,7 @@ core {names of (List of SelectOption) $options} U8String {(options map {_ $name}
 core {text of RowId $row with RowTimes $times in Column $column} U8String {
   cell of row in column → cell.
   column match [
-    $text {((_ $cells) at row) match [$none {""}, $some {_}]},
-    $url {((_ $cells) at row) match [$none {""}, $some {_}]},
+    [$text, $url] {((_ $cells) at row) match [$none {""}, $some {_}]},
     $number {
       _ → numbers.
       ((numbers $cells) at row) match [$none {""}, $some {_ shown as (numbers $settings)}]
@@ -83,8 +77,7 @@ core {text of RowId $row with RowTimes $times in Column $column} U8String {
       _ → dates.
       ((dates $cells) at row) match [$none {""}, $some {_ shown in (dates $settings)}]
     },
-    $single {names of (options of cell in column)},
-    $multiple {names of (options of cell in column)},
+    [$single, $multiple] {names of (options of cell in column)},
     $checkbox {
       ((_ $cells) at row) match [$none {""}, $some {_ match [$true {"Yes"}, $false {"No"}]}]
     },
@@ -233,9 +226,7 @@ core {cell in U8String $text for FieldKind $kind} Cell? {
           (names in text) map {option named _ in options}; keep {_ is there}; map {_! $id} → ids.
           ((length of ids) equals 0) match [$true {nothing}, $false {Cell [$multiple ids]}]
         },
-        $checklist {nothing},
-        $created {nothing},
-        $modified {nothing}
+        [$checklist, $created, $modified] {nothing}
       ]
     }
   ]
@@ -244,31 +235,15 @@ core {cell in U8String $text for FieldKind $kind} Cell? {
 # The rows of a column that have a cell.
 core {rows in Column $column} (List of RowId) {
   column match [
-    $text {(entries of (_ $cells)) map {_ $key}},
-    $number {(entries of (_ $cells)) map {_ $key}},
-    $date {(entries of (_ $cells)) map {_ $key}},
-    $single {(entries of (_ $cells)) map {_ $key}},
-    $multiple {(entries of (_ $cells)) map {_ $key}},
-    $checkbox {(entries of (_ $cells)) map {_ $key}},
-    $checklist {(entries of (_ $cells)) map {_ $key}},
-    $url {(entries of (_ $cells)) map {_ $key}},
-    $created {[]},
-    $modified {[]}
+    [$text, $number, $date, $single, $multiple, $checkbox, $checklist, $url] {(entries of (_ $cells)) map {_ $key}},
+    [$created, $modified] {[]}
   ]
 }.
 
 core {options of kind FieldKind $kind} (List of SelectOption)? {
   kind match [
-    $single {_},
-    $multiple {_},
-    $text {nothing},
-    $number {nothing},
-    $date {nothing},
-    $checkbox {nothing},
-    $checklist {nothing},
-    $url {nothing},
-    $created {nothing},
-    $modified {nothing}
+    [$single, $multiple] {_},
+    [$text, $number, $date, $checkbox, $checklist, $url, $created, $modified] {nothing}
   ]
 }.
 
@@ -276,14 +251,7 @@ core {FieldKind $kind with options (List of SelectOption) $options} FieldKind {
   kind match [
     $single {FieldKind [$single options]},
     $multiple {FieldKind [$multiple options]},
-    $text {kind},
-    $number {kind},
-    $date {kind},
-    $checkbox {kind},
-    $checklist {kind},
-    $url {kind},
-    $created {kind},
-    $modified {kind}
+    [$text, $number, $date, $checkbox, $checklist, $url, $created, $modified] {kind}
   ]
 }.
 

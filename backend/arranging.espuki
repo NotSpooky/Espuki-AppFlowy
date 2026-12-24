@@ -150,73 +150,65 @@ core {day of RowId $row in Column $column of Database $database} Day? {
     $date {((_ $cells) at row) match [$none {nothing}, $some {(_ $start) $day}]},
     $created {day of ((times of row in database) $created)},
     $modified {day of ((times of row in database) $modified)},
-    $text {nothing},
-    $number {nothing},
-    $single {nothing},
-    $multiple {nothing},
-    $checkbox {nothing},
-    $checklist {nothing},
-    $url {nothing}
+    [$text, $number, $single, $multiple, $checkbox, $checklist, $url] {nothing}
   ]
 }.
 
 core {written RowId $row in Column $column} U8String {
   column match [
-    $text {((_ $cells) at row) match [$none {""}, $some {_}]},
-    $url {((_ $cells) at row) match [$none {""}, $some {_}]},
-    $number {""},
-    $date {""},
-    $single {""},
-    $multiple {""},
-    $checkbox {""},
-    $checklist {""},
-    $created {""},
-    $modified {""}
+    [$text, $url] {((_ $cells) at row) match [$none {""}, $some {_}]},
+    [$number, $date, $single, $multiple, $checkbox, $checklist, $created, $modified] {""}
   ]
 }.
 
 core {amount of RowId $row in Column $column} Amount? {
   column match [
     $number {(_ $cells) at row},
-    $text {nothing},
-    $url {nothing},
-    $date {nothing},
-    $single {nothing},
-    $multiple {nothing},
-    $checkbox {nothing},
-    $checklist {nothing},
-    $created {nothing},
-    $modified {nothing}
+    [
+      $text,
+      $url,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $created,
+      $modified
+    ] {nothing}
   ]
 }.
 
 core {RowId $row is checked in Column $column} Boolean {
   column match [
     $checkbox {((_ $cells) at row) equals true},
-    $number {false},
-    $text {false},
-    $url {false},
-    $date {false},
-    $single {false},
-    $multiple {false},
-    $checklist {false},
-    $created {false},
-    $modified {false}
+    [
+      $number,
+      $text,
+      $url,
+      $date,
+      $single,
+      $multiple,
+      $checklist,
+      $created,
+      $modified
+    ] {false}
   ]
 }.
 
 core {items of RowId $row in Column $column} (List of ChecklistItem) {
   column match [
     $checklist {((_ $cells) at row) match [$none {[]}, $some {_}]},
-    $checkbox {[]},
-    $number {[]},
-    $text {[]},
-    $url {[]},
-    $date {[]},
-    $single {[]},
-    $multiple {[]},
-    $created {[]},
-    $modified {[]}
+    [
+      $checkbox,
+      $number,
+      $text,
+      $url,
+      $date,
+      $single,
+      $multiple,
+      $created,
+      $modified
+    ] {[]}
   ]
 }.
 
@@ -349,8 +341,7 @@ core {(List of RowId) $rows after Sort $sort in Database $database} (List of Row
   sort $isDescending → isDescending.
   (field (sort $field) of database)! $column → column.
   column match [
-    $text {rows by {filled (written _ in column)} backwards isDescending},
-    $url {rows by {filled (written _ in column)} backwards isDescending},
+    [$text, $url] {rows by {filled (written _ in column)} backwards isDescending},
     $number {
       _ $cells → cells.
       largest places of ((entries of cells) map {_ $value}) → places.
@@ -440,33 +431,18 @@ core {
   keys of RowId $row in Column $column by DateGrouping $dates of Database $database at Day $today
 } (List of GroupKey) {
   column match [
-    $single {(chosen options of row in column) map {GroupKey [$option _]}},
-    $multiple {(chosen options of row in column) map {GroupKey [$option _]}},
+    [$single, $multiple] {(chosen options of row in column) map {GroupKey [$option _]}},
     $checkbox {[GroupKey [$checked (row is checked in column)]]},
     $url {
       (filled (written row in column)) match [$none {[]}, $some {[GroupKey [$url _]]}]
     },
-    $date {
+    [$date, $created, $modified] {
       (day of row in column of database) match [
         $none {[]},
         $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
       ]
     },
-    $created {
-      (day of row in column of database) match [
-        $none {[]},
-        $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
-      ]
-    },
-    $modified {
-      (day of row in column of database) match [
-        $none {[]},
-        $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
-      ]
-    },
-    $text {[]},
-    $number {[]},
-    $checklist {[]}
+    [$text, $number, $checklist] {[]}
   ] → keys.
   ((length of keys) equals 0) match [$true {[none]}, $false {keys}]
 }.
@@ -479,16 +455,9 @@ core {FieldKind $kind can make groups} Boolean {
 # The groups that are there without any row: the options, or the two of a checkbox.
 core {groups without rows in Column $column} (List of GroupKey) {
   column match [
-    $single {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
-    $multiple {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
+    [$single, $multiple] {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
     $checkbox {[GroupKey [$checked true], GroupKey [$checked false]]},
-    $url {[none]},
-    $date {[none]},
-    $created {[none]},
-    $modified {[none]},
-    $text {[none]},
-    $number {[none]},
-    $checklist {[none]}
+    [$url, $date, $created, $modified, $text, $number, $checklist] {[none]}
   ]
 }.
 
@@ -556,26 +525,13 @@ core {options of Cell? $cell} (List of OptionId) {
       _ match [
         $multiple {_},
         $single {[_]},
-        $text {[]},
-        $number {[]},
-        $date {[]},
-        $checkbox {[]},
-        $checklist {[]},
-        $url {[]}
+        [$text, $number, $date, $checkbox, $checklist, $url] {[]}
       ]
     }
   ]
 }.
 
-core {option of GroupKey $key} OptionId? {
-  key match [
-    $option {_},
-    $none {nothing},
-    $checked {nothing},
-    $url {nothing},
-    $day {nothing}
-  ]
-}.
+core {option of GroupKey $key} OptionId? {key match [$option {_}, [$none, $checked, $url, $day] {nothing}]}.
 
 # The cell that a row gets when it goes from one group to another, or nothing for an empty one. A row with several options
 # only changes the one of the group that it leaves.
@@ -695,14 +651,10 @@ core {cell that passes Filter $filter in Database $database} Cell? {
         $some {
           _ → amount.
           (condition $how) match [
-            $equal {Cell [$number amount]},
-            $atLeast {Cell [$number amount]},
-            $atMost {Cell [$number amount]},
+            [$equal, $atLeast, $atMost] {Cell [$number amount]},
             $greater {Cell [$number (amount moved by one down false)]},
             $less {Cell [$number (amount moved by one down true)]},
-            $notEqual {nothing},
-            $isEmpty {nothing},
-            $isNotEmpty {nothing}
+            [$notEqual, $isEmpty, $isNotEmpty] {nothing}
           ]
         }
       ]
@@ -710,14 +662,11 @@ core {cell that passes Filter $filter in Database $database} Cell? {
     $options {
       _ → condition.
       (condition $how) match [
-        $is {first of (condition $value)},
-        $contains {first of (condition $value)},
+        [$is, $contains] {first of (condition $value)},
         $isNotEmpty {
           (first of ((groups without rows in column) without first 1)) match [$none {nothing}, $some {option of _}]
         },
-        $isNot {nothing},
-        $doesNotContain {nothing},
-        $isEmpty {nothing}
+        [$isNot, $doesNotContain, $isEmpty] {nothing}
       ] → (OptionId?) option.
       option match [
         $none {nothing},
@@ -733,14 +682,10 @@ core {cell that passes Filter $filter in Database $database} Cell? {
         $true {
           (condition $value)! → day.
           (condition $how) match [
-            $on {date cell on day},
-            $onOrBefore {date cell on day},
-            $onOrAfter {date cell on day},
-            $between {date cell on day},
+            [$on, $onOrBefore, $onOrAfter, $between] {date cell on day},
             $before {date cell on (day moved by -1)},
             $after {date cell on (day moved by 1)},
-            $isEmpty {nothing},
-            $isNotEmpty {nothing}
+            [$isEmpty, $isNotEmpty] {nothing}
           ]
         }
       ]

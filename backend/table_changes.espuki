@@ -21,6 +21,8 @@ import "lists.espuki" only [
 
 import "moments.espuki" only [ClockTime, DateFormat, Day, TimeFormat].
 
+import "types" only [{_ in _}].
+
 # --- Settings of a view ---
 
 Sum [
@@ -217,16 +219,13 @@ core {first condition for FieldKind $kind} Condition? {
   Condition [$date [$how (DateCondition [$on nothing]), $value nothing, $end nothing]] → day.
   Condition [$text [$how (TextCondition [$contains nothing]), $value ""]] → words.
   kind match [
-    $text {words},
-    $url {words},
+    [$text, $url] {words},
     $number {Condition [$number [$how (NumberCondition [$equal nothing]), $value ""]]},
     $single {Condition [$options [$how (OptionCondition [$is nothing]), $value []]]},
     $multiple {Condition [$options [$how (OptionCondition [$contains nothing]), $value []]]},
     $checkbox {Condition [$checkbox true]},
     $checklist {Condition [$checklist false]},
-    $date {day},
-    $created {day},
-    $modified {day}
+    [$date, $created, $modified] {day}
   ]
 }.
 
@@ -258,13 +257,7 @@ core {cell with U8String $text in FieldKind $kind} Cell? {
         $text {Cell [$text text]},
         $url {Cell [$url text]},
         $number {(amount in text as _) match [$none {nothing}, $some {Cell [$number _]}]},
-        $date {nothing},
-        $single {nothing},
-        $multiple {nothing},
-        $checkbox {nothing},
-        $checklist {nothing},
-        $created {nothing},
-        $modified {nothing}
+        [$date, $single, $multiple, $checkbox, $checklist, $created, $modified] {nothing}
       ]
     }
   ]
@@ -293,15 +286,10 @@ core {
   ]; _ in order
 }.
 
-core {dates of Cell? $cell} DateCell? {cell match [$none {nothing}, $some {part $date of _ as DateCell}]}.
+core {dates of Cell? $cell} DateCell? {cell match [$none {nothing}, $some {$date in _}]}.
 
 core {items of Cell? $cell} (List of ChecklistItem) {
-  cell match [
-    $none {[]},
-    $some {
-      (part $checklist of _ as (List of ChecklistItem)) match [$none {[]}, $some {_}]
-    }
-  ]
+  cell match [$none {[]}, $some {($checklist in _) match [$none {[]}, $some {_}]}]
 }.
 
 core {checklist of (List of ChecklistItem) $items} Cell? {
@@ -332,10 +320,7 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
           (cell equals chosen) match [$true {nothing}, $false {chosen}]
         },
         $true {
-          cell match [
-            $none {[]},
-            $some {(part $multiple of _ as (List of OptionId)) match [$none {[]}, $some {_}]}
-          ] → (List of OptionId) before.
+          cell match [$none {[]}, $some {($multiple in _) match [$none {[]}, $some {_}]}] → (List of OptionId) before.
           (before contains option) match [$true {before without the option}, $false {before followed by [option]}] → after.
           ((length of after) equals 0) match [$true {nothing}, $false {Cell [$multiple after]}]
         }
@@ -426,13 +411,7 @@ core {
     $date {FieldKind [$date (change of _)]},
     $created {FieldKind [$created (_ with [$shape (change of (_ $shape))])]},
     $modified {FieldKind [$modified (_ with [$shape (change of (_ $shape))])]},
-    $text {kind},
-    $number {kind},
-    $single {kind},
-    $multiple {kind},
-    $checkbox {kind},
-    $checklist {kind},
-    $url {kind}
+    [$text, $number, $single, $multiple, $checkbox, $checklist, $url] {kind}
   ]
 }.
 
@@ -481,14 +460,7 @@ core {FieldKind $kind after KindChange $change} FieldKind {
       kind match [
         $created {FieldKind [$created (_ with [$hasTime hasTime])]},
         $modified {FieldKind [$modified (_ with [$hasTime hasTime])]},
-        $text {kind},
-        $number {kind},
-        $date {kind},
-        $single {kind},
-        $multiple {kind},
-        $checkbox {kind},
-        $checklist {kind},
-        $url {kind}
+        [$text, $number, $date, $single, $multiple, $checkbox, $checklist, $url] {kind}
       ]
     }
   ]

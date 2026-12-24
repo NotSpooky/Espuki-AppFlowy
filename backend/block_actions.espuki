@@ -48,13 +48,7 @@ core {level of kind TextKind? $kind} HeadingLevel? {
       _ match [
         $heading {(HeadingLevel?) [$some _]},
         $toggle {_ $level},
-        $paragraph {nothing},
-        $bulleted {nothing},
-        $numbered {nothing},
-        $todo {nothing},
-        $quote {nothing},
-        $callout {nothing},
-        $code {nothing}
+        [$paragraph, $bulleted, $numbered, $todo, $quote, $callout, $code] {nothing}
       ]
     }
   ]
@@ -78,14 +72,7 @@ core {Draft $draft turning BlockId $block into a toggle of level HeadingLevel $l
     $some {
       _ match [
         $toggle {_ $isClosed},
-        $paragraph {false},
-        $heading {false},
-        $bulleted {false},
-        $numbered {false},
-        $todo {false},
-        $quote {false},
-        $callout {false},
-        $code {false}
+        [$paragraph, $heading, $bulleted, $numbered, $todo, $quote, $callout, $code] {false}
       ]
     }
   ] → isClosed.
@@ -102,13 +89,7 @@ core {Draft $draft making BlockId $block TextKind $kind} Draft {
       kind match [
         $toggle {draft turning block into a toggle of level level},
         $heading {draft turning block into kind},
-        $paragraph {draft},
-        $bulleted {draft},
-        $numbered {draft},
-        $todo {draft},
-        $quote {draft},
-        $callout {draft},
-        $code {draft}
+        [$paragraph, $bulleted, $numbered, $todo, $quote, $callout, $code] {draft}
       ]
     }
   ]
@@ -194,8 +175,7 @@ core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Dra
         $inside {first place in target}
       ] → place.
       (side match [
-        $before {true},
-        $after {true},
+        [$before, $after] {true},
         $inside {(content of target in draft) can hold blocks}
       ]) match [$true {draft moving [block] to place}, $false {draft}]
     }

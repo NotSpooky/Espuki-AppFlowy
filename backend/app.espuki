@@ -176,7 +176,7 @@ core {RowId $row of the page PageId $page} RowPage {RowPage [$page page, $row ro
 core {(Result of FileContent) $read is missing} Boolean {
   read match [
     $failed {false},
-    $succeeded {_ match [$missing {true}, $text {false}, $problem {false}]}
+    $succeeded {_ match [$missing {true}, [$text, $problem] {false}]}
   ]
 }.
 
@@ -297,8 +297,7 @@ core {rows of the page PageId $page in (Result of FileContent) $read} (List of R
     $failed {[]},
     $succeeded {
       _ match [
-        $missing {[]},
-        $problem {[]},
+        [$missing, $problem] {[]},
         $text {
           _ → text.
           (the file text holds a database) match [
@@ -554,10 +553,7 @@ shell {
     $true {session taking it from last after event in folder on page at now},
     $false {
       (session $screen) match [
-        $starting {session},
-        $refused {session},
-        $elsewhere {session},
-        $held {session},
+        [$starting, $refused, $elsewhere, $held] {session},
         $ready {
           _ → app.
           (session has what last says) match [

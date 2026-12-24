@@ -99,21 +99,20 @@ core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
     $filterAdded {TablePanel [$filter (length of (((open view of editor) $settings) $filters))]},
     $filterRemoved {TablePanel [$filters nothing]},
     $sortAdded {TablePanel [$sorts nothing]},
-    $calculated {no table panel},
-    $groupHidden {no table panel},
-    $groupsPlaced {no table panel},
-    $named {editor $panel},
-    $hidden {editor $panel},
-    $shifted {editor $panel},
-    $dropped {editor $panel},
-    $widened {editor $panel},
-    $filterSet {editor $panel},
-    $joined {editor $panel},
-    $sortSet {editor $panel},
-    $sortRemoved {editor $panel},
-    $sortsRemoved {no table panel},
-    $grouped {editor $panel},
-    $datesGrouped {editor $panel}
+    [$calculated, $groupHidden, $groupsPlaced, $sortsRemoved] {no table panel},
+    [
+      $named,
+      $hidden,
+      $shifted,
+      $dropped,
+      $widened,
+      $filterSet,
+      $joined,
+      $sortSet,
+      $sortRemoved,
+      $grouped,
+      $datesGrouped
+    ] {editor $panel}
   ]
 }.
 
@@ -230,8 +229,7 @@ core {
             $field {
               (editor with [$dragged nothing]) changing its view with (SettingsChange [$dropped [$field _, $before next]]) at now
             },
-            $row {editor with [$dragged nothing]},
-            $card {editor with [$dragged nothing]}
+            [$row, $card] {editor with [$dragged nothing]}
           ]
         }
       ]
@@ -246,8 +244,7 @@ core {
               _ → card.
               editor moving the card of (card $row) from (card $group) to (place $group) before (place $before) at now
             },
-            $row {editor with [$dragged nothing]},
-            $field {editor with [$dragged nothing]}
+            [$row, $field] {editor with [$dragged nothing]}
           ]
         }
       ]
@@ -282,14 +279,16 @@ core {
       # An option that goes away takes its panel with it.
       (set $change) match [
         $optionRemoved {TablePanel [$field (set $field)]},
-        $optionAdded {editor $panel},
-        $optionNamed {editor $panel},
-        $optionColored {editor $panel},
-        $optionShifted {editor $panel},
-        $numbers {editor $panel},
-        $dates {editor $panel},
-        $times {editor $panel},
-        $hasTime {editor $panel}
+        [
+          $optionAdded,
+          $optionNamed,
+          $optionColored,
+          $optionShifted,
+          $numbers,
+          $dates,
+          $times,
+          $hasTime
+        ] {editor $panel}
       ] → panel.
       (editor with [$panel panel]) doing (changing (set $field) with (set $change) in database) at now
     },

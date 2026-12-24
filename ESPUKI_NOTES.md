@@ -1,14 +1,10 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `6a311d2`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `c4698bf`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
 
-- **One arm for several variants.** `TextKind` has nine variants, and most questions about a block have one answer for one
-  or two of them. About thirty matches, over the kinds, the panels and the dialogs, repeat the same value for the others:
-  `kind match [$code {true}, $paragraph {false}, $heading {false}, …]`. `(name of kind) equals $quote` is shorter, and then
-  the compiler does not check the name. The app writes all the arms where a new kind would need a decision.
 - **Conditions that stop early.** `and` and `or` compute both sides, so a check such as "it has a first item, and that one is
   a space" needs a `match` inside another one. `shortcuts.espuki` has up to eight levels because of that.
 - **A failed assertion ends the whole program.** An app wants to keep its page open, or at least tell the window why it
@@ -46,6 +42,10 @@ most expensive ones come first in each section. Each note says what the app need
 
 ## Tools
 
+- **How large a type can be.** The compiler refuses a type made of more than 32,768 types, and it counts a type with a name
+  again at each place that uses it. The state of this app passed the limit when it had the editor of a document in two
+  places, and undo and redo as two lists of changes. The message names the call of `serve` and not the types that are large.
+  The app now has each of them once. A limit that counts a type with a name once would leave space to grow.
 - **The words of a signature start with a small letter.** `core {Draft $draft with Enter}` says "Each parameter type needs a
   name after it, such as `NaturalNumber $position`", which does not lead to the reason.
 - **Proofs about parts of a text.** `(address split by "/") at 0` stops a proof, because the tool does not know that

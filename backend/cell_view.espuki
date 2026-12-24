@@ -81,20 +81,14 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
   cell of row in column → cell.
   text of row with ((row row of database)! $times) in column → words.
   column match [
-    $single {group of ((options of cell in column) map {chip _})},
-    $multiple {group of ((options of cell in column) map {chip _})},
+    [$single, $multiple] {group of ((options of cell in column) map {chip _})},
     $checklist {
       ((_ $cells) at row) match [$none {no html}, $some {$span [$class "progress"] (progress of _)}]
     },
     $checkbox {
       ((_ $cells) at row) match [$none {text "☐"}, $some {_ match [$true {text "☑"}, $false {text "☐"}]}]
     },
-    $text {text words},
-    $number {text words},
-    $date {text words},
-    $url {text words},
-    $created {text words},
-    $modified {text words}
+    [$text, $number, $date, $url, $created, $modified] {text words}
   ]
 }.
 
@@ -112,15 +106,17 @@ core {box at CellPlace $place checked Boolean $isChecked called U8String $name} 
 core {link in RowId $row of Column $column} LinkAddress? {
   column match [
     $url {((_ $cells) at row) match [$none {nothing}, $some {link to _}]},
-    $text {nothing},
-    $number {nothing},
-    $date {nothing},
-    $single {nothing},
-    $multiple {nothing},
-    $checkbox {nothing},
-    $checklist {nothing},
-    $created {nothing},
-    $modified {nothing}
+    [
+      $text,
+      $number,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $created,
+      $modified
+    ] {nothing}
   ]
 }.
 
@@ -144,14 +140,7 @@ core {keyboard for FieldKind $kind} U8String {
   kind match [
     $number {"decimal"},
     $url {"url"},
-    $text {"text"},
-    $date {"text"},
-    $single {"text"},
-    $multiple {"text"},
-    $checkbox {"text"},
-    $checklist {"text"},
-    $created {"text"},
-    $modified {"text"}
+    [$text, $date, $single, $multiple, $checkbox, $checklist, $created, $modified] {"text"}
   ]
 }.
 
@@ -375,14 +364,7 @@ core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html
             $checklist {
               tasks of place with (((_ $cells) at (place $row)) match [$none {[]}, $some {_}]) and (editor $typed) in labels
             },
-            $text {no html},
-            $number {no html},
-            $single {no html},
-            $multiple {no html},
-            $checkbox {no html},
-            $url {no html},
-            $created {no html},
-            $modified {no html}
+            [$text, $number, $single, $multiple, $checkbox, $url, $created, $modified] {no html}
           ]
         }
       ]

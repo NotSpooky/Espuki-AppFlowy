@@ -252,8 +252,7 @@ core {steps for Operation $operation of Document $document} (List of PageStep) {
         ]
       ]
     },
-    $turned {content of (_ $block) now in document},
-    $edited {content of (_ $block) now in document}
+    [$turned, $edited] {content of (_ $block) now in document}
   ]
 }.
 
@@ -335,10 +334,7 @@ core {Editor $editor redoing} Editor {
 
 core {NaturalNumber $offset of BlockId $block after Operation $operation} NaturalNumber {
   operation match [
-    $inserted {offset},
-    $removed {offset},
-    $moved {offset},
-    $turned {offset},
+    [$inserted, $removed, $moved, $turned] {offset},
     $edited {
       _ → edited.
       edited $at → at.
@@ -413,12 +409,7 @@ core {Editor $editor with its menu checked} Editor {
     $slash {
       (letters for _ in editor) match [$none {editor with [$panel (no panel)]}, $some {editor}]
     },
-    $nothing {editor},
-    $kinds {editor},
-    $colors {editor},
-    $link {editor},
-    $block {editor},
-    $blockKinds {editor}
+    [$nothing, $kinds, $colors, $link, $block, $blockKinds] {editor}
   ]
 }.
 
@@ -438,12 +429,7 @@ core {Editor $editor choosing BlockContent $content at Integer $now} Editor {
       (draft of editor) writing ((U8String of "") styled as (style of the caret in (draft of editor))) in block at ((menu $from) minus 1)! in the place of (count plus 1)! → cut.
       editor doing (cut choosing content at block) at now; _ with [$panel (no panel)]
     },
-    $nothing {editor},
-    $kinds {editor},
-    $colors {editor},
-    $link {editor},
-    $block {editor},
-    $blockKinds {editor}
+    [$nothing, $kinds, $colors, $link, $block, $blockKinds] {editor}
   ]
 }.
 
@@ -642,13 +628,7 @@ core {Draft $draft switching BlockId $block} Draft {
           _ → toggle.
           draft turning block into (TextKind [$toggle (toggle with [$isClosed (not (toggle $isClosed))])])
         },
-        $paragraph {draft},
-        $heading {draft},
-        $bulleted {draft},
-        $numbered {draft},
-        $quote {draft},
-        $callout {draft},
-        $code {draft}
+        [$paragraph, $heading, $bulleted, $numbered, $quote, $callout, $code] {draft}
       ]
     }
   ]
@@ -744,15 +724,10 @@ core {Editor $editor choosing another item by Integer $steps} Editor {
     $slash {
       _ → menu.
       (Integer of (menu $chosen))! plus steps; _! → next.
-      (NaturalNumber of next) match [$value {_}, $overflow {0}, $underflow {0}] → chosen.
+      (NaturalNumber of next) match [$value {_}, [$overflow, $underflow] {0}] → chosen.
       editor with [$panel (Panel [$slash (menu with [$chosen chosen])])]
     },
-    $nothing {editor},
-    $kinds {editor},
-    $colors {editor},
-    $link {editor},
-    $block {editor},
-    $blockKinds {editor}
+    [$nothing, $kinds, $colors, $link, $block, $blockKinds] {editor}
   ]
 }.
 
@@ -788,7 +763,7 @@ core {
   Editor $editor after EditorAction $action seen NaturalNumber $seen at Integer $now
 } Editor {
   action match [
-    $looked {editor},
+    [$looked, $menuAccepted] {editor},
     $typed {
       _ → typed.
       typed $block → block.
@@ -836,7 +811,6 @@ core {
     },
     $menuUp {editor choosing another item by -1},
     $menuDown {editor choosing another item by 1},
-    $menuAccepted {editor},
     $menuClosed {editor with [$panel (no panel)]},
     $added {
       _ → block.

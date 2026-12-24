@@ -385,9 +385,7 @@ core {App $app with the file of PageId $page having U8String $text at Moment $no
 core {App $app without the file of PageId $page because U8String $problem} App {app with [$shown (Shown [$damaged [$page page, $problem problem]])]}.
 
 # The page that a person sees, if there is one.
-core {page in Shown $shown} PageId? {
-  shown match [$nothing {nothing}, $trash {nothing}, $page {(_ $page)}, $damaged {(_ $page)}]
-}.
+core {page in Shown $shown} PageId? {shown match [[$nothing, $trash] {nothing}, [$page, $damaged] {(_ $page)}]}.
 
 core {open page in App $app} OpenPage? {(app $shown) match [$page {_}, [$nothing, $trash, $damaged] {nothing}]}.
 
@@ -631,15 +629,17 @@ core {App $app renaming PageId $page to U8String $name} App {
 core {App $app accepting its dialog} App {
   (app $dialog) match [
     $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
-    $nothing {app},
-    $create {app},
-    $menu {app},
-    $icon {app},
-    $move {app},
-    $delete {app},
-    $deleteAll {app},
-    $restoreAll {app},
-    $theme {app}
+    [
+      $nothing,
+      $create,
+      $menu,
+      $icon,
+      $move,
+      $delete,
+      $deleteAll,
+      $restoreAll,
+      $theme
+    ] {app}
   ]
 }.
 
@@ -648,13 +648,7 @@ core {App $app searching U8String $text} App {
     $icon {app with [$dialog (Dialog [$icon (_ with [$search text])])]},
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
-    $nothing {app},
-    $create {app},
-    $menu {app},
-    $delete {app},
-    $deleteAll {app},
-    $restoreAll {app},
-    $theme {app}
+    [$nothing, $create, $menu, $delete, $deleteAll, $restoreAll, $theme] {app}
   ]
 }.
 
@@ -669,30 +663,34 @@ core {App $app giving its page the icon U8String? $icon} App {
         $false {app without a dialog}
       ]
     },
-    $nothing {app},
-    $create {app},
-    $rename {app},
-    $menu {app},
-    $move {app},
-    $delete {app},
-    $deleteAll {app},
-    $restoreAll {app},
-    $theme {app}
+    [
+      $nothing,
+      $create,
+      $rename,
+      $menu,
+      $move,
+      $delete,
+      $deleteAll,
+      $restoreAll,
+      $theme
+    ] {app}
   ]
 }.
 
 core {page to move in App $app} PageId? {
   (app $dialog) match [
     $move {(_ $page)},
-    $nothing {nothing},
-    $create {nothing},
-    $rename {nothing},
-    $menu {nothing},
-    $icon {nothing},
-    $delete {nothing},
-    $deleteAll {nothing},
-    $restoreAll {nothing},
-    $theme {nothing}
+    [
+      $nothing,
+      $create,
+      $rename,
+      $menu,
+      $icon,
+      $delete,
+      $deleteAll,
+      $restoreAll,
+      $theme
+    ] {nothing}
   ]
 }.
 
@@ -798,9 +796,7 @@ core {(WorkspaceChange) $change as a try} WorkspaceChange? {change}.
 core {App $app after AppEvent $event at Moment $moment} Step {
   moment $milliseconds → now.
   event match [
-    $started {app alone},
-    $tookOver {app alone},
-    $tookOverAnyway {app alone},
+    [$started, $tookOver, $tookOverAnyway] {app alone},
     $said {
       (value of EditorMessage in _) match [
         # The editor of the page is a part of the app, so another message is a mistake of the app or of somebody else.
@@ -861,8 +857,7 @@ core {App $app after AppEvent $event at Moment $moment} Step {
     $leftTitle {(app changing its editor with {_ entered from the title}) alone},
     $openedDialog {(app with [$dialog _]) alone},
     $closedDialog {(app without a dialog) alone},
-    $typedName {(app searching _) alone},
-    $searched {(app searching _) alone},
+    [$typedName, $searched] {(app searching _) alone},
     $acceptedName {(app accepting its dialog) alone},
     $gaveIcon {(app giving its page the icon _) alone},
     $marked {
