@@ -1,0 +1,391 @@
+# The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
+# the pickers of the system for dates and times, because these are the fields of HTML.
+import "columns.espuki".
+
+import "conversions.espuki" only [{options of _ in _}, {options of kind _}, {text of _ with _ in _}].
+
+import "database.espuki" only [Database, {field _ of _}, {row _ of _}].
+
+import "html/html.espuki".
+
+import "identifiers.espuki" only [RowId].
+
+import "kinds.espuki" only [{_ has _}, {small letters of _}].
+
+import "labels.espuki" only [Labels].
+
+import "lists.espuki" only [{_ is there}].
+
+import "moments.espuki" only [ClockTime, Day, {day in _}, {time in _}, {_ as _}, DateFormat, TimeFormat].
+
+import "rich_text.espuki" only [LinkAddress, {link to _}].
+
+import "state.espuki" only [AppEvent].
+
+import "table_changes.espuki" only [CellChange].
+
+import "table_editor.espuki".
+
+core {doing TableAction $action} AppEvent {AppEvent [$table action]}.
+
+core {opening TablePanel $panel} AppEvent {doing (TableAction [$opened panel])}.
+
+core {changing CellPlace $place with CellChange $change} AppEvent {doing (TableAction [$cell [$place place, $change change]])}.
+
+# --- Names ---
+
+core {name of kind FieldKind $kind in Labels $labels} U8String {
+  kind match [
+    $text {labels $kindText},
+    $number {labels $kindNumber},
+    $date {labels $kindDate},
+    $single {labels $kindSingle},
+    $multiple {labels $kindMultiple},
+    $checkbox {labels $kindCheckbox},
+    $checklist {labels $kindChecklist},
+    $url {labels $kindUrl},
+    $created {labels $kindCreated},
+    $modified {labels $kindModified}
+  ]
+}.
+
+core {sign of FieldKind $kind} U8String {
+  kind match [
+    $text {"≡"},
+    $number {"#"},
+    $date {"◷"},
+    $single {"◉"},
+    $multiple {"☰"},
+    $checkbox {"☑"},
+    $checklist {"✓"},
+    $url {"↗"},
+    $created {"◔"},
+    $modified {"◕"}
+  ]
+}.
+
+core {color name of OptionColor $color} U8String {color match {U8String of (_ $name)}}.
+
+core {chip SelectOption $option} (Html of Never) {$span [$class ["chip", color name of (option $color)]] (option $name)}.
+
+# --- What a cell shows ---
+
+# How much of a checklist is done, in the words of the original.
+core {progress of (List of ChecklistItem) $items} U8String {
+  length of (items keep {_ $isDone}) → done.
+  [U8String of (((done times 100)! divided by (length of items))), "%"] separated by ""
+}.
+
+# A cell without what writes in it.
+core {shown cell of RowId $row in Column $column of Database $database} (Html of Never) {
+  cell of row in column → cell.
+  text of row with ((row row of database)! $times) in column → words.
+  column match [
+    $single {group of ((options of cell in column) map {chip _})},
+    $multiple {group of ((options of cell in column) map {chip _})},
+    $checklist {
+      ((_ $cells) at row) match [$none {no html}, $some {$span [$class "progress"] (progress of _)}]
+    },
+    $checkbox {
+      ((_ $cells) at row) match [$none {text "☐"}, $some {_ match [$true {text "☑"}, $false {text "☐"}]}]
+    },
+    $text {text words},
+    $number {text words},
+    $date {text words},
+    $url {text words},
+    $created {text words},
+    $modified {text words}
+  ]
+}.
+
+core {box at CellPlace $place checked Boolean $isChecked called U8String $name} (Html of AppEvent) {
+  $button [
+    $class "box",
+    $role "checkbox",
+    $ariaChecked isChecked,
+    $ariaLabel name,
+    $onclick (doing (TableAction [$switched place]))
+  ] (isChecked match [$true {"☑"}, $false {"☐"}])
+}.
+
+# The address of a cell, if a click on it is safe.
+core {link in RowId $row of Column $column} LinkAddress? {
+  column match [
+    $url {((_ $cells) at row) match [$none {nothing}, $some {link to _}]},
+    $text {nothing},
+    $number {nothing},
+    $date {nothing},
+    $single {nothing},
+    $multiple {nothing},
+    $checkbox {nothing},
+    $checklist {nothing},
+    $created {nothing},
+    $modified {nothing}
+  ]
+}.
+
+core {way out to LinkAddress? $address in Labels $labels} (Html of AppEvent) {
+  address match [
+    $none {no html},
+    $some {
+      $a [
+        $class "way-out",
+        $href (url (U8String of _)),
+        $target "_blank",
+        $rel ["noopener", "noreferrer"],
+        $ariaLabel (labels $openLink),
+        $title (labels $openLink)
+      ] "↗"
+    }
+  ]
+}.
+
+core {keyboard for FieldKind $kind} U8String {
+  kind match [
+    $number {"decimal"},
+    $url {"url"},
+    $text {"text"},
+    $date {"text"},
+    $single {"text"},
+    $multiple {"text"},
+    $checkbox {"text"},
+    $checklist {"text"},
+    $created {"text"},
+    $modified {"text"}
+  ]
+}.
+
+# The field where a person writes the text, the number or the address of a cell. Enter ends it, also on a screen, because
+# it sends the form.
+core {
+  writing field for CellPlace $place of FieldKind $kind with U8String $written called U8String $name focused Boolean $isFocused in Labels $labels
+} (Html of AppEvent) {
+  $form [$class "cell-form", $onsubmit (doing (TableAction [$finished nothing]))] [
+    $input [
+      $class "cell-input",
+      $value written,
+      $ariaLabel name,
+      $placeholder (labels $empty),
+      $autofocus isFocused,
+      $autocomplete "off",
+      $inputmode (keyboard for kind),
+      $enterkeyhint "done",
+      $oninput (with text {doing (TableAction [$wrote [$place place, $text _]])}),
+      $onfocusout (doing (TableAction [$finished nothing]))
+    ] []
+  ]
+}.
+
+core {(Writing?) $writing is at CellPlace $place} U8String? {
+  writing match [
+    $none {nothing},
+    $some {((_ $place) equals place) match [$true {(writing! $text)}, $false {nothing}]}
+  ]
+}.
+
+# --- Panels that write in a cell ---
+
+core {
+  option button SelectOption $option in CellPlace $place chosen Boolean $isChosen in Labels $labels
+} (Item of AppEvent) {
+  $li [$key (U8String of (option $id)), $class "option-row"] [
+    $button [
+      $class ["wide", "chosen" when isChosen],
+      $ariaPressed isChosen,
+      $onclick (changing place with (CellChange [$option (option $id)]))
+    ] [chip option],
+    $button [
+      $class "icon",
+      $ariaLabel ([labels $editOption, option $name] separated by ": "),
+      $title (labels $editOption),
+      $onclick (opening (TablePanel [$option [$field (place $field), $option (option $id)]]))
+    ] "⋯"
+  ]
+}.
+
+core {
+  options for CellPlace $place among (List of SelectOption) $options chosen (List of SelectOption) $chosen with U8String $typed in Labels $labels
+} (Html of AppEvent) {
+  small letters of typed → wanted.
+  options keep {(small letters of (_ $name)) has wanted} → found.
+  (not (typed equals "")) and (not (options any {(_ $name) equals typed})) → isNew.
+  group of [
+    $form [$onsubmit (doing (TableAction [$optionMade place]))] [
+      $input [
+        $class "search",
+        $value typed,
+        $ariaLabel (labels $searchOption),
+        $placeholder (labels $searchOption),
+        $autofocus true,
+        $autocomplete "off",
+        $enterkeyhint "done",
+        $oninput (with text {doing (TableAction [$typed _])})
+      ] [],
+      ($button [$class ["wide", "main"], $type "submit"] ([labels $create, typed] separated by " ")) when isNew
+    ],
+    $ul [$class "actions"] (found map {
+      _ → option.
+      option button option in place chosen (chosen contains option) in labels
+    })
+  ]
+}.
+
+core {html day Day $day} U8String {day as (DateFormat [$iso nothing])}.
+
+core {html time ClockTime $time} U8String {time as (TimeFormat [$hours24 nothing])}.
+
+# What a person chose in a field of the browser for a day. An empty field changes nothing: `Clear date` takes the date away.
+core {day from U8String $text at the end Boolean $isEnd of CellPlace $place} AppEvent {
+  (day in text) match [
+    $none {doing (TableAction [$finished nothing])},
+    $some {changing place with (CellChange [$day [$isEnd isEnd, $day _]])}
+  ]
+}.
+
+core {time from U8String $text at the end Boolean $isEnd of CellPlace $place} AppEvent {
+  (time in text) match [
+    $none {doing (TableAction [$finished nothing])},
+    $some {changing place with (CellChange [$time [$isEnd isEnd, $time _]])}
+  ]
+}.
+
+core {
+  fields for DateSpot? $spot at the end Boolean $isEnd of CellPlace $place called U8String $dayName and U8String $timeName
+} (Html of AppEvent) {
+  $div [$class "date-row"] [
+    $label [] [
+      $span [] dayName,
+      $input [
+        $type "date",
+        $value (spot match [$none {""}, $some {html day (_ $day)}]),
+        $onchange (with text {day from _ at the end isEnd of place})
+      ] []
+    ],
+    (spot match [$none {nothing}, $some {_ $time}]) match [
+      $none {no html},
+      $some {
+        $label [] [
+          $span [] timeName,
+          $input [
+            $type "time",
+            $value (html time _),
+            $onchange (with text {time from _ at the end isEnd of place})
+          ] []
+        ]
+      }
+    ]
+  ]
+}.
+
+core {switch U8String $name on Boolean $isOn sending AppEvent $event} (Html of AppEvent) {
+  $button [$class "wide", $role "switch", $ariaChecked isOn, $onclick event] [
+    text name,
+    $span [$class "space"] [],
+    $span [$class "switch", $ariaHidden true] []
+  ]
+}.
+
+core {dates of CellPlace $place with DateCell? $date in Labels $labels} (Html of AppEvent) {
+  date match [$none {nothing}, $some {(_ $start)}] → (DateSpot?) start.
+  date match [$none {nothing}, $some {(_ $end)}] → (DateSpot?) end.
+  (start match [$none {nothing}, $some {(_ $time)}]) → (ClockTime?) time.
+  group of [
+    fields for start at the end false of place called (end match [$none {labels $kindDate}, $some {labels $startDate}]) and (labels $startTime),
+    (end is there) match [
+      $true {
+        fields for end at the end true of place called (labels $endDate) and (labels $endTime)
+      },
+      $false {no html}
+    ],
+    (date is there) match [
+      $false {no html},
+      $true {
+        group of [
+          switch (labels $endDate) on (end is there) sending (changing place with (CellChange [$endShown (not (end is there))])),
+          switch (labels $includeTime) on (time is there) sending (doing (TableAction [$timeShown [$place place, $isShown (not (time is there))]])),
+          $button [$class "wide", $onclick (changing place with (CellChange [$cleared nothing]))] (labels $clearDate)
+        ]
+      }
+    ]
+  ]
+}.
+
+core {task ChecklistItem $item of CellPlace $place in Labels $labels} (Item of AppEvent) {
+  item $id → id.
+  $li [$key (U8String of id), $class "task-row"] [
+    $button [
+      $class "box",
+      $role "checkbox",
+      $ariaChecked (item $isDone),
+      $ariaLabel (item $name),
+      $onclick (changing place with (CellChange [$itemSwitched id]))
+    ] ((item $isDone) match [$true {"☑"}, $false {"☐"}]),
+    $input [
+      $value (item $name),
+      $ariaLabel (labels $taskDescription),
+      $autocomplete "off",
+      $oninput (with text {changing place with (CellChange [$itemNamed [$item id, $name _]])})
+    ] [],
+    $button [
+      $class "icon",
+      $ariaLabel ([labels $deleteTask, item $name] separated by ": "),
+      $title (labels $deleteTask),
+      $onclick (changing place with (CellChange [$itemRemoved id]))
+    ] "✕"
+  ]
+}.
+
+core {
+  tasks of CellPlace $place with (List of ChecklistItem) $items and U8String $typed in Labels $labels
+} (Html of AppEvent) {
+  group of [
+    ((length of items) equals 0) match [$true {no html}, $false {$p [$class "progress"] (progress of items)}],
+    $ul [$class "actions"] (items map {task _ of place in labels}),
+    $form [$class "field", $onsubmit (doing (TableAction [$itemMade place]))] [
+      $input [
+        $value typed,
+        $ariaLabel (labels $addTask),
+        $placeholder (labels $addTask),
+        $autofocus true,
+        $autocomplete "off",
+        $enterkeyhint "done",
+        $oninput (with text {doing (TableAction [$typed _])})
+      ] [],
+      $button [$type "submit", $class "main"] (labels $create)
+    ]
+  ]
+}.
+
+# What writes in a cell that is not only a text.
+core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+  editor $database → database.
+  (field (place $field) of database) match [
+    $none {no html},
+    $some {
+      _ $column → column.
+      cell of (place $row) in column → cell.
+      kind of column → kind.
+      (options of kind kind) match [
+        $some {
+          options for place among _ chosen (options of cell in column) with (editor $typed) in labels
+        },
+        $none {
+          column match [
+            $date {dates of place with ((_ $cells) at (place $row)) in labels},
+            $checklist {
+              tasks of place with (((_ $cells) at (place $row)) match [$none {[]}, $some {_}]) and (editor $typed) in labels
+            },
+            $text {no html},
+            $number {no html},
+            $single {no html},
+            $multiple {no html},
+            $checkbox {no html},
+            $url {no html},
+            $created {no html},
+            $modified {no html}
+          ]
+        }
+      ]
+    }
+  ]
+}.

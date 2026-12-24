@@ -113,6 +113,8 @@ Sum [
   # The text of the field of a panel: a search, a name or a new item.
   $typed U8String,
   $chose CellPlace,
+  # A press on a checkbox.
+  $switched CellPlace,
   # A text in a cell, which the person goes on writing until `$finished`.
   $wrote (Struct [$place CellPlace, $text U8String]),
   $finished Nothing,
@@ -160,6 +162,7 @@ Struct [$place CellPlace, $text U8String, $hasChanged Boolean] → Writing.
 
 # What the open view shows, which only a change computes again.
 Struct [
+  $today Day,
   $rows (List of RowId),
   $groups (List of Group),
   $results (Map [$key FieldId, $value U8String])
@@ -207,6 +210,7 @@ core {arrangement of View $view in Database $database at Day $today} Arrangement
     $false {[]}
   ] → (List of Group) groups.
   Arrangement [
+    $today today,
     $rows rows,
     $groups groups,
     $results ((settings $calculations) fold from ((Map [$key FieldId, $value U8String]) of []) {
@@ -229,7 +233,7 @@ core {editor of Database $database with Names $names at Moment $now} TableEditor
     $database database,
     $names names,
     $view (view $id),
-    $arranged (Arrangement [$rows [], $groups [], $results []]),
+    $arranged (Arrangement [$today (day of now), $rows [], $groups [], $results []]),
     $window (RowWindow [$first 0, $count 40]),
     $selected nothing,
     $writing nothing,

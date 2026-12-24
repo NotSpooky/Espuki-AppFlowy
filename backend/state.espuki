@@ -4,6 +4,12 @@ import "block_actions.espuki" only [{copies of _ with _}].
 
 import "blocks.espuki" only [BlockTree].
 
+import "conversions.espuki" only [{trimmed _}].
+
+import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
+
+import "database.espuki" only [DatabaseOperation, {row _ of _}].
+
 import "document.espuki" only [Document, {document of _}].
 
 import "editor.espuki" only [
@@ -17,7 +23,9 @@ import "editor.espuki" only [
 
 import "editor_commands.espuki" only [EditorCommand, {_ after _ at _}, {_ taking the chosen kind in _ at _}].
 
-import "identifiers.espuki" only [Names, PageId, {_ after giving _}, {names from _}, {new page _ after _}].
+import "identifiers.espuki" only [Names, PageId, RowId, {_ after giving _}, {names from _}, {new page _ after _}].
+
+import "first_databases.espuki" only [{board words in _}, {first database as _ in _ with _ at _}].
 
 import "json" only [Json].
 
@@ -30,6 +38,18 @@ import "labels.espuki" only [Labels].
 import "lists.espuki" only [{_ is there}].
 
 import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
+
+import "moments.espuki" only [Moment].
+
+import "table_actions.espuki" only [{_ after _ with _ at _}].
+
+import "table_editor.espuki" only [
+  GridMessage,
+  TableAction,
+  TableEditor,
+  {_ with _ done},
+  {editor of _ with _ at _}
+].
 
 import "workspace.espuki".
 
@@ -45,8 +65,18 @@ core {first settings} Settings {Settings [$theme (Theme [$system nothing]), $exp
 # writes the whole file.
 Struct [$code U8String, $isWhole Boolean] → FileState.
 
+# A document with the file that it goes to.
+Struct [$editor Editor, $file FileState] → OpenDocument.
+
+# The page of a row: its document, or why the app cannot read it.
+Struct [$row RowId, $content (Sum [$document OpenDocument, $damaged U8String])] → OpenRow.
+
+Struct [$editor TableEditor, $file FileState, $row OpenRow?] → OpenDatabase.
+
+Sum [$document OpenDocument, $database OpenDatabase] → PageContent.
+
 # The page that is open.
-Struct [$page PageId, $editor Editor, $file FileState] → OpenPage.
+Struct [$page PageId, $content PageContent] → OpenPage.
 
 # What the place of the document shows.
 Sum [
@@ -59,6 +89,8 @@ Sum [
 # What is open over the page. Only one thing can be.
 Sum [
   $nothing Nothing,
+  # The kinds of page that a person can add, inside a page or at the top.
+  $create PageId?,
   $menu PageId,
   $rename (Struct [$page PageId, $name U8String]),
   $icon (Struct [$page PageId, $search U8String]),
@@ -88,8 +120,18 @@ Struct [
   # The files with lines that a loss of power could still take away.
   $unflushed Unflushed?,
   # Something that the person should know once, until they close it.
-  $notice U8String?
+  $notice U8String?,
+  # The parts of a file that the page is sending.
+  $incoming (List of U8String)
 ] → App.
+
+# A part of a file that a person imports. The page sends a large one in several messages.
+# @contract file-parts
+Struct [$name U8String, $text U8String, $isLast Boolean] → FilePart.
+
+# A file that is too large, or that the browser could not read.
+# @contract file-parts
+Sum [$part FilePart, $large Nothing, $unreadable Nothing] → FileMessage.
 
 # Files that got lines, when the first of these lines came and when the last one did, in milliseconds.
 Struct [$files (List of SavedFile), $since Integer, $last Integer] → Unflushed.
@@ -102,9 +144,14 @@ Sum [
   # A message of `ui/editor.js`.
   $said Json,
   $command EditorCommand,
+  # What a person does in a database, and a message of `ui/grid.js`.
+  $table TableAction,
+  $grid Json,
+  # A message of `ui/files.js`.
+  $file Json,
   $opened PageId,
   $showedTrash Nothing,
-  $added PageId?,
+  $added (Struct [$inside PageId?, $kind PageKind]),
   $expanded PageId,
   $collapsedAll PageId,
   $titled U8String,
@@ -139,8 +186,10 @@ Sum [
   $tookOverAnyway Nothing
 ] → AppEvent.
 
-# Whether an event only has to do with the text of a document, so the tree of pages stays as it is.
-core {AppEvent $event is only about the text} Boolean {["said", "command"] contains (event match {U8String of (_ $name)})}.
+# Whether an event only has to do with what is in a page, so the tree of pages stays as it is.
+core {AppEvent $event is only about the text} Boolean {
+  ["said", "command", "table", "grid"] contains (event match {U8String of (_ $name)})
+}.
 
 # --- Tasks ---
 
@@ -150,11 +199,16 @@ Sum [
   $create (Struct [$page PageId, $text U8String]),
   $copy (List of CopiedPage),
   $read PageId,
+  $readRow RowPage,
   $forget (List of PageId),
+  $forgetRows (List of RowPage),
   # Waits until the disk has some files, or sends `$flushed` after a moment.
   $flush (List of SavedFile),
   $flushLater Nothing
 ] → Task.
+
+# A row of the database of a page, whose document has a file.
+Struct [$page PageId, $row RowId] → RowPage.
 
 Struct [$app App, $before (List of Task), $after (List of Task)] → Step.
 
@@ -172,7 +226,7 @@ core {file after (Kept of (Type $value)) $kept} FileState {
   # A long list of changes makes the file slow to read, so the next save writes it again without them.
   FileState [
     $code (kept $code),
-    $isWhole ((kept $isTorn) or ((kept $changes) greater than 1000))
+    $isWhole (((kept $isTorn) or (kept $isOld)) or ((kept $changes) greater than 1000))
   ]
 }.
 
@@ -198,10 +252,13 @@ core {first app with Names $names in Labels $labels} Step {
     $dragged nothing,
     $problem nothing,
     $unflushed nothing,
-    $notice nothing
+    $notice nothing,
+    $incoming []
   ] → app.
   (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
-  app changing [adding page named (labels $welcome) inside nothing in (app $workspace)] → started.
+  app changing [
+    adding page as (PageKind [$document nothing]) named (labels $welcome) inside nothing in (app $workspace)
+  ] → started.
   (started opening page) after first (Task [$create [$page page, $text (text of a new page with trees)]])
 }.
 
@@ -223,7 +280,8 @@ core {
     $dragged nothing,
     $problem nothing,
     $unflushed nothing,
-    $notice nothing
+    $notice nothing,
+    $incoming []
   ] → app.
   (settings $last) match [
     $none {nothing},
@@ -247,7 +305,7 @@ core {App $app opening PageId $page} Step {
   ((app $problem) is there) match [
     $true {app alone},
     $false {
-      (((app without a dialog) with [$isTreeOpen false]) alone) after first (Task [$read page]); _ flushing first
+      ((((app without a dialog) with [$isTreeOpen false]) alone) after first (Task [$read page]); _ flushing first) leaving the rows of app
     }
   ]
 }.
@@ -262,23 +320,70 @@ core {Step $step flushing first} Step {
   ]
 }.
 
+# The files of the documents of the rows that a person deleted go when the database closes, since undo cannot bring the
+# rows back after that.
+core {Step $step leaving the rows of App $app} Step {
+  (app $shown) match [
+    $page {
+      _ → open.
+      (open $content) match [
+        $document {step},
+        $database {
+          _ $editor → editor.
+          (editor $gone) keep {(row _ of (editor $database)) equals nothing}; map {RowPage [$page (open $page), $row _]} → rows.
+          ((length of rows) equals 0) match [$true {step}, $false {step and then (Task [$forgetRows rows])}]
+        }
+      ]
+    },
+    $nothing {step},
+    $trash {step},
+    $damaged {step}
+  ]
+}.
+
 core {App $app remembering Settings $settings} App {app with [$settings settings]}.
 
-# The app after it read the file of a page.
-core {
-  App $app with the file of PageId $page read as (FileReading of Document) $reading
-} App {
+core {OpenPage $open shown in App $app} App {app with [$shown (Shown [$page open])]}.
+
+core {document from (Kept of Document) $kept with Names $names} OpenDocument {
+  OpenDocument [$editor (editor of (kept $value) with names), $file (file after kept)]
+}.
+
+# The app after it read the file of a page, which has a document or a database.
+core {App $app with the file of PageId $page having U8String $text at Moment $now} App {
   (app remembering ((app $settings) with [$last page])) → next.
-  reading match [
-    $damaged {next with [$shown (Shown [$damaged [$page page, $problem _]])]},
-    $kept {
-      _ → kept.
-      # A page without a name starts in its title, as in the original.
-      ((page page in (next $workspace)) match [$none {false}, $some {(_ $name) equals ""}]) → isNew.
-      (editor of (kept $value) with (names for a page after (next $names))) with [$leaves isNew] → editor.
-      next with [
-        $names ((next $names) after giving 1),
-        $shown (Shown [$page (OpenPage [$page page, $editor editor, $file (file after kept)])])
+  names for a page after (next $names) → names.
+  next with [$names ((next $names) after giving 1)] → named.
+  page page in (next $workspace) → content.
+  # A page without a name starts in its title, as in the original.
+  (content match [$none {false}, $some {(_ $name) equals ""}]) → isNew.
+  (content match [$none {false}, $some {(_ $kind) is a database}]) match [
+    $false {
+      (document in the file text) match [
+        $damaged {next without the file of page because _},
+        $kept {
+          document from _ with names → document.
+          document with [$editor ((document $editor) with [$leaves isNew])] → ready.
+          (OpenPage [$page page, $content (PageContent [$document ready])]) shown in named
+        }
+      ]
+    },
+    $true {
+      (database in the file text) match [
+        $damaged {next without the file of page because _},
+        $kept {
+          _ → kept.
+          (OpenPage [
+            $page page,
+            $content (PageContent [
+              $database (OpenDatabase [
+                $editor (editor of (kept $value) with names at now),
+                $file (file after kept),
+                $row nothing
+              ])
+            ])
+          ]) shown in named
+        }
       ]
     }
   ]
@@ -291,20 +396,85 @@ core {page in Shown $shown} PageId? {
   shown match [$nothing {nothing}, $trash {nothing}, $page {(_ $page)}, $damaged {(_ $page)}]
 }.
 
-core {editor in App $app} Editor? {
-  (app $shown) match [$page {(_ $editor)}, $nothing {nothing}, $trash {nothing}, $damaged {nothing}]
-}.
-
-core {App $app with Editor $editor} App {
+core {App $app with PageContent $content of the page} App {
   (app $shown) match [
-    $page {
-      _ → open.
-      app with [$shown (Shown [$page (open with [$editor editor])])]
-    },
+    $page {(_ with [$content content]) shown in app},
     $nothing {app},
     $trash {app},
     $damaged {app}
   ]
+}.
+
+core {content in App $app} PageContent? {
+  (app $shown) match [$page {(_ $content)}, $nothing {nothing}, $trash {nothing}, $damaged {nothing}]
+}.
+
+core {database in App $app} OpenDatabase? {
+  (content in app) match [$none {nothing}, $some {_ match [$document {nothing}, $database {_}]}]
+}.
+
+core {document in OpenRow? $row} OpenDocument? {
+  row match [
+    $none {nothing},
+    $some {(_ $content) match [$document {_}, $damaged {nothing}]}
+  ]
+}.
+
+# The document that a person writes in: the one of the page, or the one of the row that is open.
+core {document in App $app} OpenDocument? {
+  (content in app) match [
+    $none {nothing},
+    $some {_ match [$document {_}, $database {document in (_ $row)}]}
+  ]
+}.
+
+core {editor in App $app} Editor? {(document in app) match [$none {nothing}, $some {(_ $editor)}]}.
+
+core {OpenDatabase $open with OpenDocument $document of its row} OpenDatabase {
+  (open $row) match [
+    $none {open},
+    $some {open with [$row (_ with [$content [$document document]])]}
+  ]
+}.
+
+core {App $app with OpenDocument $document} App {
+  (content in app) match [
+    $none {app},
+    $some {
+      _ match [
+        $document {app with (PageContent [$document document]) of the page},
+        $database {
+          app with (PageContent [$database ((_ with document of its row) noting its document)]) of the page
+        }
+      ]
+    }
+  ]
+}.
+
+# The database that knows that the row of the open page has a document, once somebody wrote there.
+core {OpenDatabase $open noting its document} OpenDatabase {
+  (open $row) match [
+    $none {open},
+    $some {
+      _ → shown.
+      shown $row → row.
+      open $editor → editor.
+      (row row of (editor $database)) match [$none {true}, $some {_ $hasDocument}] → isNoted.
+      (document in shown) match [$none {false}, $some {(length of ((_ $editor) $unsaved)) greater than 0}] → isWritten.
+      (isWritten and (not isNoted)) match [
+        $false {open},
+        $true {
+          open with [
+            $editor (editor with [DatabaseOperation [$rowNoted [$row row, $hasDocument true]]] done)
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app with Editor $editor} App {
+  (document in app) match [$none {app}, $some {app with (_ with [$editor editor])}]
 }.
 
 core {
@@ -340,14 +510,76 @@ core {App $app with (List of PageId) $pages collapsed} App {
   app remembering ((app $settings) with [$expanded (((app $settings) $expanded) keep {not (pages contains _)})])
 }.
 
-# A new page opens at once, as in the original.
-core {App $app adding a page inside PageId? $parent} Step {
-  ((app $problem) is there) match [
+core {
+  file text for PageKind $kind with Names $names in Labels $labels at Moment $now
+} U8String {
+  (kind is a database) match [
+    $false {text of a new page with []},
+    $true {(whole file of (first database as kind in labels with names at now)) $text}
+  ]
+}.
+
+# A new page with its file, which opens at once, as in the original.
+core {
+  App $app adding a page as PageKind $kind named U8String $name inside PageId? $parent with file U8String $text
+} Step {
+  new page 0 after (app $names) → page.
+  ((app without a dialog) with [$names ((app $names) after giving 1)]) changing [adding page as kind named name inside parent in (app $workspace)] → added.
+  ((parent match [$none {added}, $some {added with _ expanded}]) opening page) after first (Task [$create [$page page, $text text]])
+}.
+
+core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment $now} Step {
+  (parent match [$none {true}, $some {(_ of (app $workspace)) is there}]) → hasPlace.
+  (((app $problem) is there) or (not hasPlace)) match [
     $true {app alone},
     $false {
-      new page 0 after (app $names) → page.
-      (app with [$names ((app $names) after giving 1)]) changing [adding page named "" inside parent in (app $workspace)] → added.
-      ((parent match [$none {added}, $some {added with _ expanded}]) opening page) after first (Task [$create [$page page, $text (text of a new page with [])]])
+      names for a page after ((app $names) after giving 1) → names.
+      (app with [$names ((app $names) after giving 1)]) adding a page as kind named "" inside parent with file (file text for kind with names in (app $labels) at now)
+    }
+  ]
+}.
+
+# --- Files that a person imports ---
+
+# How many parts a file can have. `ui/files.js` sends at most 200,000 letters in each one.
+core {largest number of parts} NaturalNumber {150}.
+
+core {App $app importing U8String $text named U8String $file at Moment $now} Step {
+  app with [$incoming []] → ready.
+  (database in the csv text named ((app $labels) $grid) with (names for a page after (app $names)) at now) match [
+    $none {(ready telling ((app $labels) $noCsv)) alone},
+    $some {
+      _ $database → database.
+      # The name of the file, without what comes after its last point.
+      file split by "." → parts.
+      ((length of parts) greater than 1) match [$true {(parts without last 1) separated by "."}, $false {file}] → name.
+      (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$grid nothing]) named (trimmed name) inside nothing with file ((whole file of database) $text)
+    }
+  ]
+}.
+
+core {App $app after FileMessage $message at Moment $now} Step {
+  app $labels → labels.
+  message match [
+    $large {((app with [$incoming []]) telling (labels $largeFile)) alone},
+    $unreadable {((app with [$incoming []]) telling (labels $unreadableFile)) alone},
+    $part {
+      _ → part.
+      (app $incoming) followed by [part $text] → parts.
+      ((app $problem) is there) match [
+        $true {(app with [$incoming []]) alone},
+        $false {
+          ((length of parts) greater than (largest number of parts)) match [
+            $true {((app with [$incoming []]) telling (labels $largeFile)) alone},
+            $false {
+              (part $isLast) match [
+                $true {app importing (parts separated by "") named (part $name) at now},
+                $false {(app with [$incoming parts]) alone}
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }.
@@ -438,6 +670,7 @@ core {App $app accepting its dialog} App {
   (app $dialog) match [
     $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
     $nothing {app},
+    $create {app},
     $menu {app},
     $icon {app},
     $move {app},
@@ -454,6 +687,7 @@ core {App $app searching U8String $text} App {
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
     $nothing {app},
+    $create {app},
     $menu {app},
     $delete {app},
     $deleteAll {app},
@@ -474,6 +708,7 @@ core {App $app giving its page the icon U8String? $icon} App {
       ]
     },
     $nothing {app},
+    $create {app},
     $rename {app},
     $menu {app},
     $move {app},
@@ -488,6 +723,7 @@ core {page to move in App $app} PageId? {
   (app $dialog) match [
     $move {(_ $page)},
     $nothing {nothing},
+    $create {nothing},
     $rename {nothing},
     $menu {nothing},
     $icon {nothing},
@@ -499,6 +735,89 @@ core {page to move in App $app} PageId? {
 }.
 
 # --- Events ---
+
+# --- Databases ---
+
+core {row in OpenRow? $open} RowId? {open match [$none {nothing}, $some {(_ $row)}]}.
+
+# What an action does to the open database. The page of a row opens after its document is read, and closes after the
+# changes of the document are on the disk.
+core {App $app doing TableAction $action at Moment $now} Step {
+  (database in app) match [
+    $none {app alone},
+    $some {
+      _ → open.
+      (open $editor) after action with (board words in (app $labels)) at now → next.
+      next $row → row.
+      (row equals (row in (open $row))) match [
+        $true {
+          (app with (PageContent [$database (open with [$editor next])]) of the page) alone
+        },
+        $false {
+          ((app $problem) is there) match [
+            $true {app alone},
+            $false {
+              app with (PageContent [$database (open with [$editor next, $row nothing])]) of the page → changed.
+              row match [
+                $none {changed alone},
+                $some {
+                  _ → opened.
+                  (page in (app $shown)) match [
+                    $none {changed alone},
+                    $some {(changed alone) and then (Task [$readRow (RowPage [$page _, $row opened])])}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app showing OpenRow $row of PageId $page} App {
+  (database in app) match [
+    $none {app},
+    $some {
+      # The person can have closed the row or the page while the app read the file.
+      _ → open.
+      (((open $editor) $row) equals (row $row)) and ((page in (app $shown)) equals page) → isOpen.
+      isOpen match [
+        $true {app with (PageContent [$database (open with [$row row])]) of the page},
+        $false {app}
+      ]
+    }
+  ]
+}.
+
+# The app with the page of a row, after it read the file of its document. A row without a file has an empty document, which
+# goes to the disk when somebody writes in it.
+core {App $app with the document of RowPage $row having U8String? $text} App {
+  app with [$names ((app $names) after giving 1)] → next.
+  names for a page after (app $names) → names.
+  text match [
+    $none {
+      (editor of (document of [])! with names) with [$unsaved []] → editor.
+      next showing (OpenRow [
+        $row (row $row),
+        $content [$document (OpenDocument [$editor editor, $file (new file)])]
+      ]) of (row $page)
+    },
+    $some {
+      (document in the file _) match [
+        $damaged {next without the document of row because _},
+        $kept {
+          next showing (OpenRow [$row (row $row), $content [$document (document from _ with names)]]) of (row $page)
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app without the document of RowPage $row because U8String $problem} App {
+  app showing (OpenRow [$row (row $row), $content [$damaged problem]]) of (row $page)
+}.
 
 # A change of a page that another change may have taken away.
 core {
@@ -512,7 +831,8 @@ core {
 
 core {(WorkspaceChange) $change as a try} WorkspaceChange? {change}.
 
-core {App $app after AppEvent $event at Integer $now} Step {
+core {App $app after AppEvent $event at Moment $moment} Step {
+  moment $milliseconds → now.
   event match [
     $started {app alone},
     $tookOver {app alone},
@@ -536,16 +856,27 @@ core {App $app after AppEvent $event at Integer $now} Step {
       _ → command.
       (app changing its editor with {_ after command at now}) alone
     },
+    $table {app doing _ at moment},
+    $grid {
+      # The widget of the grid is a part of the app too.
+      (value of GridMessage in _) match [$none {app alone}, $some {app doing (TableAction [$said _]) at moment}]
+    },
+    $file {
+      (value of FileMessage in _) match [$none {app alone}, $some {app after _ at moment}]
+    },
     $opened {app opening _},
     $showedTrash {
       ((app $problem) is there) match [
         $true {app alone},
         $false {
-          ((app without a dialog) with [$shown (Shown [$trash nothing]), $isTreeOpen false]) alone
+          ((app without a dialog) with [$shown (Shown [$trash nothing]), $isTreeOpen false]) alone; _ leaving the rows of app
         }
       ]
     },
-    $added {app adding a page inside _},
+    $added {
+      _ → added.
+      app adding a page as (added $kind) inside (added $inside) at moment
+    },
     $expanded {
       _ → page.
       (((app $settings) $expanded) contains page) match [$true {app with [page] collapsed}, $false {app with page expanded}]; _ alone
@@ -624,7 +955,7 @@ core {App $app after AppEvent $event at Integer $now} Step {
     },
     $triedAgain {(app with [$problem nothing]) alone},
     $flushed {app flushing at now},
-    $ended {(app alone) flushing first},
+    $ended {(app alone) leaving the rows of app; _ flushing first},
     $closedNotice {(app with [$notice nothing]) alone}
   ]
 }.
@@ -652,7 +983,7 @@ core {App $app flushing at Integer $now} Step {
 }.
 
 # A text for a file: the whole of it, or a line at its end.
-Sum [$workspace Nothing, $settings Nothing, $page PageId] → SavedFile.
+Sum [$workspace Nothing, $settings Nothing, $page PageId, $row RowPage] → SavedFile.
 
 Struct [$file SavedFile, $isWhole Boolean, $text U8String] → Save.
 
@@ -683,35 +1014,74 @@ core {Saving $saving kept at Integer $now} Step {
   ]
 }.
 
+# What a file needs for some changes of its value: a line, or the whole value.
+Struct [$file FileState, $saves (List of Save)] → SavedChanges.
+
+core {
+  saving (List of (Type $change)) $changes of (Type $value) $whole in SavedFile $name as FileState $file
+} SavedChanges {
+  ((length of changes) equals 0) match [
+    $true {SavedChanges [$file file, $saves []]},
+    $false {
+      (file $isWhole) match [
+        $true {whole file of whole},
+        $false {line with (json from changes) after (file $code)}
+      ] → line.
+      SavedChanges [
+        $file (FileState [$code (line $code), $isWhole false]),
+        $saves [Save [$file name, $isWhole (file $isWhole), $text (line $text)]]
+      ]
+    }
+  ]
+}.
+
+core {Saving $saving with SavedChanges $saved and App $app} Saving {Saving [$app app, $saves ((saving $saves) followed by (saved $saves))]}.
+
+core {OpenDocument $open after SavedChanges $saved} OpenDocument {
+  OpenDocument [$editor ((open $editor) with [$unsaved []]), $file (saved $file)]
+}.
+
+core {saving OpenDocument $open in SavedFile $name} SavedChanges {
+  open $editor → editor.
+  saving (editor $unsaved) of (editor $document) in name as (open $file)
+}.
+
+core {Saving $saving with the document of the row of PageId $page} Saving {
+  (database in (saving $app)) match [
+    $none {saving},
+    $some {
+      _ $row → row.
+      (document in row) match [
+        $none {saving},
+        $some {
+          _ → open.
+          saving open in (SavedFile [$row (RowPage [$page page, $row ((row!) $row)])]) → saved.
+          saving with saved and ((saving $app) with (open after saved))
+        }
+      ]
+    }
+  ]
+}.
+
+# The document of a row goes first, so the database never names one that is not on the disk.
 core {Saving $saving with the page} Saving {
-  saving $app → app.
-  (app $shown) match [
+  ((saving $app) $shown) match [
     $page {
       _ → open.
-      open $editor → editor.
-      open $file → file.
-      editor $unsaved → operations.
-      ((length of operations) equals 0) match [
-        $true {saving},
-        $false {
-          (file $isWhole) match [
-            $true {whole file of (editor $document)},
-            $false {line with (json from operations) after (file $code)}
-          ] → line.
-          open with [
-            $editor (editor with [$unsaved []]),
-            $file (FileState [$code (line $code), $isWhole false])
-          ] → saved.
-          Saving [
-            $app (app with [$shown (Shown [$page saved])]),
-            $saves ((saving $saves) followed by [
-              Save [
-                $file (SavedFile [$page (open $page)]),
-                $isWhole (file $isWhole),
-                $text (line $text)
-              ]
-            ])
-          ]
+      open $page → page.
+      (open $content) match [
+        $document {
+          _ → document.
+          saving document in (SavedFile [$page page]) → saved.
+          saving with saved and ((saving $app) with (document after saved))
+        },
+        $database {
+          saving with the document of the row of page → first.
+          (database in (first $app))! → database.
+          database $editor → editor.
+          saving (editor $unsaved) of (editor $database) in (SavedFile [$page page]) as (database $file) → saved.
+          database with [$editor (editor with [$unsaved []]), $file (saved $file)] → left.
+          first with saved and ((first $app) with (PageContent [$database left]) of the page)
         }
       ]
     },
@@ -723,27 +1093,8 @@ core {Saving $saving with the page} Saving {
 
 core {Saving $saving with the workspace} Saving {
   saving $app → app.
-  app $unsaved → changes.
-  app $file → file.
-  ((length of changes) equals 0) match [
-    $true {saving},
-    $false {
-      (file $isWhole) match [
-        $true {whole file of (app $workspace)},
-        $false {line with (json from changes) after (file $code)}
-      ] → line.
-      Saving [
-        $app (app with [$unsaved [], $file (FileState [$code (line $code), $isWhole false])]),
-        $saves ((saving $saves) followed by [
-          Save [
-            $file (SavedFile [$workspace nothing]),
-            $isWhole (file $isWhole),
-            $text (line $text)
-          ]
-        ])
-      ]
-    }
-  ]
+  saving (app $unsaved) of (app $workspace) in (SavedFile [$workspace nothing]) as (app $file) → saved.
+  saving with saved and (app with [$unsaved [], $file (saved $file)])
 }.
 
 core {Saving $saving with the settings} Saving {
@@ -777,17 +1128,23 @@ core {saving App $app} Saving {
 
 core {FileState $file to write whole} FileState {file with [$isWhole true]}.
 
+core {OpenDocument $open to write whole} OpenDocument {open with [$file ((open $file) to write whole)]}.
+
 # The app after a save failed: the one before the save, whose files go whole to the disk the next time.
 core {App $app after a save that failed because U8String $problem} App {
   app with [$problem problem, $file ((app $file) to write whole)] → failed.
-  (failed $shown) match [
-    $page {
-      _ → open.
-      failed with [$shown (Shown [$page (open with [$file ((open $file) to write whole)])])]
-    },
-    $nothing {failed},
-    $trash {failed},
-    $damaged {failed}
+  (content in failed) match [
+    $none {failed},
+    $some {
+      _ match [
+        $document {failed with (PageContent [$document (_ to write whole)]) of the page},
+        $database {
+          _ → open.
+          (document in (open $row)) match [$none {open}, $some {open with (_ to write whole) of its row}] → next.
+          failed with (PageContent [$database (next with [$file ((next $file) to write whole)])]) of the page
+        }
+      ]
+    }
   ]
 }.
 

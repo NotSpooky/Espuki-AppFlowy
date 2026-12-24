@@ -1,0 +1,201 @@
+# The board of a database: a column for each group with its cards. A card moves with a drag or with its menu.
+import "arranging.espuki" only [Group].
+
+import "cell_view.espuki".
+
+import "conversions.espuki" only [{option _ in _}, {options of kind _}, {text of _ with _ in _}].
+
+import "columns.espuki".
+
+import "database.espuki".
+
+import "grid_view.espuki" only [GridField, {fields of _ in _}, {name of _ in _}].
+
+import "html/html.espuki".
+
+import "identifiers.espuki" only [RowId].
+
+import "labels.espuki" only [Labels].
+
+import "moments.espuki" only [
+  DateFormat,
+  Day,
+  {_ as _},
+  {_ moved by _},
+  {date of _},
+  {days from _ to _},
+  {name of the month of _}
+].
+
+import "state.espuki" only [AppEvent].
+
+import "table_editor.espuki".
+
+# How many cards a group shows, and how many more each time that the person asks.
+core {cards at once} NaturalNumber {50}.
+
+# The names of the groups around today, as in the original. `relative` groups start at these distances from today.
+core {name of Day $day near Day $today in Labels $labels} U8String {
+  days from today to day → distance.
+  (Map [$key Integer, $value U8String]) of [
+    [$key -30, $value (labels $lastThirtyDays)],
+    [$key -7, $value (labels $lastSevenDays)],
+    [$key -1, $value (labels $yesterday)],
+    [$key 0, $value (labels $today)],
+    [$key 1, $value (labels $tomorrow)],
+    [$key 2, $value (labels $nextSevenDays)],
+    [$key 8, $value (labels $nextThirtyDays)]
+  ] → names.
+  (names at distance) match [$some {_}, $none {month of day}]
+}.
+
+core {month of Day $day} U8String {
+  date of day → date.
+  [name of the month of date, U8String of (date $year)] separated by " "
+}.
+
+core {name of Day $day by DateGrouping $dates at Day $today in Labels $labels} U8String {
+  DateFormat [$friendly nothing] → format.
+  dates match [
+    $relative {name of day near today in labels},
+    $day {day as format},
+    $week {
+      [labels $weekOf, day as format, "-", (day moved by 6) as format] separated by " "
+    },
+    $month {month of day},
+    $year {U8String of ((date of day) $year)}
+  ]
+}.
+
+# The name of a group, which for an option is its chip.
+core {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of Never) {
+  editor $database → database.
+  ((open view of editor) $settings) $grouping → grouping.
+  grouping match [
+    $none {no html},
+    $some {
+      _ → by.
+      ((field (by $field) of database)!) → field.
+      key match [
+        $none {text ([labels $noValue, name of field in labels] separated by " ")},
+        $option {
+          _ → id.
+          (options of kind (kind of (field $column))) match [
+            $none {no html},
+            $some {(option id in _) match [$none {no html}, $some {chip _}]}
+          ]
+        },
+        $checked {_ match [$true {text (labels $checked)}, $false {text (labels $unchecked)}]},
+        $url {text _},
+        $day {text (name of _ by (by $dates) at ((editor $arranged) $today) in labels)}
+      ]
+    }
+  ]
+}.
+
+# The texts of a card: the title, and the other fields that have something.
+core {
+  card RowId $row of Group $group in TableEditor $editor with (List of GridField) $fields in Labels $labels
+} (Html of AppEvent) {
+  editor $database → database.
+  database $primary → primary.
+  ((row row of database)! $times) → times.
+  text of row with times in ((field primary of database)! $column) → title.
+  $div [
+    $class "card",
+    $key (U8String of row),
+    $draggable true,
+    $ondragstart (doing (TableAction [$dragged (Dragged [$card [$row row, $group (group $key)]])])),
+    $ondrop (doing (TableAction [$droppedInGroup [$group (group $key), $before row]]))
+  ] [
+    $button [$class "card-open", $onclick (doing (TableAction [$rowOpened row]))] [
+      $strong [$class ["card-title", "quiet" when (title equals "")]] ((title equals "") match [$true {labels $untitled}, $false {title}]),
+      group of (fields map {
+        _ → given.
+        (given $field) $column → column.
+        text of row with times in column → words.
+        (((given $id) equals primary) or (words equals "")) match [
+          $true {no html},
+          $false {$span [$class "card-field"] [shown cell of row in column of database]}
+        ]
+      })
+    ],
+    $button [
+      $class ["icon", "card-menu"],
+      $ariaLabel ([labels $moreActions, title] separated by ": "),
+      $title (labels $moreActions),
+      $onclick (opening (TablePanel [$card [$row row, $group (group $key)]]))
+    ] "⋯"
+  ]
+}.
+
+core {
+  column Group $group of TableEditor $editor with (List of GridField) $fields in Labels $labels
+} (Html of AppEvent) {
+  group $key → key.
+  group $rows → rows.
+  length of rows → count.
+  # Each time that the person asks for more adds the group to this list.
+  (((length of ((editor $loaded) keep {_ equals key})) plus 1)! times (cards at once))! → limit.
+  $section [
+    $class "group",
+    $ondrop (doing (TableAction [$droppedInGroup [$group key, $before nothing]]))
+  ] [
+    $header [] [
+      $span [$class "group-name"] [title of key in editor in labels],
+      $span [$class "quiet"] (U8String of count),
+      $span [$class "space"] [],
+      $button [
+        $class "icon",
+        $ariaLabel (labels $newCard),
+        $title (labels $newCard),
+        $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atStart nothing]), $group key, $opens true]]))
+      ] "+",
+      $button [
+        $class "icon",
+        $ariaLabel (labels $group),
+        $title (labels $group),
+        $onclick (opening (TablePanel [$group key]))
+      ] "⋯"
+    ],
+    $div [$class "cards"] ((first limit of rows) map {card _ of group in editor with fields in labels}),
+    ($button [$class "wide", $onclick (doing (TableAction [$loadedMore key]))] (labels $loadMore)) when (count greater than limit),
+    $button [
+      $class ["wide", "new-card"],
+      $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group key, $opens true]]))
+    ] (["+ ", labels $newCard] separated by "")
+  ]
+}.
+
+core {board of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+  open view of editor → view.
+  fields of view in (editor $database) → fields.
+  (editor $arranged) $groups → groups.
+  groups keep {_ $isHidden} → hidden.
+  (((view $settings) $grouping) equals nothing) match [
+    $true {
+      $div [$class "no-groups"] [$p [] (labels $noGroup), $p [$class "quiet"] (labels $noGroupHint)]
+    },
+    $false {
+      $div [$class "board", $role "group", $ariaLabel ((view $settings) $name)] [
+        group of ((groups keep {not (_ $isHidden)}) map {column _ of editor with fields in labels}),
+        ((length of hidden) equals 0) match [
+          $true {no html},
+          $false {
+            $section [$class ["group", "hidden-groups"]] [
+              $header [] [$strong [] (labels $hiddenGroups)],
+              group of (hidden map {
+                _ → group.
+                $button [$class "wide", $onclick (opening (TablePanel [$group (group $key)]))] [
+                  title of (group $key) in editor in labels,
+                  text " ",
+                  $span [$class "quiet"] (U8String of (length of (group $rows)))
+                ]
+              })
+            ]
+          }
+        ]
+      ]
+    }
+  ]
+}.

@@ -10,7 +10,12 @@ import "state.espuki".
 
 import "workspace.espuki".
 
-core {icon of Page $page} U8String {(page $icon) match [$none {"📄"}, $some {_}]}.
+core {icon of Page $page} U8String {
+  (page $icon) match [
+    $some {_},
+    $none {(page $kind) match [$document {"📄"}, $grid {"▦"}, $board {"▥"}]}
+  ]
+}.
 
 core {name of Page $page in Labels $labels} U8String {((page $name) equals "") match [$true {labels $untitled}, $false {page $name}]}.
 
@@ -29,7 +34,7 @@ core {buttons of PageId $page called U8String $name in Labels $labels} (Html of 
       $class "icon",
       $ariaLabel ([labels $newPageInside, name] separated by ": "),
       $title (labels $newPageInside),
-      $onclick (AppEvent [$added page])
+      $onclick (opening of dialog (Dialog [$create page]))
     ] "+"
   ]
 }.
@@ -123,7 +128,7 @@ core {tree of App $app} (Html of AppEvent) {
           $class "icon",
           $ariaLabel (labels $newPage),
           $title (labels $newPage),
-          $onclick (AppEvent [$added nothing])
+          $onclick (opening of dialog (Dialog [$create nothing]))
         ] "+"
       ],
       ((length of top) equals 0) match [

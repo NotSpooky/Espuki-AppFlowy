@@ -1,0 +1,88 @@
+# The databases that a new page starts with, as in the original (`rust-lib/flowy-database2/src/template.rs`): a grid with
+# three empty rows, and a board with three cards.
+import "columns.espuki".
+
+import "conversions.espuki" only [Field].
+
+import "database.espuki".
+
+import "identifiers.espuki".
+
+import "labels.espuki" only [Labels].
+
+import "moments.espuki" only [Moment].
+
+import "table_changes.espuki" only [{grouping by _}].
+
+import "table_editor.espuki" only [BoardWords].
+
+import "workspace.espuki" only [PageKind].
+
+# The words for the field that a board has for its groups.
+core {board words in Labels $labels} BoardWords {
+  BoardWords [
+    $status (labels $status),
+    $options [labels $statusToDo, labels $statusDoing, labels $statusDone]
+  ]
+}.
+
+core {
+  started field of FieldKind $kind named U8String $name as NaturalNumber $place with Names $names
+} NewField {
+  NewField [
+    $id (new field place after names),
+    $field (Field [$name name, $column (empty column for kind), $earlier []])
+  ]
+}.
+
+core {first grid in Labels $labels with Names $names at Moment $now} Database {
+  new database with [
+    started field of (FieldKind [$text nothing]) named (labels $firstName) as 0 with names,
+    started field of (FieldKind [$single []]) named (labels $firstType) as 1 with names,
+    started field of (FieldKind [$checkbox nothing]) named (labels $firstDone) as 2 with names
+  ] and rows [new row 3 after names, new row 4 after names, new row 5 after names] in the view (new view 6 after names) named (labels $grid) as (Layout [$grid nothing]) by nothing at now
+}.
+
+core {Field $field with Cell $cell in RowId $row} Field {field with [$column ((field $column) having cell for row)!]}.
+
+core {first board in Labels $labels with Names $names at Moment $now} Database {
+  (board words in labels) $options → words.
+  [
+    OptionColor [$purple nothing],
+    OptionColor [$orange nothing],
+    OptionColor [$yellow nothing]
+  ] → colors.
+  ((words paired with colors) numbered) map {
+    _ → place.
+    place $item → pair.
+    SelectOption [
+      $id (new option (place $index) after names),
+      $name (pair $first),
+      $color (pair $second)
+    ]
+  } → options.
+  ["1", "2", "3"] numbered → numbers.
+  numbers map {new row ((_ $index) plus 3)! after names} → rows.
+  started field of (FieldKind [$text nothing]) named (labels $firstDescription) as 6 with names → titles.
+  started field of (FieldKind [$single options]) named (labels $status) as 7 with names → status.
+  (rows paired with numbers) fold from (titles $field) {
+    _ → step.
+    (step $item) $second → number.
+    (step $accumulated) with (Cell [$text ([labels $firstCard, number $item] separated by " ")]) in ((step $item) $first)
+  } → titled.
+  rows fold from (status $field) {(_ $accumulated) with (Cell [$single ((options at 0) $id)]) in (_ $item)} → sorted.
+  new database with [titles with [$field titled], status with [$field sorted]] and rows rows in the view (new view 8 after names) named (labels $board) as (Layout [$board nothing]) by (grouping by (status $id)) at now
+}.
+
+core {
+  first database as PageKind $kind in Labels $labels with Names $names at Moment $now
+} Database {
+  kind match [
+    $board {first board in labels with names at now},
+    $grid {first grid in labels with names at now},
+    $document {
+      assert (not (kind equals kind)) because "A document has no database.".
+      first grid in labels with names at now
+    }
+  ]
+}.

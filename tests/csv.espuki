@@ -1,0 +1,59 @@
+# Databases as CSV, with the texts of the original (`rust-lib/flowy-database2/tests/database/share_test/export_test.rs`), the
+# rules of RFC 4180, and cells that a spreadsheet would run.
+import "../backend/csv.espuki".
+
+import "../backend/database.espuki" only [Database].
+
+import "../backend/moments.espuki" only [Moment].
+
+import "tools/cases.espuki".
+
+import "tools/sheet.espuki".
+
+core {read U8String $text} Database? {
+  (database in the csv text named "Grid" with (test names) at (Moment [$milliseconds 0, $offset 0])) match [$none {nothing}, $some {(_ $database)}]
+}.
+
+core {csv U8String $text again} U8String {(read text) match [$none {"no file"}, $some {csv of (main view of _) in _}]}.
+
+core {cells U8String $text} U8String {
+  (cells in text) match [$none {"no file"}, $some {(_ map {_ separated by "|"}) separated by "\n"}]
+}.
+
+core {titled U8String $title} Database {
+  database with [TestField [$name "Name", $kind (((original fields) at 0) $kind)]] and rows [title]
+}.
+
+core {cell written for U8String $title} U8String {csv of (main view of (titled title)) in (titled title)}.
+
+core {cases} (List of Case) {
+  [
+    # export_test.rs
+    it should "write the names of the fields and the texts of the cells" giving (((csv of (main view of (original grid)) in (original grid)) split by "\r\n") at 0) as "Name,Price,Time,Status,Platform,is urgent,link,TODO",
+    it should "write a row" giving (((csv of (main view of (original grid)) in (original grid)) split by "\r\n") at 1) as "A,$1,2022/03/14,,\"Google,Facebook\",Yes,AppFlowy website - https://www.appflowy.io,First thing",
+    # RFC 4180
+    it should "read cells and rows" giving (cells "a,b\r\nc,d\r\n") as "a|b\nc|d",
+    it should "read a file without a last new line" giving (cells "a,b\nc,") as "a|b\nc|",
+    it should "read quotes, commas and new lines in quotes" giving (cells "\"a \"\"b\"\"\",\"c,d\"\n\"e\nf\",g") as "a \"b\"|c,d\ne\nf|g",
+    it should "read a cell with two empty quotes as empty" giving (cells "\"\",b\n\"\"\"\",d") as "|b\n\"|d",
+    it should "refuse a quote without an end" giving (cells "a,\"b\nc,d") as "no file",
+    it should "leave out lines without anything" giving (cells "a\n\n\nb\n") as "a\nb",
+    it should "fill the cells that a line does not have" giving (csv "a,b,c\n1\n1,2,3" again) as "a,b,c\r\n1,,\r\n1,2,3\r\n",
+    it should "write quotes again" giving (csv "a\n\"x \"\"y\"\", z\"\n" again) as "a\r\n\"x \"\"y\"\", z\"\r\n",
+    # Formulas
+    it should "mark a formula" giving (cell written for "=1+1") as "Name\r\n'=1+1\r\n",
+    it should "mark a formula that starts with a sign" giving (cell written for "+cmd()") as "Name\r\n'+cmd()\r\n",
+    it should "mark a formula with an address" giving (cell written for "@SUM(A1)") as "Name\r\n'@SUM(A1)\r\n",
+    it should "mark a formula after a number" giving (cell written for "-5+cmd()") as "Name\r\n'-5+cmd()\r\n",
+    it should "leave a negative number" giving (cell written for "-5.25") as "Name\r\n-5.25\r\n",
+    it should "leave a text with a sign inside" giving (cell written for "a=b") as "Name\r\na=b\r\n",
+    it should "take the mark away" giving (cells of (csv (cell written for "=1+1") as read)) as "=1+1",
+    it should "keep a mark of the person" giving (cells of (csv (cell written for "'=1") as read)) as "'=1"
+  ]
+}.
+
+core {csv U8String $text as read} Database {(read text)!}.
+
+core {cells of Database $database} U8String {((main view of database) $rows) in field 1 of (database)}.
+
+shell {main} Nothing {check cases}.

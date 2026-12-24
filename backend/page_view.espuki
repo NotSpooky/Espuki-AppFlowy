@@ -1,6 +1,8 @@
 # The whole page: the tree beside the page that is open, and what is over them.
 import "dialogs_view.espuki" only [{dialog of _}].
 
+import "editor.espuki" only [Editor].
+
 import "editor_view.espuki" only [{document _ in _}, {menus of _ in _}, {toolbar of _ in _}].
 
 import "html/html.espuki".
@@ -12,6 +14,8 @@ import "labels.espuki" only [Labels, {english labels}].
 import "sessions.espuki" only [Session].
 
 import "state.espuki".
+
+import "table_view.espuki" only [{table of _ in _}].
 
 import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
 
@@ -90,21 +94,43 @@ core {
   ]
 }.
 
+# What a person writes in a document, with its menus.
+core {writing Editor $editor in Labels $labels} (Html of AppEvent) {
+  group of [
+    document editor in labels,
+    toolbar of editor in labels,
+    menus of editor in labels
+  ]
+}.
+
+core {content of OpenPage $open for Page $page in Labels $labels} (Html of AppEvent) {
+  open $page → id.
+  (open $content) match [
+    $document {
+      _ $editor → editor.
+      $article [$class "page", $key (U8String of id)] [
+        title of page for id with focus (editor $leaves) in labels,
+        writing editor in labels
+      ]
+    },
+    $database {
+      $article [$class ["page", "database"], $key (U8String of id)] [
+        title of page for id with focus false in labels,
+        table of (_ $editor) in labels
+      ]
+    }
+  ]
+}.
+
 core {open page OpenPage $open in App $app} (Html of AppEvent) {
   app $labels → labels.
   open $page → page.
-  open $editor → editor.
   (page of (app $workspace)) match [
     $some {
       _ $content → content.
       group of [
         bar of app with (way of page in app) and (buttons of page page in app),
-        $article [$class "page", $key (U8String of page)] [
-          title of content for page with focus (editor $leaves) in labels,
-          document editor in labels,
-          toolbar of editor in labels,
-          menus of editor in labels
-        ]
+        content of open for content in labels
       ]
     },
     $none {

@@ -17,12 +17,18 @@ import "identifiers.espuki" only [PageId].
 
 import "lists.espuki" only [{_ are different}, {_ is there}].
 
+# What the file of a page has. The two last ones are databases, with the view that they started with.
+Sum [$document Nothing, $grid Nothing, $board Nothing] → PageKind.
+
 Struct [
   # The name as the person wrote it. An empty one shows as "Untitled".
   $name U8String,
   # An emoji.
-  $icon U8String?
+  $icon U8String?,
+  $kind PageKind
 ] → Page.
+
+core {PageKind $kind is a database} Boolean {kind match [$document {false}, $grid {true}, $board {true}]}.
 
 # A page with the ones inside it.
 Struct [$id PageId, $content Page, $inside (List of PageTree)] → PageTree.
@@ -258,12 +264,14 @@ core {end of PageId? $parent in Workspace $workspace} PagePlace {
 
 # As in the original, a new page goes after the others inside a page, and before the others at the top.
 core {
-  adding PageId $page named U8String $name inside PageId? $parent in Workspace $workspace
+  adding PageId $page as PageKind $kind named U8String $name inside PageId? $parent in Workspace $workspace
 } WorkspaceChange {
   WorkspaceChange [
     $inserted [
       $place (parent match [$none {start of the workspace}, $some {end of parent in workspace}]),
-      $pages [PageTree [$id page, $content (Page [$name name, $icon nothing]), $inside []]]
+      $pages [
+        PageTree [$id page, $content (Page [$name name, $icon nothing, $kind kind]), $inside []]
+      ]
     ]
   ]
 }.

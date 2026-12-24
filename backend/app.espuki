@@ -8,20 +8,28 @@ import "document.espuki" only [{document of _}, {trees of _}].
 
 import "block_actions.espuki" only [{copies of _ with _}].
 
+import "clock.espuki" only [{moment now}].
+
+import "database.espuki" only [Database].
+
 import "encodings" only [{hexadecimal text of _}].
 
 import "files.espuki".
 
 import "html/pages.espuki" only [{Page of _}, {send _ to _}].
 
-import "identifiers.espuki" only [Names, PageId, {names from _}].
+import "identifiers.espuki" only [Names, PageId, RowId, {names from _}].
 
 import "kept.espuki" only [
   {Kept of _},
+  {database in the file _},
   {document in the file _},
+  {the file _ holds a database},
   {whole file of _},
   {workspace in the file _}
 ].
+
+import "moments.espuki" only [Moment].
 
 import "labels.espuki" only [{english labels}].
 
@@ -31,7 +39,7 @@ import "sessions.espuki".
 
 import "state.espuki".
 
-import "streams" only [{current time}, {message of _}, {random list of _ bytes}].
+import "streams" only [{message of _}, {random list of _ bytes}].
 
 import "workspace.espuki" only [CopiedPage, Workspace].
 
@@ -39,7 +47,16 @@ core {file for SavedFile $file in DataFolder $folder} KeptFile {
   file match [
     $workspace {KeptFile [$folder folder, $name "workspace.txt"]},
     $settings {KeptFile [$folder folder, $name "settings.txt"]},
-    $page {file for page _ in folder}
+    $page {file for page _ in folder},
+    $row {file for row _ in folder}
+  ]
+}.
+
+# A `.` is in no name, so two rows never have the same file.
+core {file for row RowPage $row in DataFolder $folder} KeptFile {
+  KeptFile [
+    $folder folder,
+    $name (["rows/", U8String of (row $page), ".", U8String of (row $row), ".txt"] separated by "")
   ]
 }.
 
@@ -52,9 +69,7 @@ core {workspace file} SavedFile {SavedFile [$workspace nothing]}.
 
 core {settings file} SavedFile {SavedFile [$settings nothing]}.
 
-# --- Time and names ---
-
-core {milliseconds of Integer $nanoseconds} Integer {(nanoseconds divided by 1000000)!}.
+# --- Names ---
 
 core {names from the bytes (List of (Bounded [$minimum 0, $maximum 255])) $bytes} Names {names from (hexadecimal text of bytes)}.
 
@@ -69,23 +84,48 @@ core {failed U8String $problem} TaskResult {TaskResult [$failed problem]}.
 
 core {rest of (List of (Type $item)) $items} (List of item) {items without first 1}.
 
-core {App $app with the file of PageId $page having FileContent $content} App {
+core {
+  App $app with the file of PageId $page having FileContent $content at Moment $now
+} App {
   content match [
     $missing {app without the file of page because "The file of the page is not there."},
     $problem {app without the file of page because _},
-    $text {app with the file of page read as (document in the file _)}
+    $text {app with the file of page having _ at now}
   ]
 }.
 
-core {App $app with the file of PageId $page having (Result of FileContent) $read} App {
+core {
+  App $app with the file of PageId $page having (Result of FileContent) $read at Moment $now
+} App {
   read match [
     $failed {app without the file of page because (_ $message)},
-    $succeeded {app with the file of page having _}
+    $succeeded {app with the file of page having _ at now}
   ]
 }.
 
-# The text for the copy of a page, whose blocks get names of their own, or why there is none.
-core {copy of the page (Result of FileContent) $read for PageId $copy} (Result of U8String) {
+core {
+  App $app with the document of RowPage $row having (Result of FileContent) $read
+} App {
+  read match [
+    $failed {app without the document of row because (_ $message)},
+    $succeeded {
+      _ match [
+        $missing {app with the document of row having nothing},
+        $problem {app without the document of row because _},
+        $text {app with the document of row having _}
+      ]
+    }
+  ]
+}.
+
+# The text for the copy of a file, the rows whose documents it needs too, and the names that are left.
+Struct [$text U8String, $rows (List of RowId), $names Names] → CopiedFile.
+
+core {rows with documents in Database $database} (List of RowId) {(entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key}}.
+
+# The copy of a file, or why there is none. Blocks get names of their own, and rows keep theirs, which only their database
+# uses.
+core {copy of the file (Result of FileContent) $read with Names $names} (Result of CopiedFile) {
   read match [
     $failed {[$failed _]},
     $succeeded {
@@ -93,11 +133,32 @@ core {copy of the page (Result of FileContent) $read for PageId $copy} (Result o
         $missing {[$failed (ValidationError [$message "The file of the page is not there."])]},
         $problem {[$failed (ValidationError [$message _])]},
         $text {
-          (document in the file _) match [
-            $damaged {[$failed (ValidationError [$message _])]},
-            $kept {
-              (copies of (trees of (_ $value)) with (names from (U8String of copy))) $trees → trees.
-              [$succeeded ((whole file of (document of trees)!) $text)]
+          _ → text.
+          (the file text holds a database) match [
+            $true {
+              (database in the file text) match [
+                $damaged {[$failed (ValidationError [$message _])]},
+                $kept {
+                  [
+                    $succeeded (CopiedFile [$text text, $rows (rows with documents in (_ $value)), $names names])
+                  ]
+                }
+              ]
+            },
+            $false {
+              (document in the file text) match [
+                $damaged {[$failed (ValidationError [$message _])]},
+                $kept {
+                  copies of (trees of (_ $value)) with names → made.
+                  [
+                    $succeeded (CopiedFile [
+                      $text ((whole file of (document of (made $trees))!) $text),
+                      $rows [],
+                      $names (made $names)
+                    ])
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -108,22 +169,70 @@ core {copy of the page (Result of FileContent) $read for PageId $copy} (Result o
 
 core {result of App $app after SaveResult $result} TaskResult {result match [$saved {done app}, $failed {failed _}]}.
 
-shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskResult {
-  (first of pages) match [
-    $none {done app},
+core {names for the copy PageId $copy} Names {names from (U8String of copy)}.
+
+core {RowId $row of the page PageId $page} RowPage {RowPage [$page page, $row row]}.
+
+core {(Result of FileContent) $read is missing} Boolean {
+  read match [
+    $failed {false},
+    $succeeded {_ match [$missing {true}, $text {false}, $problem {false}]}
+  ]
+}.
+
+# Copies the documents of some rows, one after another, until one fails. A row can say that it has one that is not there,
+# when the app stopped right before it saved it.
+shell {
+  copy (List of RowId) $rows for CopiedPage $copied with Names $names in DataFolder $folder
+} SaveResult {
+  (first of rows) match [
+    $none {saved},
     $some {
-      _ → copied.
-      copy of the page (read (file for page (copied $page) in folder)) for (copied $copy); match [
-        $failed {failed (_ $message)},
-        $succeeded {
-          (save _ in (file for page (copied $copy) in folder)) match [$failed {failed _}, $saved {app copying (rest of pages) in folder}]
+      _ → row.
+      read (file for row (row of the page (copied $page)) in folder) → content.
+      (content is missing) match [
+        $true {copy (rest of rows) for copied with names in folder},
+        $false {
+          copy of the file content with names; match [
+            $failed {failure (_ $message)},
+            $succeeded {
+              _ → made.
+              (save (made $text) in (file for row (row of the page (copied $copy)) in folder)) match [
+                $failed {failure _},
+                $saved {copy (rest of rows) for copied with (made $names) in folder}
+              ]
+            }
+          ]
         }
       ]
     }
   ]
 }.
 
-shell {App $app doing Task $task in DataFolder $folder on (Page of AppEvent) $browser} TaskResult {
+shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskResult {
+  (first of pages) match [
+    $none {done app},
+    $some {
+      _ → copied.
+      copy of the file (read (file for page (copied $page) in folder)) with (names for the copy (copied $copy)); match [
+        $failed {failed (_ $message)},
+        $succeeded {
+          _ → made.
+          (copy (made $rows) for copied with (made $names) in folder) match [
+            $failed {failed _},
+            $saved {
+              (save (made $text) in (file for page (copied $copy) in folder)) match [$failed {failed _}, $saved {app copying (rest of pages) in folder}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+shell {
+  App $app doing Task $task in DataFolder $folder on (Page of AppEvent) $browser at Moment $now
+} TaskResult {
   task match [
     $create {
       _ → created.
@@ -132,10 +241,18 @@ shell {App $app doing Task $task in DataFolder $folder on (Page of AppEvent) $br
     $copy {app copying _ in folder},
     $read {
       _ → next.
-      done (app with the file of next having (read (file for page next in folder)))
+      done (app with the file of next having (read (file for page next in folder)) at now)
+    },
+    $readRow {
+      _ → row.
+      done (app with the document of row having (read (file for row row in folder)))
     },
     $forget {
       forget the pages _ in folder.
+      done app
+    },
+    $forgetRows {
+      forget the rows _ in folder.
       done app
     },
     $flush {result of app after (flush all of _ in folder)},
@@ -163,12 +280,50 @@ shell {flush all of (List of SavedFile) $files in DataFolder $folder} SaveResult
   ]
 }.
 
+# Deletes the documents of rows that their database does not have any more.
+shell {forget the rows (List of RowPage) $rows in DataFolder $folder} Nothing {
+  (first of rows) match [
+    $none {nothing},
+    $some {
+      (forget (file for row _ in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      forget the rows (rest of rows) in folder
+    }
+  ]
+}.
+
+# The rows with documents of a page that goes away. Nobody can read the ones of a damaged file, and they stay.
+core {rows of the page PageId $page in (Result of FileContent) $read} (List of RowPage) {
+  read match [
+    $failed {[]},
+    $succeeded {
+      _ match [
+        $missing {[]},
+        $problem {[]},
+        $text {
+          _ → text.
+          (the file text holds a database) match [
+            $false {[]},
+            $true {
+              (database in the file text) match [
+                $damaged {[]},
+                $kept {(rows with documents in (_ $value)) map {_ of the page page}}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
 # Deletes the files of pages that the workspace does not have any more. One that stays there does no harm.
 shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
   (first of pages) match [
     $none {nothing},
     $some {
-      (forget (file for page _ in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      _ → page.
+      forget the rows (rows of the page page in (read (file for page page in folder))) in folder.
+      (forget (file for page page in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
       forget the pages (rest of pages) in folder
     }
   ]
@@ -177,12 +332,15 @@ shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
 core {warning U8String $problem} U8String {["A file of a deleted page is still there. ", problem, "\n"] separated by ""}.
 
 shell {
-  App $app doing all of (List of Task) $tasks in DataFolder $folder on (Page of AppEvent) $page
+  App $app doing all of (List of Task) $tasks in DataFolder $folder on (Page of AppEvent) $page at Moment $now
 } TaskResult {
   (first of tasks) match [
     $none {done app},
     $some {
-      (app doing _ in folder on page) match [$failed {failed _}, $done {_ doing all of (rest of tasks) in folder on page}]
+      (app doing _ in folder on page at now) match [
+        $failed {failed _},
+        $done {_ doing all of (rest of tasks) in folder on page at now}
+      ]
     }
   ]
 }.
@@ -218,9 +376,9 @@ shell {App $app waiting to save because U8String $problem on (Page of AppEvent) 
 # Does a step: its first tasks, the saves and its last tasks. When one of the first tasks fails, the app is the one of
 # before the event, so the workspace never names a page without a file.
 shell {
-  App $before then Step $step in DataFolder $folder on (Page of AppEvent) $page at Integer $now
+  App $before then Step $step in DataFolder $folder on (Page of AppEvent) $page at Moment $now
 } App {
-  ((step $app) doing all of (step $before) in folder on page) match [
+  ((step $app) doing all of (step $before) in folder on page at now) match [
     $failed {before waiting to save because _ on page},
     $done {
       _ → changed.
@@ -228,12 +386,12 @@ shell {
       (keep (saving $saves) in folder) match [
         $failed {changed waiting to save because _ on page},
         $saved {
-          saving kept at now → kept.
-          ((kept $app) doing all of (step $after) in folder on page) match [
+          saving kept at (now $milliseconds) → kept.
+          ((kept $app) doing all of (step $after) in folder on page at now) match [
             $failed {(kept $app) waiting to save because _ on page},
             $done {
               _ → last.
-              (last doing all of (kept $after) in folder on page) match [$failed {last waiting to save because _ on page}, $done {_}]
+              (last doing all of (kept $after) in folder on page at now) match [$failed {last waiting to save because _ on page}, $done {_}]
             }
           ]
         }
@@ -278,7 +436,7 @@ core {folder with the workspace (Result of FileContent) $read} FolderContent {
 
 core {step for (Kept of Workspace) $kept and Settings $settings with Names $names} Step {app with kept and settings and names in (english labels)}.
 
-core {name for damaged settings at Integer $now} U8String {["settings-damaged-", U8String of now, ".txt"] separated by ""}.
+core {name for damaged settings at Moment $now} U8String {["settings-damaged-", U8String of (now $milliseconds), ".txt"] separated by ""}.
 
 core {notice about settings because U8String $problem now in U8String $name} U8String {[(english labels) $damagedSettings, name, problem] separated by " "}.
 
@@ -289,7 +447,7 @@ core {file for damaged settings U8String $name in DataFolder $folder} KeptFile {
 # The step that opens a workspace. Settings that the app cannot read stay in the folder with another name, and the person
 # learns it.
 shell {
-  opening (Kept of Workspace) $kept in DataFolder $folder with Names $names at Integer $now
+  opening (Kept of Workspace) $kept in DataFolder $folder with Names $names at Moment $now
 } (Result of Step or U8String) {
   file for (settings file) in folder → file.
   (settings in (read file)) match [
@@ -309,7 +467,7 @@ shell {
 
 # Opens the workspace of the folder, or makes the first one.
 shell {
-  session NaturalNumber $number opening DataFolder $folder on (Page of AppEvent) $page at Integer $now
+  session NaturalNumber $number opening DataFolder $folder on (Page of AppEvent) $page at Moment $now
 } Session {
   random list of 8 bytes; match [
     $failed {session number refused because (message of _)},
@@ -359,7 +517,7 @@ core {Owner $last gives it for AppEvent $event} Boolean {(not (last $isUnsaved))
 
 # Takes the workspace from the page that has it.
 shell {
-  Session $session taking it from Owner $last after AppEvent $event in DataFolder $folder on (Page of AppEvent) $page at Integer $now
+  Session $session taking it from Owner $last after AppEvent $event in DataFolder $folder on (Page of AppEvent) $page at Moment $now
 } Session {
   (last gives it for event) match [
     $false {session held},
@@ -374,15 +532,6 @@ shell {
 }.
 
 core {Session $session has what Owner $owner says} Boolean {(session $number) equals (owner $number)}.
-
-input {time in milliseconds} (Result of Integer) {milliseconds in (current time)}.
-
-core {milliseconds in (Result of Integer or SystemError) $time} (Result of Integer) {
-  time match [
-    $failed {[$failed (ValidationError [$message (message of _)])]},
-    $succeeded {[$succeeded (milliseconds of _)]}
-  ]
-}.
 
 core {Session $after or the owner Owner $before} Owner {
   # A page that did not get the workspace leaves it to the one that has it.
@@ -399,7 +548,7 @@ core {Session $session leaving App $before after App $left} Session {
 
 # What the page shows after an event, when no other page does anything.
 shell {
-  Session $session answering AppEvent $event with Owner $last in DataFolder $folder on (Page of AppEvent) $page at Integer $now
+  Session $session answering AppEvent $event with Owner $last in DataFolder $folder on (Page of AppEvent) $page at Moment $now
 } Session {
   (event asks for the workspace) match [
     $true {session taking it from last after event in folder on page at now},
@@ -431,7 +580,7 @@ shell {
 shell {
   Session $session after AppEvent $event with (Queue of Owner) $owner in DataFolder $folder on (Page of AppEvent) $page
 } Session {
-  time in milliseconds; match [$failed {throw (_ $message)}, $succeeded {_}] → now.
+  moment now → now.
   (take from owner) match [
     $none {throw "The queue with the owner of the workspace is always open."},
     $some {

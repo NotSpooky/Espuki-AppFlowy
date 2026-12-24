@@ -22,6 +22,8 @@ import "rich_text.espuki" only [LinkAddress, RichText, TextRun, {link to _}, {ri
 
 import "types" only [{fields of _}, {variants of _}].
 
+import "workspace.espuki" only [PageKind].
+
 # --- To JSON ---
 
 Struct [$name U8String, $value JsonText?] → Member.
@@ -327,7 +329,15 @@ core {value of Type $wanted at U8String $name in Json $object} wanted? {
       (structure of wanted) match [
         $optional {(wanted?) [$some (wanted of nothing)]},
         $list {wanted of []},
-        $sum {(wanted equals Boolean) match [$true {false}, $false {nothing}]},
+        $sum {
+          (wanted equals Boolean) match [
+            $true {false},
+            # The files of the first version of the form only have documents.
+            $false {
+              (wanted equals PageKind) match [$true {PageKind [$document nothing]}, $false {nothing}]
+            }
+          ]
+        },
         $struct {(wanted equals RichText) match [$true {rich text of []}, $false {nothing}]},
         $other {
           (wanted equals Nothing) match [$true {(wanted?) [$some nothing]}, $false {nothing}]

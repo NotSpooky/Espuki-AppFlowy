@@ -1,5 +1,5 @@
-# The files of the app: the only code that reads and writes the disk. The folder has the file `workspace.txt`, and a file
-# in `pages` for each page.
+# The files of the app: the only code that reads and writes the disk. The folder has the file `workspace.txt`, a file in
+# `pages` for each page, and one in `rows` for each row of a database with a document.
 #
 # A whole file goes to a new one first, which then takes the place of the old one in one step, after the disk has it. So
 # a crash or a full disk leaves the old file or the new one. A change is a line at the end of a file. When only a part of
@@ -198,7 +198,7 @@ shell {forget KeptFile $file} SaveResult {
   delete file (file path file); match [$succeeded {saved}, $failed {deletion (content _)}]
 }.
 
-core {page folder of DataFolder $folder} U8String {[U8String of folder, "pages"] separated by "/"}.
+core {U8String $name inside DataFolder $folder} U8String {[U8String of folder, name] separated by "/"}.
 
 core {folders down to U8String $path} (List of U8String) {
   path split by "/" → names.
@@ -218,8 +218,6 @@ shell {make the folders (List of U8String) $folders} Nothing {
   ]
 }.
 
-core {lock of DataFolder $folder} U8String {[U8String of folder, "lock"] separated by "/"}.
-
 # Whether this program has the folder for itself. The lock lasts until the program ends, also when it crashes, and two
 # programs never write the same files.
 Sum [$ours Nothing, $taken Nothing, $refused U8String] → Claim.
@@ -232,8 +230,9 @@ core {refused claim U8String $problem} Claim {Claim [$refused problem]}.
 
 # Gets the folder ready and claims it.
 shell {claim the folder DataFolder $folder} Claim {
-  make the folders (folders down to (page folder of folder)).
-  file handle of (lock of folder) as "a"; match [
+  make the folders (folders down to ("pages" inside folder)).
+  make the folders (folders down to ("rows" inside folder)).
+  file handle of ("lock" inside folder) as "a"; match [
     $failed {refused claim (_ $message)},
     $succeeded {
       descriptor of _; match [$failed {throw (_ $message)}, $succeeded {claim (locked _)}]

@@ -59,10 +59,29 @@ core {file without the last NaturalNumber $count letters} U8String {(List of Cha
 core {page U8String $name} PageId {(page identifier from name)!}.
 
 core {workspace} Workspace {
-  (empty workspace) after (adding (page "a") named "A" inside nothing in (empty workspace)); _! → one.
-  (one after (adding (page "b") named "B" inside (page "a") in one))! → two.
+  (empty workspace) after (adding (page "a") as (PageKind [$document nothing]) named "A" inside nothing in (empty workspace)); _! → one.
+  (one after (adding (page "b") as (PageKind [$document nothing]) named "B" inside (page "a") in one))! → two.
   (two after (switching the mark of (page "a") in two))! → three.
   (three after (trashing (page "b") in three))!
+}.
+
+# A workspace that the app of the first version of the form wrote, when all the pages were documents.
+core {old file} U8String {
+  "{\"app\":\"espuki-appflowy\",\"holds\":\"workspace\",\"version\":1}\n8be102ecedcf0d44 {\"pages\":[{\"content\":{\"name\":\"Getting started\"},\"id\":\"66312f7b4196ff2e-1\"}]}\n9e3d68a5d40be75e [{\"inserted\":{\"pages\":[{\"content\":{\"name\":\"\"},\"id\":\"66312f7b4196ff2e-3\"}],\"place\":{}}}]\n63b27aaa1211a4e9 [{\"changed\":{\"after\":{\"name\":\"Old\"},\"before\":{\"name\":\"\"},\"page\":\"66312f7b4196ff2e-3\"}}]\n"
+}.
+
+core {names in the old file} U8String {
+  (workspace in the file (old file)) match [
+    $damaged {_},
+    $kept {
+      _ → kept.
+      (trees of (kept $value)) map {
+        (_ $content) → content.
+        [content $name, U8String of ((content $kind) match {_ $name})] separated by ": "
+      }; separated by ", " → pages.
+      (kept $isOld) match [$true {[pages, " (old)"] separated by ""}, $false {pages}]
+    }
+  ]
 }.
 
 core {cases} (List of Case) {
@@ -75,8 +94,8 @@ core {cases} (List of Case) {
     it should "refuse a line that is missing" giving (reading ([lines at 0, "\n", lines at 2, "\n"] separated by "")) as "damaged: Line 2 is not what the app wrote.",
     it should "refuse an empty file" giving (reading "") as "damaged: The first line is not the one of a file of this app.",
     it should "refuse a file that ends before its document" giving (reading ([lines at 0, "\n"] separated by "")) as "damaged: The file ends before what it holds.",
-    it should "refuse a file of a newer app" giving (reading (file with "\"version\":2" in the place of "\"version\":1")) as "damaged: A newer version of the app wrote the file. It has the form 2.",
-    it should "refuse a file of a form that it does not know" giving (reading (file with "\"version\":0" in the place of "\"version\":1")) as "damaged: The app does not know the form of the file, 0.",
+    it should "refuse a file of a newer app" giving (reading (file with "\"version\":3" in the place of "\"version\":2")) as "damaged: A newer version of the app wrote the file. It has the form 3.",
+    it should "refuse a file of a form that it does not know" giving (reading (file with "\"version\":0" in the place of "\"version\":2")) as "damaged: The app does not know the form of the file, 0.",
     it should "refuse the file of a workspace" giving (reading ((whole file of workspace) $text)) as "damaged: The file holds a workspace and not a document.",
     it should "refuse a change that does not fit" giving (reading ([
       (whole file of (first $document)) $text,
@@ -87,7 +106,8 @@ core {cases} (List of Case) {
       $kept {
         ((_ $value) equals workspace) match [$true {"the same"}, $false {"another one"}]
       }
-    ]) as "the same"
+    ]) as "the same",
+    it should "read a file of the first version, and write it whole the next time" giving (names in the old file) as "Old: document, Getting started: document (old)"
   ]
 }.
 

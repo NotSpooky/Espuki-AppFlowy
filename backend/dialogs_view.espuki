@@ -4,13 +4,21 @@ import "emojis.espuki".
 
 import "html/html.espuki".
 
+import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
+
 import "identifiers.espuki" only [PageId].
+
+import "json" only [Json].
+
+import "json_values.espuki" only [{json from _}].
 
 import "kinds.espuki" only [{_ has _}, {small letters of _}].
 
 import "labels.espuki" only [Labels].
 
 import "state.espuki".
+
+import "sheets_view.espuki".
 
 import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
 
@@ -20,26 +28,11 @@ core {closing} AppEvent {AppEvent [$closedDialog nothing]}.
 
 core {
   sheet U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
-} (Html of AppEvent) {
-  $dialog [$class "sheet", $open true, $ariaLabel title, $onclose closing] [
-    $header [] [
-      $strong [] title,
-      $button [
-        $class "icon",
-        $ariaLabel (labels $close),
-        $title (labels $close),
-        $onclick closing
-      ] "✕"
-    ],
-    group of parts
-  ]
-}.
+} (Html of AppEvent) {sheet title in labels closed by closing around parts}.
 
-core {action U8String $name shown as U8String $icon sending AppEvent $event} (Item of AppEvent) {
-  $li [] [
-    $button [$class "wide", $onclick event] [$span [$class "action-icon", $ariaHidden true] icon, text name]
-  ]
-}.
+core {
+  question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels
+} (Html of AppEvent) {question title with hint answered by answer sending event or closing in labels}.
 
 core {menu of PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
@@ -62,6 +55,25 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
         ]
       ]
     }
+  ]
+}.
+
+core {adding PageKind $kind inside PageId? $parent} AppEvent {AppEvent [$added [$inside parent, $kind kind]]}.
+
+# The kinds of page, as the menu of `+` of the original. A file makes a page at the top.
+core {new page inside PageId? $parent in Labels $labels} (Html of AppEvent) {
+  sheet (labels $newPage) in labels around [
+    $ul [$class "actions"] [
+      action (labels $document) shown as "📄" sending (adding (PageKind [$document nothing]) inside parent),
+      action (labels $grid) shown as "▦" sending (adding (PageKind [$grid nothing]) inside parent),
+      action (labels $board) shown as "▥" sending (adding (PageKind [$board nothing]) inside parent)
+    ],
+    (parent equals nothing) match [
+      $true {
+        widget (url "files.js") showing (json from (FileWidget [$picker [$pick (labels $importCsv), $busy (labels $importing)]])) sending Json as {AppEvent [$file _]}
+      },
+      $false {no html}
+    ]
   ]
 }.
 
@@ -140,18 +152,6 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {
-  question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels
-} (Html of AppEvent) {
-  sheet title in labels around [
-    $p [] hint,
-    $div [$class "answers"] [
-      $button [$onclick closing] (labels $cancel),
-      $button [$class "main", $onclick event] answer
-    ]
-  ]
-}.
-
 core {theme choices with Theme $chosen in Labels $labels} (Html of AppEvent) {
   [
     ThemeChoice [$theme (Theme [$system nothing]), $name (labels $systemTheme)],
@@ -179,6 +179,7 @@ core {dialog of App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $dialog) match [
     $nothing {no html},
+    $create {new page inside _ in labels},
     $menu {menu of _ in app},
     $rename {rename (_ $name) in labels},
     $icon {icon picker with (_ $search) in labels},

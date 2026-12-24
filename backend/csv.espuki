@@ -1,0 +1,223 @@
+# Databases as CSV and back (RFC 4180). The first line has the names of the fields. As in the original, a database from a
+# file only has texts, and the first field has the titles.
+#
+# A spreadsheet runs a cell that starts as a formula, and such a cell can send what is in the sheet to somebody else. So a
+# cell that would start as one leaves with a `'` before it, which a spreadsheet does not show, and which goes away when
+# the app reads its file again. Numbers such as `-5` stay as they are.
+import "columns.espuki" only [Column, FieldKind, {_ having _ for _}, {empty column for _}, Cell].
+
+import "conversions.espuki" only [Field, {text of _ with _ in _}].
+
+import "database.espuki".
+
+import "identifiers.espuki" only [
+  Names,
+  RowId,
+  {_ after giving _},
+  {new field _ after _},
+  {new row _ after _},
+  {new view _ after _}
+].
+
+import "moments.espuki" only [Moment].
+
+# --- Formulas ---
+
+# What a formula starts with in the usual spreadsheets.
+core {formula signs} (List of Char) {["=", "+", "-", "@", "\t", "\r", "\n"]}.
+
+core {U8String $text is a plain number} Boolean {
+  (List of Char) of text → letters.
+  ((((List of Char) of ["+", "-"]) contains (letters at 0)) match [$true {letters without first 1}, $false {letters}]) → digits.
+  (U8String of digits) split by "." → parts.
+  parts all {
+    (List of Char) of _ → part.
+    ((length of part) greater than 0) and (part all {(_ at least "0") and (_ at most "9")})
+  } → areDigits.
+  areDigits and ((length of parts) at most 2)
+}.
+
+# How many `'` a text has at its start, when a formula comes after them.
+core {marks before a formula in U8String $text} NaturalNumber? {
+  first of (((List of Char) of text) numbered) where {not ((_ $item) equals "'")}; match [
+    $none {nothing},
+    $some {
+      _ → first.
+      ((formula signs) contains (first $item)) match [$true {(first $index)}, $false {nothing}]
+    }
+  ]
+}.
+
+# A text that no spreadsheet runs. One that already has a mark gets another one, so it comes back as it was.
+core {U8String $text without formulas} U8String {
+  (marks before a formula in text) match [
+    $none {text},
+    $some {
+      ((_ equals 0) and (text is a plain number)) match [$true {text}, $false {"'" joined with text}]
+    }
+  ]
+}.
+
+core {U8String $text with its formula again} U8String {
+  (marks before a formula in text) match [
+    $none {text},
+    $some {
+      (_ equals 0) match [$true {text}, $false {U8String of (((List of Char) of text) without first 1)}]
+    }
+  ]
+}.
+
+# --- Writing ---
+
+core {written U8String $text} U8String {
+  text without formulas → safe.
+  (List of Char) of safe → letters.
+  letters any {((List of Char) of [",", "\"", "\n", "\r"]) contains _} → needsQuotes.
+  # Some readers take away the spaces around a cell without quotes.
+  ((first of letters) equals " ") or ((last of letters) equals " ") → hasSpace.
+  (needsQuotes or hasSpace) match [
+    $true {["\"", (safe split by "\"") separated by "\"\"", "\""] separated by ""},
+    $false {safe}
+  ]
+}.
+
+core {line with (List of U8String) $cells} U8String {[(cells map {written _}) separated by ",", "\r\n"] separated by ""}.
+
+# All the fields of a view in their order, also the hidden ones, and all the rows in the order of the view.
+core {table of View $view in Database $database} (List of (List of U8String)) {
+  ((view $settings) $fields) map {(field (_ $field) of database)!} → fields.
+  (view $rows) map {
+    _ → row.
+    (row row of database)! $times → times.
+    fields map {text of row with times in (_ $column)}
+  } → rows.
+  [fields map {_ $name}] followed by rows
+}.
+
+core {csv of View $view in Database $database} U8String {((table of view in database) map {line with _}) separated by ""}.
+
+# --- Reading ---
+
+# What is read so far: whole rows, the cells of the row at the end, and its last cell.
+Struct [$rows (List of (List of U8String)), $cells (List of U8String), $cell U8String] → ReadTable.
+
+core {ReadTable $read with the cell done} ReadTable {read with [$cells ((read $cells) followed by [read $cell]), $cell ""]}.
+
+core {ReadTable $read with the row done} ReadTable {
+  read with the cell done → done.
+  # A line without anything is no row.
+  ((done $cells) equals [""]) match [
+    $true {done with [$cells []]},
+    $false {
+      ReadTable [$rows ((done $rows) followed by [done $cells]), $cells [], $cell ""]
+    }
+  ]
+}.
+
+core {ReadTable $read and U8String $line} ReadTable {
+  (line split by ",") numbered; fold from read {
+    _ → step.
+    step $accumulated → now.
+    step $item → part.
+    ((part $index) equals 0) match [$true {now}, $false {now with the cell done}] → ready.
+    ready with [$cell ((ready $cell) joined with (part $item))]
+  }
+}.
+
+# Text that no quotes are around: `,` ends a cell and a new line ends a row.
+core {ReadTable $read with plain U8String $text} ReadTable {
+  (text split by "\n") numbered; fold from read {
+    _ → step.
+    step $item → line.
+    ((line $index) equals 0) match [$true {step $accumulated}, $false {(step $accumulated) with the row done}] → ready.
+    ready and (line $item)
+  }
+}.
+
+# The cells of a CSV file, row by row, or nothing when a quote has no end.
+core {cells in U8String $text} (List of (List of U8String))? {
+  ((text split by "\r\n") separated by "\n") split by "\"" → parts.
+  # The parts are in turns outside and inside of quotes.
+  ((remainder of (length of parts) divided by 2) equals 0) match [
+    $true {nothing},
+    $false {
+      (parts numbered) fold from (ReadTable [$rows [], $cells [], $cell ""]) {
+        _ → step.
+        step $accumulated → read.
+        (step $item) $index → place.
+        (step $item) $item → part.
+        ((remainder of place divided by 2) equals 1) match [
+          $true {read with [$cell ((read $cell) joined with part)]},
+          $false {
+            # Nothing between two quotes means one quote of the text.
+            (((part equals "") and (place greater than 0)) and ((place plus 1)! less than (length of parts))) match [
+              $true {read with [$cell ((read $cell) joined with "\"")]},
+              $false {read with plain part}
+            ]
+          }
+        ]
+      } → end.
+      (end with the row done) $rows
+    }
+  ]
+}.
+
+Struct [$database Database, $names Names] → ImportedDatabase.
+
+# The database of a CSV file, whose view gets a name, or nothing when the text is no such file.
+core {
+  database in the csv U8String $text named U8String $viewName with Names $names at Moment $now
+} ImportedDatabase? {
+  (cells in text) match [
+    $none {nothing},
+    $some {
+      _ → all.
+      ((length of all) equals 0) match [
+        $true {nothing},
+        $false {
+          all without first 1 → lines.
+          (maximum of (all map {length of _}))! → width.
+          (width at most 1000) match [
+            $false {nothing},
+            $true {database with (all at 0) and lines of width named viewName with names at now}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {(List of U8String) $cells at place NaturalNumber $place or nothing} U8String {
+  (place less than (length of cells)) match [$true {cells at place}, $false {""}]
+}.
+
+core {
+  column NaturalNumber $place of (List of (List of U8String)) $lines for (List of RowId) $rows
+} Column {
+  (rows paired with lines) fold from (empty column for (FieldKind [$text nothing])) {
+    _ → step.
+    (step $item) $second; _ at place place or nothing → text.
+    text with its formula again → given.
+    (given equals "") match [$true {nothing}, $false {Cell [$text given]}] → (Cell?) cell.
+    ((step $accumulated) having cell for ((step $item) $first))!
+  }
+}.
+
+core {
+  database with (List of U8String) $titles and (List of (List of U8String)) $lines of NaturalNumber $width named U8String $viewName with Names $names at Moment $now
+} ImportedDatabase {
+  (lines numbered) map {new row (_ $index) after names} → rows.
+  names after giving (length of lines) → rest.
+  (0 until (Integer of width)!) map {
+    (NaturalNumber of _)! → place.
+    (titles at place place or nothing) with its formula again → title.
+    NewField [
+      $id (new field place after rest),
+      $field (Field [$name title, $column (column place of lines for rows), $earlier []])
+    ]
+  } → fields.
+  ImportedDatabase [
+    $database (new database with fields and rows rows in the view (new view 0 after (rest after giving width)) named viewName as (Layout [$grid nothing]) by nothing at now),
+    $names (rest after giving (width plus 1)!)
+  ]
+}.

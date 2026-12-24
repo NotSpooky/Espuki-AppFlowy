@@ -12,7 +12,9 @@ core {Workspace $workspace doing WorkspaceChange $change} Workspace {(workspace 
 
 core {Workspace $workspace trying WorkspaceChange? $change} Workspace {change match [$none {workspace}, $some {workspace doing _}]}.
 
-core {Workspace $workspace with U8String $name inside PageId? $parent} Workspace {workspace doing (adding (page name) named name inside parent in workspace)}.
+core {Workspace $workspace with U8String $name inside PageId? $parent} Workspace {
+  workspace doing (adding (page name) as (PageKind [$document nothing]) named name inside parent in workspace)
+}.
 
 # a, with b and c, where c has d, and then e.
 core {sample} Workspace {
@@ -69,13 +71,13 @@ core {cases} (List of Case) {
       CopiedPage [$page (page "d"), $copy (page "d2")]
     ] named "c (copy)" in given))) as "a(b c(d) c (copy)(d)) e |  | ",
     it should "give the way to a page" giving ((way to (page "d") in given) map {U8String of _}; separated by "/") as "a/c",
-    it should "refuse a page that is there already" giving ((given after (adding (page "b") named "b" inside nothing in given)) match [$none {"refused"}, $some {seen _}]) as "refused",
-    it should "refuse a page that is in the trash" giving (((given throwing away "b") after (adding (page "b") named "b" inside nothing in given)) match [$none {"refused"}, $some {seen _}]) as "refused",
+    it should "refuse a page that is there already" giving ((given after (adding (page "b") as (PageKind [$document nothing]) named "b" inside nothing in given)) match [$none {"refused"}, $some {seen _}]) as "refused",
+    it should "refuse a page that is in the trash" giving (((given throwing away "b") after (adding (page "b") as (PageKind [$document nothing]) named "b" inside nothing in given)) match [$none {"refused"}, $some {seen _}]) as "refused",
     it should "refuse a change of another name" giving ((given after (WorkspaceChange [
       $changed [
         $page (page "b"),
-        $before (Page [$name "x", $icon nothing]),
-        $after (Page [$name "y", $icon nothing])
+        $before (Page [$name "x", $icon nothing, $kind (PageKind [$document nothing])]),
+        $after (Page [$name "y", $icon nothing, $kind (PageKind [$document nothing])])
       ]
     ])) match [$none {"refused"}, $some {seen _}]) as "refused"
   ]

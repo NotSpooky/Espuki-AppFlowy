@@ -4,7 +4,7 @@
 # for each change after that. So saving a change only adds a line. Each line after the first one starts with a code that
 # comes from the line and from the code before it, so a line that is missing, repeated or damaged shows.
 #
-#   {"app":"espuki-appflowy","holds":"document","version":1}
+#   {"app":"espuki-appflowy","holds":"document","version":2}
 #   1f0e3dad99908345 [{"content":…,"id":"…"}]
 #   6b86b273ff34fce1 [{"edited":…}]
 #
@@ -45,7 +45,8 @@ import "workspace.espuki" only [
   {workspace with _ and favorites _ and trash _}
 ].
 
-core {form version} NaturalNumber {1}.
+# The first version only had documents. Its files are read as they are, and the next save writes them whole.
+core {form version} NaturalNumber {2}.
 
 # A whole workspace in a file.
 Struct [
@@ -191,14 +192,23 @@ core {whole file of Database $database} KeptLine {start of a file with (json fro
 # --- Reading ---
 
 # What a file has: the value after all of its changes, the code of the last line, how many changes there were, and
-# whether the last line has no end, because the app stopped while it wrote it.
-core {Kept of Type $value} Type {Struct [$value value, $code U8String, $changes NaturalNumber, $isTorn Boolean]}.
+# whether the next save has to write everything: the last line has no end, because the app stopped while it wrote it, or
+# the file has an older form.
+core {Kept of Type $value} Type {
+  Struct [
+    $value value,
+    $code U8String,
+    $changes NaturalNumber,
+    $isTorn Boolean,
+    $isOld Boolean
+  ]
+}.
 
 # A file that the app reads, or why it does not. A problem says what a person can do nothing about, for the ones who help.
 core {FileReading of Type $value} Type {Sum [$kept (Kept of value), $damaged U8String]}.
 
 # The lines of a file as JSON, with the code of the last one, or the problem.
-Struct [$lines (List of Json), $code U8String, $problem U8String?] → CheckedLines.
+Struct [$lines (List of Json), $code U8String, $problem U8String?, $isOld Boolean] → CheckedLines.
 
 core {CheckedLines $checked and then U8String $line} CheckedLines {
   (checked $problem) match [
@@ -219,9 +229,7 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
             $failed {
               checked with [$problem (["Line ", U8String of number, " is not JSON."] separated by "")]
             },
-            $succeeded {
-              CheckedLines [$lines ((checked $lines) followed by [_]), $code code, $problem nothing]
-            }
+            $succeeded {checked with [$lines ((checked $lines) followed by [_]), $code code]}
           ]
         }
       ]
@@ -242,7 +250,7 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
               ["The file holds a ", heading $holds, " and not a ", what, "."] separated by ""
             },
             $true {
-              ((heading $version) equals (form version)) match [
+              (((heading $version) at least 1) and ((heading $version) at most (form version))) match [
                 $true {nothing},
                 $false {
                   heading $version → version.
@@ -261,10 +269,29 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
   ]
 }.
 
+# Whether a file says that it has a database, whatever comes after that.
+core {the file U8String $text holds a database} Boolean {
+  (json value of ((text split by "\n") at 0)) match [
+    $failed {false},
+    $succeeded {
+      (value of Heading in _) match [$none {false}, $some {(_ $holds) equals "database"}]
+    }
+  ]
+}.
+
+core {U8String $heading has an older form} Boolean {
+  (json value of heading) match [
+    $failed {false},
+    $succeeded {
+      (value of Heading in _) match [$none {false}, $some {(_ $version) less than (form version)}]
+    }
+  ]
+}.
+
 core {lines of the file U8String $text holding U8String $what} CheckedLines {
   text split by "\n" → lines.
   lines at 0 → heading.
-  CheckedLines [$lines [], $code heading, $problem nothing] → start.
+  CheckedLines [$lines [], $code heading, $problem nothing, $isOld (heading has an older form)] → start.
   (problem in the heading heading for what) match [
     $some {start with [$problem _]},
     $none {
@@ -304,7 +331,8 @@ core {
               $value _,
               $code (checked $code),
               $changes ((length of lines) minus 1)!,
-              $isTorn (text ends in the middle of a line)
+              $isTorn (text ends in the middle of a line),
+              $isOld (checked $isOld)
             ])
           ]
         }

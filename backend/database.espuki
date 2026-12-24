@@ -602,6 +602,31 @@ DatabaseParts made by [
   }
 ] → Database.
 
+# A database that a person starts, with one view of some fields and rows. The first field has the titles.
+Struct [$id FieldId, $field Field] → NewField.
+
+core {
+  new database with (List of NewField) $fields and rows (List of RowId) $rows in the view ViewId $view named U8String $name as Layout $layout by Grouping? $grouping at Moment $now
+} Database {
+  Row [$times (RowTimes [$created now, $modified now]), $hasDocument false] → row.
+  ViewSettings [
+    $name name,
+    $layout layout,
+    $fields (fields map {ShownField [$field (_ $id), $width 150, $isHidden false]}),
+    $filters [],
+    $isAny false,
+    $sorts [],
+    $calculations [],
+    $grouping grouping
+  ] → settings.
+  (database of (DatabaseParts [
+    $primary ((fields at 0) $id),
+    $fields (fields fold from ((Map [$key FieldId, $value Field]) of []) {(_ $accumulated) with ((_ $item) $id) as ((_ $item) $field)}),
+    $rows (rows fold from ((Map [$key RowId, $value Row]) of []) {(_ $accumulated) with (_ $item) as row}),
+    $views [View [$id view, $settings settings, $rows rows]]
+  ]))!
+}.
+
 core {Database $database after all of (List of DatabaseOperation) $operations} Database? {
   operations fold from ((Database?) [$some database]) {
     _ → step.
