@@ -21,6 +21,9 @@ core {Forest of Type $content named by Type $name} Type {
   ]
 }.
 
+# Whether something can be right inside another one, or at the top when there is none around it.
+core {Rule for Type $content} Type {Block [$input (Struct [$around content?, $content content]), $result Boolean]}.
+
 # A place is any struct with `$parent` and `$after`, each a name or nothing: inside another one or at the top, and after one
 # of the things there or before all of them.
 
@@ -120,9 +123,19 @@ core {
   ]
 }.
 
-# The forest with some trees that are in no list yet, or nothing when a name repeats or something cannot hold others.
+# What is around the things inside another one, or nothing at the top.
 core {
-  ((Forest of (Type $content) named by (Type $name))?) $given with loose (List of (Type $tree)) $trees inside (name?) $parent when (Block [$input content, $result Boolean]) $holds
+  around those inside ((Type $name)?) $parent in (Forest of (Type $content) named by name) $forest
+} content? {
+  parent match [
+    $none {nothing},
+    $some {((forest $placed) at _) match [$none {nothing}, $some {_ $content}]}
+  ]
+}.
+
+# The forest with some trees that are in no list yet, or nothing when a name repeats or something cannot be where it is.
+core {
+  ((Forest of (Type $content) named by (Type $name))?) $given with loose (List of (Type $tree)) $trees inside (name?) $parent when (Rule for content) $rule
 } (Forest of content named by name)? {
   trees fold from given {
     _ → step.
@@ -132,7 +145,8 @@ core {
       $some {
         _ → forest.
         added $id → id.
-        (((forest $placed) at id) is there) or (((length of (added $inside)) greater than 0) and (not (holds of (added $content)))) → isWrong.
+        rule of [$around (around those inside parent in forest), $content (added $content)] → fits.
+        (((forest $placed) at id) is there) or (not fits) → isWrong.
         isWrong match [
           $true {nothing},
           $false {
@@ -142,7 +156,7 @@ core {
               $inside ((added $inside) map {_ $id})
             ] → placed.
             forest with [$placed ((forest $placed) with id as placed)] → next.
-            next with loose (added $inside) inside id when holds
+            next with loose (added $inside) inside id when rule
           }
         ]
       }
@@ -161,32 +175,18 @@ core {
 }.
 
 core {
-  ((Type $name)?) $parent can have others in (Forest of (Type $content) named by name) $forest when (Block [$input content, $result Boolean]) $holds
-} Boolean {
-  parent match [
-    $none {true},
-    $some {((forest $placed) at _) match [$none {false}, $some {holds of (_ $content)}]}
-  ]
-}.
-
-core {
-  (Forest of (Type $content) named by (Type $name)) $forest inserting (List of (Type $tree)) $trees at (Type $where) $place when (Block [$input content, $result Boolean]) $holds
+  (Forest of (Type $content) named by (Type $name)) $forest inserting (List of (Type $tree)) $trees at (Type $where) $place when (Rule for content) $rule
 } (Forest of content named by name)? {
-  ((place $parent) can have others in forest when holds) match [
-    $false {nothing},
-    $true {
-      (position of place in forest) match [
+  (position of place in forest) match [
+    $none {nothing},
+    $some {
+      _ → position.
+      (forest with loose trees inside (place $parent) when rule) match [
         $none {nothing},
         $some {
-          _ → position.
-          (forest with loose trees inside (place $parent) when holds) match [
-            $none {nothing},
-            $some {
-              _ → more.
-              (names inside (place $parent) in more)! → siblings.
-              (more with (siblings with (trees map {_ $id}) in the place of 0 at position) inside (place $parent))
-            }
-          ]
+          _ → more.
+          (names inside (place $parent) in more)! → siblings.
+          (more with (siblings with (trees map {_ $id}) in the place of 0 at position) inside (place $parent))
         }
       ]
     }
@@ -229,9 +229,13 @@ core {
 
 # Moves things that follow each other from one place to another. Both places are the ones without them.
 core {
-  (Forest of (Type $content) named by (Type $name)) $forest moving (List of name) $moved from (Type $where) $from to (where) $to when (Block [$input content, $result Boolean]) $holds
+  (Forest of (Type $content) named by (Type $name)) $forest moving (List of name) $moved from (Type $where) $from to (where) $to when (Rule for content) $rule
 } (Forest of content named by name)? {
-  (not ((to $parent) is in moved of forest)) and ((to $parent) can have others in forest when holds) → fits.
+  around those inside (to $parent) in forest → around.
+  (moved all {
+    ((forest $placed) at _) match [$none {false}, $some {rule of [$around around, $content (_ $content)]}]
+  }) → canBeThere.
+  (not ((to $parent) is in moved of forest)) and canBeThere → fits.
   (fits match [$true {position of moved after from in forest}, $false {nothing}]) match [
     $none {nothing},
     $some {

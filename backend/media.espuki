@@ -1,0 +1,137 @@
+# Images and files of a person. The app keeps a copy of each one in the folder `files` of the workspace, with a name that it
+# makes. What a file is comes from its first bytes and never from its name, and the app never opens or runs one: an image
+# shows as an image, also when it is an SVG, and any other file can only be saved again.
+import "identifiers.espuki" only [Names, {_ is an identifier}, {name _ after _}].
+
+import "texts.espuki" only [{_ has _}, {small letters of _}].
+
+import "rich_text.espuki" only [{_ begins with _}].
+
+import "streams" only [{byte list}].
+
+# --- Names ---
+
+Sum [
+  $png Nothing,
+  $jpg Nothing,
+  $gif Nothing,
+  $webp Nothing,
+  $avif Nothing,
+  $bmp Nothing,
+  $svg Nothing,
+  # Anything else.
+  $file Nothing
+] → MediaType.
+
+core {media types} (List of MediaType) {
+  [
+    MediaType [$png nothing],
+    MediaType [$jpg nothing],
+    MediaType [$gif nothing],
+    MediaType [$webp nothing],
+    MediaType [$avif nothing],
+    MediaType [$bmp nothing],
+    MediaType [$svg nothing],
+    MediaType [$file nothing]
+  ]
+}.
+
+core {end for MediaType $type} U8String {type match {U8String of (_ $name)}}.
+
+# The name of a file in the folder of the workspace: a name of the app, a point and its type.
+U8String made by [
+  core {file name from U8String $text} FileName? {
+    text split by "." → parts.
+    ((length of parts) equals 2) match [
+      $false {nothing},
+      $true {
+        ((parts at 0) is an identifier) and ((media types) any {(end for _) equals (parts at 1)}) → isName.
+        isName match [$true {FileName of text}, $false {nothing}]
+      }
+    ]
+  },
+  core {new file NaturalNumber $place as MediaType $type after Names $names} FileName {FileName of ([name place after names, end for type] separated by ".")}
+] → FileName.
+
+core {type of FileName $file} MediaType {
+  (U8String of file) split by "." → parts.
+  (first of (media types) where {(end for _) equals (parts at 1)})!
+}.
+
+core {FileName $file is an image} Boolean {not ((type of file) equals (MediaType [$file nothing]))}.
+
+# What the browser calls the type of an image. The page never says another type, so nothing runs as code.
+core {web type of MediaType $type} U8String {
+  type match [
+    $png {"image/png"},
+    $jpg {"image/jpeg"},
+    $gif {"image/gif"},
+    $webp {"image/webp"},
+    $avif {"image/avif"},
+    $bmp {"image/bmp"},
+    $svg {"image/svg+xml"},
+    $file {"application/octet-stream"}
+  ]
+}.
+
+# --- What a file is ---
+
+# The letters at the start of a file, for the ones that are texts.
+core {letters at the start of (byte list) $bytes} U8String {
+  U8String of ((bytes keep {_ less than 128}) map {(Char of (NaturalNumber of _))!})
+}.
+
+# What each type has at some places near its start.
+Struct [$place NaturalNumber, $bytes (List of NaturalNumber)] → SignPart.
+
+Struct [$type MediaType, $parts (List of SignPart)] → FileSign.
+
+core {letters U8String $letters at NaturalNumber $place} SignPart {
+  SignPart [$place place, $bytes (((List of Char) of letters) map {NaturalNumber of _})]
+}.
+
+core {file signs} (List of FileSign) {
+  [
+    FileSign [
+      $type (MediaType [$png nothing]),
+      $parts [SignPart [$place 0, $bytes [137, 80, 78, 71, 13, 10, 26, 10]]]
+    ],
+    FileSign [
+      $type (MediaType [$jpg nothing]),
+      $parts [SignPart [$place 0, $bytes [255, 216, 255]]]
+    ],
+    FileSign [$type (MediaType [$gif nothing]), $parts [letters "GIF87a" at 0]],
+    FileSign [$type (MediaType [$gif nothing]), $parts [letters "GIF89a" at 0]],
+    FileSign [
+      $type (MediaType [$webp nothing]),
+      $parts [letters "RIFF" at 0, letters "WEBP" at 8]
+    ],
+    FileSign [$type (MediaType [$avif nothing]), $parts [letters "ftypavif" at 4]],
+    FileSign [$type (MediaType [$avif nothing]), $parts [letters "ftypavis" at 4]],
+    FileSign [
+      $type (MediaType [$bmp nothing]),
+      $parts [letters "BM" at 0, SignPart [$place 6, $bytes [0, 0, 0, 0]]]
+    ]
+  ]
+}.
+
+core {(byte list) $bytes have SignPart $part} Boolean {
+  ((bytes without first (part $place)) paired with (part $bytes)) → pairs.
+  ((length of pairs) equals (length of (part $bytes))) and (pairs all {(NaturalNumber of (_ $first)) equals (_ $second)})
+}.
+
+# Whether a text starts as an SVG: its element `svg`, or the signs that can come before it.
+core {U8String $text is a drawing} Boolean {
+  ((small letters of text) split by " ") separated by "" → words.
+  ((words split by "\n") separated by "") split by "\r"; separated by "" → line.
+  (["<svg", "<?xml", "<!--", "<!doctypesvg"] any {line begins with _}) and (line has "<svg")
+}.
+
+core {media type of (byte list) $start} MediaType {
+  (first of (file signs) where {(_ $parts) all {start have _}}) match [
+    $some {_ $type},
+    $none {
+      ((letters at the start of (first 4000 of start)) is a drawing) match [$true {MediaType [$svg nothing]}, $false {MediaType [$file nothing]}]
+    }
+  ]
+}.

@@ -1,0 +1,319 @@
+# What a person does with the tables of a document. The rules are the ones of the original (`editor_plugins/simple_table`).
+import "blocks.espuki" only [
+  {_ is a cell},
+  Alignment,
+  BlockContent,
+  BlockStyle,
+  BlockTree,
+  TableColumn,
+  TableShape,
+  {usual look}
+].
+
+import "block_actions.espuki" only [{copies of _ with _}].
+
+import "document.espuki" only [Place, {_ of _}, {place of _ in _}, {tree of _ in _}].
+
+import "drafts.espuki".
+
+import "editing.espuki" only [{_ with tab}, {_ with shift and tab}].
+
+import "identifiers.espuki" only [BlockId].
+
+import "lists.espuki" only [{_ is there}, {_ with _ in the place of _ at _}, {position in _ of _}].
+
+import "markdown.espuki" only [{new _ around _}].
+
+import "regions.espuki" only [
+  {_ copies of _},
+  {empty cell},
+  {empty line},
+  {region of _ in _},
+  {usual column}
+].
+
+import "rich_text.espuki" only [BackgroundColor, {size of _}].
+
+import "algorithms" only [{sum of _}].
+
+import "types" only [{_ in _}].
+
+# A cell of a table by its place, from 0 on.
+Struct [$table BlockId, $row NaturalNumber, $column NaturalNumber] → CellSpot.
+
+# The cell that a block is in, or that it is, or nothing outside of the tables.
+core {spot of BlockId $block in Draft $draft} CellSpot? {
+  ((content of block in draft) is a cell) match [$true {block}, $false {region of block in draft}] → (BlockId?) region.
+  region match [
+    $none {nothing},
+    $some {
+      _ → cell.
+      ((content of cell in draft) is a cell) match [
+        # A column of the page.
+        $false {nothing},
+        $true {
+          (parent of cell in draft)! → row.
+          (parent of row in draft)! → table.
+          CellSpot [
+            $table table,
+            $row (position in (inside of table in draft) of row)!,
+            $column (position in (inside of row in draft) of cell)!
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {cells of BlockId $table in Draft $draft} (List of (List of BlockId)) {(inside of table in draft) map {inside of _ in draft}}.
+
+core {id of the cell at CellSpot $spot in Draft $draft} BlockId {((cells of (spot $table) in draft) at (spot $row)) at (spot $column)}.
+
+core {shape of BlockId $table in Draft $draft} TableShape {($table in (content of table in draft))!}.
+
+core {Draft $draft shaping BlockId $table as TableShape $shape} Draft {draft with the content (BlockContent [$table shape]) in table}.
+
+# --- The caret ---
+
+core {texts in BlockId $cell of Draft $draft} (List of BlockId) {(inside of cell in draft) keep {(written _ in draft) is there}}.
+
+# The caret after the last letter of a cell.
+core {Draft $draft at the end of the cell BlockId $cell} Draft {
+  (last of (texts in cell of draft)) match [
+    $none {draft with the caret at 0 of ((inside of cell in draft) at 0)},
+    $some {draft with the caret at (size of ((written _ in draft)! $text)) of _}
+  ]
+}.
+
+# The caret in the cell at a place, or in the nearest one that the table has.
+core {Draft $draft near CellSpot $spot} Draft {
+  cells of (spot $table) in draft → rows.
+  (rows at (minimum of [spot $row, ((length of rows) minus 1)!])!) → cells.
+  draft at the end of the cell (cells at (minimum of [spot $column, ((length of cells) minus 1)!])!)
+}.
+
+# What Tab and Shift+Tab do in a cell: the caret goes to the next one or to the one before, along the rows.
+core {Draft $draft in the cell after CellSpot $spot back Boolean $isBack} Draft {
+  flattened (cells of (spot $table) in draft) → cells.
+  length of ((cells of (spot $table) in draft) at 0) → columns.
+  (((spot $row) times columns)! plus (spot $column))! → place.
+  (isBack match [
+    $true {last of (first place of cells)},
+    $false {first of (cells without first (place plus 1)!)}
+  ]) match [$none {draft}, $some {draft at the end of the cell _}]
+}.
+
+# Tab moves a block inside the one before it, or the lines of some code. In a cell with nothing to move it goes to the next
+# cell, and Shift+Tab does the same the other way.
+core {Draft $draft after tab back Boolean $isBack} Draft {
+  isBack match [$true {draft with shift and tab}, $false {draft with tab}] → moved.
+  (((moved $operations) equals (draft $operations)) match [$true {draft $selection}, $false {nothing}]) match [
+    $none {moved},
+    $some {
+      (spot of ((_ $focus) $block) in draft) match [$none {moved}, $some {draft in the cell after _ back isBack}]
+    }
+  ]
+}.
+
+# --- Changes ---
+
+Sum [
+  $rowAdded (Struct [$isAfter Boolean]),
+  $rowCopied Nothing,
+  $rowMoved (Struct [$isUp Boolean]),
+  $rowCleared Nothing,
+  $rowRemoved Nothing,
+  $columnAdded (Struct [$isAfter Boolean]),
+  $columnCopied Nothing,
+  $columnMoved (Struct [$isLeft Boolean]),
+  $columnCleared Nothing,
+  $columnRemoved Nothing,
+  # In pixels: for the column, or the same for all of them.
+  $widened NaturalNumber,
+  $evened Nothing,
+  $headerRow Boolean,
+  $headerColumn Boolean,
+  $rowColored BackgroundColor?,
+  $columnColored BackgroundColor?,
+  $rowAligned Alignment?,
+  $columnAligned Alignment?
+] → TableChange.
+
+# Copies of some trees at a place, each block with a name of its own.
+core {
+  Draft $draft with copies of (List of BlockTree) $trees at BlockId $holder after BlockId? $before
+} Draft {
+  copies of trees with (draft $names) → copies.
+  (draft with [$names (copies $names)]) inserting (copies $trees) at (Place [$parent holder, $after before])
+}.
+
+core {before NaturalNumber $place in (List of BlockId) $items} BlockId? {last of (first place of items)}.
+
+# A new column at a place: a cell in each row, from the ones that the row has.
+core {
+  Draft $draft with TableColumn $column at NaturalNumber $place of BlockId $table and cells from (Block [$input (List of BlockId), $result BlockTree]) $make
+} Draft {
+  shape of table in draft → shape.
+  (inside of table in draft) fold from draft {
+    _ → step.
+    step $accumulated → now.
+    step $item → row.
+    inside of row in now → cells.
+    now with copies of [make of cells] at row after (before place in cells)
+  }; _ shaping table as (shape with [$columns ((shape $columns) with [column] in the place of 0 at place)])
+}.
+
+core {Draft $draft without the text of (List of BlockId) $cells} Draft {
+  cells fold from draft {
+    _ → step.
+    step $item → cell.
+    inside of cell in (step $accumulated) → before.
+    (step $accumulated) with copies of [empty line] at cell after (last of before); _ removing before
+  }
+}.
+
+# The narrowest column of the original, and one that still fits a screen.
+core {width near NaturalNumber $width} NaturalNumber {(width less than 36) match [$true {36}, $false {(minimum of [width, 2000])!}]}.
+
+core {
+  Draft $draft with the column at CellSpot $spot after (Block [$input TableColumn, $result TableColumn]) $change
+} Draft {
+  spot $table → table.
+  shape of table in draft → shape.
+  shape $columns → columns.
+  draft shaping table as (shape with [
+    $columns (columns with (spot $column) as (change of (columns at (spot $column))))
+  ])
+}.
+
+core {
+  Draft $draft with the look of the row at CellSpot $spot after (Block [$input BlockStyle, $result BlockStyle]) $change
+} Draft {
+  (inside of (spot $table) in draft) at (spot $row) → row.
+  draft with the content (BlockContent [$row (change of ($row in (content of row in draft))!)]) in row
+}.
+
+core {Draft $draft moving the row at CellSpot $spot up Boolean $isUp} Draft {
+  inside of (spot $table) in draft → rows.
+  spot $row → place.
+  # The place is one without the row that moves.
+  rows without first (place plus 1)! → below.
+  (isUp match [$true {place equals 0}, $false {(length of below) equals 0}]) match [
+    $true {draft},
+    $false {
+      isUp match [$true {before (place minus 1)! in rows}, $false {first of below}] → before.
+      draft moving [rows at place] to (Place [$parent (spot $table), $after before])
+    }
+  ]
+}.
+
+core {Draft $draft moving the column at CellSpot $spot left Boolean $isLeft} Draft {
+  spot $table → table.
+  spot $column → place.
+  shape of table in draft → shape.
+  shape $columns → columns.
+  (isLeft match [$true {place equals 0}, $false {(place plus 1)! equals (length of columns)}]) match [
+    $true {draft},
+    $false {
+      isLeft match [$true {(place minus 1)!}, $false {(place plus 1)!}] → next.
+      (cells of table in draft) fold from draft {
+        _ → step.
+        step $item → cells.
+        cells at place → cell.
+        (step $accumulated) moving [cell] to (Place [
+          $parent (parent of cell in draft),
+          $after (before next in (cells with [] in the place of 1 at place))
+        ])
+      } → moved.
+      (columns with [] in the place of 1 at place) with [columns at place] in the place of 0 at next → order.
+      moved shaping table as (shape with [$columns order]); _ near (spot with [$column next])
+    }
+  ]
+}.
+
+core {Draft $draft changing the table at CellSpot $spot with TableChange $change} Draft {
+  spot $table → table.
+  spot $row → rowPlace.
+  spot $column → place.
+  inside of table in draft → rows.
+  cells of table in draft → cells.
+  cells at rowPlace → rowCells.
+  cells map {_ at place} → columnCells.
+  shape of table in draft → shape.
+  change match [
+    $rowAdded {
+      (_ $isAfter) match [$true {(rowPlace plus 1)!}, $false {rowPlace}] → next.
+      new (BlockContent [$row (usual look)]) around ((length of rowCells) copies of (empty cell)) → row.
+      draft with copies of [row] at table after (before next in rows); _ near (spot with [$row next])
+    },
+    $rowCopied {
+      rows at rowPlace → row.
+      draft with copies of [tree of row in (draft $document)] at table after row; _ near (spot with [$row (rowPlace plus 1)!])
+    },
+    $rowMoved {draft moving the row at spot up (_ $isUp)},
+    $rowCleared {(draft without the text of rowCells) near spot},
+    $rowRemoved {
+      ((length of rows) greater than 1) match [$true {(draft removing [rows at rowPlace]) near spot}, $false {draft}]
+    },
+    $columnAdded {
+      (_ $isAfter) match [$true {(place plus 1)!}, $false {place}] → next.
+      draft with (usual column) at next of table and cells from {empty cell}; _ near (spot with [$column next])
+    },
+    $columnCopied {
+      (place plus 1)! → next.
+      draft with ((shape $columns) at place) at next of table and cells from {tree of (_ at place) in (draft $document)}; _ near (spot with [$column next])
+    },
+    $columnMoved {draft moving the column at spot left (_ $isLeft)},
+    $columnCleared {(draft without the text of columnCells) near spot},
+    $columnRemoved {
+      ((length of rowCells) greater than 1) match [
+        $true {
+          columnCells fold from draft {(_ $accumulated) removing [_ $item]}; _ shaping table as (shape with [$columns ((shape $columns) with [] in the place of 1 at place)]); _ near spot
+        },
+        $false {draft}
+      ]
+    },
+    $widened {
+      width near _ → width.
+      draft with the column at spot after {_ with [$width width]}
+    },
+    $evened {
+      shape $columns → columns.
+      ((sum of (columns map {_ $width}))! divided by (length of columns)) → width.
+      draft shaping table as (shape with [$columns (columns map {_ with [$width (width near width)]})])
+    },
+    $headerRow {draft shaping table as (shape with [$hasHeaderRow _])},
+    $headerColumn {draft shaping table as (shape with [$hasHeaderColumn _])},
+    $rowColored {
+      _ → color.
+      draft with the look of the row at spot after {_ with [$background color]}
+    },
+    $columnColored {
+      _ → color.
+      draft with the column at spot after {_ with [$look ((_ $look) with [$background color])]}
+    },
+    $rowAligned {
+      _ → alignment.
+      draft with the look of the row at spot after {_ with [$alignment alignment]}
+    },
+    $columnAligned {
+      _ → alignment.
+      draft with the column at spot after {_ with [$look ((_ $look) with [$alignment alignment])]}
+    }
+  ]
+}.
+
+# A row or a column at the end of a table.
+core {Draft $draft growing the table BlockId $table by a row Boolean $isRow} Draft {
+  (($table in (content of table in draft)) is there) match [
+    $false {draft},
+    $true {
+      (last of (flattened (cells of table in draft)))! → cell.
+      isRow match [
+        $true {TableChange [$rowAdded [$isAfter true]]},
+        $false {TableChange [$columnAdded [$isAfter true]]}
+      ] → change.
+      draft changing the table at (spot of cell in draft)! with change
+    }
+  ]
+}.

@@ -8,7 +8,9 @@
 # their own functions can make, such as an identifier or a link, go through those functions, so a text from outside never
 # becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
 # how a type is written changes both.
-import "blocks.espuki" only [TextKind, WrittenBlock, {_ with _}].
+import "blocks.espuki" only [BlockStyle, TextKind, WrittenBlock, {_ with _ looking as _}, {usual look}].
+
+import "media.espuki" only [FileName, {file name from _}].
 
 import "identifiers.espuki".
 
@@ -49,7 +51,14 @@ core {member of (Type $given) $value} JsonText? {
     $map {
       ((length of (entries of value)) equals 0) match [$true {nothing}, $false {json from value}]
     },
-    [$struct, $bounded] {json from value},
+    # What a block usually looks like needs no words.
+    $struct {
+      (given equals BlockStyle) match [
+        $true {(value equals (usual look)) match [$true {nothing}, $false {json from value}]},
+        $false {json from value}
+      ]
+    },
+    $bounded {json from value},
     $other {(given equals Nothing) match [$true {nothing}, $false {json from value}]},
     [$block, $promise, $deferred, $queue] {nothing}
   ]
@@ -107,7 +116,7 @@ core {json from (Type $given) $value} JsonText {
   ]
 }.
 
-core {identifiers} (List of Type) {[BlockId, PageId, RowId, FieldId, ViewId, OptionId]}.
+core {identifiers} (List of Type) {[BlockId, PageId, RowId, FieldId, ViewId, OptionId, FileName]}.
 
 core {is written as a text Type $given} Boolean {(identifiers contains given) or ([LinkAddress, LargeInteger] contains given)}.
 
@@ -164,7 +173,12 @@ core {Type $wanted named U8String $text} wanted? {
               (wanted equals FieldId) match [
                 $true {field identifier from text},
                 $false {
-                  (wanted equals ViewId) match [$true {view identifier from text}, $false {option identifier from text}]
+                  (wanted equals ViewId) match [
+                    $true {view identifier from text},
+                    $false {
+                      (wanted equals OptionId) match [$true {option identifier from text}, $false {file name from text}]
+                    }
+                  ]
                 }
               ]
             }
@@ -207,7 +221,9 @@ core {written block in Json $given} WrittenBlock? {
     $none {nothing},
     $some {
       _ → kind.
-      (value of RichText at "text" in given) match [$none {nothing}, $some {kind with _}]
+      value of RichText at "text" in given → text.
+      value of BlockStyle at "style" in given → style.
+      ((text equals nothing) or (style equals nothing)) match [$true {nothing}, $false {kind with text! looking as style!}]
     }
   ]
 }.
@@ -338,7 +354,12 @@ core {value of Type $wanted at U8String $name in Json $object} wanted? {
             }
           ]
         },
-        $struct {(wanted equals RichText) match [$true {rich text of []}, $false {nothing}]},
+        $struct {
+          (wanted equals RichText) match [
+            $true {rich text of []},
+            $false {(wanted equals BlockStyle) match [$true {usual look}, $false {nothing}]}
+          ]
+        },
         $other {
           (wanted equals Nothing) match [$true {(wanted?) [$some nothing]}, $false {nothing}]
         },

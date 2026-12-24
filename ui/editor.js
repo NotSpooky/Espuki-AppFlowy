@@ -47,11 +47,21 @@ const button = (className, label, sign) => {
   node.setAttribute('title', label);
   // The caret stays in the text.
   node.setAttribute('tabindex', '-1');
+  node.setAttribute('data-keeps-caret', 'true');
   return node;
 };
 
 // The name of a kind and its value, as `['heading', 2]`.
 const partsOf = (variant) => (typeof variant === 'string' ? [variant, null] : Object.entries(variant)[0]);
+
+// The same for the content of a block. A block with a text is its kind of text.
+const kindOf = (content) => {
+  const [name, value] = partsOf(content);
+  return name === 'written' ? partsOf(value.kind) : [name, value];
+};
+
+// The parts of a table and of columns. A person writes in the blocks inside them.
+const HOLDERS = new Set(['table', 'row', 'cell', 'columns', 'column']);
 
 const styleKey = (style = {}) => JSON.stringify(style);
 
@@ -72,6 +82,8 @@ export default function draw(element, first, send) {
   const grip = button('handle-grip', `${labels.openBlockMenu}. ${labels.dragBlock}`, '⋮⋮');
   const handle = create('div', 'handle', [add, grip]);
   const mark = create('div', 'drop-mark');
+  // The menu of the row and the column with the caret, and the buttons of a table, are parts of the page and no text.
+  const still = (node) => { node.setAttribute('contenteditable', 'false'); return node; };
   root.setAttribute('contenteditable', 'true');
   root.setAttribute('role', 'textbox');
   root.setAttribute('aria-multiline', 'true');
@@ -100,9 +112,16 @@ export default function draw(element, first, send) {
   // The blocks where the browser wrote. It can put a letter in the element of another style than the program does.
   const touched = new Set();
   let active = null;
+  let activeCell = null;
   let dragged = null;
   let isPlainPaste = false;
   let isSettling = false;
+  // What to draw again after the steps: the tables whose cells or looks changed, and the outlines.
+  const tables = new Set();
+  const outlines = new Set();
+  let hasNewHeadings = false;
+  // The edge of a column while a person drags it.
+  let edge = null;
 
   // --- Drawing ---
 
@@ -127,16 +146,6 @@ export default function draw(element, first, send) {
     return { paragraph: labels.emptyBlock, todo: labels.todoHint, bulleted: labels.listHint, numbered: labels.listHint, quote: labels.quote }[kind] ?? '';
   }
 
-  function drawText(block, text = []) {
-    const parts = text.map(run);
-    // A line without letters at the end needs an element to have a height.
-    if (text.length === 0 || text.at(-1).text.endsWith('\n')) parts.push(create('br'));
-    block.text.replaceChildren();
-    for (const part of parts) block.text.insertBefore(part, null);
-    block.letters = lettersOf(block);
-    markEmpty(block);
-  }
-
   function markEmpty(block) {
     if (block.letters === '') block.text.setAttribute('data-empty', '');
     else block.text.removeAttribute('data-empty');
@@ -154,58 +163,247 @@ export default function draw(element, first, send) {
       arrow.setAttribute('aria-expanded', String(!value.isClosed));
       return arrow;
     }
-    if (kind === 'callout') return create('span', 'marker', [document.createTextNode(value)]);
+    if (kind === 'callout') return button('marker callout-icon', labels.changeIcon, value);
     if (kind === 'bulleted' || kind === 'numbered') return create('span', 'marker');
     return null;
+  }
+
+  // The background, the alignment and the direction of a block, for the styles.
+  function drawLook(node, line, { background, alignment, direction } = {}) {
+    if (background) {
+      node.setAttribute('data-background', background);
+      node.style.setProperty('--back', `var(--back-${background})`);
+    } else {
+      node.removeAttribute('data-background');
+      node.style.removeProperty('--back');
+    }
+    if (alignment) node.setAttribute('data-align', alignment);
+    else node.removeAttribute('data-align');
+    line.setAttribute('dir', { leftToRight: 'ltr', rightToLeft: 'rtl' }[direction] ?? 'auto');
+  }
+
+  // What the line of a block without a text shows.
+  const lines = {
+    divider: () => [create('hr')],
+    outline: () => {
+      const list = create('nav', 'outline');
+      list.setAttribute('aria-label', labels.tableOfContents);
+      return [list];
+    },
+    table: (block) => {
+      const row = button('grow grow-row', labels.addTableRow, '+');
+      const column = button('grow grow-column', labels.addTableColumn, '+');
+      row.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: true } }));
+      column.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: false } }));
+      return [row, column];
+    },
+    row: () => [],
+    cell: (block) => {
+      const menu = button('cell-menu', labels.cellMenu, '⋯');
+      menu.addEventListener('click', () => { activate(block); placeMenus(); tell({ openedTable: block.id }); });
+      return [menu, columnEdge(block)];
+    },
+    columns: () => [],
+    column: (block) => [columnEdge(block)],
+  };
+
+  function drawText(block, text = []) {
+    const parts = text.map(run);
+    // A line without letters at the end needs an element to have a height.
+    if (text.length === 0 || text.at(-1).text.endsWith('\n')) parts.push(create('br'));
+    block.text.replaceChildren();
+    for (const part of parts) block.text.insertBefore(part, null);
+    block.letters = lettersOf(block);
+    markEmpty(block);
+  }
+
+  // The node of a block that shows its text: its marker and the letters.
+  function drawWritten(block, kind, value) {
+    const { node, line } = block;
+    const level = kind === 'heading' ? value : value?.level;
+    if (level) node.setAttribute('data-level', String(level));
+    if (value === true) node.setAttribute('data-done', '');
+    if (value?.isClosed) node.setAttribute('data-closed', '');
+    if (kind === 'numbered' && value) node.style.setProperty('--start', String(value));
+    const marker = markerFor(kind, value);
+    if (marker) line.insertBefore(still(marker), null);
+    block.text ??= create('div');
+    known.set(block.text, block);
+    block.text.setAttribute('class', 'text');
+    block.text.setAttribute('data-hint', hintOf(kind, value));
+    if (level) {
+      block.text.setAttribute('role', 'heading');
+      block.text.setAttribute('aria-level', String(level));
+    } else {
+      block.text.removeAttribute('role');
+      block.text.removeAttribute('aria-level');
+    }
+    if (kind === 'code') block.text.setAttribute('spellcheck', 'false');
+    else block.text.removeAttribute('spellcheck');
+    line.insertBefore(block.text, null);
+    if (kind === 'code') line.insertBefore(codeTools(block, value), null);
+  }
+
+  // The language of some code, and a button that copies it.
+  function codeTools(block, value) {
+    const language = button('code-language', `${labels.language}: ${value ?? labels.autoLanguage}`, value ?? labels.autoLanguage);
+    const copy = button('code-copy', labels.copyCode, '⧉');
+    language.addEventListener('click', () => { activate(block); placeMenus(); tell({ openedLanguages: block.id }); });
+    copy.addEventListener('click', async () => {
+      await globalThis.navigator.clipboard.writeText(lettersOf(block));
+      copy.childNodes[0].data = '✓';
+      copy.setAttribute('aria-label', labels.copiedCode);
+      setTimeout(() => { copy.childNodes[0].data = '⧉'; copy.setAttribute('aria-label', labels.copyCode); }, 2000);
+    });
+    return still(create('div', 'code-tools', [language, copy]));
   }
 
   // Draws what a block is. Its node and the ones inside it stay, so the page does not move.
   function drawContent(block, content) {
     const { node, line } = block;
-    const isDivider = content === 'divider';
-    const [kind, value] = isDivider ? ['divider', null] : partsOf(content.written.kind);
+    const [kind, value] = kindOf(content);
+    const { written } = content;
     const hasKind = isSame([block.kind, block.value], [kind, value]);
+    if (block.kind === 'heading' || kind === 'heading' || value?.level) hasNewHeadings = true;
     block.content = content;
     if (!hasKind) {
       Object.assign(block, { kind, value });
       line.replaceChildren();
       node.setAttribute('data-kind', kind);
-      const level = kind === 'heading' ? value : value?.level;
-      if (level) node.setAttribute('data-level', String(level));
-      else node.removeAttribute('data-level');
-      if (value === true) node.setAttribute('data-done', '');
-      else node.removeAttribute('data-done');
-      if (value?.isClosed) node.setAttribute('data-closed', '');
-      else node.removeAttribute('data-closed');
-      if (kind === 'numbered' && value) node.style.setProperty('--start', String(value));
-      else node.style.removeProperty('--start');
-      const marker = isDivider ? create('hr') : markerFor(kind, value);
-      if (marker) {
-        marker.setAttribute('contenteditable', 'false');
-        line.insertBefore(marker, null);
-      }
-      if (isDivider) {
-        block.text = null;
-        node.setAttribute('contenteditable', 'false');
-      } else {
+      for (const name of ['data-level', 'data-done', 'data-closed']) node.removeAttribute(name);
+      node.style.removeProperty('--start');
+      if (written) {
         node.removeAttribute('contenteditable');
-        block.text ??= create('div');
-        known.set(block.text, block);
-        block.text.setAttribute('class', 'text');
-        block.text.setAttribute('data-hint', hintOf(kind, value));
-        if (level) {
-          block.text.setAttribute('role', 'heading');
-          block.text.setAttribute('aria-level', String(level));
-        } else {
-          block.text.removeAttribute('role');
-          block.text.removeAttribute('aria-level');
-        }
-        if (kind === 'code') block.text.setAttribute('spellcheck', 'false');
-        else block.text.removeAttribute('spellcheck');
-        line.insertBefore(block.text, null);
+        line.removeAttribute('contenteditable');
+        drawWritten(block, kind, value);
+      } else {
+        block.text = null;
+        still(HOLDERS.has(kind) ? line : node);
+        for (const part of lines[kind](block, value)) line.insertBefore(part, null);
+      }
+      if (kind === 'table') tables.add(block);
+      if (kind === 'row') tables.add(parentOf(block));
+      if (kind === 'column') node.style.setProperty('flex', `${value} 1 0`);
+      if (kind === 'outline') { outlines.add(block); hasNewHeadings = true; }
+    }
+    if (written) drawLook(node, line, written.style);
+    else if (kind === 'outline' || kind === 'table' || kind === 'image') drawLook(node, line, value);
+    if (written && (!hasKind || !isSame(shownRuns(block), runsOf(written.text)))) drawText(block, written.text);
+  }
+
+  // --- Tables and columns ---
+
+  // The block around another one.
+  const parentOf = (block) => known.get(block?.node.parentNode?.parentNode) ?? null;
+
+  const insideOf = (block) => [...block.inside.childNodes].map((node) => known.get(node));
+
+  function around(block, kind) {
+    let at = block;
+    while (at && at.kind !== kind) at = parentOf(at);
+    return at ?? null;
+  }
+
+  // The look of a cell comes from its row, or from its column when the row has none, as in the original.
+  function paintTable(table) {
+    if (!blocks.has(table?.id)) return;
+    const { columns = [], hasHeaderRow, hasHeaderColumn } = table.value;
+    table.node.style.setProperty('--columns', columns.map(({ width }) => `${width}px`).join(' '));
+    for (const [rowPlace, row] of insideOf(table).entries()) {
+      for (const [place, cell] of insideOf(row).entries()) {
+        const look = columns[place]?.look ?? {};
+        drawLook(cell.node, cell.line, { background: row.value?.background ?? look.background, alignment: row.value?.alignment ?? look.alignment });
+        const isHeader = (hasHeaderRow && rowPlace === 0) || (hasHeaderColumn && place === 0);
+        if (isHeader) cell.node.setAttribute('data-header', '');
+        else cell.node.removeAttribute('data-header');
       }
     }
-    if (!isDivider && (!hasKind || !isSame(shownRuns(block), runsOf(content.written.text)))) drawText(block, content.written.text);
+  }
+
+  // The edge at the end of a column, which a person drags to change how wide it is.
+  function columnEdge(block) {
+    const handleOfEdge = create('span', 'edge');
+    handleOfEdge.setAttribute('title', labels.columnEdge);
+    handleOfEdge.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      handleOfEdge.setPointerCapture?.(event.pointerId);
+      const siblings = insideOf(parentOf(block));
+      const widths = siblings.map(({ node }) => node.getBoundingClientRect().width);
+      edge = { block, place: siblings.indexOf(block), siblings, widths, start: event.clientX, moved: 0 };
+    });
+    return handleOfEdge;
+  }
+
+  function dragEdge(event) {
+    if (!edge) return;
+    const { block, place, siblings, widths } = edge;
+    edge.moved = event.clientX - edge.start;
+    if (block.kind === 'cell') {
+      const table = around(block, 'table');
+      const width = Math.max(36, Math.round(widths[place] + edge.moved));
+      table.node.style.setProperty('--columns', table.value.columns.map((column, index) => `${index === place ? width : column.width}px`).join(' '));
+      return;
+    }
+    if (place + 1 >= siblings.length) return;
+    // What one column gets, the next one loses.
+    const least = Math.min(64, widths[place], widths[place + 1]);
+    const moved = Math.max(least - widths[place], Math.min(widths[place + 1] - least, edge.moved));
+    edge.shares = widths.map((width, index) => width + (index === place ? moved : index === place + 1 ? -moved : 0));
+    siblings.forEach(({ node }, index) => node.style.setProperty('flex', `${edge.shares[index]} 1 0`));
+  }
+
+  function dropEdge() {
+    if (!edge) return;
+    const { block, place, siblings, widths, moved, shares } = edge;
+    edge = null;
+    if (moved === 0) return;
+    if (block.kind === 'cell') {
+      tell({ widened: { cell: block.id, width: Math.max(36, Math.round(widths[place] + moved)) } }, { withSelection: false });
+    } else if (shares) {
+      const whole = shares.reduce((sum, share) => sum + share, 0);
+      tell({ shared: siblings.map(({ id }, index) => ({ column: id, width: Math.max(1, Math.round((shares[index] * 100) / whole)) })) }, { withSelection: false });
+    }
+  }
+
+  // --- The outline ---
+
+  function drawOutline(block) {
+    const { depth = 6 } = block.value ?? {};
+    const headings = [...blocksIn(root)].filter(({ kind, value, text }) => text && (kind === 'heading' || value?.level) && text.textContent !== '');
+    const chosen = headings.filter(({ kind, value }) => (kind === 'heading' ? value : value.level) <= depth);
+    const list = block.line.childNodes[0];
+    list.replaceChildren();
+    list.insertBefore(create('strong', '', [document.createTextNode(labels.tableOfContents)]), null);
+    if (chosen.length === 0) {
+      const hint = headings.length === 0 ? labels.noHeadings : labels.noMatchingHeadings;
+      list.insertBefore(create('p', 'quiet', [document.createTextNode(hint)]), null);
+    }
+    for (const heading of chosen) {
+      const item = button('outline-item', heading.text.textContent, heading.text.textContent);
+      const level = heading.kind === 'heading' ? heading.value : heading.value.level;
+      item.style.setProperty('--level', String(level - 1));
+      item.addEventListener('click', () => goTo(heading));
+      list.insertBefore(item, null);
+    }
+  }
+
+  // The caret goes to the end of a block, as when a person presses a heading of the outline in the original.
+  function goTo(block) {
+    const offset = count(lettersOf(block));
+    const place = { block: block.id, offset };
+    root.focus({ preventScroll: true });
+    selected = { anchor: place, focus: place };
+    select(selected);
+    block.node.scrollIntoView?.({ block: 'center' });
+    tell('looked');
+  }
+
+  // Draws what depends on several blocks, after the steps of some revisions.
+  function drawDependents() {
+    for (const table of tables) paintTable(table);
+    tables.clear();
+    if (hasNewHeadings) for (const block of outlines) if (blocks.has(block.id)) drawOutline(block);
+    hasNewHeadings = false;
   }
 
   function make({ id, content, inside = [] }) {
@@ -223,8 +421,15 @@ export default function draw(element, first, send) {
 
   const holderOf = (parent) => (parent ? blocks.get(parent).inside : root);
 
+  // A row or a cell that comes or goes changes the looks of the cells beside it.
+  function noteTable(parent) {
+    const table = parent ? around(blocks.get(parent), 'table') : null;
+    if (table) tables.add(table);
+  }
+
   function place(nodes, { parent, after }) {
     const holder = holderOf(parent);
+    noteTable(parent);
     let next = after ? blocks.get(after).node.nextSibling : holder.childNodes[0] ?? null;
     for (const node of nodes) {
       holder.insertBefore(node, next);
@@ -233,8 +438,11 @@ export default function draw(element, first, send) {
   }
 
   function forget(node) {
-    for (const child of [...known.get(node).inside.childNodes]) forget(child);
-    blocks.delete(known.get(node).id);
+    const block = known.get(node);
+    for (const child of [...block.inside.childNodes]) forget(child);
+    blocks.delete(block.id);
+    outlines.delete(block);
+    if (block.kind === 'heading' || block.value?.level) hasNewHeadings = true;
   }
 
   const steps = {
@@ -242,12 +450,15 @@ export default function draw(element, first, send) {
     taken(names) {
       for (const name of names) {
         const { node } = blocks.get(name);
+        noteTable(parentOf(blocks.get(name))?.id);
         forget(node);
         node.remove();
       }
     },
     moved({ blocks: names, ...where }) {
       const nodes = names.map((name) => blocks.get(name).node);
+      noteTable(parentOf(blocks.get(names[0]))?.id);
+      if (outlines.size > 0) hasNewHeadings = true;
       for (const node of nodes) node.remove();
       place(nodes, where);
     },
@@ -415,6 +626,7 @@ export default function draw(element, first, send) {
       if (blocks.has(block.id) && block.text !== null && !isSame(shownRuns(block), runsOf(block.content.written.text))) drawText(block, block.content.written.text);
     }
     touched.clear();
+    drawDependents();
     const isCalled = (shown.calls ?? 0) > calls;
     calls = shown.calls ?? 0;
     if (isCalled) root.focus({ preventScroll: true });
@@ -440,6 +652,7 @@ export default function draw(element, first, send) {
     block.letters = after;
     touched.add(block);
     markEmpty(block);
+    if (outlines.size > 0 && (block.kind === 'heading' || block.value?.level)) hasNewHeadings = true;
     if (now) selected = now;
     // The same letters again, maybe in another element.
     if (change.removed === 0 && change.added === '') {
@@ -534,10 +747,59 @@ export default function draw(element, first, send) {
     const block = blocks.get(selected.focus.block);
     if (block?.node !== root.childNodes[0]) return false;
     if (key === 'ArrowLeft') return (selected.focus.offset ?? 0) === 0;
+    return isAtEdgeLine(block, true);
+  }
+
+  // Whether the caret is in the first line of a text, or in the last one.
+  function isAtEdgeLine(block, isFirst) {
     const caret = document.getSelection().getRangeAt?.(0).getBoundingClientRect();
     const box = block.text?.getBoundingClientRect();
     // An empty text has a caret without a size.
-    return !caret || !box || caret.height === 0 || caret.top - box.top < caret.height;
+    if (!caret || !box || caret.height === 0) return true;
+    return isFirst ? caret.top - box.top < caret.height : box.top + box.height - (caret.top + caret.height) < caret.height;
+  }
+
+  const writtenIn = (block) => [block, ...blocksIn(block.inside)].filter(({ text }) => text !== null);
+
+  // Up and down go to the cell above or below, as in the original. From the first or the last row they leave the table.
+  function crossesRows(key) {
+    const now = waiting === 0 ? selectionNow() : null;
+    if (!now || !isCaret(now)) return false;
+    const block = blocks.get(now.focus.block);
+    const cell = around(block, 'cell');
+    if (!cell) return false;
+    const isUp = key === 'ArrowUp';
+    const texts = writtenIn(cell);
+    if (block !== (isUp ? texts[0] : texts.at(-1)) || !isAtEdgeLine(block, isUp)) return false;
+    const row = parentOf(cell);
+    const rows = insideOf(parentOf(row));
+    const next = rows[rows.indexOf(row) + (isUp ? -1 : 1)];
+    let target;
+    if (next) {
+      const others = writtenIn(insideOf(next)[insideOf(row).indexOf(cell)]);
+      target = isUp ? others.at(-1) : others[0];
+    } else {
+      const all = [...blocksIn(root)].filter(({ text }) => text !== null);
+      const own = writtenIn(parentOf(row));
+      target = isUp ? all[all.indexOf(own[0]) - 1] : all[all.indexOf(own.at(-1)) + 1];
+    }
+    if (!target) return false;
+    const place = { block: target.id, offset: Math.min(now.focus.offset, count(lettersOf(target))) };
+    select({ anchor: place, focus: place });
+    return true;
+  }
+
+  // The first Ctrl+A in a cell takes only the cell.
+  function selectsCell() {
+    const now = waiting === 0 ? selectionNow() : null;
+    const cell = now && around(blocks.get(now.focus.block), 'cell');
+    if (!cell || !cell.node.contains(blocks.get(now.anchor.block)?.node)) return false;
+    const texts = writtenIn(cell);
+    const last = texts.at(-1);
+    const whole = { anchor: { block: texts[0].id, offset: 0 }, focus: { block: last.id, offset: count(lettersOf(last)) } };
+    if (isSame(whole, now)) return false;
+    select(whole);
+    return true;
   }
 
   // The keys that do not write. Nothing here is the only way to do something: the toolbar and the menus have it too.
@@ -554,8 +816,11 @@ export default function draw(element, first, send) {
       stop(event.shiftKey ? 'backTab' : 'tab');
     } else if ((key === 'ArrowUp' || key === 'ArrowLeft') && !isCommand && !event.shiftKey && !event.altKey && isAtTop(key)) {
       stop('leftUp');
+    } else if ((key === 'ArrowUp' || key === 'ArrowDown') && !isCommand && !event.shiftKey && !event.altKey && crossesRows(key)) {
+      event.preventDefault();
     } else if (isCommand && !event.altKey) {
       const letter = key.toLowerCase();
+      if (letter === 'a' && selectsCell()) event.preventDefault();
       isPlainPaste = event.shiftKey && letter === 'v';
       if (letter === 'z') stop(event.shiftKey ? 'redo' : 'undo');
       else if (letter === 'y') stop('redo');
@@ -597,7 +862,7 @@ export default function draw(element, first, send) {
     places.sort((from, to) => from.index - to.index || from.offset - to.offset);
     const [start, end] = places;
     const isWhole = isCaret({ anchor, focus });
-    return all.slice(start.index, end.index + 1).map((block, place, { length }) => {
+    return all.slice(start.index, end.index + 1).filter(({ kind }) => !HOLDERS.has(kind)).map((block, place, { length }) => {
       const letters = [...lettersOf(block)];
       const from = place === 0 && !isWhole ? start.offset : 0;
       const until = place === length - 1 && !isWhole ? end.offset : letters.length;
@@ -626,12 +891,21 @@ export default function draw(element, first, send) {
 
   // --- Buttons, dragging and menus ---
 
+  function isInButton(target, end) {
+    for (let node = target; node && node !== end; node = node.parentNode) if (node.localName === 'button') return true;
+    return false;
+  }
+
   function click(event) {
     const block = blockAt(event.target);
     const marker = block && [...block.line.childNodes].find((node) => node !== block.text && node.contains(event.target));
     if (marker && ['todo', 'toggle'].includes(block.kind)) {
       tell({ switched: block.id });
-    } else if (block?.kind === 'divider') {
+    } else if (marker && block.kind === 'callout') {
+      activate(block);
+      placeMenus();
+      tell({ openedIcon: block.id });
+    } else if (block && block.text === null && !HOLDERS.has(block.kind) && !isInButton(event.target, block.line)) {
       selected = { anchor: { block: block.id, offset: 0 }, focus: { block: block.id, offset: 0 } };
       tell('looked');
     } else if (event.ctrlKey || event.metaKey) {
@@ -644,26 +918,41 @@ export default function draw(element, first, send) {
   // The block that has the buttons beside it.
   function activate(block) {
     if (!block || !blocks.has(block.id)) return;
+    // The buttons beside a line are for blocks that a person can move: a cell or a column has none of its own.
+    if (HOLDERS.has(block.kind) && block.kind !== 'table') return;
+    const cell = around(block, 'cell');
+    if (cell !== activeCell) {
+      if (activeCell) activeCell.node.removeAttribute('data-active');
+      cell?.node.setAttribute('data-active', '');
+      activeCell = cell;
+    }
     active = block;
-    const box = block.line.getBoundingClientRect();
+    const box = (block.kind === 'table' ? block.node : block.line).getBoundingClientRect();
     handle.style.setProperty('top', `${box.top - element.getBoundingClientRect().top}px`);
     handle.setAttribute('data-kind', block.kind);
+    // In a column, the buttons are beside its blocks and not beside the page.
+    handle.style.setProperty('left', around(block, 'column') ? `${box.left - element.getBoundingClientRect().left - 48}px` : '');
   }
 
   function dragOver(event) {
     if (!dragged) return;
     const block = blockAt(event.target);
-    if (!block) return;
+    if (!block || (HOLDERS.has(block.kind) && block.kind !== 'table')) return;
     event.preventDefault();
     const box = block.line.getBoundingClientRect();
-    const around = element.getBoundingClientRect();
+    const frame = element.getBoundingClientRect();
     const isBefore = event.clientY < box.top + box.height / 2;
+    // At the sides of another block, a block goes to a column beside it, unless they are in a table.
+    const reach = Math.min(120, box.width / 4);
+    const side = around(block, 'cell') ? null : event.clientX < box.left ? 'left' : event.clientX > box.left + box.width - reach ? 'right' : null;
     // To the right of where the text starts, a block goes inside the other one.
-    const isInside = !isBefore && event.clientX > box.left + 64 && !['heading', 'code', 'divider'].includes(block.kind);
-    dragged.target = { side: isBefore ? 'before' : isInside ? 'inside' : 'after', target: block.id };
-    mark.setAttribute('data-shown', '');
-    mark.style.setProperty('top', `${(isBefore ? box.top : box.top + box.height) - around.top}px`);
-    mark.style.setProperty('left', `${box.left - around.left + (isInside ? 24 : 0)}px`);
+    const isInside = !isBefore && event.clientX > box.left + 64 && block.text !== null && !['heading', 'code'].includes(block.kind);
+    dragged.target = { side: side ?? (isBefore ? 'before' : isInside ? 'inside' : 'after'), target: block.id };
+    mark.setAttribute('data-shown', side ?? 'line');
+    const isTop = side !== null || isBefore;
+    mark.style.setProperty('top', `${(isTop ? box.top : box.top + box.height) - frame.top}px`);
+    mark.style.setProperty('left', `${(side === 'right' ? box.left + box.width : box.left) - frame.left + (side === null && isInside ? 24 : 0)}px`);
+    mark.style.setProperty('height', side ? `${box.height}px` : '');
   }
 
   function dragEnd() {
@@ -721,6 +1010,9 @@ export default function draw(element, first, send) {
   hear(root, 'focus', selectionChange);
   hear(root, 'dragstart', (event) => event.preventDefault());
   hear(root, 'pointermove', (event) => { if (event.pointerType !== 'touch') activate(blockAt(event.target)); });
+  hear(element, 'pointermove', dragEdge);
+  hear(element, 'pointerup', dropEdge);
+  hear(element, 'pointercancel', dropEdge);
   hear(element, 'dragover', dragOver);
   hear(element, 'drop', drop);
   hear(grip, 'dragstart', (event) => {

@@ -1,7 +1,20 @@
-# The blocks of a document: what each kind has.
-import "identifiers.espuki" only [BlockId].
+# The blocks of a document: what each kind has, and which ones can be inside others.
+import "identifiers.espuki" only [BlockId, PageId].
 
-import "rich_text.espuki" only [RichText, TextRun, {plain style}, {rich text of _}].
+import "lists.espuki" only [{_ is there}].
+
+import "media.espuki" only [FileName].
+
+import "rich_text.espuki" only [
+  BackgroundColor,
+  LinkAddress,
+  RichText,
+  TextRun,
+  {plain style},
+  {rich text of _}
+].
+
+import "types" only [{_ in _}].
 
 Bounded [$minimum 1, $maximum 6] → HeadingLevel.
 
@@ -42,34 +55,145 @@ core {RichText $text as TextKind $kind has it} RichText {
   ]
 }.
 
+Sum [$left Nothing, $center Nothing, $right Nothing] → Alignment.
+
+# Where the first letter of a line is. Without one, the first letters say it.
+Sum [$leftToRight Nothing, $rightToLeft Nothing] → Direction.
+
+# How a block looks, besides its kind.
+Struct [$background BackgroundColor?, $alignment Alignment?, $direction Direction?] → BlockStyle.
+
+core {usual look} BlockStyle {BlockStyle [$background nothing, $alignment nothing, $direction nothing]}.
+
 # A block with a text.
-Struct [$kind TextKind, $text RichText] made by [
-  core {TextKind $kind with RichText $text} WrittenBlock {WrittenBlock [$kind kind, $text (text as kind has it)]}
+Struct [$kind TextKind, $text RichText, $style BlockStyle] made by [
+  core {TextKind $kind with RichText $text looking as BlockStyle $style} WrittenBlock {WrittenBlock [$kind kind, $text (text as kind has it), $style style]}
 ] → WrittenBlock.
 
-Sum [$written WrittenBlock, $divider Nothing] → BlockContent.
+# Where an image is: a copy in the folder of the workspace, or an address of the internet, which the page only loads when
+# the person asks.
+Sum [$file FileName, $address LinkAddress] → ImageSource.
 
-# Whether other blocks can be inside. The ones inside a heading would be a part of the document that no list shows, so
-# they go after it, as in the original.
-core {BlockContent $content can hold blocks} Boolean {
+# In hundredths of the width of the page.
+Bounded [$minimum 10, $maximum 100] → PictureWidth.
+
+Struct [$source ImageSource, $width PictureWidth?, $alignment Alignment?] → Picture.
+
+# A file of the person, with the name that it had and how many bytes it has.
+Struct [$file FileName, $name U8String, $size NaturalNumber] → Attachment.
+
+# How wide a column of a table is, in pixels, and how its cells look.
+Struct [$width NaturalNumber, $look BlockStyle] → TableColumn.
+
+# How wide a column of the page is beside the other ones, in hundredths of all of them.
+Bounded [$minimum 1, $maximum 100] → ColumnWidth.
+
+# A table has rows, and a row has cells, which have blocks. There is a column for each cell of a row.
+Struct [
+  $columns (List of TableColumn),
+  $hasHeaderRow Boolean,
+  $hasHeaderColumn Boolean,
+  $alignment Alignment?
+] → TableShape.
+
+# The headings of the document up to a level, as links to them.
+Struct [$depth HeadingLevel, $background BackgroundColor?] → Outline.
+
+Sum [
+  $written WrittenBlock,
+  $divider Nothing,
+  $image Picture,
+  $file Attachment,
+  $outline Outline,
+  # Another page, which opens with a press.
+  $page PageId,
+  # A page with a database, whose view shows here.
+  $database PageId,
+  $columns Nothing,
+  $column ColumnWidth,
+  $table TableShape,
+  # How its cells look. A row goes before a column that looks in another way, as in the original.
+  $row BlockStyle,
+  $cell Nothing
+] → BlockContent.
+
+# What a block is for the ones around it: a part of a table or of some columns, or any other one.
+Sum [
+  $plain Nothing,
+  $holder Nothing,
+  $table Nothing,
+  $row Nothing,
+  $cell Nothing,
+  $columns Nothing,
+  $column Nothing
+] → BlockRole.
+
+# The ones inside a heading would be a part of the document that no list shows, so they go after it, as in the original.
+core {role of BlockContent $content} BlockRole {
   content match [
-    $divider {false},
     $written {
       (_ $kind) match [
-        [$paragraph, $bulleted, $numbered, $todo, $toggle, $quote, $callout] {true},
-        [$heading, $code] {false}
+        [$paragraph, $bulleted, $numbered, $todo, $toggle, $quote, $callout] {BlockRole [$holder nothing]},
+        [$heading, $code] {BlockRole [$plain nothing]}
+      ]
+    },
+    [$divider, $image, $file, $outline, $page, $database] {BlockRole [$plain nothing]},
+    $columns {BlockRole [$columns nothing]},
+    $column {BlockRole [$column nothing]},
+    $table {BlockRole [$table nothing]},
+    $row {BlockRole [$row nothing]},
+    $cell {BlockRole [$cell nothing]}
+  ]
+}.
+
+core {BlockContent $content is a cell} Boolean {(role of content) equals (BlockRole [$cell nothing])}.
+
+# Whether a block can be inside another one, or at the top of the document. A table is not inside another table or some
+# columns inside others, as in the original.
+core {BlockContent? $around can hold BlockContent $content} Boolean {
+  role of content → inner.
+  inner match [[$plain, $holder] {true}, [$table, $columns, $row, $cell, $column] {false}] → isFree.
+  around match [
+    $none {
+      inner match [[$plain, $holder, $table, $columns] {true}, [$row, $cell, $column] {false}]
+    },
+    $some {
+      (role of _) match [
+        $plain {false},
+        $holder {isFree},
+        $table {inner equals (BlockRole [$row nothing])},
+        $row {inner equals (BlockRole [$cell nothing])},
+        $cell {isFree and (not (($database in content) is there))},
+        $columns {inner equals (BlockRole [$column nothing])},
+        $column {isFree or (inner equals (BlockRole [$table nothing]))}
       ]
     }
   ]
 }.
 
+# Whether blocks with a text can be right inside.
+core {BlockContent $content can hold blocks} Boolean {
+  ((BlockContent?) [$some content]) can hold (paragraph written with (rich text of []))
+}.
+
 # A block with the ones inside it.
 Struct [$id BlockId, $content BlockContent, $inside (List of BlockTree)] → BlockTree.
 
+core {TextKind $kind with RichText $text} WrittenBlock {kind with text looking as (usual look)}.
+
 core {TextKind $kind written with RichText $text} BlockContent {BlockContent [$written (kind with text)]}.
+
+# The same block with another text, or as another kind.
+core {WrittenBlock $written saying RichText $text} BlockContent {
+  BlockContent [$written ((written $kind) with text looking as (written $style))]
+}.
+
+core {WrittenBlock $written as TextKind $kind} BlockContent {
+  BlockContent [$written (kind with (written $text) looking as (written $style))]
+}.
 
 core {paragraph} TextKind {TextKind [$paragraph nothing]}.
 
 core {divider} BlockContent {BlockContent [$divider nothing]}.
 
-core {written part of BlockContent $content} WrittenBlock? {content match [$divider {nothing}, $written {_}]}.
+core {written part of BlockContent $content} WrittenBlock? {$written in content}.

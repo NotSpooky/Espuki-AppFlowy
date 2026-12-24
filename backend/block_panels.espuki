@@ -1,0 +1,322 @@
+# The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
+# callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "lists.espuki" only [{_ is there}].
+
+import "texts.espuki" only [{small letters of _}].
+
+import "menu_parts.espuki" only [
+  {choice _ chosen _ sending _},
+  {panel called _ as _ around _},
+  {backgrounds called _ for _ in _},
+  {doing _},
+  {block action _ shown as _ doing _}
+].
+
+import "languages.espuki" only [{languages for _}].
+
+import "emojis.espuki" only [{_ is an emoji}, {emojis for _}].
+
+import "types" only [{_ in _}].
+
+import "document.espuki" only [{around _ in _}, {_ of _}].
+
+import "kinds.espuki" only [{choices to turn into in _}].
+
+import "block_tables.espuki" only [{id of the cell at _ in _}, {shape of _ in _}, {spot of _ in _}, TableChange].
+
+import "block_looks.espuki" only [{_ is a callout}, LookChange, {look choices of _}, LookChoices].
+
+import "drafts.espuki" only [{content of _ in _}, {inside of _ in _}, Draft].
+
+import "labels.espuki" only [Labels].
+
+import "editor.espuki" only [BlockSearch].
+
+import "state.espuki" only [AppEvent].
+
+import "blocks.espuki" only [
+  {_ is code},
+  {written part of _},
+  HeadingLevel,
+  Direction,
+  TextKind,
+  TableColumn,
+  Alignment,
+  BlockContent
+].
+
+import "editor_commands.espuki" only [EditorCommand].
+
+import "identifiers.espuki" only [BlockId].
+
+import "html/html.espuki".
+
+core {block kinds panel for BlockId $block in Labels $labels} (Html of AppEvent) {
+  panel called (labels $turnInto) as "for-block" around [
+    $ul [] ((choices to turn into in labels) map {
+      _ → choice.
+      choice (choice $choice) chosen false sending (doing (EditorCommand [$blockKind [$block block, $kind (choice $kind)]]))
+    })
+  ]
+}.
+
+# What the menu of a block needs to know of it.
+Struct [
+  $block BlockId,
+  $content BlockContent,
+  $isFirst Boolean,
+  # The cell of a table that it is in.
+  $cell BlockId?
+] → ChosenBlock.
+
+core {chosen BlockId $block in Draft $draft} ChosenBlock? {
+  (block of (draft $document)) match [
+    $none {nothing},
+    $some {
+      ChosenBlock [
+        $block block,
+        $content (_ $content),
+        $isFirst (((around block in (draft $document)) $before) equals nothing),
+        $cell ((spot of block in draft) match [$none {nothing}, $some {id of the cell at _ in draft}])
+      ]
+    }
+  ]
+}.
+
+core {block menu for ChosenBlock $chosen in Labels $labels} (Html of AppEvent) {
+  chosen $block → block.
+  chosen $content → content.
+  look choices of content → looks.
+  (written part of content) match [$none {nothing}, $some {(_ $kind)}] → (TextKind?) kind.
+  panel called (labels $blockActions) as "for-block" around [
+    $ul [] [
+      block action (labels $delete) shown as "🗑️" doing (EditorCommand [$remove block]),
+      block action (labels $duplicate) shown as "⧉" doing (EditorCommand [$duplicate block]),
+      (block action (labels $turnInto) shown as "↻" doing (EditorCommand [$showBlockKinds block])) when (kind is there),
+      (block action (labels $look) shown as "🎨" doing (EditorCommand [$showLook block])) when ((looks $hasColor) or (looks $hasAlignment)),
+      (block action (labels $changeIcon) shown as "🙂" doing (EditorCommand [$showIcon block])) when (kind match [$none {false}, $some {_ is a callout}]),
+      (block action (labels $language) shown as "</>" doing (EditorCommand [$showLanguages block])) when (kind match [$none {false}, $some {_ is code}]),
+      (block action (labels $tableMenu) shown as "▦" doing (EditorCommand [$showTable ((chosen $cell) match [$none {block}, $some {_}])])) when ((chosen $cell) is there),
+      (block action (labels $besideAbove) shown as "◫" doing (EditorCommand [$beside block])) when (not (chosen $isFirst)),
+      block action (labels $moveUp) shown as "↑" doing (EditorCommand [$up block]),
+      block action (labels $moveDown) shown as "↓" doing (EditorCommand [$down block])
+    ]
+  ]
+}.
+
+# --- How blocks look ---
+
+core {
+  option U8String $name shown as U8String $sign chosen Boolean $isChosen doing EditorCommand $command
+} (Html of AppEvent) {
+  $button [
+    $class ["option", "chosen" when isChosen],
+    $ariaLabel name,
+    $title name,
+    $ariaPressed isChosen,
+    $onclick (doing command)
+  ] sign
+}.
+
+core {alignment of BlockContent? $content} Alignment? {
+  content match [
+    $none {nothing},
+    $some {
+      _ match [
+        $written {(_ $style) $alignment},
+        [$image, $table] {_ $alignment},
+        [$divider, $file, $outline, $page, $database, $columns, $column, $row, $cell] {nothing}
+      ]
+    }
+  ]
+}.
+
+# For one block, or with nothing for the selected ones.
+core {
+  look panel for BlockId? $block having BlockContent? $content with LookChoices $looks in Labels $labels
+} (Html of AppEvent) {
+  alignment of content → now.
+  panel called (labels $look) as (block match [$none {"for-selection"}, $some {"for-block"}]) around [
+    (alignments panel now for {EditorCommand [$look [$block block, $change (LookChange [$alignment _])]]} in labels) when (looks $hasAlignment),
+    (group of [
+      $h3 [] (labels $direction),
+      $div [$class "options"] [
+        option (labels $autoDirection) shown as "A" chosen false doing (EditorCommand [$look [$block block, $change (LookChange [$direction nothing])]]),
+        option (labels $leftToRight) shown as "A→" chosen false doing (EditorCommand [
+          $look [
+            $block block,
+            $change (LookChange [$direction (Direction [$leftToRight nothing])])
+          ]
+        ]),
+        option (labels $rightToLeft) shown as "←A" chosen false doing (EditorCommand [
+          $look [
+            $block block,
+            $change (LookChange [$direction (Direction [$rightToLeft nothing])])
+          ]
+        ])
+      ]
+    ]) when (looks $hasDirection),
+    (group of [
+      $h3 [] (labels $backgroundColor),
+      backgrounds called (labels $backgroundColor) for {EditorCommand [$look [$block block, $change (LookChange [$background _])]]} in labels
+    ]) when (looks $hasColor),
+    (depths for block having content in labels)
+  ]
+}.
+
+core {
+  alignments panel Alignment? $now for (Block [$input Alignment?, $result EditorCommand]) $make in Labels $labels
+} (Html of AppEvent) {
+  group of [
+    $h3 [] (labels $alignment),
+    $div [$class "options"] [
+      option (labels $alignDefault) shown as "—" chosen (now equals nothing) doing (make of nothing),
+      option (labels $alignLeft) shown as "⇤" chosen (now equals (Alignment [$left nothing])) doing (make of (Alignment [$left nothing])),
+      option (labels $alignCenter) shown as "↔" chosen (now equals (Alignment [$center nothing])) doing (make of (Alignment [$center nothing])),
+      option (labels $alignRight) shown as "⇥" chosen (now equals (Alignment [$right nothing])) doing (make of (Alignment [$right nothing]))
+    ]
+  ]
+}.
+
+# Up to which level the outline shows headings.
+core {depths for BlockId? $block having BlockContent? $content in Labels $labels} (Html of AppEvent) {
+  (content match [$none {nothing}, $some {$outline in _}]) match [
+    $none {no html},
+    $some {
+      _ $depth → depth.
+      group of [
+        $h3 [] (labels $depth),
+        $div [$class "options"] ([1, 2, 3, 4, 5, 6] map {
+          (HeadingLevel of _)! → level.
+          U8String of (Integer of level) → digit.
+          option ([labels $heading, digit] separated by " ") shown as ("H" joined with digit) chosen (level equals depth) doing (EditorCommand [$depth [$block block!, $depth level]])
+        })
+      ]
+    }
+  ]
+}.
+
+# --- Callouts and code ---
+
+core {search U8String $text called U8String $name} (Html of AppEvent) {
+  $input [
+    $type "search",
+    $class "search",
+    $value text,
+    $ariaLabel name,
+    $placeholder name,
+    $autofocus true,
+    $oninput (with text {doing (EditorCommand [$searched _])}),
+    $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
+  ] []
+}.
+
+core {icon panel for BlockSearch $panel in Labels $labels} (Html of AppEvent) {
+  panel $search → search.
+  panel $block → block.
+  emojis for search → found.
+  (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
+  $div [$class ["panel", "for-block"], $role "group", $ariaLabel (labels $changeIcon)] [
+    search search called (labels $searchEmoji),
+    ($button [
+      $class ["wide", "main"],
+      $onclick (doing (EditorCommand [$icon [$block block, $icon search]]))
+    ] ([labels $ownEmoji, search] separated by " ")) when isOwn,
+    ($p [$class "quiet"] (labels $noEmoji)) when (((length of found) equals 0) and (not isOwn)),
+    $div [$class "emojis"] (found map {
+      _ → choice.
+      $button [
+        $class "emoji",
+        $ariaLabel (choice $words),
+        $title (choice $words),
+        $onclick (doing (EditorCommand [$icon [$block block, $icon (choice $emoji)]]))
+      ] (choice $emoji)
+    })
+  ]
+}.
+
+core {
+  languages panel for BlockSearch $panel with U8String? $now chosen in Labels $labels
+} (Html of AppEvent) {
+  panel $block → block.
+  languages for (panel $search) → found.
+  $div [$class ["panel", "for-block"], $role "group", $ariaLabel (labels $language)] [
+    search (panel $search) called (labels $searchLanguage),
+    ((length of found) equals 0) match [$true {$p [$class "quiet"] (labels $noLanguage)}, $false {no html}],
+    $ul [] [
+      (language (labels $autoLanguage) chosen (now equals nothing) giving nothing for block) when ((panel $search) equals ""),
+      group of (found map {
+        _ → name.
+        language name chosen (now match [$none {false}, $some {(small letters of _) equals (small letters of name)}]) giving name for block
+      })
+    ]
+  ]
+}.
+
+core {
+  language U8String $name chosen Boolean $isChosen giving U8String? $language for BlockId $block
+} (Item of AppEvent) {
+  $li [$key name] [
+    $button [
+      $class ["wide", "chosen" when isChosen],
+      $ariaPressed isChosen,
+      $onclick (doing (EditorCommand [$language [$block block, $language language]]))
+    ] name
+  ]
+}.
+
+# --- Tables ---
+
+core {
+  table action U8String $name shown as U8String $icon at BlockId $cell doing TableChange $change
+} (Item of AppEvent) {
+  block action name shown as icon doing (EditorCommand [$table [$cell cell, $change change]])
+}.
+
+# What a person can do with the row and the column of a cell.
+core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of AppEvent) {
+  (spot of cell in draft) match [
+    $none {no html},
+    $some {
+      _ → spot.
+      shape of (spot $table) in draft → shape.
+      (shape $columns) at (spot $column) → column.
+      ($row in (content of ((inside of (spot $table) in draft) at (spot $row)) in draft))! → row.
+      panel called (labels $tableMenu) as "for-block" around [
+        $h3 [] (labels $rowTitle),
+        $ul [] [
+          (table action (labels $headerRow) shown as ((shape $hasHeaderRow) match [$true {"☑"}, $false {"☐"}]) at cell doing (TableChange [$headerRow (not (shape $hasHeaderRow))])) when ((spot $row) equals 0),
+          table action (labels $tableAbove) shown as "⤒" at cell doing (TableChange [$rowAdded [$isAfter false]]),
+          table action (labels $tableBelow) shown as "⤓" at cell doing (TableChange [$rowAdded [$isAfter true]]),
+          table action (labels $moveUp) shown as "↑" at cell doing (TableChange [$rowMoved [$isUp true]]),
+          table action (labels $moveDown) shown as "↓" at cell doing (TableChange [$rowMoved [$isUp false]]),
+          table action (labels $duplicate) shown as "⧉" at cell doing (TableChange [$rowCopied nothing]),
+          table action (labels $clearContents) shown as "⌫" at cell doing (TableChange [$rowCleared nothing]),
+          table action (labels $delete) shown as "🗑️" at cell doing (TableChange [$rowRemoved nothing])
+        ],
+        alignments panel (row $alignment) for {EditorCommand [$table [$cell cell, $change (TableChange [$rowAligned _])]]} in labels,
+        backgrounds called ([labels $rowTitle, labels $backgroundColor] separated by ". ") for {EditorCommand [$table [$cell cell, $change (TableChange [$rowColored _])]]} in labels,
+        $h3 [] (labels $columnTitle),
+        $ul [] [
+          (table action (labels $headerColumn) shown as ((shape $hasHeaderColumn) match [$true {"☑"}, $false {"☐"}]) at cell doing (TableChange [$headerColumn (not (shape $hasHeaderColumn))])) when ((spot $column) equals 0),
+          table action (labels $insertLeft) shown as "⇤" at cell doing (TableChange [$columnAdded [$isAfter false]]),
+          table action (labels $insertRight) shown as "⇥" at cell doing (TableChange [$columnAdded [$isAfter true]]),
+          table action (labels $moveLeft) shown as "←" at cell doing (TableChange [$columnMoved [$isLeft true]]),
+          table action (labels $moveRight) shown as "→" at cell doing (TableChange [$columnMoved [$isLeft false]]),
+          table action (labels $duplicate) shown as "⧉" at cell doing (TableChange [$columnCopied nothing]),
+          table action (labels $clearContents) shown as "⌫" at cell doing (TableChange [$columnCleared nothing]),
+          table action (labels $delete) shown as "🗑️" at cell doing (TableChange [$columnRemoved nothing]),
+          table action (labels $wider) shown as "＋" at cell doing (TableChange [$widened ((column $width) plus 40)!]),
+          table action (labels $narrower) shown as "－" at cell doing (TableChange [$widened (column narrower)]),
+          table action (labels $distributeColumns) shown as "⇹" at cell doing (TableChange [$evened nothing])
+        ],
+        alignments panel ((column $look) $alignment) for {EditorCommand [$table [$cell cell, $change (TableChange [$columnAligned _])]]} in labels,
+        backgrounds called ([labels $columnTitle, labels $backgroundColor] separated by ". ") for {EditorCommand [$table [$cell cell, $change (TableChange [$columnColored _])]]} in labels
+      ]
+    }
+  ]
+}.
+
+core {TableColumn $column narrower} NaturalNumber {
+  ((column $width) greater than 40) match [$true {((column $width) minus 40)!}, $false {0}]
+}.

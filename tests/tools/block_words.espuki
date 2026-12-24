@@ -1,0 +1,169 @@
+# The blocks without a text in the notation of `outline.espuki`: `---`; a table with the width and the look of its columns,
+# as `table 160 200:red head-row head-column`, with `row` and `cell` inside; `columns` with `column 50` inside; an image
+# with where it is, its width and its alignment, as `image https://appflowy.com/a.png 50 center`; a file with its name in
+# the folder, its size and the name that it had; and `outline`, `page a1` and `database a1`.
+import "../../backend/blocks.espuki".
+
+import "../../backend/identifiers.espuki" only [{page identifier from _}].
+
+import "../../backend/lists.espuki" only [{_ is there}].
+
+import "../../backend/media.espuki" only [{file name from _}].
+
+import "../../backend/rich_text.espuki" only [BackgroundColor, {link to _}].
+
+core {alignments} (List of Alignment) {
+  [
+    Alignment [$left nothing],
+    Alignment [$center nothing],
+    Alignment [$right nothing]
+  ]
+}.
+
+core {word of Alignment $alignment} U8String {alignment match {U8String of (_ $name)}}.
+
+core {alignment in (List of U8String) $words} Alignment? {first of (alignments) where {words contains (word of _)}}.
+
+core {some backgrounds} (List of BackgroundColor) {
+  [
+    BackgroundColor [$red nothing],
+    BackgroundColor [$yellow nothing],
+    BackgroundColor [$blue nothing]
+  ]
+}.
+
+core {word of BackgroundColor $color} U8String {color match {U8String of (_ $name)}}.
+
+# How something looks: the words after a `:`.
+core {look after the word U8String $word} BlockStyle {
+  (first of ((word split by ":") without first 1)) match [$none {[]}, $some {_ split by ","}] → (List of U8String) words.
+  BlockStyle [
+    $background (first of (some backgrounds) where {words contains (word of _)}),
+    $alignment (alignment in words),
+    $direction ((words contains "rtl") match [$true {Direction [$rightToLeft nothing]}, $false {nothing}])
+  ]
+}.
+
+core {words for the look BlockStyle $look} U8String {
+  [
+    (look $background) match [$none {""}, $some {word of _}],
+    (look $alignment) match [$none {""}, $some {word of _}],
+    ((look $direction) is there) match [$true {"rtl"}, $false {""}]
+  ] keep {not (_ equals "")} → words.
+  ((length of words) equals 0) match [$true {""}, $false {":" joined with (words separated by ",")}]
+}.
+
+core {number in (List of U8String) $words} Integer? {
+  (first of (words where the word is a number)) match [$none {nothing}, $some {Integer from _}]
+}.
+
+core {(List of U8String) $words where the word is a number} (List of U8String) {words keep {(Integer from _) is there}}.
+
+core {picture in (List of U8String) $words} Picture {
+  words at 0 → place.
+  Picture [
+    $source ((file name from place) match [$some {ImageSource [$file _]}, $none {ImageSource [$address (link to place)!]}]),
+    $width ((number in words) match [$none {nothing}, $some {(PictureWidth of _)!}]),
+    $alignment (alignment in words)
+  ]
+}.
+
+Struct [
+  $word U8String,
+  $makes (Block [$input (List of U8String), $result BlockContent])
+] → Maker.
+
+core {makers for the look BlockStyle $look} (List of Maker) {
+  [
+    Maker [$word "---", $makes {divider}],
+    Maker [$word "table", $makes {BlockContent [$table (shape in _)]}],
+    Maker [$word "row", $makes {BlockContent [$row look]}],
+    Maker [$word "cell", $makes {BlockContent [$cell nothing]}],
+    Maker [$word "columns", $makes {BlockContent [$columns nothing]}],
+    Maker [
+      $word "column",
+      $makes {BlockContent [$column (ColumnWidth of (number in _)!)!]}
+    ],
+    Maker [$word "image", $makes {BlockContent [$image (picture in _)]}],
+    Maker [$word "file", $makes {BlockContent [$file (attachment in _)]}],
+    Maker [
+      $word "outline",
+      $makes {
+        BlockContent [$outline (Outline [$depth (HeadingLevel of 6), $background nothing])]
+      }
+    ],
+    Maker [$word "page", $makes {BlockContent [$page (page identifier from (_ at 0))!]}],
+    Maker [
+      $word "database",
+      $makes {BlockContent [$database (page identifier from (_ at 0))!]}
+    ]
+  ]
+}.
+
+core {shape in (List of U8String) $words} TableShape {
+  TableShape [
+    $columns ((words where the width is a number) map {
+      _ → word.
+      TableColumn [
+        $width (NaturalNumber from ((word split by ":") at 0))!,
+        $look (look after the word word)
+      ]
+    }),
+    $hasHeaderRow (words contains "head-row"),
+    $hasHeaderColumn (words contains "head-column"),
+    $alignment (alignment in words)
+  ]
+}.
+
+core {attachment in (List of U8String) $words} Attachment {
+  Attachment [
+    $file (file name from (words at 0))!,
+    $size (NaturalNumber from (words at 1))!,
+    $name ((words without first 2) separated by " ")
+  ]
+}.
+
+core {
+  content for the word U8String $word looking as BlockStyle $look with U8String $text
+} BlockContent? {
+  (first of ((makers for the look look) keep {(_ $word) equals word})) match [$none {nothing}, $some {(_ $makes) of (text split by " ")}]
+}.
+
+core {(List of U8String) $words where the width is a number} (List of U8String) {words keep {(NaturalNumber from ((_ split by ":") at 0)) is there}}.
+
+# The words of a block without a text.
+core {words for BlockContent $content} U8String {
+  content match [
+    $written {""},
+    $divider {"---"},
+    $image {
+      _ → picture.
+      [
+        "image",
+        (picture $source) match [[$file, $address] {U8String of _}],
+        (picture $width) match [$none {""}, $some {U8String of (Integer of _)}],
+        (picture $alignment) match [$none {""}, $some {word of _}]
+      ] keep {not (_ equals "")}; separated by " "
+    },
+    $file {
+      ["file", U8String of (_ $file), U8String of (_ $size), _ $name] separated by " "
+    },
+    $outline {"outline"},
+    $page {["page", U8String of _] separated by " "},
+    $database {["database", U8String of _] separated by " "},
+    $columns {"columns"},
+    $column {["column", U8String of (Integer of _)] separated by " "},
+    $table {
+      _ → shape.
+      [
+        "table",
+        ((shape $columns) map {[U8String of (_ $width), words for the look (_ $look)] separated by ""}) separated by " ",
+        (shape $hasHeaderRow) match [$true {"head-row"}, $false {""}],
+        (shape $hasHeaderColumn) match [$true {"head-column"}, $false {""}],
+        (shape $alignment) match [$none {""}, $some {word of _}]
+      ] keep {not (_ equals "")}; separated by " "
+    },
+    $row {["row", words for the look _] separated by ""},
+    $cell {"cell"}
+  ]
+}.

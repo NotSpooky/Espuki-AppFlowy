@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "types" only [{_ in _}].
+
 import "block_actions.espuki" only [
   Side,
   {_ choosing _ at _},
@@ -13,13 +15,24 @@ import "block_actions.espuki" only [
   {_ with a new paragraph after _}
 ].
 
+import "block_tables.espuki" only [
+  {_ growing the table _ by a row _},
+  {_ changing the table at _ with _},
+  {spot of _ in _},
+  TableChange,
+  {_ after tab back _}
+].
+
 import "blocks.espuki" only [
+  ColumnWidth,
+  {role of _},
   BlockContent,
   BlockTree,
   TextKind,
   {_ is code},
-  {_ written with _},
-  {paragraph}
+  {_ saying _},
+  {paragraph},
+  {written part of _}
 ].
 
 import "document.espuki" only [
@@ -35,6 +48,7 @@ import "document.espuki" only [
 import "drafts.espuki".
 
 import "editing.espuki" only [
+  {first written in _ of _},
   Mark,
   StyleChange,
   {_ styling the selection after _},
@@ -45,8 +59,6 @@ import "editing.espuki" only [
   {_ with delete},
   {_ with enter},
   {_ with a new line},
-  {_ with shift and tab},
-  {_ with tab},
   {_ without the block _},
   {_ without the selection},
   {pieces of _ in _},
@@ -57,6 +69,8 @@ import "editing.espuki" only [
 import "history.espuki".
 
 import "identifiers.espuki" only [BlockId, Names].
+
+import "kinds.espuki" only [Choice].
 
 import "lists.espuki" only [{_ is there}].
 
@@ -97,6 +111,10 @@ Sum [
 # it said what a person typed.
 Struct [$number NaturalNumber, $steps (List of PageStep), $unseen (List of Operation)] → Revision.
 
+# The width of a column of the page.
+# @contract editor-messages
+Struct [$column BlockId, $width ColumnWidth] → SharedWidth.
+
 # What a person did in the page.
 # @contract editor-messages
 Sum [
@@ -130,6 +148,15 @@ Sum [
   # The buttons beside a block.
   $added BlockId,
   $opened BlockId,
+  # The buttons in a callout, in a block of code and in a cell of a table.
+  $openedIcon BlockId,
+  $openedLanguages BlockId,
+  $openedTable BlockId,
+  # The buttons that add a row or a column at the end of a table.
+  $tableGrown (Struct [$table BlockId, $isRow Boolean]),
+  # The edges of columns, when a person drags them: of a table, by one of its cells, and of the page.
+  $widened (Struct [$cell BlockId, $width NaturalNumber]),
+  $shared (List of SharedWidth),
   # From the first line to the title.
   $leftUp Nothing,
   # A press below the last block.
@@ -153,6 +180,8 @@ Struct [$name U8String, $blocks (List of BlockTree)] → Copy.
 # The menu of `/`: the place after the sign, and which of its items is the chosen one.
 Struct [$block BlockId, $from NaturalNumber, $chosen NaturalNumber] → SlashMenu.
 
+Struct [$block BlockId, $search U8String] → BlockSearch.
+
 # What is open over the document. Only one thing can be.
 Sum [
   $nothing Nothing,
@@ -161,9 +190,17 @@ Sum [
   $kinds Nothing,
   $colors Nothing,
   $link U8String,
-  # What to do with a block, and the kinds that it can turn into.
+  # What to do with a block, the kinds that it can turn into, and how it looks.
   $block BlockId,
-  $blockKinds BlockId
+  $blockKinds BlockId,
+  $look BlockId,
+  # How the selected blocks look.
+  $looks Nothing,
+  # The icon of a callout, and the language of a block of code, with what the person writes to find one.
+  $icon BlockSearch,
+  $languages BlockSearch,
+  # The row and the column of a cell.
+  $table BlockId
 ] → Panel.
 
 Struct [
@@ -360,18 +397,29 @@ core {Position $position rebased from NaturalNumber $seen in Editor $editor} Pos
   position with [$offset ((position $offset) of (position $block) rebased from seen in editor)]
 }.
 
-# The selection that the page says, if its blocks are still there.
-core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} Selection? {
-  ((((selection $anchor) $block) of (editor $document)) is there) and ((((selection $focus) $block) of (editor $document)) is there) → isThere.
-  isThere match [
-    $false {nothing},
-    $true {
-      Selection [
-        $anchor ((selection $anchor) rebased from seen in editor),
-        $focus ((selection $focus) rebased from seen in editor)
+# A place where the caret can be: the one that the page says, or the first text of a table or of some columns. A block that
+# is not there any more has none.
+core {place for the caret near Position $position in Draft $draft} Position? {
+  position $block → block.
+  (block of (draft $document)) match [
+    $none {nothing},
+    $some {
+      (role of (_ $content)) match [
+        [$plain, $holder] {position},
+        [$table, $row, $cell, $columns, $column] {
+          (first written in [block] of draft) match [$none {nothing}, $some {Position [$block _, $offset 0]}]
+        }
       ]
     }
   ]
+}.
+
+# The selection that the page says, if its blocks are still there.
+core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} Selection? {
+  draft of editor → draft.
+  place for the caret near ((selection $anchor) rebased from seen in editor) in draft → anchor.
+  place for the caret near ((selection $focus) rebased from seen in editor) in draft → focus.
+  ((anchor is there) and (focus is there)) match [$true {Selection [$anchor anchor!, $focus focus!]}, $false {nothing}]
 }.
 
 # --- The menu of `/` ---
@@ -405,11 +453,11 @@ core {letters for SlashMenu $menu in Editor $editor} U8String? {
 
 # Closes the menu when the caret is not after its sign any more.
 core {Editor $editor with its menu checked} Editor {
-  (editor $panel) match [
-    $slash {
+  ($slash in (editor $panel)) match [
+    $none {editor},
+    $some {
       (letters for _ in editor) match [$none {editor with [$panel (no panel)]}, $some {editor}]
-    },
-    [$nothing, $kinds, $colors, $link, $block, $blockKinds] {editor}
+    }
   ]
 }.
 
@@ -420,16 +468,17 @@ core {
 }.
 
 # Takes away the sign and the letters after it, and puts in the block that the person chose.
-core {Editor $editor choosing BlockContent $content at Integer $now} Editor {
-  (editor $panel) match [
-    $slash {
+core {Editor $editor choosing Choice $choice at Integer $now} Editor {
+  ($slash in (editor $panel)) match [
+    $none {editor},
+    $some {
       _ → menu.
       (letters for menu in editor) match [$none {0}, $some {length of _}] → count.
       (menu $block) → block.
       (draft of editor) writing ((U8String of "") styled as (style of the caret in (draft of editor))) in block at ((menu $from) minus 1)! in the place of (count plus 1)! → cut.
-      editor doing (cut choosing content at block) at now; _ with [$panel (no panel)]
-    },
-    [$nothing, $kinds, $colors, $link, $block, $blockKinds] {editor}
+      choice match [$kind {cut choosing _ at block}, $blocks {cut choosing _ at block}] → chosen.
+      editor doing chosen at now; _ with [$panel (no panel)]
+    }
   ]
 }.
 
@@ -530,11 +579,11 @@ core {
   tree of BlockId $block among (Map [$key BlockId, $value Boolean]) $chosen in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
 } BlockTree {
   content of block in draft → content.
-  content match [
-    $divider {content},
-    $written {
+  (written part of content) match [
+    $none {content},
+    $some {
       _ → written.
-      (written $kind) written with ((texts at block) match [$none {written $text}, $some {_}])
+      written saying ((texts at block) match [$none {written $text}, $some {_}])
     }
   ] → part.
   new part around (((inside of block in draft) keep {(chosen at _) is there}) map {tree of _ among chosen in draft with texts})
@@ -720,14 +769,14 @@ core {Editor $editor adding a block after BlockId $block at Integer $now} Editor
 }.
 
 core {Editor $editor choosing another item by Integer $steps} Editor {
-  (editor $panel) match [
-    $slash {
+  ($slash in (editor $panel)) match [
+    $none {editor},
+    $some {
       _ → menu.
       (Integer of (menu $chosen))! plus steps; _! → next.
       (NaturalNumber of next) match [$value {_}, [$overflow, $underflow] {0}] → chosen.
       editor with [$panel (Panel [$slash (menu with [$chosen chosen])])]
-    },
-    [$nothing, $kinds, $colors, $link, $block, $blockKinds] {editor}
+    }
   ]
 }.
 
@@ -759,6 +808,28 @@ core {Editor $editor with everything for a page that saw NaturalNumber $seen} Ed
   ]
 }.
 
+core {Editor $editor opening Panel $panel for BlockId $block} Editor {
+  ((block of (editor $document)) is there) match [$true {editor with [$panel panel]}, $false {editor}]
+}.
+
+core {
+  Editor $editor changing the table around BlockId $cell with TableChange $change at Integer $now
+} Editor {
+  editor if cell is there after {
+    _ → draft.
+    (spot of cell in draft) match [$none {draft}, $some {draft changing the table at _ with change}]
+  } at now
+}.
+
+# The width of some columns of the page beside each other, for the ones that are still there.
+core {Draft $draft sharing the page as (List of SharedWidth) $widths} Draft {
+  (widths keep {
+    ((_ $column) of (draft $document)) match [$none {false}, $some {($column in (_ $content)) is there}]
+  }) fold from draft {
+    (_ $accumulated) with the content (BlockContent [$column ((_ $item) $width)]) in ((_ $item) $column)
+  }
+}.
+
 core {
   Editor $editor after EditorAction $action seen NaturalNumber $seen at Integer $now
 } Editor {
@@ -779,8 +850,8 @@ core {
     $newLine {editor turning a draft with {_ with a new line} at now},
     $backspace {editor after backspace at now},
     $delete {editor turning a draft with {_ with delete} at now},
-    $tab {editor turning a draft with {_ with tab} at now},
-    $backTab {editor turning a draft with {_ with shift and tab} at now},
+    $tab {editor turning a draft with {_ after tab back false} at now},
+    $backTab {editor turning a draft with {_ after tab back true} at now},
     $undo {editor undoing},
     $redo {editor redoing},
     $marked {
@@ -818,7 +889,31 @@ core {
     },
     $opened {
       _ → block.
-      ((block of (editor $document)) is there) match [$true {editor with [$panel (Panel [$block block])]}, $false {editor}]
+      editor opening (Panel [$block block]) for block
+    },
+    $openedIcon {
+      _ → block.
+      editor opening (Panel [$icon (BlockSearch [$block block, $search ""])]) for block
+    },
+    $openedLanguages {
+      _ → block.
+      editor opening (Panel [$languages (BlockSearch [$block block, $search ""])]) for block
+    },
+    $openedTable {
+      _ → cell.
+      editor opening (Panel [$table cell]) for cell
+    },
+    $tableGrown {
+      _ → grown.
+      editor if (grown $table) is there after {_ growing the table (grown $table) by a row (grown $isRow)} at now
+    },
+    $widened {
+      _ → widened.
+      editor changing the table around (widened $cell) with (TableChange [$widened (widened $width)]) at now
+    },
+    $shared {
+      _ → widths.
+      editor turning a draft with {_ sharing the page as widths} at now
     },
     $leftUp {editor going to the title},
     $below {

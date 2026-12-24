@@ -1,6 +1,19 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
+import "block_looks.espuki" only [
+  {_ as code in _},
+  {_ with the icon _},
+  {_ looking after _},
+  {_ with _ after _},
+  {_ with the selected blocks after _},
+  LookChange
+].
+
+import "types" only [{_ in _}].
+
 import "block_actions.espuki" only [
+  {_ dropping _ at _ of _},
+  Side,
   {_ choosing _ at _},
   {_ making _ _},
   {_ making the selection _},
@@ -9,9 +22,11 @@ import "block_actions.espuki" only [
   {_ with a copy of _}
 ].
 
-import "blocks.espuki" only [BlockContent, TextKind].
+import "block_tables.espuki" only [TableChange, {_ after tab back _}].
 
-import "document.espuki" only [{_ of _}].
+import "blocks.espuki" only [BlockContent, HeadingLevel, TextKind].
+
+import "document.espuki" only [{around _ in _}, {_ of _}].
 
 import "drafts.espuki".
 
@@ -23,8 +38,6 @@ import "editing.espuki" only [
   {styles of the selection in _},
   {_ typing _},
   {_ with enter},
-  {_ with shift and tab},
-  {_ with tab},
   {_ without the block _}
 ].
 
@@ -32,7 +45,7 @@ import "editor.espuki".
 
 import "identifiers.espuki" only [BlockId].
 
-import "kinds.espuki" only [{choices for _ in _}].
+import "kinds.espuki" only [Choice, {choices for _ in _}].
 
 import "labels.espuki" only [Labels].
 
@@ -58,7 +71,7 @@ Sum [
   $redo Nothing,
   # The menu of `/`, also from its button
   $slash Nothing,
-  $chose BlockContent,
+  $chose Choice,
   # The menu of a block, also from the button of the toolbar
   $blockMenu Nothing,
   $up BlockId,
@@ -67,6 +80,20 @@ Sum [
   $remove BlockId,
   $showBlockKinds BlockId,
   $blockKind (Struct [$block BlockId, $kind TextKind]),
+  # In a column beside the block above.
+  $beside BlockId,
+  # How a block looks, or with nothing the selected ones.
+  $showLook BlockId?,
+  $look (Struct [$block BlockId?, $change LookChange]),
+  $depth (Struct [$block BlockId, $depth HeadingLevel]),
+  $showIcon BlockId,
+  $icon (Struct [$block BlockId, $icon U8String]),
+  $showLanguages BlockId,
+  $language (Struct [$block BlockId, $language U8String?]),
+  # What a person writes to find an icon or a language.
+  $searched U8String,
+  $showTable BlockId,
+  $table (Struct [$cell BlockId, $change TableChange]),
   $close Nothing
 ] → EditorCommand.
 
@@ -109,8 +136,9 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       editor opening (Panel [$link typed])
     },
     $acceptedLink {
-      (editor $panel) match [
-        $link {
+      ($link in (editor $panel)) match [
+        $none {editor},
+        $some {
           (link to _) match [
             # The panel stays open with what the person wrote, and says why.
             $none {editor},
@@ -119,15 +147,16 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
               editor turning a draft with {_ styling the selection after (StyleChange [$link address])} at now; _ and back to the text
             }
           ]
-        },
-        [$nothing, $slash, $kinds, $colors, $block, $blockKinds] {editor}
+        }
       ]
     },
     $removedLink {
       editor turning a draft with {_ styling the selection after (StyleChange [$link nothing])} at now; _ and back to the text
     },
-    $indent {(editor turning a draft with {_ with tab} at now) calling the caret},
-    $outdent {(editor turning a draft with {_ with shift and tab} at now) calling the caret},
+    $indent {
+      (editor turning a draft with {_ after tab back false} at now) calling the caret
+    },
+    $outdent {(editor turning a draft with {_ after tab back true} at now) calling the caret},
     $undo {(editor undoing) calling the caret},
     $redo {(editor redoing) calling the caret},
     $slash {
@@ -165,6 +194,79 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       _ → chosen.
       editor changing (chosen $block) with {_ making (chosen $block) (chosen $kind)} at now
     },
+    $beside {
+      _ → block.
+      editor changing block with {
+        _ → draft.
+        ((around block in (draft $document)) $before) match [$none {draft}, $some {draft dropping block at (Side [$right nothing]) of _}]
+      } at now
+    },
+    $showLook {
+      _ match [
+        $none {editor opening (Panel [$looks nothing])},
+        $some {editor opening (Panel [$look _])}
+      ]
+    },
+    $look {
+      _ → look.
+      look $change → change.
+      (look $block) match [
+        $none {editor turning a draft with {_ with the selected blocks after change} at now},
+        $some {
+          _ → block.
+          editor if block is there after {_ with block after {_ looking after change}} at now
+        }
+      ]
+    },
+    $depth {
+      _ → chosen.
+      chosen $block → block.
+      editor changing block with {
+        _ with block after {
+          _ → content.
+          ($outline in content) match [
+            $none {content},
+            $some {BlockContent [$outline (_ with [$depth (chosen $depth)])]}
+          ]
+        }
+      } at now
+    },
+    $showIcon {editor opening (Panel [$icon (BlockSearch [$block _, $search ""])])},
+    $icon {
+      _ → chosen.
+      chosen $block → block.
+      editor changing block with {_ with block after {_ with the icon (chosen $icon)}} at now
+    },
+    $showLanguages {editor opening (Panel [$languages (BlockSearch [$block _, $search ""])])},
+    $language {
+      _ → chosen.
+      chosen $block → block.
+      editor changing block with {_ with block after {_ as code in (chosen $language)}} at now
+    },
+    $searched {
+      _ → letters.
+      (editor $panel) match [
+        $icon {editor opening (Panel [$icon (_ with [$search letters])])},
+        $languages {editor opening (Panel [$languages (_ with [$search letters])])},
+        [
+          $nothing,
+          $slash,
+          $kinds,
+          $colors,
+          $link,
+          $block,
+          $blockKinds,
+          $look,
+          $looks,
+          $table
+        ] {editor}
+      ]
+    },
+    $showTable {editor opening (Panel [$table _])},
+    $table {
+      _ → chosen.
+      editor changing the table around (chosen $cell) with (chosen $change) at now
+    },
     $close {editor and back to the text}
   ]
 }.
@@ -176,17 +278,17 @@ core {place NaturalNumber $chosen in NaturalNumber $count} NaturalNumber {
 
 # Puts in the chosen kind of the menu of `/`. Without one, Enter closes the menu and does what it always does.
 core {Editor $editor taking the chosen kind in Labels $labels at Integer $now} Editor {
-  (editor $panel) match [
-    $slash {
+  ($slash in (editor $panel)) match [
+    $none {editor},
+    $some {
       _ → menu.
       choices for ((letters for menu in editor) match [$none {""}, $some {_}]) in labels → found.
       ((length of found) equals 0) match [
         $true {(editor opening (no panel)) turning a draft with {_ with enter} at now},
         $false {
-          editor after (EditorCommand [$chose ((found at (place (menu $chosen) in (length of found))) $content)]) at now
+          editor after (EditorCommand [$chose ((found at (place (menu $chosen) in (length of found))) $gives)]) at now
         }
       ]
-    },
-    [$nothing, $kinds, $colors, $link, $block, $blockKinds] {editor}
+    }
   ]
 }.

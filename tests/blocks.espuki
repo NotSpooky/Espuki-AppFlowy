@@ -1,0 +1,244 @@
+# Tables, columns and how blocks look, with the results of the original: its tests in
+# `frontend/appflowy_flutter/test/unit_test/simple_table`, or its code when no test has the case (`simple_table_shortcuts`,
+# `application/document_rules.dart` and `actions/drag_to_reorder/util.dart`). `tools/outline.espuki` explains the texts.
+import "../backend/document.espuki" only [{trees of _}, {order of _}].
+
+import "../backend/rich_text.espuki" only [{letters of _}, BackgroundColor].
+
+import "../backend/regions.espuki" only [{_ new columns}, {new table with _ rows of _ cells}].
+
+import "../backend/identifiers.espuki" only [BlockId].
+
+import "../backend/block_actions.espuki".
+
+import "../backend/block_tables.espuki".
+
+import "../backend/blocks.espuki".
+
+import "../backend/drafts.espuki".
+
+import "../backend/editing.espuki".
+
+import "tools/cases.espuki".
+
+import "tools/outline.espuki".
+
+# --- Tables ---
+
+# A table whose cells have the number of their row and column, as `0-1`, with the caret in one of them.
+core {
+  table U8String $columns with NaturalNumber $rows rows and the caret in U8String $chosen
+} Draft {
+  length of (columns split by " ") → count.
+  (0 until (Integer of rows)!) map {
+    _ → row.
+    (0 until (Integer of count)!) map {
+      _ → column.
+      [U8String of row, U8String of column] separated by "-" → name.
+      [
+        "    cell\n      p ",
+        name,
+        (name equals chosen) match [$true {"|"}, $false {""}]
+      ] separated by ""
+    } → cells.
+    (["  row"] followed by cells) separated by "\n"
+  } → lines.
+  draft (([["table ", columns] separated by ""] followed by lines) separated by "\n")
+}.
+
+# A table with a line for each row, as `0-0 0-1`, and an empty cell as `.`.
+core {rows of Draft $draft} U8String {
+  (outline of draft) split by "\n  row" → parts.
+  (parts without first 1) map {
+    _ split by "\n    cell" → cells.
+    [cells at 0] followed by ((cells without first 1) map {(_ split by "\n") without first 1; map {text of the line _}; separated by "/"}); separated by " "
+  } → rows.
+  ([parts at 0] followed by rows) separated by "\n"
+}.
+
+core {text of the line U8String $line} U8String {
+  (((line split by "      p") without first 1) separated by "") split by " "; separated by "" → text.
+  (text equals "") match [$true {"."}, $false {text}]
+}.
+
+core {Draft $draft changing its table with TableChange $change} Draft {
+  spot of (((draft $selection)! $focus) $block) in draft → spot.
+  draft changing the table at spot! with change
+}.
+
+core {Draft $draft after (List of TableChange) $changes} U8String {
+  rows of (changes fold from draft {(_ $accumulated) changing its table with (_ $item)})
+}.
+
+core {yellow} BackgroundColor {BackgroundColor [$yellow nothing]}.
+
+core {row cases} (List of Case) {
+  table "160 160" with 2 rows and the caret in "0-0" → first.
+  table "160 160" with 2 rows and the caret in "1-0" → second.
+  TableChange [$rowColored (yellow)] → colored.
+  TableChange [$rowAligned (Alignment [$center nothing])] → centered.
+  [
+    # simple_table_insert_operation_test.dart
+    it should "add a row before the first one" giving (first after [TableChange [$rowAdded [$isAfter false]]]) as "table 160 160\n | .\n 0-0 0-1\n 1-0 1-1",
+    it should "add a row after the last one" giving (second after [TableChange [$rowAdded [$isAfter true]]]) as "table 160 160\n 0-0 0-1\n 1-0 1-1\n | .",
+    it should "leave the look with its row when a row comes before it" giving (first after [colored, centered, TableChange [$rowAdded [$isAfter false]]]) as "table 160 160\n | .\n:yellow,center 0-0 0-1\n 1-0 1-1",
+    it should "leave the look with its row when a row comes after it" giving (first after [colored, centered, TableChange [$rowAdded [$isAfter true]]]) as "table 160 160\n:yellow,center 0-0 0-1\n | .\n 1-0 1-1",
+    # simple_table_duplicate_operation_test.dart
+    it should "copy a row with its look" giving (first after [colored, centered, TableChange [$rowCopied nothing]]) as "table 160 160\n:yellow,center 0-0 0-1\n:yellow,center 0-0| 0-1\n 1-0 1-1",
+    # simple_table_delete_operation_test.dart
+    it should "remove a row with its look" giving (first after [colored, TableChange [$rowRemoved nothing]]) as "table 160 160\n 1-0| 1-1",
+    it should "leave the look with its row when another one goes away" giving (first after [
+      TableChange [$rowMoved [$isUp false]],
+      colored,
+      TableChange [$rowMoved [$isUp true]],
+      TableChange [$rowMoved [$isUp false]]
+    ]) as "table 160 160\n 1-0 1-1\n:yellow 0-0| 0-1",
+    # The last row stays, since a table without rows is nothing.
+    it should "keep the only row" giving ((table "160 160" with 1 rows and the caret in "0-0") after [TableChange [$rowRemoved nothing]]) as "table 160 160\n 0-0| 0-1",
+    # simple_table_reorder_operation_test.dart
+    it should "move a row down" giving (first after [TableChange [$rowMoved [$isUp false]]]) as "table 160 160\n 1-0 1-1\n 0-0| 0-1",
+    it should "move a row up" giving (second after [TableChange [$rowMoved [$isUp true]]]) as "table 160 160\n 1-0| 1-1\n 0-0 0-1",
+    it should "leave the first row where it is" giving (first after [TableChange [$rowMoved [$isUp true]]]) as "table 160 160\n 0-0| 0-1\n 1-0 1-1",
+    # simple_table_contente_operation_test.dart
+    it should "clear the cells of a row" giving (first after [TableChange [$rowCleared nothing]]) as "table 160 160\n | .\n 1-0 1-1",
+    # simple_table_header_operation_test.dart
+    it should "turn the first row into a header" giving (first after [TableChange [$headerRow true]]) as "table 160 160 head-row\n 0-0| 0-1\n 1-0 1-1",
+    it should "turn a header back into a row" giving (first after [TableChange [$headerRow true], TableChange [$headerRow false]]) as "table 160 160\n 0-0| 0-1\n 1-0 1-1"
+  ]
+}.
+
+core {column cases} (List of Case) {
+  table "100 150 200" with 1 rows and the caret in "0-0" → first.
+  table "100 150 200" with 1 rows and the caret in "0-2" → last.
+  TableChange [$columnColored (yellow)] → colored.
+  TableChange [$columnAligned (Alignment [$right nothing])] → toRight.
+  TableChange [$columnMoved [$isLeft false]] → next.
+  [
+    it should "add a column before the first one" giving (first after [TableChange [$columnAdded [$isAfter false]]]) as "table 160 100 150 200\n | 0-0 0-1 0-2",
+    it should "add a column after the last one" giving (last after [TableChange [$columnAdded [$isAfter true]]]) as "table 100 150 200 160\n 0-0 0-1 0-2 |",
+    it should "leave the look with its column when a column comes before it" giving (first after [colored, toRight, TableChange [$columnAdded [$isAfter false]]]) as "table 160 100:yellow,right 150 200\n | 0-0 0-1 0-2",
+    it should "copy a column with its width and its look" giving (first after [colored, toRight, TableChange [$columnCopied nothing]]) as "table 100:yellow,right 100:yellow,right 150 200\n 0-0 0-0| 0-1 0-2",
+    it should "remove a column with its look" giving (first after [colored, TableChange [$columnRemoved nothing]]) as "table 150 200\n 0-1| 0-2",
+    it should "keep the only column" giving ((table "100" with 2 rows and the caret in "0-0") after [TableChange [$columnRemoved nothing]]) as "table 100\n 0-0|\n 1-0",
+    it should "move a column with its width and its look" giving (first after [colored, toRight, next, next]) as "table 150 200 100:yellow,right\n 0-1 0-2 0-0|",
+    it should "move a column back" giving (first after [
+      next,
+      next,
+      TableChange [$columnMoved [$isLeft true]],
+      TableChange [$columnMoved [$isLeft true]]
+    ]) as "table 100 150 200\n 0-0| 0-1 0-2",
+    it should "leave the last column where it is" giving (last after [next]) as "table 100 150 200\n 0-0 0-1 0-2|",
+    it should "clear the cells of a column" giving ((table "100 100" with 2 rows and the caret in "1-1") after [TableChange [$columnCleared nothing]]) as "table 100 100\n 0-0 .\n 1-0 |",
+    # simple_table_style_operation_test.dart
+    it should "make a column wider" giving (first after [TableChange [$widened 260]]) as "table 260 150 200\n 0-0| 0-1 0-2",
+    it should "keep a column at least as wide as the narrowest one" giving (first after [TableChange [$widened 0]]) as "table 36 150 200\n 0-0| 0-1 0-2",
+    # As `distributeColumnWidthsEvenly`: all of them get the width that they have between them.
+    it should "make the columns equal" giving (first after [TableChange [$evened nothing]]) as "table 150 150 150\n 0-0| 0-1 0-2",
+    it should "turn the first column into a header" giving (first after [TableChange [$headerColumn true]]) as "table 100 150 200 head-column\n 0-0| 0-1 0-2"
+  ]
+}.
+
+core {key cases} (List of Case) {
+  table "160 160" with 2 rows and the caret in "0-1" → second.
+  table "160 160" with 2 rows and the caret in "0-0" → first.
+  draft "p Before\ntable 160\n  row\n    cell\n      p |\np After" → alone.
+  [
+    # simple_table_tab_command.dart, table_navigation_test.dart
+    it should "go to the next cell with Tab" giving (rows of (first after tab back false)) as "table 160 160\n 0-0 0-1|\n 1-0 1-1",
+    it should "go to the next row after the last cell" giving (rows of (second after tab back false)) as "table 160 160\n 0-0 0-1\n 1-0| 1-1",
+    it should "go to the cell before with Shift+Tab" giving (rows of (second after tab back true)) as "table 160 160\n 0-0| 0-1\n 1-0 1-1",
+    it should "stay in the first cell with Shift+Tab" giving (rows of (first after tab back true)) as "table 160 160\n 0-0| 0-1\n 1-0 1-1",
+    it should "move an item of a list in a cell with Tab" giving (outline of ((draft "table 160\n  row\n    cell\n      b a\n      b b|") after tab back false)) as "table 160\n  row\n    cell\n      b a\n        b b|",
+    # simple_table_enter_command.dart
+    it should "write a line more in a cell with Enter" giving (rows of (second with enter)) as "table 160 160\n 0-0 0-1/|\n 1-0 1-1",
+    it should "turn an empty item of a cell into a paragraph with Enter" giving (outline of ((draft "table 160\n  row\n    cell\n      b |") with enter)) as "table 160\n  row\n    cell\n      p |",
+    # simple_table_backspace_command.dart
+    it should "keep an empty cell with Backspace" giving (outline of (alone with backspace)) as (outline of alone),
+    it should "keep a cell with Delete at its end" giving (outline of ((draft "table 160\n  row\n    cell\n      p a|\np After") with delete)) as "table 160\n  row\n    cell\n      p a|\np After",
+    it should "leave the table when Backspace is at the start of the text after it" giving (outline of ((draft "table 160\n  row\n    cell\n      p a\np |After") with backspace)) as "table 160\n  row\n    cell\n      p a|\np After",
+    it should "take away only letters when the selection goes over some cells" giving (outline of ((draft "table 160\n  row\n    cell\n      p o«ne\n  row\n    cell\n      p tw»o") with backspace)) as "table 160\n  row\n    cell\n      p o|\n  row\n    cell\n      p o",
+    it should "take away a table between two selected texts" giving (outline of ((draft "p o«ne\ntable 160\n  row\n    cell\n      p a\np tw»o") with backspace)) as "p o|o"
+  ]
+}.
+
+# --- Columns of the page ---
+
+core {side U8String $name} Side {
+  ([
+    Side [$left nothing],
+    Side [$right nothing],
+    Side [$before nothing],
+    Side [$after nothing],
+    Side [$inside nothing]
+  ] keep {(_ match {U8String of (_ $name)}) equals name}) at 0
+}.
+
+# The blocks by their first letters, so that a case can name them.
+core {
+  Draft $draft dropping U8String $moved at the side U8String $side of U8String $target
+} U8String {
+  outline of (draft dropping (block moved in draft) at (side side) of (block target in draft))
+}.
+
+core {block U8String $text in Draft $draft} BlockId {
+  (first of (order of (draft $document)) where {
+    (written _ in draft) match [$none {false}, $some {(letters of (_ $text)) equals text}]
+  })!
+}.
+
+core {column drops} (List of Case) {
+  draft "columns\n  column 50\n    p One\n  column 50\n    p Two\n    p Three\np Four" → two.
+  [
+    # util.dart
+    it should "put two blocks beside each other" giving ((draft "p One\np Two\np Three") dropping "Three" at the side "right" of "One") as "columns\n  column 50\n    p One\n  column 50\n    p Three\np Two",
+    it should "put a block to the left of another one" giving ((draft "p One\np Two") dropping "Two" at the side "left" of "One") as "columns\n  column 50\n    p Two\n  column 50\n    p One",
+    it should "add a column to the ones that are there" giving (two dropping "Four" at the side "right" of "One") as "columns\n  column 50\n    p One\n  column 50\n    p Four\n  column 50\n    p Two\n    p Three",
+    # document_rules.dart
+    it should "take away a column that lost its last block" giving ((draft "columns\n  column 33\n    p One\n  column 33\n    p Two\n  column 33\n    p Three\np Four") dropping "Two" at the side "after" of "Four") as "columns\n  column 33\n    p One\n  column 33\n    p Three\np Four\np Two",
+    it should "leave only the blocks of the last column" giving (two dropping "One" at the side "after" of "Four") as "p Two\np Three\np Four\np One",
+    it should "not put a table in a cell" giving ((draft "table 160\n  row\n    cell\n      p One\ntable 80\n  row\n    cell\n      p Two") dropping "Two" at the side "right" of "One") as "table 160\n  row\n    cell\n      p One\ntable 80\n  row\n    cell\n      p Two"
+  ]
+}.
+
+core {removing cases} (List of Case) {
+  draft "columns\n  column 50\n    p One|\n  column 50\n    p Two" → two.
+  draft "table 160\n  row\n    cell\n      p One|" → table.
+  [
+    it should "take away the columns when one block is left" giving (outline of (two without the block (block "One" in two))) as "p |Two",
+    it should "leave a paragraph in a cell without blocks" giving (outline of (table without the block (block "One" in table))) as "table 160\n  row\n    cell\n      p |"
+  ]
+}.
+
+# --- The menu of `/` ---
+
+core {Draft $draft choosing at its caret (List of BlockTree) $trees} U8String {outline of (draft choosing trees at (((draft $selection)! $focus) $block))}.
+
+core {choice cases} (List of Case) {
+  [new table with 2 rows of 2 cells] → table.
+  "table 160 160\n  row\n    cell\n      p |\n    cell\n      p\n  row\n    cell\n      p\n    cell\n      p" → shown.
+  [
+    # simple_table_item.dart, simple_columns_item.dart
+    it should "put a table in the place of an empty paragraph" giving ((draft "p |") choosing at its caret table) as shown,
+    it should "put a table after a text" giving ((draft "p One|") choosing at its caret table) as (["p One\n", shown] separated by ""),
+    it should "put three columns in" giving ((draft "p |") choosing at its caret [3 new columns]) as "columns\n  column 33\n    p |\n  column 33\n    p\n  column 33\n    p",
+    it should "put a line in, with a paragraph after it" giving ((draft "p One|") choosing at its caret (trees of ((draft "---") $document))) as "p One\n---\np |",
+    it should "leave out a table inside a cell" giving ((draft "table 160\n  row\n    cell\n      p |") choosing at its caret [2 new columns]) as "table 160\n  row\n    cell\n      p |\n      p"
+  ]
+}.
+
+core {look cases} (List of Case) {
+  [
+    it should "keep the look of a block that turns into another kind" giving (outline of ((draft "p:yellow,center,rtl One|") making the selection (TextKind [$quote nothing]))) as "q:yellow,center,rtl One|",
+    it should "give only the direction to the second part of a block" giving (outline of ((draft "p:yellow,center,rtl O|ne") with enter)) as "p:yellow,center,rtl O\np:rtl |ne"
+  ]
+}.
+
+shell {main} Nothing {
+  check (row cases).
+  check (column cases).
+  check (key cases).
+  check (column drops).
+  check (removing cases).
+  check (choice cases).
+  check (look cases)
+}.

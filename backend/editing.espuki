@@ -1,6 +1,16 @@
 # What the keys of a writer do to a document, with the rules of the original: Enter, Backspace, Delete, Tab, typing over a
 # selection and the styles. Each function gives the draft after it.
-import "blocks.espuki" only [TextKind, Toggle, {_ is code}, {_ written with _}, {paragraph}].
+import "blocks.espuki" only [
+  BlockContent,
+  {_ with _ looking as _},
+  {usual look},
+  {_ is a cell},
+  TextKind,
+  Toggle,
+  {_ is code},
+  {_ written with _},
+  {paragraph}
+].
 
 import "document.espuki" only [Document, Place, {_ of _}, {around _ in _}, {order of _}, {place of _ in _}].
 
@@ -9,6 +19,10 @@ import "drafts.espuki".
 import "identifiers.espuki" only [BlockId].
 
 import "lists.espuki" only [{_ is there}, {position in _ of _}].
+
+import "regions.espuki" only [{_ and _ are in one region of _}, {_ with something in _}, {region of _ in _}].
+
+import "types" only [{_ in _}].
 
 import "rich_text.espuki" only [
   BackgroundColor,
@@ -132,9 +146,25 @@ core {Draft $draft gathering (List of BlockId) $blocks at Place $place} Draft {
   placed $draft
 }.
 
+# Takes away the letters of a range that goes over several cells or columns, whose blocks stay.
+core {Draft $draft without the letters of Range $range} Draft {
+  (pieces of range in draft) fold from draft {
+    _ → step.
+    step $item → piece.
+    (step $accumulated) writing (no text) in (piece $block) at (piece $from) in the place of (size of (piece $text))
+  }; _ with the caret at (range $from) of (first block of range)
+}.
+
+core {Draft $draft without Range $range} Draft {
+  ((first block of range) and (last block of range) are in one region of draft) match [
+    $true {draft without the blocks of range},
+    $false {draft without the letters of range}
+  ]
+}.
+
 # Joins the last block of a range to the first one, which stays with the text around the range, and removes the blocks
 # between them. The blocks inside a removed one that the range does not touch stay, right after the first one or in it.
-core {Draft $draft without Range $range} Draft {
+core {Draft $draft without the blocks of Range $range} Draft {
   first block of range → kept.
   ((length of (range $blocks)) equals 1) match [
     $true {
@@ -259,10 +289,17 @@ core {written after BlockId $block in Draft $draft} BlockId? {
 
 # Removes a whole block, and leaves the caret in the one that is there now, or in the one before.
 core {Draft $draft without the block BlockId $block} Draft {
+  parent of block in draft → holder.
+  holder match [
+    $none {false},
+    $some {
+      ((content of _ in draft) is a cell) and ((length of (inside of _ in draft)) equals 1)
+    }
+  ] → isLast.
   written beside or above block in draft → after.
   written before block in draft → before.
-  draft removing [block] → left.
-  after match [
+  draft removing [block]; _ with something in holder → left.
+  (isLast match [$true {first of (inside of holder! in left)}, $false {after}]) match [
     $some {left with the caret at 0 of _},
     $none {
       before match [
@@ -302,10 +339,29 @@ core {Draft $draft joining BlockId $block to the one before} Draft {
     $none {draft},
     $some {
       _ → before.
-      size of ((written before in draft)! $text) → offset.
-      draft writing ((written block in draft)! $text) in before at offset in the place of 0; _ moving (inside of block in draft) to (after before in draft); _ removing [block]; _ with the caret at offset of before
+      (before and block are in one region of draft) match [$true {draft joining block to before}, $false {draft leaving block for before}]
     }
   ]
+}.
+
+# The caret goes to the end of the text before, in another cell or column, and an empty block goes away.
+core {Draft $draft leaving BlockId $block for BlockId $before} Draft {
+  size of ((written before in draft)! $text) → offset.
+  siblings of block in draft → siblings.
+  (region of block in draft) is there → isInside.
+  # The first line of a cell or a column stays, and so does its caret.
+  (isInside and ((first of siblings) equals block)) match [
+    $true {draft},
+    $false {
+      (((written block in draft)! $text) is empty) and ((length of (inside of block in draft)) equals 0) → isEmpty.
+      (isEmpty match [$true {draft removing [block]}, $false {draft}]) with the caret at offset of before
+    }
+  ]
+}.
+
+core {Draft $draft joining BlockId $block to BlockId $before} Draft {
+  size of ((written before in draft)! $text) → offset.
+  draft writing ((written block in draft)! $text) in before at offset in the place of 0; _ moving (inside of block in draft) to (after before in draft); _ removing [block]; _ with the caret at offset of before
 }.
 
 core {BlockId $block is the last one inside a written block in Draft $draft} Boolean {
@@ -374,6 +430,12 @@ core {Draft $draft with backspace} Draft {
 # Puts the text of the next block at the end of this one, and the blocks inside it where they were or inside this one.
 core {Draft $draft joining the next one to BlockId $block} Draft {
   (written after block in draft) match [
+    $none {nothing},
+    $some {
+      (_ and block are in one region of draft) match [$true {written after block in draft}, $false {nothing}]
+    }
+  ] → (BlockId?) following.
+  following match [
     $none {draft},
     $some {
       _ → next.
@@ -416,13 +478,15 @@ core {Draft $draft with delete} Draft {
 
 # --- Enter ---
 
-# A new block after one, with the text after a position and the blocks inside the first one.
+# A new block after one, with the text after a position, the direction of its lines and the blocks inside the first one.
 core {
   Draft $draft splitting BlockId $block at NaturalNumber $offset into TextKind $kind
 } Draft {
-  (written block in draft)! $text → text.
+  (written block in draft)! → written.
+  written $text → text.
   text from (offset within text) → rest.
-  (draft writing (no text) in block at offset in the place of (size of rest)) adding (kind written with rest) at (after block in draft) → added.
+  kind with rest looking as ((usual look) with [$direction ((written $style) $direction)]) → half.
+  (draft writing (no text) in block at offset in the place of (size of rest)) adding (BlockContent [$written half]) at (after block in draft) → added.
   added $block → next.
   (added $draft) moving (inside of block in draft) to (first place in next); _ with the caret at 0 of next
 }.

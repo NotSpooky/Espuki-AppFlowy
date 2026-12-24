@@ -1,5 +1,26 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
-import "blocks.espuki" only [{written part of _}].
+import "block_looks.espuki" only [LookChoices, {look choices of _}].
+
+import "block_panels.espuki" only [
+  {table panel for _ in _ and _},
+  {languages panel for _ with _ chosen in _},
+  {icon panel for _ in _},
+  {look panel for _ having _ with _ in _},
+  {block kinds panel for _ in _},
+  {block menu for _ in _},
+  {chosen _ in _}
+].
+
+import "menu_parts.espuki" only [
+  {choice _ chosen _ sending _},
+  {panel called _ as _ around _},
+  {backgrounds called _ for _ in _},
+  {text colors in _},
+  {doing _},
+  {swatch _ with _ called _ doing _}
+].
+
+import "types" only [{_ in _}].
 
 import "drafts.espuki" only [{kind of _ in _}, Selection, {_ is a caret}].
 
@@ -13,8 +34,6 @@ import "html/html.espuki".
 
 import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
-import "identifiers.espuki" only [BlockId].
-
 import "json" only [Json].
 
 import "json_values.espuki" only [{json from _}].
@@ -25,7 +44,7 @@ import "labels.espuki" only [Labels].
 
 import "lists.espuki" only [{_ is there}].
 
-import "rich_text.espuki" only [BackgroundColor, TextColor, TextStyle].
+import "rich_text.espuki" only [TextStyle].
 
 import "state.espuki".
 
@@ -43,7 +62,19 @@ Struct [
   $task U8String,
   $addBelow U8String,
   $openBlockMenu U8String,
-  $dragBlock U8String
+  $dragBlock U8String,
+  $tableOfContents U8String,
+  $noHeadings U8String,
+  $noMatchingHeadings U8String,
+  $addTableRow U8String,
+  $addTableColumn U8String,
+  $cellMenu U8String,
+  $columnEdge U8String,
+  $language U8String,
+  $autoLanguage U8String,
+  $copyCode U8String,
+  $copiedCode U8String,
+  $changeIcon U8String
 ] → EditorLabels.
 
 # A revision without what is only for the editor.
@@ -78,13 +109,23 @@ core {labels for the editor in Labels $labels} EditorLabels {
     $task (labels $task),
     $addBelow (labels $addBelow),
     $openBlockMenu (labels $openBlockMenu),
-    $dragBlock (labels $dragBlock)
+    $dragBlock (labels $dragBlock),
+    $tableOfContents (labels $tableOfContents),
+    $noHeadings (labels $noHeadings),
+    $noMatchingHeadings (labels $noMatchingHeadings),
+    $addTableRow (labels $addTableRow),
+    $addTableColumn (labels $addTableColumn),
+    $cellMenu (labels $cellMenu),
+    $columnEdge (labels $columnEdge),
+    $language (labels $language),
+    $autoLanguage (labels $autoLanguage),
+    $copyCode (labels $copyCode),
+    $copiedCode (labels $copiedCode),
+    $changeIcon (labels $changeIcon)
   ]
 }.
 
-core {Panel $panel is the menu of kinds} Boolean {
-  panel match [$slash {true}, [$nothing, $kinds, $colors, $link, $block, $blockKinds] {false}]
-}.
+core {Panel $panel is the menu of kinds} Boolean {($slash in panel) is there}.
 
 core {shown Editor $editor in Labels $labels} ShownEditor {
   ShownEditor [
@@ -103,8 +144,6 @@ core {document Editor $editor in Labels $labels} (Html of AppEvent) {
 }.
 
 # --- Menus ---
-
-core {doing EditorCommand $command} AppEvent {AppEvent [$command command]}.
 
 core {
   tool U8String $name shown as U8String $sign when on Boolean $isOn as U8String $class doing EditorCommand $command
@@ -154,6 +193,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
         mark tool (labels $inlineCode) shown as "</>" for (Mark [$code nothing]) in styles,
         tool (labels $color) shown as "A" as "color" doing (EditorCommand [$showColors nothing]),
         (tool (labels $link) shown as "🔗" as "link" doing (EditorCommand [$showLink nothing])) when (not isCaret),
+        tool (labels $look) shown as "≡" as "look" doing (EditorCommand [$showLook nothing]),
         tool (labels $outdent) shown as "⇤" as "only-touch" doing (EditorCommand [$outdent nothing]),
         tool (labels $indent) shown as "⇥" as "only-touch" doing (EditorCommand [$indent nothing]),
         tool (labels $blockActions) shown as "⋮⋮" as "only-touch" doing (EditorCommand [$blockMenu nothing]),
@@ -164,26 +204,6 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {choice KindChoice $choice chosen Boolean $isChosen sending AppEvent $event} (Item of AppEvent) {
-  $li [$key (choice $name)] [
-    $button [$class ["wide", "chosen" when isChosen], $ariaPressed isChosen, $onclick event] [
-      $span [$class "action-icon", $ariaHidden true] (choice $icon),
-      text (choice $name)
-    ]
-  ]
-}.
-
-core {
-  panel called U8String $name as U8String $class around (List of (Html of AppEvent)) $parts
-} (Html of AppEvent) {
-  $div [
-    $class ["panel", class],
-    $role "group",
-    $ariaLabel name,
-    $dataKeepsCaret "true"
-  ] parts
-}.
-
 core {slash menu for U8String $letters with NaturalNumber $chosen in Labels $labels} (Html of AppEvent) {
   choices for letters in labels → found.
   place chosen in (length of found) → place.
@@ -192,7 +212,7 @@ core {slash menu for U8String $letters with NaturalNumber $chosen in Labels $lab
       $true {$p [$class "quiet"] (labels $noBlocks)},
       $false {
         $ul [] ((found numbered) map {
-          choice (_ $item) chosen ((_ $index) equals place) sending (doing (EditorCommand [$chose ((_ $item) $content)]))
+          choice (_ $item) chosen ((_ $index) equals place) sending (doing (EditorCommand [$chose ((_ $item) $gives)]))
         })
       }
     ]
@@ -203,63 +223,9 @@ core {kinds panel in Labels $labels} (Html of AppEvent) {
   panel called (labels $turnInto) as "for-selection" around [
     $ul [] ((choices to turn into in labels) map {
       _ → choice.
-      choice choice chosen false sending (doing (EditorCommand [$kind ((written part of (choice $content))! $kind)]))
+      choice (choice $choice) chosen false sending (doing (EditorCommand [$kind (choice $kind)]))
     })
   ]
-}.
-
-core {block kinds panel for BlockId $block in Labels $labels} (Html of AppEvent) {
-  panel called (labels $turnInto) as "for-block" around [
-    $ul [] ((choices to turn into in labels) map {
-      _ → choice.
-      choice choice chosen false sending (doing (EditorCommand [$blockKind [$block block, $kind ((written part of (choice $content))! $kind)]]))
-    })
-  ]
-}.
-
-Struct [$color TextColor, $name U8String] → NamedTextColor.
-
-Struct [$color BackgroundColor, $name U8String] → NamedBackground.
-
-core {text colors in Labels $labels} (List of NamedTextColor) {
-  [
-    NamedTextColor [$color (TextColor [$gray nothing]), $name (labels $gray)],
-    NamedTextColor [$color (TextColor [$brown nothing]), $name (labels $brown)],
-    NamedTextColor [$color (TextColor [$orange nothing]), $name (labels $orange)],
-    NamedTextColor [$color (TextColor [$yellow nothing]), $name (labels $yellow)],
-    NamedTextColor [$color (TextColor [$green nothing]), $name (labels $green)],
-    NamedTextColor [$color (TextColor [$blue nothing]), $name (labels $blue)],
-    NamedTextColor [$color (TextColor [$purple nothing]), $name (labels $purple)],
-    NamedTextColor [$color (TextColor [$pink nothing]), $name (labels $pink)],
-    NamedTextColor [$color (TextColor [$red nothing]), $name (labels $red)]
-  ]
-}.
-
-core {backgrounds in Labels $labels} (List of NamedBackground) {
-  [
-    NamedBackground [$color (BackgroundColor [$gray nothing]), $name (labels $gray)],
-    NamedBackground [$color (BackgroundColor [$brown nothing]), $name (labels $brown)],
-    NamedBackground [$color (BackgroundColor [$orange nothing]), $name (labels $orange)],
-    NamedBackground [$color (BackgroundColor [$yellow nothing]), $name (labels $yellow)],
-    NamedBackground [$color (BackgroundColor [$green nothing]), $name (labels $green)],
-    NamedBackground [$color (BackgroundColor [$blue nothing]), $name (labels $blue)],
-    NamedBackground [$color (BackgroundColor [$purple nothing]), $name (labels $purple)],
-    NamedBackground [$color (BackgroundColor [$pink nothing]), $name (labels $pink)],
-    NamedBackground [$color (BackgroundColor [$red nothing]), $name (labels $red)],
-    NamedBackground [$color (BackgroundColor [$lime nothing]), $name (labels $lime)],
-    NamedBackground [$color (BackgroundColor [$aqua nothing]), $name (labels $aqua)]
-  ]
-}.
-
-core {
-  swatch U8String $name with U8String $class called U8String $label doing EditorCommand $command
-} (Html of AppEvent) {
-  $button [
-    $class ["swatch", class],
-    $ariaLabel ([label, name] separated by ": "),
-    $title name,
-    $onclick (doing command)
-  ] "A"
 }.
 
 core {colors panel in Labels $labels} (Html of AppEvent) {
@@ -273,13 +239,7 @@ core {colors panel in Labels $labels} (Html of AppEvent) {
       })
     ],
     $h3 [] (labels $backgroundColor),
-    $div [$class "swatches"] [
-      swatch (labels $defaultColor) with "" called (labels $backgroundColor) doing (EditorCommand [$background nothing]),
-      group of ((backgrounds in labels) map {
-        _ → named.
-        swatch (named $name) with ((named $color) match {["background", U8String of (_ $name)] separated by "-"}) called (labels $backgroundColor) doing (EditorCommand [$background (named $color)])
-      })
-    ]
+    backgrounds called (labels $backgroundColor) for {EditorCommand [$background _]} in labels
   ]
 }.
 
@@ -302,27 +262,8 @@ core {link panel with U8String $address in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {
-  block action U8String $name shown as U8String $icon doing EditorCommand $command
-} (Item of AppEvent) {
-  $li [] [
-    $button [$class "wide", $onclick (doing command)] [$span [$class "action-icon", $ariaHidden true] icon, text name]
-  ]
-}.
-
-core {block menu for BlockId $block in Labels $labels with text Boolean $hasText} (Html of AppEvent) {
-  panel called (labels $blockActions) as "for-block" around [
-    $ul [] [
-      block action (labels $delete) shown as "🗑️" doing (EditorCommand [$remove block]),
-      block action (labels $duplicate) shown as "⧉" doing (EditorCommand [$duplicate block]),
-      (block action (labels $turnInto) shown as "↻" doing (EditorCommand [$showBlockKinds block])) when hasText,
-      block action (labels $moveUp) shown as "↑" doing (EditorCommand [$up block]),
-      block action (labels $moveDown) shown as "↓" doing (EditorCommand [$down block])
-    ]
-  ]
-}.
-
 core {menus of Editor $editor in Labels $labels} (Html of AppEvent) {
+  draft of editor → draft.
   (editor $panel) match [
     $nothing {no html},
     $slash {
@@ -333,10 +274,27 @@ core {menus of Editor $editor in Labels $labels} (Html of AppEvent) {
     $colors {colors panel in labels},
     $link {link panel with _ in labels},
     $block {
-      _ → block.
-      block menu for block in labels with text ((kind of block in (draft of editor)) is there)
+      (chosen _ in draft) match [$none {no html}, $some {block menu for _ in labels}]
     },
-    $blockKinds {block kinds panel for _ in labels}
+    $blockKinds {block kinds panel for _ in labels},
+    $look {
+      (chosen _ in draft) match [
+        $none {no html},
+        $some {
+          look panel for (_ $block) having (_ $content) with (look choices of (_ $content)) in labels
+        }
+      ]
+    },
+    $looks {
+      look panel for nothing having nothing with (LookChoices [$hasColor true, $hasAlignment true, $hasDirection true]) in labels
+    },
+    $icon {icon panel for _ in labels},
+    $languages {
+      _ → search.
+      (kind of (search $block) in draft) match [$none {nothing}, $some {(($code in _) match [$none {nothing}, $some {_}])}] → (U8String?) now.
+      languages panel for search with now chosen in labels
+    },
+    $table {table panel for _ in draft and labels}
   ] → panel.
   # A tap on the rest of the page closes what is open.
   group of [

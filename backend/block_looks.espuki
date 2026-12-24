@@ -1,0 +1,112 @@
+# How blocks look: their background, their alignment, the direction of their lines, and what else a person chooses in the
+# menu of a block. Each function gives the same block when it has nothing to change there.
+import "lists.espuki" only [{_ is there}].
+
+import "editing.espuki" only [{range in _}].
+
+import "identifiers.espuki" only [BlockId].
+
+import "blocks.espuki".
+
+import "drafts.espuki".
+
+import "rich_text.espuki" only [BackgroundColor].
+
+Sum [$background BackgroundColor?, $alignment Alignment?, $direction Direction?] → LookChange.
+
+core {BlockStyle $style after LookChange $change} BlockStyle {
+  change match [
+    $background {style with [$background _]},
+    $alignment {style with [$alignment _]},
+    $direction {style with [$direction _]}
+  ]
+}.
+
+core {BlockContent $content looking after LookChange $change} BlockContent {
+  content match [
+    $written {
+      _ → written.
+      BlockContent [
+        $written ((written $kind) with (written $text) looking as ((written $style) after change))
+      ]
+    },
+    $image {
+      _ → picture.
+      change match [
+        $alignment {BlockContent [$image (picture with [$alignment _])]},
+        [$background, $direction] {content}
+      ]
+    },
+    $table {
+      _ → shape.
+      change match [
+        $alignment {BlockContent [$table (shape with [$alignment _])]},
+        [$background, $direction] {content}
+      ]
+    },
+    $outline {
+      _ → outline.
+      change match [
+        $background {BlockContent [$outline (outline with [$background _])]},
+        [$alignment, $direction] {content}
+      ]
+    },
+    [$divider, $file, $page, $database, $columns, $column, $row, $cell] {content}
+  ]
+}.
+
+# What the menu of a block offers, as in the original.
+Struct [$hasColor Boolean, $hasAlignment Boolean, $hasDirection Boolean] → LookChoices.
+
+core {look choices of BlockContent $content} LookChoices {
+  content match [
+    $written {
+      (_ $kind) is code → isCode.
+      LookChoices [$hasColor (not isCode), $hasAlignment (not isCode), $hasDirection (not isCode)]
+    },
+    [$image, $table] {LookChoices [$hasColor false, $hasAlignment true, $hasDirection false]},
+    $outline {LookChoices [$hasColor true, $hasAlignment false, $hasDirection false]},
+    [$divider, $file, $page, $database, $columns, $column, $row, $cell] {LookChoices [$hasColor false, $hasAlignment false, $hasDirection false]}
+  ]
+}.
+
+core {
+  Draft $draft with BlockId $block after (Block [$input BlockContent, $result BlockContent]) $change
+} Draft {draft with the content (change of (content of block in draft)) in block}.
+
+# The same change for every block with a text that is selected.
+core {Draft $draft with the selected blocks after LookChange $change} Draft {
+  (range in draft) match [
+    $none {draft},
+    $some {
+      ((_ $blocks) keep {(written _ in draft) is there}) fold from draft {(_ $accumulated) with (_ $item) after {_ looking after change}}
+    }
+  ]
+}.
+
+core {BlockContent $content as code in U8String? $language} BlockContent {
+  (written part of content) match [
+    $none {content},
+    $some {
+      _ → written.
+      ((written $kind) is code) match [$true {written as (TextKind [$code language])}, $false {content}]
+    }
+  ]
+}.
+
+core {BlockContent $content with the icon U8String $icon} BlockContent {
+  (written part of content) match [
+    $none {content},
+    $some {
+      _ → written.
+      ((written $kind) is a callout) match [$true {written as (TextKind [$callout icon])}, $false {content}]
+    }
+  ]
+}.
+
+core {TextKind $kind is a callout} Boolean {
+  kind match [
+    $callout {true},
+    [$paragraph, $heading, $bulleted, $numbered, $todo, $toggle, $quote, $code] {false}
+  ]
+}.

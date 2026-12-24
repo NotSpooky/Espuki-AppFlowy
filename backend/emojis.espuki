@@ -1,5 +1,7 @@
 # The emojis that the app offers, each with the words that find it. A person can also write or paste any other one.
 
+import "texts.espuki" only [{_ has _}, {small letters of _}].
+
 Struct [$emoji U8String, $words U8String] → EmojiChoice.
 
 core {emoji lines} U8String {
@@ -19,4 +21,10 @@ core {U8String $text is an emoji} Boolean {
   (List of Char) of text → letters.
   ((length of letters) greater than 0) and ((length of letters) at most 12) → hasSize.
   hasSize and (letters any {_ greater than "※"}); _ and (letters all {_ greater than "\u{9f}"})
+}.
+
+# The emojis that some letters find, or one by itself.
+core {emojis for U8String $search} (List of EmojiChoice) {
+  small letters of search → wanted.
+  emojis keep {((_ $words) has wanted) or ((_ $emoji) equals search)}
 }.

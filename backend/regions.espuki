@@ -1,0 +1,165 @@
+# The parts of a document that writing does not cross: each cell of a table, each column, and everything outside of them.
+# Blocks move freely inside one, and a text never joins one of another part. A cell and a column always have a block, so
+# there is always a place to write.
+import "blocks.espuki" only [
+  BlockContent,
+  BlockTree,
+  ColumnWidth,
+  TableColumn,
+  TableShape,
+  {_ can hold _},
+  {paragraph},
+  {role of _},
+  {usual look}
+].
+
+import "document.espuki" only [Place, {_ of _}].
+
+import "drafts.espuki".
+
+import "identifiers.espuki" only [BlockId].
+
+import "markdown.espuki" only [{new _ around _}].
+
+import "types" only [{_ in _}].
+
+core {BlockContent $content starts a region} Boolean {
+  (role of content) match [[$cell, $column] {true}, [$plain, $holder, $table, $row, $columns] {false}]
+}.
+
+# The cell or the column that a block is in, or nothing outside of them.
+core {region of BlockId $block in Draft $draft} BlockId? {
+  (parent of block in draft) match [
+    $none {nothing},
+    $some {
+      _ → holder.
+      ((content of holder in draft) starts a region) match [$true {holder}, $false {region of holder in draft}]
+    }
+  ]
+}.
+
+core {BlockId $first and BlockId $second are in one region of Draft $draft} Boolean {(region of first in draft) equals (region of second in draft)}.
+
+# What is around the blocks at a place.
+core {around Place $place in Draft $draft} BlockContent? {(place $parent) match [$none {nothing}, $some {content of _ in draft}]}.
+
+# Whether a block that is there can go to a place.
+core {BlockId $block can go to Place $place in Draft $draft} Boolean {(around place in draft) can hold (content of block in draft)}.
+
+# The draft after a block lost some of the ones inside it. A cell without blocks gets a paragraph, and a column goes away,
+# as in the original.
+core {Draft $draft with something in BlockId? $holder} Draft {
+  holder match [
+    $none {draft},
+    $some {
+      _ → id.
+      ((id of (draft $document)) match [$none {false}, $some {(length of (_ $inside)) equals 0}]) match [
+        $false {draft},
+        $true {
+          (role of (content of id in draft)) match [
+            $cell {(draft adding (empty paragraph) at (first place in id)) $draft},
+            $column {draft without the column id},
+            [$plain, $holder, $table, $row, $columns] {draft}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Takes away an empty column. When one is left, its blocks go to the place of the columns.
+core {Draft $draft without the column BlockId $column} Draft {
+  (parent of column in draft)! → columns.
+  draft removing [column] → left.
+  inside of columns in left → others.
+  ((length of others) greater than 1) match [
+    $true {left},
+    $false {
+      flattened (others map {inside of _ in left}) → blocks.
+      left moving blocks to (after columns in left); _ removing [columns]
+    }
+  ]
+}.
+
+# --- Trees that fit ---
+
+core {empty line} BlockTree {new (empty paragraph) around []}.
+
+core {empty cell} BlockTree {new (BlockContent [$cell nothing]) around [empty line]}.
+
+core {NaturalNumber $count copies of BlockTree $tree} (List of BlockTree) {(0 until (Integer of count)!) map {tree}}.
+
+core {new table with NaturalNumber $rows rows of NaturalNumber $cells cells} BlockTree {
+  new (BlockContent [$row (usual look)]) around (cells copies of (empty cell)) → row.
+  (0 until (Integer of cells)!) map {usual column} → columns.
+  new (BlockContent [
+    $table (TableShape [
+      $columns columns,
+      $hasHeaderRow false,
+      $hasHeaderColumn false,
+      $alignment nothing
+    ])
+  ]) around (rows copies of row)
+}.
+
+core {column BlockTree $block as wide as ColumnWidth $width} BlockTree {new (BlockContent [$column width]) around [block]}.
+
+core {NaturalNumber $count new columns} BlockTree {
+  (ColumnWidth of (100 divided by count))! → width.
+  new (BlockContent [$columns nothing]) around (count copies of (column (empty line) as wide as width))
+}.
+
+core {(List of BlockTree) $trees or an empty line} (List of BlockTree) {((length of trees) equals 0) match [$true {[empty line]}, $false {trees}]}.
+
+core {cells in BlockTree $row} NaturalNumber {length of (row $inside)}.
+
+# A table with the same number of cells in every row, or some columns, as a person expects them. A copy of a part of one can
+# have less.
+core {whole BlockTree $tree} (List of BlockTree) {
+  (tree $content) match [
+    $table {
+      _ → shape.
+      (maximum of ((tree $inside) map {cells in _})) match [$none {0}, $some {_}] → count.
+      (count equals 0) match [
+        $true {[]},
+        $false {
+          (0 until (Integer of count)!) map {
+            _ → place.
+            (first of ((shape $columns) without first (NaturalNumber of place)!)) match [$none {usual column}, $some {_}]
+          } → columns.
+          [
+            tree with [
+              $content (BlockContent [$table (shape with [$columns columns])]),
+              $inside ((tree $inside) map {
+                _ → row.
+                (0 until ((Integer of count)! minus (Integer of (cells in row))!)!) map {empty cell} → missing.
+                row with [$inside ((row $inside) followed by missing)]
+              })
+            ]
+          ]
+        }
+      ]
+    },
+    $columns {
+      # One column alone is only its blocks.
+      ((length of (tree $inside)) greater than 1) match [$true {[tree]}, $false {flattened ((tree $inside) map {_ $inside})}]
+    },
+    [$cell, $column] {[tree with [$inside ((tree $inside) or an empty line)]]},
+    [$written, $divider, $image, $file, $outline, $page, $database, $row] {[tree]}
+  ]
+}.
+
+# A column that nobody changed, as in the original.
+core {usual column} TableColumn {TableColumn [$width 160, $look (usual look)]}.
+
+# Some trees in a form that fits inside a block or at the top. What cannot be there, such as a cell without its table,
+# leaves the blocks that it has.
+core {(List of BlockTree) $trees for BlockContent? $around} (List of BlockTree) {
+  flattened (trees map {
+    _ → tree.
+    (around can hold (tree $content)) match [
+      $true {whole (tree with [$inside ((tree $inside) for (tree $content))])},
+      $false {(tree $inside) for around}
+    ]
+  })
+}.

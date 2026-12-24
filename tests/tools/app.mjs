@@ -111,9 +111,43 @@ export async function openPage(address, options = {}) {
   return page(root, streams, options, () => Object.assign(globalThis, { document, EventSource, fetch, location }));
 }
 
+// What a page gives to the clipboard outside of a copy event.
+const clipboard = { text: '', async writeText(text) { this.text = text; } };
+Object.defineProperty(globalThis, 'navigator', { value: { clipboard }, configurable: true });
+
+const withoutCaret = (text) => text.replaceAll('|', '').replace(/ $/gm, '');
+
+// Opens the app with a new empty page, does something there, and checks that a new page of the browser gets from the disk
+// what this one shows.
+export async function inNewPage(program, act, options) {
+  const folder = await newFolder();
+  const app = await start(program, folder);
+  const shown = await openPage(app.line.replace('Open ', ''), options);
+  await shown.until(() => shown.outline().startsWith('h1 Welcome'), 'the first page');
+  await shown.add();
+  await shown.shows('p');
+  shown.writer.put(0, 0);
+  try {
+    await act(shown, shown.writer, folder);
+    await shown.leave();
+    const before = withoutCaret(shown.outline());
+    await app.stop();
+    const again = await start(program, folder);
+    const reopened = await openPage(again.line.replace('Open ', ''));
+    await reopened.until(() => reopened.outline() !== '', 'the page after the app started again');
+    assert.equal(withoutCaret(reopened.outline()), before);
+    reopened.close();
+    await again.stop();
+  } finally {
+    shown.close();
+    await app.stop();
+  }
+}
+
 // What a test does in a page. `show` puts it in front again after the test opened another one.
 function page(root, streams, options, show) {
-  const all = (check) => findAll(root, (node) => node.localName !== undefined && check(node));
+  // The elements for which a check gives true, or that have a class, as `.block`.
+  const all = (check) => (typeof check === 'string' ? root.querySelectorAll(check) : findAll(root, (node) => node.localName !== undefined && check(node)));
   // The words of a button without its icon.
   const words = (node) => node.childNodes.map((child) => (child.getAttribute?.('aria-hidden') === 'true' ? '' : child.textContent)).join('').trim();
   const named = (name) => all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? words(node)) === name);
@@ -128,6 +162,7 @@ function page(root, streams, options, show) {
       assert(found, `There is no button "${name}". The page: ${root.textContent.slice(0, 2000)}`);
       return found;
     },
+    offers: (name) => named(name).length > 0,
     press(name, place) { this.button(name, place).dispatch('click'); },
     // A new page of a kind, inside another one if there is one.
     async add(kind = 'Document', around) {
@@ -185,6 +220,13 @@ function page(root, streams, options, show) {
       group.querySelector('.group-name').textContent, ...group.querySelectorAll('.card-title').map((title) => title.textContent),
     ].join(': ')),
     dialog: () => all((node) => node.localName === 'dialog')[0],
+    // A menu of the document by its name.
+    panel: (name) => all('.panel').find((node) => node.getAttribute('aria-label') === name),
+    // The place of the text with the caret among all the texts of the document.
+    caret: () => all('.text').findIndex((node) => node.contains(globalThis.document.selection.focusNode)),
+    // Whether something is on its way to the program.
+    get isWaiting() { return all('[data-waiting]').length > 0; },
+    get copiedText() { return clipboard.text; },
     // Opens a panel, does something there and closes it.
     async inPanel(name, act) {
       if (typeof name === 'string') this.press(name);
@@ -212,7 +254,17 @@ function page(root, streams, options, show) {
   };
 }
 
-const words = { paragraph: 'p', heading: 'h', bulleted: 'b', numbered: 'n', todo: 't', toggle: 'g', quote: 'q', callout: 'c', code: 'code', divider: '---' };
+const words = { paragraph: 'p', heading: 'h', bulleted: 'b', numbered: 'n', todo: 't', toggle: 'g', quote: 'q', callout: 'c', code: 'code' };
+// The kinds without a text, as `tests/tools/block_words.espuki` writes them.
+const others = {
+  divider: () => '---',
+  table: ({ style }) => `table ${style.getPropertyValue('--columns').replaceAll('px', '')}`,
+  row: () => 'row',
+  cell: (block) => ['cell', ...['data-background', 'data-align'].map((name) => block.getAttribute(name)).filter(Boolean)].join(' '),
+  columns: () => 'columns',
+  column: ({ style }) => `column ${style.getPropertyValue('flex').split(' ')[0]}`,
+  outline: (block) => ['outline', ...block.querySelectorAll('.outline-item').map((item) => item.textContent)].join(' / '),
+};
 const signs = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's', code: 'm' };
 
 // The document that the page shows, as `outline.espuki` writes the one of the program.
@@ -223,6 +275,12 @@ export function outline(node, margin = '') {
   for (const block of node.childNodes) {
     const [line, inside] = block.childNodes;
     const kind = block.getAttribute('data-kind');
+    if (others[kind]) {
+      lines.push(`${margin}${others[kind](block)}`);
+      const parts = ['outline', 'divider'].includes(kind) ? '' : outline(inside, `${margin}  `);
+      if (parts) lines.push(parts);
+      continue;
+    }
     const text = findAll(line, (each) => each.getAttribute?.('class') === 'text')[0];
     const letters = (text?.childNodes ?? []).map((run) => {
       const classes = (run.getAttribute?.('class') ?? '').split(' ').slice(1);

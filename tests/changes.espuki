@@ -1,5 +1,7 @@
 # Many random actions on a document: undo gives back the document before them, redo the one after them, and the file has
 # the same document. No result here comes from the original: they are promises about all documents, on some of them.
+import "../backend/block_actions.espuki" only [Side].
+
 import "../backend/blocks.espuki".
 
 import "../backend/document.espuki" only [Document, {document of _}, {order of _}, {trees of _}].
@@ -47,14 +49,23 @@ core {actions} (List of EditorAction) {
     EditorAction [$wrote "- "],
     EditorAction [$pasted [$copy "one", $page [], $text "# a\n- b\n  - c", $isPlain false]],
     EditorAction [$pasted [$copy nothing, $page [], $text "# a\n- b\n  - c", $isPlain false]],
-    EditorAction [$typed [$block (first name), $at 0, $removed 0, $added "# "]]
+    EditorAction [$typed [$block (first name), $at 0, $removed 0, $added "# "]],
+    EditorAction [
+      $dropped [$block (first name), $side (Side [$right nothing]), $target (name 5)]
+    ],
+    EditorAction [
+      $dropped [$block (name 22), $side (Side [$after nothing]), $target (first name)]
+    ],
+    EditorAction [$dropped [$block (name 7), $side (Side [$inside nothing]), $target (name 13)]]
   ]
 }.
 
-core {first name} BlockId {(order of (sample $document)) at 0}.
+core {first name} BlockId {name 0}.
+
+core {name NaturalNumber $place} BlockId {(order of (sample $document)) at place}.
 
 core {sample} Draft {
-  draft "p One\nb Two\n  b Three\n    p Four\n  n Five\nh2 Six\ng Seven\n  t Eight\nq Nine\n---\ncode a/b"
+  draft "p One\nb Two\n  b Three\n    p Four\n  n Five\nh2 Six\ng Seven\n  t Eight\nq Nine\n---\ncode a/b\ntable 160 200:red head-row\n  row:yellow\n    cell\n      p Ten\n    cell\n      b\n  row\n    cell\n      p:center Eleven\n      t\n    cell\n      code c\np\ncolumns\n  column 50\n    p Twelve\n  column 50\n    b Thirteen\n      p\noutline"
 }.
 
 core {random message NaturalNumber $seed for Editor $editor} EditorMessage {

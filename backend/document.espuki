@@ -4,15 +4,16 @@ import "blocks.espuki" only [
   {_ as _ has it},
   BlockContent,
   BlockTree,
-  {_ can hold blocks},
-  {written part of _},
-  {_ written with _}
+  {_ can hold _},
+  {_ saying _},
+  {written part of _}
 ].
 
 import "forests.espuki" only [
   {Around _},
   {Forest of _ named by _},
   {Placed of _ named by _},
+  {Rule for _},
   {_ in order after _ in _},
   {_ inserting _ at _ when _},
   {_ moving _ from _ to _ when _},
@@ -67,6 +68,8 @@ core {inverse of (List of Operation) $operations} (List of Operation) {(reversed
 
 # --- Changing ---
 
+core {content of BlockId $block in Blocks $blocks} BlockContent? {((blocks $placed) at block) match [$none {nothing}, $some {_ $content}]}.
+
 core {
   Blocks $blocks turning BlockId $block from BlockContent $before into BlockContent $after
 } Blocks? {
@@ -74,8 +77,9 @@ core {
     $none {nothing},
     $some {
       _ → placed.
-      ((placed $content) equals before) and (((length of (placed $inside)) equals 0) or (after can hold blocks)) → fits.
-      fits match [
+      (placed $parent) match [$none {nothing}, $some {content of _ in blocks}] → (BlockContent?) around.
+      (around can hold after) and ((placed $inside) all {((BlockContent?) [$some after]) can hold (content of _ in blocks)!}) → canBeThere.
+      (((placed $content) equals before) and canBeThere) match [
         $false {nothing},
         $true {
           blocks with [$placed ((blocks $placed) with block as (placed with [$content after]))]
@@ -104,7 +108,7 @@ core {
           fits match [
             $false {nothing},
             $true {
-              (written $kind) written with (text with added in the place of count letters at start) → next.
+              written saying (text with added in the place of count letters at start) → next.
               (blocks with [$placed ((blocks $placed) with block as (placed with [$content next]))])
             }
           ]
@@ -116,7 +120,12 @@ core {
 
 core {(Forest of BlockContent named by BlockId)? $changed as blocks} Blocks? {changed match [$none {nothing}, $some {Blocks of _}]}.
 
-core {holding blocks} (Block [$input BlockContent, $result Boolean]) {{_ can hold blocks}}.
+core {holding blocks} (Rule for BlockContent) {
+  {
+    _ → step.
+    (step $around) can hold (step $content)
+  }
+}.
 
 core {Blocks $blocks changed by Operation $operation} Blocks? {
   (Forest of BlockContent named by BlockId) of blocks → forest.

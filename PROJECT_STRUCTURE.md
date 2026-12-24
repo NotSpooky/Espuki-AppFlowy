@@ -104,8 +104,8 @@ disk.
   person decides to leave those changes.
 - The document of a row gets a file when somebody writes in it, and that file is saved before the database that names it.
   The files of deleted rows go when the database closes, because undo can bring a row back until then.
-- The version of the form is 2. Version 1 only had documents. Its files open as they are, and the next save writes them in
-  the new form.
+- The version of the form is 3. Version 1 only had documents, and version 2 no tables, columns, images or looks of blocks.
+  Their files open as they are, and the next save writes them in the new form.
 - Settings that the app cannot read get another name in the same folder, and the person sees which one.
 
 ## backend (Espuki)
@@ -133,7 +133,11 @@ disk.
 | `history.espuki` | Undo and redo, for documents and databases |
 | `clock.espuki` | The time now and how far the clocks of this place are from UTC |
 | `forests.espuki` | Things in order with others inside them, for documents and workspaces |
-| `blocks.espuki` | The kinds of block |
+| `blocks.espuki` | The kinds of block, what each one has, and which ones can be inside others |
+| `block_looks.espuki` | The background, the alignment and the direction of blocks, the icon of a callout and the language of code |
+| `regions.espuki` | The parts of a document that writing does not cross: cells and columns |
+| `block_tables.espuki` | What a person does with rows, columns and cells |
+| `media.espuki` | The names and the types of the images and files of a person |
 | `rich_text.espuki` | Texts with styles, colors and links |
 | `identifiers.espuki` | The names of pages, blocks, rows, fields, views and options |
 | `lists.espuki` | The splice, which every change of an order or a text is, and what else lists need |
@@ -145,6 +149,8 @@ disk.
 | `editor_commands.espuki` | What the buttons and menus do to the editor |
 | `markdown.espuki` | Markdown as blocks |
 | `pasted_pages.espuki` | A pasted page as blocks |
+| `languages.espuki` | The languages for blocks of code |
+| `texts.espuki` | Texts without a difference between large and small letters, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
 | `emojis.espuki` | The emojis for the icons |
 | `labels.espuki` | Every text for people |
@@ -155,6 +161,7 @@ disk.
 | `dialogs_view.espuki` | The menu of a page, its icon, where it goes, and the questions |
 | `sheets_view.espuki` | What a menu, a question or a panel is made of |
 | `editor_view.espuki` | The document, its toolbar and its menus |
+| `block_panels.espuki`, `menu_parts.espuki` | The menus of a block and of a cell, and the parts that all the menus share |
 | `table_view.espuki` | The page of a database: its views, its buttons, and the grid or the board |
 | `grid_view.espuki`, `board_view.espuki` | The two views |
 | `cell_view.espuki` | What a cell shows and what writes in it |

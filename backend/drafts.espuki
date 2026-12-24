@@ -7,6 +7,7 @@ import "blocks.espuki" only [
   BlockTree,
   TextKind,
   WrittenBlock,
+  {_ as _},
   {_ can hold blocks},
   {_ written with _},
   {written part of _}
@@ -72,7 +73,7 @@ core {Draft $draft with the caret at NaturalNumber $offset of BlockId $block} Dr
 
 core {content of BlockId $block in Draft $draft} BlockContent {(block of (draft $document))! $content}.
 
-# The text of a block and its kind, or nothing for a divider and for a block that is not there.
+# The text of a block and its kind, or nothing for a block without a text and for one that is not there.
 core {written BlockId $block in Draft $draft} WrittenBlock? {
   (block of (draft $document)) match [$none {nothing}, $some {written part of (_ $content)}]
 }.
@@ -158,11 +159,10 @@ core {last place in BlockId $block of Draft $draft} Place {Place [$parent block,
 
 core {first place in BlockId $block} Place {Place [$parent block, $after nothing]}.
 
-# Turns a block into another kind, with the text that it has. When the new kind takes no blocks, the ones inside go after
-# it.
+# Turns a block into another kind, with the text and the look that it has. When the new kind takes no blocks, the ones
+# inside go after it.
 core {Draft $draft turning BlockId $block into TextKind $kind} Draft {
-  (written block in draft) match [$none {no text}, $some {_ $text}] → text.
-  kind written with text → content.
+  (written block in draft) match [$none {empty kind}, $some {_ as kind}] → content.
   (content can hold blocks) match [
     $true {draft},
     $false {draft moving (inside of block in draft) to (after block in draft)}

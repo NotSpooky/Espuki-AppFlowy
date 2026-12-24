@@ -2,15 +2,28 @@
 import "blocks.espuki" only [
   BlockContent,
   BlockTree,
+  ColumnWidth,
+  {_ can hold _},
   HeadingLevel,
   TextKind,
   Toggle,
   {_ can hold blocks},
   {_ written with _},
-  {divider},
   {paragraph},
   {written part of _}
 ].
+
+import "regions.espuki" only [
+  {_ can go to _ in _},
+  {_ for _},
+  {_ with something in _},
+  {around _ in _},
+  {region of _ in _}
+].
+
+import "algorithms" only [{sum of _}].
+
+import "types" only [{_ in _}].
 
 import "document.espuki" only [Place, {_ of _}, {around _ in _}, {place of _ in _}, {tree of _ in _}].
 
@@ -18,6 +31,7 @@ import "drafts.espuki".
 
 import "editing.espuki" only [
   {_ without the selection},
+  {first written in _ of _},
   {level of _ in _},
   {range in _},
   {siblings of _ in _}
@@ -146,8 +160,14 @@ core {Draft $draft moving BlockId $block down} Draft {
   ((around block in (draft $document)) $after) match [$none {draft}, $some {draft moving [block] to (after _ in draft)}]
 }.
 
-# Where a dragged block goes: before or after another one, or inside it.
-Sum [$before Nothing, $after Nothing, $inside Nothing] → Side.
+# Where a dragged block goes: before or after another one, inside it, or in a column to its left or to its right.
+Sum [
+  $before Nothing,
+  $after Nothing,
+  $inside Nothing,
+  $left Nothing,
+  $right Nothing
+] → Side.
 
 core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
   block match [
@@ -169,15 +189,79 @@ core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Dra
         $before {
           place of target in document → place.
           # The place is one without the block that moves.
-          ((place $after) equals block) match [$true {place of block in document}, $false {place}]
+          draft putting block at (((place $after) equals block) match [$true {place of block in document}, $false {place}])
         },
-        $after {after target in draft},
-        $inside {first place in target}
-      ] → place.
-      (side match [
-        [$before, $after] {true},
-        $inside {(content of target in draft) can hold blocks}
-      ]) match [$true {draft moving [block] to place}, $false {draft}]
+        $after {draft putting block at (after target in draft)},
+        $inside {draft putting block at (first place in target)},
+        $left {draft putting block beside target on the right false},
+        $right {draft putting block beside target on the right true}
+      ]
+    }
+  ]
+}.
+
+# Moves a block to a place that can have it.
+core {Draft $draft putting BlockId $block at Place $place} Draft {
+  (block can go to place in draft) match [
+    $true {
+      parent of block in draft → holder.
+      draft moving [block] to place; _ with something in holder
+    },
+    $false {draft}
+  ]
+}.
+
+core {column around BlockId $block in Draft $draft} BlockId? {
+  (region of block in draft) match [
+    $none {nothing},
+    $some {
+      (($column in (content of _ in draft)) is there) match [$true {region of block in draft}, $false {nothing}]
+    }
+  ]
+}.
+
+core {whole width} ColumnWidth {ColumnWidth of 100}.
+
+# Moves a block to a new column beside the one of another block, or puts both in two columns.
+core {
+  Draft $draft putting BlockId $block beside BlockId $target on the right Boolean $isRight
+} Draft {
+  parent of block in draft → holder.
+  (column around target in draft) match [
+    $some {
+      _ → column.
+      (parent of column in draft)! → columns.
+      inside of columns in draft → siblings.
+      ((sum of (siblings map {Integer of ($column in (content of _ in draft))!}))! divided by (Integer of (length of siblings))!)! → width.
+      isRight match [
+        $true {column},
+        $false {last of (first (position in siblings of column)! of siblings)}
+      ] → before.
+      ((BlockContent?) [$some (BlockContent [$column (whole width)])]) can hold (content of block in draft); match [
+        $false {draft},
+        $true {
+          draft adding (BlockContent [$column (ColumnWidth of width)!]) at (Place [$parent columns, $after before]) → added.
+          (added $draft) moving [block] to (first place in (added $block)); _ with something in holder
+        }
+      ]
+    },
+    $none {
+      place of target in (draft $document) → place.
+      ColumnWidth of 50 → half.
+      BlockContent [$columns nothing] → columns.
+      ((BlockContent?) [$some (BlockContent [$column (whole width)])]) → column.
+      (column can hold (content of block in draft)) and (column can hold (content of target in draft)) → canHold.
+      (canHold and ((around place in draft) can hold columns)) match [
+        $false {draft},
+        $true {
+          draft adding columns at (after target in draft) → added.
+          added $block → holding.
+          (added $draft) adding (BlockContent [$column half]) at (first place in holding) → first.
+          (first $draft) adding (BlockContent [$column half]) at (after (first $block) in (first $draft)) → second.
+          (isRight match [$true {[target, block]}, $false {[block, target]}]) → pair.
+          (second $draft) moving [pair at 0] to (first place in (first $block)); _ moving [pair at 1] to (first place in (second $block)); _ with something in holder
+        }
+      ]
     }
   ]
 }.
@@ -187,22 +271,49 @@ core {Draft $draft with a new paragraph after BlockId $block} Draft {
   (added $draft) with the caret at 0 of (added $block)
 }.
 
-# What the slash menu puts in: a block in the place of an empty one, or after one with a text.
-core {Draft $draft choosing BlockContent $content at BlockId $block} Draft {
-  (((written block in draft) match [$none {no text}, $some {_ $text}]) is empty) match [
-    $true {
-      content match [
-        $written {draft making block (_ $kind); _ with the caret at 0 of block},
-        $divider {
-          (draft adding divider at (place of block in (draft $document))) $draft; _ turning block into paragraph; _ with the caret at 0 of block
-        }
-      ]
-    },
+# What the menu of `/` turns a block into. A block with a text stays, and the new one goes after it.
+core {Draft $draft choosing TextKind $kind at BlockId $block} Draft {
+  (block has no text in draft) match [
+    $true {draft making block kind; _ with the caret at 0 of block},
     $false {
-      draft adding content at (after block in draft) → added.
-      content match [
-        $written {(added $draft) with the caret at 0 of (added $block)},
-        $divider {(added $draft) with a new paragraph after (added $block)}
+      draft adding (empty kind) at (after block in draft) → added.
+      (added $draft) with the caret at 0 of (added $block)
+    }
+  ]
+}.
+
+core {BlockId $block has no text in Draft $draft} Boolean {(written block in draft) match [$none {false}, $some {(_ $text) is empty}]}.
+
+# What the menu of `/` puts in: some blocks in the place of an empty one, or after one with a text. The caret goes to the
+# first text in them, or to a paragraph after them.
+core {Draft $draft choosing (List of BlockTree) $trees at BlockId $block} Draft {
+  after block in draft → place.
+  copies of (trees for (around place in draft)) with (draft $names) → copies.
+  copies $trees → blocks.
+  (last of blocks) match [
+    $none {draft},
+    $some {
+      _ $id → last.
+      (draft with [$names (copies $names)]) inserting blocks at place → placed.
+      (first written in (blocks map {_ $id}) of placed) → (BlockId?) text.
+      (block has no text in placed) match [
+        $true {
+          text match [
+            $some {
+              _ → first.
+              ((length of (inside of block in placed)) equals 0) match [$true {placed removing [block]}, $false {placed}]; _ with the caret at 0 of first
+            },
+            $none {
+              placed moving [block] to (after last in placed); _ turning block into paragraph; _ with the caret at 0 of block
+            }
+          ]
+        },
+        $false {
+          text match [
+            $some {placed with the caret at 0 of _},
+            $none {placed with a new paragraph after last}
+          ]
+        }
       ]
     }
   ]
@@ -229,14 +340,16 @@ core {BlockTree $tree starting with RichText $before} BlockTree {
 # Puts some blocks where the caret is, with the rules of the original: one block gives its letters to a text that is not
 # empty, and several take the place of the block, whose text goes around them.
 core {Draft $given pasting (List of BlockTree) $trees} Draft {
-  copies of trees with (given $names) → copies.
-  copies $trees → pasted.
-  (given with [$names (copies $names)]) without the selection → draft.
-  (draft $selection) match [
-    $none {draft},
+  given without the selection → cut.
+  (cut $selection) match [
+    $none {cut},
     $some {
       _ $focus → focus.
       focus $block → block.
+      # A table or some columns inside a cell give only their blocks.
+      copies of (trees for (around (after block in cut) in cut)) with (cut $names) → copies.
+      copies $trees → pasted.
+      cut with [$names (copies $names)] → draft.
       (written block in draft) match [
         $none {draft inserting pasted at (after block in draft)},
         $some {
@@ -254,10 +367,7 @@ core {Draft $given pasting (List of BlockTree) $trees} Draft {
                     $true {draft with pasted in the place of block and (no text) after it},
                     $false {
                       draft writing (text of tree) in block at offset in the place of 0; _ with the caret at (offset plus (size of (text of tree)))! of block → joined.
-                      (content of block in joined) can hold blocks; match [
-                        $true {joined inserting (tree $inside) at (first place in block)},
-                        $false {joined inserting (tree $inside) at (after block in joined)}
-                      ]
+                      joined inserting (tree $inside) at (((content of block in joined) can hold blocks) match [$true {first place in block}, $false {after block in joined}])
                     }
                   ]
                 },
