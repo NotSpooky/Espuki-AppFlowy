@@ -445,13 +445,52 @@ core {subject of TableAction $action} U8String? {
   ]
 }.
 
+# The names of a type inside a value, such as the fields that an action is about.
+core {names of Type $wanted in (Type $given) $value} (List of wanted) {
+  (given equals wanted) match [
+    $true {[value]},
+    $false {
+      (structure of given) match [
+        $struct {
+          flattened (_ map {
+            _ $name → name.
+            names of wanted in (value name)
+          })
+        },
+        $sum {
+          value match {
+            _ → variant.
+            names of wanted in (variant $value)
+          }
+        },
+        $list {flattened (value map {names of wanted in _})},
+        $optional {value match [$none {[]}, $some {names of wanted in _}]},
+        [$map, $bounded, $block, $promise, $deferred, $queue, $other] {[]}
+      ]
+    }
+  ]
+}.
+
+# Whether what an action is about is still there. The page can say something about a row or a field that went away right
+# before, for example with undo.
+core {TableAction $action is about what Database $database has} Boolean {
+  (names of RowId in action) all {(row _ of database) is there} → hasRows.
+  (names of FieldId in action) all {(field _ of database) is there} → hasFields.
+  hasRows and hasFields
+}.
+
 core {
   TableEditor $editor after TableAction $action with BoardWords $words at Moment $now
 } TableEditor {
-  subject of action → subject.
-  (subject is there) and (subject equals (editor $subject)) → goesOn.
-  (editor with [$goesOn goesOn]) acting on action with words at now → next.
-  # An action that changed nothing has no change that the next one could go on with.
-  goesOn or ((length of (next $unsaved)) greater than (length of (editor $unsaved))) → hasChanged.
-  next with [$goesOn false, $subject (hasChanged match [$true {subject}, $false {nothing}])]
+  (action is about what (editor $database) has) match [
+    $false {editor},
+    $true {
+      subject of action → subject.
+      (subject is there) and (subject equals (editor $subject)) → goesOn.
+      (editor with [$goesOn goesOn]) acting on action with words at now → next.
+      # An action that changed nothing has no change that the next one could go on with.
+      goesOn or ((length of (next $unsaved)) greater than (length of (editor $unsaved))) → hasChanged.
+      next with [$goesOn false, $subject (hasChanged match [$true {subject}, $false {nothing}])]
+    }
+  ]
 }.

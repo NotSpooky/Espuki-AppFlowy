@@ -47,8 +47,8 @@ most expensive ones come first in each section. Each note says what the app need
 - **A lock for one program.** The app calls `flock` of C.
 - **Programs that call C only run after `espuki build`.** So `espuki run` and `espuki call` cannot try the app itself,
   only its core.
-- **Writing to the standard error.** The comment of `tauri.espuki` names `print error _`, which does not exist. A program
-  behind a window cannot print to its output. The app opens `/dev/stderr` as a file.
+- **Writing to the standard error.** A program behind a window cannot print to its output, which has the messages for the
+  window, and the library has nothing that writes to the standard error. The app opens `/dev/stderr` as a file.
 
 ## espuki-html
 

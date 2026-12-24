@@ -50,6 +50,26 @@ core {board of (TableEditor) $editor} U8String {
 
 core {changing the view with SettingsChange $change} TableAction {TableAction [$view change]}.
 
+# Something that the page says about a field and a row that are not there any more.
+core {late actions} TableEditor {
+  ((start) then (TableAction [$fieldRemoved (field 1)])) then (TableAction [$rowRemoved (row 0)]) → left.
+  [
+    TableAction [
+      $fieldAdded [
+        $kind (FieldKind [$text nothing]),
+        $name "Late",
+        $spot (FieldSpot [$after (field 1)])
+      ]
+    ],
+    TableAction [
+      $view (SettingsChange [$sortAdded (Sort [$field (field 1), $isDescending false])])
+    ],
+    TableAction [$wrote [$place (place 0 and 0), $text "late"]],
+    TableAction [$rowShifted [$row (row 0), $isUp false, $group nothing]],
+    TableAction [$rowAdded [$spot (RowSpot [$above (row 0)]), $group nothing, $opens false]]
+  ] fold from left {(_ $accumulated) then (_ $item)}
+}.
+
 core {cases of rows} (List of Case) {
   (start) then (TableAction [$rowAdded [$spot (RowSpot [$below (row 0)]), $group nothing, $opens false]]) → added.
   [
@@ -59,6 +79,7 @@ core {cases of rows} (List of Case) {
     it should "delete a row" giving (titles of ((start) then (TableAction [$rowRemoved (row 2)]))) as "A,,DA,AE,AE,CB",
     it should "move a row up" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 2), $isUp true, $group nothing]]))) as "A,C,,DA,AE,AE,CB",
     it should "move a row down" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 2), $isUp false, $group nothing]]))) as "A,,DA,C,AE,AE,CB",
+    it should "do nothing for a row or a field that is not there any more" giving ([titles of (late actions), fields of (late actions)] separated by " / ") as ",C,DA,AE,AE,CB / Name,Time,Status,Platform,is urgent,link,TODO",
     it should "keep the last row at the end" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 6), $isUp false, $group nothing]]))) as "A,,C,DA,AE,AE,CB",
     it should "drop a row before another one" giving (titles of (((start) then (TableAction [$dragged (Dragged [$row (row 6)])])) then (TableAction [$droppedOnRow (row 0)]))) as "CB,A,,C,DA,AE,AE"
   ]
