@@ -1,0 +1,22 @@
+# The emojis that the app offers, each with the words that find it. A person can also write or paste any other one.
+
+Struct [$emoji U8String, $words U8String] → EmojiChoice.
+
+core {emoji lines} U8String {
+  "😀 grinning happy smile|😃 smiley happy|😄 smile laugh|😁 grin beam|😆 laughing|😅 sweat relief|🤣 rolling laugh|😂 joy tears laugh|🙂 slight smile|😉 wink|😊 blush smile|😍 heart eyes love|🤩 star struck|😘 kiss|😎 cool sunglasses|🤓 nerd glasses|🤔 thinking|😐 neutral|😴 sleeping|😢 cry sad|😭 sob sad|😡 angry|🤯 mind blown|😱 scream fear|🥳 party celebrate|🤖 robot|👻 ghost|💀 skull|👋 wave hello|👍 thumbs up yes|👎 thumbs down no|👏 clap|🙌 raised hands|🙏 pray thanks|💪 strong muscle|👀 eyes look|🧠 brain|👶 baby|🧑 person|👩 woman|👨 man|👪 family|🧑‍💻 developer computer|🧑‍🎓 student|🧑‍🏫 teacher|🧑‍🍳 cook|🐶 dog|🐱 cat|🐭 mouse|🐰 rabbit|🦊 fox|🐻 bear|🐼 panda|🐨 koala|🦁 lion|🐸 frog|🐵 monkey|🐔 chicken|🐧 penguin|🐦 bird|🦉 owl|🐝 bee|🦋 butterfly|🐢 turtle|🐍 snake|🐙 octopus|🐬 dolphin|🐳 whale|🌵 cactus|🌲 tree|🌴 palm|🌱 seedling plant|🍀 clover luck|🌸 blossom flower|🌹 rose flower|🌻 sunflower|🌍 earth world|🌙 moon|⭐ star favorite|🌟 glowing star|⚡ lightning fast|🔥 fire hot|🌈 rainbow|☀️ sun|☁️ cloud|❄️ snow|🌊 wave sea|🍎 apple|🍌 banana|🍓 strawberry|🍋 lemon|🥑 avocado|🍞 bread|🧀 cheese|🍔 burger|🍕 pizza|🍣 sushi|🍪 cookie|🎂 cake birthday|☕ coffee|🍵 tea|🍺 beer|🍷 wine|⚽ football soccer|🏀 basketball|🎾 tennis|🏆 trophy win|🥇 medal first|🎮 game|🎲 dice|🎨 art paint|🎬 film movie|🎵 music|🎧 headphones|🎸 guitar|🚗 car|🚌 bus|🚲 bicycle|✈️ airplane travel|🚀 rocket launch|⛵ boat|🏠 house home|🏢 office building|🏫 school|🏥 hospital|🏖️ beach|⛰️ mountain|🗺️ map|⌚ watch|📱 phone|💻 laptop computer|⌨️ keyboard|🖥️ screen|📷 camera|💡 idea light bulb|🔋 battery|🔧 wrench tool|🔨 hammer|⚙️ gear settings|🧪 test tube science|🔬 microscope|💊 pill medicine|🔑 key|🔒 lock|📦 box package|✉️ letter mail|📥 inbox|📌 pin|📍 place|📎 clip|✂️ scissors|📝 memo note write|✏️ pencil|📖 book read|📚 books library|📅 calendar date|📈 chart up|📉 chart down|📊 chart bars|📋 clipboard|📁 folder|🗑️ trash|💰 money|💳 card|🛒 cart shop|🎁 gift|🎉 party celebrate|🎈 balloon|❤️ heart love red|🧡 heart orange|💛 heart yellow|💚 heart green|💙 heart blue|💜 heart purple|🖤 heart black|💔 broken heart|✅ check done|☑️ checkbox|❌ cross no|❓ question|❗ exclamation important|⚠️ warning|🚧 construction progress|🔴 red circle|🟠 orange circle|🟡 yellow circle|🟢 green circle|🔵 blue circle|🟣 purple circle|⚫ black circle|⚪ white circle|🏁 finish flag|🚩 flag|🔔 bell|🔍 search|⏰ alarm clock|⏳ hourglass time|♻️ recycle|➡️ arrow right|🔗 link|🇨🇷 costa rica flag"
+}.
+
+# All the emojis, computed while the program is compiled.
+core {emojis} (List of EmojiChoice) {
+  (emoji lines) split by "|"; map {
+    _ split by " " → parts.
+    EmojiChoice [$emoji (parts at 0), $words ((parts without first 1) separated by " ")]
+  }
+}.
+
+# Whether a text can be an icon: something short that is no letter, digit or sign of a keyboard.
+core {U8String $text is an emoji} Boolean {
+  (List of Char) of text → letters.
+  ((length of letters) greater than 0) and ((length of letters) at most 12) → hasSize.
+  hasSize and (letters any {_ greater than "\u{203b}"}); _ and (letters all {_ greater than "\u{9f}"})
+}.

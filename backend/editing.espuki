@@ -761,6 +761,21 @@ core {Draft $draft styling Range $range after StyleChange $change} Draft {
   }
 }.
 
+# The styles of what is selected, for the buttons of the toolbar: the ones of its letters, or with a caret the one of the
+# next letters.
+core {styles of the selection in Draft $draft} (List of TextStyle) {
+  (range in draft) match [
+    $none {[]},
+    $some {
+      _ → range.
+      ((draft $selection)! is a caret) match [
+        $true {[style of the caret in draft]},
+        $false {flattened ((pieces of range in draft) map {((_ $text) $runs) map {_ $style}})}
+      ]
+    }
+  ]
+}.
+
 # Whether every letter of a range has a style. A range without letters has none.
 core {Range $range in Draft $draft has every letter with Mark $mark} Boolean {
   (pieces of range in draft) keep {not ((_ $text) is empty)} → pieces.

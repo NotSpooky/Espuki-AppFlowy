@@ -1,0 +1,487 @@
+// Shows in a browser a page that an Espuki program draws, and tells the program what happens there. `pages.espuki` has
+// the other side of the messages (`@contract page-messages`). `client.espuki` holds this file as a text, which
+// `tests/run.sh` checks.
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+// The events that say the same again and again: the page only sends the newest one, once the program saw the one before.
+const REPEATED = new Set(['pointermove', 'scroll', 'timeupdate', 'wheel']);
+
+// The events whose usual effect in the browser goes away when the program answers to them.
+const REPLACED = new Set(['contextmenu', 'dragover', 'drop', 'submit']);
+
+// How many characters of messages go in a request, unless one alone has more, and how many bytes the program takes.
+const MESSAGES_SIZE = 200_000;
+const REQUEST_SIZE = 1_048_576;
+
+// The elements that a JavaScript module draws (`widgets.espuki`). Their attributes are the address of the module and the
+// value that it shows, as JSON.
+const WIDGET = 'espuki-widget';
+
+// Keeps the content of `root` as the program says. `send` takes each message for the program, and `receive` gets the ones
+// that come from it. `upload` sends a file to the program: it gives what the program needs to know about it, and says
+// which part of the file has arrived, from 0 to 1.
+export function openPage(root, send, upload = async () => ({ refused: 'failed' })) {
+  const { document } = globalThis;
+  // What the page knows about each node: its parent, its children, what it answers to and the values of its fields.
+  const known = new WeakMap([[root, { children: [], listeners: {}, fields: {} }]]);
+  const heard = new Set();
+  // The fields that the person or the program changed since they last had the values that the program wants.
+  const unsettled = new Set();
+  // How many groups of files each element is sending.
+  const uploading = new WeakMap();
+  // The widget of each element that has one: its module, the value that it shows and what the module gave.
+  const widgets = new Map();
+  const open = new AbortController();
+  let version = 0;
+  let sent = 0;
+  let answered = 0;
+  let waiting = null;
+  let composing = false;
+  let moving = false;
+  // The element that has just got the attribute `autofocus`.
+  let chosen = null;
+
+  function create(description, parent) {
+    if (typeof description === 'string') {
+      const text = document.createTextNode(description);
+      known.set(text, { parent });
+      return text;
+    }
+    const { tag, attributes, listeners, children, html } = description;
+    const inDrawing = parent.namespaceURI === SVG && parent.localName !== 'foreignObject';
+    const node = tag === 'svg' || inDrawing ? document.createElementNS(SVG, tag) : document.createElement(tag);
+    known.set(node, { parent, children: [], listeners: {}, fields: {} });
+    if (tag === WIDGET) {
+      node.style.display = 'block';
+      widgets.set(node, {});
+    }
+    listen(node, listeners);
+    for (const [name, value] of Object.entries(attributes)) setAttribute(node, name, value);
+    if (html !== undefined) node.innerHTML = html;
+    setChildren(node, children.map((child) => ({ added: child })), []);
+    return node;
+  }
+
+  function setAttribute(node, name, value) {
+    const { fields } = known.get(node);
+    const isField = (name === 'value' && ['input', 'select', 'textarea'].includes(node.localName))
+      || (name === 'checked' && node.localName === 'input')
+      || (name === 'open' && node.localName === 'dialog');
+    if (isField) {
+      fields[name] = name === 'value' ? value ?? '' : value !== null;
+      unsettled.add(node);
+    } else if (name === 'style') {
+      // A policy of the page can refuse the attribute, and never this.
+      node.style.cssText = value ?? '';
+    } else if (value === null) {
+      node.removeAttribute(name);
+    } else {
+      node.setAttribute(name, value);
+      if (name === 'autofocus') chosen = node;
+    }
+  }
+
+  function allowDrop(event) {
+    for (let node = event.target; node && node !== root; node = node.parentNode) {
+      if (known.get(node)?.listeners?.drop !== undefined) event.preventDefault();
+    }
+  }
+
+  function listen(node, listeners) {
+    known.get(node).listeners = listeners;
+    for (const name of Object.keys(listeners)) {
+      if (!heard.has(name)) root.addEventListener(name, hear, { capture: true, passive: false, signal: open.signal });
+      // Without an answer to this one, the browser refuses a drop.
+      if (name === 'drop' && !heard.has(name)) root.addEventListener('dragover', allowDrop, open);
+      heard.add(name);
+    }
+  }
+
+  // Gives a node the children that some changes make of its last ones.
+  function setChildren(parent, changes, last) {
+    const children = changes.flatMap((change) => {
+      if ('same' in change) return last.slice(change.same[0], change.same[0] + change.same[1]);
+      if ('added' in change) return [create(change.added, parent)];
+      const node = last[change.from];
+      if ('text' in change) {
+        node.data = change.text;
+      } else {
+        if (change.listeners !== undefined) listen(node, change.listeners);
+        for (const [name, value] of Object.entries(change.attributes)) setAttribute(node, name, value);
+        if (change.children !== undefined) setChildren(node, change.children, known.get(node).children);
+      }
+      return [node];
+    });
+    known.get(parent).children = children;
+    const kept = new Set(children);
+    for (const node of last) if (!kept.has(node)) node.remove();
+    let place = last.find((node) => kept.has(node)) ?? null;
+    for (const node of children) {
+      if (node === place) {
+        place = node.nextSibling;
+      } else if (node.isConnected && parent.moveBefore) {
+        // It keeps the focus and what a frame shows.
+        parent.moveBefore(node, place);
+      } else {
+        parent.insertBefore(node, place);
+      }
+    }
+  }
+
+  // Gives the fields the values that the program wants, once it has seen everything that the person did.
+  function settle() {
+    if (composing || answered < sent) return;
+    for (const node of unsettled) {
+      const { fields } = known.get(node);
+      if ('value' in fields && node.value !== fields.value) node.value = fields.value;
+      if ('checked' in fields) node.checked = fields.checked;
+      if ('open' in fields && node.open !== fields.open && node.isConnected) {
+        if (fields.open) node.showModal();
+        else node.close();
+      }
+    }
+    unsettled.clear();
+  }
+
+  function pathOf(node) {
+    const path = [];
+    for (let at = node; at !== root; at = known.get(at).parent) path.unshift(known.get(known.get(at).parent).children.indexOf(at));
+    return path;
+  }
+
+  // What an element reads from an event.
+  function detail(event, node, reads) {
+    const { target } = event;
+    if (reads === 'text') return { text: 'value' in target ? target.value : target.textContent };
+    if (reads === 'checked') return { checked: target.checked === true };
+    if (reads === 'pointer') {
+      const box = node.getBoundingClientRect();
+      return { pointer: { x: event.clientX - box.left, y: event.clientY - box.top, windowX: event.clientX, windowY: event.clientY, button: event.button } };
+    }
+    if (reads === 'nothing') return {};
+    if (reads === 'files') return { files: [...(event.dataTransfer ?? event.clipboardData ?? target).files ?? []] };
+    return { key: { name: event.key, alt: event.altKey, control: event.ctrlKey, meta: event.metaKey, shift: event.shiftKey } };
+  }
+
+  function tell(happened) {
+    if (REPEATED.has(happened.name) && answered < sent) {
+      waiting = happened;
+      return;
+    }
+    waiting = null;
+    sent += 1;
+    send({ number: sent, version, ...happened });
+  }
+
+  // Sends some files and then tells the program about them. Meanwhile the element has the attribute `data-uploading`, and
+  // its CSS variable `--uploaded` goes from 0 to 1.
+  async function tellFiles(node, name, files) {
+    const parts = files.map(() => 0);
+    const total = files.reduce((sum, { size }) => sum + size, 0) || 1;
+    const show = () => {
+      const arrived = files.reduce((sum, { size }, place) => sum + size * parts[place], 0);
+      node.style.setProperty('--uploaded', String(arrived / total));
+    };
+    uploading.set(node, (uploading.get(node) ?? 0) + 1);
+    node.setAttribute('data-uploading', '');
+    show();
+    const given = [];
+    // One after another, so that each one gets the whole connection.
+    for (const [place, file] of files.entries()) {
+      const told = (part) => { parts[place] = part; show(); };
+      given.push({ name: file.name, type: file.type, ...await upload(file, told) });
+      told(1);
+    }
+    uploading.set(node, uploading.get(node) - 1);
+    if (uploading.get(node) === 0) {
+      node.removeAttribute('data-uploading');
+      node.style.removeProperty('--uploaded');
+    }
+    if (node.isConnected && !open.signal.aborted) tell({ path: pathOf(node), name, files: given });
+    else console.warn('The element that asked for some files is not there any more.');
+  }
+
+  // The innermost element that answers to an event is the only one that gets it.
+  function hear(event) {
+    if (moving) return;
+    if (known.get(event.target)?.fields !== undefined) unsettled.add(event.target);
+    for (let node = event.target; node && node !== root; node = event.bubbles ? node.parentNode : null) {
+      const reads = known.get(node)?.listeners?.[event.type];
+      if (reads === undefined || (typeof reads === 'object' && reads.key !== event.key)) continue;
+      const opensLink = event.type === 'click' && node.localName === 'a';
+      // With these keys, a click on a link opens it in another place.
+      if (opensLink && (event.ctrlKey || event.metaKey || event.shiftKey)) return;
+      const given = detail(event, node, reads);
+      // A paste of something else does what it does in any page, and a drop would open it instead of the page.
+      const hasNothing = given.files?.length === 0;
+      if (hasNothing && event.type !== 'drop') return;
+      if (opensLink || REPLACED.has(event.type) || typeof reads === 'object' || (given.files && event.type === 'paste')) event.preventDefault();
+      if (hasNothing) return;
+      if (given.files) tellFiles(node, event.type, given.files);
+      else tell({ path: pathOf(node), name: event.type, ...given });
+      return;
+    }
+  }
+
+  // Opens the module of a widget in its element, and gives it the values that arrived until it was ready.
+  async function openWidget(node, widget) {
+    try {
+      const { default: draw } = await import(new URL(widget.module, document.baseURI));
+      if (widgets.get(node) !== widget) return;
+      widget.shown = node.getAttribute('value');
+      const send = (value) => {
+        if (widgets.get(node) === widget) tell({ path: pathOf(node), name: 'message', value: value ?? null });
+      };
+      widget.parts = await draw(node, JSON.parse(widget.shown), send) ?? {};
+      if (widgets.get(node) === widget) updateWidget(node, widget);
+      else widget.parts.remove?.();
+    } catch (problem) {
+      failWidget(node, widget, problem);
+    }
+  }
+
+  // A widget that fails stays as it is, with the attribute `data-failed`, and the rest of the page goes on.
+  function failWidget(node, widget, problem) {
+    node.setAttribute('data-failed', '');
+    console.error(`The widget ${widget.module} failed.`, problem);
+  }
+
+  function updateWidget(node, widget) {
+    const value = node.getAttribute('value');
+    if (widget.shown === value) return;
+    widget.shown = value;
+    widget.parts.update?.(JSON.parse(value));
+  }
+
+  // Opens, updates and removes the widgets after a change of the page.
+  function settleWidgets() {
+    for (const [node, widget] of widgets) {
+      const module = node.getAttribute('module');
+      const goes = !node.isConnected || (widget.module !== undefined && widget.module !== module);
+      try {
+        if (goes) {
+          widgets.delete(node);
+          widget.parts?.remove?.();
+        } else if (widget.parts) {
+          updateWidget(node, widget);
+        }
+      } catch (problem) {
+        failWidget(node, widget, problem);
+      }
+      if (goes && node.isConnected) {
+        node.replaceChildren();
+        node.removeAttribute('data-failed');
+        widgets.set(node, {});
+      } else if (!goes && widget.module === undefined) {
+        widget.module = module;
+        openWidget(node, widget);
+      }
+    }
+  }
+
+  root.addEventListener('compositionstart', () => { composing = true; }, open);
+  root.addEventListener('compositionend', () => { composing = false; settle(); }, open);
+
+  return {
+    // The last version that the page got.
+    get version() { return version; },
+
+    receive(message) {
+      if (message.unanswered !== undefined) {
+        console.warn(`The program has no answer to the event ${message.unanswered}: the page changed before, or a widget sent a value of another type.`);
+        return;
+      }
+      // The program sends a version again when it does not know whether it arrived.
+      if (message.version <= version) return;
+      if (message.children !== undefined) {
+        const focused = document.activeElement;
+        moving = true;
+        try {
+          setChildren(root, message.children, known.get(root).children);
+          if (chosen === null && focused !== root && root.contains(focused)) chosen = focused;
+          if (chosen !== document.activeElement) chosen?.focus();
+          chosen = null;
+        } finally {
+          moving = false;
+        }
+      }
+      version = message.version;
+      answered = message.answered;
+      settle();
+      send({ drawn: version });
+      if (waiting !== null && answered === sent) tell(waiting);
+      settleWidgets();
+    },
+
+    // Leaves `root` empty, for another page.
+    close() {
+      open.abort();
+      root.replaceChildren();
+      settleWidgets();
+    },
+  };
+}
+
+// Connects a page with the program that serves it (`server.espuki`). When the connection ends, the element of the whole
+// document has the attribute `data-disconnected` until the page is back. The program keeps the page for some minutes, and
+// after that, or when the program started again, a new page opens at the same address.
+export function connect(root) {
+  const { document, history, location } = globalThis;
+  const siteTitle = document.title;
+  const limit = Number(root.getAttribute('data-uploads'));
+  const here = () => location.pathname + location.search;
+  let source = null;
+  let retry = 0;
+  let page = null;
+  let session = '';
+  // The messages that the program may not have.
+  let messages = [];
+  let sending = false;
+  let shown = here();
+  // The address whose page the person has not seen yet: a new one shows its start.
+  let opening = null;
+
+  // One request at a time, so that the messages arrive in their order. A request that failed goes again: the program knows
+  // the number of each event, so it does not matter whether the first one arrived.
+  async function deliver() {
+    if (sending || messages.length === 0) return;
+    sending = true;
+    const to = session;
+    let body = JSON.stringify(messages[0]);
+    let count = 1;
+    for (; count < messages.length && body.length < MESSAGES_SIZE; count += 1) body += `\n${JSON.stringify(messages[count])}`;
+    let status = 0;
+    try {
+      // The program ends the connection of a larger one, which looks like a network that fails.
+      if (new Blob([body]).size > REQUEST_SIZE) status = 413;
+      else ({ status } = await fetch(`/events/${to}`, { method: 'POST', body }));
+    } catch {
+      // The network ends requests at any time.
+    }
+    sending = false;
+    const hasFailed = status === 0 || status >= 500;
+    if (hasFailed) {
+      setTimeout(deliver, 1000);
+      return;
+    }
+    if (to === session) {
+      messages.splice(0, count);
+      if (status >= 400) {
+        // The program does not know something that the person did, so what the page shows can be wrong.
+        console.error(`The program refused what the page said, with the status ${status}. A new page opens.`);
+        startAgain();
+      }
+    }
+    deliver();
+  }
+
+  function send(message) {
+    messages.push(message);
+    deliver();
+  }
+
+  function upload(file, told) {
+    if (file.size > limit) return { refused: limit === 0 ? 'failed' : 'large' };
+    return new Promise((resolve) => {
+      const request = new XMLHttpRequest();
+      request.open('POST', `/files/${session}`);
+      request.upload.addEventListener('progress', ({ loaded }) => told(file.size === 0 ? 1 : loaded / file.size));
+      request.addEventListener('loadend', () => {
+        if (request.status === 200) resolve({ id: request.responseText });
+        else resolve({ refused: request.status === 413 ? 'large' : 'failed' });
+      });
+      request.send(file);
+    });
+  }
+
+  // Tells the program the address when it is another one. A change of what follows `#` is of the browser only.
+  function visit() {
+    if (here() === shown) return;
+    shown = here();
+    send({ visited: shown });
+  }
+
+  // Goes to an address: inside the page when it is one of the site, or as any link otherwise.
+  function goTo(address) {
+    const url = new URL(address, location.href);
+    if (url.origin !== location.origin) {
+      location.assign(url.href);
+    } else if (url.href !== location.href) {
+      history.pushState(null, '', url.href);
+      opening = url;
+      visit();
+    }
+  }
+
+  function followLink(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.target || link.hasAttribute('download')) return;
+    const url = new URL(link.href, location.href);
+    // The browser opens files, other sites and other places of this page.
+    if (url.origin !== location.origin || /\.[^/]*$/.test(url.pathname) || (url.pathname + url.search === here() && url.hash)) return;
+    event.preventDefault();
+    goTo(url.href);
+  }
+
+  function receive(message) {
+    if (message.address !== undefined) {
+      goTo(message.address);
+      return;
+    }
+    if (message.missing) {
+      // The server says what it has there.
+      location.reload();
+      return;
+    }
+    page.receive(message);
+    const heading = root.querySelector('h1')?.textContent;
+    document.title = heading && heading !== siteTitle ? `${heading} - ${siteTitle}` : siteTitle;
+    if (opening !== null && message.children !== undefined) {
+      const place = opening.hash && document.getElementById(decodeURIComponent(opening.hash.slice(1)));
+      if (place) place.scrollIntoView();
+      else globalThis.scrollTo(0, 0);
+      opening = null;
+    }
+  }
+
+  // The browser would open the same address again after an interruption, and the version is another one then.
+  function open() {
+    if (page === null) shown = here();
+    const place = new URLSearchParams({ at: here(), session, version: page?.version ?? 0 });
+    source = new EventSource(`/changes?${place}`);
+    source.addEventListener('session', ({ data }) => {
+      if (data !== session) {
+        session = data;
+        messages = [];
+        shown = here();
+        page?.close();
+        page = openPage(root, send, upload);
+      }
+      document.documentElement.removeAttribute('data-disconnected');
+    });
+    source.addEventListener('message', ({ data }) => receive(JSON.parse(data)));
+    source.addEventListener('error', () => {
+      document.documentElement.setAttribute('data-disconnected', '');
+      source.close();
+      // Not all the browsers at the same time, after the program starts again.
+      retry = setTimeout(open, 500 + Math.random() * 1000);
+    });
+  }
+
+  function startAgain() {
+    source.close();
+    clearTimeout(retry);
+    session = '';
+    messages = [];
+    open();
+  }
+
+  root.addEventListener('click', followLink);
+  globalThis.addEventListener('popstate', visit);
+  open();
+}
+
+const page = globalThis.document?.getElementById('espuki-page');
+if (page) connect(page);

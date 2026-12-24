@@ -2,9 +2,14 @@
 import "../backend/files.espuki".
 import "tools/cases.espuki".
 
-core {folder} DataFolder {DataFolder of "/tmp/espuki-appflowy-files-test"}.
+# The folder for the files of the test, inside the one of the system for temporary files.
+core {test folder in U8String? $given} (Validated of DataFolder) {
+  (Validated of DataFolder) [$valid (DataFolder of ([given match [$none {"/tmp"}, $some {_}], "espuki-appflowy-files-test"] separated by "/"))]
+}.
 
-core {file U8String $name} KeptFile {KeptFile [$folder (folder), $name name]}.
+input {test folder} (Validated of DataFolder) {test folder in (environment variable "TMPDIR")}.
+
+core {file U8String $name in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name name]}.
 
 core {file on a full disk} KeptFile {KeptFile [$folder (DataFolder of "/dev"), $name "full"]}.
 
@@ -20,20 +25,21 @@ core {said (Validated of FileContent) $result} U8String {
 core {said Claim $claim} U8String {claim match [$ours {"ours"}, $taken {"taken"}, $refused {"refused"}]}.
 
 shell {main} Nothing {
-  claim the folder (folder) → first.
-  claim the folder (folder) → second.
-  forget (file "a") → cleaned.
-  read (file "a") → before.
-  save "one\n" in (file "a") → written.
-  add "two\n" to (file "a") → added.
-  read (file "a") → both.
-  save "three\n" in (file "a") → replaced.
-  read (file "a") → after.
-  read (file "a.new") → fresh.
+  test folder; match [$invalid {throw (_ $message)}, $valid {_}] → folder.
+  claim the folder folder → first.
+  claim the folder folder → second.
+  forget (file "a" in folder) → cleaned.
+  read (file "a" in folder) → before.
+  save "one\n" in (file "a" in folder) → written.
+  add "two\n" to (file "a" in folder) → added.
+  read (file "a" in folder) → both.
+  save "three\n" in (file "a" in folder) → replaced.
+  read (file "a" in folder) → after.
+  read (file "a.new" in folder) → fresh.
   add "more" to (file on a full disk) → full.
-  save "x" in (file "missing/a") → lost.
-  forget (file "a") → gone.
-  forget (file "a") → again.
+  save "x" in (file "missing/a" in folder) → lost.
+  forget (file "a" in folder) → gone.
+  forget (file "a" in folder) → again.
   check (cases for claims first and second reads before and both and after and fresh saves cleaned and written and added and replaced and full and lost and gone and again)
 }.
 

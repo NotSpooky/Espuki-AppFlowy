@@ -1,0 +1,338 @@
+# The app as a page with events: it does what each event asks of the disk (`state.espuki` says what). `window.espuki` and
+# `browser.espuki` show it, and both use the same state and the same parts of the page.
+#
+# Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
+# has it, and a page that another one took it from says so. The queue (`$owner`) always has one number, so taking it and
+# putting it back is one step for the other pages. Between programs, the folder has a lock.
+import "document.espuki" only [{document of _}, {trees of _}].
+import "block_actions.espuki" only [{copies of _ with _}].
+import "encodings" only [{hexadecimal text of _}].
+import "files.espuki".
+import "html/pages.espuki" only [{Page of _}, {send _ to _}].
+import "identifiers.espuki" only [Names, PageId, {names from _}].
+import "kept.espuki" only [{Kept of _}, {document in the file _}, {whole file of _}, {workspace in the file _}].
+import "labels.espuki" only [{english labels}].
+import "state.espuki".
+import "streams" only [{current time}, {message of _}, {random list of _ bytes}].
+import "workspace.espuki" only [CopiedPage, Workspace].
+
+core {file for SavedFile $file in DataFolder $folder} KeptFile {
+  file match [
+    $workspace {KeptFile [$folder folder, $name "workspace.txt"]},
+    $settings {KeptFile [$folder folder, $name "settings.txt"]},
+    $page {file for page _ in folder}
+  ]
+}.
+
+# The name of a page is only letters, digits and `-`, so it is always a file of this folder.
+core {file for page PageId $page in DataFolder $folder} KeptFile {
+  KeptFile [$folder folder, $name (["pages/", U8String of page, ".txt"] separated by "")]
+}.
+
+core {workspace file} SavedFile {SavedFile [$workspace (nothing)]}.
+
+core {settings file} SavedFile {SavedFile [$settings (nothing)]}.
+
+# --- Time and names ---
+
+core {milliseconds of Integer $nanoseconds} Integer {(nanoseconds divided by 1000000)!}.
+
+core {names from the bytes (List of (Bounded [$minimum 0, $maximum 255])) $bytes} Names {names from (hexadecimal text of bytes)}.
+
+# --- Tasks ---
+
+# The app after some tasks, or why one of them failed.
+Sum [$done App, $failed U8String] → TaskResult.
+
+core {done App $app} TaskResult {TaskResult [$done app]}.
+
+core {failed U8String $problem} TaskResult {TaskResult [$failed problem]}.
+
+core {rest of (List of (Type $item)) $items} (List of item) {items without first 1}.
+
+core {App $app with the file of PageId $page having FileContent $content} App {
+  content match [
+    $missing {app without the file of page because "The file of the page is not there."},
+    $problem {app without the file of page because _},
+    $text {app with the file of page read as (document in the file _)}
+  ]
+}.
+
+core {App $app with the file of PageId $page having (Validated of FileContent) $read} App {
+  read match [
+    $invalid {app without the file of page because (_ $message)},
+    $valid {app with the file of page having _}
+  ]
+}.
+
+# The text for the copy of a page, whose blocks get names of their own, or why there is none.
+core {copy of the page (Validated of FileContent) $read for PageId $copy} (Validated of U8String) {
+  read match [
+    $invalid {(Validated of U8String) [$invalid _]},
+    $valid {
+      _ match [
+        $missing {(Validated of U8String) [$invalid (ValidationError [$message "The file of the page is not there."])]},
+        $problem {(Validated of U8String) [$invalid (ValidationError [$message _])]},
+        $text {
+          (document in the file _) match [
+            $damaged {(Validated of U8String) [$invalid (ValidationError [$message _])]},
+            $kept {
+              (copies of (trees of (_ $value)) with (names from (U8String of copy))) $trees → trees.
+              (Validated of U8String) [$valid ((whole file of (document of trees)!) $text)]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {result of App $app after SaveResult $result} TaskResult {
+  result match [$saved {done app}, $failed {failed _}]
+}.
+
+shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskResult {
+  (first of pages) match [
+    $none {done app},
+    $some {
+      _ → copied.
+      copy of the page (read (file for page (copied $page) in folder)) for (copied $copy); match [
+        $invalid {failed (_ $message)},
+        $valid {
+          (save _ in (file for page (copied $copy) in folder)) match [
+            $failed {failed _},
+            $saved {app copying (rest of pages) in folder}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+shell {App $app doing Task $task in DataFolder $folder} TaskResult {
+  task match [
+    $create {
+      _ → created.
+      result of app after (save (created $text) in (file for page (created $page) in folder))
+    },
+    $copy {app copying _ in folder},
+    $read {
+      _ → page.
+      done (app with the file of page having (read (file for page page in folder)))
+    },
+    $forget {
+      forget the pages _ in folder.
+      done app
+    }
+  ]
+}.
+
+# Deletes the files of pages that the workspace does not have any more. One that stays there does no harm.
+shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
+  (first of pages) match [
+    $none {nothing},
+    $some {
+      (forget (file for page _ in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      forget the pages (rest of pages) in folder
+    }
+  ]
+}.
+
+core {warning U8String $problem} U8String {["A file of a deleted page is still there. ", problem, "\n"] separated by ""}.
+
+shell {App $app doing all of (List of Task) $tasks in DataFolder $folder} TaskResult {
+  (first of tasks) match [
+    $none {done app},
+    $some {
+      (app doing _ in folder) match [
+        $failed {failed _},
+        $done {_ doing all of (rest of tasks) in folder}
+      ]
+    }
+  ]
+}.
+
+# Puts some texts on the disk, one after another, until one fails.
+shell {keep (List of Save) $saves in DataFolder $folder} SaveResult {
+  (first of saves) match [
+    $none {saved},
+    $some {
+      _ → next.
+      file for (next $file) in folder → file.
+      ((next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]) match [
+        $failed {failure _},
+        $saved {keep (rest of saves) in folder}
+      ]
+    }
+  ]
+}.
+
+# --- Events ---
+
+core {ready App $app} Screen {Screen [$ready app]}.
+
+core {refused U8String $problem} Screen {Screen [$refused problem]}.
+
+core {elsewhere} Screen {Screen [$elsewhere (nothing)]}.
+
+core {trying again} AppEvent {AppEvent [$triedAgain (nothing)]}.
+
+# The time between two attempts to save after one failed.
+core {time to try again} NaturalNumber {5000}.
+
+# The app after a save failed. Everything stays in the state, and the app tries again by itself.
+shell {App $app waiting to save because U8String $problem on (Page of AppEvent) $page} App {
+  async {
+    wait (time to try again) milliseconds.
+    send (trying again) to page.
+  }.
+  app after a save that failed because problem
+}.
+
+# Does a step: its first tasks, the saves and its last tasks. When one of the first tasks fails, the app is the one of
+# before the event, so the workspace never names a page without a file.
+shell {App $before then Step $step in DataFolder $folder on (Page of AppEvent) $page} App {
+  ((step $app) doing all of (step $before) in folder) match [
+    $failed {before waiting to save because _ on page},
+    $done {
+      _ → changed.
+      saving changed → saving.
+      (keep (saving $saves) in folder) match [
+        $failed {changed waiting to save because _ on page},
+        $saved {
+          ((saving $app) doing all of (step $after) in folder) match [
+            $failed {(saving $app) waiting to save because _ on page},
+            $done {_}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {step for a first app of Names $names} Step {first app with names in (english labels)}.
+
+# What the folder has when the app starts.
+Sum [$new Nothing, $old (Struct [$workspace (Kept of Workspace), $settings Settings]), $refused U8String] → FolderContent.
+
+core {settings in (Validated of FileContent) $read} Settings {
+  read match [
+    $invalid {first settings},
+    $valid {_ match [$missing {first settings}, $problem {first settings}, $text {settings in the file _}]}
+  ]
+}.
+
+core {folder with the workspace (Validated of FileContent) $read and settings (Validated of FileContent) $settings} FolderContent {
+  read match [
+    $invalid {FolderContent [$refused (_ $message)]},
+    $valid {
+      _ match [
+        $missing {FolderContent [$new (nothing)]},
+        $problem {FolderContent [$refused _]},
+        $text {
+          (workspace in the file _) match [
+            $damaged {FolderContent [$refused _]},
+            $kept {FolderContent [$old [$workspace _, $settings (settings in settings)]]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app shown for number NaturalNumber $number} Session {Session [$number number, $screen (ready app)]}.
+
+core {session NaturalNumber $number refused because U8String $problem} Session {
+  Session [$number number, $screen (refused problem)]
+}.
+
+core {Session $session elsewhere} Session {session with [$screen (elsewhere)]}.
+
+core {step for (Struct [$workspace (Kept of Workspace), $settings Settings]) $content with Names $names} Step {
+  app with (content $workspace) and (content $settings) and names in (english labels)
+}.
+
+# Opens the workspace of the folder, or makes the first one.
+shell {session NaturalNumber $number opening DataFolder $folder on (Page of AppEvent) $page} Session {
+  random list of 8 bytes; match [
+    $invalid {session number refused because (message of _)},
+    $valid {
+      names from the bytes _ → names.
+      folder with the workspace (read (file for (workspace file) in folder)) and settings (read (file for (settings file) in folder)); match [
+        $refused {session number refused because _},
+        $new {
+          step for a first app of names → step.
+          ((step $app) then step in folder on page) shown for number number
+        },
+        $old {
+          step for _ with names → step.
+          ((step $app) then step in folder on page) shown for number number
+        }
+      ]
+    }
+  ]
+}.
+
+core {NaturalNumber $number and one more} NaturalNumber {(number plus 1)!}.
+
+# Takes the workspace from the page that has it.
+shell {session taking (Queue of NaturalNumber) $owner in DataFolder $folder on (Page of AppEvent) $page} Session {
+  (take from owner) match [
+    $none {throw "The queue with the owner of the workspace is always open."},
+    $some {
+      _ and one more → number.
+      put number in owner.
+      session number opening folder on page
+    }
+  ]
+}.
+
+core {AppEvent $event asks for the workspace} Boolean {
+  (event equals (AppEvent [$started (nothing)])) or (event equals (AppEvent [$tookOver (nothing)]))
+}.
+
+core {NaturalNumber $first is NaturalNumber $second} Boolean {first equals second}.
+
+input {time in milliseconds} (Validated of Integer) {milliseconds in (current time)}.
+
+core {milliseconds in (Validated of Integer or SystemError) $time} (Validated of Integer) {
+  time match [
+    $invalid {(Validated of Integer) [$invalid (ValidationError [$message (message of _)])]},
+    $valid {(Validated of Integer) [$valid (milliseconds of _)]}
+  ]
+}.
+
+# What the page shows after an event.
+shell {
+  Session $session after AppEvent $event with (Queue of NaturalNumber) $owner in DataFolder $folder on (Page of AppEvent) $page
+} Session {
+  (event asks for the workspace) match [
+    $true {session taking owner in folder on page},
+    $false {
+      (session $screen) match [
+        $starting {session},
+        $refused {session},
+        $elsewhere {session},
+        $ready {
+          _ → app.
+          (take from owner) match [
+            $none {throw "The queue with the owner of the workspace is always open."},
+            $some {
+              _ → number.
+              put number in owner.
+              (number is (session $number)) match [
+                $false {session elsewhere},
+                $true {
+                  time in milliseconds; match [
+                    $invalid {throw (_ $message)},
+                    $valid {(app then (app after event at _) in folder on page) shown for number number}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.

@@ -1,0 +1,356 @@
+// A small copy of the parts of a browser that `ui/client.js`, `ui/editor.js` and `ui/clipboard.js` use, for tests without
+// one. It comes from `tests/tools/dom.mjs` of espuki-html, with a selection, places on the screen, a parser of HTML and a
+// person who writes. `Writer` does what the specifications say that a browser does for each key (Input Events, UI Events).
+// It is no proof that a real browser does the same.
+
+class Node {
+  parentNode = null;
+
+  childNodes = [];
+
+  get isConnected() { return this === globalThis.document.body || this.parentNode?.isConnected === true; }
+
+  get nextSibling() { return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
+
+  get textContent() { return this.childNodes.map((child) => child.textContent).join(''); }
+
+  contains(node) { return node === this || (node?.parentNode ? this.contains(node.parentNode) : false); }
+
+  remove() {
+    if (this.parentNode === null) return;
+    const { document } = globalThis;
+    if (this.contains(document.activeElement)) document.activeElement = document.body;
+    if (this.contains(document.selection.focusNode)) Object.assign(document.selection, { anchorNode: null, focusNode: null });
+    this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1);
+    this.parentNode = null;
+  }
+
+  insertBefore(node, place) {
+    if (place !== null && place.parentNode !== this) throw new Error('The place is not a child of the node.');
+    if (node === place) return;
+    node.remove();
+    this.childNodes.splice(place === null ? this.childNodes.length : this.childNodes.indexOf(place), 0, node);
+    node.parentNode = this;
+  }
+
+  replaceChildren() { for (const child of [...this.childNodes]) child.remove(); }
+}
+
+class Text extends Node {
+  nodeType = 3;
+
+  constructor(data) { super(); this.data = data; }
+
+  get textContent() { return this.data; }
+}
+
+class Heard {
+  heard = [];
+
+  addEventListener(name, hear, { capture = false, signal } = {}) {
+    const listener = [name, hear, capture];
+    this.heard.push(listener);
+    signal?.addEventListener('abort', () => { this.heard.splice(this.heard.indexOf(listener), 1); });
+  }
+
+  hear(event, isGoingDown) { for (const [name, hear, capture] of [...this.heard]) if (name === event.type && capture === isGoingDown) hear(event); }
+}
+
+const camelCase = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+
+class Element extends Node {
+  nodeType = 1;
+
+  attributes = new Map();
+
+  #heard = new Heard();
+
+  constructor(localName, namespaceURI) {
+    super();
+    Object.assign(this, { localName, namespaceURI });
+    this.style = {
+      cssText: '',
+      setProperty(name, value) { this[name] = value; },
+      removeProperty(name) { delete this[name]; },
+    };
+    if (['input', 'textarea', 'select'].includes(localName)) this.value = '';
+    if (localName === 'input') this.checked = false;
+    if (localName === 'dialog') this.open = false;
+  }
+
+  setAttribute(name, value) {
+    if (typeof value !== 'string') throw new Error(`The attribute ${name} is not a text.`);
+    this.attributes.set(name, value);
+    if (name !== 'style') return;
+    for (const rule of value.split(';')) {
+      const [property, setting] = rule.split(':').map((part) => part.trim());
+      if (setting) this.style[camelCase(property)] = setting;
+    }
+  }
+
+  removeAttribute(name) { this.attributes.delete(name); }
+
+  hasAttribute(name) { return this.attributes.has(name); }
+
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
+
+  get href() { return new URL(this.getAttribute('href'), globalThis.location.href).href; }
+
+  get target() { return this.getAttribute('target') ?? ''; }
+
+  // Only the selector that `client.js` has.
+  closest() { return this.localName === 'a' && this.hasAttribute('href') ? this : this.parentNode?.closest?.() ?? null; }
+
+  querySelector(name) { return find(this, (node) => node !== this && node.localName === name); }
+
+  addEventListener(...given) { this.#heard.addEventListener(...given); }
+
+  showModal() { this.open = true; }
+
+  close() { this.open = false; }
+
+  focus() {
+    const { document } = globalThis;
+    if (document.activeElement === this) return;
+    document.activeElement = this;
+    this.dispatch('focus', { bubbles: false });
+  }
+
+  scrollIntoView() {}
+
+  // Every line of a document is 20 pixels high, one below the other.
+  getBoundingClientRect() {
+    const lines = [];
+    find(globalThis.document.body, (node) => { if (node.getAttribute?.('class') === 'line') lines.push(node); return false; });
+    const place = lines.findIndex((line) => line === this || line.contains(this));
+    return { left: 10, top: 20 + Math.max(0, place) * 20, height: 20, width: 500 };
+  }
+
+  hear(event, isGoingDown) { this.#heard.hear(event, isGoingDown); }
+
+  // An event that happens here, as a browser gives it to the elements around it on its way down and then up.
+  dispatch(type, details = {}) {
+    const event = { type, target: this, bubbles: true, cancelable: true, defaultPrevented: false, button: 0, ...details };
+    event.preventDefault = () => { if (event.cancelable) event.defaultPrevented = true; };
+    const around = [];
+    for (let node = this; node; node = node.parentNode) around.unshift(node);
+    around.unshift(globalThis.document);
+    for (const node of around) node.hear?.(event, true);
+    for (const node of event.bubbles ? [...around].reverse() : [this]) node.hear?.(event, false);
+    return event;
+  }
+}
+
+const HTML = 'http://www.w3.org/1999/xhtml';
+
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' };
+const decoded = (text) => text.replace(/&(#?\w+);/g, (all, name) => (name[0] === '#' ? String.fromCodePoint(Number(name.slice(1))) : entities[name] ?? all));
+const lonely = new Set(['br', 'hr', 'img', 'input', 'meta', 'link']);
+
+// Reads the HTML of the tests, whose tags are all closed.
+class DOMParser {
+  parseFromString(html) {
+    const body = new Element('body', HTML);
+    let at = body;
+    for (const [, comment, close, open, attributes, text] of html.matchAll(/(<!--.*?-->|<!doctype.*?>)|<\/([\w-]+)>|<([\w-]+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/gis)) {
+      if (comment) continue;
+      if (text !== undefined) {
+        at.insertBefore(new Text(decoded(text)), null);
+      } else if (close !== undefined) {
+        if (['html', 'body'].includes(close)) continue;
+        while (at.localName !== close) at = at.parentNode;
+        at = at.parentNode;
+      } else if (!['html', 'body'].includes(open)) {
+        const node = new Element(open.toLowerCase(), HTML);
+        for (const [, name, value = ''] of attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) node.setAttribute(name, decoded(value));
+        at.insertBefore(node, null);
+        if (!lonely.has(node.localName)) at = node;
+      }
+    }
+    return { body };
+  }
+}
+
+export function openDocument() {
+  const body = new Element('body', HTML);
+  const heard = new Heard();
+  const selection = {
+    anchorNode: null,
+    anchorOffset: 0,
+    focusNode: null,
+    focusOffset: 0,
+    setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset) {
+      Object.assign(this, { anchorNode, anchorOffset, focusNode, focusOffset });
+      heard.hear({ type: 'selectionchange' }, false);
+    },
+    getRangeAt() {
+      const { focusNode } = this;
+      const element = focusNode?.data === undefined ? focusNode : focusNode.parentNode;
+      return { getBoundingClientRect: () => element?.getBoundingClientRect() ?? { left: 0, top: 0, height: 0 } };
+    },
+  };
+  globalThis.document = {
+    documentElement: new Element('html', HTML),
+    title: 'AppFlowy',
+    baseURI: new URL('../../ui/', import.meta.url).href,
+    getElementById: (id) => find(body, (node) => node.getAttribute?.('id') === id),
+    body,
+    activeElement: body,
+    selection,
+    getSelection: () => selection,
+    createElement: (name) => new Element(name, HTML),
+    createElementNS: (namespace, name) => new Element(name, namespace),
+    createTextNode: (data) => new Text(data),
+    addEventListener: (...given) => heard.addEventListener(...given),
+    hear: (event, isGoingDown) => heard.hear(event, isGoingDown),
+  };
+  globalThis.DOMParser = DOMParser;
+  const root = document.createElement('div');
+  body.insertBefore(root, null);
+  return root;
+}
+
+// The first node inside another one, or itself, for which a check gives true.
+export function find(node, check) {
+  if (check(node)) return node;
+  for (const child of node.childNodes) {
+    const found = find(child, check);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function findAll(node, check) {
+  const found = [];
+  find(node, (each) => { if (check(each)) found.push(each); return false; });
+  return found;
+}
+
+// The place of a letter in the texts inside a node.
+function letterPlace(node, offset) {
+  let left = offset;
+  let last = [node, 0];
+  find(node, (each) => {
+    if (each.data === undefined) return false;
+    last = [each, Math.min(left, each.data.length)];
+    left -= each.data.length;
+    return left <= 0;
+  });
+  return last;
+}
+
+// The clipboard, which the events of a page read and write.
+export class Clipboard {
+  #data = new Map();
+
+  setData(type, value) { this.#data.set(type, value); }
+
+  getData(type) { return this.#data.get(type) ?? ''; }
+}
+
+// A person who writes in the document. `hasKeys` is false for a keyboard on a screen, which sends no useful `keydown`.
+export class Writer {
+  constructor(root, { hasKeys = true } = {}) {
+    Object.assign(this, { root, hasKeys, clipboard: new Clipboard() });
+  }
+
+  get editor() { return find(this.root, (node) => node.getAttribute?.('class') === 'document'); }
+
+  get texts() { return findAll(this.root, (node) => node.getAttribute?.('class') === 'text'); }
+
+  // Puts the caret after some letters of the text at a place, or selects until another place.
+  put(place, offset, untilPlace = place, untilOffset = offset) {
+    this.editor.focus();
+    const { selection } = globalThis.document;
+    selection.setBaseAndExtent(...letterPlace(this.texts[place], offset), ...letterPlace(this.texts[untilPlace], untilOffset));
+  }
+
+  key(key, details = {}) {
+    return this.hasKeys ? this.editor.dispatch('keydown', { key, ...details }) : { defaultPrevented: false };
+  }
+
+  #ends() {
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = globalThis.document.selection;
+    const text = this.texts.find((node) => node.contains(focusNode));
+    const before = (node, offset) => {
+      const all = findAll(text, (each) => each.data !== undefined);
+      if (node.data === undefined) return 0;
+      return all.slice(0, all.indexOf(node)).reduce((sum, { data }) => sum + data.length, 0) + offset;
+    };
+    const ends = [before(anchorNode, anchorOffset), before(focusNode, focusOffset)].sort((first, second) => first - second);
+    return { text, start: ends[0], end: ends[1] };
+  }
+
+  // Changes the letters of the text with the selection, as the browser does by itself.
+  #change(letters, start, end, text) {
+    const parts = findAll(text, (each) => each.data !== undefined);
+    if (parts.length === 0) {
+      // The browser takes away the line break of an empty text.
+      text.replaceChildren();
+      text.insertBefore(globalThis.document.createTextNode(''), null);
+      parts.push(text.childNodes[0]);
+    }
+    let from = 0;
+    let isWritten = false;
+    for (const part of parts) {
+      const { length } = part.data;
+      const first = Math.max(0, start - from);
+      const last = Math.min(length, end - from);
+      if (first <= length && last >= 0 && (last > first || (!isWritten && first <= length))) {
+        part.data = part.data.slice(0, first) + (isWritten ? '' : letters) + part.data.slice(Math.max(first, last));
+        isWritten = true;
+      }
+      from += length;
+    }
+    globalThis.document.selection.setBaseAndExtent(...letterPlace(text, start + letters.length), ...letterPlace(text, start + letters.length));
+  }
+
+  // One action of the browser: `beforeinput`, the change if nothing stops it, and `input`.
+  act(inputType, data = null, change = () => {}, details = {}) {
+    const event = this.editor.dispatch('beforeinput', { inputType, data, ...details });
+    if (event.defaultPrevented) return false;
+    change();
+    this.editor.dispatch('input', { inputType, data, ...details });
+    return true;
+  }
+
+  type(letters) {
+    for (const letter of letters) {
+      if (this.key(letter).defaultPrevented) continue;
+      this.act('insertText', letter, () => {
+        const { text, start, end } = this.#ends();
+        this.#change(letter, start, end, text);
+      });
+    }
+  }
+
+  press(key, details = {}) {
+    if (this.key(key, details).defaultPrevented) return;
+    if (key === 'Enter') this.act(details.shiftKey ? 'insertLineBreak' : 'insertParagraph');
+    if (key === 'Backspace' || key === 'Delete') {
+      this.act(key === 'Backspace' ? 'deleteContentBackward' : 'deleteContentForward', null, () => {
+        const { text, start, end } = this.#ends();
+        if (start !== end) this.#change('', start, end, text);
+        else if (key === 'Backspace') this.#change('', start - 1, start, text);
+        else this.#change('', start, start + 1, text);
+      });
+    }
+  }
+
+  // Letters that an input method shows while the person chooses them. Each one takes the place of the one before.
+  compose(steps, { end = true } = {}) {
+    this.editor.dispatch('compositionstart');
+    let { start, end: until, text } = this.#ends();
+    for (const letters of steps) {
+      this.act('insertCompositionText', letters, () => this.#change(letters, start, until, text), { isComposing: true, cancelable: false });
+      until = start + letters.length;
+    }
+    if (end) this.editor.dispatch('compositionend', { data: steps.at(-1) });
+  }
+
+  copy() { this.editor.dispatch('copy', { clipboardData: this.clipboard }); }
+
+  cut() { this.editor.dispatch('cut', { clipboardData: this.clipboard }); }
+
+  paste(clipboard = this.clipboard) { this.editor.dispatch('paste', { clipboardData: clipboard }); }
+}

@@ -1,0 +1,263 @@
+# The document on the page: the part that `ui/editor.js` draws, and the menus around it.
+import "blocks.espuki" only [{written part of _}].
+import "drafts.espuki" only [{kind of _ in _}, Selection, {_ is a caret}].
+import "editing.espuki" only [Mark, {_ has _}, {styles of the selection in _}].
+import "editor.espuki" only [Editor, Panel, PageStep, {draft of _}, {letters for _ in _}].
+import "editor_commands.espuki" only [EditorCommand, {place _ in _}].
+import "html/html.espuki".
+import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
+import "identifiers.espuki" only [BlockId].
+import "json_values.espuki" only [{json from _}].
+import "kinds.espuki".
+import "labels.espuki" only [Labels].
+import "lists.espuki" only [{_ is there}].
+import "rich_text.espuki" only [BackgroundColor, TextColor, TextStyle].
+import "state.espuki".
+
+# The texts that `ui/editor.js` puts in the page.
+Struct [
+  $document U8String, $emptyBlock U8String, $heading U8String, $todoHint U8String, $listHint U8String, $quote U8String, $toggle U8String,
+  $emptyToggle U8String, $openToggle U8String, $task U8String, $addBelow U8String, $openBlockMenu U8String, $dragBlock U8String
+] → EditorLabels.
+
+# A revision without what is only for the editor.
+Struct [$number NaturalNumber, $steps (List of PageStep)] → ShownRevision.
+
+# What the editor of the page gets each time.
+# @contract editor-messages
+Struct [
+  $revisions (List of ShownRevision),
+  $selection Selection?,
+  # The last message that the program answered, and how many times it asked for the caret.
+  $answered NaturalNumber,
+  $calls NaturalNumber,
+  # While the menu of `/` is open, some keys are for it.
+  $isMenuOpen Boolean,
+  $labels EditorLabels
+] → ShownEditor.
+
+core {labels for the editor in Labels $labels} EditorLabels {
+  EditorLabels [
+    $document (labels $document), $emptyBlock (labels $emptyBlock), $heading (labels $heading), $todoHint (labels $todoHint),
+    $listHint (labels $listHint), $quote (labels $quote), $toggle (labels $toggleList), $emptyToggle (labels $emptyToggle),
+    $openToggle (labels $openToggle), $task (labels $task), $addBelow (labels $addBelow), $openBlockMenu (labels $openBlockMenu),
+    $dragBlock (labels $dragBlock)
+  ]
+}.
+
+core {Panel $panel is the menu of kinds} Boolean {
+  panel match [
+    $slash {true}, $nothing {false}, $kinds {false}, $colors {false}, $link {false}, $block {false}, $blockKinds {false}
+  ]
+}.
+
+core {shown Editor $editor in Labels $labels} ShownEditor {
+  ShownEditor [
+    $revisions ((editor $news) map {ShownRevision [$number (_ $number), $steps (_ $steps)]}),
+    $selection (editor $selection), $answered (editor $answered), $calls (editor $calls),
+    $isMenuOpen ((editor $panel) is the menu of kinds), $labels (labels for the editor in labels)
+  ]
+}.
+
+# Both sides write their messages as texts with JSON, because the library cannot take `JsonText` and `Json` here
+# (`ESPUKI_NOTES.md`).
+core {document Editor $editor in Labels $labels} (Html of AppEvent) {
+  widget (url "editor.js") showing ((json from (shown editor in labels)) $text) sending U8String as {AppEvent [$said _]}
+}.
+
+# --- Menus ---
+
+core {doing EditorCommand $command} AppEvent {AppEvent [$command command]}.
+
+core {
+  tool U8String $name shown as U8String $sign when on Boolean $isOn as U8String $class doing EditorCommand $command
+} (Html of AppEvent) {
+  $button [$class ["tool", class], $ariaLabel name, $title name, $ariaPressed isOn, $onclick (doing command)] sign
+}.
+
+core {tool U8String $name shown as U8String $sign as U8String $class doing EditorCommand $command} (Html of AppEvent) {
+  $button [$class ["tool", class], $ariaLabel name, $title name, $onclick (doing command)] sign
+}.
+
+core {mark tool U8String $name shown as U8String $sign for Mark $mark in (List of TextStyle) $styles} (Html of AppEvent) {
+  ((length of styles) greater than 0) and (styles all {_ has mark}) → isOn.
+  tool name shown as sign when on isOn as (mark match {["mark", U8String of (_ $name)] separated by "-"}) doing (EditorCommand [$mark mark])
+}.
+
+# The toolbar. On a wide page it is over the selected letters. On a small one, or with a finger, it is above the keyboard
+# all the time, with the actions that are keys in other places.
+core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
+  styles of the selection in (draft of editor) → styles.
+  (editor $selection) match [
+    $none {no html},
+    $some {
+      _ is a caret → isCaret.
+      $div [$class ["toolbar", "for-letters" when (not isCaret)], $role "toolbar", $ariaLabel (labels $toolbar), $dataKeepsCaret "true"] [
+        tool (labels $slashMenu) shown as "/" as "only-touch" doing (EditorCommand [$slash (nothing)]),
+        tool (labels $turnInto) shown as "T▾" as "kinds" doing (EditorCommand [$showKinds (nothing)]),
+        mark tool (labels $bold) shown as "B" for (Mark [$bold (nothing)]) in styles,
+        mark tool (labels $italic) shown as "I" for (Mark [$italic (nothing)]) in styles,
+        mark tool (labels $underline) shown as "U" for (Mark [$underline (nothing)]) in styles,
+        mark tool (labels $strikethrough) shown as "S" for (Mark [$strikethrough (nothing)]) in styles,
+        mark tool (labels $inlineCode) shown as "</>" for (Mark [$code (nothing)]) in styles,
+        tool (labels $color) shown as "A" as "color" doing (EditorCommand [$showColors (nothing)]),
+        (tool (labels $link) shown as "🔗" as "link" doing (EditorCommand [$showLink (nothing)])) when (not isCaret),
+        tool (labels $outdent) shown as "⇤" as "only-touch" doing (EditorCommand [$outdent (nothing)]),
+        tool (labels $indent) shown as "⇥" as "only-touch" doing (EditorCommand [$indent (nothing)]),
+        tool (labels $blockActions) shown as "⋮⋮" as "only-touch" doing (EditorCommand [$blockMenu (nothing)]),
+        tool (labels $undo) shown as "↶" as "only-touch" doing (EditorCommand [$undo (nothing)]),
+        tool (labels $redo) shown as "↷" as "only-touch" doing (EditorCommand [$redo (nothing)])
+      ]
+    }
+  ]
+}.
+
+core {choice KindChoice $choice chosen Boolean $isChosen sending AppEvent $event} (Item of AppEvent) {
+  $li [$key (choice $name)] [
+    $button [$class ["wide", "chosen" when isChosen], $ariaPressed isChosen, $onclick event] [
+      $span [$class "action-icon", $ariaHidden (true)] (choice $icon), text (choice $name)
+    ]
+  ]
+}.
+
+core {panel called U8String $name as U8String $class around (List of (Html of AppEvent)) $parts} (Html of AppEvent) {
+  $div [$class ["panel", class], $role "group", $ariaLabel name, $dataKeepsCaret "true"] parts
+}.
+
+core {slash menu for U8String $letters with NaturalNumber $chosen in Labels $labels} (Html of AppEvent) {
+  choices for letters in labels → found.
+  place chosen in (length of found) → place.
+  panel called (labels $slashMenu) as "slash" around [
+    ((length of found) equals 0) match [
+      $true {$p [$class "quiet"] (labels $noBlocks)},
+      $false {
+        $ul [] ((found numbered) map {
+          choice (_ $item) chosen ((_ $index) equals place) sending (doing (EditorCommand [$chose ((_ $item) $content)]))
+        })
+      }
+    ]
+  ]
+}.
+
+core {kinds panel in Labels $labels} (Html of AppEvent) {
+  panel called (labels $turnInto) as "for-selection" around [
+    $ul [] ((choices to turn into in labels) map {
+      _ → choice.
+      choice choice chosen (false) sending (doing (EditorCommand [$kind ((written part of (choice $content))! $kind)]))
+    })
+  ]
+}.
+
+core {block kinds panel for BlockId $block in Labels $labels} (Html of AppEvent) {
+  panel called (labels $turnInto) as "for-block" around [
+    $ul [] ((choices to turn into in labels) map {
+      _ → choice.
+      choice choice chosen (false) sending (doing (EditorCommand [$blockKind [$block block, $kind ((written part of (choice $content))! $kind)]]))
+    })
+  ]
+}.
+
+Struct [$color TextColor, $name U8String] → NamedTextColor.
+
+Struct [$color BackgroundColor, $name U8String] → NamedBackground.
+
+core {text colors in Labels $labels} (List of NamedTextColor) {
+  [
+    NamedTextColor [$color (TextColor [$gray (nothing)]), $name (labels $gray)], NamedTextColor [$color (TextColor [$brown (nothing)]), $name (labels $brown)],
+    NamedTextColor [$color (TextColor [$orange (nothing)]), $name (labels $orange)], NamedTextColor [$color (TextColor [$yellow (nothing)]), $name (labels $yellow)],
+    NamedTextColor [$color (TextColor [$green (nothing)]), $name (labels $green)], NamedTextColor [$color (TextColor [$blue (nothing)]), $name (labels $blue)],
+    NamedTextColor [$color (TextColor [$purple (nothing)]), $name (labels $purple)], NamedTextColor [$color (TextColor [$pink (nothing)]), $name (labels $pink)],
+    NamedTextColor [$color (TextColor [$red (nothing)]), $name (labels $red)]
+  ]
+}.
+
+core {backgrounds in Labels $labels} (List of NamedBackground) {
+  [
+    NamedBackground [$color (BackgroundColor [$gray (nothing)]), $name (labels $gray)], NamedBackground [$color (BackgroundColor [$brown (nothing)]), $name (labels $brown)],
+    NamedBackground [$color (BackgroundColor [$orange (nothing)]), $name (labels $orange)], NamedBackground [$color (BackgroundColor [$yellow (nothing)]), $name (labels $yellow)],
+    NamedBackground [$color (BackgroundColor [$green (nothing)]), $name (labels $green)], NamedBackground [$color (BackgroundColor [$blue (nothing)]), $name (labels $blue)],
+    NamedBackground [$color (BackgroundColor [$purple (nothing)]), $name (labels $purple)], NamedBackground [$color (BackgroundColor [$pink (nothing)]), $name (labels $pink)],
+    NamedBackground [$color (BackgroundColor [$red (nothing)]), $name (labels $red)], NamedBackground [$color (BackgroundColor [$lime (nothing)]), $name (labels $lime)],
+    NamedBackground [$color (BackgroundColor [$aqua (nothing)]), $name (labels $aqua)]
+  ]
+}.
+
+core {swatch U8String $name with U8String $class called U8String $label doing EditorCommand $command} (Html of AppEvent) {
+  $button [$class ["swatch", class], $ariaLabel ([label, name] separated by ": "), $title name, $onclick (doing command)] "A"
+}.
+
+core {colors panel in Labels $labels} (Html of AppEvent) {
+  panel called (labels $color) as "for-selection" around [
+    $h3 [] (labels $textColor),
+    $div [$class "swatches"] [
+      swatch (labels $defaultColor) with "" called (labels $textColor) doing (EditorCommand [$color (nothing)]),
+      group of ((text colors in labels) map {
+        _ → named.
+        swatch (named $name) with ((named $color) match {["color", U8String of (_ $name)] separated by "-"}) called (labels $textColor) doing (EditorCommand [$color (named $color)])
+      })
+    ],
+    $h3 [] (labels $backgroundColor),
+    $div [$class "swatches"] [
+      swatch (labels $defaultColor) with "" called (labels $backgroundColor) doing (EditorCommand [$background (nothing)]),
+      group of ((backgrounds in labels) map {
+        _ → named.
+        swatch (named $name) with ((named $color) match {["background", U8String of (_ $name)] separated by "-"}) called (labels $backgroundColor) doing (EditorCommand [$background (named $color)])
+      })
+    ]
+  ]
+}.
+
+core {link panel with U8String $address in Labels $labels} (Html of AppEvent) {
+  $div [$class ["panel", "for-selection"], $role "group", $ariaLabel (labels $link)] [
+    $form [$class "field", $onsubmit (doing (EditorCommand [$acceptedLink (nothing)]))] [
+      $input [
+        $value address, $ariaLabel (labels $link), $placeholder (labels $linkHint), $autofocus (true), $inputmode "url",
+        $oninput (with text {doing (EditorCommand [$typedLink _])}), $onkeydown ((doing (EditorCommand [$close (nothing)])) on key "Escape")
+      ] [],
+      $button [$type "submit", $class "main"] (labels $save)
+    ],
+    $p [$class "quiet"] (labels $wrongLink),
+    $button [$class "wide", $onclick (doing (EditorCommand [$removedLink (nothing)]))] (labels $removeLink)
+  ]
+}.
+
+core {block action U8String $name shown as U8String $icon doing EditorCommand $command} (Item of AppEvent) {
+  $li [] [
+    $button [$class "wide", $onclick (doing command)] [$span [$class "action-icon", $ariaHidden (true)] icon, text name]
+  ]
+}.
+
+core {block menu for BlockId $block in Labels $labels with text Boolean $hasText} (Html of AppEvent) {
+  panel called (labels $blockActions) as "for-block" around [
+    $ul [] [
+      block action (labels $delete) shown as "🗑️" doing (EditorCommand [$remove block]),
+      block action (labels $duplicate) shown as "⧉" doing (EditorCommand [$duplicate block]),
+      (block action (labels $turnInto) shown as "↻" doing (EditorCommand [$showBlockKinds block])) when hasText,
+      block action (labels $moveUp) shown as "↑" doing (EditorCommand [$up block]),
+      block action (labels $moveDown) shown as "↓" doing (EditorCommand [$down block])
+    ]
+  ]
+}.
+
+core {menus of Editor $editor in Labels $labels} (Html of AppEvent) {
+  (editor $panel) match [
+    $nothing {no html},
+    $slash {
+      _ → menu.
+      (letters for menu in editor) match [$none {no html}, $some {slash menu for _ with (menu $chosen) in labels}]
+    },
+    $kinds {kinds panel in labels},
+    $colors {colors panel in labels},
+    $link {link panel with _ in labels},
+    $block {
+      _ → block.
+      block menu for block in labels with text ((kind of block in (draft of editor)) is there)
+    },
+    $blockKinds {block kinds panel for _ in labels}
+  ] → panel.
+  # A tap on the rest of the page closes what is open.
+  group of [
+    ($div [$class "behind", $onclick (doing (EditorCommand [$close (nothing)]))] []) when (not (((editor $panel) is the menu of kinds) or ((editor $panel) equals (Panel [$nothing (nothing)])))),
+    panel
+  ]
+}.

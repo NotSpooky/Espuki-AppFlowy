@@ -233,3 +233,14 @@ shell {claim the folder DataFolder $folder} Claim {
     }
   ]
 }.
+
+core {terminal} FilePath {FilePath of "/dev/stderr"}.
+
+# Says something to who started the app. The standard output has the messages for the window.
+shell {tell the terminal U8String $line} Nothing {
+  open file (terminal) to append; match [
+    # Without a terminal there is nobody to tell.
+    $failed {nothing},
+    $succeeded {(put line in _) match [$saved {nothing}, $failed {nothing}]}
+  ]
+}.

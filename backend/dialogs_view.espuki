@@ -1,0 +1,161 @@
+# What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
+# goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "emojis.espuki".
+import "html/html.espuki".
+import "identifiers.espuki" only [PageId].
+import "kinds.espuki" only [{_ has _}, {small letters of _}].
+import "labels.espuki" only [Labels].
+import "state.espuki".
+import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
+import "workspace.espuki".
+
+core {closing} AppEvent {AppEvent [$closedDialog (nothing)]}.
+
+core {sheet U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts} (Html of AppEvent) {
+  $dialog [$class "sheet", $open (true), $ariaLabel title, $onclose (closing)] [
+    $header [] [
+      $strong [] title,
+      $button [$class "icon", $ariaLabel (labels $close), $title (labels $close), $onclick (closing)] "✕"
+    ],
+    group of parts
+  ]
+}.
+
+core {action U8String $name shown as U8String $icon sending AppEvent $event} (Item of AppEvent) {
+  $li [] [$button [$class "wide", $onclick event] [$span [$class "action-icon", $ariaHidden (true)] icon, text name]]
+}.
+
+core {menu of PageId $page in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (page of (app $workspace)) match [
+    $none {no html},
+    $some {
+      _ $content → content.
+      page is a favorite in (app $workspace) → isFavorite.
+      sheet (name of content in labels) in labels around [
+        $ul [$class "actions"] [
+          action (labels $rename) shown as "✏️" sending (opening of dialog (Dialog [$rename [$page page, $name (content $name)]])),
+          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page page, $search ""]])),
+          action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as "⭐" sending (AppEvent [$marked page]),
+          action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
+          action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp page]),
+          action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown page]),
+          action (labels $moveTo) shown as "→" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
+          action (labels $collapseAll) shown as "▸" sending (AppEvent [$collapsedAll page]),
+          action (labels $delete) shown as "🗑️" sending (AppEvent [$trashed page])
+        ]
+      ]
+    }
+  ]
+}.
+
+core {rename U8String $name in Labels $labels} (Html of AppEvent) {
+  sheet (labels $rename) in labels around [
+    $form [$class "field", $onsubmit (AppEvent [$acceptedName (nothing)])] [
+      $input [
+        $value name, $ariaLabel (labels $pageName), $placeholder (labels $untitled), $autofocus (true),
+        $oninput (with text {AppEvent [$typedName _]})
+      ] [],
+      $button [$type "submit", $class "main"] (labels $save)
+    ]
+  ]
+}.
+
+core {search field U8String $text called U8String $label} (Html of AppEvent) {
+  $input [
+    $type "search", $class "search", $value text, $ariaLabel label, $placeholder label, $oninput (with text {AppEvent [$searched _]})
+  ] []
+}.
+
+core {emoji button EmojiChoice $choice} (Html of AppEvent) {
+  $button [
+    $class "emoji", $ariaLabel (choice $words), $title (choice $words), $onclick (AppEvent [$gaveIcon (choice $emoji)])
+  ] (choice $emoji)
+}.
+
+core {icon picker with U8String $search in Labels $labels} (Html of AppEvent) {
+  small letters of search → wanted.
+  (emojis) keep {((_ $words) has wanted) or ((_ $emoji) equals search)} → found.
+  (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
+  sheet (labels $changeIcon) in labels around [
+    search field search called (labels $searchEmoji),
+    ($button [$class ["wide", "main"], $onclick (AppEvent [$gaveIcon search])] ([labels $ownEmoji, search] separated by " ")) when isOwn,
+    ((length of found) equals 0) match [
+      $true {($p [$class "quiet"] (labels $noEmoji)) when (not isOwn)},
+      $false {$div [$class "emojis"] (found map {emoji button _})}
+    ],
+    $button [$class "wide", $onclick (AppEvent [$gaveIcon (nothing)])] (labels $removeIcon)
+  ]
+}.
+
+core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  app $workspace → workspace.
+  small letters of search → wanted.
+  (order of workspace) keep {(page can go inside ((PageId?) [$some _]) in workspace) and ((small letters of (name of ((_ of workspace)! $content) in labels)) has wanted)} → places.
+  sheet (labels $movePageTo) in labels around [
+    search field search called (labels $searchPages),
+    $ul [$class "actions"] [
+      (action (labels $topOfWorkspace) shown as "⌂" sending (AppEvent [$movedInside (nothing)])) when (search equals ""),
+      group of (places map {
+        _ → place.
+        (place of workspace)! $content → content.
+        $li [$key (U8String of place)] [
+          $button [$class "wide", $onclick (AppEvent [$movedInside place])] [
+            $span [$class "action-icon", $ariaHidden (true)] (icon of content), text (name of content in labels)
+          ]
+        ]
+      })
+    ]
+  ]
+}.
+
+core {question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels} (Html of AppEvent) {
+  sheet title in labels around [
+    $p [] hint,
+    $div [$class "answers"] [
+      $button [$onclick (closing)] (labels $cancel),
+      $button [$class "main", $onclick event] answer
+    ]
+  ]
+}.
+
+core {theme choices with Theme $chosen in Labels $labels} (Html of AppEvent) {
+  [
+    ThemeChoice [$theme (Theme [$system (nothing)]), $name (labels $systemTheme)],
+    ThemeChoice [$theme (Theme [$light (nothing)]), $name (labels $lightTheme)],
+    ThemeChoice [$theme (Theme [$dark (nothing)]), $name (labels $darkTheme)]
+  ] → choices.
+  sheet (labels $theme) in labels around [
+    $ul [$class "actions"] (choices map {
+      _ → choice.
+      (choice $theme) equals chosen → isChosen.
+      $li [] [
+        $button [$class ["wide", "chosen" when isChosen], $ariaPressed isChosen, $onclick (AppEvent [$themed (choice $theme)])] (choice $name)
+      ]
+    })
+  ]
+}.
+
+Struct [$theme Theme, $name U8String] → ThemeChoice.
+
+core {dialog of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $dialog) match [
+    $nothing {no html},
+    $menu {menu of _ in app},
+    $rename {rename (_ $name) in labels},
+    $icon {icon picker with (_ $search) in labels},
+    $move {move (_ $page) with (_ $search) in app},
+    $delete {
+      question (labels $deletePermanently) with (labels $deletePermanentlyQuestion) answered by (labels $deletePermanently) sending (AppEvent [$deleted _]) in labels
+    },
+    $deleteAll {
+      question (labels $deleteAllQuestion) with (labels $deleteAllHint) answered by (labels $deleteAll) sending (AppEvent [$deletedAll (nothing)]) in labels
+    },
+    $restoreAll {
+      question (labels $restoreAllQuestion) with (labels $restoreAllHint) answered by (labels $restoreAll) sending (AppEvent [$restoredAll (nothing)]) in labels
+    },
+    $theme {theme choices with ((app $settings) $theme) in labels}
+  ]
+}.

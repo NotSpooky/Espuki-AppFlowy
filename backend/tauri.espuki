@@ -1,0 +1,82 @@
+# Desktop apps: the backend of a Tauri app is an Espuki program, and the page
+# in its window asks it for work. The program `espuki-tauri` of this repository creates an app
+# with a copy of this file, which its backend imports with `import "tauri.espuki".`
+#
+# The window (a Rust program, `template/src-tauri/src/backend.rs`) starts the backend and talks with it
+# through its standard input and output, one message in each line. A line has three parts with a tab
+# between each two, and the last one is a JSON text, which never holds a tab or a line break. The
+# window sends requests, each with its number and the name of a command. The backend writes `answer` or
+# `refusal` with the number of a request, or `event` with the name of an event, whenever it wants: the
+# answers can have any order, so the backend can work on several requests with async blocks. The input
+# ends when the window closes. The backend must print nothing else; `print error _` writes to the
+# terminal that started the app.
+#
+# The page reads the text of a refusal as it is, also the texts that `hide _ in error messages`
+# replaces in the reports of the program.
+
+import "json".
+
+# A request of the page: its number, which its answer repeats, the name of its command and the JSON
+# value that the page sent with it, or why the module "json" cannot read it. A page can cause that, for
+# example with a text that ends in the middle of a character.
+Struct [$number NaturalNumber, $command U8String, $payload (Validated of Json)] → TauriRequest.
+
+# What the window sends: a request, or the end of the requests, after which the backend finishes.
+Sum [$request TauriRequest, $closed Nothing] → TauriMessage.
+
+# A line of the window that is not a request, with the reason.
+core {invalid tauri line because U8String $reason} (Validated of TauriMessage) {
+  (Validated of TauriMessage) [$invalid (ValidationError [$message (("The window sent a line that is not a request: " joined with reason) joined with ".")])]
+}.
+
+# The message in a line of the window, or the end of the requests when there is no line.
+core {tauri message in (U8String?) $line} (Validated of TauriMessage) {
+  line match [
+    $none {(Validated of TauriMessage) [$valid (TauriMessage [$closed (nothing)])]},
+    $some {
+      _ split by "\t" → parts.
+      ((length of parts) equals 3) match [
+        $false {invalid tauri line because "it needs a number, a command and a JSON text, with a tab between each two"},
+        $true {
+          (NaturalNumber from (parts at 0)) match [
+            $none {invalid tauri line because "it must start with the number of the request"},
+            $some {
+              TauriRequest [$number _, $command (parts at 1), $payload (json value of (parts at 2))] → request.
+              (Validated of TauriMessage) [$valid (TauriMessage [$request request])]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The next message of the window, once it sends one. Other async blocks run meanwhile.
+input {next tauri message} (Validated of TauriMessage) {read line; tauri message in _}.
+
+# A line for the window.
+core {tauri line U8String $kind for U8String $target with JsonText $content} TerminalText {
+  [kind, target, content $text] separated by "\t"; TerminalText of _
+}.
+
+# The line that gives the page the result of a request.
+core {answer to TauriRequest $request with JsonText $result} TerminalText {
+  tauri line "answer" for (U8String of (request $number)) with result
+}.
+
+# The line that tells the page why a request has no result.
+core {refusal of TauriRequest $request because U8String $reason} TerminalText {
+  tauri line "refusal" for (U8String of (request $number)) with (json of reason)
+}.
+
+# Whether Tauri accepts a character in the name of an event.
+core {event name character Char $character} Boolean {
+  ((List of Char) of "-/:_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") contains character
+}.
+
+# The line that sends an event with a value to the page, which hears it with `listen`.
+core {tauri event U8String $name with JsonText $value} TerminalText {
+  assert ((length of name) greater than 0) because "A Tauri event needs a name.".
+  assert (((List of Char) of name) all {event name character _}) because "The name of a Tauri event has only ASCII letters, digits, `-`, `/`, `:` and `_`.".
+  tauri line "event" for name with value
+}.

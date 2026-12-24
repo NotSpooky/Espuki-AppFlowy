@@ -1,0 +1,617 @@
+# The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
+# gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "block_actions.espuki" only [{copies of _ with _}].
+import "blocks.espuki" only [BlockTree].
+import "document.espuki" only [Document, {document of _}].
+import "editor.espuki" only [EditorAction, Editor, EditorMessage, {_ after _ at _}, {_ entered from the title}, {editor of _ with _}].
+import "editor_commands.espuki" only [EditorCommand, {_ after _ at _}, {_ taking the chosen kind in _ at _}].
+import "identifiers.espuki" only [Names, PageId, {_ after giving _}, {names from _}, {new page _ after _}].
+import "json" only [{json value of _}].
+import "json_values.espuki" only [{json from _}, {value of _ in _}].
+import "kept.espuki".
+import "labels.espuki" only [Labels].
+import "lists.espuki" only [{_ is there}].
+import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
+import "workspace.espuki".
+
+Sum [$system Nothing, $light Nothing, $dark Nothing] → Theme.
+
+# What the app remembers for a person that is no part of their pages.
+# @contract kept-files
+Struct [$theme Theme, $expanded (List of PageId), $last PageId?] → Settings.
+
+core {first settings} Settings {Settings [$theme (Theme [$system (nothing)]), $expanded [], $last (nothing)]}.
+
+# How a file goes to the disk. After a save that failed, the end of the file can have half of a line, so the next save
+# writes the whole file.
+Struct [$code U8String, $isWhole Boolean] → FileState.
+
+# The page that is open.
+Struct [$page PageId, $editor Editor, $file FileState] → OpenPage.
+
+# What the place of the document shows.
+Sum [$nothing Nothing, $page OpenPage, $trash Nothing, $damaged (Struct [$page PageId, $problem U8String])] → Shown.
+
+# What is open over the page. Only one thing can be.
+Sum [
+  $nothing Nothing,
+  $menu PageId,
+  $rename (Struct [$page PageId, $name U8String]),
+  $icon (Struct [$page PageId, $search U8String]),
+  $move (Struct [$page PageId, $search U8String]),
+  $delete PageId,
+  $deleteAll Nothing,
+  $restoreAll Nothing,
+  $theme Nothing
+] → Dialog.
+
+Struct [
+  $labels Labels,
+  $names Names,
+  $workspace Workspace,
+  $file FileState,
+  # What the file of the workspace does not have.
+  $unsaved (List of WorkspaceChange),
+  $settings Settings,
+  $savedSettings Settings,
+  $shown Shown,
+  $dialog Dialog,
+  # The tree over the page, for small screens.
+  $isTreeOpen Boolean,
+  $dragged PageId?,
+  # Why the last save failed.
+  $problem U8String?
+] → App.
+
+# What a page shows: the app, or why it does not.
+Sum [$starting Nothing, $ready App, $refused U8String, $elsewhere Nothing] → Screen.
+
+# A page of the program: its number among the ones that asked for the workspace, and what it shows.
+Struct [$number NaturalNumber, $screen Screen] → Session.
+
+core {new session} Session {Session [$number 0, $screen (Screen [$starting (nothing)])]}.
+
+Sum [$before PageId, $inside PageId, $atEnd Nothing] → DropPlace.
+
+# What a person does. Everything that has to do with the text of a document is in `$editor` and `$command`.
+Sum [
+  $started Nothing,
+  # A message of `ui/editor.js`, as JSON.
+  $said U8String,
+  $command EditorCommand,
+  $opened PageId,
+  $showedTrash Nothing,
+  $added PageId?,
+  $expanded PageId,
+  $collapsedAll PageId,
+  $titled U8String,
+  $leftTitle Nothing,
+  $openedDialog Dialog,
+  $closedDialog Nothing,
+  $typedName U8String,
+  $acceptedName Nothing,
+  $searched U8String,
+  $gaveIcon U8String?,
+  $marked PageId,
+  $duplicated PageId,
+  $trashed PageId,
+  $restored PageId,
+  $restoredAll Nothing,
+  $deleted PageId,
+  $deletedAll Nothing,
+  $movedInside PageId?,
+  $movedUp PageId,
+  $movedDown PageId,
+  $dragged PageId,
+  $dropped DropPlace,
+  $switchedTree Boolean,
+  $themed Theme,
+  $triedAgain Nothing,
+  $tookOver Nothing
+] → AppEvent.
+
+# --- Tasks ---
+
+# What has to happen on the disk for an event, in this order: files of pages that the workspace will name, the page to
+# open, and the files that the workspace does not name any more.
+Sum [
+  $create (Struct [$page PageId, $text U8String]),
+  $copy (List of CopiedPage),
+  $read PageId,
+  $forget (List of PageId)
+] → Task.
+
+Struct [$app App, $before (List of Task), $after (List of Task)] → Step.
+
+core {App $app alone} Step {Step [$app app, $before [], $after []]}.
+
+core {Step $step after first Task $task} Step {step with [$before ([task] followed by (step $before))]}.
+
+core {Step $step and then Task $task} Step {step with [$after ((step $after) followed by [task])]}.
+
+# --- Opening ---
+
+core {new file} FileState {FileState [$code "", $isWhole (true)]}.
+
+core {file after (Kept of (Type $value)) $kept} FileState {
+  # A long list of changes makes the file slow to read, so the next save writes it again without them.
+  FileState [$code (kept $code), $isWhole ((kept $isTorn) or ((kept $changes) greater than 1000))]
+}.
+
+# The names for the blocks of a page that opens, which come from a name that nothing else gets.
+core {names for a page after Names $names} Names {names from (U8String of (new page 0 after names))}.
+
+core {text of a new page with (List of BlockTree) $trees} U8String {(whole file of (document of trees)!) $text}.
+
+# The app for a person who never used it: a workspace with a page that shows what a page can have, as in the original.
+core {first app with Names $names in Labels $labels} Step {
+  new page 1 after names → page.
+  App [
+    $labels labels, $names (names after giving 2), $workspace (empty workspace), $file (new file), $unsaved [], $settings (first settings),
+    $savedSettings (first settings), $shown (Shown [$nothing (nothing)]), $dialog (no dialog), $isTreeOpen (false), $dragged (nothing),
+    $problem (nothing)
+  ] → app.
+  (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
+  app changing [adding page named (labels $welcome) inside (nothing) in (app $workspace)] → started.
+  (started opening page) after first (Task [$create [$page page, $text (text of a new page with trees)]])
+}.
+
+# The app with a workspace that was on the disk, which opens the last page again.
+core {app with (Kept of Workspace) $kept and Settings $settings and Names $names in Labels $labels} Step {
+  App [
+    $labels labels, $names names, $workspace (kept $value), $file (file after kept), $unsaved [], $settings settings, $savedSettings settings,
+    $shown (Shown [$nothing (nothing)]), $dialog (no dialog), $isTreeOpen (false), $dragged (nothing), $problem (nothing)
+  ] → app.
+  (settings $last) match [$none {nothing}, $some {(_ of (kept $value)) match [$none {nothing}, $some {settings $last}]}] → (PageId?) last.
+  last match [
+    $some {app opening _},
+    $none {(first of (((kept $value) $pages) $top)) match [$none {app alone}, $some {app opening _}]}
+  ]
+}.
+
+core {no dialog} Dialog {Dialog [$nothing (nothing)]}.
+
+core {App $app without a dialog} App {app with [$dialog (no dialog)]}.
+
+# Opens a page. The file is read after the changes of the page before are on the disk, and a page whose changes are not
+# there stays open.
+core {App $app opening PageId $page} Step {
+  ((app $problem) is there) match [
+    $true {app alone},
+    $false {(((app without a dialog) with [$isTreeOpen (false)]) alone) after first (Task [$read page])}
+  ]
+}.
+
+core {App $app remembering Settings $settings} App {app with [$settings settings]}.
+
+core {(Validated of (FileReading of (Type $value)) or U8String) $reading or its problem} Boolean {reading match [$invalid {false}, $valid {true}]}.
+
+# The app after it read the file of a page.
+core {App $app with the file of PageId $page read as (FileReading of Document) $reading} App {
+  (app remembering ((app $settings) with [$last page])) → next.
+  reading match [
+    $damaged {next with [$shown (Shown [$damaged [$page page, $problem _]])]},
+    $kept {
+      _ → kept.
+      # A page without a name starts in its title, as in the original.
+      ((page page in (next $workspace)) match [$none {false}, $some {(_ $name) equals ""}]) → isNew.
+      (editor of (kept $value) with (names for a page after (next $names))) with [$leaves isNew] → editor.
+      next with [
+        $names ((next $names) after giving 1),
+        $shown (Shown [$page (OpenPage [$page page, $editor editor, $file (file after kept)])])
+      ]
+    }
+  ]
+}.
+
+core {App $app without the file of PageId $page because U8String $problem} App {
+  app with [$shown (Shown [$damaged [$page page, $problem problem]])]
+}.
+
+# The page that a person sees, if there is one.
+core {page in Shown $shown} PageId? {
+  shown match [$nothing {nothing}, $trash {nothing}, $page {(PageId?) [$some (_ $page)]}, $damaged {(PageId?) [$some (_ $page)]}]
+}.
+
+core {editor in App $app} Editor? {
+  (app $shown) match [$page {(Editor?) [$some (_ $editor)]}, $nothing {nothing}, $trash {nothing}, $damaged {nothing}]
+}.
+
+core {App $app with Editor $editor} App {
+  (app $shown) match [
+    $page {
+      _ → open.
+      app with [$shown (Shown [$page (open with [$editor editor])])]
+    },
+    $nothing {app}, $trash {app}, $damaged {app}
+  ]
+}.
+
+core {App $app changing its editor with (Block [$input Editor, $result Editor]) $change} App {
+  (editor in app) match [$none {app}, $some {app with (change of _)}]
+}.
+
+# --- The workspace ---
+
+core {App $app changing (List of WorkspaceChange) $changes} App {
+  changes fold from app {
+    _ → step.
+    step $accumulated → now.
+    step $item → change.
+    ((now $workspace) after change) → next.
+    assert (next is there) because "The changes that the app makes fit the workspace that it has.".
+    now with [$workspace next!, $unsaved ((now $unsaved) followed by [change])]
+  }
+}.
+
+core {App $app trying WorkspaceChange? $change} App {change match [$none {app}, $some {app changing [_]}]}.
+
+core {App $app with PageId $page expanded} App {
+  (app $settings) $expanded → expanded.
+  (expanded contains page) match [
+    $true {app},
+    $false {app remembering ((app $settings) with [$expanded (expanded followed by [page])])}
+  ]
+}.
+
+core {App $app with (List of PageId) $pages collapsed} App {
+  app remembering ((app $settings) with [$expanded (((app $settings) $expanded) keep {not (pages contains _)})])
+}.
+
+# A new page opens at once, as in the original.
+core {App $app adding a page inside PageId? $parent} Step {
+  ((app $problem) is there) match [
+    $true {app alone},
+    $false {
+      new page 0 after (app $names) → page.
+      (app with [$names ((app $names) after giving 1)]) changing [adding page named "" inside parent in (app $workspace)] → added.
+      ((parent match [$none {added}, $some {added with _ expanded}]) opening page) after first (Task [$create [$page page, $text (text of a new page with [])]])
+    }
+  ]
+}.
+
+core {name shown for U8String $name in App $app} U8String {(name is blank) match [$true {(app $labels) $untitled}, $false {name}]}.
+
+# A copy of a page with the ones inside it, right after it. It opens, as in the original.
+core {App $app duplicating PageId $page} Step {
+  app $workspace → workspace.
+  ((page of workspace) is there) and (not ((app $problem) is there)) → canCopy.
+  canCopy match [
+    $false {app alone},
+    $true {
+      names in (tree of page in workspace) → pages.
+      (pages numbered) map {CopiedPage [$page (_ $item), $copy (new page (_ $index) after (app $names))]} → copies.
+      [name shown for (((page of workspace)! $content) $name) in app, (app $labels) $copySuffix] separated by "" → name.
+      (app with [$names ((app $names) after giving (length of pages))]) changing [duplicating page as copies named name in workspace] → copied.
+      (copied opening ((copies at 0) $copy)) after first (Task [$copy copies])
+    }
+  ]
+}.
+
+core {App $app throwing away PageId $page} Step {
+  ((page of (app $workspace)) is there) match [
+    $false {(app without a dialog) alone},
+    $true {
+      names in (tree of page in (app $workspace)) → gone.
+      ((app without a dialog) with gone collapsed) changing [trashing page in (app $workspace)] → next.
+      next alone
+    }
+  ]
+}.
+
+core {App $app restoring (List of Trashed) $pages} App {
+  pages fold from app {
+    _ → step.
+    step $accumulated → now.
+    now changing [restoring (step $item) in (now $workspace)]
+  }
+}.
+
+# Deletes some pages of the trash for good. Their files go after the workspace does not name them any more.
+core {App $app deleting (List of Trashed) $pages} Step {
+  flattened (pages map {names in (_ $tree)}) → gone.
+  (app without a dialog) changing [WorkspaceChange [$deleted pages]] → next.
+  (page in (next $shown)) match [$none {false}, $some {gone contains _}] → wasOpen.
+  wasOpen match [$true {next with [$shown (Shown [$trash (nothing)])]}, $false {next}] → left.
+  (left alone) and then (Task [$forget gone])
+}.
+
+core {App $app dropping PageId $page at DropPlace $place} WorkspaceChange? {
+  app $workspace → workspace.
+  place match [
+    $before {
+      _ → next.
+      ((next of workspace) is there) match [$true {moving page to (place before next in workspace) in workspace}, $false {nothing}]
+    },
+    $inside {
+      _ → holder.
+      ((holder of workspace) is there) match [
+        $true {moving page to (end of ((PageId?) [$some holder]) in workspace) in workspace},
+        $false {nothing}
+      ]
+    },
+    $atEnd {moving page to (end of (nothing) in workspace) in workspace}
+  ]
+}.
+
+# --- Dialogs ---
+
+core {App $app renaming PageId $page to U8String $name} App {
+  (page of (app $workspace)) match [
+    $none {app},
+    $some {
+      (((_ $content) $name) equals name) match [
+        $true {app},
+        $false {app changing [renaming page to name in (app $workspace)]}
+      ]
+    }
+  ]
+}.
+
+core {App $app accepting its dialog} App {
+  (app $dialog) match [
+    $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
+    $nothing {app}, $menu {app}, $icon {app}, $move {app}, $delete {app}, $deleteAll {app}, $restoreAll {app}, $theme {app}
+  ]
+}.
+
+core {App $app searching U8String $text} App {
+  (app $dialog) match [
+    $icon {app with [$dialog (Dialog [$icon (_ with [$search text])])]},
+    $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
+    $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
+    $nothing {app}, $menu {app}, $delete {app}, $deleteAll {app}, $restoreAll {app}, $theme {app}
+  ]
+}.
+
+core {App $app giving its page the icon U8String? $icon} App {
+  (app $dialog) match [
+    $icon {
+      _ $page → page.
+      ((page of (app $workspace)) is there) match [
+        $true {(app changing [giving page the icon icon in (app $workspace)]) without a dialog},
+        $false {app without a dialog}
+      ]
+    },
+    $nothing {app}, $rename {app}, $menu {app}, $move {app}, $delete {app}, $deleteAll {app}, $restoreAll {app}, $theme {app}
+  ]
+}.
+
+core {page to move in App $app} PageId? {
+  (app $dialog) match [
+    $move {(PageId?) [$some (_ $page)]},
+    $nothing {nothing}, $rename {nothing}, $menu {nothing}, $icon {nothing}, $delete {nothing}, $deleteAll {nothing},
+    $restoreAll {nothing}, $theme {nothing}
+  ]
+}.
+
+# --- Events ---
+
+# A change of a page that another change may have taken away.
+core {App $app if PageId $page is there after (Block [$input Workspace, $result WorkspaceChange?]) $change} App {
+  ((page of (app $workspace)) is there) match [
+    $true {(app trying (change of (app $workspace))) without a dialog},
+    $false {app without a dialog}
+  ]
+}.
+
+core {(WorkspaceChange) $change as a try} WorkspaceChange? {(WorkspaceChange?) [$some change]}.
+
+core {message in U8String $text} EditorMessage? {
+  (json value of text) match [$invalid {nothing}, $valid {value of EditorMessage in _}]
+}.
+
+core {App $app after AppEvent $event at Integer $now} Step {
+  event match [
+    $started {app alone},
+    $tookOver {app alone},
+    $said {
+      (message in _) match [
+        # The editor of the page is a part of the app, so another message is a mistake of the app or of somebody else.
+        $none {app alone},
+        $some {
+          _ → message.
+          ((message $action) equals (EditorAction [$menuAccepted (nothing)])) match [
+            $true {(app changing its editor with {((_ after message at now) taking the chosen kind in (app $labels) at now)}) alone},
+            $false {(app changing its editor with {_ after message at now}) alone}
+          ]
+        }
+      ]
+    },
+    $command {
+      _ → command.
+      (app changing its editor with {_ after command at now}) alone
+    },
+    $opened {app opening _},
+    $showedTrash {
+      ((app $problem) is there) match [
+        $true {app alone},
+        $false {((app without a dialog) with [$shown (Shown [$trash (nothing)]), $isTreeOpen (false)]) alone}
+      ]
+    },
+    $added {app adding a page inside _},
+    $expanded {
+      _ → page.
+      (((app $settings) $expanded) contains page) match [
+        $true {app with [page] collapsed},
+        $false {app with page expanded}
+      ]; _ alone
+    },
+    $collapsedAll {
+      _ → page.
+      ((page of (app $workspace)) is there) match [
+        $true {(app with (names in (tree of page in (app $workspace))) collapsed) without a dialog},
+        $false {app without a dialog}
+      ]; _ alone
+    },
+    $titled {
+      _ → name.
+      (page in (app $shown)) match [$none {app}, $some {app renaming _ to name}]; _ alone
+    },
+    $leftTitle {(app changing its editor with {_ entered from the title}) alone},
+    $openedDialog {(app with [$dialog _]) alone},
+    $closedDialog {(app without a dialog) alone},
+    $typedName {(app searching _) alone},
+    $searched {(app searching _) alone},
+    $acceptedName {(app accepting its dialog) alone},
+    $gaveIcon {(app giving its page the icon _) alone},
+    $marked {
+      _ → page.
+      (app if page is there after {(switching the mark of page in _) as a try}) alone
+    },
+    $duplicated {(app without a dialog) duplicating _},
+    $trashed {app throwing away _},
+    $restored {
+      (trashed _ in (app $workspace)) match [$none {app}, $some {app restoring [_]}]; _ alone
+    },
+    $restoredAll {((app restoring ((app $workspace) $trash)) without a dialog) alone},
+    $deleted {
+      (trashed _ in (app $workspace)) match [$none {(app without a dialog) alone}, $some {app deleting [_]}]
+    },
+    $deletedAll {app deleting ((app $workspace) $trash)},
+    $movedInside {
+      _ → parent.
+      (page to move in app) match [
+        $none {app},
+        $some {
+          _ → page.
+          app if page is there after {moving page to (end of parent in _) in _}
+        }
+      ]; _ alone
+    },
+    $movedUp {
+      _ → page.
+      (app if page is there after {moving page up in _}) alone
+    },
+    $movedDown {
+      _ → page.
+      (app if page is there after {moving page down in _}) alone
+    },
+    $dragged {(app with [$dragged _]) alone},
+    $dropped {
+      _ → place.
+      (app $dragged) match [
+        $none {app alone},
+        $some {
+          ((_ of (app $workspace)) is there) match [
+            $true {((app trying (app dropping (app $dragged)! at place)) with [$dragged (nothing)]) alone},
+            $false {(app with [$dragged (nothing)]) alone}
+          ]
+        }
+      ]
+    },
+    $switchedTree {(app with [$isTreeOpen _]) alone},
+    $themed {
+      _ → theme.
+      ((app remembering ((app $settings) with [$theme theme])) without a dialog) alone
+    },
+    $triedAgain {(app with [$problem (nothing)]) alone}
+  ]
+}.
+
+# --- Saving ---
+
+# A text for a file: the whole of it, or a line at its end.
+Sum [$workspace Nothing, $settings Nothing, $page PageId] → SavedFile.
+
+Struct [$file SavedFile, $isWhole Boolean, $text U8String] → Save.
+
+# The app when everything that it has is on the disk, and what has to go there for that.
+Struct [$app App, $saves (List of Save)] → Saving.
+
+core {Saving $saving with the page} Saving {
+  saving $app → app.
+  (app $shown) match [
+    $page {
+      _ → open.
+      open $editor → editor.
+      open $file → file.
+      editor $unsaved → operations.
+      ((length of operations) equals 0) match [
+        $true {saving},
+        $false {
+          (file $isWhole) match [
+            $true {whole file of (editor $document)},
+            $false {line with (json from operations) after (file $code)}
+          ] → line.
+          open with [$editor (editor with [$unsaved []]), $file (FileState [$code (line $code), $isWhole (false)])] → saved.
+          Saving [
+            $app (app with [$shown (Shown [$page saved])]),
+            $saves ((saving $saves) followed by [
+              Save [$file (SavedFile [$page (open $page)]), $isWhole (file $isWhole), $text (line $text)]
+            ])
+          ]
+        }
+      ]
+    },
+    $nothing {saving}, $trash {saving}, $damaged {saving}
+  ]
+}.
+
+core {Saving $saving with the workspace} Saving {
+  saving $app → app.
+  app $unsaved → changes.
+  app $file → file.
+  ((length of changes) equals 0) match [
+    $true {saving},
+    $false {
+      (file $isWhole) match [
+        $true {whole file of (app $workspace)},
+        $false {line with (json from changes) after (file $code)}
+      ] → line.
+      Saving [
+        $app (app with [$unsaved [], $file (FileState [$code (line $code), $isWhole (false)])]),
+        $saves ((saving $saves) followed by [
+          Save [$file (SavedFile [$workspace (nothing)]), $isWhole (file $isWhole), $text (line $text)]
+        ])
+      ]
+    }
+  ]
+}.
+
+core {Saving $saving with the settings} Saving {
+  saving $app → app.
+  ((app $settings) equals (app $savedSettings)) match [
+    $true {saving},
+    $false {
+      Saving [
+        $app (app with [$savedSettings (app $settings)]),
+        $saves ((saving $saves) followed by [
+          Save [$file (SavedFile [$settings (nothing)]), $isWhole (true), $text ((start of a file with (json from (app $settings)) holding "settings") $text)]
+        ])
+      ]
+    }
+  ]
+}.
+
+# What has to go to the disk after an event. After a save that failed, nothing goes there until the person or a timer
+# tries again, and everything stays in the state.
+core {saving App $app} Saving {
+  Saving [$app app, $saves []] → start.
+  ((app $problem) is there) match [
+    $true {start},
+    $false {((start with the page) with the workspace) with the settings}
+  ]
+}.
+
+core {FileState $file to write whole} FileState {file with [$isWhole (true)]}.
+
+# The app after a save failed: the one before the save, whose files go whole to the disk the next time.
+core {App $app after a save that failed because U8String $problem} App {
+  app with [$problem problem, $file ((app $file) to write whole)] → failed.
+  (failed $shown) match [
+    $page {
+      _ → open.
+      failed with [$shown (Shown [$page (open with [$file ((open $file) to write whole)])])]
+    },
+    $nothing {failed}, $trash {failed}, $damaged {failed}
+  ]
+}.
+
+core {settings in the file U8String $text} Settings {
+  lines of the file text holding "settings" → checked.
+  ((checked $problem) is there) match [
+    $true {first settings},
+    $false {(value of Settings in ((checked $lines) at 0)) match [$none {first settings}, $some {_}]}
+  ]
+}.

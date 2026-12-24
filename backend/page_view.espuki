@@ -1,0 +1,187 @@
+# The whole page: the tree beside the page that is open, and what is over them.
+import "dialogs_view.espuki" only [{dialog of _}].
+import "editor_view.espuki" only [{document _ in _}, {menus of _ in _}, {toolbar of _ in _}].
+import "html/html.espuki".
+import "identifiers.espuki" only [PageId].
+import "labels.espuki" only [Labels, {english labels}].
+import "state.espuki".
+import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}, {tree of _}].
+import "workspace.espuki".
+
+core {name of theme Theme $theme} U8String {theme match {U8String of (_ $name)}}.
+
+# The pages around the one that is open, which a person can go to.
+core {way of PageId $page in App $app} (Html of AppEvent) {
+  app $workspace → workspace.
+  app $labels → labels.
+  $nav [$class "way", $ariaLabel (labels $workspace)] ((way to page in workspace) map {
+    _ → around.
+    $button [$key (U8String of around), $onclick (AppEvent [$opened around])] (name of ((around of workspace)! $content) in labels)
+  })
+}.
+
+core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $end} (Html of AppEvent) {
+  app $labels → labels.
+  $header [$class "bar"] [
+    $button [$class ["icon", "only-small"], $ariaLabel (labels $openTree), $title (labels $openTree), $onclick (AppEvent [$switchedTree (true)])] "☰",
+    middle, $span [$class "space"] [], end
+  ]
+}.
+
+core {buttons of page PageId $page in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  page is a favorite in (app $workspace) → isFavorite.
+  group of [
+    $button [
+      $class ["icon", "star"], $ariaPressed isFavorite, $ariaLabel (labels $favorites), $title (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]),
+      $onclick (AppEvent [$marked page])
+    ] (isFavorite match [$true {"★"}, $false {"☆"}]),
+    $button [$class "icon", $ariaLabel (labels $moreActions), $title (labels $moreActions), $onclick (opening of dialog (Dialog [$menu page]))] "⋯"
+  ]
+}.
+
+core {title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels} (Html of AppEvent) {
+  $div [$class "title"] [
+    $button [
+      $class "title-icon", $ariaLabel (labels $changeIcon), $title (labels $changeIcon), $onclick (opening of dialog (Dialog [$icon [$page page, $search ""]]))
+    ] ((content $icon) match [$none {labels $addIcon}, $some {_}]),
+    $h1 [$class "hidden"] (name of content in labels),
+    $form [$onsubmit (AppEvent [$leftTitle (nothing)])] [
+      $input [
+        $class "title-text", $value (content $name), $ariaLabel (labels $pageName), $placeholder (labels $untitled), $autofocus hasFocus, $autocomplete "off",
+        $oninput (with text {AppEvent [$titled _]}), $onkeydown ((AppEvent [$leftTitle (nothing)]) on key "ArrowDown")
+      ] []
+    ]
+  ]
+}.
+
+core {open page OpenPage $open in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  open $page → page.
+  open $editor → editor.
+  (page of (app $workspace)) match [
+    $some {
+      _ $content → content.
+      group of [
+        bar of app with (way of page in app) and (buttons of page page in app),
+        $article [$class "page", $key (U8String of page)] [
+          title of content for page with focus (editor $leaves) in labels,
+          document editor in labels,
+          toolbar of editor in labels,
+          menus of editor in labels
+        ]
+      ]
+    },
+    $none {
+      # A page in the trash, which a person can restore or delete.
+      (page page in (app $workspace)) match [
+        $none {bar of app with (no html) and (no html)},
+        $some {
+          group of [
+            bar of app with ($strong [] (name of _ in labels)) and (no html),
+            $div [$class "banner", $role "status"] [
+              $span [] (labels $pageInTrash),
+              $button [$onclick (AppEvent [$restored page])] (labels $restorePage),
+              $button [$onclick (opening of dialog (Dialog [$delete page]))] (labels $deletePermanently)
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {trashed page Trashed $trashed in Labels $labels} (Item of AppEvent) {
+  trashed $tree → tree.
+  tree $content → content.
+  $li [$key (U8String of (tree $id)), $class "trashed"] [
+    $span [$class "page-icon", $ariaHidden (true)] (icon of content),
+    $span [$class "page-text"] (name of content in labels),
+    $button [$onclick (AppEvent [$restored (tree $id)])] (labels $restore),
+    $button [$onclick (opening of dialog (Dialog [$delete (tree $id)]))] (labels $deletePermanently)
+  ]
+}.
+
+core {trash of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  reversed ((app $workspace) $trash) → pages.
+  group of [
+    bar of app with (no html) and (no html),
+    $article [$class "page"] [
+      $h1 [] (labels $trash),
+      ((length of pages) equals 0) match [
+        $true {
+          group of [$p [] (labels $emptyTrash), $p [$class "quiet"] (labels $emptyTrashHint)]
+        },
+        $false {
+          group of [
+            $div [$class "answers"] [
+              $button [$onclick (opening of dialog (Dialog [$restoreAll (nothing)]))] (labels $restoreAll),
+              $button [$onclick (opening of dialog (Dialog [$deleteAll (nothing)]))] (labels $deleteAll)
+            ],
+            $ul [$class "trash"] (pages map {trashed page _ in labels})
+          ]
+        }
+      ]
+    ]
+  ]
+}.
+
+core {message U8String $title with U8String $hint in App $app} (Html of AppEvent) {
+  group of [
+    bar of app with (no html) and (no html),
+    $article [$class "page"] [$p [$role "alert"] title, $p [$class "quiet"] hint]
+  ]
+}.
+
+core {problem of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $problem) match [
+    $none {no html},
+    $some {
+      $div [$class ["banner", "problem"], $role "alert"] [
+        $span [] ([labels $notSaved, _] separated by " "),
+        $button [$onclick (AppEvent [$triedAgain (nothing)])] (labels $tryAgain)
+      ]
+    }
+  ]
+}.
+
+core {app App $app} (Html of AppEvent) {
+  app $labels → labels.
+  $div [$class "app", $dataTheme (name of theme ((app $settings) $theme))] [
+    tree of app,
+    ($div [$class "behind-tree", $onclick (AppEvent [$switchedTree (false)])] []) when (app $isTreeOpen),
+    $main [] [
+      problem of app,
+      (app $shown) match [
+        $nothing {
+          group of [bar of app with (no html) and (no html), $article [$class "page"] [$p [$class "quiet"] (labels $noPageOpen)]]
+        },
+        $page {open page _ in app},
+        $trash {trash of app},
+        $damaged {message (labels $cannotOpenPage) with (_ $problem) in app}
+      ]
+    ],
+    dialog of app
+  ]
+}.
+
+core {notice U8String $title with U8String $hint and (Html of AppEvent) $answer} (Html of AppEvent) {
+  $main [$class "notice"] [$p [$role "alert"] title, $p [$class "quiet"] hint, answer]
+}.
+
+# What a page of the program shows.
+core {page of Session $session} (Html of AppEvent) {
+  english labels → labels.
+  (session $screen) match [
+    $starting {$main [$class "notice"] [$p [] (labels $opening)]},
+    $ready {app _},
+    $refused {
+      notice (labels $cannotOpenWorkspace) with _ and ($button [$onclick (AppEvent [$tookOver (nothing)])] (labels $tryAgain))
+    },
+    $elsewhere {
+      notice (labels $openElsewhere) with (labels $openElsewhereHint) and ($button [$onclick (AppEvent [$tookOver (nothing)])] (labels $useHere))
+    }
+  ]
+}.

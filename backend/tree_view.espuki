@@ -1,0 +1,116 @@
+# The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
+# a pointer that hovers, a right click or a drag.
+import "html/html.espuki".
+import "identifiers.espuki" only [PageId].
+import "labels.espuki" only [Labels].
+import "state.espuki".
+import "workspace.espuki".
+
+core {icon of Page $page} U8String {(page $icon) match [$none {"📄"}, $some {_}]}.
+
+core {name of Page $page in Labels $labels} U8String {
+  ((page $name) equals "") match [$true {labels $untitled}, $false {page $name}]
+}.
+
+core {opening of dialog Dialog $dialog} AppEvent {AppEvent [$openedDialog dialog]}.
+
+# The buttons of a page: add one inside, and the menu.
+core {buttons of PageId $page called U8String $name in Labels $labels} (Html of AppEvent) {
+  $span [$class "row-buttons"] [
+    $button [
+      $class "icon", $ariaLabel ([labels $moreActions, name] separated by ": "), $title (labels $moreActions),
+      $onclick (opening of dialog (Dialog [$menu page]))
+    ] "⋯",
+    $button [
+      $class "icon", $ariaLabel ([labels $newPageInside, name] separated by ": "), $title (labels $newPageInside),
+      $onclick (AppEvent [$added page])
+    ] "+"
+  ]
+}.
+
+core {row of PageId $page as Page $content chosen Boolean $isChosen in Labels $labels} (Html of AppEvent) {
+  $button [
+    $class "page-name", $ariaCurrent (isChosen match [$true {(U8String?) [$some "page"]}, $false {nothing}]), $onclick (AppEvent [$opened page])
+  ] [$span [$class "page-icon", $ariaHidden (true)] (icon of content), $span [$class "page-text"] (name of content in labels)]
+}.
+
+# A place between two pages where a person can leave the one that they drag.
+core {gap before PageId $page} (Html of AppEvent) {
+  $div [$class "gap", $ondrop (AppEvent [$dropped (DropPlace [$before page])])] []
+}.
+
+core {page item PageId $page in App $app} (Item of AppEvent) {
+  app $workspace → workspace.
+  app $labels → labels.
+  (page of workspace)! → placed.
+  placed $content → content.
+  placed $inside → inside.
+  ((app $settings) $expanded) contains page → isOpen.
+  (page in (app $shown)) equals ((PageId?) [$some page]) → isChosen.
+  name of content in labels → name.
+  (isOpen match [$true {labels $collapse}, $false {labels $expand}]) → action.
+  $li [$key (U8String of page)] [
+    (gap before page) when (not ((app $dragged) equals ((PageId?) of (nothing)))),
+    $div [
+      $class ["row", "chosen" when isChosen], $draggable (true), $ondragstart (AppEvent [$dragged page]),
+      $ondrop (AppEvent [$dropped (DropPlace [$inside page])])
+    ] [
+      $button [
+        $class ["icon", "arrow"], $ariaExpanded isOpen, $ariaLabel ([action, name] separated by ": "), $title action, $onclick (AppEvent [$expanded page])
+      ] (isOpen match [$true {"▾"}, $false {"▸"}]),
+      row of page as content chosen isChosen in labels,
+      buttons of page called name in labels
+    ],
+    (isOpen and ((length of inside) greater than 0)) match [
+      $true {$ul [] (inside map {page item _ in app})},
+      $false {no html}
+    ]
+  ]
+}.
+
+core {favorite PageId $page in App $app} (Item of AppEvent) {
+  app $labels → labels.
+  ((page of (app $workspace))! $content) → content.
+  $li [$key (U8String of page)] [
+    $div [$class "row"] [
+      row of page as content chosen ((page in (app $shown)) equals ((PageId?) [$some page])) in labels,
+      buttons of page called (name of content in labels) in labels
+    ]
+  ]
+}.
+
+core {tree of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  app $workspace → workspace.
+  workspace $favorites → favorites.
+  (workspace $pages) $top → top.
+  $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
+    $header [] [
+      $strong [] (labels $appName),
+      $button [$class ["icon", "only-small"], $ariaLabel (labels $closeTree), $title (labels $closeTree), $onclick (AppEvent [$switchedTree (false)])] "✕"
+    ],
+    ((length of favorites) greater than 0) match [
+      $false {no html},
+      $true {
+        $section [$ariaLabel (labels $favorites)] [
+          $h2 [] (labels $favorites), $ul [] (favorites map {favorite _ in app})
+        ]
+      }
+    ],
+    $section [$class "workspace", $ariaLabel (labels $workspace)] [
+      $div [$class "section-head"] [
+        $h2 [] (labels $workspace),
+        $button [$class "icon", $ariaLabel (labels $newPage), $title (labels $newPage), $onclick (AppEvent [$added (nothing)])] "+"
+      ],
+      ((length of top) equals 0) match [
+        $true {$p [$class "quiet"] (labels $noPages)},
+        $false {$ul [] (top map {page item _ in app})}
+      ],
+      ($div [$class ["gap", "end"], $ondrop (AppEvent [$dropped (DropPlace [$atEnd (nothing)])])] []) when (not ((app $dragged) equals ((PageId?) of (nothing))))
+    ],
+    $footer [] [
+      $button [$class "wide", $onclick (AppEvent [$showedTrash (nothing)])] [$span [$ariaHidden (true)] "🗑️ ", text (labels $trash)],
+      $button [$class "wide", $onclick (opening of dialog (Dialog [$theme (nothing)]))] [$span [$ariaHidden (true)] "🌗 ", text (labels $theme)]
+    ]
+  ]
+}.

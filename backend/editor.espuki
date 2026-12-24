@@ -66,11 +66,16 @@ Sum [
   $added BlockId,
   $opened BlockId,
   # From the first line to the title.
-  $leftUp Nothing
+  $leftUp Nothing,
+  # A press below the last block.
+  $below Nothing
 ] → EditorAction.
 
+# The page counts its messages, so that it knows when the editor has answered all of them.
 # @contract editor-messages
-Struct [$seen NaturalNumber, $selection Selection?, $action EditorAction] → EditorMessage.
+Struct [
+  $number NaturalNumber, $seen NaturalNumber, $selection Selection?, $action EditorAction
+] → EditorMessage.
 
 # --- The state ---
 
@@ -112,7 +117,11 @@ Struct [
   $panel Panel,
   $copy Copy?,
   # Whether the caret goes to the title.
-  $leaves Boolean
+  $leaves Boolean,
+  # How many times the editor asked the page to put the caret in the text, after a menu or the title had it.
+  $calls NaturalNumber,
+  # The last message of the page.
+  $answered NaturalNumber
 ] → Editor.
 
 core {no panel} Panel {Panel [$nothing (nothing)]}.
@@ -126,7 +135,7 @@ core {editor of Document $document with Names $names} Editor {
   Editor [
     $document (draft $document), $selection (nothing), $style (nothing), $names (draft $names), $undo [], $redo [], $changedAt (nothing),
     $revision 1, $news [Revision [$number 1, $steps [start (trees of (draft $document))], $unseen []]],
-    $unsaved (draft $operations), $panel (no panel), $copy (nothing), $leaves (false)
+    $unsaved (draft $operations), $panel (no panel), $copy (nothing), $leaves (false), $calls 0, $answered 0
   ]
 }.
 
@@ -525,6 +534,39 @@ core {Draft $draft switching BlockId $block} Draft {
   ]
 }.
 
+# The caret at the start of the first text, when the person leaves the title with Enter.
+core {Editor $editor entered from the title} Editor {
+  draft of editor → draft.
+  (first of ((draft $document) $top)) match [
+    $none {editor},
+    $some {
+      _ → first.
+      (editor with [$selection (caret at 0 of first), $leaves (false)]) calling the caret
+    }
+  ]
+}.
+
+core {Editor $editor calling the caret} Editor {editor with [$calls ((editor $calls) plus 1)!]}.
+
+# The empty paragraph at the end of a document, or a new one there.
+core {Draft $draft with a place to write at its end} Draft {
+  (last of ((draft $document) $top)) match [
+    $none {draft with an empty paragraph},
+    $some {
+      _ → block.
+      (written block in draft) match [
+        $none {draft with an empty paragraph},
+        $some {
+          (((_ $kind) equals (paragraph)) and ((size of (_ $text)) equals 0)) match [
+            $true {draft with the caret at 0 of block},
+            $false {draft with an empty paragraph}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
 # The first line of a document, when the caret is at its start and it is a paragraph: from there, Backspace goes to the
 # title and takes the line away when it is empty.
 core {caret is at the start of Draft $draft} Boolean {
@@ -657,7 +699,8 @@ core {Editor $editor after EditorAction $action seen NaturalNumber $seen at Inte
       _ → block.
       ((block of (editor $document)) is there) match [$true {editor with [$panel (Panel [$block block])]}, $false {editor}]
     },
-    $leftUp {editor going to the title}
+    $leftUp {editor going to the title},
+    $below {(editor turning a draft with {_ with a place to write at its end} at now) calling the caret}
   ]
 }.
 
@@ -678,5 +721,5 @@ core {Editor $editor after EditorMessage $message at Integer $now} Editor {
       ]
     }
   ] → selected.
-  selected after (message $action) seen seen at now; _ seen until seen; _ with its menu checked
+  (selected with [$answered (message $number)]) after (message $action) seen seen at now; _ seen until seen; _ with its menu checked
 }.
