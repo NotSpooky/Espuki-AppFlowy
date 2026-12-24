@@ -9,6 +9,8 @@
 # and `g-` (toggle, with a level, closed), `q`, `c` (callout), `code` and `---`, and the ones of `block_words.espuki`. How
 # a block looks goes after its word, as in `p:center,yellow,rtl`. In a result, `<b:text>` is a text in
 # bold, with `i`, `u`, `s`, `m` (code), `l` (link) and the names of the colors for the others. A line inside a text is `/`.
+import "../../backend/moments.espuki" only [{_ as _}, DateFormat].
+
 import "../../backend/blocks.espuki".
 
 import "../../backend/document.espuki".
@@ -168,7 +170,16 @@ core {signs of TextStyle $style} (List of U8String) {
     "m" when (style $code),
     (style $color) match [$none {""}, $some {name of color _}],
     (style $background) match [$none {""}, $some {["on ", name of background _] separated by ""}],
-    (style $link) match [$none {""}, $some {["l ", U8String of _] separated by ""}]
+    (style $link) match [$none {""}, $some {["l ", U8String of _] separated by ""}],
+    (style $mention) match [
+      $none {""},
+      $some {
+        _ match [
+          $page {["@", U8String of _] separated by ""},
+          $day {["@", _ as (DateFormat [$iso nothing])] separated by ""}
+        ]
+      }
+    ]
   ] keep {not (_ equals "")}
 }.
 

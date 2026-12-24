@@ -97,10 +97,10 @@ const tests = {
         to.dispatch('drop');
       };
       await drag(second, first, { clientX: 500, clientY: 30 });
-      await page.until(() => page.outline().replace('|', '') === 'columns\n  column 50\n    p One\n  column 50\n    p Two', 'two columns');
+      await page.until(() => page.plain() === 'columns\n  column 50\n    p One\n  column 50\n    p Two', 'two columns');
       const [one, two] = page.all('.block').filter((node) => node.getAttribute('data-kind') === 'paragraph');
       await drag(two, one, { clientX: 20, clientY: 21 });
-      await page.until(() => page.outline().replace('|', '') === 'p Two\np One', 'no columns');
+      await page.until(() => page.plain() === 'p Two\np One', 'no columns');
     });
   },
 

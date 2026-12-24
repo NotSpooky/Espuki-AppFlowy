@@ -149,6 +149,8 @@ disk.
 | `editor_commands.espuki` | What the buttons and menus do to the editor |
 | `markdown.espuki` | Markdown as blocks |
 | `pasted_pages.espuki` | A pasted page as blocks |
+| `sign_menus.espuki` | What the menus of `/`, `@` and `:` offer |
+| `page_names.espuki` | The name and the icon that a page shows |
 | `languages.espuki` | The languages for blocks of code |
 | `texts.espuki` | Texts without a difference between large and small letters, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
@@ -181,6 +183,7 @@ windows, processes or paths.
 | `editor.js` | Draws the document, and says what a person typed, selected, pasted or dragged |
 | `clipboard.js` | What goes to the clipboard and what comes from it |
 | `grid.js` | The rows in sight, the keys, the clipboard and the edges of the columns of a grid |
+| `copy.js` | A button that copies a text |
 | `files.js` | Reads a CSV file of the person, and gives them one |
 | `app.css` | The themes, and the page for wide and small screens |
 | `table.css` | Grids, boards, the page of a row and the panels |

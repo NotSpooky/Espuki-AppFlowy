@@ -60,6 +60,11 @@ const kindOf = (content) => {
   return name === 'written' ? partsOf(value.kind) : [name, value];
 };
 
+// The character that stands for a mention in a text (`mention sign` in `backend/rich_text.espuki`).
+const MENTION = '\ufffc';
+
+const days = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+
 // The parts of a table and of columns. A person writes in the blocks inside them.
 const HOLDERS = new Set(['table', 'row', 'cell', 'columns', 'column']);
 
@@ -120,12 +125,49 @@ export default function draw(element, first, send) {
   const tables = new Set();
   const outlines = new Set();
   let hasNewHeadings = false;
+  // The names of the pages in the document, as the program last said, and the ones to ask for.
+  let names = new Map();
+  const wanted = new Set();
   // The edge of a column while a person drags it.
   let edge = null;
 
   // --- Drawing ---
 
+  // The name of a page now, or an empty one until the program says it.
+  function nameOf(page) {
+    if (!names.has(page)) wanted.add(page);
+    return names.get(page) ?? { name: '…', icon: '📄' };
+  }
+
+  const isGone = ({ state }) => state === 'trashed' || state === 'gone';
+
+  function drawPageName(node, page) {
+    const { name, icon, state } = nameOf(page);
+    node.replaceChildren();
+    for (const [className, text] of [['page-icon', icon], ['page-text', state === 'trashed' ? `${name} (${labels.trashHint})` : name]]) {
+      node.insertBefore(create('span', className, [document.createTextNode(text)]), null);
+    }
+    if (isGone({ state })) node.setAttribute('data-gone', '');
+    else node.removeAttribute('data-gone');
+  }
+
+  // A mention is one letter of the text, which shows as the name of a page or a day.
+  function mention(style) {
+    const [kind, value] = partsOf(style.mention);
+    const node = still(create('span', 'mention'));
+    node.setAttribute('data-mention', kind);
+    if (kind === 'page') {
+      node.setAttribute('data-page', value);
+      drawPageName(node, value);
+    } else {
+      node.insertBefore(document.createTextNode(`@${days.format(new Date((value ?? 0) * 86_400_000))}`), null);
+    }
+    known.set(node, { style: styleKey(style), sign: MENTION });
+    return node;
+  }
+
   function run({ text, style = {} }) {
+    if (style.mention) return [...text].map(() => mention(style));
     const classes = ['run'];
     for (const name of ['bold', 'italic', 'underline', 'strikethrough', 'code']) if (style[name]) classes.push(name);
     if (style.color) classes.push(`color-${style.color}`);
@@ -133,11 +175,12 @@ export default function draw(element, first, send) {
     const node = create(style.link ? 'a' : 'span', classes.join(' '), [document.createTextNode(text)]);
     // The program only has addresses that are safe (`LinkAddress`).
     if (style.link) {
-      node.setAttribute('href', style.link);
+      // A page of the workspace has no address for the browser.
+      if (!style.link.startsWith('page:')) node.setAttribute('href', style.link);
       node.setAttribute('rel', 'noopener noreferrer');
     }
     known.set(node, { style: styleKey(style) });
-    return node;
+    return [node];
   }
 
   function hintOf(kind, value) {
@@ -197,6 +240,20 @@ export default function draw(element, first, send) {
       column.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: false } }));
       return [row, column];
     },
+    page: (block, page) => {
+      const link = button('page-link', labels.openPage, '');
+      link.setAttribute('data-page', page);
+      drawPageName(link, page);
+      link.addEventListener('click', () => tell({ openedPage: page }, { withSelection: false }));
+      return [link];
+    },
+    // The program draws the database over this place (`placeDatabases`).
+    database: (block, page) => {
+      const place = create('div', 'database-place');
+      place.setAttribute('data-database', page);
+      if (!names.has(page)) wanted.add(page);
+      return [place];
+    },
     row: () => [],
     cell: (block) => {
       const menu = button('cell-menu', labels.cellMenu, '⋯');
@@ -208,9 +265,9 @@ export default function draw(element, first, send) {
   };
 
   function drawText(block, text = []) {
-    const parts = text.map(run);
-    // A line without letters at the end needs an element to have a height.
-    if (text.length === 0 || text.at(-1).text.endsWith('\n')) parts.push(create('br'));
+    const parts = text.flatMap(run);
+    // A line without letters at the end needs an element to have a height, and the caret one after a mention.
+    if (text.length === 0 || /[\n\ufffc]$/.test(text.at(-1).text)) parts.push(create('br'));
     block.text.replaceChildren();
     for (const part of parts) block.text.insertBefore(part, null);
     block.letters = lettersOf(block);
@@ -398,6 +455,15 @@ export default function draw(element, first, send) {
     tell('looked');
   }
 
+  // Shows the names of the pages in the document when one of them changed.
+  function showNames() {
+    const next = new Map((shown.pages ?? []).map((page) => [page.page, page]));
+    if (isSame([...next], [...names])) return;
+    names = next;
+    for (const page of next.keys()) wanted.delete(page);
+    for (const node of root.querySelectorAll('[data-page]')) drawPageName(node, node.getAttribute('data-page'));
+  }
+
   // Draws what depends on several blocks, after the steps of some revisions.
   function drawDependents() {
     for (const table of tables) paintTable(table);
@@ -470,7 +536,8 @@ export default function draw(element, first, send) {
   // The letters of a text, without the elements that only give an empty line its height.
   function lettersIn(node) {
     if (node.data !== undefined) return node.data;
-    return [...node.childNodes].map(lettersIn).join('');
+    const sign = known.get(node)?.sign;
+    return sign ?? [...node.childNodes].map(lettersIn).join('');
   }
 
   const lettersOf = (block) => (block.text === null ? '' : lettersIn(block.text));
@@ -507,6 +574,12 @@ export default function draw(element, first, send) {
       }
       if (at.data !== undefined) {
         letters += at.data;
+        return false;
+      }
+      const sign = known.get(at)?.sign;
+      if (sign) {
+        if (at.contains(node)) return true;
+        letters += sign;
         return false;
       }
       return [...at.childNodes].some(walk);
@@ -554,6 +627,12 @@ export default function draw(element, first, send) {
         last = [node, units(node.data, Math.min(left, length))];
         if (left <= length) return true;
         left -= length;
+        return false;
+      }
+      if (known.get(node)?.sign) {
+        last = [node.parentNode, [...node.parentNode.childNodes].indexOf(node) + Math.min(left, 1)];
+        if (left <= 1) return true;
+        left -= 1;
         return false;
       }
       return [...node.childNodes].some(walk);
@@ -626,6 +705,7 @@ export default function draw(element, first, send) {
       if (blocks.has(block.id) && block.text !== null && !isSame(shownRuns(block), runsOf(block.content.written.text))) drawText(block, block.content.written.text);
     }
     touched.clear();
+    showNames();
     drawDependents();
     const isCalled = (shown.calls ?? 0) > calls;
     calls = shown.calls ?? 0;
@@ -635,6 +715,11 @@ export default function draw(element, first, send) {
     if (shown.selection) selected = shown.selection;
     activate(blocks.get(selected?.focus.block) ?? active);
     placeMenus();
+    if (wanted.size > 0) {
+      const pages = [...wanted];
+      wanted.clear();
+      tell({ wanted: pages }, { withSelection: false });
+    }
     // A long list of revisions goes with every answer until the program knows that they are here.
     if (news.some(({ steps: next = [] }) => next.some((step) => step.put)) || news.length > 20) tell('looked');
   }
@@ -855,6 +940,17 @@ export default function draw(element, first, send) {
     tell({ [action]: name });
   }
 
+  // The letters of a text for another program, which gets the name of a page or a day for each mention.
+  function lettersToCopy(block) {
+    if (block.text === null) return [];
+    const lettersOfNode = (node) => {
+      if (node.data !== undefined) return [...node.data];
+      if (known.get(node)?.sign) return [node.textContent];
+      return [...node.childNodes].flatMap(lettersOfNode);
+    };
+    return lettersOfNode(block.text);
+  }
+
   // The selected parts of the blocks, in the order of the page. With a caret it is the whole block.
   function pieces({ anchor, focus }) {
     const all = [...blocksIn(root)];
@@ -863,7 +959,7 @@ export default function draw(element, first, send) {
     const [start, end] = places;
     const isWhole = isCaret({ anchor, focus });
     return all.slice(start.index, end.index + 1).filter(({ kind }) => !HOLDERS.has(kind)).map((block, place, { length }) => {
-      const letters = [...lettersOf(block)];
+      const letters = lettersToCopy(block);
       const from = place === 0 && !isWhole ? start.offset : 0;
       const until = place === length - 1 && !isWhole ? end.offset : letters.length;
       return { kind: block.kind, value: block.value, text: letters.slice(from, until).join('') };
@@ -908,10 +1004,31 @@ export default function draw(element, first, send) {
     } else if (block && block.text === null && !HOLDERS.has(block.kind) && !isInButton(event.target, block.line)) {
       selected = { anchor: { block: block.id, offset: 0 }, focus: { block: block.id, offset: 0 } };
       tell('looked');
-    } else if (event.ctrlKey || event.metaKey) {
-      for (let node = event.target; node && node !== root; node = node.parentNode) {
-        if (node.localName === 'a') globalThis.open(node.getAttribute('href'), '_blank', 'noopener');
+    } else if (block) {
+      pressText(event, block);
+    }
+  }
+
+  // A press on a mention opens its page or the choice of another day, and one on a link its menu, or the address with Ctrl.
+  function pressText(event, block) {
+    for (let node = event.target; node && node !== block.text && node !== root; node = node.parentNode) {
+      const { sign } = known.get(node) ?? {};
+      if (sign && node.getAttribute('data-page') !== null) {
+        tell({ openedPage: node.getAttribute('data-page') }, { withSelection: false });
+        return;
       }
+      if (!sign && node.localName !== 'a') continue;
+      const at = count(lettersBefore(block.text, node, 0));
+      const address = node.getAttribute('href');
+      if (address !== null && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        globalThis.open(address, '_blank', 'noopener');
+      } else {
+        event.preventDefault();
+        placeMenus();
+        tell({ openedLink: { block: block.id, at } });
+      }
+      return;
     }
   }
 

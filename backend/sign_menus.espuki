@@ -1,0 +1,174 @@
+# The items of the menus that a sign opens: blocks for `/`, pages and days for `@`, and emojis for `:`. The limits and the
+# words are the ones of the original (`slash_menu_items`, `inline_actions/handlers`).
+import "blocks.espuki" only [{_ can hold _}].
+
+import "texts.espuki" only [{_ has _}, {small letters of _}].
+
+import "regions.espuki" only [{around _ in _}].
+
+import "forests.espuki" only [{around _ in _}].
+
+import "moments.espuki" only [{_ as _}, DateFormat, {day in _}, {_ moved by _}, Day].
+
+import "editor_commands.espuki" only [{place _ in _}].
+
+import "types" only [{_ in _}].
+
+import "drafts.espuki" only [{after _ in _}, Draft].
+
+import "workspace.espuki" only [{page _ in _}, {order of _}, PageKind, Workspace].
+
+import "editor.espuki" only [{draft of _}, {letters for _ in _}, Editor, SignMenu].
+
+import "identifiers.espuki" only [PageId, BlockId].
+
+import "emojis.espuki" only [{emojis for _}].
+
+import "rich_text.espuki" only [Mention].
+
+import "labels.espuki" only [Labels].
+
+import "kinds.espuki".
+
+import "page_names.espuki" only [{icon of _}, {name of _ in _}].
+
+# Where the items come from, besides the document.
+Struct [
+  $labels Labels,
+  $workspace Workspace,
+  # The page of the document, which its own menu does not offer.
+  $page PageId?,
+  $today Day
+] → MenuSource.
+
+core {mention choice U8String $name shown as U8String $icon of Mention $mention} KindChoice {
+  KindChoice [$name name, $icon icon, $words [], $gives (Choice [$mention mention])]
+}.
+
+# Five pages, as in the original. Without letters, the first ones of the tree.
+core {pages for U8String $search from MenuSource $source} (List of KindChoice) {
+  small letters of search → wanted.
+  source $workspace → workspace.
+  source $labels → labels.
+  (order of workspace) keep {
+    _ → page.
+    (not ((source $page) equals page)) and ((small letters of (name of (page page in workspace)! in labels)) has wanted)
+  }; first 5 of _; map {
+    _ → page.
+    (page page in workspace)! → content.
+    mention choice (name of content in labels) shown as (icon of content) of (Mention [$page page])
+  }
+}.
+
+# A day that the person wrote, and the ones near today.
+core {days for U8String $search from MenuSource $source} (List of KindChoice) {
+  source $labels → labels.
+  source $today → today.
+  small letters of search → wanted.
+  [
+    mention choice (labels $today) shown as "📅" of (Mention [$day today]),
+    mention choice (labels $tomorrow) shown as "📅" of (Mention [$day (today moved by 1)]),
+    mention choice (labels $yesterday) shown as "📅" of (Mention [$day (today moved by -1)])
+  ] → near.
+  near keep {(small letters of (_ $name)) has wanted} → found.
+  # The word for all of them, as in the original.
+  (((length of found) equals 0) and (wanted equals (small letters of (labels $dateOrReminder)))) match [$true {near}, $false {found}] → shown.
+  (day in search) match [
+    $none {shown},
+    $some {
+      [
+        mention choice (_ as (DateFormat [$friendly nothing])) shown as "📅" of (Mention [$day _])
+      ] followed by shown
+    }
+  ]
+}.
+
+core {new page for U8String $search from MenuSource $source} (List of KindChoice) {
+  (search equals "") match [
+    $true {[]},
+    $false {
+      [
+        KindChoice [
+          $name ([(source $labels) $create, ": ", search] separated by ""),
+          $icon "+",
+          $words [],
+          $gives (Choice [
+            $newPage (NewPage [$kind (PageKind [$document nothing]), $name search, $isBlock false])
+          ])
+        ]
+      ]
+    }
+  ]
+}.
+
+core {emojis for the letters U8String $search} (List of KindChoice) {
+  (search equals "") match [
+    $true {[]},
+    $false {
+      first 20 of (emojis for search); map {
+        KindChoice [
+          $name (_ $words),
+          $icon (_ $emoji),
+          $words [],
+          $gives (Choice [$emoji (_ $emoji)])
+        ]
+      }
+    }
+  ]
+}.
+
+# Whether what a choice puts in can be where the caret is. A cell takes no table, for example.
+core {Choice $choice fits around BlockId $block in Draft $draft} Boolean {
+  ($blocks in choice) match [
+    $none {true},
+    $some {
+      _ → trees.
+      around (after block in draft) in draft → around.
+      trees all {around can hold (_ $content)}
+    }
+  ]
+}.
+
+core {
+  items of SignMenu $menu for U8String $search in Draft $draft from MenuSource $source
+} (List of KindChoice) {
+  (menu $sign) match [
+    $slash {
+      (choices for search in (source $labels)) keep {(_ $gives) fits around (menu $block) in draft}
+    },
+    $at {
+      flattened [
+        pages for search from source,
+        days for search from source,
+        new page for search from source
+      ]
+    },
+    $colon {emojis for the letters search}
+  ]
+}.
+
+# What the open menu offers now, or nothing without one.
+core {items in Editor $editor from MenuSource $source} (List of KindChoice)? {
+  ($menu in (editor $panel)) match [
+    $none {nothing},
+    $some {
+      _ → menu.
+      (letters for menu in editor) match [$none {nothing}, $some {items of menu for _ in (draft of editor) from source}]
+    }
+  ]
+}.
+
+# The item that Enter takes, which the arrows can move past the end.
+core {chosen item of (List of KindChoice)? $items in Editor $editor} Choice? {
+  ((items equals nothing) or ((length of (items or none)) equals 0)) match [
+    $true {nothing},
+    $false {
+      ($menu in (editor $panel)) match [
+        $none {nothing},
+        $some {(items! at (place (_ $chosen) in (length of items!))) $gives}
+      ]
+    }
+  ]
+}.
+
+core {(List of KindChoice)? $items or none} (List of KindChoice) {items match [$none {[]}, $some {_}]}.

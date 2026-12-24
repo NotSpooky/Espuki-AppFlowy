@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "moments.espuki" only [Day].
+
 import "types" only [{_ in _}].
 
 import "block_actions.espuki" only [
@@ -48,6 +50,7 @@ import "document.espuki" only [
 import "drafts.espuki".
 
 import "editing.espuki" only [
+  {_ writing _},
   {first written in _ of _},
   Mark,
   StyleChange,
@@ -68,9 +71,9 @@ import "editing.espuki" only [
 
 import "history.espuki".
 
-import "identifiers.espuki" only [BlockId, Names].
+import "identifiers.espuki" only [PageId, BlockId, Names].
 
-import "kinds.espuki" only [Choice].
+import "kinds.espuki" only [{letter of _}, Sign, Choice].
 
 import "lists.espuki" only [{_ is there}].
 
@@ -79,6 +82,9 @@ import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain 
 import "pasted_pages.espuki" only [PagePart, {blocks in the page _}].
 
 import "rich_text.espuki" only [
+  {rich text of _},
+  Mention,
+  {mention of _},
   LinkAddress,
   RichText,
   TextStyle,
@@ -148,6 +154,11 @@ Sum [
   # The buttons beside a block.
   $added BlockId,
   $opened BlockId,
+  # A press on a link or on the mention of a day, by the place of its letter, and on a page.
+  $openedLink (Struct [$block BlockId, $at NaturalNumber]),
+  $openedPage PageId,
+  # Pages whose names the page of the editor does not have yet.
+  $wanted (List of PageId),
   # The buttons in a callout, in a block of code and in a cell of a table.
   $openedIcon BlockId,
   $openedLanguages BlockId,
@@ -177,19 +188,27 @@ Struct [
 # The blocks of the last copy, and the text that names it.
 Struct [$name U8String, $blocks (List of BlockTree)] → Copy.
 
-# The menu of `/`: the place after the sign, and which of its items is the chosen one.
-Struct [$block BlockId, $from NaturalNumber, $chosen NaturalNumber] → SlashMenu.
+# The menu of a sign that the person wrote: the place after the sign, and which of its items is the chosen one.
+Struct [$sign Sign, $block BlockId, $from NaturalNumber, $chosen NaturalNumber] → SignMenu.
 
 Struct [$block BlockId, $search U8String] → BlockSearch.
+
+# The letters of a text that are one link, and a mention of a day.
+Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber, $link LinkAddress] → LinkPlace.
+
+Struct [$block BlockId, $at NaturalNumber, $day Day] → DayPlace.
 
 # What is open over the document. Only one thing can be.
 Sum [
   $nothing Nothing,
-  $slash SlashMenu,
+  $menu SignMenu,
   # The kinds, the colors and the address for the selection.
   $kinds Nothing,
   $colors Nothing,
   $link U8String,
+  # The menu over a link, and the day of a mention.
+  $linkMenu LinkPlace,
+  $day DayPlace,
   # What to do with a block, the kinds that it can turn into, and how it looks.
   $block BlockId,
   $blockKinds BlockId,
@@ -200,7 +219,9 @@ Sum [
   $icon BlockSearch,
   $languages BlockSearch,
   # The row and the column of a cell.
-  $table BlockId
+  $table BlockId,
+  # The emojis for the place of the caret, with what the person writes to find one.
+  $emojis U8String
 ] → Panel.
 
 Struct [
@@ -217,6 +238,8 @@ Struct [
   $unsaved (List of Operation),
   $panel Panel,
   $copy Copy?,
+  # The pages that the document names, as far as the page of the editor asked for them.
+  $named (List of PageId),
   # Whether the caret goes to the title.
   $leaves Boolean,
   # How many times the editor asked the page to put the caret in the text, after a menu or the title had it.
@@ -248,6 +271,7 @@ core {editor of Document $document with Names $names} Editor {
     $unsaved (draft $operations),
     $panel (no panel),
     $copy nothing,
+    $named [],
     $leaves false,
     $calls 0,
     $answered 0
@@ -422,10 +446,10 @@ core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} S
   ((anchor is there) and (focus is there)) match [$true {Selection [$anchor anchor!, $focus focus!]}, $false {nothing}]
 }.
 
-# --- The menu of `/` ---
+# --- The menus of the signs ---
 
 # The letters after the sign, which choose the items, or nothing when the caret left them.
-core {letters for SlashMenu $menu in Editor $editor} U8String? {
+core {letters for SignMenu $menu in Editor $editor} U8String? {
   (editor $selection) match [
     $none {nothing},
     $some {
@@ -438,7 +462,7 @@ core {letters for SlashMenu $menu in Editor $editor} U8String? {
           (((focus $block) equals (menu $block)) and (offset at least (menu $from))) and ((menu $from) greater than 0) → isInside.
           (isInside match [
             $true {
-              (letters of (part of text from ((menu $from) minus 1)! until (menu $from))) equals "/"
+              (letters of (part of text from ((menu $from) minus 1)! until (menu $from))) equals (letter of (menu $sign))
             },
             $false {false}
           ]) match [
@@ -453,7 +477,7 @@ core {letters for SlashMenu $menu in Editor $editor} U8String? {
 
 # Closes the menu when the caret is not after its sign any more.
 core {Editor $editor with its menu checked} Editor {
-  ($slash in (editor $panel)) match [
+  ($menu in (editor $panel)) match [
     $none {editor},
     $some {
       (letters for _ in editor) match [$none {editor with [$panel (no panel)]}, $some {editor}]
@@ -462,29 +486,76 @@ core {Editor $editor with its menu checked} Editor {
 }.
 
 core {
-  Editor $editor with the menu after a sign at NaturalNumber $offset of BlockId $block
+  Editor $editor with the menu of Sign $sign after NaturalNumber $offset letters of BlockId $block
 } Editor {
-  editor with [$panel (Panel [$slash (SlashMenu [$block block, $from offset, $chosen 0])])]
+  editor with [
+    $panel (Panel [$menu (SignMenu [$sign sign, $block block, $from offset, $chosen 0])])
+  ]
 }.
 
-# Takes away the sign and the letters after it, and puts in the block that the person chose.
+# Writes a sign and opens its menu.
+core {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor {
+  draft typing (letter of sign) → written.
+  (written $selection) match [
+    $none {editor},
+    $some {
+      _ $focus → focus.
+      editor doing written at now; _ with the menu of sign after (focus $offset) letters of (focus $block)
+    }
+  ]
+}.
+
+# Takes away the sign and the letters after it, and puts in what the person chose.
 core {Editor $editor choosing Choice $choice at Integer $now} Editor {
-  ($slash in (editor $panel)) match [
+  ($menu in (editor $panel)) match [
     $none {editor},
     $some {
       _ → menu.
       (letters for menu in editor) match [$none {0}, $some {length of _}] → count.
       (menu $block) → block.
       (draft of editor) writing ((U8String of "") styled as (style of the caret in (draft of editor))) in block at ((menu $from) minus 1)! in the place of (count plus 1)! → cut.
-      choice match [$kind {cut choosing _ at block}, $blocks {cut choosing _ at block}] → chosen.
-      editor doing chosen at now; _ with [$panel (no panel)]
+      editor with [$panel (no panel)] → closed.
+      choice match [
+        $kind {closed doing (cut choosing _ at block) at now},
+        $blocks {closed doing (cut choosing _ at block) at now},
+        $mention {closed doing (cut writing (mention of _)) at now},
+        $emoji {closed doing (cut typing _) at now},
+        $sign {closed writing _ in cut at now},
+        $emojis {(closed doing cut at now) with [$panel (Panel [$emojis ""])]},
+        # The app makes the page first, and then puts in the blocks or the mention.
+        $newPage {closed}
+      ]
     }
   ]
 }.
 
 # --- What a person typed ---
 
-# What the last letters turn into, when they are a shortcut of Markdown or open the menu of `/`.
+# The sign that a letter is, if it opens a menu. A `:` only does it at the start of a word, since people write it after one.
+core {sign of Char $letter in Draft $draft before Position $end} Sign? {
+  (letter equals "/") match [
+    $true {Sign [$slash nothing]},
+    $false {
+      (letter equals "@") match [
+        $true {Sign [$at nothing]},
+        $false {
+          (letter equals ":") match [
+            $false {nothing},
+            $true {
+              (List of Char) of (letters of (((written (end $block) in draft)! $text) until (end $offset))) → before.
+              ((last of (before without last 1)) match [
+                $none {true},
+                $some {[" ", "\n", " ", "("] contains (U8String of ((List of Char) of [_]))}
+              ]) match [$true {Sign [$colon nothing]}, $false {nothing}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# What the last letters turn into, when they are a shortcut of Markdown or open the menu of a sign.
 core {Editor $editor after the last of U8String $added} Editor {
   draft of editor → draft.
   ((editor $selection) match [$none {nothing}, $some {(_ $focus)}]) match [
@@ -503,9 +574,9 @@ core {Editor $editor after the last of U8String $added} Editor {
             },
             $true {
               ((kind of (end $block) in draft) match [$none {true}, $some {_ is code}]) → isCode.
-              ((letter equals "/") and (not isCode)) match [
-                $true {editor with the menu after a sign at (end $offset) of (end $block)},
-                $false {editor}
+              (isCode match [$true {nothing}, $false {sign of letter in draft before end}]) match [
+                $none {editor},
+                $some {editor with the menu of _ after (end $offset) letters of (end $block)}
               ]
             }
           ]
@@ -763,19 +834,17 @@ core {Editor $editor adding a block after BlockId $block at Integer $now} Editor
       ]
     }
   ] → placed.
-  (placed typing "/") → written.
-  (written $selection)! $focus → focus.
-  editor doing written at now; _ with the menu after a sign at (focus $offset) of (focus $block)
+  editor writing (Sign [$slash nothing]) in placed at now
 }.
 
 core {Editor $editor choosing another item by Integer $steps} Editor {
-  ($slash in (editor $panel)) match [
+  ($menu in (editor $panel)) match [
     $none {editor},
     $some {
       _ → menu.
       (Integer of (menu $chosen))! plus steps; _! → next.
       (NaturalNumber of next) match [$value {_}, [$overflow, $underflow] {0}] → chosen.
-      editor with [$panel (Panel [$slash (menu with [$chosen chosen])])]
+      editor with [$panel (Panel [$menu (menu with [$chosen chosen])])]
     }
   ]
 }.
@@ -803,6 +872,57 @@ core {Editor $editor with everything for a page that saw NaturalNumber $seen} Ed
             $unseen []
           ]
         ]
+      ]
+    }
+  ]
+}.
+
+core {selection of LinkPlace $place} Selection {
+  Selection [
+    $anchor (Position [$block (place $block), $offset (place $from)]),
+    $focus (Position [$block (place $block), $offset (place $until)])
+  ]
+}.
+
+# The letters around one that have the same link, so that a link in two styles is one.
+core {link at NaturalNumber $at of RichText $text in BlockId $block} LinkPlace? {
+  (first of ((part of text from at until (at plus 1)!) $runs)) match [$none {nothing}, $some {(_ $style) $link}] → (LinkAddress?) link.
+  link match [
+    $none {nothing},
+    $some {
+      _ → address.
+      size of (last run with address in (text until at) from its end true) → before.
+      size of (last run with address in (text from at) from its end false) → after.
+      LinkPlace [$block block, $from (at minus before)!, $until (at plus after)!, $link address]
+    }
+  ]
+}.
+
+# The runs with a link at the end of a text, or at its start.
+core {
+  last run with LinkAddress $address in RichText $searched from its end Boolean $isEnd
+} RichText {
+  isEnd match [$true {reversed (searched $runs)}, $false {searched $runs}] → runs.
+  (first of ((runs numbered) keep {not ((((_ $item) $style) $link) equals address)})) match [$none {runs}, $some {first (_ $index) of runs}] → found.
+  rich text of found
+}.
+
+core {
+  Editor $editor opening the menu of the letter NaturalNumber $at of BlockId $block
+} Editor {
+  (written block in (draft of editor)) match [
+    $none {editor},
+    $some {
+      _ $text → text.
+      (link at at of text in block) match [
+        $some {editor with [$panel (Panel [$linkMenu _])]},
+        $none {
+          (first of ((part of text from at until (at plus 1)!) $runs)) match [$none {nothing}, $some {(_ $style) $mention}] → (Mention?) mention.
+          (mention match [$none {nothing}, $some {$day in _}]) match [
+            $none {editor},
+            $some {editor with [$panel (Panel [$day (DayPlace [$block block, $at at, $day _])])]}
+          ]
+        }
       ]
     }
   ]
@@ -890,6 +1010,16 @@ core {
     $opened {
       _ → block.
       editor opening (Panel [$block block]) for block
+    },
+    $openedLink {
+      _ → place.
+      editor opening the menu of the letter ((place $at) of (place $block) rebased from seen in editor) of (place $block)
+    },
+    # The app opens it (`state.espuki`).
+    $openedPage {editor},
+    $wanted {
+      (_ keep {not ((editor $named) contains _)}) → more.
+      editor with [$named ((editor $named) followed by more)]
     },
     $openedIcon {
       _ → block.

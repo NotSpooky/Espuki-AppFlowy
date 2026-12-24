@@ -1,5 +1,9 @@
 # The text of a block: letters with their style. A position in a text counts characters (code points), and a run is a part
 # whose letters have the same style.
+import "moments.espuki" only [Day].
+
+import "identifiers.espuki" only [{page identifier from _}, PageId].
+
 import "lists.espuki" only [{_ is there}].
 
 Sum [
@@ -28,6 +32,12 @@ Sum [
   $aqua Nothing
 ] → BackgroundColor.
 
+# What a text can name: a page of the workspace, which shows with the name that it has now, or a day.
+Sum [$page PageId, $day Day] → Mention.
+
+# The character that stands for a mention in a text. A person cannot write it.
+core {mention sign} U8String {"￼"}.
+
 # The kinds of address that a link can have. Any other one, such as `javascript:`, could run code.
 core {link starts} (List of U8String) {["https://", "http://", "mailto:"]}.
 
@@ -43,10 +53,12 @@ core {U8String $address is safe for a link} Boolean {
 }.
 
 U8String made by [
+  # A link to a page of the workspace, as `page:` and its name.
+  core {link to the page PageId $page} LinkAddress {LinkAddress of (["page:", U8String of page] separated by "")},
   # The address that a person wrote or that a document from outside has. One without its kind, such as `appflowy.com`, is
   # one of the web, as in the original.
   core {link to U8String $address} LinkAddress? {
-    (address is safe for a link) match [
+    ((address is safe for a link) or ((page in the address address) is there)) match [
       $true {LinkAddress of address},
       $false {
         (address says its kind) match [
@@ -61,6 +73,18 @@ U8String made by [
     ]
   }
 ] → LinkAddress.
+
+core {page in the address U8String $address} PageId? {
+  (address begins with "page:") match [
+    $true {
+      page identifier from (U8String of (((List of Char) of address) without first 5))
+    },
+    $false {nothing}
+  ]
+}.
+
+# The page that a link opens, or nothing for one of the internet.
+core {page of LinkAddress $link} PageId? {page in the address (U8String of link)}.
 
 # Whether an address starts with its kind, as `javascript:`: it has a `:` before any `/`.
 core {U8String $address says its kind} Boolean {
@@ -81,7 +105,8 @@ Struct [
   $code Boolean,
   $color TextColor?,
   $background BackgroundColor?,
-  $link LinkAddress?
+  $link LinkAddress?,
+  $mention Mention?
 ] → TextStyle.
 
 core {plain style} TextStyle {
@@ -93,7 +118,8 @@ core {plain style} TextStyle {
     $code false,
     $color nothing,
     $background nothing,
-    $link nothing
+    $link nothing,
+    $mention nothing
   ]
 }.
 
@@ -120,11 +146,35 @@ core {(List of TextRun) $runs and then TextRun $next} (List of TextRun) {
   ]
 }.
 
-# Two equal texts always have equal runs: none is empty, and two that follow each other have different styles.
+core {letters of TextRun $run that stand for mentions Boolean $areWanted} U8String {
+  U8String of (((List of Char) of (run $text)) keep {(_ equals "￼") equals areWanted})
+}.
+
+# A run whose sign for mentions names something, and whose other letters do not.
+core {TextRun $run without loose signs} TextRun {
+  ((run $style) $mention) match [
+    $some {
+      (letters of run that stand for mentions false) → others.
+      (others equals "") match [
+        $true {run},
+        $false {TextRun [$text others, $style ((run $style) with [$mention nothing])]}
+      ]
+    },
+    $none {
+      ((length of ((run $text) split by (mention sign))) equals 1) match [
+        $true {run},
+        $false {run with [$text (letters of run that stand for mentions false)]}
+      ]
+    }
+  ]
+}.
+
+# Two equal texts always have equal runs: none is empty, and two that follow each other have different styles. The sign of a
+# mention always names something.
 Struct [$runs (List of TextRun)] made by [
   core {rich text of (List of TextRun) $runs} RichText {
     RichText [
-      $runs (runs fold from ((List of TextRun) of []) {(_ $accumulated) and then (_ $item)})
+      $runs (runs fold from ((List of TextRun) of []) {(_ $accumulated) and then ((_ $item) without loose signs)})
     ]
   }
 ] → RichText.
@@ -134,6 +184,8 @@ core {U8String $text styled as TextStyle $style} RichText {rich text of [TextRun
 core {plain U8String $text} RichText {text styled as (plain style)}.
 
 core {no text} RichText {rich text of []}.
+
+core {mention of Mention $mention} RichText {(mention sign) styled as ((plain style) with [$mention mention])}.
 
 core {letters of RichText $text} U8String {((text $runs) map {_ $text}) separated by ""}.
 
@@ -227,7 +279,7 @@ core {style for writing in RichText $text at NaturalNumber $position} TextStyle 
         $none {plain style},
         $some {
           _ → first.
-          ((first $link) is there) match [$true {plain style}, $false {first}]
+          ((first $link) is there) match [$true {plain style}, $false {first with [$mention nothing]}]
         }
       ]
     },
@@ -237,7 +289,10 @@ core {style for writing in RichText $text at NaturalNumber $position} TextStyle 
         $some {
           _ → before.
           next match [$none {false}, $some {(_ $code) or ((_ $link) is there)}] → goesOn.
-          goesOn match [$true {before}, $false {before with [$code false, $link nothing]}]
+          goesOn match [
+            $true {before with [$mention nothing]},
+            $false {before with [$code false, $link nothing, $mention nothing]}
+          ]
         }
       ]
     }

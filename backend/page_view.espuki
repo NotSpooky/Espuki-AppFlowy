@@ -25,7 +25,9 @@ import "state.espuki".
 
 import "table_view.espuki" only [{table of _ for page _ in _}].
 
-import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
+import "page_names.espuki" only [{icon of _}, {name of _ in _}].
+
+import "tree_view.espuki" only [{opening of dialog _}].
 
 import "workspace.espuki".
 
@@ -103,20 +105,21 @@ core {
 }.
 
 # What a person writes in a document, with its menus.
-core {writing Editor $editor in Labels $labels} (Html of AppEvent) {
+core {writing Editor $editor in App $app} (Html of AppEvent) {
   group of [
-    document editor in labels,
-    toolbar of editor in labels,
-    menus of editor in labels
+    document editor in app,
+    toolbar of editor in (app $labels),
+    menus of editor in app
   ]
 }.
 
-core {OpenRow? $row in Labels $labels} (Html of AppEvent) {
+core {OpenRow? $row in App $app} (Html of AppEvent) {
+  app $labels → labels.
   row match [
     $none {no html},
     $some {
       (_ $content) match [
-        $document {writing (_ $editor) in labels},
+        $document {writing (_ $editor) in app},
         $damaged {group of [$p [$role "alert"] (labels $rowCannotOpen), $p [$class "quiet"] _]}
       ]
     }
@@ -128,7 +131,8 @@ core {RowId $row of Database $database has no title} Boolean {
   ((cell of row and (database $primary) in database) match [$none {true}, $some {_ equals (Cell [$text ""])}])
 }.
 
-core {DatabasePage $shown of PageId $id for Page $page in Labels $labels} (Html of AppEvent) {
+core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of AppEvent) {
+  app $labels → labels.
   (shown $database) $editor → editor.
   name of page in labels → name.
   (editor $row) match [
@@ -142,24 +146,25 @@ core {DatabasePage $shown of PageId $id for Page $page in Labels $labels} (Html 
       _ → row.
       $article [$class "page", $key ([U8String of id, U8String of row] separated by "/")] [
         page of row in editor with focus (row of (editor $database) has no title) in labels,
-        (shown $row) in labels,
+        (shown $row) in app,
         panel of editor for page name in labels
       ]
     }
   ]
 }.
 
-core {content of OpenPage $open for Page $page in Labels $labels} (Html of AppEvent) {
+core {content of OpenPage $open for Page $page in App $app} (Html of AppEvent) {
+  app $labels → labels.
   open $page → id.
   (open $content) match [
     $document {
       _ $editor → editor.
       $article [$class "page", $key (U8String of id)] [
         title of page for id with focus (editor $leaves) in labels,
-        writing editor in labels
+        writing editor in app
       ]
     },
-    $database {_ of id for page in labels}
+    $database {_ of id for page in app}
   ]
 }.
 
@@ -171,7 +176,7 @@ core {open page OpenPage $open in App $app} (Html of AppEvent) {
       _ $content → content.
       group of [
         bar of app with (way of page in app) and (buttons of page page in app),
-        content of open for content in labels
+        content of open for content in app
       ]
     },
     $none {

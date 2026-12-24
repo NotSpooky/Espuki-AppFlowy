@@ -1,5 +1,7 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
+import "moments.espuki" only [Day].
+
 import "block_looks.espuki" only [
   {_ as code in _},
   {_ with the icon _},
@@ -37,21 +39,26 @@ import "editing.espuki" only [
   {_ toggling _},
   {styles of the selection in _},
   {_ typing _},
-  {_ with enter},
   {_ without the block _}
 ].
 
 import "editor.espuki".
 
-import "identifiers.espuki" only [BlockId].
+import "identifiers.espuki" only [PageId, BlockId].
 
-import "kinds.espuki" only [Choice, {choices for _ in _}].
-
-import "labels.espuki" only [Labels].
+import "kinds.espuki" only [Sign, Choice].
 
 import "lists.espuki" only [{_ is there}].
 
-import "rich_text.espuki" only [BackgroundColor, TextColor, {link to _}].
+import "rich_text.espuki" only [
+  {mention of _},
+  Mention,
+  {no text},
+  {link to the page _},
+  BackgroundColor,
+  TextColor,
+  {link to _}
+].
 
 Sum [
   # The toolbar
@@ -88,6 +95,14 @@ Sum [
   $depth (Struct [$block BlockId, $depth HeadingLevel]),
   $showIcon BlockId,
   $icon (Struct [$block BlockId, $icon U8String]),
+  # An emoji where the caret is.
+  $emoji U8String,
+  # A page for the link of the selection, and what the menu over a link does.
+  $linkedPage PageId,
+  $editedLink Nothing,
+  $unlinked Nothing,
+  # Another day for a mention, or none.
+  $dated Day?,
   $showLanguages BlockId,
   $language (Struct [$block BlockId, $language U8String?]),
   # What a person writes to find an icon or a language.
@@ -160,14 +175,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $undo {(editor undoing) calling the caret},
     $redo {(editor redoing) calling the caret},
     $slash {
-      editor turning a draft with {_ typing "/"} at now → written.
-      (written $selection) match [
-        $none {editor},
-        $some {
-          _ $focus → focus.
-          (written with the menu after a sign at (focus $offset) of (focus $block)) calling the caret
-        }
-      ]
+      (editor writing (Sign [$slash nothing]) in (draft of editor) at now) calling the caret
     },
     $chose {(editor choosing _ at now) and back to the text},
     $blockMenu {
@@ -237,6 +245,45 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       chosen $block → block.
       editor changing block with {_ with block after {_ with the icon (chosen $icon)}} at now
     },
+    $emoji {
+      _ → emoji.
+      editor turning a draft with {_ typing emoji} at now; _ and back to the text
+    },
+    $linkedPage {
+      link to the page _ → address.
+      editor turning a draft with {_ styling the selection after (StyleChange [$link address])} at now; _ and back to the text
+    },
+    $editedLink {
+      ($linkMenu in (editor $panel)) match [
+        $none {editor},
+        $some {
+          _ → place.
+          (editor with [$selection (selection of place)]) opening (Panel [$link (U8String of (place $link))])
+        }
+      ]
+    },
+    $unlinked {
+      ($linkMenu in (editor $panel)) match [
+        $none {editor},
+        $some {
+          _ → place.
+          (editor with [$selection (selection of place)]) turning a draft with {_ styling the selection after (StyleChange [$link nothing])} at now; _ and back to the text
+        }
+      ]
+    },
+    $dated {
+      _ → day.
+      ($day in (editor $panel)) match [
+        $none {editor},
+        $some {
+          _ → place.
+          place $block → block.
+          editor changing block with {
+            _ writing (day match [$none {no text}, $some {mention of (Mention [$day _])}]) in block at (place $at) in the place of 1
+          } at now
+        }
+      ]
+    },
     $showLanguages {editor opening (Panel [$languages (BlockSearch [$block _, $search ""])])},
     $language {
       _ → chosen.
@@ -248,12 +295,15 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       (editor $panel) match [
         $icon {editor opening (Panel [$icon (_ with [$search letters])])},
         $languages {editor opening (Panel [$languages (_ with [$search letters])])},
+        $emojis {editor opening (Panel [$emojis letters])},
         [
           $nothing,
-          $slash,
+          $menu,
           $kinds,
           $colors,
           $link,
+          $linkMenu,
+          $day,
           $block,
           $blockKinds,
           $look,
@@ -271,24 +321,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
   ]
 }.
 
-# The item of the menu of `/` that Enter takes, which the arrows can move past the end.
+# The item of a menu that Enter takes, which the arrows can move past the end.
 core {place NaturalNumber $chosen in NaturalNumber $count} NaturalNumber {
   (count equals 0) match [$true {0}, $false {remainder of chosen divided by count}]
-}.
-
-# Puts in the chosen kind of the menu of `/`. Without one, Enter closes the menu and does what it always does.
-core {Editor $editor taking the chosen kind in Labels $labels at Integer $now} Editor {
-  ($slash in (editor $panel)) match [
-    $none {editor},
-    $some {
-      _ → menu.
-      choices for ((letters for menu in editor) match [$none {""}, $some {_}]) in labels → found.
-      ((length of found) equals 0) match [
-        $true {(editor opening (no panel)) turning a draft with {_ with enter} at now},
-        $false {
-          editor after (EditorCommand [$chose ((found at (place (menu $chosen) in (length of found))) $gives)]) at now
-        }
-      ]
-    }
-  ]
 }.

@@ -211,17 +211,15 @@ core {search U8String $text called U8String $name} (Html of AppEvent) {
   ] []
 }.
 
-core {icon panel for BlockSearch $panel in Labels $labels} (Html of AppEvent) {
-  panel $search → search.
-  panel $block → block.
+# The emojis that some letters find, with a field for the letters. A person can also give one of their own.
+core {
+  emojis found by U8String $search in Labels $labels for (Block [$input U8String, $result EditorCommand]) $make
+} (Html of AppEvent) {
   emojis for search → found.
   (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
-  $div [$class ["panel", "for-block"], $role "group", $ariaLabel (labels $changeIcon)] [
+  group of [
     search search called (labels $searchEmoji),
-    ($button [
-      $class ["wide", "main"],
-      $onclick (doing (EditorCommand [$icon [$block block, $icon search]]))
-    ] ([labels $ownEmoji, search] separated by " ")) when isOwn,
+    ($button [$class ["wide", "main"], $onclick (doing (make of search))] ([labels $ownEmoji, search] separated by " ")) when isOwn,
     ($p [$class "quiet"] (labels $noEmoji)) when (((length of found) equals 0) and (not isOwn)),
     $div [$class "emojis"] (found map {
       _ → choice.
@@ -229,9 +227,16 @@ core {icon panel for BlockSearch $panel in Labels $labels} (Html of AppEvent) {
         $class "emoji",
         $ariaLabel (choice $words),
         $title (choice $words),
-        $onclick (doing (EditorCommand [$icon [$block block, $icon (choice $emoji)]]))
+        $onclick (doing (make of (choice $emoji)))
       ] (choice $emoji)
     })
+  ]
+}.
+
+core {icon panel for BlockSearch $panel in Labels $labels} (Html of AppEvent) {
+  panel $block → block.
+  $div [$class ["panel", "for-block"], $role "group", $ariaLabel (labels $changeIcon)] [
+    emojis found by (panel $search) in labels for {EditorCommand [$icon [$block block, $icon _]]}
   ]
 }.
 

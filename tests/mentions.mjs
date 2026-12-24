@@ -1,0 +1,134 @@
+// A person names pages and days in a document, puts pages inside it, and uses links and emojis, over the real server:
+//
+//   node tests/mentions.mjs <program built from backend/browser.espuki> [part of the name of a test]
+
+import assert from 'node:assert/strict';
+import { inNewPage, runTests } from './tools/app.mjs';
+
+const program = process.argv[2];
+assert(program, 'Write the path of the program.');
+
+const inPage = (act, options) => inNewPage(program, act, options);
+
+const tests = {
+  async 'should name a page with @, and show its new name when it changes'() {
+    await inPage(async (page, writer) => {
+      writer.type('See @getting');
+      await page.until(() => page.panel('Link to page')?.textContent.includes('Getting started'), 'the pages');
+      writer.press('Enter');
+      await page.until(() => page.outline() === 'p See [Getting started]', 'the mention');
+      writer.type(' now');
+      await page.shows('p See [Getting started] now|');
+      page.all('[data-mention="page"]')[0].dispatch('click');
+      await page.until(() => page.field('Page name')?.value === 'Getting started', 'the page');
+      page.fill('Page name', 'First steps');
+      await page.until(() => page.tree().includes('First steps'), 'the new name');
+      page.press('Untitled');
+      await page.until(() => page.plain() === 'p See [First steps] now', 'the new name in the mention');
+      // Backspace takes a mention away as one letter.
+      writer.put(0, 5);
+      writer.press('Backspace');
+      await page.until(() => page.plain() === 'p See  now', 'no mention');
+    });
+  },
+
+  async 'should name a day, and change it'() {
+    await inPage(async (page, writer) => {
+      writer.type('@2026-02-03');
+      await page.until(() => page.panel('Link to page')?.textContent.includes('Feb 03, 2026'), 'the day');
+      writer.press('Enter');
+      await page.until(() => page.outline() === 'p @Feb 3, 2026', 'the mention');
+      page.all('[data-mention="day"]')[0].dispatch('click');
+      await page.until(() => page.panel('Date'), 'the panel of the day');
+      const field = page.field('Select date');
+      assert.equal(field.value, '2026-02-03');
+      field.value = '2026-03-04';
+      field.dispatch('change');
+      await page.until(() => page.plain() === 'p @Mar 4, 2026', 'the other day');
+    });
+  },
+
+  async 'should not bother people who write a sign for something else'() {
+    await inPage(async (page, writer) => {
+      writer.type('Note: a :) and me@');
+      await page.shows('p Note: a :) and me@|');
+      assert(!page.panel('Emoji'));
+      writer.type('zzz');
+      writer.press('Enter');
+      writer.type('next');
+      // The menu offers a new page with that name, which only Enter takes. Here the person closes it first.
+      await page.until(() => page.outline().includes('next'), 'the next words');
+    });
+  },
+
+  async 'should put an emoji in with its name'() {
+    await inPage(async (page, writer) => {
+      writer.type('Go :rock');
+      await page.until(() => page.panel('Emoji')?.textContent.includes('🚀'), 'the emoji');
+      writer.press('Enter');
+      await page.shows('p Go 🚀|');
+      writer.type('!');
+      await page.shows('p Go 🚀!|');
+    });
+  },
+
+  async 'should put a page in a document, and take it to the trash with its block'() {
+    await inPage(async (page, writer) => {
+      page.fill('Page name', 'Outside');
+      await page.until(() => page.tree()[0] === 'Outside', 'the name');
+      writer.type('/new page');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Document'), 'the menu');
+      writer.press('Enter');
+      // The new page opens at once.
+      await page.until(() => page.field('Page name')?.value === '' && page.tree()[1] === ' Untitled', 'the new page');
+      page.fill('Page name', 'Inside');
+      await page.until(() => page.tree()[1] === ' Inside', 'its name');
+      page.press('Outside');
+      await page.until(() => page.plain() === 'page Inside\np', 'the block of the page');
+      page.all('.page-link')[0].dispatch('pointermove', { pointerType: 'mouse' });
+      page.press('Click to open menu. Drag to move');
+      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      page.press('Delete');
+      await page.until(() => !page.tree().includes(' Inside'), 'no page in the tree');
+      page.press('Undo');
+      await page.until(() => page.tree().includes(' Inside'), 'the page again');
+      await page.until(() => page.plain() === 'page Inside\np', 'its block');
+      page.press('Inside');
+      await page.until(() => page.field('Page name')?.value === 'Inside', 'the page inside');
+      page.press('Outside');
+      await page.until(() => page.outline().startsWith('page Inside'), 'the page around it');
+    });
+  },
+
+  async 'should do things with a link from its menu'() {
+    await inPage(async (page, writer) => {
+      writer.type('Go to appflowy');
+      await page.shows('p Go to appflowy|');
+      writer.put(0, 6, 0, 14);
+      await page.until(() => page.offers('Link'), 'the toolbar');
+      page.press('Link');
+      await page.until(() => page.panel('Link'), 'the panel');
+      page.fill('Link', 'https://appflowy.com');
+      page.field('Link').parentNode.dispatch('submit');
+      await page.until(() => page.plain() === 'p Go to <l https://appflowy.com:appflowy>', 'the link');
+      const press = () => page.all('.run').find((node) => node.localName === 'a').dispatch('click', { ctrlKey: false });
+      press();
+      await page.until(() => page.offers('Copy link'), 'the menu of the link');
+      page.press('Copy link');
+      await page.until(() => page.copiedText === 'https://appflowy.com', 'the address');
+      page.press('Edit link');
+      await page.until(() => page.field('Link'), 'the panel');
+      // The same field finds pages.
+      page.fill('Link', 'getting');
+      await page.until(() => page.panel('Link').textContent.includes('Getting started'), 'the page');
+      page.press('Getting started', -1);
+      await page.until(() => page.all('.run').some((node) => node.localName === 'a' && node.getAttribute('href') === null), 'the link to the page');
+      press();
+      await page.until(() => page.offers('Remove link'), 'the menu again');
+      page.press('Remove link');
+      await page.until(() => page.plain() === 'p Go to appflowy', 'no link');
+    });
+  },
+};
+
+process.exit(await runTests(tests) ? 0 : 1);

@@ -283,16 +283,23 @@ export function findAll(node, check) {
   return found;
 }
 
+// The texts inside a node, and the mentions, which are one letter that nobody can write in.
+function partsIn(node) {
+  if (node.data !== undefined) return [{ node, length: node.data.length }];
+  if (node.getAttribute('data-mention') !== null) return [{ node, length: 1, isMention: true }];
+  return node.childNodes.flatMap(partsIn);
+}
+
 // The place of a letter in the texts inside a node.
 function letterPlace(node, offset) {
   let left = offset;
   let last = [node, 0];
-  find(node, (each) => {
-    if (each.data === undefined) return false;
-    last = [each, Math.min(left, each.data.length)];
-    left -= each.data.length;
-    return left <= 0;
-  });
+  for (const { node: part, length, isMention } of partsIn(node)) {
+    if (isMention) last = [part.parentNode, part.parentNode.childNodes.indexOf(part) + Math.min(left, 1)];
+    else last = [part, Math.min(left, length)];
+    left -= length;
+    if (left <= 0) break;
+  }
   return last;
 }
 
@@ -330,10 +337,11 @@ export class Writer {
     const { anchorNode, anchorOffset, focusNode, focusOffset } = globalThis.document.selection;
     const text = this.texts.find((node) => node.contains(focusNode));
     if (text === undefined) return { start: 0, end: 0 };
+    const sum = (parts) => parts.reduce((whole, { length }) => whole + length, 0);
     const before = (node, offset) => {
-      const all = findAll(text, (each) => each.data !== undefined);
-      if (node.data === undefined) return 0;
-      return all.slice(0, all.indexOf(node)).reduce((sum, { data }) => sum + data.length, 0) + offset;
+      if (node.data === undefined) return node === text ? sum(node.childNodes.slice(0, offset).flatMap(partsIn)) : 0;
+      const all = partsIn(text);
+      return sum(all.slice(0, all.findIndex((part) => part.node === node))) + offset;
     };
     const ends = [before(anchorNode, anchorOffset), before(focusNode, focusOffset)].sort((first, second) => first - second);
     return { text, start: ends[0], end: ends[1] };
@@ -342,20 +350,26 @@ export class Writer {
   // Changes the letters of the text with the selection, as the browser does by itself.
   #change(letters, start, end, text) {
     if (text === undefined) return;
-    const parts = findAll(text, (each) => each.data !== undefined);
-    if (parts.length === 0) {
+    const { focusNode, focusOffset } = globalThis.document.selection;
+    if (partsIn(text).length === 0) {
       // The browser takes away the line break of an empty text.
       text.replaceChildren();
       text.insertBefore(globalThis.document.createTextNode(''), null);
-      parts.push(text.childNodes[0]);
+    } else if (focusNode === text && letters !== '') {
+      // Beside a mention, the browser starts another text.
+      text.insertBefore(globalThis.document.createTextNode(''), text.childNodes[focusOffset] ?? null);
     }
     let from = 0;
     let isWritten = false;
-    for (const part of parts) {
-      const { length } = part.data;
+    for (const { node: part, length, isMention } of partsIn(text)) {
+      if (isMention) {
+        if (start <= from && end > from) part.remove();
+        from += 1;
+        continue;
+      }
       const first = Math.max(0, start - from);
       const last = Math.min(length, end - from);
-      if (first <= length && last >= 0 && (last > first || (!isWritten && first <= length))) {
+      if (first <= length && last >= 0 && (last > first || (!isWritten && letters !== '' && first <= length))) {
         part.data = part.data.slice(0, first) + (isWritten ? '' : letters) + part.data.slice(Math.max(first, last));
         isWritten = true;
       }
@@ -391,8 +405,12 @@ export class Writer {
         const { text, start, end } = this.#ends();
         if (start !== end) this.#change('', start, end, text);
         // The browser takes a whole character, which can have two units of UTF-16.
-        else if (key === 'Backspace') this.#change('', start - [...text.textContent.slice(0, start)].at(-1).length, start, text);
-        else this.#change('', start, start + [...text.textContent.slice(start)][0].length, text);
+        else {
+          // Letters of the text as the browser counts them.
+          const all = partsIn(text).map(({ node, isMention }) => (isMention ? '\ufffc' : node.data)).join('');
+          if (key === 'Backspace') this.#change('', start - [...all.slice(0, start)].at(-1).length, start, text);
+          else this.#change('', start, start + [...all.slice(start)][0].length, text);
+        }
       });
     }
   }

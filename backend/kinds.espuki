@@ -1,5 +1,11 @@
 # The kinds of block that the menus offer, with their names and the words that find them. The words are the ones of the
 # original (`slash_menu_items` in `editor_plugins/slash_menu`).
+import "types" only [{_ in _}].
+
+import "workspace.espuki" only [PageKind].
+
+import "rich_text.espuki" only [Mention].
+
 import "regions.espuki" only [{_ new columns}, {new table with _ rows of _ cells}].
 
 import "blocks.espuki" only [
@@ -19,8 +25,25 @@ import "markdown.espuki" only [{new _ around _}].
 
 import "texts.espuki" only [{_ has _}, {small letters of _}].
 
-# What the menu of `/` puts in: a kind for the block with the caret, or other blocks.
-Sum [$kind TextKind, $blocks (List of BlockTree)] → Choice.
+# The signs that open a menu in a text: `/` for blocks, `@` for pages and days, and `:` for emojis.
+Sum [$slash Nothing, $at Nothing, $colon Nothing] → Sign.
+
+core {letter of Sign $sign} U8String {sign match [$slash {"/"}, $at {"@"}, $colon {":"}]}.
+
+# What a menu puts in: a kind for the block with the caret, other blocks, a mention, an emoji, a page that does not exist
+# yet, or what the person chooses in the next menu.
+Sum [
+  $kind TextKind,
+  $blocks (List of BlockTree),
+  $mention Mention,
+  $emoji U8String,
+  $newPage NewPage,
+  $sign Sign,
+  $emojis Nothing
+] → Choice.
+
+# A page that goes inside the open one. It shows as a block, or as a mention in the text.
+Struct [$kind PageKind, $name U8String, $isBlock Boolean] → NewPage.
 
 Struct [$name U8String, $icon U8String, $words (List of U8String), $gives Choice] → KindChoice.
 
@@ -52,6 +75,12 @@ core {choices in Labels $labels} (List of KindChoice) {
     choice (labels $quote) shown as "❝" found by "quote, refer, blockquote, citation" giving (Choice [$kind (TextKind [$quote nothing])]),
     choice (labels $callout) shown as "📌" found by "callout" giving (Choice [$kind (TextKind [$callout "📌"])]),
     choice (labels $code) shown as "</>" found by "code, code block, codeblock" giving (Choice [$kind (TextKind [$code nothing])]),
+    choice (labels $document) shown as "📄" found by "sub page, page, child page, insert page, embed page, new page, create page, document" giving (new block of (PageKind [$document nothing])),
+    choice (labels $grid) shown as "▦" found by "grid, database" giving (new block of (PageKind [$grid nothing])),
+    choice (labels $board) shown as "▥" found by "board, kanban, database" giving (new block of (PageKind [$board nothing])),
+    choice (labels $linkToPage) shown as "🔗" found by "page, notes, referenced page, referenced document, referenced database, link to database, link to document, link to page, link to grid, link to board, link to calendar" giving (Choice [$sign (Sign [$at nothing])]),
+    choice (labels $dateOrReminder) shown as "📅" found by "insert date, date, time, schedule" giving (Choice [$sign (Sign [$at nothing])]),
+    choice (labels $emojiKind) shown as "😀" found by "emoji, reaction, emoticon" giving (Choice [$emojis nothing]),
     choice (labels $toggleList) shown as "▸" found by "collapsed list, toggle list, list, dropdown" giving (Choice [$kind (TextKind [$toggle (Toggle [$isClosed false, $level nothing])])]),
     choice (labels $toggleHeading1) shown as "▸1" found by "toggle heading 1, toggle h1, toggleheading1" giving (Choice [$kind (toggle heading 1)]),
     choice (labels $toggleHeading2) shown as "▸2" found by "toggle heading 2, toggle h2, toggleheading2" giving (Choice [$kind (toggle heading 2)]),
@@ -65,7 +94,7 @@ Struct [$choice KindChoice, $kind TextKind] → TurnChoice.
 core {choices to turn into in Labels $labels} (List of TurnChoice) {
   flattened ((choices in labels) map {
     _ → choice.
-    (choice $gives) match [$kind {[TurnChoice [$choice choice, $kind _]]}, $blocks {[]}]
+    ($kind in (choice $gives)) match [$none {[]}, $some {[TurnChoice [$choice choice, $kind _]]}]
   })
 }.
 
@@ -81,3 +110,5 @@ core {choices for U8String $letters in Labels $labels} (List of KindChoice) {
 core {new outline} BlockTree {
   new (BlockContent [$outline (Outline [$depth (HeadingLevel of 6), $background nothing])]) around []
 }.
+
+core {new block of PageKind $kind} Choice {Choice [$newPage (NewPage [$kind kind, $name "", $isBlock true])]}.

@@ -1,8 +1,18 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "rich_text.espuki" only [Mention].
+
+import "editing.espuki" only [{_ with enter}].
+
+import "types" only [{_ in _}].
+
+import "kinds.espuki" only [NewPage, Choice, KindChoice].
+
+import "sign_menus.espuki" only [{chosen item of _ in _}, {items in _ from _}, MenuSource].
+
 import "block_actions.espuki" only [{copies of _ with _}].
 
-import "blocks.espuki" only [BlockTree].
+import "blocks.espuki" only [BlockContent, BlockTree].
 
 import "conversions.espuki" only [{trimmed _}].
 
@@ -10,10 +20,11 @@ import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
 
 import "database.espuki" only [DatabaseOperation, {row _ of _}].
 
-import "document.espuki" only [Document, {document of _}].
+import "document.espuki" only [{trees of _}, Operation, Document, {document of _}].
 
 import "editor.espuki" only [
-  EditorAction,
+  {_ turning a draft with _ at _},
+  {no panel},
   Editor,
   EditorMessage,
   {_ after _ at _},
@@ -21,7 +32,7 @@ import "editor.espuki" only [
   {editor of _ with _}
 ].
 
-import "editor_commands.espuki" only [EditorCommand, {_ after _ at _}, {_ taking the chosen kind in _ at _}].
+import "editor_commands.espuki" only [{_ opening _}, EditorCommand, {_ after _ at _}].
 
 import "identifiers.espuki" only [Names, PageId, RowId, {_ after giving _}, {names from _}, {new page _ after _}].
 
@@ -37,9 +48,9 @@ import "labels.espuki" only [Labels].
 
 import "lists.espuki" only [{_ is there}].
 
-import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
+import "markdown.espuki" only [{new _ around _}, {blocks in the markdown _}, {_ is blank}].
 
-import "moments.espuki" only [Moment].
+import "moments.espuki" only [{day of _}, Day, Moment].
 
 import "table_actions.espuki" only [{_ after _ with _ at _}].
 
@@ -125,7 +136,9 @@ Struct [
   # Something that the person should know once, until they close it.
   $notice U8String?,
   # The parts of a file that the page is sending.
-  $incoming (List of U8String)
+  $incoming (List of U8String),
+  # The day of the last event, for the menu of days.
+  $today Day
 ] → App.
 
 # A part of a file that a person imports. The page sends a large one in several messages.
@@ -256,7 +269,8 @@ core {first app with Names $names in Labels $labels} Step {
     $problem nothing,
     $unflushed nothing,
     $notice nothing,
-    $incoming []
+    $incoming [],
+    $today (Day of 0)
   ] → app.
   (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
   app changing [
@@ -284,7 +298,8 @@ core {
     $problem nothing,
     $unflushed nothing,
     $notice nothing,
-    $incoming []
+    $incoming [],
+    $today (Day of 0)
   ] → app.
   (settings $last) match [
     $none {nothing},
@@ -827,7 +842,152 @@ core {
 
 core {(WorkspaceChange) $change as a try} WorkspaceChange? {change}.
 
+core {menu source of App $app} MenuSource {
+  MenuSource [
+    $labels (app $labels),
+    $workspace (app $workspace),
+    $page (page in (app $shown)),
+    $today (app $today)
+  ]
+}.
+
+core {items of the menu in App $app} (List of KindChoice)? {
+  (editor in app) match [$none {nothing}, $some {items in _ from (menu source of app)}]
+}.
+
+# What Enter does while a menu is open: it takes the chosen item. Without items, it closes the menu and is Enter.
+core {App $app taking the chosen item at Moment $now} Step {
+  (editor in app) match [
+    $none {app alone},
+    $some {
+      _ → editor.
+      (chosen item of (items of the menu in app) in editor) match [
+        $some {app choosing _ at now},
+        $none {
+          (app with ((editor opening (no panel)) turning a draft with {_ with enter} at (now $milliseconds))) alone
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app choosing Choice $choice at Moment $now} Step {
+  ($newPage in choice) match [
+    $some {app putting in a new page _ at now},
+    $none {
+      (app changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)}) alone
+    }
+  ]
+}.
+
+# Makes a page inside the open one and names it in the document. A new document opens at once, as in the original.
+core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
+  page in (app $shown) → holder.
+  new page 0 after (app $names) → page.
+  names for a page after (app $names) → names.
+  file text for (wanted $kind) with names in (app $labels) at now → text.
+  app with [$names ((app $names) after giving 1)] → named.
+  named changing [
+    adding page as (wanted $kind) named (wanted $name) inside holder in (app $workspace)
+  ] → added.
+  (wanted $isBlock) match [
+    $true {Choice [$blocks [new (link to the page page as (wanted $kind)) around []]]},
+    $false {Choice [$mention (Mention [$page page])]}
+  ] → choice.
+  (holder match [$none {added}, $some {added with _ expanded}]) changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)} → changed.
+  (changed alone) after first (Task [$create [$page page, $text text]]) → step.
+  ((wanted $isBlock) and (not ((wanted $kind) is a database))) match [
+    $true {(step and then (Task [$read page])) leaving the rows of app},
+    $false {step}
+  ]
+}.
+
+core {link to the page PageId $page as PageKind $kind} BlockContent {
+  (kind is a database) match [$true {BlockContent [$database page]}, $false {BlockContent [$page page]}]
+}.
+
+# --- Pages in the document ---
+
+core {pages in (List of BlockTree) $trees} (List of PageId) {
+  flattened (trees map {
+    _ → tree.
+    (page in (tree $content)) match [$none {[]}, $some {[_]}]; _ followed by (pages in (tree $inside))
+  })
+}.
+
+core {page in BlockContent $content} PageId? {
+  content match [
+    [$page, $database] {(PageId?) [$some _]},
+    [
+      $written,
+      $divider,
+      $image,
+      $file,
+      $outline,
+      $columns,
+      $column,
+      $table,
+      $row,
+      $cell
+    ] {nothing}
+  ]
+}.
+
+# The pages whose blocks came or went with some operations.
+core {pages that came Boolean $came with (List of Operation) $operations} (List of PageId) {
+  flattened (operations map {
+    _ match [
+      $inserted {came match [$true {pages in (_ $blocks)}, $false {[]}]},
+      $removed {came match [$true {[]}, $false {pages in (_ $blocks)}]},
+      [$moved, $turned, $edited] {[]}
+    ]
+  })
+}.
+
+# A page inside the open one goes to the trash with its block, and comes back with it, as in the original. While another
+# block of the document names it, it stays.
+core {App $after following its blocks since App $before} App {
+  ((page in (after $shown)) equals (page in (before $shown))) match [$true {editor in after}, $false {nothing}] → (Editor?) editor.
+  (editor match [$none {[]}, $some {_ $unsaved}]) → operations.
+  ((editor in before) match [$none {0}, $some {length of (_ $unsaved)}]) → known.
+  operations without first known → added.
+  pages that came true with added → came.
+  pages that came false with added → went.
+  (((length of came) equals 0) and ((length of went) equals 0)) match [
+    $true {after},
+    $false {
+      pages in (trees of (editor! $document)) → there.
+      went keep {
+        _ → page.
+        (page of (after $workspace)) match [
+          $none {false},
+          $some {((_ $parent) equals (page in (after $shown))) and (not (there contains page))}
+        ]
+      } → gone.
+      came keep {
+        _ → page.
+        (there contains page) and (((after $workspace) $trash) any {((_ $tree) $id) equals page})
+      } → back.
+      gone fold from after {
+        _ → step.
+        (step $accumulated) changing [trashing (step $item) in ((step $accumulated) $workspace)]
+      } → left.
+      back fold from left {
+        _ → step.
+        step $accumulated → now.
+        (first of ((now $workspace) $trash) where {((_ $tree) $id) equals (step $item)}) match [$none {now}, $some {now changing [restoring _ in (now $workspace)]}]
+      }
+    }
+  ]
+}.
+
 core {App $app after AppEvent $event at Moment $moment} Step {
+  app with [$today (day of moment)] → ready.
+  ready answering event at moment → step.
+  step with [$app ((step $app) following its blocks since ready)]
+}.
+
+core {App $app answering AppEvent $event at Moment $moment} Step {
   moment $milliseconds → now.
   event match [
     [$started, $tookOver, $tookOverAnyway] {app alone},
@@ -837,18 +997,56 @@ core {App $app after AppEvent $event at Moment $moment} Step {
         $none {app alone},
         $some {
           _ → message.
-          ((message $action) equals (EditorAction [$menuAccepted nothing])) match [
-            $true {
-              (app changing its editor with {((_ after message at now) taking the chosen kind in (app $labels) at now)}) alone
+          app changing its editor with {_ after message at now} → changed.
+          (message $action) match [
+            $menuAccepted {changed taking the chosen item at moment},
+            $openedPage {
+              ((_ of (app $workspace)) is there) match [$true {changed opening _}, $false {changed alone}]
             },
-            $false {(app changing its editor with {_ after message at now}) alone}
+            [
+              $looked,
+              $typed,
+              $wrote,
+              $enter,
+              $newLine,
+              $backspace,
+              $delete,
+              $tab,
+              $backTab,
+              $undo,
+              $redo,
+              $marked,
+              $copied,
+              $cut,
+              $pasted,
+              $switched,
+              $dropped,
+              $menuUp,
+              $menuDown,
+              $menuClosed,
+              $added,
+              $opened,
+              $openedLink,
+              $wanted,
+              $openedIcon,
+              $openedLanguages,
+              $openedTable,
+              $tableGrown,
+              $widened,
+              $shared,
+              $leftUp,
+              $below
+            ] {changed alone}
           ]
         }
       ]
     },
     $command {
       _ → command.
-      (app changing its editor with {_ after command at now}) alone
+      ($chose in command) match [
+        $some {app choosing _ at moment},
+        $none {(app changing its editor with {_ after command at now}) alone}
+      ]
     },
     $table {app doing _ at moment},
     $grid {

@@ -189,6 +189,8 @@ function page(root, streams, options, show) {
       });
     },
     outline: () => outline(find(root, (node) => node.getAttribute?.('class') === 'document')),
+    // The same without the caret.
+    plain() { return withoutCaret(this.outline()); },
     async until(isTrue, what) {
       for (let turn = 0; turn < 1000; turn += 1) {
         if (isTrue()) return;
@@ -263,6 +265,8 @@ const others = {
   cell: (block) => ['cell', ...['data-background', 'data-align'].map((name) => block.getAttribute(name)).filter(Boolean)].join(' '),
   columns: () => 'columns',
   column: ({ style }) => `column ${style.getPropertyValue('flex').split(' ')[0]}`,
+  page: (block) => `page ${block.querySelector('.page-text').textContent}`,
+  database: () => 'database',
   outline: (block) => ['outline', ...block.querySelectorAll('.outline-item').map((item) => item.textContent)].join(' / '),
 };
 const signs = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's', code: 'm' };
@@ -277,7 +281,7 @@ export function outline(node, margin = '') {
     const kind = block.getAttribute('data-kind');
     if (others[kind]) {
       lines.push(`${margin}${others[kind](block)}`);
-      const parts = ['outline', 'divider'].includes(kind) ? '' : outline(inside, `${margin}  `);
+      const parts = ['outline', 'divider', 'page', 'database'].includes(kind) ? '' : outline(inside, `${margin}  `);
       if (parts) lines.push(parts);
       continue;
     }
@@ -285,7 +289,7 @@ export function outline(node, margin = '') {
     const letters = (text?.childNodes ?? []).map((run) => {
       const classes = (run.getAttribute?.('class') ?? '').split(' ').slice(1);
       const caret = selection.focusNode !== null && run.contains(selection.focusNode) ? selection.focusOffset : null;
-      const data = run.textContent;
+      const data = run.getAttribute?.('data-mention') === 'page' ? `[${run.querySelector('.page-text').textContent}]` : run.textContent;
       // The browser leaves an empty element where it took the letters away.
       if (data === '' && caret === null) return '';
       const shown = caret === null || caret > data.length ? data : `${data.slice(0, caret)}|${data.slice(caret)}`;
