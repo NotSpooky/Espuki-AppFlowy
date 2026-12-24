@@ -46,7 +46,7 @@ import "editor_commands.espuki" only [EditorCommand, {place _ in _}].
 
 import "html/html.espuki".
 
-import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
+import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _ holding _}].
 
 import "json" only [Json].
 
@@ -209,8 +209,13 @@ core {shown Editor $editor in App $app} ShownEditor {
   ]
 }.
 
-core {document Editor $editor in App $app} (Html of AppEvent) {
-  widget (url "editor.js") showing (json from (shown editor in app)) sending Json as {AppEvent [$said _]}
+# The document, with parts of the page for some of its blocks. Each part has the name of its block, and `ui/editor.js` puts
+# it there.
+# @contract database-parts
+core {
+  document Editor $editor in App $app holding (List of (Struct [$name U8String, $part (Html of AppEvent)])) $parts
+} (Html of AppEvent) {
+  widget (url "editor.js") showing (json from (shown editor in app)) sending Json as {AppEvent [$said _]} holding parts
 }.
 
 # --- Menus ---

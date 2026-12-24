@@ -72,10 +72,6 @@ most expensive ones come first in each section. Each note says what the app need
 - **The choices of a `select`.** `$onchange (with text …)` gives the text of the chosen option, and each option often
   stands for an event. The app numbers the options and looks for the number again (`choice of _ among _` in
   `panels_view.espuki`). An event for each `$option` would be shorter.
-- **Program and widget in the same place.** A document draws itself in a widget, and a database inside it is made of
-  components. A widget cannot have components of the program inside, so the app draws the databases beside the document and
-  `ui/editor.js` puts each one over an empty place with its height. The keys go through the parts of the page in another
-  order than the eyes because of that.
 - **Files of a person.** `$onchange (with files …)` gives a whole file in one event, which has a limit of size, and no
   type of the program can show an image that is not in a file of the page. The app sends parts through its own widgets
   (`ui/media.js`) in both directions, and the page makes the address of each image itself.

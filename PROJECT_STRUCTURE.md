@@ -85,8 +85,9 @@ which answers with revisions: steps that change some blocks.
 - Only the blocks that changed travel, so a letter costs the same in a document of 10 blocks and in one of 10,000.
 - An image goes to the page in parts through a widget of its own (`ui/media.js`), when it comes near the part of the page
   that the person sees.
-- The databases of a document are parts of the page beside it, which `ui/editor.js` puts over the empty places of their
-  blocks. The editor says which blocks the page shows, and the app reads the databases that it does not have.
+- The databases of a document are parts of the page that the widget of the document holds. `ui/editor.js` puts each one
+  inside its block and leaves the keys, the pastes and the selections there to it. The editor says which blocks the page
+  shows, and the app reads the databases that it does not have.
 - The program keeps the drawn tree of pages while a person only writes (`sessions.espuki`).
 
 ## Files on the disk
@@ -265,7 +266,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
 | `picture-widget` | What `cell_view.espuki` gives to `ui/picture.js` |
 | `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |
-| `over-blocks` | The elements that `page_view.espuki` gives and `ui/editor.js` puts over the blocks of databases |
+| `database-parts` | The parts with the names of blocks that `editor_view.espuki` gives and `ui/editor.js` puts in the blocks of databases |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
 | `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

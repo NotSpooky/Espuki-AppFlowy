@@ -4,6 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { Clipboard } from './tools/dom.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -29,7 +30,8 @@ async function write(page, row, name, text) {
   await page.until(() => page.cell(row, name).textContent.includes(text), `the text in ${name}`);
 }
 
-const shownPlaces = (page) => page.all('[data-place]').map((part) => part.getAttribute('data-place'));
+// The blocks that have a database in them.
+const shownPlaces = (page) => page.all('.inner-database').map((part) => part.closest('[data-block]').getAttribute('data-block'));
 
 const tests = {
   async 'should write in a database of a document, and keep it'() {
@@ -43,7 +45,7 @@ const tests = {
     page.writer.type('Before');
     page.writer.press('Enter');
     await putGrid(page, page.writer);
-    assert.deepEqual(shownPlaces(page), page.all('.database-place').map((place) => place.parentNode.parentNode.getAttribute('data-block')));
+    assert.equal(shownPlaces(page).length, 1);
     await write(page, 0, 'Name', 'Shoes');
     await write(page, 1, 'Name', 'Socks');
     // The document and the database go on with their own changes and their own undo.
@@ -61,6 +63,100 @@ const tests = {
     assert.equal(page.rows()[1][0], '|');
     page.close();
     await app.stop();
+  },
+
+  async 'should leave the keys and the pastes in a database to it'() {
+    await inPage(async (page, writer) => {
+      writer.type('Before');
+      writer.press('Enter');
+      await putGrid(page, writer);
+      const chosen = () => page.all((node) => node.getAttribute('aria-selected') === 'true')[0];
+      page.grid.focus();
+      page.key('ArrowDown');
+      await page.until(() => chosen() === page.cell(0, 'Name'), 'the first cell');
+      page.key('ArrowDown');
+      await page.until(() => chosen() === page.cell(1, 'Name'), 'the cell below');
+      const clipboard = new Clipboard();
+      clipboard.setData('text/plain', 'pasted');
+      page.grid.dispatch('paste', { clipboardData: clipboard });
+      await page.until(() => page.rows()[1] === 'pasted||☐', 'the text in the cell');
+      page.key('Backspace');
+      await page.until(() => page.rows()[1] === '||☐', 'an empty cell');
+      page.key('z', { ctrlKey: true });
+      await page.until(() => page.rows()[1] === 'pasted||☐', 'the text again');
+      // The letters of a field of the grid are not letters of the document, and the keys stay in the grid.
+      page.key('h');
+      await page.until(() => page.cell(1, 'Name').querySelector('.cell-input')?.value === 'h', 'the letter in the cell');
+      const field = page.cell(1, 'Name').querySelector('.cell-input');
+      for (const name of ['beforeinput', 'input']) field.dispatch(name, { inputType: 'insertText', data: 'x' });
+      assert.equal(globalThis.document.activeElement, field);
+      page.key('Escape');
+      await page.until(() => !page.cell(1, 'Name').querySelector('.cell-input'), 'no field');
+      assert.equal(globalThis.document.activeElement, page.grid);
+      assert.equal(page.plain(), 'p Before\ndatabase\np');
+      // The document has its own undo. The cell kept the letter that the person wrote before Escape.
+      assert.equal(page.rows()[1], 'h||☐');
+      writer.put(0, 6);
+      writer.type(' it');
+      await page.shows('p Before it|\ndatabase\np');
+      writer.press('z', { ctrlKey: true });
+      await page.until(() => page.plain() === 'p Before\ndatabase\np', 'the document without the last words');
+      assert.equal(page.rows()[1], 'h||☐');
+    });
+  },
+
+  async 'should take a database along when somebody drags its block'() {
+    await inPage(async (page, writer) => {
+      writer.type('Before');
+      writer.press('Enter');
+      await putGrid(page, writer);
+      await write(page, 0, 'Name', 'Shoes');
+      const { grid } = page;
+      // The buttons beside the block are there while a pointer is over its database.
+      page.cell(0, 'Name').dispatch('pointermove', { pointerType: 'mouse' });
+      const grip = page.button('Click to open menu. Drag to move');
+      const [first] = page.all((node) => node.getAttribute('class') === 'line');
+      grip.dispatch('dragstart', { dataTransfer: new Clipboard() });
+      first.dispatch('dragover', { clientY: 21, clientX: 20 });
+      first.dispatch('drop');
+      grip.dispatch('dragend');
+      await page.until(() => page.plain() === 'database\np Before\np', 'the block before the text');
+      assert.equal(page.grid, grid);
+      assert(page.all('.document')[0].contains(grid));
+      await write(page, 1, 'Name', 'Socks');
+      // Without its block and with it again. Undo takes back changes that come at once together.
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      page.cell(0, 'Name').dispatch('pointermove', { pointerType: 'mouse' });
+      page.press('Click to open menu. Drag to move');
+      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      page.press('Delete');
+      await page.until(() => page.plain() === 'p Before\np' && !page.grid, 'no database');
+      page.press('Undo');
+      await page.until(() => page.grid && page.rows()[1]?.startsWith('Socks'), 'the database again');
+    });
+  },
+
+  async 'should only have the rows in sight of a long database'() {
+    await inPage(async (page, writer) => {
+      page.press('Add a new page');
+      const field = () => page.all((node) => node.getAttribute('type') === 'file')[0];
+      await page.until(field, 'the field for a file');
+      const chosen = field();
+      chosen.files = [new File([['Name', ...Array.from({ length: 5000 }, (_, place) => `Row ${place}`)].join('\n')], 'Long.csv')];
+      chosen.dispatch('change');
+      await page.until(() => page.grid && page.tree().includes('Long'), 'the page of the file');
+      page.press('Untitled');
+      await page.until(() => !page.grid, 'the document');
+      writer.put(0, 0);
+      writer.type('/long');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid: Long'), 'the databases');
+      writer.press('Enter');
+      await page.until(() => page.grid && page.rows().length > 0, 'the database');
+      page.grid.scrollTop = 36 * 3000;
+      page.grid.dispatch('scroll', { bubbles: false });
+      await page.until(() => page.rows().includes('Row 3000'), 'the rows in the middle');
+      assert(page.rows().length <= 60, `The page has ${page.rows().length} rows.`);
+    });
   },
 
   async 'should open a row on the page of its database'() {

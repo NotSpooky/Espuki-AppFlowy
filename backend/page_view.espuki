@@ -16,15 +16,15 @@ import "dialogs_view.espuki" only [{dialog of _}].
 import "editor.espuki" only [Editor].
 
 import "editor_view.espuki" only [
+  {document _ in _ holding _},
   {search bar of _ in _},
-  {document _ in _},
   {menus of _ in _},
   {toolbar of _ in _}
 ].
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [BlockId, PageId, RowId].
+import "identifiers.espuki" only [PageId, RowId].
 
 import "labels.espuki" only [Labels, {english labels}].
 
@@ -163,15 +163,10 @@ core {views of TableEditor $editor called U8String $title in Labels $labels} (Ht
 }.
 
 # The database of a block. Its name opens the page of the database.
-core {database of PageId $page over BlockId $block in App $app} (Html of AppEvent) {
+core {database of PageId $page inside a document of App $app} (Html of AppEvent) {
   app $labels → labels.
   page by its name in app → name.
-  $section [
-    $class ["over-block", "database"],
-    $dataPlace (U8String of block),
-    $key (U8String of block),
-    $ariaLabel name
-  ] [
+  $section [$class ["inner-database", "database"], $ariaLabel name] [
     (page of (app $workspace)) match [
       $none {$p [$class "quiet"] (labels $deletedPage)},
       $some {
@@ -194,12 +189,18 @@ core {database of PageId $page over BlockId $block in App $app} (Html of AppEven
   ]
 }.
 
-# The databases of the blocks that the page shows. `ui/editor.js` puts each one over the place of its block.
-# @contract over-blocks
-core {databases of Editor $editor in App $app} (Html of AppEvent) {
-  group of ((editor $placed) map {
+# The databases of the blocks that the page shows, by the names of the blocks.
+core {databases of Editor $editor in App $app} (List of (Struct [$name U8String, $part (Html of AppEvent)])) {
+  flattened ((editor $placed) map {
     _ → block.
-    (database of the block block in (editor $document)) match [$none {no html}, $some {database of _ over block in app}]
+    (database of the block block in (editor $document)) match [
+      $none {[]},
+      $some {
+        [
+          (Struct [$name U8String, $part (Html of AppEvent)]) [$name (U8String of block), $part (database of _ inside a document of app)]
+        ]
+      }
+    ]
   })
 }.
 
@@ -208,8 +209,7 @@ core {writing Editor $editor in App $app} (Html of AppEvent) {
   (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}] → isLocked.
   group of [
     search bar of editor in (app $labels),
-    document editor in app,
-    databases of editor in app,
+    document editor in app holding (databases of editor in app),
     (toolbar of editor in (app $labels)) when (not isLocked),
     (menus of editor in app) when (not isLocked)
   ]
