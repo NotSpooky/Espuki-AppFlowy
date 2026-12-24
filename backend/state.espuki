@@ -19,7 +19,7 @@ import "editor_commands.espuki" only [EditorCommand, {_ after _ at _}, {_ taking
 
 import "identifiers.espuki" only [Names, PageId, {_ after giving _}, {names from _}, {new page _ after _}].
 
-import "json" only [{json value of _}].
+import "json" only [Json].
 
 import "json_values.espuki" only [{json from _}, {value of _ in _}].
 
@@ -84,16 +84,23 @@ Struct [
   $isTreeOpen Boolean,
   $dragged PageId?,
   # Why the last save failed.
-  $problem U8String?
+  $problem U8String?,
+  # The files with lines that a loss of power could still take away.
+  $unflushed Unflushed?,
+  # Something that the person should know once, until they close it.
+  $notice U8String?
 ] → App.
+
+# Files that got lines, when the first of these lines came and when the last one did, in milliseconds.
+Struct [$files (List of SavedFile), $since Integer, $last Integer] → Unflushed.
 
 Sum [$before PageId, $inside PageId, $atEnd Nothing] → DropPlace.
 
 # What a person does. Everything that has to do with the text of a document is in `$editor` and `$command`.
 Sum [
   $started Nothing,
-  # A message of `ui/editor.js`, as JSON.
-  $said U8String,
+  # A message of `ui/editor.js`.
+  $said Json,
   $command EditorCommand,
   $opened PageId,
   $showedTrash Nothing,
@@ -123,7 +130,13 @@ Sum [
   $switchedTree Boolean,
   $themed Theme,
   $triedAgain Nothing,
-  $tookOver Nothing
+  # The time to flush the files came, or the window closes.
+  $flushed Nothing,
+  $ended Nothing,
+  $closedNotice Nothing,
+  # Takes the workspace from the page that has it, also when that one has changes that it could not save.
+  $tookOver Nothing,
+  $tookOverAnyway Nothing
 ] → AppEvent.
 
 # Whether an event only has to do with the text of a document, so the tree of pages stays as it is.
@@ -137,7 +150,10 @@ Sum [
   $create (Struct [$page PageId, $text U8String]),
   $copy (List of CopiedPage),
   $read PageId,
-  $forget (List of PageId)
+  $forget (List of PageId),
+  # Waits until the disk has some files, or sends `$flushed` after a moment.
+  $flush (List of SavedFile),
+  $flushLater Nothing
 ] → Task.
 
 Struct [$app App, $before (List of Task), $after (List of Task)] → Step.
@@ -180,7 +196,9 @@ core {first app with Names $names in Labels $labels} Step {
     $dialog (no dialog),
     $isTreeOpen false,
     $dragged nothing,
-    $problem nothing
+    $problem nothing,
+    $unflushed nothing,
+    $notice nothing
   ] → app.
   (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
   app changing [adding page named (labels $welcome) inside nothing in (app $workspace)] → started.
@@ -203,7 +221,9 @@ core {
     $dialog (no dialog),
     $isTreeOpen false,
     $dragged nothing,
-    $problem nothing
+    $problem nothing,
+    $unflushed nothing,
+    $notice nothing
   ] → app.
   (settings $last) match [
     $none {nothing},
@@ -227,7 +247,17 @@ core {App $app opening PageId $page} Step {
   ((app $problem) is there) match [
     $true {app alone},
     $false {
-      (((app without a dialog) with [$isTreeOpen false]) alone) after first (Task [$read page])
+      (((app without a dialog) with [$isTreeOpen false]) alone) after first (Task [$read page]); _ flushing first
+    }
+  ]
+}.
+
+# Waits until the disk has everything, before anything else of a step.
+core {Step $step flushing first} Step {
+  ((step $app) $unflushed) match [
+    $none {step},
+    $some {
+      (step with [$app ((step $app) with [$unflushed nothing])]) after first (Task [$flush (_ $files)])
     }
   ]
 }.
@@ -482,16 +512,13 @@ core {
 
 core {(WorkspaceChange) $change as a try} WorkspaceChange? {change}.
 
-core {message in U8String $text} EditorMessage? {
-  (json value of text) match [$failed {nothing}, $succeeded {value of EditorMessage in _}]
-}.
-
 core {App $app after AppEvent $event at Integer $now} Step {
   event match [
     $started {app alone},
     $tookOver {app alone},
+    $tookOverAnyway {app alone},
     $said {
-      (message in _) match [
+      (value of EditorMessage in _) match [
         # The editor of the page is a part of the app, so another message is a mistake of the app or of somebody else.
         $none {app alone},
         $some {
@@ -595,11 +622,34 @@ core {App $app after AppEvent $event at Integer $now} Step {
       _ → theme.
       ((app remembering ((app $settings) with [$theme theme])) without a dialog) alone
     },
-    $triedAgain {(app with [$problem nothing]) alone}
+    $triedAgain {(app with [$problem nothing]) alone},
+    $flushed {app flushing at now},
+    $ended {(app alone) flushing first},
+    $closedNotice {(app with [$notice nothing]) alone}
   ]
 }.
 
 # --- Saving ---
+
+# The disk has a line for good about a second after the last one, and a person who does not stop writing only makes it
+# wait up to the second time.
+core {milliseconds before a flush} Integer {1000}.
+
+core {milliseconds of writing before a flush} Integer {10000}.
+
+core {App $app flushing at Integer $now} Step {
+  (app $unflushed) match [
+    $none {app alone},
+    $some {
+      _ → unflushed.
+      ((now minus (unflushed $last))! at least (milliseconds before a flush)) or ((now minus (unflushed $since))! at least (milliseconds of writing before a flush)) → isTime.
+      isTime match [
+        $true {(app alone) flushing first},
+        $false {(app alone) and then (Task [$flushLater nothing])}
+      ]
+    }
+  ]
+}.
 
 # A text for a file: the whole of it, or a line at its end.
 Sum [$workspace Nothing, $settings Nothing, $page PageId] → SavedFile.
@@ -608,6 +658,30 @@ Struct [$file SavedFile, $isWhole Boolean, $text U8String] → Save.
 
 # The app when everything that it has is on the disk, and what has to go there for that.
 Struct [$app App, $saves (List of Save)] → Saving.
+
+# A step with the app after its saves are on the disk. The files that got a line are flushed later. A whole file is
+# flushed when it is written.
+core {Saving $saving kept at Integer $now} Step {
+  saving $app → app.
+  (saving $saves) keep {not (_ $isWhole)}; map {_ $file} → files.
+  ((length of files) equals 0) match [
+    $true {app alone},
+    $false {
+      (app $unflushed) match [
+        $none {
+          (app with [$unflushed (Unflushed [$files files, $since now, $last now])]) alone; _ and then (Task [$flushLater nothing])
+        },
+        $some {
+          _ → before.
+          files keep {not ((before $files) contains _)} → more.
+          (app with [
+            $unflushed (before with [$files ((before $files) followed by more), $last now])
+          ]) alone
+        }
+      ]
+    }
+  ]
+}.
 
 core {Saving $saving with the page} Saving {
   saving $app → app.
@@ -717,12 +791,14 @@ core {App $app after a save that failed because U8String $problem} App {
   ]
 }.
 
-core {settings in the file U8String $text} Settings {
+core {settings in the file U8String $text} (Result of Settings or U8String) {
   lines of the file text holding "settings" → checked.
-  ((checked $problem) is there) match [
-    $true {first settings},
-    $false {
-      (value of Settings in ((checked $lines) at 0)) match [$none {first settings}, $some {_}]
+  (checked $problem) match [
+    $some {[$failed _]},
+    $none {
+      (value of Settings in ((checked $lines) at 0)) match [$none {[$failed "Line 2 does not have the settings."]}, $some {[$succeeded _]}]
     }
   ]
 }.
+
+core {App $app telling U8String $notice} App {app with [$notice notice]}.

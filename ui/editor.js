@@ -58,11 +58,13 @@ const styleKey = (style = {}) => JSON.stringify(style);
 // The runs of a text as pairs of a style and its letters, to compare what the page shows with what the program has.
 const runsOf = (text = []) => text.map(({ text: letters, style }) => [styleKey(style), letters]);
 
+// Some keyboards write an emoji as two halves, and the program only takes whole characters. The second half makes the
+// letter that is there whole.
+const wellFormed = (value) => JSON.parse(JSON.stringify(value, (_, each) => (typeof each === 'string' ? each.toWellFormed() : each)));
+
 const isSame = (first, second) => JSON.stringify(first) === JSON.stringify(second);
 
-// The values go and come as texts with JSON.
-export default function draw(element, given, send) {
-  const first = JSON.parse(given);
+export default function draw(element, first, send) {
   const { labels } = first;
   const root = create('div', 'document');
   const tail = create('div', 'tail');
@@ -381,7 +383,7 @@ export default function draw(element, given, send) {
     if (!['typed', 'looked', 'copied'].includes(name)) waiting = sent;
     // The styles can show that something is on its way to the disk.
     element.setAttribute('data-waiting', '');
-    send(JSON.stringify(message));
+    send(wellFormed(message));
   }
 
   // Shows what the program has once it has seen everything that the person did here.
@@ -744,7 +746,7 @@ export default function draw(element, given, send) {
   settle();
   return {
     update(next) {
-      shown = JSON.parse(next);
+      shown = next;
       settle();
     },
     remove() {

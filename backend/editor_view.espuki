@@ -15,6 +15,8 @@ import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
 import "identifiers.espuki" only [BlockId].
 
+import "json" only [Json].
+
 import "json_values.espuki" only [{json from _}].
 
 import "kinds.espuki".
@@ -104,10 +106,8 @@ core {shown Editor $editor in Labels $labels} ShownEditor {
   ]
 }.
 
-# Both sides write their messages as texts with JSON, because the library cannot take `JsonText` and `Json` here
-# (`ESPUKI_NOTES.md`).
 core {document Editor $editor in Labels $labels} (Html of AppEvent) {
-  widget (url "editor.js") showing ((json from (shown editor in labels)) $text) sending U8String as {AppEvent [$said _]}
+  widget (url "editor.js") showing (json from (shown editor in labels)) sending Json as {AppEvent [$said _]}
 }.
 
 # --- Menus ---

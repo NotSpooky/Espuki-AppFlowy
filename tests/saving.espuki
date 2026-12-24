@@ -1,0 +1,59 @@
+# When the disk has to have the last lines for good: about a second after the last change, and at least every ten seconds
+# while a person goes on writing.
+import "../backend/identifiers.espuki" only [PageId, {names from _}].
+
+import "../backend/labels.espuki" only [{english labels}].
+
+import "../backend/state.espuki".
+
+import "tools/cases.espuki".
+
+core {start} App {
+  (first app with (names from "0a1b2c3d") in (english labels)) $app → app.
+  # The first save of a workspace writes a whole file, which is flushed at once.
+  (saving app) $app
+}.
+
+# The app after some changes at some times, each one saved, and what the last one leaves to do.
+core {app changed at (List of Integer) $times} Step {
+  times fold from ((start) alone) {
+    _ → step.
+    step $item → time.
+    ((step $accumulated) $app) after (AppEvent [$marked ((first page of (start))!)]) at time → added.
+    (saving (added $app)) kept at time
+  }
+}.
+
+core {first page of App $app} PageId? {first of (((app $workspace) $pages) $top)}.
+
+core {name of Task $task} U8String {
+  task match [
+    $flush {["flush", U8String of (length of _)] separated by " "},
+    $flushLater {"later"},
+    $create {"create"},
+    $copy {"copy"},
+    $read {"read"},
+    $forget {"forget"}
+  ]
+}.
+
+core {tasks of Step $step} U8String {(step $before) followed by (step $after); map {name of _}; separated by ", "}.
+
+core {timer at Integer $now after (List of Integer) $times} U8String {
+  tasks of (((app changed at times) $app) after (AppEvent [$flushed nothing]) at now)
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "wait after the first line" giving (tasks of (app changed at [1000])) as "later",
+    it should "not wait twice for two lines" giving (tasks of (app changed at [1000, 1100])) as "",
+    it should "flush a second after the last line" giving (timer at 2000 after [1000]) as "flush 1",
+    it should "go on waiting while lines come" giving (timer at 2000 after [1000, 1800]) as "later",
+    it should "flush after ten seconds of writing" giving (timer at 11000 after [1000, 5000, 10900]) as "flush 1",
+    it should "have nothing to flush without lines" giving (timer at 2000 after []) as "",
+    it should "flush at once when the app ends" giving (tasks of (((app changed at [1000]) $app) after (AppEvent [$ended nothing]) at 1001)) as "flush 1",
+    it should "flush before it opens another page" giving (tasks of (((app changed at [1000]) $app) after (AppEvent [$opened ((first page of (start))!)]) at 1001)) as "flush 1, read"
+  ]
+}.
+
+shell {main} Nothing {check cases}.

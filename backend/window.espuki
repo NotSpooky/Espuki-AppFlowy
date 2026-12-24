@@ -24,7 +24,7 @@ import "page_view.espuki" only [{page of _}].
 
 import "places.espuki".
 
-import "sessions.espuki" only [{new session}].
+import "sessions.espuki" only [Owner, {new session}, {no owner}].
 
 import "state.espuki" only [AppEvent].
 
@@ -39,7 +39,7 @@ core {message in TauriRequest $request} (Result of BrowserMessage) {
 core {start} AppEvent {AppEvent [$started nothing]}.
 
 shell {
-  show page hearing (Queue of (News of AppEvent)) $news with (Queue of NaturalNumber) $owner in DataFolder $folder
+  show page hearing (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in DataFolder $folder
 } Nothing {
   put (program news start) in news.
   keep page (empty screen for AppEvent) of (new session) seen until 0 hearing (page hearing news for visitor "") showing {page of _} visiting {nothing} changing {
@@ -50,17 +50,22 @@ shell {
 
 # Passes what the window says on to its page. A page that opens takes the place of the one before.
 shell {
-  hear window for (Queue of (News of AppEvent)) $news with (Queue of NaturalNumber) $owner in DataFolder $folder
+  hear window for (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in DataFolder $folder
 } Nothing {
   next tauri message; match [
     $failed {throw (_ $message)},
     $succeeded {
       _ match [
-        $closed {put (last news for AppEvent) in news},
+        $closed {
+          # The page does what is left and then ends.
+          put (program news (AppEvent [$ended nothing])) in news.
+          put (last news for AppEvent) in news.
+        },
         $request {
           _ → request.
           (request opens a page) match [
             $true {
+              put (program news (AppEvent [$ended nothing])) in news.
               put (last news for AppEvent) in news.
               queue (News of AppEvent) → next.
               async {show page hearing next with owner in folder}.
@@ -86,8 +91,8 @@ shell {
 
 shell {main} Nothing {
   folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
-  queue NaturalNumber → owner.
-  put 0 in owner.
+  queue Owner → owner.
+  put (no owner) in owner.
   queue (News of AppEvent) → news.
   hear window for news with owner in folder
 }.

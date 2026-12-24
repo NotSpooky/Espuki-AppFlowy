@@ -59,10 +59,12 @@ The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for
   last line without an end is a save that the app could not finish, so the reader leaves it out.
 - After a save that failed, nothing goes to the disk until the next attempt, everything stays in the state, and the person
   sees why. The page stays open until its changes are saved.
-- Only one page has the workspace at a time. When a save failed in a page and another one takes the workspace, the changes
-  that were not saved are only in the first page, which cannot save them any more.
-- An added line is not flushed. The app can crash without losing it, but the last seconds can be lost when the computer
-  loses its power.
+- An added line is flushed about a second after the last one, at least every ten seconds while a person goes on writing, and
+  before another page opens or the window closes. So a loss of power can take the last second, and a crash of the app
+  nothing. The folder is flushed too after a new file takes the place of the old one.
+- Only one page has the workspace at a time. It does not go to another one while a save fails in the first one, unless the
+  person decides to leave those changes.
+- Settings that the app cannot read get another name in the same folder, and the person sees which one.
 
 ## backend (Espuki)
 
@@ -133,7 +135,7 @@ toggle has no menu: there, cut and paste do the same.
 | `editing.espuki`, `shortcuts.espuki` | The keys, the shortcuts and the actions on blocks, with the results of the original |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |
-| `kept.espuki`, `files.espuki` | Files that are whole, cut or damaged, and a full disk |
+| `kept.espuki`, `files.espuki`, `saving.espuki` | Files that are whole, cut or damaged, a full disk, and when lines are flushed |
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `writing.mjs`, `workspace.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |

@@ -152,11 +152,12 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
               ((heading $version) equals (form version)) match [
                 $true {nothing},
                 $false {
-                  [
-                    "A newer version of the app wrote the file. It has the form ",
-                    U8String of (heading $version),
-                    "."
-                  ] separated by ""
+                  heading $version → version.
+                  (version greater than (form version)) match [
+                    $true {"A newer version of the app wrote the file. It has the form "},
+                    $false {"The app does not know the form of the file, "}
+                  ] → start.
+                  [start, U8String of version, "."] separated by ""
                 }
               ]
             }

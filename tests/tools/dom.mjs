@@ -351,8 +351,9 @@ export class Writer {
       this.act(key === 'Backspace' ? 'deleteContentBackward' : 'deleteContentForward', null, () => {
         const { text, start, end } = this.#ends();
         if (start !== end) this.#change('', start, end, text);
-        else if (key === 'Backspace') this.#change('', start - 1, start, text);
-        else this.#change('', start, start + 1, text);
+        // The browser takes a whole character, which can have two units of UTF-16.
+        else if (key === 'Backspace') this.#change('', start - [...text.textContent.slice(0, start)].at(-1).length, start, text);
+        else this.#change('', start, start + [...text.textContent.slice(start)][0].length, text);
       });
     }
   }

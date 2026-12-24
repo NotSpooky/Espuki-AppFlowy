@@ -5,7 +5,17 @@ import "state.espuki".
 
 import "tree_view.espuki" only [{tree of _}].
 
-Sum [$starting Nothing, $ready App, $refused U8String, $elsewhere Nothing] → Screen.
+Sum [
+  $starting Nothing,
+  $ready App,
+  $refused U8String,
+  # Another page has the workspace now, or has it with changes that it could not save.
+  $elsewhere Nothing,
+  $held Nothing
+] → Screen.
+
+# The page that has the workspace, by its number, and whether it has changes that are not on the disk.
+Struct [$number NaturalNumber, $isUnsaved Boolean] → Owner.
 
 # The number of a page among the ones that asked for the workspace, what it shows, and the tree that it drew. Drawing a
 # tree of 1,000 pages takes much longer than a letter, so a letter keeps the one that is there.
@@ -23,5 +33,24 @@ core {Session $session showing App $app after AppEvent $event} Session {
 }.
 
 core {session NaturalNumber $number refused because U8String $problem} Session {Session [$number number, $screen (Screen [$refused problem]), $tree (no html)]}.
+
+core {Session $session held} Session {session with [$screen (Screen [$held nothing]), $tree (no html)]}.
+
+core {Session $session is held} Boolean {(session $screen) equals (Screen [$held nothing])}.
+
+core {no owner} Owner {Owner [$number 0, $isUnsaved false]}.
+
+core {Session $session as the owner} Owner {
+  Owner [
+    $number (session $number),
+    $isUnsaved ((session $screen) match [
+      $ready {(_ $problem) match [$none {false}, $some {true}]},
+      $starting {false},
+      $refused {false},
+      $elsewhere {false},
+      $held {false}
+    ])
+  ]
+}.
 
 core {Session $session elsewhere} Session {session with [$screen (Screen [$elsewhere nothing]), $tree (no html)]}.

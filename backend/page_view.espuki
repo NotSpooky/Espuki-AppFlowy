@@ -182,6 +182,19 @@ core {problem of App $app} (Html of AppEvent) {
   ]
 }.
 
+core {notice of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $notice) match [
+    $none {no html},
+    $some {
+      $div [$class "banner", $role "status"] [
+        $span [] _,
+        $button [$onclick (AppEvent [$closedNotice nothing])] (labels $close)
+      ]
+    }
+  ]
+}.
+
 core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   app $labels → labels.
   $div [$class "app", $dataTheme (name of theme ((app $settings) $theme))] [
@@ -189,6 +202,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
     ($div [$class "behind-tree", $onclick (AppEvent [$switchedTree false])] []) when (app $isTreeOpen),
     $main [] [
       problem of app,
+      notice of app,
       (app $shown) match [
         $nothing {
           group of [
@@ -205,7 +219,9 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   ]
 }.
 
-core {notice U8String $title with U8String $hint and (Html of AppEvent) $answer} (Html of AppEvent) {
+core {
+  message page U8String $title with U8String $hint and (Html of AppEvent) $answer
+} (Html of AppEvent) {
   $main [$class "notice"] [$p [$role "alert"] title, $p [$class "quiet"] hint, answer]
 }.
 
@@ -216,10 +232,16 @@ core {page of Session $session} (Html of AppEvent) {
     $starting {$main [$class "notice"] [$p [] (labels $opening)]},
     $ready {app _ with tree (session $tree)},
     $refused {
-      notice (labels $cannotOpenWorkspace) with _ and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain))
+      message page (labels $cannotOpenWorkspace) with _ and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain))
+    },
+    $held {
+      message page (labels $held) with (labels $heldHint) and (group of [
+        $button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain),
+        $button [$onclick (AppEvent [$tookOverAnyway nothing])] (labels $useAnyway)
+      ])
     },
     $elsewhere {
-      notice (labels $openElsewhere) with (labels $openElsewhereHint) and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $useHere))
+      message page (labels $openElsewhere) with (labels $openElsewhereHint) and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $useHere))
     }
   ]
 }.

@@ -24,7 +24,8 @@ most expensive ones come first in each section. Each note says what the app need
 ## The system
 
 - **Replacing a file in one step, and knowing that the disk has it.** The streams have no operation for either, so
-  `files.espuki` calls `rename` and `fsync` of C. It needs `fopen` and `fileno` only to get a descriptor for `fsync`.
+  `files.espuki` calls `rename` and `fsync` of C. It needs `fopen` and `fileno` only to get a descriptor for `fsync`. The
+  call holds up the whole program, so a slow disk stops the answers for that time.
 - **A lock for one program.** The app calls `flock` of C.
 - **Programs that call C only run after `espuki build`.** So `espuki run` and `espuki call` cannot try the app itself, only
   its core.
@@ -33,13 +34,8 @@ most expensive ones come first in each section. Each note says what the app need
 
 ## espuki-html
 
-- **`Json` and `JsonText` in a widget.** `docs/packages.md` says that a value can be `Json`. `widget _ showing _ sending Json
-  as {…}` is an error in `value of Type in Json`: "Only the constructors make the values of Json". And
-  `json from (json of "a")` gives `{"text":"\"a\""}` and not `"a"`. Both types are structs now, and the library expects them
-  to have no structure. The editor sends and gets texts that have JSON inside, so each letter is written as JSON twice.
-- **Types with constructors in a widget.** `value of Type in Json` cannot make a `BlockId` or a `Bounded`. The app has its
-  own conversion (`json_values.espuki`), which gives each of these types to its constructor. It repeats most of the one of
-  the library.
+- **Types with constructors in a widget.** `value of Type in Json` cannot make a `BlockId`. The app has its own conversion
+  (`json_values.espuki`), which gives each of these types to its constructor. It repeats most of the one of the library.
 - **A page that is large and mostly the same.** The library asks for the whole page after each event. With 1,000 pages in the
   tree, that took about 30 ms for each letter. The app keeps the drawn tree in its state and decides itself when to draw it
   again (`sessions.espuki`), so a mistake there would show an old tree.

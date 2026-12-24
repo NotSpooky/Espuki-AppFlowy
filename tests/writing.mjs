@@ -62,6 +62,13 @@ const tests = {
     });
   },
 
+  async 'should join the two halves of an emoji'() {
+    await inNewPage(async (page, writer) => {
+      for (const half of '😀'.split('')) writer.type([half]);
+      await page.shows('p 😀|');
+    });
+  },
+
   async 'should turn Markdown into blocks while the person goes on typing'() {
     await inNewPage(async (page, writer) => {
       writer.type('# Title');

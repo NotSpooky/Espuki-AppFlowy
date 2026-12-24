@@ -159,6 +159,17 @@ shell {flush KeptFile $file} SaveResult {
   ]
 }.
 
+# The folder that a file is in, whose list of files also has to reach the disk.
+core {folder around KeptFile $file} KeptFile {
+  (file $name) split by "/" → names.
+  file with [$name ((["."] followed by (names without last 1)) separated by "/")]
+}.
+
+# Gives a file another name, as one step. It takes the place of a file with that name.
+shell {rename KeptFile $file to KeptFile $other} SaveResult {
+  ((renamed (path of file) as (path of other)) is success) match [$true {flush (folder around other)}, $false {refusal to "rename" file}]
+}.
+
 # Puts a text in a file in the place of what it has, as one step.
 shell {save U8String $text in KeptFile $file} SaveResult {
   new version of file → fresh.
@@ -171,7 +182,7 @@ shell {save U8String $text in KeptFile $file} SaveResult {
           (flush fresh) match [
             $failed {failure _},
             $saved {
-              ((renamed (path of fresh) as (path of file)) is success) match [$true {saved}, $false {refusal to "replace" file}]
+              ((renamed (path of fresh) as (path of file)) is success) match [$true {flush (folder around file)}, $false {refusal to "replace" file}]
             }
           ]
         }

@@ -20,7 +20,7 @@ import "page_view.espuki" only [{page of _}].
 
 import "places.espuki".
 
-import "sessions.espuki" only [{new session}].
+import "sessions.espuki" only [Owner, {new session}, {no owner}].
 
 import "state.espuki" only [AppEvent].
 
@@ -54,8 +54,8 @@ input {chosen port} (Result of (port number)) {port in (program arguments)}.
 shell {main} Nothing {
   chosen port; match [$failed {throw (_ $message)}, $succeeded {_}] → sitePort.
   folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
-  queue NaturalNumber → owner.
-  put 0 in owner.
+  queue Owner → owner.
+  put (no owner) in owner.
   serve "AppFlowy" at sitePort from (new session) showing {page of _} answering {
     _ → turn.
     (turn $state) after (turn $event) with owner in folder on (turn $page)

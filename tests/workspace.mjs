@@ -325,12 +325,74 @@ const tests = {
     await now.app.stop();
   },
 
+  async 'should not give the workspace away while a page could not save its changes'() {
+    const folder = await newFolder();
+    const { app, page } = await open(folder);
+    await add(page, 'One');
+    page.writer.put(0, 0);
+    page.writer.type('before');
+    await page.until(() => !page.writer.editor.parentNode.hasAttribute('data-waiting'), 'an answer');
+    for (const name of await pageFiles(folder)) await chmod(join(folder, 'pages', name), 0o400);
+    await chmod(join(folder, 'pages'), 0o500);
+    page.writer.type(' and after');
+    await page.until(() => page.has('The last changes are not saved.'), 'the problem');
+    const second = await openPage(app.line.replace('Open ', ''));
+    await second.until(() => second.has('Another window has changes that it could not save.'), 'the question');
+    second.press('Try again');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    assert(second.has('Open without them'));
+    await chmod(join(folder, 'pages'), 0o700);
+    page.show();
+    page.press('Try again');
+    await page.until(() => !page.has('The last changes are not saved.'), 'the save');
+    second.show();
+    second.press('Try again');
+    await second.until(() => second.outline() === 'p before and after', 'the text in the second page');
+    // The other way: the person leaves the changes.
+    await chmod(join(folder, 'pages'), 0o500);
+    for (const name of await pageFiles(folder)) await chmod(join(folder, 'pages', name), 0o400);
+    second.writer.put(0, 0);
+    second.writer.type('lost ');
+    await second.until(() => second.has('The last changes are not saved.'), 'the problem');
+    page.show();
+    page.press('Add a new page');
+    await page.until(() => page.has('This workspace is open in another window.'), 'the message in the first page');
+    page.press('Use it here');
+    await page.until(() => page.has('Open without them'), 'the question');
+    page.press('Open without them');
+    await page.until(() => page.outline() === 'p before and after', 'the text without the changes');
+    await chmod(join(folder, 'pages'), 0o700);
+    await app.stop();
+  },
+
+  async 'should keep damaged settings under another name and say so'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    now.page.press('Theme Mode');
+    await now.page.until(() => now.page.has('Dark Mode'), 'the themes');
+    now.page.press('Dark Mode');
+    await now.page.leave();
+    await now.app.stop();
+    const damaged = (await readFile(join(folder, 'settings.txt'), 'utf8')).replace('dark', 'pink');
+    await writeFile(join(folder, 'settings.txt'), damaged);
+    now = await open(folder);
+    assert(now.page.has('The settings could not be read'));
+    const [name] = (await readdir(folder)).filter((file) => file.startsWith('settings-damaged-'));
+    assert(now.page.has(name));
+    assert.equal(await readFile(join(folder, name), 'utf8'), damaged);
+    now.page.press('Close');
+    await now.page.until(() => !now.page.has('The settings could not be read'), 'no message');
+    await now.app.stop();
+  },
+
   async 'should let one program and one page at a time change the workspace'() {
     const folder = await newFolder();
     const { app, page } = await open(folder);
     const other = await start(program, folder);
     const stopped = await openPage(other.line.replace('Open ', ''));
     await stopped.until(() => stopped.has('Another program of AppFlowy has this workspace.'), 'the message of the second program');
+    // A page without its program would look for another one.
+    stopped.close();
     await other.stop();
     page.show();
     await add(page, 'One');

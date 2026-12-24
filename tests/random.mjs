@@ -36,7 +36,9 @@ function act(random, page, writer) {
   else if (texts.length > 0) {
     const place = random(texts.length);
     const other = kind === 19 ? random(texts.length) : place;
-    writer.put(place, random(texts[place].textContent.length + 1), other, random(texts[other].textContent.length + 1));
+    // A caret is never inside a character.
+    const spot = (text) => [...text].slice(0, random([...text].length + 1)).join('').length;
+    writer.put(place, spot(texts[place].textContent), other, spot(texts[other].textContent));
   }
 }
 
