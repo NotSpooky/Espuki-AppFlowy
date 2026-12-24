@@ -206,6 +206,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | --- | --- |
 | `run.sh` | Runs everything |
 | `editing.espuki`, `shortcuts.espuki` | The keys, the shortcuts and the actions on blocks, with the results of the original |
+| `blocks.espuki` | Tables, columns and how blocks look, with the results of the original |
+| `mentions.espuki` | Mentions, links to pages, the menus of `@` and `:`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |
 | `moments.espuki`, `amounts.espuki` | The formats of dates and numbers of the original |
@@ -216,10 +218,10 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `workspace.mjs`, `databases.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `workspace.mjs`, `databases.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
-| `tests/tools/outline.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
+| `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 
@@ -236,5 +238,6 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | --- | --- |
 | `editor-messages` | The messages between `editor.espuki` and `ui/editor.js`, and how `json_values.espuki` writes them |
 | `grid-messages` | The messages between `table_editor.espuki`, `grid_view.espuki` and `ui/grid.js` |
+| `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
 | `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

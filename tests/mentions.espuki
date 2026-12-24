@@ -72,10 +72,15 @@ core {app with the pages (List of U8String) $titles} App {
   named with the file of open! having ((whole file of (document of [])!) $text) at (today)
 }.
 
-# The app after a message of the page about its editor.
+# The app after a message of the page about its editor, a second after the one before.
 core {App $app hearing EditorAction $action with Selection? $selection} App {
-  EditorMessage [$number 1, $seen 1, $selection selection, $action action] → message.
-  (json value of ((json from message) $text)) match [$failed {app}, $succeeded {(app after (AppEvent [$said _]) at (today)) $app}]
+  (editor in app)! $answered → before.
+  EditorMessage [$number (before plus 1)!, $seen 1, $selection selection, $action action] → message.
+  Moment [
+    $milliseconds (((today) $milliseconds) plus ((Integer of before)! times 1000)!)!,
+    $offset 0
+  ] → time.
+  (json value of ((json from message) $text)) match [$failed {app}, $succeeded {(app after (AppEvent [$said _]) at time) $app}]
 }.
 
 # The app after a person wrote some letters at the start of the document, one after another.
