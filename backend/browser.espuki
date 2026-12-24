@@ -5,7 +5,6 @@
 # It prints the address to open. `ESPUKI_APPFLOWY_FOLDER` names another folder for the workspace, and the first argument
 # is a port, which the system chooses when there is none.
 import "app.espuki" only [{_ after _ with _ in _ on _}].
-import "files.espuki" only [{claim the folder _}].
 import "html/addresses.espuki" only [Address].
 import "html/html.espuki" only [{url _}].
 import "html/server.espuki" only [{serve _ at _ from _ showing _ answering _ visiting _ with styles _ with files in _}].
@@ -37,24 +36,12 @@ core {port in (List of U8String) $arguments} (Validated of (port number)) {
 input {chosen port} (Validated of (port number)) {port in (program arguments)}.
 
 shell {main} Nothing {
-  chosen port; match [
-    $invalid {throw (_ $message)},
-    $valid {
-      _ → sitePort.
-      folder of the app → chosen.
-      chosen match [$invalid {throw (_ $message)}, $valid {_}] → folder.
-      (claim the folder folder) match [
-        $refused {throw _},
-        $taken {throw (folder is taken)},
-        $ours {
-          queue NaturalNumber → owner.
-          put 0 in owner.
-          serve "AppFlowy" at sitePort from (new session) showing {page of _} answering {
-            _ → turn.
-            (turn $state) after (turn $event) with owner in folder on (turn $page)
-          } visiting {event at _} with styles [url "/app.css"] with files in (FilePath of "ui")
-        }
-      ]
-    }
-  ]
+  chosen port; match [$invalid {throw (_ $message)}, $valid {_}] → sitePort.
+  folder of the app; match [$invalid {throw (_ $message)}, $valid {_}] → folder.
+  queue NaturalNumber → owner.
+  put 0 in owner.
+  serve "AppFlowy" at sitePort from (new session) showing {page of _} answering {
+    _ → turn.
+    (turn $state) after (turn $event) with owner in folder on (turn $page)
+  } visiting {event at _} with styles [url "/app.css"] with files in (FilePath of "ui")
 }.

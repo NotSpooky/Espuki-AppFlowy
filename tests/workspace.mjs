@@ -285,11 +285,16 @@ const tests = {
   async 'should let one program and one page at a time change the workspace'() {
     const folder = await newFolder();
     const { app, page } = await open(folder);
-    await assert.rejects(start(program, folder), /Another window of AppFlowy has this workspace/);
+    const other = await start(program, folder);
+    const stopped = await openPage(other.line.replace('Open ', ''));
+    await stopped.until(() => stopped.has('Another program of AppFlowy has this workspace.'), 'the message of the second program');
+    await other.stop();
+    page.show();
     await add(page, 'One');
     const second = await openPage(app.line.replace('Open ', ''));
     await second.until(() => second.tree().join() === 'One,Getting started', 'the workspace in the second page');
     await add(second, 'Two');
+    page.show();
     page.press('Add a new page');
     await page.until(() => page.has('This workspace is open in another window.'), 'the message in the first page');
     page.press('Use it here');

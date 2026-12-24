@@ -262,14 +262,37 @@ shell {session NaturalNumber $number opening DataFolder $folder on (Page of AppE
 
 core {NaturalNumber $number and one more} NaturalNumber {(number plus 1)!}.
 
+core {folder of another program} U8String {(english labels) $folderTaken}.
+
+# Whether this program has the folder: it claims it for its first page, and the number of the queue grows after that.
+shell {claim DataFolder $folder after number NaturalNumber $number} Claim {
+  (number is 0) match [$true {claim the folder folder}, $false {our claim}]
+}.
+
+core {our claim} Claim {Claim [$ours (nothing)]}.
+
 # Takes the workspace from the page that has it.
 shell {session taking (Queue of NaturalNumber) $owner in DataFolder $folder on (Page of AppEvent) $page} Session {
   (take from owner) match [
     $none {throw "The queue with the owner of the workspace is always open."},
     $some {
-      _ and one more → number.
-      put number in owner.
-      session number opening folder on page
+      _ → last.
+      last and one more → number.
+      (claim folder after number last) match [
+        $ours {
+          put number in owner.
+          session number opening folder on page
+        },
+        $taken {
+          put last in owner.
+          session last refused because (folder of another program)
+        },
+        $refused {
+          _ → problem.
+          put last in owner.
+          session last refused because problem
+        }
+      ]
     }
   ]
 }.

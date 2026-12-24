@@ -1,0 +1,77 @@
+# The app in its window, with the state and the page that the browser has. The window (`src-tauri`) starts this program and
+# passes on the messages of `ui/main.js`: `open` when the page starts, and `page` for each message of `ui/client.js`.
+import "app.espuki" only [{_ after _ with _ in _ on _}].
+import "files.espuki" only [DataFolder].
+import "html/pages.espuki" only [
+  BrowserMessage, {News of _}, {browser message in _}, {browser news for _ with _}, {empty screen for _},
+  {keep page _ of _ seen until _ hearing _ showing _ visiting _ changing _ telling _}, {last news for _}, {page hearing _ for visitor _},
+  {program news _}
+].
+import "json" only [{json null}].
+import "page_view.espuki" only [{page of _}].
+import "places.espuki".
+import "sessions.espuki" only [{new session}].
+import "state.espuki" only [AppEvent].
+import "tauri.espuki".
+
+core {TauriRequest $request opens a page} Boolean {(request $command) equals "open"}.
+
+core {message in TauriRequest $request} (Validated of BrowserMessage) {
+  (request $payload) match [$invalid {(Validated of BrowserMessage) [$invalid _]}, $valid {browser message in _}]
+}.
+
+core {start} AppEvent {AppEvent [$started (nothing)]}.
+
+shell {
+  show page hearing (Queue of (News of AppEvent)) $news with (Queue of NaturalNumber) $owner in DataFolder $folder
+} Nothing {
+  put (program news (start)) in news.
+  keep page (empty screen for AppEvent) of (new session) seen until 0 hearing (page hearing news for visitor "") showing {page of _} visiting {nothing} changing {
+    _ → turn.
+    (turn $state) after (turn $event) with owner in folder on (turn $page)
+  } telling {print (tauri event "page" with _)}
+}.
+
+# Passes what the window says on to its page. A page that opens takes the place of the one before.
+shell {
+  hear window for (Queue of (News of AppEvent)) $news with (Queue of NaturalNumber) $owner in DataFolder $folder
+} Nothing {
+  next tauri message; match [
+    $invalid {throw (_ $message)},
+    $valid {
+      _ match [
+        $closed {put (last news for AppEvent) in news},
+        $request {
+          _ → request.
+          (request opens a page) match [
+            $true {
+              put (last news for AppEvent) in news.
+              queue (News of AppEvent) → next.
+              async {show page hearing next with owner in folder}.
+              print (answer to request with (json null)).
+              hear window for next with owner in folder
+            },
+            $false {
+              (message in request) match [
+                $invalid {print (refusal of request because (_ $message))},
+                $valid {
+                  put (browser news for AppEvent with _) in news.
+                  print (answer to request with (json null)).
+                }
+              ].
+              hear window for news with owner in folder
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+shell {main} Nothing {
+  folder of the app; match [$invalid {throw (_ $message)}, $valid {_}] → folder.
+  queue NaturalNumber → owner.
+  put 0 in owner.
+  queue (News of AppEvent) → news.
+  hear window for news with owner in folder
+}.

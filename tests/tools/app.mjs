@@ -96,17 +96,19 @@ export async function openPage(address, options = {}) {
   globalThis.history = { pushState() {} };
   ({ connect } = connect ? { connect } : await import('../../ui/client.js'));
   connect(root);
-  return page(root, streams, options);
+  const { document, EventSource, fetch, location } = globalThis;
+  return page(root, streams, options, () => Object.assign(globalThis, { document, EventSource, fetch, location }));
 }
 
-// What a test does in a page.
-function page(root, streams, options) {
+// What a test does in a page. `show` puts it in front again after the test opened another one.
+function page(root, streams, options, show) {
   const all = (check) => findAll(root, (node) => node.localName !== undefined && check(node));
   // The words of a button without its icon.
   const words = (node) => node.childNodes.map((child) => (child.getAttribute?.('aria-hidden') === 'true' ? '' : child.textContent)).join('').trim();
   const named = (name) => all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? words(node)) === name);
   return {
     root,
+    show,
     all,
     writer: new Writer(root, options),
     has: (text) => root.textContent.includes(text),
