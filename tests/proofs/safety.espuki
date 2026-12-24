@@ -1,7 +1,9 @@
 # What the types with constructors promise about texts from outside, and what the operations promise about undo.
+import "../../backend/database.espuki" only [DatabaseOperation, {inverse of _} as {inverse in a database of _}].
+
 import "../../backend/document.espuki" only [Operation, {inverse of _}].
 
-import "../../backend/identifiers.espuki" only [{page identifier from _}].
+import "../../backend/identifiers.espuki" only [{page identifier from _}, {row identifier from _}].
 
 import "../../backend/lists.espuki" only [{_ is there}].
 
@@ -16,6 +18,21 @@ core {no page is in another folder with U8String $first and U8String $second} Pr
   always (not ((page identifier from ([first, "/", second] separated by "")) is there))
 }.
 
+# The document of a row has the name of its page, a point and the name of the row.
+core {no row leaves its folder with U8String $first and U8String $second} Property {
+  always (not ((row identifier from ([first, "/", second] separated by "")) is there))
+}.
+
+core {
+  no row is taken for the one of another page with U8String $first and U8String $second
+} Property {
+  always (not ((row identifier from ([first, ".", second] separated by "")) is there))
+}.
+
 core {no link runs code with U8String $text} Property {always (not ((link to ("javascript:" joined with text)) is there))}.
 
 core {the inverse of the inverse of Operation $operation} Property {always ((inverse of (inverse of operation)) equals operation)}.
+
+core {the inverse of the inverse in a database of DatabaseOperation $operation} Property {
+  always ((inverse in a database of (inverse in a database of operation)) equals operation)
+}.

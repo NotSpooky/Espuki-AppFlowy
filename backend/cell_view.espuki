@@ -144,24 +144,44 @@ core {keyboard for FieldKind $kind} U8String {
   ]
 }.
 
-# The field where a person writes the text, the number or the address of a cell. Enter ends it, also on a screen, because
-# it sends the form.
+# The field where a person writes the text, the number or the address of a cell. Enter ends a number and an address, also
+# with a keyboard on a screen, because it sends the form. A text can have several lines, so there Enter only ends it in
+# the grid (`ui/grid.js`).
 core {
   writing field for CellPlace $place of FieldKind $kind with U8String $written called U8String $name focused Boolean $isFocused in Labels $labels
 } (Html of AppEvent) {
-  $form [$class "cell-form", $onsubmit (doing (TableAction [$finished nothing]))] [
-    $input [
-      $class "cell-input",
-      $value written,
-      $ariaLabel name,
-      $placeholder (labels $empty),
-      $autofocus isFocused,
-      $autocomplete "off",
-      $inputmode (keyboard for kind),
-      $enterkeyhint "done",
-      $oninput (with text {doing (TableAction [$wrote [$place place, $text _]])}),
-      $onfocusout (doing (TableAction [$finished nothing]))
-    ] []
+  with text {doing (TableAction [$wrote [$place place, $text _]])} → writing.
+  doing (TableAction [$finished nothing]) → ending.
+  $form [$class "cell-form", $onsubmit ending] [
+    ((name of kind kind) equals "text") match [
+      $true {
+        $textarea [
+          $class "cell-input",
+          $rows 1,
+          $value written,
+          $ariaLabel name,
+          $placeholder (labels $empty),
+          $autofocus isFocused,
+          $autocomplete "off",
+          $oninput writing,
+          $onfocusout ending
+        ] []
+      },
+      $false {
+        $input [
+          $class "cell-input",
+          $value written,
+          $ariaLabel name,
+          $placeholder (labels $empty),
+          $autofocus isFocused,
+          $autocomplete "off",
+          $inputmode (keyboard for kind),
+          $enterkeyhint "done",
+          $oninput writing,
+          $onfocusout ending
+        ] []
+      }
+    ]
   ]
 }.
 

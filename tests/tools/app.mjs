@@ -136,7 +136,7 @@ function page(root, streams, options, show) {
       this.press(kind);
       await this.until(() => all((node) => node.localName === 'dialog').length === 0, 'the new page');
     },
-    field: (label) => all((node) => node.localName === 'input' && node.getAttribute('aria-label') === label)[0],
+    field: (label) => all((node) => ['input', 'textarea'].includes(node.localName) && node.getAttribute('aria-label') === label)[0],
     fill(label, text) {
       const field = this.field(label);
       field.value = text;
@@ -171,7 +171,7 @@ function page(root, streams, options, show) {
     // The grid of a database: the names of its fields, and the texts of the rows that the page has.
     get grid() { return all((node) => node.getAttribute('class') === 'grid')[0]; },
     fields: () => all((node) => node.getAttribute('class') === 'grid-field').map((field) => field.querySelector('.field-text').textContent),
-    rows: () => all((node) => node.getAttribute('class') === 'grid-row').map((row) => row.querySelectorAll('.cell').map((cell) => cell.querySelector('input')?.value ?? cell.textContent).join('|')),
+    rows: () => all((node) => node.getAttribute('class') === 'grid-row').map((row) => row.querySelectorAll('.cell').map((cell) => cell.querySelector('.cell-input')?.value ?? cell.textContent).join('|')),
     cell(row, name) {
       const cells = all((node) => node.getAttribute('class') === 'grid-row')[row].querySelectorAll('.cell');
       return cells[this.fields().indexOf(name)];

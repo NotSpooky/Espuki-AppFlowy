@@ -97,6 +97,21 @@ core {
 # The number of an identifier, which is its place in the grid of the original.
 core {number in U8String $name} U8String {(last of (name split by "-"))!}.
 
+core {naming the first field} (List of TableAction) {["T", "Ti", "Tit"] map {TableAction [$fieldNamed [$field (field 0), $name _]]}}.
+
+core {cases of panels} (List of Case) {
+  (naming the first field) fold from (start) {(_ $accumulated) then (_ $item)} → named.
+  # Another action between two letters starts another change.
+  (named then (TableAction [$closed nothing])) then (TableAction [$fieldNamed [$field (field 0), $name "Title"]]) → again.
+  [
+    it should "take back at once the letters of a name" giving (first field of (named then (TableAction [$undone nothing]))) as "Name",
+    it should "take back only what came after another action" giving (first field of (again then (TableAction [$undone nothing]))) as "Tit",
+    it should "keep the lines of a text" giving (wrote "one\ntwo" in 0) as "one\ntwo"
+  ]
+}.
+
+core {first field of (TableEditor) $editor} U8String {(field (field 0) of (editor $database))! $name}.
+
 core {cases of keys} (List of Case) {
   [
     it should "go down and to the right" giving (moved [Direction [$down nothing], Direction [$right nothing]] from 0 and 0) as "1 1",
@@ -118,6 +133,7 @@ core {cases of views} (List of Case) {
   [
     it should "keep the order of the rows while a person writes in a sorted field" giving (titles of ((sorted by the title) then (TableAction [$wrote [$place (place 0 and 0), $text "Z"]]))) as "Z,AE,AE,C,CB,DA,",
     it should "sort again when the person ends" giving (titles of (((sorted by the title) then (TableAction [$wrote [$place (place 0 and 0), $text "Z"]])) then (TableAction [$finished nothing]))) as "AE,AE,C,CB,DA,Z,",
+    it should "leave the rows where a sort has them" giving (titles of (((sorted by the title) then (TableAction [$dragged (Dragged [$row (row 6)])])) then (TableAction [$droppedOnRow (row 0)]))) as "A,AE,AE,C,CB,DA,",
     it should "hide a field" giving (fields of ((start) then (changing the view with (SettingsChange [$hidden [$field (field 1), $isHidden true]])))) as "Name,Time,Status,Platform,is urgent,link,TODO",
     it should "move a field to the left" giving (fields of ((start) then (changing the view with (SettingsChange [$shifted [$field (field 2), $isLeft true]])))) as "Name,Time,Price,Status,Platform,is urgent,link,TODO",
     it should "drop a field before another one" giving (fields of (((start) then (TableAction [$dragged (Dragged [$field (field 7)])])) then (TableAction [$droppedOnField (field 1)]))) as "Name,TODO,Price,Time,Status,Platform,is urgent,link",
@@ -329,6 +345,7 @@ core {all cases} (List of Case) {
   flattened [
     cases of rows,
     cases of cells,
+    cases of panels,
     cases of keys,
     cases of views,
     cases of boards,

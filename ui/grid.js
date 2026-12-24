@@ -39,7 +39,7 @@ export default function draw(element, first, send) {
     grid.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
-  const isInput = (node) => node.localName === 'input';
+  const isInput = (node) => ['input', 'textarea'].includes(node.localName);
   // Whether a key is for the chosen cell and not for a button of the grid.
   const isForCell = (node) => node === grid || node.closest('.cell') !== null;
 
@@ -56,8 +56,10 @@ export default function draw(element, first, send) {
       say(event, 'escaped');
     } else if (key === 'Tab' && shown.row !== undefined) {
       say(event, { moved: event.shiftKey ? 'previous' : 'next' });
+    } else if (key === 'Enter' && target.localName === 'textarea' && !event.shiftKey) {
+      say(event, 'entered');
     } else if (isInput(target)) {
-      // The other keys write in the field.
+      // The other keys write in the field, and Shift with Enter gives a new line.
     } else if (isCommand && key.toLowerCase() === 'z') {
       say(event, event.shiftKey ? 'redo' : 'undo');
     } else if (isCommand && key.toLowerCase() === 'y') {
@@ -107,7 +109,7 @@ export default function draw(element, first, send) {
 
   function pull(event) {
     if (dragged === null) return;
-    dragged.next = Math.round(Math.max(60, dragged.width + event.clientX - dragged.from));
+    dragged.next = Math.round(Math.min(1200, Math.max(60, dragged.width + event.clientX - dragged.from)));
     const { columns, place, next } = dragged;
     grid.style.setProperty('--columns', columns.map((column, at) => (at === place ? `${next}px` : column)).join(' '));
   }

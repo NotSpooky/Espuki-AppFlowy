@@ -38,12 +38,12 @@ async function withNew(kind, options) {
 // Writes in a cell as a person with a keyboard: a press, the letters and Enter.
 async function write(page, row, name, text) {
   page.cell(row, name).querySelector('button').dispatch('click');
-  await page.until(() => page.cell(row, name).querySelector('input'), `the field of ${name}`);
-  const field = page.cell(row, name).querySelector('input');
+  await page.until(() => page.cell(row, name).querySelector('.cell-input'), `the field of ${name}`);
+  const field = page.cell(row, name).querySelector('.cell-input');
   field.value = text;
   field.dispatch('input');
   field.parentNode.dispatch('submit');
-  await page.until(() => !page.cell(row, name).querySelector('input'), `the text in ${name}`);
+  await page.until(() => !page.cell(row, name).querySelector('.cell-input'), `the text in ${name}`);
 }
 
 // Adds an option to a cell from its panel.
@@ -83,7 +83,7 @@ const tests = {
     page.cell(2, 'Done').querySelector('button').dispatch('click');
     await page.until(() => page.rows()[2] === '||☑', 'the checked box');
     page.press('+ New row', -1);
-    await page.until(() => page.rows().length === 4 && page.cell(3, 'Name').querySelector('input'), 'a new row with the field of its title');
+    await page.until(() => page.rows().length === 4 && page.cell(3, 'Name').querySelector('.cell-input'), 'a new row with the field of its title');
     const { app, page: other } = await again(now, folder);
     await other.until(() => other.grid, 'the grid again');
     assert.deepEqual(other.rows(), ['One "thing", = 1||☐', 'Two|Tool|☐', '||☑', '||☐']);
@@ -101,8 +101,8 @@ const tests = {
     await page.until(() => chosen() === page.cell(1, 'Name'), 'the cell below');
     // A letter starts a new text, and the keys after it go to the field.
     page.key('h');
-    await page.until(() => page.cell(1, 'Name').querySelector('input')?.value === 'h', 'the letter');
-    const field = page.cell(1, 'Name').querySelector('input');
+    await page.until(() => page.cell(1, 'Name').querySelector('.cell-input')?.value === 'h', 'the letter');
+    const field = page.cell(1, 'Name').querySelector('.cell-input');
     assert.equal(document.activeElement, field);
     field.value = 'hello';
     field.dispatch('input');
@@ -209,12 +209,12 @@ const tests = {
     await page.until(() => page.has('Count 2'), 'the number of rows');
     // The row stays while the person writes, and goes to its place at the end.
     page.cell(1, 'Name').querySelector('button').dispatch('click');
-    await page.until(() => page.cell(1, 'Name').querySelector('input'), 'the field');
-    const field = page.cell(1, 'Name').querySelector('input');
+    await page.until(() => page.cell(1, 'Name').querySelector('.cell-input'), 'the field');
+    const field = page.cell(1, 'Name').querySelector('.cell-input');
     field.value = 'zebra';
     field.dispatch('input');
     await new Promise((resolve) => { setTimeout(resolve, 100); });
-    assert.equal(page.cell(1, 'Name').querySelector('input'), field);
+    assert.equal(page.cell(1, 'Name').querySelector('.cell-input'), field);
     field.parentNode.dispatch('submit');
     await page.until(() => page.rows()[0] === 'zebra||☐', 'the row in its place');
     await app.stop();
@@ -232,6 +232,8 @@ const tests = {
     card('Card 3').dispatch('dragstart');
     card('Card 2').dispatch('drop');
     await page.until(() => page.board()[2] === 'Doing: Card 3: Card 2', 'the dragged card before the other one');
+    page.fill('New group', 'Later').parentNode.dispatch('submit');
+    await page.until(() => page.board()[4] === 'Later', 'a new group');
     page.press('Group', 0);
     await page.until(() => page.dialog(), 'the menu of the group');
     page.press('Hide');
@@ -399,7 +401,7 @@ const tests = {
     page.all((node) => node.getAttribute('class')?.includes('new-record'))[0].dispatch('click');
     await page.until(() => page.field('Name') && page.writer.editor, 'the page of the new row');
     page.fill('Name', 'From a phone');
-    page.field('Name').parentNode.dispatch('submit');
+    page.key('Enter');
     page.writer.put(0, 0);
     page.writer.type('hi');
     await page.until(() => page.outline().startsWith('p hi'), 'the document');

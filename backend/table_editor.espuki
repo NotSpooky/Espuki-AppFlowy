@@ -181,6 +181,10 @@ Struct [
   $panel TablePanel,
   $typed U8String,
   $history (History of DatabaseOperation and CellPlace),
+  # What the person was writing in a panel with the last action, such as the name of a field, and whether this action goes
+  # on with it. Undo takes back all of its letters at once.
+  $subject U8String?,
+  $goesOn Boolean,
   $unsaved (List of DatabaseOperation),
   # A group is here once for each time that the person asked for more of its cards.
   $loaded (List of GroupKey),
@@ -240,6 +244,8 @@ core {editor of Database $database with Names $names at Moment $now} TableEditor
     $panel (no table panel),
     $typed "",
     $history (no history of DatabaseOperation and CellPlace),
+    $subject nothing,
+    $goesOn false,
     $unsaved [],
     $loaded [],
     $row nothing,
@@ -313,10 +319,15 @@ core {
   ((length of operations) equals 0) match [
     $true {editor},
     $false {
-      (editor with operations done) with [
-        $history ((editor $history) after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before (editor $selected), $after (editor $selected)]) at nothing)
-      ] → next.
-      (next checked) arranged at now
+      (editor $history) → history.
+      editor $selected → selected.
+      ((editor $goesOn) match [
+        $true {history with operations in its last change selecting selected at nothing},
+        $false {
+          history after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before selected, $after selected]) at nothing
+        }
+      ]) → longer.
+      ((editor with operations done) with [$history longer]) checked; _ arranged at now
     }
   ]
 }.
@@ -631,11 +642,12 @@ core {TableEditor $editor removing the row RowId $row at Moment $now} TableEdito
   ]
 }.
 
-# Moves a row of the open view after another one, or to its start.
+# Moves a row of the open view after another one, or to its start. With a sort, the rows have the places that it gives.
 core {moving RowId $row after RowId? $to in View $view} (List of DatabaseOperation) {
   view $rows → rows.
   item before row in rows → from.
-  (((rows contains row) and (not (to equals row))) and (not (from equals to))) match [
+  (length of ((view $settings) $sorts)) greater than 0 → isSorted.
+  (((rows contains row) and (not (to equals row))) and (not ((from equals to) or isSorted))) match [
     $true {
       [DatabaseOperation [$rowMoved [$view (view $id), $row row, $from from, $to to]]]
     },

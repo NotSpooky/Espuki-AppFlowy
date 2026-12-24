@@ -142,7 +142,7 @@ core {TableEditor $editor dropping what it drags before RowId $next at Moment $n
 }.
 
 core {
-  TableEditor $editor after TableAction $action with BoardWords $words at Moment $now
+  TableEditor $editor acting on TableAction $action with BoardWords $words at Moment $now
 } TableEditor {
   editor $database → database.
   open view of editor → view.
@@ -341,4 +341,117 @@ core {
     $undone {editor undoing at now},
     $redone {editor redoing at now}
   ]
+}.
+
+# What a person is writing in a panel with an action, if it is some text.
+core {subject of TableAction $action} U8String? {
+  action match [
+    $fieldNamed {["field", U8String of (_ $field)] separated by " "},
+    $fieldSet {
+      (_ $change) match [
+        $optionNamed {["option", U8String of (_ $option)] separated by " "},
+        [
+          $optionAdded,
+          $optionColored,
+          $optionRemoved,
+          $optionShifted,
+          $numbers,
+          $dates,
+          $times,
+          $hasTime
+        ] {nothing}
+      ]
+    },
+    $cell {
+      (_ $change) match [
+        $itemNamed {["item", U8String of (_ $item)] separated by " "},
+        [
+          $text,
+          $checked,
+          $option,
+          $day,
+          $time,
+          $timeShown,
+          $endShown,
+          $itemAdded,
+          $itemSwitched,
+          $itemRemoved,
+          $cleared
+        ] {nothing}
+      ]
+    },
+    $view {
+      _ match [
+        $named {"view"},
+        $filterSet {["filter", U8String of (_ $place)] separated by " "},
+        [
+          $hidden,
+          $shifted,
+          $dropped,
+          $widened,
+          $filterAdded,
+          $filterRemoved,
+          $joined,
+          $sortAdded,
+          $sortSet,
+          $sortRemoved,
+          $sortsRemoved,
+          $calculated,
+          $grouped,
+          $datesGrouped,
+          $groupHidden,
+          $groupsPlaced
+        ] {nothing}
+      ]
+    },
+    [
+      $said,
+      $opened,
+      $closed,
+      $typed,
+      $chose,
+      $switched,
+      $wrote,
+      $finished,
+      $optionMade,
+      $itemMade,
+      $timeShown,
+      $rowAdded,
+      $rowDuplicated,
+      $rowRemoved,
+      $rowShifted,
+      $rowOpened,
+      $rowLeft,
+      $cardMoved,
+      $dragged,
+      $droppedOnRow,
+      $droppedOnField,
+      $droppedInGroup,
+      $fieldAdded,
+      $fieldTurned,
+      $optionAdded,
+      $fieldCopied,
+      $fieldCleared,
+      $fieldRemoved,
+      $groupShifted,
+      $loadedMore,
+      $viewAdded,
+      $laidOut,
+      $viewOpened,
+      $viewRemoved,
+      $undone,
+      $redone
+    ] {nothing}
+  ]
+}.
+
+core {
+  TableEditor $editor after TableAction $action with BoardWords $words at Moment $now
+} TableEditor {
+  subject of action → subject.
+  (subject is there) and (subject equals (editor $subject)) → goesOn.
+  (editor with [$goesOn goesOn]) acting on action with words at now → next.
+  # An action that changed nothing has no change that the next one could go on with.
+  goesOn or ((length of (next $unsaved)) greater than (length of (editor $unsaved))) → hasChanged.
+  next with [$goesOn false, $subject (hasChanged match [$true {subject}, $false {nothing}])]
 }.

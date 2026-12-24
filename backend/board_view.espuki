@@ -13,7 +13,7 @@ import "grid_view.espuki" only [GridField, {fields of _ in _}, {name of _ in _}]
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [RowId].
+import "identifiers.espuki" only [FieldId, RowId].
 
 import "labels.espuki" only [Labels].
 
@@ -167,18 +167,43 @@ core {
   ]
 }.
 
+# A new option of the field makes a new group.
+core {new group of FieldId $field in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+  (field field of (editor $database)) match [$none {nothing}, $some {options of kind (kind of (_ $column))}] → ((List of SelectOption)?) options.
+  options match [
+    $none {no html},
+    $some {
+      $form [
+        $class ["group", "new-group"],
+        $onsubmit (doing (TableAction [$optionAdded field]))
+      ] [
+        $input [
+          $value (((editor $panel) equals (no table panel)) match [$true {editor $typed}, $false {""}]),
+          $ariaLabel (labels $newGroup),
+          $placeholder (["+ ", labels $newGroup] separated by ""),
+          $autocomplete "off",
+          $enterkeyhint "done",
+          $oninput (with text {doing (TableAction [$typed _])})
+        ] []
+      ]
+    }
+  ]
+}.
+
 core {board of TableEditor $editor in Labels $labels} (Html of AppEvent) {
   open view of editor → view.
   fields of view in (editor $database) → fields.
   (editor $arranged) $groups → groups.
   groups keep {_ $isHidden} → hidden.
-  (((view $settings) $grouping) equals nothing) match [
-    $true {
+  ((view $settings) $grouping) match [
+    $none {
       $div [$class "no-groups"] [$p [] (labels $noGroup), $p [$class "quiet"] (labels $noGroupHint)]
     },
-    $false {
+    $some {
+      _ $field → field.
       $div [$class "board", $role "group", $ariaLabel ((view $settings) $name)] [
         group of ((groups keep {not (_ $isHidden)}) map {column _ of editor with fields in labels}),
+        new group of field in editor in labels,
         ((length of hidden) equals 0) match [
           $true {no html},
           $false {
