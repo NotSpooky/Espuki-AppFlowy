@@ -4,8 +4,9 @@ import "editor_view.espuki" only [{document _ in _}, {menus of _ in _}, {toolbar
 import "html/html.espuki".
 import "identifiers.espuki" only [PageId].
 import "labels.espuki" only [Labels, {english labels}].
+import "sessions.espuki" only [Session].
 import "state.espuki".
-import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}, {tree of _}].
+import "tree_view.espuki" only [{icon of _}, {name of _ in _}, {opening of dialog _}].
 import "workspace.espuki".
 
 core {name of theme Theme $theme} U8String {theme match {U8String of (_ $name)}}.
@@ -147,10 +148,10 @@ core {problem of App $app} (Html of AppEvent) {
   ]
 }.
 
-core {app App $app} (Html of AppEvent) {
+core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   app $labels → labels.
   $div [$class "app", $dataTheme (name of theme ((app $settings) $theme))] [
-    tree of app,
+    tree,
     ($div [$class "behind-tree", $onclick (AppEvent [$switchedTree (false)])] []) when (app $isTreeOpen),
     $main [] [
       problem of app,
@@ -176,7 +177,7 @@ core {page of Session $session} (Html of AppEvent) {
   english labels → labels.
   (session $screen) match [
     $starting {$main [$class "notice"] [$p [] (labels $opening)]},
-    $ready {app _},
+    $ready {app _ with tree (session $tree)},
     $refused {
       notice (labels $cannotOpenWorkspace) with _ and ($button [$onclick (AppEvent [$tookOver (nothing)])] (labels $tryAgain))
     },

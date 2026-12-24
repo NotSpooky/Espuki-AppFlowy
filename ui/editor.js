@@ -366,12 +366,16 @@ export default function draw(element, given, send) {
     // Until the program answers, the page does not know where the caret is, so the program uses the one that it has.
     if (withSelection && !isTyping && waiting === 0 && selected) message.selection = selected;
     if (!['typed', 'looked', 'copied'].includes(name)) waiting = sent;
+    // The styles can show that something is on its way to the disk.
+    element.setAttribute('data-waiting', '');
     send(JSON.stringify(message));
   }
 
   // Shows what the program has once it has seen everything that the person did here.
   function settle() {
-    if (composing || (shown.answered ?? 0) < sent) return;
+    if ((shown.answered ?? 0) < sent) return;
+    element.removeAttribute('data-waiting');
+    if (composing) return;
     waiting = 0;
     const news = (shown.revisions ?? []).filter(({ number }) => number > seen);
     for (const { number, steps: next = [] } of news) {
@@ -526,9 +530,10 @@ export default function draw(element, given, send) {
   function selectionChange() {
     if (composing || waiting > 0) return;
     const now = selectionNow();
-    if (now === null || isSame(now, selected)) return;
-    selected = now;
+    if (now === null) return;
     activate(blocks.get(now.focus.block));
+    if (isSame(now, selected)) return;
+    selected = now;
     tell('looked');
   }
 
@@ -684,8 +689,15 @@ export default function draw(element, given, send) {
     event.dataTransfer.setData('text/plain', '');
   });
   hear(grip, 'dragend', dragEnd);
-  hear(add, 'click', () => active && tell({ added: active.id }));
-  hear(grip, 'click', () => { if (active) { placeMenus(); tell({ opened: active.id }); } });
+  hear(add, 'click', () => {
+    activate(active ?? blocks.get(selected?.focus.block));
+    if (active) tell({ added: active.id });
+  });
+  hear(grip, 'click', () => {
+    if (!active) return;
+    placeMenus();
+    tell({ opened: active.id });
+  });
   hear(tail, 'click', () => tell('below', { withSelection: false }));
   hear(page, 'selectionchange', selectionChange);
   hear(page, 'mousedown', keepCaret);

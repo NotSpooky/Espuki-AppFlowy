@@ -3,6 +3,9 @@
 // person who writes. `Writer` does what the specifications say that a browser does for each key (Input Events, UI Events).
 // It is no proof that a real browser does the same.
 
+// The place of each line on the page, until something in the page moves.
+let lines = null;
+
 class Node {
   parentNode = null;
 
@@ -23,6 +26,7 @@ class Node {
     if (this.contains(document.selection.focusNode)) Object.assign(document.selection, { anchorNode: null, focusNode: null });
     this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1);
     this.parentNode = null;
+    if (this.localName !== undefined) lines = null;
   }
 
   insertBefore(node, place) {
@@ -31,6 +35,7 @@ class Node {
     node.remove();
     this.childNodes.splice(place === null ? this.childNodes.length : this.childNodes.indexOf(place), 0, node);
     node.parentNode = this;
+    if (node.localName !== undefined) lines = null;
   }
 
   replaceChildren() { for (const child of [...this.childNodes]) child.remove(); }
@@ -120,10 +125,10 @@ class Element extends Node {
 
   // Every line of a document is 20 pixels high, one below the other.
   getBoundingClientRect() {
-    const lines = [];
-    find(globalThis.document.body, (node) => { if (node.getAttribute?.('class') === 'line') lines.push(node); return false; });
-    const place = lines.findIndex((line) => line === this || line.contains(this));
-    return { left: 10, top: 20 + Math.max(0, place) * 20, height: 20, width: 500 };
+    lines ??= new Map(findAll(globalThis.document.body, (node) => node.getAttribute?.('class') === 'line').map((line, place) => [line, place]));
+    let line = this;
+    while (line && !lines.has(line)) line = line.parentNode;
+    return { left: 10, top: 20 + (lines.get(line) ?? 0) * 20, height: 20, width: 500 };
   }
 
   hear(event, isGoingDown) { this.#heard.hear(event, isGoingDown); }
@@ -181,7 +186,13 @@ export function openDocument() {
     focusOffset: 0,
     setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset) {
       Object.assign(this, { anchorNode, anchorOffset, focusNode, focusOffset });
-      heard.hear({ type: 'selectionchange' }, false);
+      // The browser says it after what is happening, and once for several changes.
+      if (this.isChanged) return;
+      this.isChanged = true;
+      setImmediate(() => {
+        this.isChanged = false;
+        heard.hear({ type: 'selectionchange' }, false);
+      });
     },
     getRangeAt() {
       const { focusNode } = this;

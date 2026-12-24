@@ -63,14 +63,6 @@ Struct [
   $problem U8String?
 ] → App.
 
-# What a page shows: the app, or why it does not.
-Sum [$starting Nothing, $ready App, $refused U8String, $elsewhere Nothing] → Screen.
-
-# A page of the program: its number among the ones that asked for the workspace, and what it shows.
-Struct [$number NaturalNumber, $screen Screen] → Session.
-
-core {new session} Session {Session [$number 0, $screen (Screen [$starting (nothing)])]}.
-
 Sum [$before PageId, $inside PageId, $atEnd Nothing] → DropPlace.
 
 # What a person does. Everything that has to do with the text of a document is in `$editor` and `$command`.
@@ -109,6 +101,9 @@ Sum [
   $triedAgain Nothing,
   $tookOver Nothing
 ] → AppEvent.
+
+# Whether an event only has to do with the text of a document, so the tree of pages stays as it is.
+core {AppEvent $event is only about the text} Boolean {["said", "command"] contains (event match {U8String of (_ $name)})}.
 
 # --- Tasks ---
 
