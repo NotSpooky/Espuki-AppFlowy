@@ -90,21 +90,25 @@ core {failed U8String $problem} TaskResult {TaskResult [$failed problem]}.
 
 core {rest of (List of (Type $item)) $items} (List of item) {items without first 1}.
 
-core {
-  App $app with the file of PageId $page having FileContent $content at Moment $now
-} App {
-  content match [
-    $missing {app without the file of page because "The file of the page is not there."},
-    $problem {app without the file of page because _},
-    $text {app with the file of page having _ at now}
+# The text of the file of a page, or why there is none.
+core {text of a page in (Result of FileContent) $read} (Result of U8String or U8String) {
+  read match [
+    $failed {[$failed (_ $message)]},
+    $succeeded {
+      _ match [
+        $missing {[$failed "The file of the page is not there."]},
+        $problem {[$failed _]},
+        $text {[$succeeded _]}
+      ]
+    }
   ]
 }.
 
 core {
   App $app with the file of PageId $page having (Result of FileContent) $read at Moment $now
 } App {
-  read match [
-    $failed {app without the file of page because (_ $message)},
+  (text of a page in read) match [
+    $failed {app without the file of page because _},
     $succeeded {app with the file of page having _ at now}
   ]
 }.
@@ -248,6 +252,11 @@ shell {
     $read {
       _ → next.
       done (app with the file of next having (read (file for page next in folder)) at now)
+    },
+    $readDatabase {
+      _ → next.
+      text of a page in (read (file for page next in folder)) → content.
+      done (app with the database of next having content at now)
     },
     $readRow {
       _ → row.

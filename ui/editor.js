@@ -130,6 +130,13 @@ export default function draw(element, first, send) {
   // The names of the pages in the document, as the program last said, and the ones to ask for.
   let names = new Map();
   const wanted = new Set();
+  // The blocks with a database, and the ones that the program knows about.
+  const databases = new Set();
+  let placed = [];
+  // What the program drew over them, once the page follows its size.
+  const watched = new WeakSet();
+  const heights = globalThis.ResizeObserver && new ResizeObserver(() => placeOverBlocks());
+  const parts = globalThis.MutationObserver && new MutationObserver(() => placeOverBlocks());
   // The images of the internet that the person asked for, by their address.
   const allowed = new Set();
   // Images load when they come near the part of the page that the person sees.
@@ -342,12 +349,10 @@ export default function draw(element, first, send) {
       link.addEventListener('click', () => tell({ openedPage: page }, { withSelection: false }));
       return [link];
     },
-    // The program draws the database over this place (`placeDatabases`).
-    database: (block, page) => {
-      const place = create('div', 'database-place');
-      place.setAttribute('data-database', page);
-      if (!names.has(page)) wanted.add(page);
-      return [place];
+    // The program draws the database over this place (`placeOverBlocks`).
+    database: (block) => {
+      databases.add(block);
+      return [create('div', 'database-place')];
     },
     row: () => [],
     cell: (block) => {
@@ -800,23 +805,32 @@ export default function draw(element, first, send) {
     const message = { number: sent, seen, action };
     // Until the program answers, the page does not know where the caret is, so the program uses the one that it has.
     if (withSelection && !isTyping && waiting === 0 && selected) message.selection = selected;
-    if (!['typed', 'looked', 'copied'].includes(name)) waiting = sent;
+    if (!['typed', 'looked', 'copied', 'wanted', 'placed'].includes(name)) waiting = sent;
     // The styles can show that something is on its way to the disk.
     element.setAttribute('data-waiting', '');
     send(wellFormed(message));
   }
 
+  // Whether the person moved the caret and the browser did not say it yet.
+  function hasMoved() {
+    if (composing || waiting > 0 || !selected || !root.contains(document.activeElement)) return false;
+    const now = selectionNow();
+    return now !== null && !isSame(now, selected);
+  }
+
   // Shows what the program has once it has seen everything that the person did here.
   function settle() {
+    const isAhead = hasMoved();
     isSettling = true;
     try {
-      showNews();
+      showNews(isAhead);
     } finally {
       isSettling = false;
     }
+    if (isAhead) selectionChange();
   }
 
-  function showNews() {
+  function showNews(isAhead) {
     if ((shown.answered ?? 0) < sent) return;
     element.removeAttribute('data-waiting');
     if (composing) return;
@@ -846,8 +860,9 @@ export default function draw(element, first, send) {
     calls = shown.calls ?? 0;
     if (isCalled) root.focus({ preventScroll: true });
     const isHere = isCalled || root.contains(document.activeElement);
-    if (isHere && shown.selection && (isCalled || !isSelected(shown.selection))) select(shown.selection);
-    if (shown.selection) selected = shown.selection;
+    const isKept = isAhead && !isCalled;
+    if (isHere && !isKept && shown.selection && (isCalled || !isSelected(shown.selection))) select(shown.selection);
+    if (shown.selection && !isKept) selected = shown.selection;
     activate(blocks.get(selected?.focus.block) ?? active);
     placeMenus();
     if (wanted.size > 0) {
@@ -855,6 +870,13 @@ export default function draw(element, first, send) {
       wanted.clear();
       tell({ wanted: pages }, { withSelection: false });
     }
+    for (const block of databases) if (blocks.get(block.id) !== block || block.kind !== 'database') databases.delete(block);
+    const now = [...databases].map(({ id }) => id);
+    if (!isSame(now, placed)) {
+      placed = now;
+      tell({ placed }, { withSelection: false });
+    }
+    placeOverBlocks();
     // A long list of revisions goes with every answer until the program knows that they are here.
     if (news.some(({ steps: next = [] }) => next.some((step) => step.put)) || news.length > 20) tell('looked');
   }
@@ -1253,6 +1275,34 @@ export default function draw(element, first, send) {
     if (view) style.setProperty('--keyboard', `${Math.max(0, globalThis.innerHeight - view.height - view.offsetTop)}px`);
   }
 
+  // What the program draws over the blocks of databases, beside the document. A block has the height of what is over it.
+  // @contract over-blocks
+  function placeOverBlocks() {
+    if (placed.length === 0) return;
+    const parts = [...element.parentNode.querySelectorAll('[data-place]')]
+      .map((part) => ({ part, block: blocks.get(part.getAttribute('data-place')) }))
+      .filter(({ block }) => block !== undefined);
+    for (const { part, block } of parts) {
+      const place = block.line.querySelector('.database-place');
+      part.style.setProperty('width', `${place.getBoundingClientRect().width}px`);
+      place.style.setProperty('height', `${part.getBoundingClientRect().height}px`);
+    }
+    const from = element.parentNode.getBoundingClientRect();
+    for (const { part, block } of parts) {
+      const place = block.line.querySelector('.database-place').getBoundingClientRect();
+      part.style.setProperty('left', `${place.left - from.left}px`);
+      part.style.setProperty('top', `${place.top - from.top}px`);
+      if (!watched.has(part)) heights?.observe(part);
+      watched.add(part);
+    }
+  }
+
+  // The block under a database is the one with the buttons beside it.
+  function activateUnder(event) {
+    const part = event.target.closest?.('[data-place]');
+    if (part) activate(blocks.get(part.getAttribute('data-place')));
+  }
+
   // A press on a menu keeps the caret in the text.
   function keepCaret(event) {
     for (let node = event.target; node && node.getAttribute; node = node.parentNode) {
@@ -1294,6 +1344,11 @@ export default function draw(element, first, send) {
     tell({ opened: active.id });
   });
   hear(tail, 'click', () => tell('below', { withSelection: false }));
+  heights?.observe(root);
+  // The program draws a database after the page asks for it.
+  parts?.observe(element.parentNode, { childList: true });
+  hear(element.parentNode, 'pointermove', activateUnder);
+  hear(element.parentNode, 'focusin', activateUnder);
   hear(document, 'selectionchange', selectionChange);
   hear(document, 'mousedown', keepCaret);
   if (globalThis.visualViewport) hear(globalThis.visualViewport, 'resize', placeMenus);
@@ -1308,6 +1363,8 @@ export default function draw(element, first, send) {
     remove() {
       listening.abort();
       observer?.disconnect();
+      heights?.disconnect();
+      parts?.disconnect();
       release(() => false);
     },
   };

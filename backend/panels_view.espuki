@@ -34,26 +34,24 @@ import "moments.espuki" only [DateFormat, Day, TimeFormat, {day in _}].
 
 import "sheets_view.espuki".
 
-import "state.espuki" only [AppEvent].
-
 import "table_changes.espuki".
 
 import "table_editor.espuki".
 
-core {closing the panel} AppEvent {doing (TableAction [$closed nothing])}.
+core {closing the panel} TableEvent {doing (TableAction [$closed nothing])}.
 
-core {setting SettingsChange $change} AppEvent {doing (TableAction [$view change])}.
+core {setting SettingsChange $change} TableEvent {doing (TableAction [$view change])}.
 
 core {
-  panel U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
-} (Html of AppEvent) {sheet title in labels closed by (closing the panel) around parts}.
+  panel U8String $title in Labels $labels around (List of (Html of TableEvent)) $parts
+} (Html of TableEvent) {sheet title in labels closed by (closing the panel) around parts}.
 
 # --- Choices ---
 
 # One of some choices of a field `select`, which a phone shows as a wheel or a list of its own.
-Struct [$name U8String, $event AppEvent, $isChosen Boolean] → ListedChoice.
+Struct [$name U8String, $event TableEvent, $isChosen Boolean] → ListedChoice.
 
-core {choice of U8String $label among (List of ListedChoice) $choices} (Html of AppEvent) {
+core {choice of U8String $label among (List of ListedChoice) $choices} (Html of TableEvent) {
   choices numbered → listed.
   first of listed where {(_ $item) $isChosen} → chosen.
   $label [$class "choice"] [
@@ -93,15 +91,15 @@ core {kinds to choose} (List of FieldKind) {
 core {all fields of TableEditor $editor} (List of FieldId) {((open view of editor) $settings) $fields; map {_ $field}}.
 
 core {
-  field action FieldId $field of TableEditor $editor sending AppEvent $event in Labels $labels
-} (Item of AppEvent) {
+  field action FieldId $field of TableEditor $editor sending TableEvent $event in Labels $labels
+} (Item of TableEvent) {
   (field field of (editor $database))! → given.
   action (name of given in labels) shown as (sign of (kind of (given $column))) sending event
 }.
 
 # --- Fields ---
 
-core {new field at FieldSpot $spot in Labels $labels} (Html of AppEvent) {
+core {new field at FieldSpot $spot in Labels $labels} (Html of TableEvent) {
   panel (labels $newProperty) in labels around [
     $ul [$class "actions"] ((kinds to choose) map {
       _ → kind.
@@ -111,7 +109,7 @@ core {new field at FieldSpot $spot in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {kinds for FieldId $field in Labels $labels} (Html of AppEvent) {
+core {kinds for FieldId $field in Labels $labels} (Html of TableEvent) {
   panel (labels $propertyType) in labels around [
     $ul [$class "actions"] ((kinds to choose) map {
       _ → kind.
@@ -120,7 +118,7 @@ core {kinds for FieldId $field in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {changing FieldId $field with KindChange $change} AppEvent {doing (TableAction [$fieldSet [$field field, $change change]])}.
+core {changing FieldId $field with KindChange $change} TableEvent {doing (TableAction [$fieldSet [$field field, $change change]])}.
 
 core {date formats in Labels $labels} (List of (Struct [$format DateFormat, $name U8String])) {
   [
@@ -133,7 +131,7 @@ core {date formats in Labels $labels} (List of (Struct [$format DateFormat, $nam
   ]
 }.
 
-core {choices of dates for FieldId $field with DateShape $shape in Labels $labels} (Html of AppEvent) {
+core {choices of dates for FieldId $field with DateShape $shape in Labels $labels} (Html of TableEvent) {
   group of [
     choice of (labels $dateFormat) among ((date formats in labels) map {
       _ → listed.
@@ -161,7 +159,7 @@ core {choices of dates for FieldId $field with DateShape $shape in Labels $label
 
 core {
   choices of moments for FieldId $field with MomentShape $shape in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   group of [
     choices of dates for field with (shape $shape) in labels,
     switch (labels $includeTime) on (shape $hasTime) sending (changing field with (KindChange [$hasTime (not (shape $hasTime))]))
@@ -170,7 +168,7 @@ core {
 
 core {
   options of FieldId $field with (List of SelectOption) $options and U8String $typed in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   group of [
     $h3 [] (labels $options),
     $ul [$class "actions"] (options map {
@@ -198,7 +196,7 @@ core {
 
 core {
   settings of FieldId $field as FieldKind $kind with U8String $typed in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   kind match [
     $number {
       _ → chosen.
@@ -217,7 +215,7 @@ core {
   ]
 }.
 
-core {menu of field FieldId $id in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {menu of field FieldId $id in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   id equals (database $primary) → isPrimary.
   (first of (((open view of editor) $settings) $fields) where {(_ $field) equals id}) → shown.
@@ -284,7 +282,7 @@ core {menu of field FieldId $id in TableEditor $editor in Labels $labels} (Html 
 
 core {
   menu of option OptionId $id in field FieldId $field of TableEditor $editor in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   (field field of (editor $database)) match [$none {nothing}, $some {options of kind (kind of (_ $column))}] → ((List of SelectOption)?) options.
   (options match [$none {nothing}, $some {option id in _}]) match [
     $none {no html},
@@ -353,7 +351,7 @@ core {Calculation $calculation is for FieldKind $kind} Boolean {
   ]
 }.
 
-core {calculations for FieldId $field in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {calculations for FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (field field of (editor $database)) match [
     $none {no html},
     $some {
@@ -370,7 +368,7 @@ core {calculations for FieldId $field in TableEditor $editor in Labels $labels} 
   ]
 }.
 
-core {properties of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {properties of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   panel (labels $properties) in labels around [
     $ul [$class "actions"] (((open view of editor) $settings) $fields; map {
@@ -459,11 +457,11 @@ core {date conditions in Labels $labels} (List of (Struct [$how DateCondition, $
   ]
 }.
 
-core {setting filter NaturalNumber $place to Condition $condition} AppEvent {setting (SettingsChange [$filterSet [$place place, $condition condition]])}.
+core {setting filter NaturalNumber $place to Condition $condition} TableEvent {setting (SettingsChange [$filterSet [$place place, $condition condition]])}.
 
 core {
-  ways to compare in (List of (Struct [$how (Type $given), $name U8String])) $ways chosen (given) $chosen sending (Block [$input given, $result AppEvent]) $give in Labels $labels
-} (Html of AppEvent) {
+  ways to compare in (List of (Struct [$how (Type $given), $name U8String])) $ways chosen (given) $chosen sending (Block [$input given, $result TableEvent]) $give in Labels $labels
+} (Html of TableEvent) {
   choice of (labels $condition) among (ways map {
     _ → way.
     ListedChoice [
@@ -476,7 +474,7 @@ core {
 
 core {
   value field of Condition $condition at NaturalNumber $place with U8String $value and U8String $keyboard in Labels $labels giving (Block [$input U8String, $result Condition]) $give
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   condition match [
     [$text, $number] {
       $input [
@@ -493,8 +491,8 @@ core {
 }.
 
 core {
-  day field U8String $name with Day? $day sending (Block [$input Day?, $result AppEvent]) $give
-} (Html of AppEvent) {
+  day field U8String $name with Day? $day sending (Block [$input Day?, $result TableEvent]) $give
+} (Html of TableEvent) {
   $label [$class "choice"] [
     $span [] name,
     $input [
@@ -508,7 +506,7 @@ core {
 # What a filter asks, with a field for what it compares with.
 core {
   condition Condition $condition at NaturalNumber $place for (List of SelectOption) $options in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   condition match [
     $text {
       _ → asked.
@@ -629,7 +627,7 @@ core {
   ]
 }.
 
-core {filters of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {filters of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (open view of editor) $settings → settings.
   settings $filters → filters.
   panel (labels $filter) in labels around [
@@ -663,7 +661,7 @@ core {filters of TableEditor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {filter NaturalNumber $place of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {filter NaturalNumber $place of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (first of ((((open view of editor) $settings) $filters) without first place)) match [
     $none {no html},
     $some {
@@ -680,7 +678,7 @@ core {filter NaturalNumber $place of TableEditor $editor in Labels $labels} (Htm
   ]
 }.
 
-core {new filter in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {new filter in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   panel (labels $addFilter) in labels around [
     $ul [$class "actions"] ((all fields of editor) map {
@@ -693,7 +691,7 @@ core {new filter in TableEditor $editor in Labels $labels} (Html of AppEvent) {
 
 # --- Sorts ---
 
-core {sorts of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {sorts of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   ((open view of editor) $settings) $sorts → sorts.
   panel (labels $sort) in labels around [
@@ -732,7 +730,7 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {new sort in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {new sort in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   ((open view of editor) $settings) $sorts; map {_ $field} → used.
   (all fields of editor) keep {not (used contains _)} → left.
   panel (labels $addSort) in labels around [
@@ -749,7 +747,7 @@ core {new sort in TableEditor $editor in Labels $labels} (Html of AppEvent) {
 
 # --- Groups ---
 
-core {groupings of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {groupings of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   ((open view of editor) $settings) $grouping → grouping.
   grouping match [$none {nothing}, $some {_ $field}] → (FieldId?) chosen.
@@ -795,7 +793,7 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of AppEvent) {
 
 Struct [$dates DateGrouping, $name U8String] → DatesChoice.
 
-core {menu of group GroupKey $key in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {menu of group GroupKey $key in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (first of ((editor $arranged) $groups) where {(_ $key) equals key}) match [
     $none {no html},
     $some {
@@ -810,7 +808,7 @@ core {menu of group GroupKey $key in TableEditor $editor in Labels $labels} (Htm
           ]
         },
         [$none, $checked, $url, $day] {[]}
-      ]) → (List of AppEvent) editing.
+      ]) → (List of TableEvent) editing.
       panel (labels $group) in labels around [
         $p [] [title of key in editor in labels],
         $ul [$class "actions"] [
@@ -826,12 +824,12 @@ core {menu of group GroupKey $key in TableEditor $editor in Labels $labels} (Htm
 
 # --- Rows ---
 
-core {adding a row at RowSpot $spot in GroupKey? $group} AppEvent {doing (TableAction [$rowAdded [$spot spot, $group group, $opens false]])}.
+core {adding a row at RowSpot $spot in GroupKey? $group} TableEvent {doing (TableAction [$rowAdded [$spot spot, $group group, $opens false]])}.
 
 # Without a sort, a person can move the row, and with one the sort has its place.
 core {
   moves of RowId $row in GroupKey? $group of TableEditor $editor in Labels $labels
-} (Item of AppEvent) {
+} (Item of TableEvent) {
   ((length of (((open view of editor) $settings) $sorts)) greater than 0) match [
     $true {$li [$class "quiet"] (labels $sortsActive)},
     $false {
@@ -843,7 +841,7 @@ core {
   ]
 }.
 
-core {menu of row RowId $row in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {menu of row RowId $row in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   panel (labels $rowActions) in labels around [
     $ul [$class "actions"] [
       action (labels $openRow) shown as "⤢" sending (doing (TableAction [$rowOpened row])),
@@ -858,7 +856,7 @@ core {menu of row RowId $row in TableEditor $editor in Labels $labels} (Html of 
 
 core {
   menu of card RowId $row in GroupKey $group of TableEditor $editor in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   (editor $arranged) $groups; keep {not ((_ $key) equals group)} → others.
   panel (labels $rowActions) in labels around [
     $ul [$class "actions"] [
@@ -884,13 +882,13 @@ core {
 
 core {
   asking U8String $question answered by U8String $answer sending TableAction $action in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   question answer with question answered by answer sending (doing action) or (closing the panel) in labels
 }.
 
 # --- Views ---
 
-core {new view in Labels $labels} (Html of AppEvent) {
+core {new view in Labels $labels} (Html of TableEvent) {
   panel (labels $newView) in labels around [
     $ul [$class "actions"] [
       action (labels $grid) shown as "▦" sending (doing (TableAction [$viewAdded [$layout (Layout [$grid nothing]), $name (labels $grid)]])),
@@ -899,7 +897,7 @@ core {new view in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {menu of the view of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (open view of editor) $settings → settings.
   settings $layout → layout.
   panel (labels $editView) in labels around [
@@ -929,7 +927,7 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of AppEve
   ]
 }.
 
-core {export of TableEditor $editor as U8String $title in Labels $labels} (Html of AppEvent) {
+core {export of TableEditor $editor as U8String $title in Labels $labels} (Html of TableEvent) {
   csv of (open view of editor) in (editor $database) → written.
   panel (labels $exportCsv) in labels around [
     $p [$class "quiet"] (labels $exportHint),
@@ -946,7 +944,7 @@ core {export of TableEditor $editor as U8String $title in Labels $labels} (Html 
 
 # --- The open panel ---
 
-core {panel of TableEditor $editor for page U8String $title in Labels $labels} (Html of AppEvent) {
+core {panel of TableEditor $editor for page U8String $title in Labels $labels} (Html of TableEvent) {
   (editor $panel) match [
     $nothing {no html},
     $cell {

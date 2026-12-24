@@ -1,6 +1,8 @@
 # The items of the menus that a sign opens: blocks for `/`, pages and days for `@`, and emojis for `:`. The limits and the
 # words are the ones of the original (`slash_menu_items`, `inline_actions/handlers`).
-import "blocks.espuki" only [{_ can hold _}].
+import "lists.espuki" only [{_ is there}].
+
+import "blocks.espuki" only [{new _ around _}, BlockContent, {_ can hold _}].
 
 import "texts.espuki" only [{_ has _}, {small letters of _}].
 
@@ -58,6 +60,40 @@ core {pages for U8String $search from MenuSource $source} (List of KindChoice) {
     (page page in workspace)! → content.
     mention choice (name of content in labels) shown as (icon of content) of (Mention [$page page])
   }
+}.
+
+# The databases of other pages that a block can show. They only come with letters, after the blocks of the menu.
+core {databases for U8String $search from MenuSource $source} (List of KindChoice) {
+  small letters of search → wanted.
+  source $workspace → workspace.
+  source $labels → labels.
+  (search equals "") match [
+    $true {[]},
+    $false {
+      (order of workspace) keep {not ((source $page) equals _)}; map {
+        _ → page.
+        (page page in workspace)! → content.
+        (content $kind) match [
+          $document {nothing},
+          $grid {(U8String?) of (labels $linkedGrid)},
+          $board {(U8String?) of (labels $linkedBoard)}
+        ]; match [
+          $none {(KindChoice?) of nothing},
+          $some {
+            (KindChoice?) [
+              $some (KindChoice [
+                $name ([_, name of content in labels] separated by ": "),
+                $icon (icon of content),
+                $words [],
+                $gives (Choice [$blocks [new (BlockContent [$database page]) around []]])
+              ])
+            ]
+          }
+        ]
+      } → choices.
+      choices keep {_ is there}; map {_!}; keep {(small letters of (_ $name)) has wanted}; first 5 of _
+    }
+  ]
 }.
 
 # A day that the person wrote, and the ones near today.
@@ -134,7 +170,7 @@ core {
 } (List of KindChoice) {
   (menu $sign) match [
     $slash {
-      (choices for search in (source $labels)) keep {(_ $gives) fits around (menu $block) in draft}
+      (choices for search in (source $labels)) followed by (databases for search from source); _ keep {(_ $gives) fits around (menu $block) in draft}
     },
     $at {
       flattened [

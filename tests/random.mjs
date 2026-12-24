@@ -108,10 +108,18 @@ async function pressing(seed) {
   const app = await start(program, folder);
   const page = await openPage(app.line.replace('Open ', ''));
   await page.until(() => page.outline() !== '', 'the first page');
-  await page.add(random(2) === 0 ? 'Grid' : 'Board');
+  const kind = ['Grid', 'Board', 'Document'][seed % 3];
+  await page.add(kind);
+  if (kind === 'Document') {
+    page.writer.put(0, 0);
+    page.writer.type('/grid');
+    await page.until(() => page.panel('Blocks')?.textContent.includes('Grid'), 'the menu');
+    page.writer.press('Enter');
+    await page.until(() => page.grid, 'the grid in the document');
+  }
   const views = () => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'view');
   for (let turn = 0; turn < 150; turn += 1) {
-    const found = parts(page.dialog() ?? page.all((node) => node.localName === 'article')[0]);
+    const found = parts(page.dialog() ?? page.all('[data-place]')[0] ?? page.all((node) => node.localName === 'article')[0]);
     use(random, found[random(found.length)], found.filter((node) => node.getAttribute('draggable') === 'true'));
     if (page.grid && random(6) === 0) page.grid.dispatch('keydown', { key: ['ArrowDown', 'ArrowRight', 'Enter', 'Tab', 'Delete', 'q', 'Escape'][random(7)] });
     const [undo, redo] = ['Undo', 'Redo'].map((name) => page.all((node) => node.getAttribute('aria-label') === name)[0]);

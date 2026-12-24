@@ -1,25 +1,24 @@
 # The page of a database: its views, what a person does with the open one, and the grid or the board.
+
+import "panels_view.espuki" only [{panel of _ for page _ in _}].
+
 import "board_view.espuki" only [{board of _ in _}].
+
+import "grid_view.espuki" only [{grid of _ in _}].
 
 import "cell_view.espuki".
 
 import "database.espuki".
 
-import "grid_view.espuki" only [{grid of _ in _}].
-
 import "html/html.espuki".
 
 import "labels.espuki" only [Labels].
-
-import "panels_view.espuki" only [{panel of _ for page _ in _}].
-
-import "state.espuki" only [AppEvent].
 
 import "table_editor.espuki".
 
 core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}]}.
 
-core {tabs of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {tabs of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (open view of editor) $id → open.
   $nav [$class "views", $ariaLabel (labels $layout)] [
     group of (((editor $database) $views) map {
@@ -49,14 +48,14 @@ core {tabs of TableEditor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {tool U8String $name with NaturalNumber $count opening TablePanel $panel} (Html of AppEvent) {
+core {tool U8String $name with NaturalNumber $count opening TablePanel $panel} (Html of TableEvent) {
   $button [
     $class ["tool-button", "chosen" when (count greater than 0)],
     $onclick (opening panel)
   ] ((count equals 0) match [$true {name}, $false {[name, " (", U8String of count, ")"] separated by ""}])
 }.
 
-core {tools of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (open view of editor) $settings → settings.
   editor $history → history.
   $div [$class "table-tools", $role "toolbar", $ariaLabel ((settings $name))] [
@@ -93,7 +92,7 @@ core {tools of TableEditor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {table of TableEditor $editor for page U8String $title in Labels $labels} (Html of AppEvent) {
+core {table of TableEditor $editor for page U8String $title in Labels $labels} (Html of TableEvent) {
   group of [
     tabs of editor in labels,
     tools of editor in labels,

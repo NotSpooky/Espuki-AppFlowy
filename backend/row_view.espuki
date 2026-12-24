@@ -14,8 +14,6 @@ import "identifiers.espuki" only [RowId].
 
 import "labels.espuki" only [Labels].
 
-import "state.espuki" only [AppEvent].
-
 import "table_editor.espuki".
 
 core {text of CellPlace $place in TableEditor $editor} U8String {
@@ -24,7 +22,7 @@ core {text of CellPlace $place in TableEditor $editor} U8String {
 
 core {
   property ShownField $shown of RowId $row in TableEditor $editor in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   shown $field → id.
   editor $database → database.
   (field id of database)! → field.
@@ -53,7 +51,7 @@ core {
 
 core {
   title of RowId $row in TableEditor $editor with focus Boolean $hasFocus in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   CellPlace [$row row, $field ((editor $database) $primary)] → place.
   text of place in editor → title.
   $div [$class "title"] [
@@ -70,14 +68,14 @@ core {
       $enterkeyhint "next",
       $oninput (with text {doing (TableAction [$wrote [$place place, $text _]])}),
       $onfocusout (doing (TableAction [$finished nothing])),
-      $onkeydown ((AppEvent [$leftTitle nothing]) on key "Enter")
+      $onkeydown ((TableEvent [$leftTitle nothing]) on key "Enter")
     ] []
   ]
 }.
 
 core {
   page of RowId $row in TableEditor $editor with focus Boolean $hasFocus in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   editor $database → database.
   open view of editor → view.
   ((view $settings) $fields) keep {not ((_ $field) equals (database $primary))} → fields.

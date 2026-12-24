@@ -24,7 +24,7 @@ import "editor_view.espuki" only [
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [PageId, RowId].
+import "identifiers.espuki" only [BlockId, PageId, RowId].
 
 import "labels.espuki" only [Labels, {english labels}].
 
@@ -43,6 +43,8 @@ import "page_names.espuki" only [{icon of _}, {name of _ in _}].
 import "tree_view.espuki" only [{opening of dialog _}].
 
 import "workspace.espuki".
+
+import "table_editor.espuki" only [TableEditor, TableEvent].
 
 core {name of theme Theme $theme} U8String {theme match {U8String of (_ $name)}}.
 
@@ -155,12 +157,59 @@ core {media of App $app} (Html of AppEvent) {
   $div [$class "hidden", $ariaHidden true] (widget (url "media.js") showing message sending Json as {AppEvent [$media _]})
 }.
 
+core {views of TableEditor $editor called U8String $title in Labels $labels} (Html of AppEvent) {
+  editor $page → page.
+  (table of editor for page title in labels) as {AppEvent [$table [$page page, $event _]]}
+}.
+
+# The database of a block. Its name opens the page of the database.
+core {database of PageId $page over BlockId $block in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  page by its name in app → name.
+  $section [
+    $class ["over-block", "database"],
+    $dataPlace (U8String of block),
+    $key (U8String of block),
+    $ariaLabel name
+  ] [
+    (page of (app $workspace)) match [
+      $none {$p [$class "quiet"] (labels $deletedPage)},
+      $some {
+        $button [
+          $class "inner-title",
+          $title (labels $openPage),
+          $onclick (AppEvent [$opened page])
+        ] [$span [$ariaHidden true] (icon of (_ $content)), $strong [] name]
+      }
+    ],
+    (database of the block page page in app) match [
+      $none {no html},
+      $some {
+        (_ $content) match [
+          $database {views of (_ $editor) called name in labels},
+          $damaged {group of [$p [$role "alert"] (labels $cannotOpenPage), $p [$class "quiet"] _]}
+        ]
+      }
+    ]
+  ]
+}.
+
+# The databases of the blocks that the page shows. `ui/editor.js` puts each one over the place of its block.
+# @contract over-blocks
+core {databases of Editor $editor in App $app} (Html of AppEvent) {
+  group of ((editor $placed) map {
+    _ → block.
+    (database of the block block in (editor $document)) match [$none {no html}, $some {database of _ over block in app}]
+  })
+}.
+
 core {writing Editor $editor in App $app} (Html of AppEvent) {
   # A locked page only shows its document, and a person can still look for something in it.
   (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}] → isLocked.
   group of [
     search bar of editor in (app $labels),
     document editor in app,
+    databases of editor in app,
     (toolbar of editor in (app $labels)) when (not isLocked),
     (menus of editor in app) when (not isLocked)
   ]
@@ -192,15 +241,16 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
     $none {
       $article [$class ["page", "database"], $key (U8String of id)] [
         title of page for id with focus ((page $name) equals "") in labels,
-        table of editor for page name in labels
+        views of editor called name in labels
       ]
     },
     $some {
       _ → row.
+      {AppEvent [$table [$page id, $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
       $article [$class "page", $key ([U8String of id, U8String of row] separated by "/")] [
-        page of row in editor with focus (row of (editor $database) has no title) in labels,
+        (page of row in editor with focus (row of (editor $database) has no title) in labels) as inTable,
         (shown $row) in app,
-        panel of editor for page name in labels
+        (panel of editor for page name in labels) as inTable
       ]
     }
   ]

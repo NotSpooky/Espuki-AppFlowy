@@ -4,11 +4,9 @@ import "html/html.espuki".
 
 import "labels.espuki" only [Labels].
 
-import "state.espuki" only [AppEvent].
-
 core {
-  sheet U8String $title in Labels $labels closed by AppEvent $close around (List of (Html of AppEvent)) $parts
-} (Html of AppEvent) {
+  sheet U8String $title in Labels $labels closed by (Type $event) $close around (List of (Html of event)) $parts
+} (Html of event) {
   $dialog [$class "sheet", $open true, $ariaLabel title, $onclose close] [
     $header [] [
       $strong [] title,
@@ -23,20 +21,20 @@ core {
   ]
 }.
 
-core {action U8String $name shown as U8String $icon sending AppEvent $event} (Item of AppEvent) {
+core {action U8String $name shown as U8String $icon sending (Type $event) $sent} (Item of event) {
   $li [] [
-    $button [$class "wide", $onclick event] [$span [$class "action-icon", $ariaHidden true] icon, text name]
+    $button [$class "wide", $onclick sent] [$span [$class "action-icon", $ariaHidden true] icon, text name]
   ]
 }.
 
 core {
-  question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event or AppEvent $close in Labels $labels
-} (Html of AppEvent) {
+  question U8String $title with U8String $hint answered by U8String $answer sending (Type $event) $accept or (event) $close in Labels $labels
+} (Html of event) {
   sheet title in labels closed by close around [
     $p [] hint,
     $div [$class "answers"] [
       $button [$onclick close] (labels $cancel),
-      $button [$class "main", $onclick event] answer
+      $button [$class "main", $onclick accept] answer
     ]
   ]
 }.

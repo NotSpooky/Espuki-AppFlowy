@@ -27,8 +27,6 @@ import "moments.espuki" only [
   {name of the month of _}
 ].
 
-import "state.espuki" only [AppEvent].
-
 import "table_editor.espuki".
 
 # How many cards a group shows, and how many more each time that the person asks.
@@ -96,7 +94,7 @@ core {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of 
 # The texts of a card: the title, and the other fields that have something.
 core {
   card RowId $row of Group $group in TableEditor $editor with (List of GridField) $fields in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   editor $database → database.
   database $primary → primary.
   ((row row of database)! $times) → times.
@@ -131,7 +129,7 @@ core {
 
 core {
   column Group $group of TableEditor $editor with (List of GridField) $fields in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   group $key → key.
   group $rows → rows.
   length of rows → count.
@@ -168,7 +166,7 @@ core {
 }.
 
 # A new option of the field makes a new group.
-core {new group of FieldId $field in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {new group of FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (field field of (editor $database)) match [$none {nothing}, $some {options of kind (kind of (_ $column))}] → ((List of SelectOption)?) options.
   options match [
     $none {no html},
@@ -190,7 +188,7 @@ core {new group of FieldId $field in TableEditor $editor in Labels $labels} (Htm
   ]
 }.
 
-core {board of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   open view of editor → view.
   fields of view in (editor $database) → fields.
   (editor $arranged) $groups → groups.

@@ -22,8 +22,6 @@ import "labels.espuki" only [Labels].
 
 import "lists.espuki" only [{_ is there}, {position in _ of _}].
 
-import "state.espuki" only [AppEvent].
-
 import "table_editor.espuki".
 
 # What `ui/grid.js` needs: the rows that the page has, how many there are, the chosen cell and its text for the clipboard.
@@ -62,7 +60,7 @@ core {name of Field $field in Labels $labels} U8String {
   ((field $name) equals "") match [$true {labels $untitled}, $false {field $name}]
 }.
 
-core {head GridField $given in Labels $labels} (Html of AppEvent) {
+core {head GridField $given in Labels $labels} (Html of TableEvent) {
   given $id → id.
   name of (given $field) in labels → name.
   $div [
@@ -85,7 +83,7 @@ core {head GridField $given in Labels $labels} (Html of AppEvent) {
 # What a cell shows until a person writes in it, with what opens an address.
 core {
   resting cell of CellPlace $place in Column $column of Database $database called U8String $name in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   place $row → row.
   ((name of kind (kind of column)) equals "checkbox") match [
     $true {
@@ -108,7 +106,7 @@ core {
   ]
 }.
 
-core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
   CellPlace [$row row, $field id] → place.
   (given $field) $column → column.
@@ -129,7 +127,7 @@ core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labe
 
 core {
   row RowId $row of TableEditor $editor with (List of GridField) $fields in Labels $labels
-} (Html of AppEvent) {
+} (Html of TableEvent) {
   $div [
     $class "grid-row",
     $role "row",
@@ -169,7 +167,7 @@ core {name of Calculation $calculation in Labels $labels} U8String {
   ]
 }.
 
-core {foot of GridField $given in TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {foot of GridField $given in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
   (first of (((open view of editor) $settings) $calculations) where {(_ $field) equals id}) → chosen.
   ((editor $arranged) $results) at id → result.
@@ -207,7 +205,7 @@ core {columns for (List of GridField) $fields} U8String {
   (["var(--tools)"] followed by (fields map {[U8String of ((_ $shown) $width), "px"] separated by ""})) followed by ["minmax(120px, 1fr)"]; separated by " "
 }.
 
-core {grid of TableEditor $editor in Labels $labels} (Html of AppEvent) {
+core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   open view of editor → view.
   fields of view in database → fields.
@@ -254,7 +252,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of AppEvent) {
       $div [$class "row-tools"] [],
       group of (fields map {foot of _ in editor in labels})
     ],
-    widget (url "grid.js") showing (json from shown) sending Json as {AppEvent [$grid _]}
+    widget (url "grid.js") showing (json from shown) sending Json as {TableEvent [$message _]}
   ]
 }.
 

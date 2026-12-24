@@ -3,6 +3,8 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "json" only [Json].
+
 import "conversions.espuki" only [
   {trimmed _},
   {options of kind _},
@@ -155,6 +157,10 @@ Sum [
   $redone Nothing
 ] → TableAction.
 
+# An event of the views of a database: what a person does, a message of `ui/grid.js`, and Enter in the title of a row,
+# which goes to its document.
+Sum [$did TableAction, $message Json, $leftTitle Nothing] → TableEvent.
+
 # --- The state ---
 
 # What a person writes in a cell, which can be a text that is no number yet, and whether the cell has a part of it.
@@ -180,6 +186,8 @@ Sum [
 ] → Subject.
 
 Struct [
+  # The page of the database.
+  $page PageId,
   $database Database,
   $names Names,
   $view ViewId,
@@ -240,9 +248,12 @@ core {TableEditor $editor arranged at Moment $now} TableEditor {
   ]
 }.
 
-core {editor of Database $database with Names $names at Moment $now} TableEditor {
+core {
+  editor of Database $database of the page PageId $page with Names $names at Moment $now
+} TableEditor {
   main view of database → view.
   TableEditor [
+    $page page,
     $database database,
     $names names,
     $view (view $id),
