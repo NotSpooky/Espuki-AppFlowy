@@ -173,6 +173,8 @@ export function outline(node, margin = '') {
       const classes = (run.getAttribute?.('class') ?? '').split(' ').slice(1);
       const caret = selection.focusNode !== null && run.contains(selection.focusNode) ? selection.focusOffset : null;
       const data = run.textContent;
+      // The browser leaves an empty element where it took the letters away.
+      if (data === '' && caret === null) return '';
       const shown = caret === null || caret > data.length ? data : `${data.slice(0, caret)}|${data.slice(caret)}`;
       const style = [...classes.map((name) => signs[name] ?? name), ...run.localName === 'a' ? [`l ${run.getAttribute('href')}`] : []].join(' ');
       return style ? `<${style}:${shown}>` : shown;

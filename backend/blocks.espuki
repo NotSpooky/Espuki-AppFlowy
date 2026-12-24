@@ -31,18 +31,17 @@ core {TextKind $kind is code} Boolean {
   ]
 }.
 
-# A block with a text. The letters of code have no style.
+# The text that a kind of block can have: the letters of code have no style.
+core {RichText $text as TextKind $kind has it} RichText {
+  (kind is code) match [
+    $true {rich text of ((text $runs) map {TextRun [$text (_ $text), $style (plain style)]})},
+    $false {text}
+  ]
+}.
+
+# A block with a text.
 Struct [$kind TextKind, $text RichText] made by [
-  core {TextKind $kind with RichText $text} WrittenBlock {
-    (kind is code) match [
-      $true {
-        WrittenBlock [
-          $kind kind, $text (rich text of ((text $runs) map {TextRun [$text (_ $text), $style (plain style)]}))
-        ]
-      },
-      $false {WrittenBlock [$kind kind, $text text]}
-    ]
-  }
+  core {TextKind $kind with RichText $text} WrittenBlock {WrittenBlock [$kind kind, $text (text as kind has it)]}
 ] → WrittenBlock.
 
 Sum [$written WrittenBlock, $divider Nothing] → BlockContent.

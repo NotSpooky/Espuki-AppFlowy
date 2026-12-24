@@ -1,6 +1,6 @@
 # A document: blocks with other blocks inside them, and the operations that change it. The state of the page, undo and the
 # file of a document all use these operations.
-import "blocks.espuki" only [BlockContent, BlockTree, {_ can hold blocks}, {written part of _}, {_ written with _}].
+import "blocks.espuki" only [{_ as _ has it}, BlockContent, BlockTree, {_ can hold blocks}, {written part of _}, {_ written with _}].
 import "forests.espuki" only [
   {Around _}, {Forest of _ named by _}, {Placed of _ named by _}, {_ in order after _ in _}, {_ inserting _ at _ when _},
   {_ moving _ from _ to _ when _}, {_ removing _ at _}, {around _ in _}, {_ of _ in _}
@@ -72,7 +72,9 @@ core {
           _ → written.
           written $text → text.
           size of removed → count.
-          ((start plus count)! at most (size of text)) and ((part of text from start until (start plus count)!) equals removed) → fits.
+          ((start plus count)! at most (size of text)) and ((part of text from start until (start plus count)!) equals removed) → isThere.
+          # A block of code would lose the style of the new letters, and then the inverse would not fit.
+          isThere and ((added as (written $kind) has it) equals added) → fits.
           fits match [
             $false {nothing},
             $true {

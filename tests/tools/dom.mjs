@@ -23,7 +23,12 @@ class Node {
     if (this.parentNode === null) return;
     const { document } = globalThis;
     if (this.contains(document.activeElement)) document.activeElement = document.body;
-    if (this.contains(document.selection.focusNode)) Object.assign(document.selection, { anchorNode: null, focusNode: null });
+    // The ends of the selection inside this node stay where the node was.
+    for (const end of ['anchor', 'focus']) {
+      if (this.contains(document.selection[`${end}Node`])) {
+        Object.assign(document.selection, { [`${end}Node`]: this.parentNode, [`${end}Offset`]: this.parentNode.childNodes.indexOf(this) });
+      }
+    }
     this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1);
     this.parentNode = null;
     if (this.localName !== undefined) lines = null;
@@ -283,6 +288,7 @@ export class Writer {
   #ends() {
     const { anchorNode, anchorOffset, focusNode, focusOffset } = globalThis.document.selection;
     const text = this.texts.find((node) => node.contains(focusNode));
+    if (text === undefined) return { start: 0, end: 0 };
     const before = (node, offset) => {
       const all = findAll(text, (each) => each.data !== undefined);
       if (node.data === undefined) return 0;
@@ -294,6 +300,7 @@ export class Writer {
 
   // Changes the letters of the text with the selection, as the browser does by itself.
   #change(letters, start, end, text) {
+    if (text === undefined) return;
     const parts = findAll(text, (each) => each.data !== undefined);
     if (parts.length === 0) {
       // The browser takes away the line break of an empty text.

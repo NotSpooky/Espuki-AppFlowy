@@ -1,7 +1,7 @@
 # A change of a document while the app makes it: the steps that the commands of `editing.espuki` and
 # `shortcuts.espuki` share. A draft keeps every operation, so undo can take the change back and the disk gets only what
 # changed.
-import "blocks.espuki" only [BlockContent, BlockTree, TextKind, WrittenBlock, {_ can hold blocks}, {_ written with _}, {written part of _}].
+import "blocks.espuki" only [{_ as _ has it}, BlockContent, BlockTree, TextKind, WrittenBlock, {_ can hold blocks}, {_ written with _}, {written part of _}].
 import "document.espuki" only [
   Document, Operation, Place, {_ after _}, {_ of _}, {place of _ in _}, {tree of _ in _}
 ].
@@ -71,13 +71,15 @@ core {
   (written block in draft) match [
     $none {draft},
     $some {
-      _ $text → text.
+      _ → written.
+      written $text → text.
       start within text → first.
       (first plus count)! within text → last.
       part of text from first until last → removed.
-      (removed equals added) match [
+      added as (written $kind) has it → fitting.
+      (removed equals fitting) match [
         $true {draft},
-        $false {draft doing (Operation [$edited [$block block, $at first, $removed removed, $added added]])}
+        $false {draft doing (Operation [$edited [$block block, $at first, $removed removed, $added fitting]])}
       ]
     }
   ]
