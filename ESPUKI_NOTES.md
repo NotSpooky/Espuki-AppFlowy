@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `c4698bf`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `e74167a`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -9,13 +9,33 @@ most expensive ones come first in each section. Each note says what the app need
   a space" needs a `match` inside another one. `shortcuts.espuki` has up to eight levels because of that.
 - **A failed assertion ends the whole program.** An app wants to keep its page open, or at least tell the window why it
   ended. The app saves every change before that can happen, and `ui/main.js` says that the program stopped.
-- **Pairs as accumulators.** `numbers fold from [$sum 0, $count 0] {_ → step. step $accumulated → before. …}` cannot read
-  `before $sum`. Each fold with two values has a struct with a name, such as `Cutting` in `rich_text.espuki`.
-- **A map from a calculated list of entries.** `(Map [$key BlockId, $value Boolean]) of entries` is an error when `entries`
-  comes from a `map`. The app folds with `_ with _ as _`.
+- **The same key twice in a map from a list.** `(Map [$key U8String, $value Boolean]) of (names map {[$key _, $value true]})`
+  stops the program when a name is there twice. A set of names, or the first place of each name, still needs a fold with
+  `_ with _ as _`, as in `lists.espuki` and `arranging.espuki`. A form that keeps the last value would be enough.
 - **Literals for a named range.** After `Bounded [$minimum 1, $maximum 6] → Level.`, the call `signs for 2` does not find
-  `signs for Level $level`. The code writes `(Level of 2)!`.
+  `signs for Level $level`. The code writes `signs for (Level of 2)`.
+- **The words of an assertion are fixed.** `assert _ because _` only takes a text of the code. To say which change did not
+  fit, `table_editor.espuki` compares a text with the names of the changes inside the condition, so that the report shows it.
 - **Shell code over a list.** Each list of tasks or saves needs a function that calls itself with the rest of the list.
+
+## Slow cases
+
+- **Reading many small values of a JSON text.** The app opens a database of 10,000 rows and 20 fields in about 1.2 seconds,
+  for a file of 8 MB. Reading the JSON takes more than half of that, and most of it is for the next token. This program takes
+  6.4 seconds with 8,000,000 (a text of 24 MB) and 0.8 seconds with 1,000,000:
+
+  ```espuki
+  import "json".
+  core {read NaturalNumber $count numbers} NaturalNumber {
+    ["[", ((NaturalNumber of 0) until count) map {"12"}; separated by ",", "]"] separated by "" → text.
+    (json value of text) match [$failed {0}, $succeeded {length of ((items of _)! map {integer of _})}]
+  }.
+  ```
+
+  Each value is read twice: `json value of _` goes through all the tokens, and `integer of _` or `field _ of _` goes through
+  them again. In the profile, `_ at _ is one of _` alone takes 13% of the time.
+- **`sha256 of _`.** 8 MB take 0.3 seconds, and a C library takes about 0.01. The app needs it for each line of its files, so
+  it is a third of the time to open a large one: `sha256 of (utf8 bytes of text)`.
 
 ## The system
 
@@ -37,6 +57,12 @@ most expensive ones come first in each section. Each note says what the app need
   again (`sessions.espuki`), so a mistake there would show an old tree.
 - **A widget that keeps its own content.** A widget gets its whole value each time. To send only changes, the app numbers
   them, waits for the widget to say what it has, and gives everything again to a new widget.
+- **The choices of a `select`.** `$onchange (with text …)` gives the text of the chosen option, and each option often stands
+  for an event. The app numbers the options and looks for the number again (`choice of _ among _` in `panels_view.espuki`).
+  An event for each `$option` would be shorter.
+- **What a grid needs from the browser.** The first row in sight, the size of an element, and dragging with a pointer have no
+  event in the library. `ui/grid.js` is a widget without content that listens to the element around it, which no document of
+  the library describes as allowed.
 - **Dragging inside the page.** `$ondrop` works for elements of the page, but nothing says which one was dragged. The app
   keeps it in the state from `$ondragstart`.
 

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
 import { newFolder, outline, run, runTests } from './tools/app.mjs';
-import { find, openDocument, Writer } from './tools/dom.mjs';
+import { Writer, find, findAll, openDocument } from './tools/dom.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -76,6 +76,20 @@ const tests = {
     const second = await openWindow(folder);
     await second.until(() => second.outline().startsWith('h1 Hello. \np Welcome'), 'the text again');
     assert.equal(await second.close(), 0);
+  },
+
+  async 'should show a grid in the window'() {
+    const window = await openWindow(await newFolder());
+    const buttons = (name) => findAll(window.root, (node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? node.textContent).endsWith(name));
+    const cells = () => findAll(window.root, (node) => node.getAttribute?.('class') === 'cell checkbox');
+    await window.until(() => buttons('Add a new page').length === 1, 'the tree');
+    buttons('Add a new page')[0].dispatch('click');
+    await window.until(() => buttons('Grid').length === 1, 'the kinds of page');
+    buttons('Grid')[0].dispatch('click');
+    await window.until(() => cells().length === 3, 'the grid');
+    cells()[1].childNodes[0].dispatch('click');
+    await window.until(() => findAll(window.root, (node) => node.textContent === '☑').length > 0, 'the checked box');
+    assert.equal(await window.close(), 0);
   },
 };
 

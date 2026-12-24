@@ -20,7 +20,7 @@ The paths in the column "Original" are short:
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
 | Tree of pages, open and closed | `lib/workspace/presentation/home/menu/view/view_item.dart` | done | `workspace.mjs` |
-| Create a page, also inside another one | `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`. Only documents, since there are no databases yet |
+| Create a page, also inside another one | `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`. A document, a grid or a board |
 | Rename a page in the tree and in its title | `lib/workspace/presentation/widgets/rename_view_popover.dart` | done | `workspace.espuki`, `workspace.mjs` |
 | Icon of a page: an emoji | `lib/shared/icon_emoji_picker` | part | `workspace.mjs`. 201 emojis with English words, or any other one that the person writes. No skin tones and no recent ones |
 | Move a page to another place or page | `move_nested_view` in `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`: by dragging, and with the menu |
@@ -102,7 +102,7 @@ The paths in the column "Original" are short:
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
 | Save each change, open again | `rust/flowy-document/src/manager.rs` | done | `kept.espuki`, `files.espuki`, `workspace.mjs`, `random.mjs` |
-| Import Markdown, text, CSV, Notion | `rust/flowy-folder/src/share/import.rs` | not yet | |
+| Import Markdown, text, Notion | `rust/flowy-folder/src/share/import.rs` | not yet | CSV is under "Databases" |
 | Export Markdown, HTML, text | `rust/flowy-document/src/parser`, `lib/workspace/application/export` | not yet | |
 | Open the data of the original | `rust/flowy-user/src/migrations` | not yet | |
 
@@ -110,11 +110,28 @@ The paths in the column "Original" are short:
 
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
-| Grid, board, calendar | `lib/plugins/database` | not yet | |
-| Types of fields: text, number, date, select, checkbox, checklist, URL, media, relation, time | `rust/flowy-database2/src/services/field/type_options` | not yet | |
-| Filters, sorts, groups, calculations | `rust/flowy-database2/src/services` | not yet | |
-| Page of a row | `lib/plugins/database/widgets/row` | not yet | |
-| Import and export of CSV | `rust/flowy-database2/src/services/share` | not yet | |
+| Grid: write in the cells, with keys and with the clipboard | `lib/plugins/database/grid` | done | `tables.espuki`, `databases.mjs`. A copy is of one cell, as in the original |
+| Rows: add, insert above and below, duplicate, move, delete | `lib/plugins/database/grid/presentation/widgets/row/action.dart`, `rust/flowy-database2/src/services/database` | done | `tables.espuki`, `databases.mjs` |
+| Fields: add, insert left and right, rename, duplicate, move, hide, resize, clear, delete | `lib/plugins/database/widgets/field` | done | `tables.espuki`, `databases.mjs` |
+| Wrap the text of a column, icons of fields, compact mode | `lib/plugins/database/widgets/field` | not yet | Every row of a grid has the same height |
+| Text, number with 36 formats, checkbox, URL | `rust/flowy-database2/src/services/field/type_options` | done | `amounts.espuki`, `conversions.espuki`, `databases.mjs` |
+| Date and time, with an end | `rust/flowy-database2/src/services/field/type_options/date_type_option` | part | `moments.espuki`, `tables.espuki`. Six formats and the clock of 12 or 24 hours. The picker is the one of the browser. No reminders |
+| Select and multiselect: options with colors, in an order | `rust/flowy-database2/src/services/field/type_options/selection_type_option` | done | `conversions.espuki`, `tables.espuki`, `databases.mjs` |
+| Checklist | `rust/flowy-database2/src/services/field/type_options/checklist_type_option` | part | `arranging.espuki`, `tables.espuki`. Its items have no order that a person can change, and nothing hides the ones that are done |
+| Created and modified times | `rust/flowy-database2/src/services/field/type_options/timestamp_type_option` | done | `moments.espuki`, `tables.espuki` |
+| Another type for a field, which turns its cells | `rust/flowy-database2/tests/database/field_test` | done | `conversions.espuki`. The cells that do not fit come back with their type |
+| Files, relations, rollups, the time that something takes | `rust/flowy-database2/src/services/field/type_options` | not yet | |
+| Filters, with all or any of them | `rust/flowy-database2/src/services/filter` | part | `arranging.espuki`, `databases.mjs`. No groups of filters inside others |
+| Sorts by several fields | `rust/flowy-database2/src/services/sort` | part | `arranging.espuki`, `databases.mjs`. The order of the sorts only changes by adding them again |
+| Calculations below a column | `rust/flowy-database2/src/services/calculations` | done | `arranging.espuki`, `databases.mjs` |
+| Several views of one database | `lib/plugins/database/tab_bar` | part | `tables.espuki`, `databases.mjs`. Grids and boards. The views are not in the tree of pages, and nobody can change their order |
+| Board: groups by options, checkbox, address and date | `rust/flowy-database2/src/services/group` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs` |
+| Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title |
+| Groups: add, rename, move, hide and show | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | part | `tables.espuki`, `databases.mjs`. Deleting an option takes its group away and keeps the cards |
+| Calendar | `lib/plugins/database/calendar` | not yet | |
+| Page of a row: its fields and a document | `lib/plugins/database/widgets/row/row_detail.dart` | part | `databases.mjs`. No cover, icon or files, and it takes the place of the grid and not a window over it |
+| Import a CSV file as a new page | `rust/flowy-database2/src/services/share/csv/import.rs` | done | `csv.espuki`, `databases.mjs`. At most 20 MB and 1,000 fields |
+| Export a view as CSV | `rust/flowy-database2/src/services/share/csv/export.rs` | part | `csv.espuki`, `databases.mjs`. Nobody has tried the download in the window |
 
 ## Appearance and settings
 
@@ -145,7 +162,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 | Slide a page to see its actions | `page_item/mobile_slide_action_button.dart` | not yet | |
 | Style of a page: cover, icon, font, spacing | `editor/page_style` of the plugins | not yet | |
 | Search | `search` | not yet | |
-| Databases as cards, sheets for fields and dates | `database` | not yet | |
+| Databases on a small screen: sheets for fields, cells and rows | `database` | part | `databases.mjs` uses the page of a row and the button for a new one with a keyboard on a screen. No check looks at the styles, and nobody has tried a phone |
 | Settings: appearance, language, font | `setting` | not yet | |
 | Notifications | `notifications` | later | They need the server for what happens on other devices |
 
@@ -160,6 +177,10 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 | Nothing joins a text to one that a closed toggle hides | The text goes to a place that nobody sees |
 | Undo after a shortcut at the start of a block gives back the signs with their space | It gives back the signs without it |
 | A link in Markdown with an address that is not safe stays as text | It becomes a link |
+| On a small screen the rows of a grid are cards that open the page of the row | They are rows that move sideways |
+| A cell that a spreadsheet would run as a formula leaves the app with a `'` before it, and comes back without it | It leaves as it is |
+| Undo and redo work for every change of a database | Databases have no undo |
+| What writes in a cell with options, dates or tasks opens in the middle of the page | It opens beside the cell |
 | `Link` and `Remove link` in the toolbar need a selection | A menu opens with the pointer over a link |
 
 ## Later, with a server in Espuki
