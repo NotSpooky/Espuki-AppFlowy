@@ -1,0 +1,322 @@
+# The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
+# the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
+import "forests.espuki" only [{Forest of _ named by _}, {Placed of _ named by _}, {_ in order after _ in _}, {_ inserting _ at _ when _}, {_ is in _ of _}, {_ moving _ from _ to _ when _}, {_ of _ in _}, {_ removing _ at _}, {around _ in _}, {names inside _ in _}].
+import "identifiers.espuki" only [PageId].
+import "lists.espuki" only [{_ is there}].
+
+Struct [
+  # The name as the person wrote it. An empty one shows as "Untitled".
+  $name U8String,
+  # An emoji.
+  $icon U8String?
+] → Page.
+
+# A page with the ones inside it.
+Struct [$id PageId, $content Page, $inside (List of PageTree)] → PageTree.
+
+Struct [$parent PageId?, $after PageId?] → PagePlace.
+
+# A page in the trash with the ones inside it, and where it was.
+Struct [$tree PageTree, $place PagePlace] → Trashed.
+
+# A change of the workspace. Each one has what was there before, as the operations of a document.
+Sum [
+  $inserted (Struct [$place PagePlace, $pages (List of PageTree)]),
+  $moved (Struct [$pages (List of PageId), $from PagePlace, $to PagePlace]),
+  $changed (Struct [$page PageId, $before Page, $after Page]),
+  # The pages that the person marked, in the order that the tree shows.
+  $favored (Struct [$before (List of PageId), $after (List of PageId)]),
+  # To the trash, back from it, and away for good.
+  $trashed Trashed,
+  $restored (Struct [$trashed Trashed, $place PagePlace]),
+  $deleted (List of Trashed)
+] → WorkspaceChange.
+
+Struct [
+  $pages (Forest of Page named by PageId),
+  $favorites (List of PageId),
+  # The last one that went there is the last one of the list.
+  $trash (List of Trashed)
+] → WorkspaceParts.
+
+core {page holds others} (Block [$input Page, $result Boolean]) {
+  {
+    _ → page.
+    page equals page
+  }
+}.
+
+core {WorkspaceParts $parts with the pages (Forest of Page named by PageId)? $pages} WorkspaceParts? {
+  pages match [$none {nothing}, $some {(WorkspaceParts?) [$some (parts with [$pages _])]}]
+}.
+
+core {names in PageTree $tree} (List of PageId) {
+  [tree $id] followed by (flattened ((tree $inside) map {names in _}))
+}.
+
+# Whether a page of the trash has the name of a page: no name is in the tree and in the trash.
+core {WorkspaceParts $parts have PageId $page in the trash} Boolean {(parts $trash) any {(names in (_ $tree)) contains page}}.
+
+core {WorkspaceParts $parts trashing Trashed $trashed} WorkspaceParts? {
+  trashed $tree → tree.
+  names in tree → gone.
+  (parts with the pages ((parts $pages) removing [tree] at (trashed $place))) match [
+    $none {nothing},
+    $some {
+      _ → left.
+      (WorkspaceParts?) [
+        $some (left with [
+          # As in the original, a page in the trash is no favorite, and neither are the ones inside it.
+          $favorites ((left $favorites) keep {not (gone contains _)}), $trash ((left $trash) followed by [trashed])
+        ])
+      ]
+    }
+  ]
+}.
+
+core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? {
+  parts $pages → pages.
+  change match [
+    $inserted {
+      _ → inserted.
+      flattened ((inserted $pages) map {names in _}) → names.
+      (names any {parts have _ in the trash}) match [
+        $true {nothing},
+        $false {parts with the pages (pages inserting (inserted $pages) at (inserted $place) when (page holds others))}
+      ]
+    },
+    $moved {parts with the pages (pages moving (_ $pages) from (_ $from) to (_ $to) when (page holds others))},
+    $changed {
+      _ → changed.
+      ((pages $placed) at (changed $page)) match [
+        $none {nothing},
+        $some {
+          _ → placed.
+          ((placed $content) equals (changed $before)) match [
+            $false {nothing},
+            $true {
+              parts with the pages (pages with [
+                $placed ((pages $placed) with (changed $page) as (placed with [$content (changed $after)]))
+              ])
+            }
+          ]
+        }
+      ]
+    },
+    $favored {
+      _ → favored.
+      favored $after → after.
+      (after numbered) all {
+        _ → place.
+        (((pages $placed) at (place $item)) is there) and (not ((first (place $index) of after) contains (place $item)))
+      } → areFine.
+      (areFine and ((favored $before) equals (parts $favorites))) match [
+        $true {(WorkspaceParts?) [$some (parts with [$favorites after])]},
+        $false {nothing}
+      ]
+    },
+    $trashed {parts trashing _},
+    $restored {
+      _ → restored.
+      ((parts $trash) contains (restored $trashed)) match [
+        $false {nothing},
+        $true {
+          (parts with the pages (pages inserting [(restored $trashed) $tree] at (restored $place) when (page holds others))) match [
+            $none {nothing},
+            $some {
+              (WorkspaceParts?) [$some (_ with [$trash ((parts $trash) keep {not (_ equals (restored $trashed))})])]
+            }
+          ]
+        }
+      ]
+    },
+    $deleted {
+      _ → deleted.
+      (deleted all {(parts $trash) contains _}) match [
+        $true {(WorkspaceParts?) [$some (parts with [$trash ((parts $trash) keep {not (deleted contains _)})])]},
+        $false {nothing}
+      ]
+    }
+  ]
+}.
+
+core {no parts} WorkspaceParts {WorkspaceParts [$pages ((Forest of Page named by PageId) [$top [], $placed []]), $favorites [], $trash []]}.
+
+# Every page is in one place: in the tree, where none is inside itself, or in the trash. The favorites are pages of the
+# tree, each one once.
+WorkspaceParts made by [
+  core {empty workspace} Workspace {Workspace of (no parts)},
+  # The workspace after a change, or nothing when the change is for another workspace.
+  core {Workspace $workspace after WorkspaceChange $change} Workspace? {
+    ((WorkspaceParts of workspace) changed by change) match [$none {nothing}, $some {(Workspace?) [$some (Workspace of _)]}]
+  }
+] → Workspace.
+
+# --- Reading ---
+
+core {PageId $page of Workspace $workspace} (Placed of Page named by PageId)? {((workspace $pages) $placed) at page}.
+
+core {tree of PageId $page in Workspace $workspace} PageTree {PageTree of page in (workspace $pages)}.
+
+core {trees of Workspace $workspace} (List of PageTree) {((workspace $pages) $top) map {tree of _ in workspace}}.
+
+core {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {
+  (names inside parent in (workspace $pages)) match [$none {[]}, $some {_}]
+}.
+
+core {order of Workspace $workspace} (List of PageId) {
+  ((workspace $pages) $top) in order after [] in (workspace $pages)
+}.
+
+core {place of PageId $page in Workspace $workspace} PagePlace {
+  PagePlace [$parent ((page of workspace)! $parent), $after ((around page in (workspace $pages)) $before)]
+}.
+
+# The page in the trash with a name, and what it is inside of there.
+core {trashed PageId $page in Workspace $workspace} Trashed? {
+  first of (workspace $trash) where {(names in (_ $tree)) contains page}
+}.
+
+core {content of PageId $page in (List of PageTree) $trees} Page? {
+  trees fold from ((Page?) of (nothing)) {
+    _ → step.
+    step $item → tree.
+    ((step $accumulated) is there) match [
+      $true {step $accumulated},
+      $false {
+        ((tree $id) equals page) match [$true {(Page?) [$some (tree $content)]}, $false {content of page in (tree $inside)}]
+      }
+    ]
+  }
+}.
+
+# A page of the tree or of the trash.
+core {page PageId $page in Workspace $workspace} Page? {
+  (page of workspace) match [
+    $some {(Page?) [$some (_ $content)]},
+    $none {content of page in ((workspace $trash) map {_ $tree})}
+  ]
+}.
+
+# The pages around one, from the top to the one that it is inside of.
+core {way to PageId $page in Workspace $workspace} (List of PageId) {
+  (page of workspace) match [
+    $none {[]},
+    $some {(_ $parent) match [$none {[]}, $some {(way to _ in workspace) followed by [_]}]}
+  ]
+}.
+
+core {PageId $page is a favorite in Workspace $workspace} Boolean {(workspace $favorites) contains page}.
+
+# --- What a person does ---
+
+# The end of the list inside a page, or at the top.
+core {end of PageId? $parent in Workspace $workspace} PagePlace {
+  PagePlace [$parent parent, $after (last of (pages inside parent of workspace))]
+}.
+
+# As in the original, a new page goes after the others inside a page, and before the others at the top.
+core {adding PageId $page named U8String $name inside PageId? $parent in Workspace $workspace} WorkspaceChange {
+  WorkspaceChange [
+    $inserted [
+      $place (parent match [$none {PagePlace [$parent (nothing), $after (nothing)]}, $some {end of parent in workspace}]),
+      $pages [PageTree [$id page, $content (Page [$name name, $icon (nothing)]), $inside []]]
+    ]
+  ]
+}.
+
+core {changing PageId $page into Page $after in Workspace $workspace} WorkspaceChange {
+  WorkspaceChange [$changed [$page page, $before ((page of workspace)! $content), $after after]]
+}.
+
+core {renaming PageId $page to U8String $name in Workspace $workspace} WorkspaceChange {
+  changing page into (((page of workspace)! $content) with [$name name]) in workspace
+}.
+
+core {giving PageId $page the icon U8String? $icon in Workspace $workspace} WorkspaceChange {
+  changing page into (((page of workspace)! $content) with [$icon icon]) in workspace
+}.
+
+# Marks a page, which goes to the end of the favorites, or takes the mark away.
+core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChange {
+  workspace $favorites → before.
+  (before contains page) match [$true {before keep {not (_ equals page)}}, $false {before followed by [page]}] → after.
+  WorkspaceChange [$favored [$before before, $after after]]
+}.
+
+core {trashing PageId $page in Workspace $workspace} WorkspaceChange {
+  WorkspaceChange [$trashed (Trashed [$tree (tree of page in workspace), $place (place of page in workspace)])]
+}.
+
+# Where a page of the trash goes back to: after the same page as before when that one is there, at the end of the page
+# that it was inside of, or at the end of the workspace when that one is gone.
+core {place for Trashed $trashed in Workspace $workspace} PagePlace {
+  trashed $place → before.
+  (before $parent) match [$none {true}, $some {(_ of workspace) is there}] → hasParent.
+  (before $after) match [
+    $none {true},
+    $some {(_ of workspace) match [$none {false}, $some {(_ $parent) equals (before $parent)}]}
+  ] → hasNeighbour.
+  hasParent match [
+    $true {hasNeighbour match [$true {before}, $false {end of (before $parent) in workspace}]},
+    $false {end of (nothing) in workspace}
+  ]
+}.
+
+core {restoring Trashed $trashed in Workspace $workspace} WorkspaceChange {
+  WorkspaceChange [$restored [$trashed trashed, $place (place for trashed in workspace)]]
+}.
+
+# Whether a page can go inside another one: not inside itself.
+core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolean {
+  not (parent is in [page] of (workspace $pages))
+}.
+
+core {moving PageId $page to PagePlace $place in Workspace $workspace} WorkspaceChange? {
+  place of page in workspace → from.
+  # A place names the page before it, which cannot be the one that moves.
+  ((place $after) equals ((PageId?) [$some page])) match [$true {from}, $false {place}] → to.
+  ((page can go inside (to $parent) in workspace) and (not (from equals to))) match [
+    $true {(WorkspaceChange?) [$some (WorkspaceChange [$moved [$pages [page], $from from, $to to]])]},
+    $false {nothing}
+  ]
+}.
+
+core {moving PageId $page up in Workspace $workspace} WorkspaceChange? {
+  ((around page in (workspace $pages)) $before) match [
+    $none {nothing},
+    $some {moving page to (place of _ in workspace) in workspace}
+  ]
+}.
+
+core {moving PageId $page down in Workspace $workspace} WorkspaceChange? {
+  ((around page in (workspace $pages)) $after) match [
+    $none {nothing},
+    $some {moving page to (PagePlace [$parent ((page of workspace)! $parent), $after _]) in workspace}
+  ]
+}.
+
+# The place of a page that a person drops before another one, inside it or after it.
+core {place before PageId $page in Workspace $workspace} PagePlace {place of page in workspace}.
+
+# --- Copies ---
+
+# The names of a page and of the ones inside it, each one with the name that its copy gets.
+Struct [$page PageId, $copy PageId] → CopiedPage.
+
+core {copy of PageTree $tree with (Map [$key PageId, $value PageId]) $names} PageTree {
+  PageTree [$id (names at (tree $id))!, $content (tree $content), $inside ((tree $inside) map {copy of _ with names})]
+}.
+
+# A copy of a page right after it, with the pages inside it. Only the name of the first one says that it is a copy, as in
+# the original.
+core {duplicating PageId $page as (List of CopiedPage) $copies named U8String $name in Workspace $workspace} WorkspaceChange {
+  copies fold from ((Map [$key PageId, $value PageId]) of []) {(_ $accumulated) with ((_ $item) $page) as ((_ $item) $copy)} → names.
+  copy of (tree of page in workspace) with names → tree.
+  WorkspaceChange [
+    $inserted [
+      $place (PagePlace [$parent ((page of workspace)! $parent), $after page]),
+      $pages [tree with [$content ((tree $content) with [$name name])]]
+    ]
+  ]
+}.

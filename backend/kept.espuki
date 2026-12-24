@@ -1,0 +1,229 @@
+# What the files of the app have, as texts. `files.espuki` puts them on the disk.
+#
+# A file has a line that says what it is and the version of its form, a line with a whole document or workspace, and a line
+# for each change after that. So saving a change only adds a line. Each line after the first one starts with a code that
+# comes from the line and from the code before it, so a line that is missing, repeated or damaged shows.
+#
+#   {"app":"espuki-appflowy","holds":"document","version":1}
+#   1f0e3dad99908345 [{"content":…,"id":"…"}]
+#   6b86b273ff34fce1 [{"edited":…}]
+#
+# A change of these types or of the ones inside them changes the form. Then `form version` grows, and the reader has to
+# understand the versions before it too.
+# @contract kept-files
+import "blocks.espuki" only [BlockTree].
+import "document.espuki" only [Document, Operation, {_ after all of _}, {document of _}, {trees of _}].
+import "encodings" only [{hexadecimal text of _}].
+import "hashes" only [{sha256 of _}].
+import "identifiers.espuki" only [PageId].
+import "json" only [Json, JsonText, {json value of _}, {text of _}].
+import "json_values.espuki" only [{json from _}, {value of _ in _}].
+import "lists.espuki" only [{_ is there}].
+import "streams" only [{utf8 bytes of _}].
+import "workspace.espuki" only [
+  PagePlace, PageTree, Trashed, Workspace, WorkspaceChange, {_ after _}, {empty workspace}, {trees of _}
+].
+
+core {form version} NaturalNumber {1}.
+
+# A whole workspace in a file.
+Struct [$pages (List of PageTree), $favorites (List of PageId), $trash (List of Trashed)] → KeptWorkspace.
+
+core {Workspace $workspace as kept} KeptWorkspace {
+  KeptWorkspace [$pages (trees of workspace), $favorites (workspace $favorites), $trash (workspace $trash)]
+}.
+
+core {Workspace? $workspace after all of (List of WorkspaceChange) $changes} Workspace? {
+  changes fold from workspace {
+    _ → step.
+    (step $accumulated) match [$none {nothing}, $some {_ after (step $item)}]
+  }
+}.
+
+# The workspace that a file has, which its changes build again, so no file can make one that the app could not.
+core {workspace from KeptWorkspace $kept} Workspace? {
+  PagePlace [$parent (nothing), $after (nothing)] → start.
+  (kept $trash) fold from ((Workspace?) [$some (empty workspace)]) {
+    _ → step.
+    step $item → trashed.
+    # A page goes to the trash from the tree, so it is there for a moment.
+    (step $accumulated) after all of [
+      WorkspaceChange [$inserted [$place start, $pages [trashed $tree]]],
+      WorkspaceChange [$trashed (Trashed [$tree (trashed $tree), $place start])]
+    ]
+  } → withTrash.
+  withTrash match [
+    $none {nothing},
+    $some {
+      _ → parts.
+      ((parts $trash) equals (kept $trash)) match [
+        $true {withTrash},
+        $false {nothing}
+      ]
+    }
+  ] → (Workspace?) checked.
+  checked after all of [
+    WorkspaceChange [$inserted [$place start, $pages (kept $pages)]],
+    WorkspaceChange [$favored [$before [], $after (kept $favorites)]]
+  ]
+}.
+
+# --- Writing ---
+
+core {code of U8String $content after U8String $before} U8String {
+  U8String of (first 16 of ((List of Char) of (hexadecimal text of (sha256 of (utf8 bytes of (before joined with content))))))
+}.
+
+# A line for a file, and its code, which the next line needs.
+Struct [$text U8String, $code U8String] → KeptLine.
+
+core {line with JsonText $json after U8String $code} KeptLine {
+  json $text → content.
+  code of content after code → next.
+  KeptLine [$text ([next, " ", content, "\n"] separated by ""), $code next]
+}.
+
+# What a file can hold.
+Struct [$app U8String, $holds U8String, $version NaturalNumber] → Heading.
+
+core {start of a file with JsonText $json holding U8String $what} KeptLine {
+  (json from (Heading [$app "espuki-appflowy", $holds what, $version (form version)])) $text → heading.
+  line with json after heading → first.
+  first with [$text ([heading, "\n", first $text] separated by "")]
+}.
+
+core {whole file of Document $document} KeptLine {start of a file with (json from (trees of document)) holding "document"}.
+
+core {whole file of Workspace $workspace} KeptLine {
+  start of a file with (json from (workspace as kept)) holding "workspace"
+}.
+
+# --- Reading ---
+
+# What a file has: the value after all of its changes, the code of the last line, how many changes there were, and
+# whether the last line has no end, because the app stopped while it wrote it.
+core {Kept of Type $value} Type {
+  Struct [$value value, $code U8String, $changes NaturalNumber, $isTorn Boolean]
+}.
+
+# A file that the app reads, or why it does not. A problem says what a person can do nothing about, for the ones who help.
+core {FileReading of Type $value} Type {Sum [$kept (Kept of value), $damaged U8String]}.
+
+# The lines of a file as JSON, with the code of the last one, or the problem.
+Struct [$lines (List of Json), $code U8String, $problem U8String?] → CheckedLines.
+
+core {CheckedLines $checked and then U8String $line} CheckedLines {
+  (checked $problem) match [
+    $some {checked},
+    $none {
+      ((length of (checked $lines)) plus 2)! → number.
+      (List of Char) of line → letters.
+      U8String of (first 16 of letters) → code.
+      U8String of (letters without first 17) → content.
+      ((code of content after (checked $code)) equals code) match [
+        $false {checked with [$problem (["Line ", U8String of number, " is not what the app wrote."] separated by "")]},
+        $true {
+          (json value of content) match [
+            $invalid {checked with [$problem (["Line ", U8String of number, " is not JSON."] separated by "")]},
+            $valid {CheckedLines [$lines ((checked $lines) followed by [_]), $code code, $problem (nothing)]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {problem in the heading U8String $line for U8String $what} U8String? {
+  (json value of line) match [
+    $invalid {(U8String?) [$some "The first line is not the one of a file of this app."]},
+    $valid {
+      (value of Heading in _) match [
+        $none {(U8String?) [$some "The first line is not the one of a file of this app."]},
+        $some {
+          _ → heading.
+          ((heading $holds) equals what) match [
+            $false {(U8String?) [$some (["The file holds a ", heading $holds, " and not a ", what, "."] separated by "")]},
+            $true {
+              ((heading $version) equals (form version)) match [
+                $true {nothing},
+                $false {
+                  (U8String?) [
+                    $some (["A newer version of the app wrote the file. It has the form ", U8String of (heading $version), "."] separated by "")
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {lines of the file U8String $text holding U8String $what} CheckedLines {
+  text split by "\n" → lines.
+  lines at 0 → heading.
+  CheckedLines [$lines [], $code heading, $problem (nothing)] → start.
+  (problem in the heading heading for what) match [
+    $some {start with [$problem _]},
+    $none {
+      # What is after the last end of a line is a line that has no end.
+      ((lines without first 1) without last 1) fold from start {(_ $accumulated) and then (_ $item)} → checked.
+      (((checked $problem) is there) or ((length of (checked $lines)) greater than 0)) match [
+        $true {checked},
+        $false {checked with [$problem "The file ends before what it holds."]}
+      ]
+    }
+  ]
+}.
+
+core {U8String $text ends in the middle of a line} Boolean {
+  (List of Char) of text; last of _; match [$none {true}, $some {not (_ equals "\n")}]
+}.
+
+# The value of a file: the one of its first line after the changes of the others.
+core {
+  Type $value kept in U8String $text holding U8String $what starting with (Block [$input Json, $result value?]) $start and changing with (Block [$input (Struct [$value value, $change Json]), $result value?]) $change
+} (FileReading of value) {
+  lines of the file text holding what → checked.
+  checked $lines → lines.
+  (checked $problem) match [
+    $some {(FileReading of value) [$damaged _]},
+    $none {
+      ((lines without first 1) numbered) fold from (start of (lines at 0)) {
+        _ → step.
+        (step $accumulated) match [$none {nothing}, $some {change of [$value _, $change ((step $item) $item)]}]
+      }; match [
+        $none {(FileReading of value) [$damaged "A change in the file does not fit with what is before it."]},
+        $some {
+          (FileReading of value) [
+            $kept ((Kept of value) [
+              $value _, $code (checked $code), $changes ((length of lines) minus 1)!, $isTorn (text ends in the middle of a line)
+            ])
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {document in the file U8String $text} (FileReading of Document) {
+  Document kept in text holding "document" starting with {
+    (value of (List of BlockTree) in _) match [$none {nothing}, $some {document of _}]
+  } and changing with {
+    _ → step.
+    (value of (List of Operation) in (step $change)) match [$none {nothing}, $some {(step $value) after all of _}]
+  }
+}.
+
+core {workspace in the file U8String $text} (FileReading of Workspace) {
+  Workspace kept in text holding "workspace" starting with {
+    (value of KeptWorkspace in _) match [$none {nothing}, $some {workspace from _}]
+  } and changing with {
+    _ → step.
+    (value of (List of WorkspaceChange) in (step $change)) match [
+      $none {nothing},
+      $some {((Workspace?) [$some (step $value)]) after all of _}
+    ]
+  }
+}.

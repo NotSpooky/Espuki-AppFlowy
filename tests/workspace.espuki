@@ -1,0 +1,75 @@
+# What a person does with pages, with the results of the original: `rust-lib/event-integration-test/tests/folder/local_test`
+# and `appflowy_flutter/integration_test/desktop/sidebar`, or the code of `rust-lib/flowy-folder/src/manager.rs`.
+import "../backend/identifiers.espuki" only [PageId, {page identifier from _}].
+import "../backend/workspace.espuki".
+import "tools/cases.espuki".
+
+core {page U8String $name} PageId {(page identifier from name)!}.
+
+core {Workspace $workspace doing WorkspaceChange $change} Workspace {(workspace after change)!}.
+
+core {Workspace $workspace trying WorkspaceChange? $change} Workspace {
+  change match [$none {workspace}, $some {workspace doing _}]
+}.
+
+core {Workspace $workspace with U8String $name inside PageId? $parent} Workspace {
+  workspace doing (adding (page name) named name inside parent in workspace)
+}.
+
+# a, with b and c, where c has d, and then e.
+core {sample} Workspace {
+  (empty workspace) with "e" inside (nothing); _ with "a" inside (nothing); _ with "b" inside (page "a"); _ with "c" inside (page "a"); _ with "d" inside (page "c")
+}.
+
+core {outline of (List of PageTree) $trees} U8String {
+  trees map {
+    _ → tree.
+    ((tree $content) $icon) match [$none {""}, $some {_}] → icon.
+    ((length of (tree $inside)) equals 0) match [$true {""}, $false {["(", outline of (tree $inside), ")"] separated by ""}] → inside.
+    [icon, (tree $content) $name, inside] separated by ""
+  }; separated by " "
+}.
+
+core {seen Workspace $workspace} U8String {
+  (workspace $favorites) map {U8String of _}; separated by " " → favorites.
+  [outline of (trees of workspace), favorites, outline of ((workspace $trash) map {_ $tree})] separated by " | "
+}.
+
+core {Workspace $workspace throwing away U8String $name} Workspace {workspace doing (trashing (page name) in workspace)}.
+
+core {Workspace $workspace marking U8String $name} Workspace {
+  workspace doing (switching the mark of (page name) in workspace)
+}.
+
+core {Workspace $workspace restoring U8String $name} Workspace {
+  workspace doing (restoring (trashed (page name) in workspace)! in workspace)
+}.
+
+core {cases} (List of Case) {
+  sample → given.
+  [
+    it should "put new pages first at the top and last inside a page" giving (seen given) as "a(b c(d)) e |  | ",
+    it should "rename a page" giving (seen (given doing (renaming (page "b") to "😁 123" in given))) as "a(😁 123 c(d)) e |  | ",
+    it should "give a page an icon and take it away" giving (seen (given doing (giving (page "b") the icon "👍" in given))) as "a(👍b c(d)) e |  | ",
+    it should "mark a favorite and take the mark away" giving ([seen (given marking "b"), seen ((given marking "b") marking "b")] separated by "; ") as "a(b c(d)) e | b | ; a(b c(d)) e |  | ",
+    it should "take a page to the trash with the ones inside it" giving (seen (given throwing away "c")) as "a(b) e |  | c(d)",
+    it should "unmark a page and the ones inside it on their way to the trash" giving (seen (((given marking "d") marking "e") throwing away "c")) as "a(b) e | e | c(d)",
+    it should "restore a page where it was" giving (seen ((given throwing away "b") restoring "b")) as "a(b c(d)) e |  | ",
+    it should "restore a page at the end when the one before it is gone" giving (seen (((given throwing away "c") throwing away "b") restoring "c")) as "a(c(d)) e |  | b",
+    it should "restore a page at the top when the one around it is gone" giving (seen (((given throwing away "d") throwing away "a") restoring "d")) as "e d |  | a(b c)",
+    it should "delete a page of the trash" giving (seen ((given throwing away "b") doing (WorkspaceChange [$deleted ((given throwing away "b") $trash)]))) as "a(c(d)) e |  | ",
+    it should "move a page inside another one" giving (seen (given trying (moving (page "e") to (end of (page "c") in given) in given))) as "a(b c(d e)) |  | ",
+    it should "move a page before another one" giving (seen (given trying (moving (page "c") to (place before (page "b") in given) in given))) as "a(c(d) b) e |  | ",
+    it should "not move a page inside itself" giving (seen (given trying (moving (page "a") to (end of (page "d") in given) in given))) as "a(b c(d)) e |  | ",
+    it should "move a page up and down" giving ([seen (given trying (moving (page "c") up in given)), seen (given trying (moving (page "b") down in given)), seen (given trying (moving (page "b") up in given))] separated by "; ") as "a(c(d) b) e |  | ; a(c(d) b) e |  | ; a(b c(d)) e |  | ",
+    it should "duplicate a page with the ones inside it" giving (seen (given doing (duplicating (page "c") as [
+      CopiedPage [$page (page "c"), $copy (page "c2")], CopiedPage [$page (page "d"), $copy (page "d2")]
+    ] named "c (copy)" in given))) as "a(b c(d) c (copy)(d)) e |  | ",
+    it should "give the way to a page" giving ((way to (page "d") in given) map {U8String of _}; separated by "/") as "a/c",
+    it should "refuse a page that is there already" giving (((given after (adding (page "b") named "b" inside (nothing) in given)) match [$none {"refused"}, $some {seen _}])) as "refused",
+    it should "refuse a page that is in the trash" giving ((((given throwing away "b") after (adding (page "b") named "b" inside (nothing) in given)) match [$none {"refused"}, $some {seen _}])) as "refused",
+    it should "refuse a change of another name" giving (((given after (WorkspaceChange [$changed [$page (page "b"), $before (Page [$name "x", $icon (nothing)]), $after (Page [$name "y", $icon (nothing)])]])) match [$none {"refused"}, $some {seen _}])) as "refused"
+  ]
+}.
+
+shell {main} Nothing {check (cases)}.

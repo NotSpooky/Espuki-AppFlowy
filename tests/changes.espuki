@@ -1,0 +1,107 @@
+# Many random actions on a document: undo gives back the document before them, redo the one after them, and the file has
+# the same document. No result here comes from the original: they are promises about all documents, on some of them.
+import "../backend/blocks.espuki".
+import "../backend/document.espuki" only [Document, {document of _}, {order of _}, {trees of _}].
+import "../backend/drafts.espuki".
+import "../backend/editing.espuki" only [Mark].
+import "../backend/editor.espuki".
+import "../backend/identifiers.espuki" only [BlockId, {names from _}].
+import "../backend/json_values.espuki" only [{json from _}].
+import "../backend/kept.espuki".
+import "../backend/rich_text.espuki" only [{size of _}].
+import "tools/cases.espuki".
+import "tools/outline.espuki".
+
+core {next random NaturalNumber $seed} NaturalNumber {remainder of (((seed times 1103515245)! plus 12345)!) divided by 2147483648}.
+
+core {NaturalNumber $seed below NaturalNumber $limit} NaturalNumber {remainder of (seed divided by 65536) divided by limit}.
+
+core {random position NaturalNumber $seed in Document $document} Position {
+  order of document → order.
+  order at (seed below (length of order)) → block.
+  size of ((written block in (draft of document with (nothing) and (names from "none"))) match [$none {0}, $some {size of (_ $text)}]) → size.
+  Position [$block block, $offset ((next random seed) below (size plus 1)!)]
+}.
+
+core {actions} (List of EditorAction) {
+  [
+    EditorAction [$enter (nothing)], EditorAction [$backspace (nothing)], EditorAction [$delete (nothing)], EditorAction [$tab (nothing)],
+    EditorAction [$backTab (nothing)], EditorAction [$newLine (nothing)], EditorAction [$wrote "words"], EditorAction [$copied "one"],
+    EditorAction [$cut "two"], EditorAction [$marked (Mark [$bold (nothing)])], EditorAction [$enter (nothing)], EditorAction [$wrote "- "],
+    EditorAction [$pasted [$copy "one", $page [], $text "# a\n- b\n  - c", $isPlain (false)]],
+    EditorAction [$pasted [$copy (nothing), $page [], $text "# a\n- b\n  - c", $isPlain (false)]],
+    EditorAction [$typed [$block (first name), $at 0, $removed 0, $added "# "]]
+  ]
+}.
+
+core {first name} BlockId {((order of ((sample) $document)) at 0)}.
+
+core {sample} Draft {draft "p One\nb Two\n  b Three\n    p Four\n  n Five\nh2 Six\ng Seven\n  t Eight\nq Nine\n---\ncode a/b"}.
+
+core {random message NaturalNumber $seed for Editor $editor} EditorMessage {
+  next random seed → second.
+  next random second → third.
+  random position seed in (editor $document) → anchor.
+  ((third below 3) equals 0) match [$true {random position second in (editor $document)}, $false {anchor}] → focus.
+  (actions) at (second below (length of (actions))) → action.
+  EditorMessage [$seen (editor $revision), $selection (Selection [$anchor anchor, $focus focus]), $action action]
+}.
+
+core {start} Editor {editor of ((sample) $document) with (names from "0a1b2c3d")}.
+
+# Every editor after some random actions, the first one first. Each action is a second after the one before.
+core {run NaturalNumber $count from NaturalNumber $seed} (List of Editor) {
+  (0 until (Integer of count)!) fold from [start] {
+    _ → step.
+    step $accumulated → editors.
+    (last of editors)! → editor.
+    ((Integer of seed)! plus ((step $item) times 7919)!)! → number.
+    (NaturalNumber of number)! → natural.
+    editors followed by [editor after (random message (next random natural) for editor) at ((step $item) times 1000)!]
+  }
+}.
+
+core {text of Document $document} U8String {(json from (trees of document)) $text}.
+
+# Whether undo gives the first document after all the changes, and redo the last one after that.
+core {undone (List of Editor) $editors} Boolean {
+  (last of editors)! → end.
+  length of (end $undo) → count.
+  (0 until (Integer of count)!) fold from end {(_ $accumulated) undoing} → first.
+  (0 until (Integer of count)!) fold from first {(_ $accumulated) redoing} → again.
+  ((text of (first $document)) equals (text of ((start) $document))) and ((text of (again $document)) equals (text of (end $document)))
+}.
+
+# The file after a whole document and a line for each change.
+core {file of (List of Editor) $editors} U8String {
+  whole file of ((start) $document) → first.
+  (editors without first 1) paired with (editors without last 1); fold from first {
+    _ → step.
+    step $accumulated → before.
+    ((step $item) $first) $unsaved; _ without first (length of (((step $item) $second) $unsaved)) → operations.
+    line with (json from operations) after (before $code) → line.
+    line with [$text ((before $text) joined with (line $text))]
+  }; _ $text
+}.
+
+core {kept (List of Editor) $editors} Boolean {
+  (document in the file (file of editors)) match [
+    $damaged {false},
+    $kept {(text of (_ $value)) equals (text of ((last of editors)! $document))}
+  ]
+}.
+
+core {seeds} (List of NaturalNumber) {(NaturalNumber of 1) through 60}.
+
+core {seeds that fail (Block [$input (List of Editor), $result Boolean]) $promise} U8String {
+  (seeds) keep {not (promise of (run 40 from (_ times 104729)!))}; map {U8String of _}; separated by " "
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "undo and redo every change" giving (seeds that fail {undone _}) as "",
+    it should "read the same document from its file" giving (seeds that fail {kept _}) as ""
+  ]
+}.
+
+shell {main} Nothing {check (cases)}.
