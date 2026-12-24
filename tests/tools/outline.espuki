@@ -1,0 +1,217 @@
+# Documents as texts, so that a test shows what a person sees: a line for each block, two spaces for each block around it,
+# a word for its kind, and `|` where the caret is, or `«` and `»` around what is selected.
+#
+#   h1 Title
+#   b First it|em
+#     p Inside
+#
+# The kinds: `p`, `h1` to `h6`, `b` (bulleted), `n` and `n3` (numbered, from 3), `t` and `x` (to do and done), `g`, `g2`
+# and `g-` (toggle, with a level, closed), `q`, `c` (callout), `code` and `---`. In a result, `<b:text>` is a text in
+# bold, with `i`, `u`, `s`, `m` (code), `l` (link) and the names of the colors for the others. A line inside a text is `/`.
+import "../../backend/blocks.espuki".
+import "../../backend/document.espuki".
+import "../../backend/drafts.espuki".
+import "../../backend/identifiers.espuki".
+import "../../backend/lists.espuki" only [{position in _ of _}].
+import "../../backend/rich_text.espuki".
+
+Struct [$depth NaturalNumber, $block BlockId, $word U8String, $text U8String] → Line.
+
+core {test names} Names {names from "0123456789abcdef"}.
+
+core {line NaturalNumber $place with U8String $written} Line {
+  (List of Char) of written → letters.
+  length of (letters without first (length of (spaces at the start of letters))) → rest.
+  ((length of letters) minus rest)! → margin.
+  letters without first margin; U8String of _ → content.
+  content split by " " → words.
+  words at 0 → word.
+  ((words without first 1) separated by " ") split by "/"; separated by "\n" → text.
+  Line [$depth (margin divided by 2), $block (new block place after (test names)), $word word, $text text]
+}.
+
+core {spaces at the start of (List of Char) $letters} (List of Char) {
+  (first of ((letters numbered) keep {not ((_ $item) equals " ")})) match [$none {letters}, $some {first (_ $index) of letters}]
+}.
+
+core {level in U8String $digit} HeadingLevel? {
+  (Integer from digit) match [$none {nothing}, $some {(HeadingLevel?) [$some (HeadingLevel of _)!]}]
+}.
+
+core {content for Line $line with U8String $text} BlockContent {
+  line $word → word.
+  (List of Char) of word → letters.
+  U8String of (letters without first 1) → rest.
+  ([
+    [$key "p", $value (paragraph)], [$key "b", $value (TextKind [$bulleted (nothing)])], [$key "t", $value (TextKind [$todo (false)])],
+    [$key "x", $value (TextKind [$todo (true)])], [$key "q", $value (TextKind [$quote (nothing)])],
+    [$key "c", $value (TextKind [$callout "📌"])], [$key "code", $value (TextKind [$code (nothing)])],
+    [$key "g-", $value (TextKind [$toggle (Toggle [$isClosed (true), $level (nothing)])])]
+  ]) → kinds.
+  ((Map [$key U8String, $value TextKind]) of kinds) at word → found.
+  (word equals "---") match [
+    $true {divider},
+    $false {
+      found match [
+        $some {_ written with (plain text)},
+        $none {
+          (letters at 0) → sign.
+          (sign equals "h") match [
+            $true {(TextKind [$heading (level in rest)!]) written with (plain text)},
+            $false {
+              (sign equals "n") match [
+                $true {(TextKind [$numbered (NaturalNumber from rest)]) written with (plain text)},
+                $false {
+                  assert (sign equals "g") because "The outline has a word that is no kind of block.".
+                  (TextKind [$toggle (Toggle [$isClosed (false), $level (level in rest)])]) written with (plain text)
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {without signs U8String $text} U8String {
+  (List of Char) of text; keep {not (["|", "«", "»"] contains (U8String of ((List of Char) of [_])))}; U8String of _
+}.
+
+core {trees of (List of Line) $lines} (List of BlockTree) {
+  (first of lines) match [
+    $none {[]},
+    $some {
+      _ → line.
+      lines without first 1 → rest.
+      (first of ((rest numbered) keep {((_ $item) $depth) at most (line $depth)})) match [$none {length of rest}, $some {_ $index}] → inside.
+      [
+        BlockTree [
+          $id (line $block), $content (content for line with (without signs (line $text))), $inside (trees of (first inside of rest))
+        ]
+      ] followed by (trees of (rest without first inside))
+    }
+  ]
+}.
+
+# Where a sign is in the texts.
+core {place of Char $sign in (List of Line) $lines} Position? {
+  (first of (lines keep {((List of Char) of (_ $text)) contains sign})) match [
+    $none {nothing},
+    $some {
+      _ → line.
+      (List of Char) of (line $text) → letters.
+      (position in (letters keep {(_ equals sign) or (not (["|", "«", "»"] contains (U8String of ((List of Char) of [_]))))}) of sign)! → offset.
+      (Position?) [$some (Position [$block (line $block), $offset offset])]
+    }
+  ]
+}.
+
+core {draft U8String $written} Draft {
+  ((written split by "\n") numbered) map {line (_ $index) with (_ $item)} → lines.
+  (document of (trees of lines))! → document.
+  (place of "|" in lines) match [
+    $some {(Selection?) [$some (Selection [$anchor _, $focus _])]},
+    $none {
+      (place of "«" in lines) match [
+        $none {nothing},
+        $some {(Selection?) [$some (Selection [$anchor _, $focus (place of "»" in lines)!])]}
+      ]
+    }
+  ] → (Selection?) selection.
+  draft of document with selection and ((test names) after giving 1000)
+}.
+
+# --- Back to a text ---
+
+core {signs of TextStyle $style} (List of U8String) {
+  [
+    "b" when (style $bold), "i" when (style $italic), "u" when (style $underline), "s" when (style $strikethrough), "m" when (style $code),
+    (style $color) match [$none {""}, $some {name of color _}],
+    (style $background) match [$none {""}, $some {["on ", name of background _] separated by ""}],
+    (style $link) match [$none {""}, $some {["l ", U8String of _] separated by ""}]
+  ] keep {not (_ equals "")}
+}.
+
+core {U8String $sign when Boolean $isOn} U8String {isOn match [$true {sign}, $false {""}]}.
+
+core {name of color TextColor $color} U8String {color match {U8String of (_ $name)}}.
+
+core {name of background BackgroundColor $color} U8String {color match {U8String of (_ $name)}}.
+
+core {TextRun $run as signs} U8String {
+  signs of (run $style) → signs.
+  ((length of signs) equals 0) match [$true {run $text}, $false {["<", signs separated by " ", ":", run $text, ">"] separated by ""}]
+}.
+
+core {RichText $text as signs} U8String {(text $runs) map {_ as signs}; separated by ""}.
+
+core {level word HeadingLevel? $level} U8String {level match [$none {""}, $some {U8String of (Integer of _)}]}.
+
+core {word of TextKind $kind} U8String {
+  kind match [
+    $paragraph {"p"}, $heading {"h" joined with (level word _)}, $bulleted {"b"},
+    $numbered {"n" joined with (_ match [$none {""}, $some {U8String of _}])}, $todo {_ match [$true {"x"}, $false {"t"}]},
+    $toggle {["g", level word (_ $level), "-" when (_ $isClosed)] separated by ""}, $quote {"q"}, $callout {"c"}, $code {"code"}
+  ]
+}.
+
+# The text of a block with the signs of the selection.
+core {RichText $text of BlockId $block with Selection? $selection} U8String {
+  selection match [
+    $none {text as signs},
+    $some {
+      _ → selected.
+      selected $anchor → anchor.
+      selected $focus → focus.
+      (selected is a caret) match [
+        $true {
+          ((focus $block) equals block) match [
+            $true {[(text until (focus $offset)) as signs, "|", (text from (focus $offset)) as signs] separated by ""},
+            $false {text as signs}
+          ]
+        },
+        $false {
+          (((anchor $block) equals block) and ((focus $block) equals block)) match [
+            $true {
+              [
+                (text until (anchor $offset)) as signs, "«", (part of text from (anchor $offset) until (focus $offset)) as signs, "»",
+                (text from (focus $offset)) as signs
+              ] separated by ""
+            },
+            $false {
+              ((anchor $block) equals block) match [
+                $true {[(text until (anchor $offset)) as signs, "«", (text from (anchor $offset)) as signs] separated by ""},
+                $false {
+                  ((focus $block) equals block) match [
+                    $true {[(text until (focus $offset)) as signs, "»", (text from (focus $offset)) as signs] separated by ""},
+                    $false {text as signs}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {lines of (List of BlockTree) $trees after U8String $margin with Selection? $selection} (List of U8String) {
+  flattened (trees map {
+    _ → tree.
+    (tree $content) match [
+      $divider {"---"},
+      $written {
+        _ → written.
+        (((written $text) of (tree $id) with selection) split by "\n") separated by "/" → text.
+        (text equals "") match [$true {word of (written $kind)}, $false {[word of (written $kind), text] separated by " "}]
+      }
+    ] → line.
+    [margin joined with line] followed by (lines of (tree $inside) after (margin joined with "  ") with selection)
+  })
+}.
+
+core {outline of Draft $draft} U8String {
+  (lines of (trees of (draft $document)) after "" with (draft $selection)) separated by "\n"
+}.

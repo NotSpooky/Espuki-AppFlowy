@@ -1,0 +1,80 @@
+# What the Markdown shortcuts do, with the results of the original: its tests, in `appflowy-editor` at `470c4e7`
+# (`test/new/service/shortcuts/character_shortcut_events` and the ones of each block) and in
+# `frontend/appflowy_flutter/test/unit_test/document/shortcuts`, or the code of the shortcuts.
+import "../backend/drafts.espuki".
+import "../backend/editing.espuki" only [{_ typing _}].
+import "../backend/rich_text.espuki".
+import "../backend/shortcuts.espuki".
+import "tools/cases.espuki".
+import "tools/outline.espuki".
+
+# A document after a person wrote some letters where the caret is, one after another.
+core {U8String $letters written in U8String $written} U8String {
+  ((List of Char) of letters) fold from (draft written) {
+    _ → step.
+    step $item → letter.
+    (step $accumulated) typing (U8String of ((List of Char) of [letter])) → typed.
+    (typed $selection)! $focus → focus.
+    typed after the letter letter at (focus $offset) of (focus $block)
+  }; outline of _
+}.
+
+core {block cases} (List of Case) {
+  [
+    it should "write headings" giving ("## " written in "p |Title") as "h2 |Title",
+    it should "write a heading of level 6" giving ("###### " written in "p |") as "h6 |",
+    it should "leave seven signs" giving ("####### " written in "p |") as "p ####### |",
+    it should "change the level of a heading" giving ("# " written in "h3 |Title") as "h1 |Title",
+    it should "take the blocks out of a heading" giving ("# " written in "p |Title\n  p Inside") as "h1 |Title\np Inside",
+    it should "write lists with a dash" giving ("- " written in "p |One") as "b |One",
+    it should "write lists with an asterisk" giving ("* " written in "p |One\n  p Inside") as "b |One\n  p Inside",
+    it should "write numbered lists" giving ("1. " written in "p |One") as "n1 |One",
+    it should "start a numbered list at another number" giving ("7. " written in "p |") as "n7 |",
+    it should "go on with a numbered list" giving ("3. " written in "n1 One\nn Two\np |") as "n1 One\nn Two\nn3 |",
+    it should "leave a number that does not go on" giving ("5. " written in "n1 One\nn Two\np |") as "n1 One\nn Two\np 5. |",
+    it should "leave a number in a heading" giving ("1. " written in "h1 |") as "h1 1. |",
+    it should "write tasks" giving ("[] " written in "p |Task") as "t |Task",
+    it should "write tasks with a dash" giving ("-[] " written in "p |Task") as "t |Task",
+    it should "write tasks that are done" giving ("[x] " written in "p |Task") as "x |Task",
+    it should "write quotes" giving ("\" " written in "p |Words\n  p Inside") as "q |Words\np Inside",
+    it should "leave signs that are not at the start" giving ("- " written in "p One |") as "p One - |",
+    it should "leave signs in code" giving ("- " written in "code |") as "code - |",
+    # toggle_list_shortcut_test.dart, document_with_toggle_list_test.dart
+    it should "write toggles" giving ("> " written in "p |Hello\n  p Inside") as "g |Hello\n  p Inside",
+    it should "write toggle headings from a toggle" giving ("> # " written in "p |") as "g1 |",
+    it should "write toggle headings from a heading" giving ("### > " written in "p |") as "g3 |",
+    # divider_character_shortcut_test.dart
+    it should "write a divider with dashes" giving ("---" written in "p |") as "---\np |",
+    it should "write a divider with asterisks" giving ("***" written in "p |") as "---\np |",
+    it should "write a divider with underscores" giving ("___" written in "p |") as "---\np |",
+    it should "write code" giving ("```" written in "p |") as "code |"
+  ]
+}.
+
+core {text cases} (List of Case) {
+  [
+    # format_single_character, format_double_character
+    it should "write code inside a text" giving ("`code`" written in "p |") as "p <m:code>|",
+    it should "write italics with underscores" giving ("_App_" written in "p |") as "p <i:App>|",
+    it should "write italics with asterisks" giving ("*App*" written in "p |") as "p <i:App>|",
+    it should "strike with a tilde" giving ("~App~" written in "p |") as "p <s:App>|",
+    it should "strike with two tildes" giving ("~~App~~" written in "p |") as "p <s:App>|",
+    it should "write bold with asterisks" giving ("**App**" written in "p |") as "p <b:App>|",
+    it should "write bold with underscores" giving ("__App__" written in "p |") as "p <b:App>|",
+    it should "leave signs around nothing" giving ("** " written in "p |") as "p ** |",
+    it should "leave one sign after two" giving ("**App*" written in "p |") as "p **App*|",
+    it should "leave signs around spaces" giving ("`  `" written in "p a|") as "p a`  `|",
+    it should "not look for signs inside code" giving ("`a*b` c*" written in "p |") as "p <m:a*b> c*|",
+    it should "keep the text around the signs" giving ("*b* " written in "p a | c") as "p a <i:b >| c",
+    # format_shortcut_test.dart
+    it should "turn = and > into an arrow" giving ("=>" written in "p |") as "p ⇒|",
+    it should "turn - and > into an arrow" giving ("->" written in "p |") as "p →|",
+    it should "turn two hyphens into a dash" giving ("a--b" written in "p |") as "p a—b|",
+    # markdown_link_shortcut_event_test.dart
+    it should "write links" giving ("[AppFlowy](https://appflowy.com)" written in "p |") as "p <l https://appflowy.com:AppFlowy>|",
+    it should "write links without the kind of the address" giving ("[AppFlowy](appflowy.com)" written in "p |") as "p <l https://appflowy.com:AppFlowy>|",
+    it should "leave an address that runs code" giving ("[a](javascript:alert(1))" written in "p |") as "p [a](javascript:alert(1))|"
+  ]
+}.
+
+shell {main} Nothing {check (flattened [block cases, text cases])}.

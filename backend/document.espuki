@@ -321,6 +321,17 @@ core {blocks inside BlockId? $parent of Document $document} (List of BlockId) {(
 
 core {number of blocks in Document $document} NaturalNumber {length of (document $placed)}.
 
+# Every block in the order of the page: each one before the ones inside it.
+core {order of Document $document} (List of BlockId) {(document $top) in order after [] in document}.
+
+core {(List of BlockId) $blocks in order after (List of BlockId) $listed in Document $document} (List of BlockId) {
+  blocks fold from listed {
+    _ → step.
+    step $item → block.
+    ((block of document)! $inside) in order after ((step $accumulated) followed by [block]) in document
+  }
+}.
+
 # The blocks around one, inside the same one: its position, the one before it and the one after it.
 Struct [$position NaturalNumber, $before BlockId?, $after BlockId?] → Around.
 

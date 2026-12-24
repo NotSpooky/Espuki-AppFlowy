@@ -1,0 +1,802 @@
+# What the keys of a writer do to a document, with the rules of the original: Enter, Backspace, Delete, Tab, typing over a
+# selection and the styles. Each function gives the draft after it.
+import "blocks.espuki" only [TextKind, Toggle, {_ is code}, {_ written with _}, {paragraph}].
+import "document.espuki" only [Document, Place, {_ of _}, {around _ in _}, {order of _}, {place of _ in _}].
+import "drafts.espuki".
+import "identifiers.espuki" only [BlockId].
+import "lists.espuki" only [{_ is there}, {position in _ of _}].
+import "rich_text.espuki" only [
+  BackgroundColor, LinkAddress, RichText, TextColor, TextStyle, {_ and _}, {_ from _}, {_ is empty}, {_ styled as _}, {_ until _},
+  {_ with each style after _}, {_ within _}, {every style of _ meets _}, {letters of _}, {no text}, {part of _ from _ until _},
+  {plain _}, {plain style}, {size of _}, {style for writing in _ at _}
+].
+
+# --- What is selected ---
+
+# The part of a document between two places, with the blocks that it touches in the order of the page.
+Struct [$from NaturalNumber, $until NaturalNumber, $blocks (List of BlockId)] → Range.
+
+core {first block of Range $range} BlockId {(first of (range $blocks))!}.
+
+core {last block of Range $range} BlockId {(last of (range $blocks))!}.
+
+# The range of a selection, or nothing when one of its blocks is not in the document.
+core {range of Selection $selection in Document $document} Range? {
+  selection $anchor → anchor.
+  selection $focus → focus.
+  ((anchor $block) equals (focus $block)) match [
+    $true {
+      ((anchor $block) of document) match [
+        $none {nothing},
+        $some {
+          ((anchor $offset) less than (focus $offset)) match [
+            $true {(Range?) [$some (Range [$from (anchor $offset), $until (focus $offset), $blocks [anchor $block]])]},
+            $false {(Range?) [$some (Range [$from (focus $offset), $until (anchor $offset), $blocks [anchor $block]])]}
+          ]
+        }
+      ]
+    },
+    $false {
+      order of document → order.
+      position in order of (anchor $block) → first.
+      position in order of (focus $block) → second.
+      ((first is there) and (second is there)) match [
+        $false {nothing},
+        $true {
+          (first! less than second!) match [
+            $true {Range [$from (anchor $offset), $until (focus $offset), $blocks (order from first! until (second! plus 1)!)]},
+            $false {Range [$from (focus $offset), $until (anchor $offset), $blocks (order from second! until (first! plus 1)!)]}
+          ] → range.
+          (Range?) [$some range]
+        }
+      ]
+    }
+  ]
+}.
+
+core {range in Draft $draft} Range? {
+  (draft $selection) match [$none {nothing}, $some {range of _ in (draft $document)}]
+}.
+
+# --- Deleting ---
+
+# The kinds that take the blocks inside another one with Tab, and that give theirs back with Shift+Tab.
+core {TextKind? $kind is indentable} Boolean {
+  kind match [
+    $none {false},
+    $some {
+      _ match [
+        $paragraph {true}, $bulleted {true}, $numbered {true}, $todo {true}, $heading {false}, $toggle {false},
+        $quote {false}, $callout {false}, $code {false}
+      ]
+    }
+  ]
+}.
+
+# A draft with the place where the next blocks go.
+Struct [$draft Draft, $place Place] → Placing.
+
+# Moves blocks of several places to one, in their order.
+core {Draft $draft gathering (List of BlockId) $blocks at Place $place} Draft {
+  (groups of blocks in draft) fold from (Placing [$draft draft, $place place]) {
+    _ → step.
+    step $accumulated → placing.
+    step $item → group.
+    Placing [
+      $draft ((placing $draft) moving group to (placing $place)),
+      $place ((placing $place) with [$after (last of group)])
+    ]
+  } → placed.
+  placed $draft
+}.
+
+# Joins the last block of a range to the first one, which stays with the text around the range, and removes the blocks
+# between them. The blocks inside a removed one that the range does not touch stay, right after the first one or in it.
+core {Draft $draft without Range $range} Draft {
+  first block of range → kept.
+  ((length of (range $blocks)) equals 1) match [
+    $true {
+      (written kept in draft) match [
+        $none {draft without the block kept},
+        $some {
+          _ → written.
+          draft writing (no text) in kept at (range $from) in the place of ((range $until) minus (range $from))!; _ with the caret at ((range $from) within (written $text)) of kept
+        }
+      ]
+    },
+    $false {
+      (written kept in draft) match [$none {draft turning kept into (paragraph)}, $some {draft}] → start.
+      (written (last block of range) in start) match [$none {no text}, $some {(_ $text) from (range $until)}] → rest.
+      (written kept in start)! $text → text.
+      (range $from) within text → offset.
+      start writing rest in kept at offset in the place of ((size of text) minus offset)! → joined.
+      (range $blocks) without first 1 → removed.
+      removed fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → gone.
+      flattened ((reversed removed) map {(inside of _ in joined) keep {not ((gone at _) is there)}}) → orphans.
+      ((kind of kept in joined) is indentable) match [$true {first place in kept}, $false {after kept in joined}] → place.
+      joined gathering orphans at place → gathered.
+      removed keep {
+        (parent of _ in gathered) match [$none {true}, $some {not ((gone at _) is there)}]
+      } → outermost.
+      (groups of outermost in gathered) fold from gathered {(_ $accumulated) removing (_ $item)}; _ with the caret at offset of kept
+    }
+  ]
+}.
+
+core {Draft $draft without the selection} Draft {
+  (range in draft) match [
+    $none {draft},
+    $some {
+      _ → range.
+      ((draft $selection)! is a caret) match [$true {draft}, $false {draft without range}]
+    }
+  ]
+}.
+
+# Whether what is inside a block is hidden.
+core {BlockId $block is closed in Draft $draft} Boolean {
+  (kind of block in draft) match [
+    $none {false},
+    $some {
+      _ match [
+        $toggle {_ $isClosed}, $paragraph {false}, $heading {false}, $bulleted {false}, $numbered {false}, $todo {false},
+        $quote {false}, $callout {false}, $code {false}
+      ]
+    }
+  ]
+}.
+
+# The last block with a text in some blocks and in the ones inside them, without what is hidden.
+core {last written in (List of BlockId) $blocks of Draft $draft} BlockId? {
+  (last of blocks) match [
+    $none {nothing},
+    $some {
+      _ → block.
+      (block is closed in draft) match [
+        $true {nothing},
+        $false {last written in (inside of block in draft) of draft}
+      ] → (BlockId?) deeper.
+      deeper match [
+        $some {deeper},
+        $none {
+          ((written block in draft) is there) match [
+            $true {(BlockId?) [$some block]},
+            $false {last written in (blocks without last 1) of draft}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {first written in (List of BlockId) $blocks of Draft $draft} BlockId? {
+  (first of blocks) match [
+    $none {nothing},
+    $some {
+      _ → block.
+      ((written block in draft) is there) match [
+        $true {(BlockId?) [$some block]},
+        $false {
+          (first written in (inside of block in draft) of draft) match [
+            $some {(BlockId?) [$some _]},
+            $none {first written in (blocks without first 1) of draft}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {siblings of BlockId $block in Draft $draft} (List of BlockId) {
+  (parent of block in draft) match [$none {(draft $document) $top}, $some {inside of _ in draft}]
+}.
+
+# The block with a text that is right before another one on the page.
+core {written before BlockId $block in Draft $draft} BlockId? {
+  siblings of block in draft → siblings.
+  (last written in (first (position in siblings of block)! of siblings) of draft) match [
+    $some {(BlockId?) [$some _]},
+    $none {
+      (parent of block in draft) match [
+        $none {nothing},
+        $some {
+          _ → holder.
+          ((written holder in draft) is there) match [
+            $true {(BlockId?) [$some holder]},
+            $false {written before holder in draft}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {written beside or above BlockId $block in Draft $draft} BlockId? {
+  siblings of block in draft → siblings.
+  (first written in (siblings without first ((position in siblings of block)! plus 1)!) of draft) match [
+    $some {(BlockId?) [$some _]},
+    $none {
+      (parent of block in draft) match [$none {nothing}, $some {written beside or above _ in draft}]
+    }
+  ]
+}.
+
+# The block with a text that is right after another one on the page.
+core {written after BlockId $block in Draft $draft} BlockId? {
+  (block is closed in draft) match [$true {nothing}, $false {first written in (inside of block in draft) of draft}] → (BlockId?) deeper.
+  deeper match [$some {deeper}, $none {written beside or above block in draft}]
+}.
+
+# Removes a whole block, and leaves the caret in the one that is there now, or in the one before.
+core {Draft $draft without the block BlockId $block} Draft {
+  written beside or above block in draft → after.
+  written before block in draft → before.
+  draft removing [block] → left.
+  after match [
+    $some {left with the caret at 0 of _},
+    $none {
+      before match [
+        $some {
+          _ → last.
+          left with the caret at (size of ((written last in left)! $text)) of last
+        },
+        $none {left with an empty paragraph}
+      ]
+    }
+  ]
+}.
+
+# A document that has no text gets a paragraph at its end, so there is always a place to write.
+core {Draft $draft with an empty paragraph} Draft {
+  draft adding (empty (paragraph)) at (Place [$parent (nothing), $after (last of ((draft $document) $top))]) → added.
+  (added $draft) with the caret at 0 of (added $block)
+}.
+
+# --- Backspace and Delete ---
+
+# The kinds that Backspace turns into a paragraph at the start of their text, and what stays of a toggle heading.
+core {kind before TextKind $kind at the start} TextKind? {
+  kind match [
+    $bulleted {(TextKind?) [$some (paragraph)]},
+    $numbered {(TextKind?) [$some (paragraph)]},
+    $todo {(TextKind?) [$some (paragraph)]},
+    $quote {(TextKind?) [$some (paragraph)]},
+    $heading {(TextKind?) [$some (paragraph)]},
+    $toggle {
+      _ → toggle.
+      ((toggle $level) is there) match [
+        $true {(TextKind?) [$some (TextKind [$toggle (toggle with [$level (nothing)])])]},
+        $false {nothing}
+      ]
+    },
+    $paragraph {nothing}, $callout {nothing}, $code {nothing}
+  ]
+}.
+
+# Puts the text of a block at the end of the one before it, and the blocks inside it after that one.
+core {Draft $draft joining BlockId $block to the one before} Draft {
+  (written before block in draft) match [
+    $none {draft},
+    $some {
+      _ → before.
+      size of ((written before in draft)! $text) → offset.
+      draft writing ((written block in draft)! $text) in before at offset in the place of 0; _ moving (inside of block in draft) to (after before in draft); _ removing [block]; _ with the caret at offset of before
+    }
+  ]
+}.
+
+core {BlockId $block is the last one inside a written block in Draft $draft} Boolean {
+  (parent of block in draft) match [
+    $none {false},
+    $some {
+      _ → holder.
+      ((last of (inside of holder in draft)) equals ((BlockId?) [$some block])) and ((written holder in draft) is there)
+    }
+  ]
+}.
+
+core {Draft $draft with backspace at the start of BlockId $block} Draft {
+  (written block in draft)! $kind → kind.
+  (kind before kind at the start) match [
+    $some {draft turning block into _},
+    $none {
+      ((block is the last one inside a written block in draft) and ((length of (inside of block in draft)) equals 0)) match [
+        $true {draft moving [block] to (after (parent of block in draft)! in draft)},
+        $false {draft joining block to the one before}
+      ]
+    }
+  ]
+}.
+
+# What Backspace does. The browser removes the letters inside a text, so with a caret this is for the start of one.
+core {Draft $draft with backspace} Draft {
+  (draft $selection) match [
+    $none {draft},
+    $some {
+      _ → selection.
+      selection $focus → focus.
+      (written (focus $block) in draft) match [
+        $none {
+          (((focus $block) of (draft $document)) is there) and (selection is a caret) → isDivider.
+          isDivider match [$true {draft without the block (focus $block)}, $false {draft without the selection}]
+        },
+        $some {
+          _ $text → text.
+          (selection is a caret) match [
+            $false {draft without the selection},
+            $true {
+              ((focus $offset) equals 0) match [
+                $true {draft with backspace at the start of (focus $block)},
+                $false {
+                  (focus $offset) within text → end.
+                  (end equals 0) match [
+                    $true {draft with backspace at the start of (focus $block)},
+                    $false {
+                      draft writing (no text) in (focus $block) at (end minus 1)! in the place of 1; _ with the caret at (end minus 1)! of (focus $block)
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Puts the text of the next block at the end of this one, and the blocks inside it where they were or inside this one.
+core {Draft $draft joining the next one to BlockId $block} Draft {
+  (written after block in draft) match [
+    $none {draft},
+    $some {
+      _ → next.
+      size of ((written block in draft)! $text) → offset.
+      ((parent of next in draft) equals ((BlockId?) [$some block])) match [
+        $true {after next in draft},
+        $false {
+          ((kind of block in draft) is indentable) match [$true {last place in block of draft}, $false {after block in draft}]
+        }
+      ] → place.
+      draft writing ((written next in draft)! $text) in block at offset in the place of 0; _ moving (inside of next in draft) to place; _ removing [next]; _ with the caret at offset of block
+    }
+  ]
+}.
+
+core {Draft $draft with delete} Draft {
+  (draft $selection) match [
+    $none {draft},
+    $some {
+      _ → selection.
+      selection $focus → focus.
+      (written (focus $block) in draft) match [
+        $none {draft with backspace},
+        $some {
+          _ $text → text.
+          (selection is a caret) match [
+            $false {draft without the selection},
+            $true {
+              ((focus $offset) at least (size of text)) match [
+                $true {draft joining the next one to (focus $block)},
+                $false {draft writing (no text) in (focus $block) at (focus $offset) in the place of 1}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Enter ---
+
+# A new block after one, with the text after a position and the blocks inside the first one.
+core {Draft $draft splitting BlockId $block at NaturalNumber $offset into TextKind $kind} Draft {
+  (written block in draft)! $text → text.
+  text from (offset within text) → rest.
+  (draft writing (no text) in block at offset in the place of (size of rest)) adding (kind written with rest) at (after block in draft) → added.
+  added $block → next.
+  (added $draft) moving (inside of block in draft) to (first place in next); _ with the caret at 0 of next
+}.
+
+# A new paragraph before a block, whose text keeps the caret.
+core {Draft $draft with a paragraph before BlockId $block} Draft {
+  (draft adding (empty (paragraph)) at (place of block in (draft $document))) $draft
+}.
+
+core {Draft $draft with an empty paragraph first in BlockId $block} Draft {
+  draft adding (empty (paragraph)) at (first place in block) → added.
+  (added $draft) with the caret at 0 of (added $block)
+}.
+
+# Enter in an item of a list: a new item, or for an empty one a step out of the list.
+core {Draft $draft with enter in the item BlockId $block at NaturalNumber $offset going on as TextKind $next} Draft {
+  (((written block in draft)! $text) is empty) match [
+    $false {draft splitting block at offset into next},
+    $true {
+      draft outdenting [block] → out.
+      ((length of (out $operations)) greater than (length of (draft $operations))) match [
+        $true {out},
+        $false {draft turning block into (paragraph)}
+      ]
+    }
+  ]
+}.
+
+core {Draft $draft with enter in the toggle BlockId $block at NaturalNumber $offset that is Toggle $toggle} Draft {
+  (written block in draft)! $text → text.
+  text from (offset within text) → rest.
+  (toggle $isClosed) match [
+    $false {
+      draft writing (no text) in block at offset in the place of (size of rest) → cut.
+      cut adding ((paragraph) written with rest) at (first place in block) → added.
+      (added $draft) with the caret at 0 of (added $block)
+    },
+    $true {
+      (text is empty) match [
+        $true {draft turning block into (paragraph)},
+        $false {
+          (offset equals 0) match [
+            $true {draft with a paragraph before block},
+            $false {
+              draft writing (no text) in block at offset in the place of (size of rest) → cut.
+              cut adding ((TextKind [$toggle (Toggle [$isClosed (true), $level (nothing)])]) written with rest) at (after block in cut) → added.
+              (added $draft) with the caret at 0 of (added $block)
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {Char $letter is a blank} Boolean {(letter equals " ") or (letter equals "\t")}.
+
+# The spaces at the start of the line of code where a position is.
+core {margin at NaturalNumber $offset of RichText $text} U8String {
+  ((letters of (text until offset)) split by "\n") → lines.
+  (List of Char) of (last of lines)! → line.
+  (first of ((line numbered) where the letter is no blank)) match [$none {U8String of line}, $some {U8String of (first _ of line)}]
+}.
+
+core {(List of (Struct [$index NaturalNumber, $item Char])) $letters where the letter is no blank} (List of NaturalNumber) {
+  letters keep {not ((_ $item) is a blank)}; map {_ $index}
+}.
+
+core {Draft $draft with enter} Draft {
+  draft without the selection → start.
+  (start $selection) match [
+    $none {start},
+    $some {
+      (_ $focus) → focus.
+      focus $block → block.
+      focus $offset → offset.
+      (written block in start) match [
+        $none {
+          start adding (empty (paragraph)) at (after block in start) → added.
+          (added $draft) with the caret at 0 of (added $block)
+        },
+        $some {
+          _ → written.
+          (written $kind) match [
+            $paragraph {start splitting block at offset into (paragraph)},
+            $heading {
+              (offset equals 0) match [
+                $true {start with a paragraph before block},
+                $false {start splitting block at offset into (paragraph)}
+              ]
+            },
+            $bulleted {start with enter in the item block at offset going on as (TextKind [$bulleted (nothing)])},
+            $numbered {start with enter in the item block at offset going on as (TextKind [$numbered (nothing)])},
+            $todo {start with enter in the item block at offset going on as (TextKind [$todo (false)])},
+            $toggle {start with enter in the toggle block at offset that is _},
+            $quote {
+              (((length of (inside of block in start)) equals 0) and (offset at least (size of (written $text)))) match [
+                $true {start with an empty paragraph first in block},
+                $false {start splitting block at offset into (paragraph)}
+              ]
+            },
+            $callout {start with an empty paragraph first in block},
+            $code {start typing ("\n" joined with (margin at offset of (written $text)))}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Shift+Enter: a new line in the same block, or a paragraph after a block of code.
+core {Draft $draft with a new line} Draft {
+  draft without the selection → start.
+  (start $selection) match [
+    $none {start},
+    $some {
+      (_ $focus) $block → block.
+      ((kind of block in start) match [$none {true}, $some {_ is code}]) match [
+        $false {start typing "\n"},
+        $true {
+          start adding (empty (paragraph)) at (after block in start) → added.
+          (added $draft) with the caret at 0 of (added $block)
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Tab ---
+
+# The outermost blocks of some that follow each other on the page.
+core {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
+  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → chosen.
+  blocks keep {(parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]}
+}.
+
+# The first group of blocks inside the same one: the ones that Tab moves together, as in the original.
+core {level of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
+  (first of (groups of (outermost of blocks in draft) in draft)) match [$none {[]}, $some {_}]
+}.
+
+core {Draft $draft indenting (List of BlockId) $blocks} Draft {
+  level of blocks in draft → moved.
+  (first of moved) match [
+    $none {draft},
+    $some {
+      ((around _ in (draft $document)) $before) match [
+        $none {draft},
+        $some {
+          _ → before.
+          ((kind of before in draft) is indentable) and (moved all {(kind of _ in draft) is indentable}) → canMove.
+          canMove match [$true {draft moving moved to (last place in before of draft)}, $false {draft}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {Draft $draft outdenting (List of BlockId) $blocks} Draft {
+  level of blocks in draft → moved.
+  (first of moved) match [
+    $none {draft},
+    $some {
+      (parent of _ in draft) match [
+        $none {draft},
+        $some {
+          _ → holder.
+          ((kind of holder in draft) is indentable) and (moved all {(kind of _ in draft) is indentable}) → canMove.
+          canMove match [$true {draft moving moved to (after holder in draft)}, $false {draft}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {code tab} U8String {"  "}.
+
+# The positions in a text where the lines that a part of it touches start.
+core {line starts of RichText $text from NaturalNumber $from until NaturalNumber $until} (List of NaturalNumber) {
+  (List of Char) of (letters of text) → letters.
+  (letters numbered) keep {(_ $item) equals "\n"}; map {((_ $index) plus 1)!} → starts.
+  ([0] followed by starts) → all.
+  last of (all keep {_ at most from}) → first.
+  all keep {(_ at least first!) and (_ at most until)}
+}.
+
+# The selection after some letters came or went at a position of its text.
+core {Draft $draft with the selection after (Block [$input NaturalNumber, $result NaturalNumber]) $change} Draft {
+  (draft $selection) match [
+    $none {draft},
+    $some {
+      _ → selection.
+      draft with [
+        $selection (Selection [
+          $anchor ((selection $anchor) with [$offset (change of ((selection $anchor) $offset))]),
+          $focus ((selection $focus) with [$offset (change of ((selection $focus) $offset))])
+        ])
+      ]
+    }
+  ]
+}.
+
+core {Draft $draft moving the lines of code BlockId $block by a tab in Range $range} Draft {
+  (written block in draft)! $text → text.
+  (reversed (line starts of text from (range $from) until (range $until))) fold from draft {
+    _ → step.
+    step $item → start.
+    (step $accumulated) writing (plain (code tab)) in block at start in the place of 0; _ with the selection after {
+      _ → offset.
+      (offset less than start) match [$true {offset}, $false {(offset plus 2)!}]
+    }
+  }
+}.
+
+core {Draft $draft moving the lines of code BlockId $block back in Range $range} Draft {
+  (written block in draft)! $text → text.
+  (reversed (line starts of text from (range $from) until (range $until))) fold from draft {
+    _ → step.
+    step $item → start.
+    (start plus 2)! → end.
+    ((letters of (part of text from start until end)) equals (code tab)) match [
+      $true {
+        (step $accumulated) writing (no text) in block at start in the place of 2; _ with the selection after {
+          _ → offset.
+          (offset at least end) match [
+            $true {(offset minus 2)!},
+            $false {(offset greater than start) match [$true {start}, $false {offset}]}
+          ]
+        }
+      },
+      $false {step $accumulated}
+    ]
+  }
+}.
+
+core {Range $range is in code of Draft $draft} Boolean {
+  ((length of (range $blocks)) equals 1) and ((kind of (first block of range) in draft) match [$none {false}, $some {_ is code}])
+}.
+
+core {Draft $draft with tab} Draft {
+  (range in draft) match [
+    $none {draft},
+    $some {
+      _ → range.
+      first block of range → block.
+      (range is in code of draft) match [
+        $true {draft moving the lines of code block by a tab in range},
+        $false {draft indenting (range $blocks)}
+      ]
+    }
+  ]
+}.
+
+core {Draft $draft with shift and tab} Draft {
+  (range in draft) match [
+    $none {draft},
+    $some {
+      _ → range.
+      first block of range → block.
+      (range is in code of draft) match [
+        $true {draft moving the lines of code block back in range},
+        $false {draft outdenting (range $blocks)}
+      ]
+    }
+  ]
+}.
+
+# --- Typing ---
+
+# The style that new letters get where the caret is.
+core {style of the caret in Draft $draft} TextStyle {
+  (draft $style) match [
+    $some {_},
+    $none {
+      (draft $selection) match [
+        $none {plain style},
+        $some {
+          _ $focus → focus.
+          (written (focus $block) in draft) match [
+            $none {plain style},
+            $some {style for writing in (_ $text) at ((focus $offset) within (_ $text))}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Writes a text in the place of what is selected.
+core {Draft $draft typing U8String $letters} Draft {
+  draft without the selection → start.
+  (start $selection) match [
+    $none {start},
+    $some {
+      _ $focus → focus.
+      focus $block → block.
+      (written block in start) match [
+        $none {start},
+        $some {
+          (focus $offset) within (_ $text) → offset.
+          (letters styled as (style of the caret in start)) → added.
+          start writing added in block at offset in the place of 0; _ with the caret at (offset plus (size of added))! of block
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Styles ---
+
+# The styles that go on and off.
+Sum [$bold Nothing, $italic Nothing, $underline Nothing, $strikethrough Nothing, $code Nothing] → Mark.
+
+core {TextStyle $style has Mark $mark} Boolean {
+  mark match [
+    $bold {style $bold}, $italic {style $italic}, $underline {style $underline}, $strikethrough {style $strikethrough},
+    $code {style $code}
+  ]
+}.
+
+core {TextStyle $style with Mark $mark being Boolean $isOn} TextStyle {
+  mark match [
+    $bold {style with [$bold isOn]}, $italic {style with [$italic isOn]}, $underline {style with [$underline isOn]},
+    $strikethrough {style with [$strikethrough isOn]}, $code {style with [$code isOn]}
+  ]
+}.
+
+# A change of the style of some letters.
+Sum [
+  $mark (Struct [$mark Mark, $isOn Boolean]),
+  $color TextColor?,
+  $background BackgroundColor?,
+  $link LinkAddress?
+] → StyleChange.
+
+core {TextStyle $style after StyleChange $change} TextStyle {
+  change match [
+    $mark {style with (_ $mark) being (_ $isOn)},
+    $color {style with [$color _]},
+    $background {style with [$background _]},
+    $link {style with [$link _]}
+  ]
+}.
+
+# The part of a range that is in one of its blocks.
+Struct [$block BlockId, $from NaturalNumber, $text RichText] → Piece.
+
+core {pieces of Range $range in Draft $draft} (List of Piece) {
+  (range $blocks) keep {(written _ in draft) is there}; map {
+    _ → block.
+    (written block in draft)! $text → text.
+    (block equals (first block of range)) match [$true {(range $from) within text}, $false {0}] → from.
+    (block equals (last block of range)) match [$true {(range $until) within text}, $false {size of text}] → until.
+    Piece [$block block, $from from, $text (part of text from from until until)]
+  }
+}.
+
+core {Draft $draft styling Range $range after StyleChange $change} Draft {
+  (pieces of range in draft) fold from draft {
+    _ → step.
+    step $item → piece.
+    piece $text → text.
+    (step $accumulated) writing (text with each style after {_ after change}) in (piece $block) at (piece $from) in the place of (size of text)
+  }
+}.
+
+# Whether every letter of a range has a style. A range without letters has none.
+core {Range $range in Draft $draft has every letter with Mark $mark} Boolean {
+  (pieces of range in draft) keep {not ((_ $text) is empty)} → pieces.
+  ((length of pieces) greater than 0) and (pieces all {every style of (_ $text) meets {_ has mark}})
+}.
+
+# Puts a style on the selection, or takes it away when every letter has it. With a caret, the next letters get it.
+core {Draft $draft toggling Mark $mark} Draft {
+  (range in draft) match [
+    $none {draft},
+    $some {
+      _ → range.
+      ((draft $selection)! is a caret) match [
+        $true {
+          style of the caret in draft → style.
+          draft with [$style (style with mark being (not (style has mark)))]
+        },
+        $false {
+          draft styling range after (StyleChange [
+            $mark [$mark mark, $isOn (not (range in draft has every letter with mark))]
+          ])
+        }
+      ]
+    }
+  ]
+}.
+
+core {Draft $draft styling the selection after StyleChange $change} Draft {
+  (range in draft) match [
+    $none {draft},
+    $some {
+      _ → range.
+      ((draft $selection)! is a caret) match [
+        $true {draft with [$style ((style of the caret in draft) after change)]},
+        $false {draft styling range after change}
+      ]
+    }
+  ]
+}.

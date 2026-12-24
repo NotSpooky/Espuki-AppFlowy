@@ -1,0 +1,177 @@
+# What the keys do to a document, with the results of the original: its tests, in `appflowy-editor` at `470c4e7`
+# (`test/new/service/shortcuts`, `test/service/internal_key_event_handlers`) and in
+# `frontend/appflowy_flutter/integration_test/desktop/document`, or the code of its commands when no test has the case.
+# `tools/outline.espuki` explains the texts.
+import "../backend/block_actions.espuki".
+import "../backend/blocks.espuki".
+import "../backend/document.espuki" only [{trees of _}].
+import "../backend/drafts.espuki".
+import "../backend/editing.espuki".
+import "../backend/identifiers.espuki" only [BlockId].
+import "../backend/rich_text.espuki".
+import "tools/cases.espuki".
+import "tools/outline.espuki".
+
+core {bold} Mark {Mark [$bold (nothing)]}.
+
+core {enter cases} (List of Case) {
+  [
+    # insert_newline_test.dart
+    it should "split a text at the caret" giving (outline of ((draft "p Welcome| to") with enter)) as "p Welcome\np | to",
+    it should "add a paragraph after the end of a text" giving (outline of ((draft "p Welcome|") with enter)) as "p Welcome\np |",
+    it should "leave an empty paragraph before the start of a text" giving (outline of ((draft "p |Welcome") with enter)) as "p\np |Welcome",
+    it should "take the blocks inside to the new one" giving (outline of ((draft "p Wel|come\n  p Inside") with enter)) as "p Wel\np |come\n  p Inside",
+    it should "delete what is selected first" giving (outline of ((draft "p Wel«come\np to App»Flowy") with enter)) as "p Wel\np |Flowy",
+    # insertNewLineInType
+    it should "go on with a bulleted list" giving (outline of ((draft "b One|") with enter)) as "b One\nb |",
+    it should "go on with a numbered list without its first number" giving (outline of ((draft "n3 One|") with enter)) as "n3 One\nn |",
+    it should "go on with a task that is not done" giving (outline of ((draft "x One|") with enter)) as "x One\nt |",
+    it should "leave a list from its empty item" giving (outline of ((draft "b One\nb |") with enter)) as "b One\np |",
+    it should "take an empty item one level out" giving (outline of ((draft "b One\n  b |") with enter)) as "b One\nb |",
+    # insertNewLineAfterHeading
+    it should "put a paragraph before a heading" giving (outline of ((draft "h1 |Title") with enter)) as "p\nh1 |Title",
+    it should "write a paragraph after a heading" giving (outline of ((draft "h1 Title|") with enter)) as "h1 Title\np |",
+    # document_with_toggle_list_test.dart, toggle_list_shortcut_test.dart
+    it should "write inside an open toggle" giving (outline of ((draft "g Hello |World") with enter)) as "g Hello \n  p |World",
+    it should "write inside an open toggle before what it has" giving (outline of ((draft "g Hello|\n  p Inside") with enter)) as "g Hello\n  p |\n  p Inside",
+    it should "add another closed toggle after a closed one" giving (outline of ((draft "g- Hello |World\n  p Inside") with enter)) as "g- Hello \n  p Inside\ng- |World",
+    it should "put a paragraph before a closed toggle" giving (outline of ((draft "g- |Hello") with enter)) as "p\ng- |Hello",
+    it should "clear an empty closed toggle" giving (outline of ((draft "g- |") with enter)) as "p |",
+    # quote_block_shortcuts.dart, callout_block_shortcuts.dart
+    it should "write inside a quote at its end" giving (outline of ((draft "q Words|") with enter)) as "q Words\n  p |",
+    it should "split a quote" giving (outline of ((draft "q Wor|ds") with enter)) as "q Wor\np |ds",
+    it should "write inside a callout" giving (outline of ((draft "c Wor|ds") with enter)) as "c Words\n  p |",
+    # Shift+Enter
+    it should "write a line inside the text" giving (outline of ((draft "b One|two") with a new line)) as "b One/|two",
+    it should "leave the code" giving (outline of ((draft "code One|two") with a new line)) as "code Onetwo\np |",
+    it should "keep the margin of the code" giving (outline of ((draft "code if a/  b|") with enter)) as "code if a/  b/  |"
+  ]
+}.
+
+core {backspace cases} (List of Case) {
+  [
+    # backspace_command_test.dart
+    it should "delete the letter before the caret" giving (outline of ((draft "p Wel|come") with backspace)) as "p We|come",
+    it should "do nothing at the start of the document" giving (outline of ((draft "p |Welcome") with backspace)) as "p |Welcome",
+    it should "join a paragraph to the one before" giving (outline of ((draft "p Welcome\np |to") with backspace)) as "p Welcome|to",
+    it should "join to the last text inside the block before" giving (outline of ((draft "p A\n  p B\n    p C\np |D") with backspace)) as "p A\n  p B\n    p C|D",
+    it should "leave the blocks inside after the one before" giving (outline of ((draft "p A\np |B\n  p C") with backspace)) as "p A|B\np C",
+    it should "take the last block inside another one out" giving (outline of ((draft "p A\n  p |B") with backspace)) as "p A\np |B",
+    it should "join to the block around when others follow" giving (outline of ((draft "p A\n  p |B\n  p C") with backspace)) as "p A|B\n  p C",
+    # convertToParagraphCommand
+    it should "turn an item into a paragraph" giving (outline of ((draft "b |One\n  b Two") with backspace)) as "p |One\n  b Two",
+    it should "turn a heading into a paragraph" giving (outline of ((draft "h2 |One") with backspace)) as "p |One",
+    it should "turn a quote into a paragraph" giving (outline of ((draft "q |One") with backspace)) as "p |One",
+    # removeToggleHeadingStyle, document_with_toggle_heading_block_test.dart
+    it should "leave a toggle of a toggle heading" giving (outline of ((draft "g1 |One") with backspace)) as "g |One",
+    # deleteSelection, selection_commands_test.dart
+    it should "delete a part of a text" giving (outline of ((draft "p We«lco»me") with backspace)) as "p We|me",
+    it should "join the ends of a selection" giving (outline of ((draft "p We«lcome\np Middle\nb App»Flowy") with backspace)) as "p We|Flowy",
+    it should "keep what is inside the last block" giving (outline of ((draft "p We«lcome\nb App»Flowy\n  b Inside") with backspace)) as "p We|Flowy\n  b Inside",
+    it should "keep what is inside the last block after a heading" giving (outline of ((draft "h1 We«lcome\nb App»Flowy\n  b Inside") with backspace)) as "h1 We|Flowy\nb Inside",
+    it should "do the same for a selection that goes back" giving (outline of ((draft "p We»lcome\nb App«Flowy") with backspace)) as "p We|Flowy",
+    # The original loses `Kept` here: it deletes the whole block around the end of the selection.
+    it should "keep the blocks that the selection does not touch" giving (outline of ((draft "p O«ne\nb Two\n  b Th»ree\n    b Deep\n  b Kept\np Four") with backspace)) as "p O|ree\n  b Deep\n  b Kept\np Four"
+  ]
+}.
+
+core {delete cases} (List of Case) {
+  [
+    # custom_delete_command.dart, delete_command_test.dart
+    it should "delete the letter after the caret" giving (outline of ((draft "p Wel|come") with delete)) as "p Wel|ome",
+    it should "join the next block" giving (outline of ((draft "p Welcome|\np to") with delete)) as "p Welcome|to",
+    it should "join the next block with the ones inside it" giving (outline of ((draft "p Welcome|\np to\n  p AppFlowy") with delete)) as "p Welcome|to\n  p AppFlowy",
+    it should "do nothing at the end of the document" giving (outline of ((draft "p Welcome|") with delete)) as "p Welcome|"
+  ]
+}.
+
+core {tab cases} (List of Case) {
+  [
+    # indent_command_test.dart, outdent_command_test.dart
+    it should "put an item inside the one before" giving (outline of ((draft "b One\nb Two|") with tab)) as "b One\n  b Two|",
+    it should "put an item after the ones inside the one before" giving (outline of ((draft "b One\n  b Two\nb Three|") with tab)) as "b One\n  b Two\n  b Three|",
+    it should "keep the first item" giving (outline of ((draft "b One|\nb Two") with tab)) as "b One|\nb Two",
+    it should "take the blocks inside along" giving (outline of ((draft "b One\nb Two|\n  b Three") with tab)) as "b One\n  b Two|\n    b Three",
+    it should "indent all the selected items" giving (outline of ((draft "b One\nb T«wo\nb Thr»ee") with tab)) as "b One\n  b T«wo\n  b Thr»ee",
+    it should "not put anything inside a heading" giving (outline of ((draft "h1 One\np Two|") with tab)) as "h1 One\np Two|",
+    it should "not indent a heading" giving (outline of ((draft "p One\nh1 Two|") with tab)) as "p One\nh1 Two|",
+    it should "take an item out" giving (outline of ((draft "b One\n  b Two|\n  b Three") with shift and tab)) as "b One\n  b Three\nb Two|",
+    it should "keep an item that is not inside another one" giving (outline of ((draft "b One|") with shift and tab)) as "b One|",
+    it should "indent the lines of code" giving (outline of ((draft "code o«ne/tw»o/three") with tab)) as "code   o«ne/  tw»o/three",
+    it should "take back the margin of the lines of code" giving (outline of ((draft "code   one/  tw|o") with shift and tab)) as "code   one/tw|o"
+  ]
+}.
+
+core {style cases} (List of Case) {
+  [
+    # markdown_commands_test.dart
+    it should "make the selection bold" giving (outline of ((draft "p We«lco»me") toggling (bold))) as "p We«<b:lco>»me",
+    it should "take the style away when all the letters have it" giving (outline of (((draft "p We«lco»me") toggling (bold)) toggling (bold))) as "p We«lco»me",
+    it should "put the style on all the letters when some do not have it" giving (outline of ((((draft "p We«lco»me") toggling (bold)) with [$selection (whole first text)]) toggling (bold))) as "p «<b:Welcome>»",
+    it should "put a style on several blocks" giving (outline of ((draft "p We«lcome\np to App»Flowy") toggling (bold))) as "p We«<b:lcome>\np <b:to App>»Flowy",
+    it should "write the next letters with a style" giving (outline of (((draft "p We|me") toggling (bold)) typing "lco")) as "p We<b:lco>|me",
+    it should "put a style on no code" giving (outline of ((draft "code o«n»e") toggling (bold))) as "code o«n»e",
+    # defaultAppFlowyEditorSliceAttributes
+    it should "go on with the style of the letter before" giving (outline of ((((draft "p «We»me") toggling (bold)) with [$selection (caret at 2 of (first block))]) typing "ll")) as "p <b:Well>|me",
+    it should "not go on with code" giving (outline of ((((draft "p «We»me") toggling (Mark [$code (nothing)])) with [$selection (caret at 2 of (first block))]) typing "ll")) as "p <m:We>ll|me"
+  ]
+}.
+
+core {first block} BlockId {(first of (((draft "p a") $document) $top))!}.
+
+core {whole first text} Selection? {
+  (Selection?) [$some (Selection [$anchor (Position [$block (first block), $offset 0]), $focus (Position [$block (first block), $offset 7])])]
+}.
+
+core {heading of level Integer $level} TextKind {TextKind [$heading (HeadingLevel of level)!]}.
+
+core {toggle of level Integer $level} TextKind {TextKind [$toggle (Toggle [$isClosed (false), $level (HeadingLevel of level)!])]}.
+
+core {bulleted} TextKind {TextKind [$bulleted (nothing)]}.
+
+core {turn cases} (List of Case) {
+  [
+    # turn_into_test.dart
+    it should "turn a paragraph into a quote" giving (outline of ((draft "p |Text") making the selection (TextKind [$quote (nothing)]))) as "q |Text",
+    it should "keep the blocks inside a list" giving (outline of ((draft "b |One\n  b Two\n  b Three") making the selection (TextKind [$numbered (nothing)]))) as "n |One\n  b Two\n  b Three",
+    it should "take the blocks out of a new heading" giving (outline of ((draft "b |One\n  b Two\n  b Three") making the selection (heading of level 1))) as "h1 |One\nb Two\nb Three",
+    it should "turn several blocks" giving (outline of ((draft "p «One\np Two»") making the selection (bulleted))) as "b «One\nb Two»",
+    it should "put the section of a heading inside its toggle" giving (outline of ((draft "h1 |Heading 1\np One\np Two\np Three") making the selection (toggle of level 1))) as "g1 |Heading 1\n  p One\n  p Two\n  p Three",
+    it should "take the section out of a toggle heading" giving (outline of ((draft "g1 |Heading 1\n  p One\n  p Two\n  p Three") making the selection (heading of level 1))) as "h1 |Heading 1\np One\np Two\np Three",
+    it should "end the section before a larger heading" giving (outline of ((draft "h2 |Heading 2\np One\nh3 Heading 3\np Two\nh1 Heading 1\np Three") making the selection (toggle of level 2))) as "g2 |Heading 2\n  p One\n  h3 Heading 3\n  p Two\nh1 Heading 1\np Three",
+    it should "end the section before a heading of the same level" giving (outline of ((draft "h2 |Heading 2\np One\nh2 Heading 2\np Two\nh1 Heading 1\np Three") making the selection (toggle of level 2))) as "g2 |Heading 2\n  p One\nh2 Heading 2\np Two\nh1 Heading 1\np Three"
+  ]
+}.
+
+core {block NaturalNumber $place of Draft $draft} BlockId {((draft $document) $top) at place}.
+
+core {pasting U8String $pasted in U8String $written} U8String {
+  outline of ((draft written) pasting (trees of ((draft pasted) $document)))
+}.
+
+core {side after} Side {Side [$after (nothing)]}.
+
+core {move cases} (List of Case) {
+  draft "p One\nb Two\n  b Inside\np Three" → given.
+  [
+    # block_action_option_cubit_test.dart
+    it should "delete a block" giving (outline of (given without the block (block 1 of given))) as "p One\np |Three",
+    it should "duplicate a block with the ones inside it" giving (outline of (given with a copy of (block 1 of given))) as "p One\nb Two\n  b Inside\nb Two\n  b Inside\np Three",
+    # OptionAction.moveUp and moveDown
+    it should "move a block up" giving (outline of (given moving (block 1 of given) up)) as "b Two\n  b Inside\np One\np Three",
+    it should "move a block down" giving (outline of (given moving (block 0 of given) down)) as "b Two\n  b Inside\np One\np Three",
+    it should "keep the first block when it goes up" giving (outline of (given moving (block 0 of given) up)) as "p One\nb Two\n  b Inside\np Three",
+    it should "drop a block after another one" giving (outline of (given dropping (block 0 of given) at (side after) of (block 2 of given))) as "b Two\n  b Inside\np Three\np One",
+    it should "drop a block inside another one" giving (outline of (given dropping (block 0 of given) at (Side [$inside (nothing)]) of (block 1 of given))) as "b Two\n  p One\n  b Inside\np Three",
+    it should "not drop a block inside itself" giving (outline of (given dropping (block 1 of given) at (side after) of ((inside of (block 1 of given) in given) at 0))) as "p One\nb Two\n  b Inside\np Three",
+    # paste_command_test.dart, copy_paste_extension.dart
+    it should "paste the letters of one block" giving (pasting "p big " in "p a |house") as "p a big |house",
+    it should "paste a block in the place of an empty one" giving (pasting "h1 Title\np Text" in "p |") as "h1 Title\np Text|",
+    it should "paste several blocks inside a text" giving (pasting "p One\nb Two" in "p a |house") as "p a One\nb Two|house",
+    it should "paste in the place of what is selected" giving (pasting "p big" in "p a «small» house") as "p a big| house"
+  ]
+}.
+
+shell {main} Nothing {
+  check (flattened [enter cases, backspace cases, delete cases, tab cases, style cases, turn cases, move cases])
+}.
