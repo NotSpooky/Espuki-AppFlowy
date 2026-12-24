@@ -1,5 +1,7 @@
 # How blocks look: their background, their alignment, the direction of their lines, and what else a person chooses in the
 # menu of a block. Each function gives the same block when it has nothing to change there.
+import "types" only [{_ in _}].
+
 import "lists.espuki" only [{_ is there}].
 
 import "editing.espuki" only [{range in _}].
@@ -109,4 +111,11 @@ core {TextKind $kind is a callout} Boolean {
     $callout {true},
     [$paragraph, $heading, $bulleted, $numbered, $todo, $toggle, $quote, $code] {false}
   ]
+}.
+
+core {Draft $draft with the image BlockId $block as wide as PictureWidth? $width} Draft {
+  draft with block after {
+    _ → content.
+    ($image in content) match [$none {content}, $some {BlockContent [$image (_ with [$width width])]}]
+  }
 }.

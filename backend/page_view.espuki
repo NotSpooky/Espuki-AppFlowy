@@ -1,4 +1,12 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "cell_view.espuki" only [PictureWidget].
+
+import "json_values.espuki" only [{json from _}].
+
+import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
+
+import "json" only [Json, {json null}].
+
 import "columns.espuki" only [Cell].
 
 import "database.espuki" only [Database, {cell of _ and _ in _}].
@@ -7,7 +15,12 @@ import "dialogs_view.espuki" only [{dialog of _}].
 
 import "editor.espuki" only [Editor].
 
-import "editor_view.espuki" only [{document _ in _}, {menus of _ in _}, {toolbar of _ in _}].
+import "editor_view.espuki" only [
+  {search bar of _ in _},
+  {document _ in _},
+  {menus of _ in _},
+  {toolbar of _ in _}
+].
 
 import "html/html.espuki".
 
@@ -62,6 +75,7 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   page is a favorite in (app $workspace) → isFavorite.
   group of [
+    ($button [$class "locked", $title (labels $lockHint), $onclick (AppEvent [$locked page])] (["🔒", labels $locked] separated by " ")) when (page is locked in (app $workspace)),
     $button [
       $class ["icon", "star"],
       $ariaPressed isFavorite,
@@ -78,10 +92,39 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
   ]
 }.
 
+# What a page has over its title.
+core {cover of Page $content in Labels $labels} (Html of AppEvent) {
+  (content $cover) match [
+    $none {no html},
+    $some {
+      _ match [
+        $color {
+          $div [
+            $class ["cover", ["background", U8String of (_ match {_ $name})] separated by "-"],
+            $ariaHidden true
+          ] []
+        },
+        $gradient {
+          $div [
+            $class ["cover", ["cover", U8String of (_ match {_ $name})] separated by "-"],
+            $ariaHidden true
+          ] []
+        },
+        $file {
+          $div [$class "cover", $ariaHidden true] (widget (url "picture.js") showing (json from (PictureWidget [$file _, $missing (labels $noImageShown)])))
+        }
+      ]
+    }
+  ]
+}.
+
 core {
   title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
 } (Html of AppEvent) {
+  content $isLocked → isLocked.
   $div [$class "title"] [
+    cover of content in labels,
+    ($button [$class "title-icon", $onclick (opening of dialog (Dialog [$cover page]))] ((content $cover) match [$none {labels $addCover}, $some {labels $changeCover}])) when (not isLocked),
     $button [
       $class "title-icon",
       $ariaLabel (labels $changeIcon),
@@ -93,6 +136,7 @@ core {
       $input [
         $class "title-text",
         $value (content $name),
+        $readonly isLocked,
         $ariaLabel (labels $pageName),
         $placeholder (labels $untitled),
         $autofocus hasFocus,
@@ -105,11 +149,20 @@ core {
 }.
 
 # What a person writes in a document, with its menus.
+# The images and files on their way between the page and the program. The page always has it.
+core {media of App $app} (Html of AppEvent) {
+  ((app $media) $sending) match [$none {json null}, $some {_ $message}] → message.
+  $div [$class "hidden", $ariaHidden true] (widget (url "media.js") showing message sending Json as {AppEvent [$media _]})
+}.
+
 core {writing Editor $editor in App $app} (Html of AppEvent) {
+  # A locked page only shows its document, and a person can still look for something in it.
+  (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}] → isLocked.
   group of [
+    search bar of editor in (app $labels),
     document editor in app,
-    toolbar of editor in (app $labels),
-    menus of editor in app
+    (toolbar of editor in (app $labels)) when (not isLocked),
+    (menus of editor in app) when (not isLocked)
   ]
 }.
 
@@ -287,7 +340,8 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
         $damaged {message (labels $cannotOpenPage) with (_ $problem) in app}
       ]
     ],
-    dialog of app
+    dialog of app,
+    media of app
   ]
 }.
 

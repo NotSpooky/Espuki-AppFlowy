@@ -1,0 +1,131 @@
+# Documents as files for other programs, and files of other programs as documents. What each form cannot hold is in
+# `COVERAGE.md`, and `tests/exports.espuki` checks it.
+
+import "regions.espuki" only [{_ for _}].
+
+import "json_values.espuki" only [{value of _ in _}].
+
+import "pasted_pages.espuki" only [{blocks in the page _}, PagePart].
+
+import "own_pages.espuki" only [{blocks in the own page _}, {page of _ called _ named by _}].
+
+import "json" only [{json value of _}].
+
+import "markdown.espuki" only [{blocks in the plain text _}, {blocks in the markdown _}].
+
+import "written_markdown.espuki" only [{plain text of _ named by _}, {markdown of _ named by _}, PageNamer].
+
+import "texts.espuki" only [{small letters of _}].
+
+import "blocks.espuki" only [{_ as _}, TextKind, BlockTree].
+
+Sum [$markdown Nothing, $html Nothing, $text Nothing] → ExportFormat.
+
+# A file for the person, with what the browser calls its type.
+Struct [$name U8String, $type U8String, $text U8String] → ExportedFile.
+
+core {ending of ExportFormat $format} U8String {format match [$markdown {".md"}, $html {".html"}, $text {".txt"}]}.
+
+core {
+  (List of BlockTree) $trees called U8String $title as ExportFormat $format named by PageNamer $name
+} ExportedFile {
+  format match [
+    $markdown {["text/markdown", markdown of trees named by name]},
+    $html {["text/html", page of trees called title named by name]},
+    $text {["text/plain", plain text of trees named by name]}
+  ] → parts.
+  ExportedFile [
+    $name ([title, ending of format] separated by ""),
+    $type ([parts at 0, ";charset=utf-8"] separated by ""),
+    $text (parts at 1)
+  ]
+}.
+
+# What a file is, by the end of its name.
+Sum [
+  $table Nothing,
+  $markdown Nothing,
+  $page Nothing,
+  $text Nothing,
+  $unknown Nothing
+] → ImportFormat.
+
+core {format of the file U8String $name} ImportFormat {
+  (last of (small letters of name; split by "."))! → end.
+  (end equals "csv") match [
+    $true {ImportFormat [$table nothing]},
+    $false {
+      (["md", "markdown"] contains end) match [
+        $true {ImportFormat [$markdown nothing]},
+        $false {
+          (["html", "htm"] contains end) match [
+            $true {ImportFormat [$page nothing]},
+            $false {
+              (end equals "txt") match [$true {ImportFormat [$text nothing]}, $false {ImportFormat [$unknown nothing]}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The name of a file without what comes after its last point.
+core {title of the file U8String $file} U8String {
+  file split by "." → parts.
+  ((length of parts) greater than 1) match [$true {(parts without last 1) separated by "."}, $false {file}]
+}.
+
+# The blocks of a page of HTML, which the page reads first and gives as the JSON of its parts (`ui/clipboard.js`).
+core {blocks in the html parts U8String $json} (List of BlockTree)? {
+  (json value of json) match [
+    $failed {nothing},
+    $succeeded {
+      (value of (List of PagePart) in _) match [
+        $none {nothing},
+        $some {
+          _ → parts.
+          (blocks in the own page parts) match [$some {_}, $none {blocks in the page parts}]
+        }
+      ]
+    }
+  ]
+}.
+
+# The blocks of a file, in a form that a document can have, or nothing when the app cannot read it.
+core {blocks in the file U8String $text as ImportFormat $format} (List of BlockTree)? {
+  format match [
+    $markdown {blocks in the markdown text; _ with first numbers left out},
+    $page {blocks in the html parts text},
+    $text {blocks in the plain text text},
+    [$table, $unknown] {nothing}
+  ] → (List of BlockTree)? found.
+  found match [$none {nothing}, $some {_ for nothing}]
+}.
+
+# A list that starts with 1 needs no number.
+core {(List of BlockTree) $trees with first numbers left out} (List of BlockTree) {
+  trees map {
+    _ → tree.
+    (tree $content) match [
+      $written {
+        _ → written.
+        ((written $kind) equals (TextKind [$numbered 1])) match [$true {written as (TextKind [$numbered nothing])}, $false {tree $content}]
+      },
+      [
+        $divider,
+        $image,
+        $file,
+        $outline,
+        $page,
+        $database,
+        $columns,
+        $column,
+        $table,
+        $row,
+        $cell
+      ] {tree $content}
+    ] → content.
+    tree with [$content content, $inside ((tree $inside) with first numbers left out)]
+  }
+}.

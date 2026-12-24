@@ -1,5 +1,17 @@
 # The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
 # the pickers of the system for dates and times, because these are the fields of HTML.
+import "block_panels.espuki" only [{picker of an image _ called _ for _ in _}].
+
+import "html/widgets.espuki" only [{widget _ showing _}].
+
+import "transfers.espuki" only [MediaTarget].
+
+import "json_values.espuki" only [{json from _}].
+
+import "blocks.espuki" only [Attachment].
+
+import "media.espuki" only [FileName, {_ is an image}].
+
 import "columns.espuki".
 
 import "conversions.espuki" only [{options of _ in _}, {options of kind _}, {text of _ with _ in _}].
@@ -43,6 +55,7 @@ core {name of kind FieldKind $kind in Labels $labels} U8String {
     $multiple {labels $kindMultiple},
     $checkbox {labels $kindCheckbox},
     $checklist {labels $kindChecklist},
+    $media {labels $kindMedia},
     $url {labels $kindUrl},
     $created {labels $kindCreated},
     $modified {labels $kindModified}
@@ -58,6 +71,7 @@ core {sign of FieldKind $kind} U8String {
     $multiple {"☰"},
     $checkbox {"☑"},
     $checklist {"✓"},
+    $media {"📎"},
     $url {"↗"},
     $created {"◔"},
     $modified {"◕"}
@@ -88,6 +102,11 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
     $checkbox {
       ((_ $cells) at row) match [$none {text "☐"}, $some {_ match [$true {text "☑"}, $false {text "☐"}]}]
     },
+    $media {
+      group of ((files of row in column) map {
+        $span [$class "chip"] ([(((_ $file) is an image) match [$true {"🖼"}, $false {"📎"}]), _ $name] separated by " ")
+      })
+    },
     [$text, $number, $date, $url, $created, $modified] {text words}
   ]
 }.
@@ -114,6 +133,7 @@ core {link in RowId $row of Column $column} LinkAddress? {
       $multiple,
       $checkbox,
       $checklist,
+      $media,
       $created,
       $modified
     ] {nothing}
@@ -140,7 +160,17 @@ core {keyboard for FieldKind $kind} U8String {
   kind match [
     $number {"decimal"},
     $url {"url"},
-    [$text, $date, $single, $multiple, $checkbox, $checklist, $created, $modified] {"text"}
+    [
+      $text,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $media,
+      $created,
+      $modified
+    ] {"text"}
   ]
 }.
 
@@ -365,6 +395,47 @@ core {
   ]
 }.
 
+# A file of a cell: what it is, a copy of it for the person, and the end of it.
+core {file Attachment $file of CellPlace $place in Labels $labels} (Item of AppEvent) {
+  $li [$class "cell-file", $key (U8String of (file $file))] [
+    ((file $file) is an image) match [
+      $true {
+        widget (url "picture.js") showing (json from (PictureWidget [$file (file $file), $missing (labels $noImageShown)]))
+      },
+      $false {$span [$class "action-icon", $ariaHidden true] "📎"}
+    ],
+    $span [$class "file-name"] (file $name),
+    widget (url "save_file.js") showing (json from (SaveWidget [
+      $file (file $file),
+      $name (file $name),
+      $label (labels $saveFile),
+      $missing (labels $noFile)
+    ])),
+    $button [
+      $class "icon",
+      $ariaLabel ([labels $delete, file $name] separated by ": "),
+      $title (labels $delete),
+      $onclick (changing place with (CellChange [$fileRemoved (file $file)]))
+    ] "✕"
+  ]
+}.
+
+# An image of the person that `ui/picture.js` shows.
+# @contract picture-widget
+Struct [$file FileName, $missing U8String] → PictureWidget.
+
+# A file of the person that `ui/save_file.js` gives them again.
+# @contract save-widget
+Struct [$file FileName, $name U8String, $label U8String, $missing U8String] → SaveWidget.
+
+core {files of CellPlace $place with (List of Attachment) $files in Labels $labels} (Html of AppEvent) {
+  group of [
+    $ul [$class "actions"] (files map {file _ of place in labels}),
+    picker of an image false called (labels $pickFile) for (MediaTarget [$cell place]) in labels,
+    $p [$class "quiet"] (labels $mediaHint)
+  ]
+}.
+
 # What writes in a cell that is not only a text.
 core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html of AppEvent) {
   editor $database → database.
@@ -381,6 +452,7 @@ core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html
         $none {
           column match [
             $date {dates of place with ((_ $cells) at (place $row)) in labels},
+            $media {files of place with (files of (place $row) in column) in labels},
             $checklist {
               tasks of place with (((_ $cells) at (place $row)) match [$none {[]}, $some {_}]) and (editor $typed) in labels
             },

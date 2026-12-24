@@ -1,7 +1,15 @@
 # What a person pastes from a page of another program, as blocks. `ui/editor.js` gives the parts of the page as plain
 # values: the names of its elements, their letters and what their styles mean. Nothing of the page becomes HTML again, and
 # an address only becomes a link when it is safe.
+import "regions.espuki" only [{whole _}, {_ or an empty line}].
+
 import "blocks.espuki" only [
+  TableShape,
+  {usual look},
+  ImageSource,
+  Picture,
+  BlockContent,
+  {new _ around _},
   BlockTree,
   HeadingLevel,
   TextKind,
@@ -13,9 +21,8 @@ import "blocks.espuki" only [
 
 import "lists.espuki" only [{_ is there}].
 
-import "markdown.espuki" only [{new _ around _}].
-
 import "rich_text.espuki" only [
+  LinkAddress,
   RichText,
   TextRun,
   TextStyle,
@@ -44,6 +51,10 @@ Struct [
   $language U8String?,
   $isBox Boolean,
   $isDone Boolean,
+  # Where an image is.
+  $source U8String?,
+  # What the app wrote in the page (`own_pages.espuki`).
+  $marks (List of U8String),
   $parts (List of PagePart)
 ] → PageElement.
 
@@ -290,7 +301,7 @@ core {Reading $reading after PageElement $element with TextStyle $style} Reading
                   (element $isBox) match [$true {reading with [$isDone (element $isDone)]}, $false {reading}]
                 },
                 $false {
-                  (["ul", "ol", "menu", "blockquote", "pre", "hr"] contains tag) match [
+                  (["ul", "ol", "menu", "blockquote", "pre", "hr", "img", "table"] contains tag) match [
                     $true {reading with (special blocks in element with inner)},
                     $false {((reading at the end of a line) after parts with inner) at the end of a line}
                   ]
@@ -302,6 +313,60 @@ core {Reading $reading after PageElement $element with TextStyle $style} Reading
       ]
     }
   ]
+}.
+
+# An image of a page stays an address, which loads when the person asks. One without an address of the internet is left out.
+core {image in PageElement $element} (List of BlockTree) {
+  (element $source) match [$none {nothing}, $some {link to _}] → (LinkAddress?) link.
+  link match [
+    $none {[]},
+    $some {
+      [
+        new (BlockContent [
+          $image (Picture [$source (ImageSource [$address _]), $width nothing, $alignment nothing])
+        ]) around []
+      ]
+    }
+  ]
+}.
+
+core {elements in (List of PagePart) $parts called (List of U8String) $tags} (List of PageElement) {
+  flattened (parts map {
+    _ match [
+      $text {[]},
+      $element {
+        _ → element.
+        (tags contains (element $tag)) match [
+          $true {[element]},
+          # A table inside a cell belongs to the cell.
+          $false {
+            ((element $tag) equals "table") match [$true {[]}, $false {elements in (element $parts) called tags}]
+          }
+        ]
+      }
+    ]
+  })
+}.
+
+# A table with a paragraph or more in each cell. The first row is a header when its cells are.
+core {table in (List of PagePart) $parts with TextStyle $style} (List of BlockTree) {
+  elements in parts called ["tr"] → rows.
+  rows map {
+    (elements in (_ $parts) called ["td", "th"]) map {
+      _ → cell.
+      (style inside cell) with [$bold (style $bold)] → inner.
+      new (BlockContent [$cell nothing]) around ((blocks in (cell $parts) with inner) or an empty line)
+    } → cells.
+    new (BlockContent [$row (usual look)]) around cells
+  } → trees.
+  (first of rows) match [$none {[]}, $some {elements in (_ $parts) called ["td", "th"]}] → (List of PageElement) heads.
+  TableShape [
+    $columns [],
+    $hasHeaderRow (((length of heads) greater than 0) and (heads all {(_ $tag) equals "th"})),
+    $hasHeaderColumn false,
+    $alignment nothing
+  ] → shape.
+  whole (new (BlockContent [$table shape]) around trees)
 }.
 
 core {special blocks in PageElement $element with TextStyle $style} (List of BlockTree) {
@@ -318,7 +383,17 @@ core {special blocks in PageElement $element with TextStyle $style} (List of Blo
             $false {
               (tag equals "ol") match [
                 $true {items in parts as (TextKind [$numbered nothing]) with style},
-                $false {items in parts as (TextKind [$bulleted nothing]) with style}
+                $false {
+                  (tag equals "img") match [
+                    $true {image in element},
+                    $false {
+                      (tag equals "table") match [
+                        $true {table in parts with style},
+                        $false {items in parts as (TextKind [$bulleted nothing]) with style}
+                      ]
+                    }
+                  ]
+                }
               ]
             }
           ]

@@ -1,0 +1,226 @@
+// Images and files of a person, from the page to the folder of the workspace and back, over the real server:
+//
+//   node tests/media.mjs <program built from backend/browser.espuki> [part of the name of a test]
+
+import assert from 'node:assert/strict';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Clipboard } from './tools/dom.mjs';
+import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+
+const program = process.argv[2];
+assert(program, 'Write the path of the program.');
+
+const inPage = (act, options) => inNewPage(program, act, options);
+
+// A picture of one pixel, and after it as many bytes as a test needs. No reader of PNG looks at them.
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const picture = (size = pixel.length) => Buffer.concat([pixel, Buffer.alloc(size - pixel.length, 7)]);
+
+const files = async (folder) => (await readdir(join(folder, 'files'))).filter((name) => /\.(png|jpg|gif|webp|avif|bmp|svg|file)$/.test(name));
+
+// What a person pastes when they copied a file or a part of the screen.
+function copiedFile(name, bytes) {
+  const clipboard = new Clipboard();
+  clipboard.files = [new File([bytes], name)];
+  return clipboard;
+}
+
+async function pick(page, label, name, bytes) {
+  const field = page.field(label);
+  field.files = [new File([bytes], name)];
+  field.dispatch('change');
+}
+
+const shownBytes = async (page) => Buffer.from(await (await fetchBlob(page.all('img')[0].getAttribute('src'))).arrayBuffer());
+
+// The address of a file in the memory of the page.
+const { resolveObjectURL } = await import('node:buffer');
+const fetchBlob = async (address) => resolveObjectURL(address);
+
+const tests = {
+  async 'should keep a pasted image and show it again'() {
+    const bytes = picture(300_000);
+    await inPage(async (page, writer, folder) => {
+      writer.type('Look');
+      await page.shows('p Look|');
+      writer.paste(copiedFile('../../evil.html', bytes));
+      await page.until(() => page.plain() === 'p Look\nimage blob\np', 'the image');
+      const [name] = await files(folder);
+      // The name is one of the app, and the type is the one of the first bytes.
+      assert.match(name, /^[0-9a-z-]+\.png$/);
+      assert.deepEqual(await readFile(join(folder, 'files', name)), bytes);
+      assert.deepEqual(await shownBytes(page), bytes);
+      assert.equal((await fetchBlob(page.all('img')[0].getAttribute('src'))).type, 'image/png');
+    });
+  },
+
+  async 'should choose an image in the menu, change its width and align it'() {
+    await inPage(async (page, writer) => {
+      writer.type('/image');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Image'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => page.field('Choose an image'), 'the panel');
+      await pick(page, 'Choose an image', 'cat.png', picture());
+      await page.until(() => page.plain() === 'image blob\np', 'the image');
+      const [side] = page.all('.picture')[0].querySelectorAll('.edge');
+      side.dispatch('pointerdown', { clientX: 500, pointerId: 1 });
+      side.dispatch('pointermove', { clientX: 250 });
+      side.dispatch('pointerup', { clientX: 250 });
+      await page.until(() => page.plain() === 'image blob 50%\np', 'half of the width');
+      page.all('.picture')[0].dispatch('pointermove', { pointerType: 'mouse' });
+      page.press('Click to open menu. Drag to move');
+      await page.until(() => page.offers('Duplicate'), 'the menu of the block');
+      // The toolbar has another one, for the selected letters.
+      page.press('Color and alignment', -1);
+      await page.until(() => page.offers('75%'), 'the widths');
+      page.press('75%');
+      page.press('Align center');
+      await page.until(() => page.plain() === 'image blob 75% center\np', 'the look');
+    });
+  },
+
+  async 'should refuse a page that says that it is an image, and take it as a file'() {
+    const bytes = Buffer.from('<!doctype html><script>alert(1)</script><svg></svg>');
+    await inPage(async (page, writer, folder) => {
+      writer.type('/image');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Image'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => page.field('Choose an image'), 'the panel');
+      await pick(page, 'Choose an image', 'cat.png', bytes);
+      await page.until(() => page.has('The image format is not supported.'), 'the notice');
+      assert.deepEqual(await files(folder), []);
+      writer.paste(copiedFile('cat.png', bytes));
+      await page.until(() => page.plain() === 'file cat.png\np', 'the file');
+      assert.match((await files(folder))[0], /\.file$/);
+      const saved = new Promise((resolve) => {
+        const { createElement } = globalThis.document;
+        globalThis.document.createElement = (name) => { const node = createElement(name); if (name === 'a') node.click = () => resolve(node); return node; };
+      });
+      page.press('Save the file');
+      const link = await saved;
+      assert.equal(link.getAttribute('download'), 'cat.png');
+      const blob = await fetchBlob(link.getAttribute('href'));
+      assert.equal(blob.type, 'application/octet-stream');
+      assert.deepEqual(Buffer.from(await blob.arrayBuffer()), bytes);
+    });
+  },
+
+  async 'should refuse a file that is too large'() {
+    await inPage(async (page, writer, folder) => {
+      writer.paste(copiedFile('large.bin', Buffer.alloc(20 * 1024 * 1024 + 1)));
+      await page.until(() => page.has('The file is too large.'), 'the notice');
+      assert.deepEqual(await files(folder), []);
+    });
+  },
+
+  async 'should only load an image of the internet when the person asks'() {
+    await inPage(async (page, writer) => {
+      writer.type('/image');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Image'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => page.field('Image URL'), 'the panel');
+      page.fill('Image URL', 'javascript:alert(1)');
+      page.field('Image URL').parentNode.dispatch('submit');
+      page.fill('Image URL', 'https://appflowy.com/a.png');
+      page.field('Image URL').parentNode.dispatch('submit');
+      await page.until(() => page.plain() === 'image https://appflowy.com/a.pngLoad image\np', 'the address');
+      assert.equal(page.all('img').length, 0);
+      page.press('Load image');
+      assert.equal(page.all('img')[0].getAttribute('src'), 'https://appflowy.com/a.png');
+      assert.equal(page.all('img')[0].getAttribute('referrerpolicy'), 'no-referrer');
+      page.writer.put(0, 0);
+      // The test reads the page again after a new start, where nothing loads.
+      page.all('.block')[0].querySelector('img').remove();
+      page.all('.picture')[0].insertBefore(globalThis.document.createTextNode('https://appflowy.com/a.pngLoad image'), null);
+    });
+  },
+
+  async 'should keep images and files in a field of a database'() {
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    try {
+      await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+      await page.add('Grid');
+      await page.until(() => page.grid, 'the grid');
+      page.press('New property');
+      await page.until(() => page.offers('Files & media'), 'the kinds');
+      page.press('Files & media');
+      await page.until(() => page.fields().includes('Files & media'), 'the field');
+      if (page.dialog()) page.press('Close');
+      await page.until(() => !page.dialog(), 'no panel');
+      const cell = () => page.cell(0, 'Files & media');
+      cell().querySelector('button').dispatch('click');
+      await page.until(() => page.field('Choose a file'), 'the panel of the cell');
+      await pick(page, 'Choose a file', 'cat.png', picture());
+      await page.until(() => cell().textContent.includes('cat.png'), 'the file in the cell');
+      await page.until(() => page.dialog().querySelector('img'), 'the image in the panel');
+      await pick(page, 'Choose a file', 'notes.txt', Buffer.from('Some notes'));
+      await page.until(() => cell().textContent.includes('notes.txt'), 'the other file');
+      page.press('Delete: cat.png');
+      await page.until(() => !cell().textContent.includes('cat.png'), 'one file less');
+      assert.equal((await files(folder)).length, 2);
+      await page.leave();
+      await app.stop();
+      app = await start(program, folder);
+      page = await openPage(app.line.replace('Open ', ''));
+      await page.until(() => page.grid && page.cell(0, 'Files & media').textContent.includes('notes.txt'), 'the file again');
+      // The app deleted the image that no cell has.
+      assert.deepEqual((await files(folder)).map((name) => name.split('.')[1]), ['file']);
+    } finally {
+      page.close();
+      await app.stop();
+    }
+  },
+
+  async 'should delete the files that nothing needs when it starts, and no other one'() {
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    const again = async () => {
+      await page.leave();
+      await app.stop();
+      app = await start(program, folder);
+      page = await openPage(app.line.replace('Open ', ''));
+      await page.until(() => page.outline() !== '', 'the page');
+    };
+    try {
+      await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+      await page.add();
+      await page.shows('p');
+      page.writer.put(0, 0);
+      page.writer.paste(copiedFile('one.png', picture()));
+      await page.until(() => page.plain() === 'image blob\np', 'the first image');
+      page.writer.paste(copiedFile('two.png', picture(5000)));
+      await page.until(() => page.all('img').length === 2, 'the second image');
+      assert.equal((await files(folder)).length, 2);
+      // Undo needs the file while the page is open.
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      page.all('.picture')[0].dispatch('pointermove', { pointerType: 'mouse' });
+      page.press('Click to open menu. Drag to move');
+      await page.until(() => page.offers('Duplicate'), 'the menu');
+      page.press('Delete');
+      await page.until(() => page.all('img').length === 1, 'one image');
+      assert.equal((await files(folder)).length, 2);
+      await writeFile(join(folder, 'files', 'mine.png'), 'A file that the app did not make.');
+      await again();
+      await page.until(() => page.all('img').length === 1, 'the image that is left');
+      const left = (await files(folder)).sort();
+      assert.equal(left.length, 2);
+      assert(left.includes('mine.png'));
+      // A page in the trash still needs its images.
+      page.press('Remove, rename, and more...: Untitled');
+      await page.until(() => page.offers('Delete'), 'the menu of the page');
+      page.press('Delete');
+      await page.until(() => !page.tree().includes('Untitled'), 'no page in the tree');
+      await again();
+      assert.equal((await files(folder)).length, 2);
+    } finally {
+      page.close();
+      await app.stop();
+    }
+  },
+};
+
+process.exit(await runTests(tests) ? 0 : 1);

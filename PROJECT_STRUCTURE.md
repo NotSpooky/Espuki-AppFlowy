@@ -138,6 +138,7 @@ disk.
 | `regions.espuki` | The parts of a document that writing does not cross: cells and columns |
 | `block_tables.espuki` | What a person does with rows, columns and cells |
 | `media.espuki` | The names and the types of the images and files of a person |
+| `transfers.espuki` | Images and files on their way between the page and the disk, in parts |
 | `rich_text.espuki` | Texts with styles, colors and links |
 | `identifiers.espuki` | The names of pages, blocks, rows, fields, views and options |
 | `lists.espuki` | The splice, which every change of an order or a text is, and what else lists need |
@@ -147,7 +148,10 @@ disk.
 | `block_actions.espuki` | Turn into, duplicate, move, drop, paste |
 | `editor.espuki` | The open document: undo, the revisions for the page, the menu of `/`, the clipboard |
 | `editor_commands.espuki` | What the buttons and menus do to the editor |
-| `markdown.espuki` | Markdown as blocks |
+| `markdown.espuki`, `written_markdown.espuki` | Markdown as blocks, and blocks as Markdown and plain text |
+| `own_pages.espuki` | Documents as pages of HTML, and back |
+| `exchange.espuki` | Which form a file has, for what a person exports and imports |
+| `finding.espuki` | Find and replace |
 | `pasted_pages.espuki` | A pasted page as blocks |
 | `sign_menus.espuki` | What the menus of `/`, `@` and `:` offer |
 | `page_names.espuki` | The name and the icon that a page shows |
@@ -184,6 +188,10 @@ windows, processes or paths.
 | `clipboard.js` | What goes to the clipboard and what comes from it |
 | `grid.js` | The rows in sight, the keys, the clipboard and the edges of the columns of a grid |
 | `copy.js` | A button that copies a text |
+| `media.js` | The images and files that the page has, and the ones that it sends |
+| `picture.js` | An image of the person, such as a cover |
+| `picker.js` | A button that picks a file of the person |
+| `save_file.js` | A button that gives the person a file of theirs again |
 | `files.js` | Reads a CSV file of the person, and gives them one |
 | `app.css` | The themes, and the page for wide and small screens |
 | `table.css` | Grids, boards, the page of a row and the panels |
@@ -207,6 +215,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `run.sh` | Runs everything |
 | `editing.espuki`, `shortcuts.espuki` | The keys, the shortcuts and the actions on blocks, with the results of the original |
 | `blocks.espuki` | Tables, columns and how blocks look, with the results of the original |
+| `exports.espuki` | What the app exports and reads again: the results of the original, and many random documents |
+| `media.espuki` | What a file is by its first bytes, the names and the parts of files |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@` and `:`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |
@@ -218,10 +228,10 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `workspace.mjs`, `databases.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `databases.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
-| `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
+| `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 
@@ -238,6 +248,10 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | --- | --- |
 | `editor-messages` | The messages between `editor.espuki` and `ui/editor.js`, and how `json_values.espuki` writes them |
 | `grid-messages` | The messages between `table_editor.espuki`, `grid_view.espuki` and `ui/grid.js` |
+| `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file |
+| `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
+| `picture-widget` | What `cell_view.espuki` gives to `ui/picture.js` |
+| `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
 | `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

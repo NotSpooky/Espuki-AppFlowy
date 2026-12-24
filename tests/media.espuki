@@ -1,0 +1,134 @@
+# Images and files: what a file is by its first bytes, the names that the app makes, the parts that arrive, and the names in
+# what the disk gets. The signs come from the specifications of the formats, and the rest are the promises of the app.
+import "../backend/rich_text.espuki" only [{plain _}].
+
+import "../backend/json_values.espuki" only [{json from _}].
+
+import "../backend/blocks.espuki" only [ImageSource, Picture, BlockContent, Attachment].
+
+import "../backend/identifiers.espuki" only [{page identifier from _}, {names from _}].
+
+import "streams" only [{byte}, {utf8 bytes of _}, {byte list}].
+
+import "../backend/media.espuki".
+
+import "../backend/transfers.espuki".
+
+import "tools/cases.espuki".
+
+core {type of the bytes (byte list) $bytes} U8String {(media type of bytes) match {U8String of (_ $name)}}.
+
+core {type of the text U8String $text} U8String {type of the bytes (utf8 bytes of text)}.
+
+core {bytes from the codes U8String $codes} (byte list) {(codes split by " ") map {((byte) of (Integer from _)!)!}}.
+
+core {type cases} (List of Case) {
+  [
+    it should "know a PNG" giving (type of the bytes (bytes from the codes "137 80 78 71 13 10 26 10 0 0 0 13")) as "png",
+    it should "know a JPEG" giving (type of the bytes (bytes from the codes "255 216 255 224 0 16")) as "jpg",
+    it should "know both versions of GIF" giving ([type of the text "GIF87a…", type of the text "GIF89a…"] separated by " ") as "gif gif",
+    it should "know a WebP and no other RIFF" giving ([type of the text "RIFFabcdWEBPVP8 ", type of the text "RIFFabcdWAVEfmt "] separated by " ") as "webp file",
+    it should "know an AVIF" giving (type of the bytes ((bytes from the codes "0 0 0 32") followed by (utf8 bytes of "ftypavif"))) as "avif",
+    it should "know a BMP and no text that starts like one" giving ([
+      type of the bytes (bytes from the codes "66 77 60 0 0 0 0 0 0 0 54"),
+      type of the text "BMW is a brand"
+    ] separated by " ") as "bmp file",
+    it should "know an SVG, also after a comment" giving ([
+      type of the text "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+      type of the text "<?xml version=\"1.0\"?>\n<!-- a <b> -->\n<svg/>",
+      type of the text "\n  <!DOCTYPE svg>\n<svg/>"
+    ] separated by " ") as "svg svg svg",
+    it should "not take a page with a drawing for one" giving (type of the text "<!doctype html><script>alert(1)</script><svg></svg>") as "file",
+    it should "not take the start of a PNG for one" giving (type of the bytes (bytes from the codes "137 80 78")) as "file",
+    it should "know nothing of an empty file" giving (type of the bytes []) as "file"
+  ]
+}.
+
+core {named U8String $text} U8String {
+  (file name from text) match [$none {"refused"}, $some {web type of (type of _)}]
+}.
+
+core {name cases} (List of Case) {
+  [
+    it should "give a new file a name of the app with its type" giving (U8String of (new file 0 as (MediaType [$png nothing]) after (names from "0a1b2c3d"))) as "0a1b2c3d-0.png",
+    it should "read its names" giving ([named "a-1.png", named "a-1.svg", named "a-1.file"] separated by " ") as "image/png image/svg+xml application/octet-stream",
+    it should "refuse names that leave the folder or have another type" giving ((["../a.png", "a/b.png", "a.html", "a.png.exe", ".png", "a", ""] map {named _}) separated by " ") as "refused refused refused refused refused refused refused"
+  ]
+}.
+
+# --- Parts ---
+
+core {part U8String $data first Boolean $isFirst} UploadPart {
+  UploadPart [
+    $target (MediaTarget [$cover (page identifier from "a")!]),
+    $name "a",
+    $data data,
+    $isFirst isFirst,
+    $isLast false
+  ]
+}.
+
+core {arrived (Result of Arrival or UploadProblem) $result} U8String {
+  result match [
+    $failed {_ match {U8String of (_ $name)}},
+    $succeeded {
+      [U8String of ((_ $upload) $size), U8String of (length of (_ $bytes))] separated by " "
+    }
+  ]
+}.
+
+core {after NaturalNumber $size bytes} Upload? {Upload [$size size, $start []]}.
+
+core {part cases} (List of Case) {
+  [
+    it should "count the bytes of the parts" giving (arrived ((part "BwcH" first false) after (after 9 bytes))) as "12 3",
+    it should "start again with a first part" giving (arrived ((part "BwcH" first true) after (after 9 bytes))) as "3 3",
+    it should "take an empty file" giving (arrived ((part "" first true) after nothing)) as "0 0",
+    it should "refuse a part without its start" giving (arrived ((part "BwcH" first false) after nothing)) as "broken",
+    it should "refuse what is not in base64" giving (arrived ((part "Bwc?" first true) after nothing)) as "broken",
+    it should "take exactly the largest file" giving (arrived ((part "BwcH" first false) after (after 20971517 bytes))) as "20971520 3",
+    it should "refuse one byte more" giving (arrived ((part "BwcH" first false) after (after 20971518 bytes))) as "large"
+  ]
+}.
+
+# The parts of a file, as the page puts them together.
+core {places of a file with NaturalNumber $size bytes} U8String {
+  (0 until (Integer of size)!) map {(byte) of 7} → bytes.
+  (file name from "a.png")! → file.
+  (0 through 2) map {part (NaturalNumber of _)! of file with bytes} → parts.
+  parts map {
+    [U8String of (_ $place), (_ $isLast) match [$true {"last"}, $false {"more"}]] separated by " "
+  }; separated by ", "
+}.
+
+core {sending cases} (List of Case) {
+  [
+    it should "say which part is the last one" giving (places of a file with 240000 bytes) as "0 more, 1 last, 2 last",
+    it should "go on for one byte" giving (places of a file with 240001 bytes) as "0 more, 1 more, 2 last"
+  ]
+}.
+
+# --- Names in what the disk gets ---
+
+core {found in U8String $text} U8String {(files in the text text) map {U8String of _}; separated by " "}.
+
+core {finding cases} (List of Case) {
+  Attachment [$file (file name from "a-1.file")!, $name "\",\"file\":\"b.png\"", $size 3] → attachment.
+  [
+    it should "find the files of blocks" giving (found in ((json from (BlockContent [$file attachment])) $text)) as "a-1.file",
+    it should "find an image" giving (found in ((json from (Picture [
+      $source (ImageSource [$file (file name from "a.png")!]),
+      $width nothing,
+      $alignment nothing
+    ])) $text)) as "a.png",
+    it should "not find a name that a person wrote" giving (found in ((json from (plain "\"file\":\"c.png\"")) $text)) as ""
+  ]
+}.
+
+shell {main} Nothing {
+  check (type cases).
+  check (name cases).
+  check (part cases).
+  check (sending cases).
+  check (finding cases)
+}.

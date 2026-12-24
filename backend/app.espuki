@@ -4,6 +4,12 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "lists.espuki" only [{_ is there}].
+
+import "transfers.espuki" only [{files in the database _}, {files in _}, {files in the text _}].
+
+import "media.espuki" only [{file name from _}, FileName].
+
 import "document.espuki" only [{document of _}, {trees of _}].
 
 import "block_actions.espuki" only [{copies of _ with _}].
@@ -39,9 +45,9 @@ import "sessions.espuki".
 
 import "state.espuki".
 
-import "streams" only [{message of _}, {random list of _ bytes}].
+import "streams" only [{byte list}, {message of _}, {random list of _ bytes}].
 
-import "workspace.espuki" only [CopiedPage, Workspace].
+import "workspace.espuki" only [{files in the workspace _}, {order of _}, {names in _}, CopiedPage, Workspace].
 
 core {file for SavedFile $file in DataFolder $folder} KeptFile {
   file match [
@@ -262,6 +268,203 @@ shell {
         send (flushing) to browser.
       }.
       done app
+    },
+    $receive {
+      _ → part.
+      result of app after (receive (part $bytes) as the first (part $isFirst) in (arriving file in folder))
+    },
+    $keep {
+      _ → file.
+      (note the files (only file) in folder) match [
+        $failed {failed _},
+        $saved {
+          (flush (arriving file in folder)) match [
+            $failed {failed _},
+            $saved {
+              result of app after (rename (arriving file in folder) to (file for media file in folder))
+            }
+          ]
+        }
+      ]
+    },
+    $load {
+      _ → file.
+      done (app with the media file having (bytes of (read bytes of (file for media file in folder))))
+    }
+  ]
+}.
+
+core {bytes of (Result of (byte list)) $read} (byte list)? {read match [$failed {nothing}, $succeeded {_}]}.
+
+# --- Images and files ---
+
+core {file for media FileName $name in DataFolder $folder} KeptFile {
+  KeptFile [$folder folder, $name (["files", U8String of name] separated by "/")]
+}.
+
+# The file that is arriving from the page. Only one can, and another one takes its place.
+core {arriving file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/arriving"]}.
+
+# The names of the files that a saved line has. At the next start, the app looks whether something still needs each one.
+core {list of files in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/changed.txt"]}.
+
+core {lines of (List of FileName) $files} U8String {(files map {[U8String of _, "\n"] separated by ""}) separated by ""}.
+
+shell {note the files (List of FileName) $files in DataFolder $folder} SaveResult {
+  (first of files) match [$none {saved}, $some {add (lines of files) to (list of files in folder)}]
+}.
+
+core {only (Type $item) $value} (List of item) {[value]}.
+
+core {files in the saves (List of Save) $saves} (List of FileName) {flattened (saves map {files in the text (_ $text)})}.
+
+# The files that the app still has to find in something, and what it has to read for that. The rows of a page with a
+# database come after the page.
+Struct [
+  $files (List of FileName),
+  $pages (List of PageId),
+  $rows (List of RowPage),
+  # Something that the app cannot read may need any of the files, so then all of them stay for another start.
+  $isBroken Boolean
+] → FileSearch.
+
+core {search for (List of FileName) $files in Workspace $workspace} FileSearch {
+  files in the workspace workspace → named.
+  (workspace $trash) map {names in (_ $tree)}; flattened _ → trashed.
+  FileSearch [
+    $files (files keep {not (named contains _)}),
+    $pages ((order of workspace) followed by trashed),
+    $rows [],
+    $isBroken false
+  ]
+}.
+
+core {files in the list (Result of FileContent) $read} (List of FileName) {
+  read match [
+    $failed {[]},
+    $succeeded {
+      _ match [
+        [$missing, $problem] {[]},
+        $text {
+          (_ split by "\n") map {file name from _}; keep {_ is there}; map {_!} → names.
+          names fold from ((List of FileName) of []) {
+            ((_ $accumulated) contains (_ $item)) match [$true {_ $accumulated}, $false {(_ $accumulated) followed by [_ $item]}]
+          }
+        }
+      ]
+    }
+  ]
+}.
+
+core {FileSearch $search without (List of FileName) $found} FileSearch {search with [$files ((search $files) keep {not (found contains _)})]}.
+
+# What is left after a file.
+core {FileSearch $search after (Result of FileContent) $read of PageId $page} FileSearch {
+  search with [$pages ((search $pages) without first 1)] → rest.
+  read match [
+    $failed {search broken},
+    $succeeded {
+      _ match [
+        $missing {rest},
+        $problem {search broken},
+        $text {
+          _ → text.
+          (the file text holds a database) match [
+            $true {
+              (database in the file text) match [
+                $damaged {search broken},
+                $kept {
+                  _ $value → database.
+                  (rest without (files in the database database)) with [$rows ((rows with documents in database) map {_ of the page page})]
+                }
+              ]
+            },
+            $false {rest after the document text}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {FileSearch $search after the row (Result of FileContent) $read} FileSearch {
+  search with [$rows ((search $rows) without first 1)] → rest.
+  read match [
+    $failed {search broken},
+    $succeeded {
+      _ match [$missing {rest}, $problem {search broken}, $text {rest after the document _}]
+    }
+  ]
+}.
+
+# Only a document that has one of the names needs a closer look.
+core {FileSearch $search after the document U8String $text} FileSearch {
+  ((files in the text text) any {(search $files) contains _}) match [
+    $false {search},
+    $true {
+      (document in the file text) match [$damaged {search broken}, $kept {search without (files in (_ $value))}]
+    }
+  ]
+}.
+
+core {FileSearch $search broken} FileSearch {search with [$isBroken true]}.
+
+core {FileSearch $search is over} Boolean {
+  ((length of (search $pages)) equals 0) and ((length of (search $rows)) equals 0) → isEmpty.
+  (isEmpty or (search $isBroken)) or ((length of (search $files)) equals 0)
+}.
+
+core {next row of FileSearch $search} RowPage? {first of (search $rows)}.
+
+core {next page of FileSearch $search} PageId {(first of (search $pages))!}.
+
+core {files that FileSearch $search did not find} (List of FileName) {(search $isBroken) match [$true {[]}, $false {search $files}]}.
+
+core {FileSearch $search found out} Boolean {not (search $isBroken)}.
+
+# Reads one file after another, until every name was found or nothing is left to read.
+shell {end of FileSearch $search in DataFolder $folder} FileSearch {
+  (search is over) match [
+    $true {search},
+    $false {
+      (next row of search) match [
+        $some {end of (search after the row (read (file for row _ in folder))) in folder},
+        $none {
+          next page of search → page.
+          end of (search after (read (file for page page in folder)) of page) in folder
+        }
+      ]
+    }
+  ]
+}.
+
+shell {forget the files (List of FileName) $files in DataFolder $folder} Nothing {
+  (first of files) match [
+    $none {nothing},
+    $some {
+      (forget (file for media _ in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      forget the files (rest of files) in folder
+    }
+  ]
+}.
+
+core {(List of FileName) $files are none} Boolean {(length of files) equals 0}.
+
+# Deletes the files that changed places since the last start and that nothing needs now. This happens before a page opens, when
+# no undo or copy can need one.
+shell {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
+  files in the list (read (list of files in folder)) → changed.
+  (changed are none) match [
+    $true {nothing},
+    $false {
+      end of (search for changed in workspace) in folder → search.
+      forget the files (files that search did not find) in folder.
+      (search found out) match [
+        $true {
+          (forget (list of files in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}]
+        },
+        $false {nothing}
+      ]
     }
   ]
 }.
@@ -328,7 +531,7 @@ shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
   ]
 }.
 
-core {warning U8String $problem} U8String {["A file of a deleted page is still there. ", problem, "\n"] separated by ""}.
+core {warning U8String $problem} U8String {["A file that nothing needs is still there. ", problem, "\n"] separated by ""}.
 
 shell {
   App $app doing all of (List of Task) $tasks in DataFolder $folder on (Page of AppEvent) $page at Moment $now
@@ -354,6 +557,11 @@ shell {keep (List of Save) $saves in DataFolder $folder} SaveResult {
       ((next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]) match [$failed {failure _}, $saved {keep (rest of saves) in folder}]
     }
   ]
+}.
+
+# Notes the files that the saves name before it does them, so that none gets lost.
+shell {keep all of (List of Save) $saves in DataFolder $folder} SaveResult {
+  (note the files (files in the saves saves) in folder) match [$failed {failure _}, $saved {keep saves in folder}]
 }.
 
 # --- Events ---
@@ -382,7 +590,7 @@ shell {
     $done {
       _ → changed.
       saving changed → saving.
-      (keep (saving $saves) in folder) match [
+      (keep all of (saving $saves) in folder) match [
         $failed {changed waiting to save because _ on page},
         $saved {
           saving kept at (now $milliseconds) → kept.
@@ -443,11 +651,14 @@ core {Step $step telling U8String $notice} Step {step with [$app ((step $app) te
 
 core {file for damaged settings U8String $name in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name name]}.
 
+core {workspace of (Kept of Workspace) $kept} Workspace {kept $value}.
+
 # The step that opens a workspace. Settings that the app cannot read stay in the folder with another name, and the person
 # learns it.
 shell {
   opening (Kept of Workspace) $kept in DataFolder $folder with Names $names at Moment $now
 } (Result of Step or U8String) {
+  clean the files of (workspace of kept) in folder.
   file for (settings file) in folder → file.
   (settings in (read file)) match [
     $succeeded {succeeded with (step for kept and _ with names)},

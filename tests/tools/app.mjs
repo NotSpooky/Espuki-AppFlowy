@@ -267,6 +267,8 @@ const others = {
   column: ({ style }) => `column ${style.getPropertyValue('flex').split(' ')[0]}`,
   page: (block) => `page ${block.querySelector('.page-text').textContent}`,
   database: () => 'database',
+  image: (block) => ['image', block.querySelector('img')?.getAttribute('src').split(':')[0] ?? block.querySelector('.picture').textContent, block.querySelector('.picture').style.width, block.getAttribute('data-align')].filter(Boolean).join(' '),
+  file: (block) => `file ${block.querySelector('.file-name').textContent}`,
   outline: (block) => ['outline', ...block.querySelectorAll('.outline-item').map((item) => item.textContent)].join(' / '),
 };
 const signs = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's', code: 'm' };
@@ -281,7 +283,7 @@ export function outline(node, margin = '') {
     const kind = block.getAttribute('data-kind');
     if (others[kind]) {
       lines.push(`${margin}${others[kind](block)}`);
-      const parts = ['outline', 'divider', 'page', 'database'].includes(kind) ? '' : outline(inside, `${margin}  `);
+      const parts = ['outline', 'divider', 'page', 'database', 'image', 'file'].includes(kind) ? '' : outline(inside, `${margin}  `);
       if (parts) lines.push(parts);
       continue;
     }

@@ -56,13 +56,36 @@ core {options of Cell? $cell in Column $column} (List of SelectOption) {
           _ $settings → all.
           ($multiple in given) match [$none {[]}, $some {options _ in all}]
         },
-        [$text, $number, $date, $checkbox, $checklist, $url, $created, $modified] {[]}
+        [
+          $text,
+          $number,
+          $date,
+          $checkbox,
+          $checklist,
+          $media,
+          $url,
+          $created,
+          $modified
+        ] {[]}
       ]
     }
   ]
 }.
 
 core {names of (List of SelectOption) $options} U8String {(options map {_ $name}) separated by ","}.
+
+# The text of a cell that has more than its text: the names of its tasks or of its files. No text gives such a cell back.
+core {names of the parts of Cell $cell} U8String? {
+  cell match [
+    $checklist {(U8String?) of ((_ map {_ $name}) separated by ",")},
+    $media {(U8String?) of ((_ map {_ $name}) separated by ", ")},
+    [$text, $number, $date, $single, $multiple, $checkbox, $url] {nothing}
+  ]
+}.
+
+core {names of the parts of RowId $row in Column $column} U8String {
+  (cell of row in column) match [$none {""}, $some {(names of the parts of _) match [$none {""}, $some {_}]}]
+}.
 
 # What a person reads in a cell, as a file and a search have it.
 core {text of RowId $row with RowTimes $times in Column $column} U8String {
@@ -81,9 +104,7 @@ core {text of RowId $row with RowTimes $times in Column $column} U8String {
     $checkbox {
       ((_ $cells) at row) match [$none {""}, $some {_ match [$true {"Yes"}, $false {"No"}]}]
     },
-    $checklist {
-      ((_ $cells) at row) match [$none {""}, $some {(_ map {_ $name}) separated by ","}]
-    },
+    [$checklist, $media] {names of the parts of row in column},
     $created {(times $created) shown in (_ $settings)},
     $modified {(times $modified) shown in (_ $settings)}
   ]
@@ -201,7 +222,8 @@ core {U8String $before turns into U8String $after} Boolean {
     [$key "multiple", $value ["text", "single", "checkbox"]],
     [$key "checkbox", $value ["text", "single", "multiple"]],
     [$key "checklist", $value ["text"]],
-    [$key "url", $value ["text"]]
+    [$key "url", $value ["text"]],
+    [$key "media", $value ["text"]]
   ] → rules.
   (rules at before) match [$none {false}, $some {_ contains after}]
 }.
@@ -226,7 +248,7 @@ core {cell in U8String $text for FieldKind $kind} Cell? {
           (names in text) map {option named _ in options}; keep {_ is there}; map {_! $id} → ids.
           ((length of ids) equals 0) match [$true {nothing}, $false {Cell [$multiple ids]}]
         },
-        [$checklist, $created, $modified] {nothing}
+        [$checklist, $media, $created, $modified] {nothing}
       ]
     }
   ]
@@ -235,7 +257,7 @@ core {cell in U8String $text for FieldKind $kind} Cell? {
 # The rows of a column that have a cell.
 core {rows in Column $column} (List of RowId) {
   column match [
-    [$text, $number, $date, $single, $multiple, $checkbox, $checklist, $url] {(entries of (_ $cells)) map {_ $key}},
+    [$text, $number, $date, $single, $multiple, $checkbox, $checklist, $media, $url] {(entries of (_ $cells)) map {_ $key}},
     [$created, $modified] {[]}
   ]
 }.
@@ -243,7 +265,17 @@ core {rows in Column $column} (List of RowId) {
 core {options of kind FieldKind $kind} (List of SelectOption)? {
   kind match [
     [$single, $multiple] {_},
-    [$text, $number, $date, $checkbox, $checklist, $url, $created, $modified] {nothing}
+    [
+      $text,
+      $number,
+      $date,
+      $checkbox,
+      $checklist,
+      $media,
+      $url,
+      $created,
+      $modified
+    ] {nothing}
   ]
 }.
 
@@ -251,7 +283,17 @@ core {FieldKind $kind with options (List of SelectOption) $options} FieldKind {
   kind match [
     $single {FieldKind [$single options]},
     $multiple {FieldKind [$multiple options]},
-    [$text, $number, $date, $checkbox, $checklist, $url, $created, $modified] {kind}
+    [
+      $text,
+      $number,
+      $date,
+      $checkbox,
+      $checklist,
+      $media,
+      $url,
+      $created,
+      $modified
+    ] {kind}
   ]
 }.
 
@@ -280,8 +322,8 @@ core {
   ]
 }.
 
-# A field: its name, its column, and the cells that it could not turn into the type that it has now. They come back when
-# the field gets their type again, unless the person wrote something else there.
+# A field: its name, its column, and the cells whose type it had before and that the ones of its type now cannot give back.
+# They come back when the field gets their type again, unless the person wrote something else there.
 Struct [$name U8String, $column Column, $earlier (Map [$key RowId, $value Cell])] → Field.
 
 Struct [$field Field, $names Names] → RetypedField.
@@ -324,8 +366,22 @@ core {Field $field turned into FieldKind $wanted after Names $names} RetypedFiel
     step $item → pair.
     (column having (cell in (pair $second) for kind) for (pair $first)) match [$none {column}, $some {_}]
   } → filled.
+  rows fold from (field $earlier) {
+    _ → step.
+    step $accumulated → cells.
+    step $item → row.
+    # A text that is still the names of a cell from before stands for that cell.
+    ((cells at row) match [$none {nothing}, $some {names of the parts of _}]) → kept.
+    (cell of row in before) match [
+      $none {cells},
+      $some {
+        _ → cell.
+        ((kept is there) and (kept equals (text of row with (no times) in before))) match [$true {cells}, $false {cells with row as cell}]
+      }
+    ]
+  } → known.
   # What the field had with this type before comes back.
-  (entries of (field $earlier)) fold from filled {
+  (entries of known) fold from filled {
     _ → step.
     step $accumulated → column.
     step $item → entry.
@@ -336,13 +392,11 @@ core {Field $field turned into FieldKind $wanted after Names $names} RetypedFiel
       $false {column}
     ]
   } → column.
-  rows fold from (field $earlier) {
-    _ → step.
-    step $item → row.
-    (cell of row in before) match [$none {step $accumulated}, $some {(step $accumulated) with row as _}]
-  } → known.
-  # Only the cells that are not in the column now are worth keeping.
-  (entries of known) keep {(cell of (_ $key) in column) equals nothing} → left.
+  (entries of known) keep {
+    _ → entry.
+    cell of (entry $key) in column → cell.
+    (cell equals nothing) or (((names of the parts of (entry $value)) is there) and (not (cell equals (entry $value))))
+  } → left.
   RetypedField [
     $field (Field [
       $name (field $name),

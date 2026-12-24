@@ -1,5 +1,6 @@
 # The files of the app: the only code that reads and writes the disk. The folder has the file `workspace.txt`, a file in
-# `pages` for each page, and one in `rows` for each row of a database with a document.
+# `pages` for each page, one in `rows` for each row of a database with a document, and the images and files of the person in
+# `files`.
 #
 # A whole file goes to a new one first, which then takes the place of the old one in one step, after the disk has it. So
 # a crash or a full disk leaves the old file or the new one. A change is a line at the end of a file. When only a part of
@@ -136,6 +137,44 @@ shell {put U8String $text in SystemStream $stream} SaveResult {
   ]
 }.
 
+# Writes some bytes to a stream and closes it, also when the write fails.
+shell {put the bytes (byte list) $bytes in SystemStream $stream} SaveResult {
+  write bytes to stream → written.
+  close stream → closed.
+  written match [
+    $failed {save failure _},
+    $succeeded {closed match [$failed {save failure _}, $succeeded {saved}]}
+  ]
+}.
+
+# A part of a file that is arriving. The first one starts it again.
+shell {receive (byte list) $bytes as the first Boolean $isFirst in KeptFile $file} SaveResult {
+  isFirst match [
+    $true {open file (file path file) to write},
+    $false {open file (file path file) to append}
+  ]; match [$failed {save failure _}, $succeeded {put the bytes bytes in _}]
+}.
+
+core {bytes or a problem (Result of (byte list) or SystemError) $read} (Result of (byte list)) {
+  read match [
+    $failed {[$failed (ValidationError [$message (message of _)])]},
+    $succeeded {[$succeeded _]}
+  ]
+}.
+
+core {no bytes because SystemError $problem} (Result of (byte list)) {[$failed (ValidationError [$message (message of problem)])]}.
+
+input {read bytes of KeptFile $file} (Result of (byte list)) {
+  open file (file path file) to read; match [
+    $failed {no bytes because _},
+    $succeeded {
+      _ → stream.
+      all bytes of stream → bytes.
+      close stream; match [$failed {no bytes because _}, $succeeded {bytes or a problem bytes}]
+    }
+  ]
+}.
+
 # Adds a line at the end of a file that exists.
 shell {add U8String $line to KeptFile $file} SaveResult {
   open file (file path file) to append; match [$failed {save failure _}, $succeeded {put line in _}]
@@ -232,6 +271,7 @@ core {refused claim U8String $problem} Claim {Claim [$refused problem]}.
 shell {claim the folder DataFolder $folder} Claim {
   make the folders (folders down to ("pages" inside folder)).
   make the folders (folders down to ("rows" inside folder)).
+  make the folders (folders down to ("files" inside folder)).
   file handle of ("lock" inside folder) as "a"; match [
     $failed {refused claim (_ $message)},
     $succeeded {

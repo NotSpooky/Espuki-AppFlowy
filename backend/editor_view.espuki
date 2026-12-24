@@ -1,9 +1,11 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
+import "finding.espuki" only [{place of the match in _ among _}, Match].
+
 import "page_names.espuki" only [{icon of _}, {name of _ in _}].
 
 import "moments.espuki" only [{day in _}, {_ as _}, DateFormat].
 
-import "workspace.espuki" only [{_ of _}, Page, {page _ in _}].
+import "workspace.espuki" only [{_ is locked in _}, {_ of _}, Page, {page _ in _}].
 
 import "sign_menus.espuki" only [{_ or none}, {pages for _ from _}].
 
@@ -12,6 +14,7 @@ import "identifiers.espuki" only [PageId].
 import "block_looks.espuki" only [LookChoices, {look choices of _}].
 
 import "block_panels.espuki" only [
+  {media panel for _ in _},
   {emojis found by _ in _ for _},
   {table panel for _ in _ and _},
   {languages panel for _ with _ chosen in _},
@@ -37,7 +40,7 @@ import "drafts.espuki" only [{kind of _ in _}, Selection, {_ is a caret}].
 
 import "editing.espuki" only [Mark, {_ has _}, {styles of the selection in _}].
 
-import "editor.espuki" only [DayPlace, LinkPlace, Editor, Panel, PageStep, {draft of _}].
+import "editor.espuki" only [{matches in _}, DayPlace, LinkPlace, Editor, Panel, PageStep, {draft of _}].
 
 import "editor_commands.espuki" only [EditorCommand, {place _ in _}].
 
@@ -87,7 +90,12 @@ Struct [
   $copiedCode U8String,
   $changeIcon U8String,
   $trashHint U8String,
-  $openPage U8String
+  $openPage U8String,
+  $loadingImage U8String,
+  $noImageShown U8String,
+  $loadImage U8String,
+  $saveFile U8String,
+  $noFile U8String
 ] → EditorLabels.
 
 # A revision without what is only for the editor.
@@ -114,6 +122,11 @@ Struct [
   $isMenuOpen Boolean,
   # The pages that the page of the editor asked for.
   $pages (List of NamedPage),
+  # The first matches of a search, and which one the person is at.
+  $matches (List of Match),
+  $match NaturalNumber?,
+  # Whether nobody can write now.
+  $isLocked Boolean,
   $labels EditorLabels
 ] → ShownEditor.
 
@@ -145,7 +158,12 @@ core {labels for the editor in Labels $labels} EditorLabels {
     $copiedCode (labels $copiedCode),
     $changeIcon (labels $changeIcon),
     $trashHint (labels $trashHint),
-    $openPage (labels $openPage)
+    $openPage (labels $openPage),
+    $loadingImage (labels $loadingImage),
+    $noImageShown (labels $noImageShown),
+    $loadImage (labels $loadImage),
+    $saveFile (labels $saveFile),
+    $noFile (labels $noFile)
   ]
 }.
 
@@ -174,6 +192,7 @@ core {PageId $page as App $app names it} NamedPage {
 }.
 
 core {shown Editor $editor in App $app} ShownEditor {
+  matches in editor → matches.
   ShownEditor [
     $start (editor $start),
     $revisions ((editor $news) map {ShownRevision [$number (_ $number), $steps (_ $steps)]}),
@@ -183,6 +202,9 @@ core {shown Editor $editor in App $app} ShownEditor {
     # Without anything to choose, the keys go on writing.
     $isMenuOpen ((length of ((items of the menu in app) or none)) greater than 0),
     $pages ((editor $named) map {_ as app names it}),
+    $matches (first 2000 of matches),
+    $match ((editor $search) match [$none {nothing}, $some {place of the match in _ among (length of matches)}]),
+    $isLocked ((page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]),
     $labels (labels for the editor in (app $labels))
   ]
 }.
@@ -391,6 +413,87 @@ core {emojis panel for U8String $search in Labels $labels} (Html of AppEvent) {
   ] [emojis found by search in labels for {EditorCommand [$emoji _]}]
 }.
 
+# Find and replace, over the document.
+core {search bar of Editor $editor in Labels $labels} (Html of AppEvent) {
+  (editor $search) match [
+    $none {no html},
+    $some {
+      _ → search.
+      length of (matches in editor) → count.
+      place of the match in search among count → place.
+      (count equals 0) → isNone.
+      isNone match [
+        $true {((search $wanted) equals "") match [$true {""}, $false {labels $noResult}]},
+        $false {[U8String of (place plus 1)!, U8String of count] separated by " / "}
+      ] → said.
+      $form [
+        $class "search-bar",
+        $role "search",
+        $ariaLabel (labels $findReplace),
+        $onsubmit (doing (EditorCommand [$nextMatch nothing]))
+      ] [
+        $input [
+          $type "search",
+          $value (search $wanted),
+          $ariaLabel (labels $find),
+          $placeholder (labels $find),
+          $autofocus true,
+          $oninput (with text {doing (EditorCommand [$sought _])}),
+          $onkeydown ((doing (EditorCommand [$closedFind nothing])) on key "Escape")
+        ] [],
+        $output [$class "quiet"] said,
+        $button [
+          $type "button",
+          $ariaPressed (search $isCaseSensitive),
+          $class ["icon", "chosen" when (search $isCaseSensitive)],
+          $ariaLabel (labels $caseSensitive),
+          $title (labels $caseSensitive),
+          $onclick (doing (EditorCommand [$switchedCase nothing]))
+        ] "Aa",
+        $button [
+          $type "button",
+          $class "icon",
+          $ariaLabel (labels $previousMatch),
+          $title (labels $previousMatch),
+          $disabled isNone,
+          $onclick (doing (EditorCommand [$previousMatch nothing]))
+        ] "↑",
+        $button [
+          $type "button",
+          $class "icon",
+          $ariaLabel (labels $nextMatch),
+          $title (labels $nextMatch),
+          $disabled isNone,
+          $onclick (doing (EditorCommand [$nextMatch nothing]))
+        ] "↓",
+        $button [
+          $type "button",
+          $class "icon",
+          $ariaLabel (labels $close),
+          $title (labels $close),
+          $onclick (doing (EditorCommand [$closedFind nothing]))
+        ] "✕",
+        $input [
+          $value (search $replacement),
+          $ariaLabel (labels $replace),
+          $placeholder (labels $replace),
+          $oninput (with text {doing (EditorCommand [$replacement _])})
+        ] [],
+        $button [
+          $type "button",
+          $disabled isNone,
+          $onclick (doing (EditorCommand [$replaced nothing]))
+        ] (labels $replace),
+        $button [
+          $type "button",
+          $disabled isNone,
+          $onclick (doing (EditorCommand [$replacedAll nothing]))
+        ] (labels $replaceAll)
+      ]
+    }
+  ]
+}.
+
 core {menus of Editor $editor in App $app} (Html of AppEvent) {
   app $labels → labels.
   draft of editor → draft.
@@ -430,7 +533,8 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
       (kind of (search $block) in draft) match [$none {nothing}, $some {(($code in _) match [$none {nothing}, $some {_}])}] → (U8String?) now.
       languages panel for search with now chosen in labels
     },
-    $table {table panel for _ in draft and labels}
+    $table {table panel for _ in draft and labels},
+    $media {media panel for _ in labels}
   ] → panel.
   # A tap on the rest of the page closes what is open.
   group of [

@@ -197,6 +197,33 @@ core {new cells under NaturalNumber $place where Condition $condition} U8String 
 }.
 
 # pre_fill_row_according_to_filter_test.rs
+core {
+  name of the rows with files after (Block [$input ViewSettings, $result ViewSettings]) $change
+} U8String {
+  (files grid) with settings change → database.
+  (rows shown in (main view of database) of database) in field 0 of database
+}.
+
+core {with files Boolean $hasFiles} U8String {
+  name of the rows with files after {
+    _ with [$filters [Filter [$field (field 1), $condition (Condition [$media hasFiles])]]]
+  }
+}.
+
+core {files backwards Boolean $isDescending} U8String {
+  name of the rows with files after {_ with [$sorts [Sort [$field (field 1), $isDescending isDescending]]]}
+}.
+
+# media_filter.rs and media_type_option.rs: a field for files only knows if a cell has some.
+core {files cases} (List of Case) {
+  [
+    it should "find rows with files" giving (with files true) as "A,C",
+    it should "find rows without files" giving (with files false) as "B,D",
+    it should "sort the rows with files first" giving (files backwards false) as "A,C,B,D",
+    it should "sort the rows with files first when the order is backwards" giving (files backwards true) as "A,C,B,D"
+  ]
+}.
+
 core {new row cases} (List of Case) {
   [
     it should "fill the text of a filter" giving (new cells under 0 where (text (TextCondition [$contains nothing]) "sample")) as "sample",
@@ -213,7 +240,14 @@ core {new row cases} (List of Case) {
 }.
 
 core {all cases} (List of Case) {
-  flattened [filter cases, sort cases, group cases, calculation cases, new row cases]
+  flattened [
+    filter cases,
+    sort cases,
+    files cases,
+    group cases,
+    calculation cases,
+    new row cases
+  ]
 }.
 
 shell {main} Nothing {check (all cases)}.

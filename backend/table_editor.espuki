@@ -3,26 +3,26 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "conversions.espuki" only [
+  {trimmed _},
+  {options of kind _},
+  {_ as _ after _},
+  RowTimes,
+  {option colors},
+  Field
+].
+
 import "arranging.espuki" only [
+  {result of _ for _ in _ of _},
+  {groups of _ by _ in _ at _},
+  {cells that pass in _ of _},
+  {rows shown in _ of _},
   Group,
   {cell for _ after _ with _ in _},
-  {cells that pass in _ of _},
-  {groups of _ by _ in _ at _},
-  {result of _ for _ in _ of _},
-  {rows shown in _ of _},
   {_ can make groups}
 ].
 
 import "columns.espuki".
-
-import "conversions.espuki" only [
-  Field,
-  RowTimes,
-  {_ as _ after _},
-  {option colors},
-  {options of kind _},
-  {trimmed _}
-].
 
 import "amounts.espuki" only [{plain text of _}].
 
@@ -426,7 +426,20 @@ core {
   ]
 }.
 
-core {FieldKind $kind is written as a text} Boolean {["text", "number", "url"] contains (name of kind kind)}.
+core {FieldKind $kind is written as a text} Boolean {
+  kind match [
+    [$text, $number, $url] {true},
+    [$single, $multiple, $date, $checklist, $checkbox, $media, $created, $modified] {false}
+  ]
+}.
+
+# Whether a cell opens a panel to write in it.
+core {FieldKind $kind is written in a panel} Boolean {
+  kind match [
+    [$single, $multiple, $date, $checklist, $media] {true},
+    [$text, $number, $url, $checkbox, $created, $modified] {false}
+  ]
+}.
 
 # The text that a person changes in a cell. A number shows without its format.
 core {text to write at CellPlace $place in Database $database} U8String {
@@ -436,7 +449,7 @@ core {text to write at CellPlace $place in Database $database} U8String {
       _ match [
         [$text, $url] {_},
         $number {plain text of _},
-        [$date, $single, $multiple, $checkbox, $checklist] {""}
+        [$date, $single, $multiple, $checkbox, $checklist, $media] {""}
       ]
     }
   ]
@@ -468,7 +481,7 @@ core {TableEditor $editor choosing CellPlace $place at Moment $now} TableEditor 
           ]
         },
         $false {
-          (["single", "multiple", "date", "checklist"] contains (name of kind kind)) match [$true {next with [$panel (TablePanel [$cell place])]}, $false {next}]
+          (kind is written in a panel) match [$true {next with [$panel (TablePanel [$cell place])]}, $false {next}]
         }
       ]
     }
@@ -910,7 +923,7 @@ core {
         $some {
           _ → chosen.
           (cell of (chosen $row) and field in database) → before.
-          (["single", "multiple"] contains (name of kind (kind at chosen in database)!)) and (not ((ids in before) contains option)) → isNew.
+          ((options of kind (kind at chosen in database)!) is there) and (not ((ids in before) contains option)) → isNew.
           isNew match [
             $true {
               changing chosen with (CellChange [$option option]) in ((database after all of added)!) at now
@@ -931,7 +944,7 @@ core {ids in Cell? $cell} (List of OptionId) {
       _ match [
         $single {[_]},
         $multiple {_},
-        [$text, $number, $date, $checkbox, $checklist, $url] {[]}
+        [$text, $number, $date, $checkbox, $checklist, $media, $url] {[]}
       ]
     }
   ]

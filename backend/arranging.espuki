@@ -1,6 +1,8 @@
 # What a view of a database shows: the rows that its filters let pass, in the order of its sorts, in their groups, and the
 # calculations below its columns. The rules are the ones of the original (`services/filter`, `services/sort`,
 # `services/group` and `services/calculations` of `rust-lib/flowy-database2`).
+import "conversions.espuki" only [{text of _ with _ in _}, RowTimes, {options of _ in _}].
+
 import "amounts.espuki" only [
   Amount,
   AmountFormat,
@@ -13,8 +15,6 @@ import "amounts.espuki" only [
 ].
 
 import "columns.espuki".
-
-import "conversions.espuki" only [RowTimes, {options of _ in _}, {text of _ with _ in _}].
 
 import "database.espuki".
 
@@ -150,14 +150,24 @@ core {day of RowId $row in Column $column of Database $database} Day? {
     $date {((_ $cells) at row) match [$none {nothing}, $some {(_ $start) $day}]},
     $created {day of ((times of row in database) $created)},
     $modified {day of ((times of row in database) $modified)},
-    [$text, $number, $single, $multiple, $checkbox, $checklist, $url] {nothing}
+    [$text, $number, $single, $multiple, $checkbox, $checklist, $media, $url] {nothing}
   ]
 }.
 
 core {written RowId $row in Column $column} U8String {
   column match [
     [$text, $url] {((_ $cells) at row) match [$none {""}, $some {_}]},
-    [$number, $date, $single, $multiple, $checkbox, $checklist, $created, $modified] {""}
+    [
+      $number,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $media,
+      $created,
+      $modified
+    ] {""}
   ]
 }.
 
@@ -172,6 +182,7 @@ core {amount of RowId $row in Column $column} Amount? {
       $multiple,
       $checkbox,
       $checklist,
+      $media,
       $created,
       $modified
     ] {nothing}
@@ -189,6 +200,7 @@ core {RowId $row is checked in Column $column} Boolean {
       $single,
       $multiple,
       $checklist,
+      $media,
       $created,
       $modified
     ] {false}
@@ -206,6 +218,7 @@ core {items of RowId $row in Column $column} (List of ChecklistItem) {
       $date,
       $single,
       $multiple,
+      $media,
       $created,
       $modified
     ] {[]}
@@ -250,6 +263,11 @@ core {test of Filter $filter in Database $database} (Block [$input RowId, $resul
     $checklist {
       _ → isComplete.
       {((items of _ in column) are complete) equals isComplete} → (Block [$input RowId, $result Boolean]) test.
+      test
+    },
+    $media {
+      _ → hasFiles.
+      {((length of (files of _ in column)) greater than 0) equals hasFiles} → (Block [$input RowId, $result Boolean]) test.
       test
     }
   ]
@@ -361,6 +379,12 @@ core {(List of RowId) $rows after Sort $sort in Database $database} (List of Row
       } backwards isDescending
     },
     $checklist {rows by {part that is done of (items of _ in column)} backwards isDescending},
+    # The rows with files go before the ones without them, as in the original.
+    $media {
+      rows by {
+        ((length of (files of _ in column)) greater than 0) match [$true {(Integer?) of 1}, $false {nothing}]
+      } backwards isDescending
+    },
     $created {
       rows by {(Integer?) of (((times of _ in database) $created) $milliseconds)} backwards isDescending
     },
@@ -442,14 +466,25 @@ core {
         $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
       ]
     },
-    [$text, $number, $checklist] {[]}
+    [$text, $number, $checklist, $media] {[]}
   ] → keys.
   ((length of keys) equals 0) match [$true {[none]}, $false {keys}]
 }.
 
+# Whether a field has a day in each cell, or a time.
+core {FieldKind $kind is of a date} Boolean {
+  kind match [
+    [$date, $created, $modified] {true},
+    [$text, $number, $single, $multiple, $checkbox, $checklist, $url, $media] {false}
+  ]
+}.
+
 # Whether a board can have its columns from a field.
 core {FieldKind $kind can make groups} Boolean {
-  ["single", "multiple", "checkbox", "url", "date", "created", "modified"] contains (name of kind kind)
+  kind match [
+    [$single, $multiple, $checkbox, $url, $date, $created, $modified] {true},
+    [$text, $number, $checklist, $media] {false}
+  ]
 }.
 
 # The groups that are there without any row: the options, or the two of a checkbox.
@@ -457,7 +492,7 @@ core {groups without rows in Column $column} (List of GroupKey) {
   column match [
     [$single, $multiple] {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
     $checkbox {[GroupKey [$checked true], GroupKey [$checked false]]},
-    [$url, $date, $created, $modified, $text, $number, $checklist] {[none]}
+    [$url, $date, $created, $modified, $text, $number, $checklist, $media] {[none]}
   ]
 }.
 
@@ -526,7 +561,7 @@ core {options of Cell? $cell} (List of OptionId) {
       _ match [
         $multiple {_},
         $single {[_]},
-        [$text, $number, $date, $checkbox, $checklist, $url] {[]}
+        [$text, $number, $date, $checkbox, $checklist, $media, $url] {[]}
       ]
     }
   ]
@@ -694,7 +729,7 @@ core {cell that passes Filter $filter in Database $database} Cell? {
       ]
     },
     $checkbox {_ match [$true {Cell [$checkbox true]}, $false {nothing}]},
-    $checklist {nothing}
+    [$checklist, $media] {nothing}
   ]
 }.
 

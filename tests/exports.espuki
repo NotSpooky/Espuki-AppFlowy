@@ -1,0 +1,312 @@
+# What the app exports and reads again. The first results are the ones of the original (`simple_table_markdown_test.dart`,
+# `markdown_parser_test.dart` and its writers in `editor_plugins/parsers`). The others are promises about all documents, on
+# some of them: a page of HTML gives the same document, and Markdown gives what `held in markdown` says that it can hold.
+import "../backend/moments.espuki" only [{day in _}].
+
+import "../backend/identifiers.espuki" only [{page identifier from _}].
+
+import "../backend/regions.espuki" only [{usual column}].
+
+import "../backend/own_pages.espuki" only [{blocks in the own page _}, {page of _ called _ named by _}].
+
+import "../backend/json_values.espuki" only [{json from _}].
+
+import "../backend/drafts.espuki" only [{draft of _ with _ and _}].
+
+import "../backend/lists.espuki" only [{_ is there}].
+
+import "../backend/block_actions.espuki" only [{copies of _ with _}].
+
+import "../backend/workspace.espuki" only [{_ of _}].
+
+import "../backend/markdown.espuki" only [{_ with numbers that go on}, {blocks in the markdown _}].
+
+import "../backend/rich_text.espuki" only [
+  {mention of _},
+  Mention,
+  {link to _},
+  {_ and _},
+  {plain _},
+  {no text},
+  {_ styled as _},
+  {_ is empty},
+  {_ from _},
+  BackgroundColor,
+  {_ until _},
+  TextColor,
+  {rich text of _},
+  {part of _ from _ until _},
+  {_ is a space},
+  {plain style},
+  {letters of _},
+  {size of _},
+  TextRun,
+  RichText
+].
+
+import "../backend/blocks.espuki" only [
+  {paragraph},
+  HeadingLevel,
+  Outline,
+  {usual look},
+  {new _ around _},
+  BlockContent,
+  {_ written with _},
+  {written part of _},
+  TableShape,
+  TextKind,
+  BlockTree
+].
+
+import "../backend/document.espuki" only [{document of _}, {trees of _}, {_ of _}].
+
+import "../backend/written_markdown.espuki".
+
+import "changes.espuki" only [{run _ from _}].
+
+import "tools/cases.espuki".
+
+import "tools/outline.espuki".
+
+import "tools/page_parts.espuki".
+
+core {test namer} PageNamer {{["Page ", U8String of _] separated by ""}}.
+
+core {blocks U8String $written} (List of BlockTree) {trees of ((draft written) $document)}.
+
+core {(List of BlockTree) $trees as an outline} U8String {
+  outline of (draft of (document of ((copies of trees with (test names)) $trees))! with nothing and (test names))
+}.
+
+core {markdown U8String $written} U8String {markdown of (blocks written) named by (test namer)}.
+
+core {outline of the markdown U8String $text} U8String {(blocks in the markdown text) as an outline}.
+
+core {writing cases} (List of Case) {
+  [
+    # simple_table_markdown_test.dart
+    it should "write a table" giving (markdown "table 160 160\n  row\n    cell\n      p Index\n    cell\n      p First Name\n  row\n    cell\n      p 1\n    cell\n      p Sheryl") as "|Index|First Name|\n|---|---|\n|1|Sheryl|\n",
+    # callout_node_parser.dart, file_block_node_parser.dart, custom_image_node_parser.dart
+    it should "write a callout with its icon" giving (markdown "c Words") as "> 📌\n> Words\n",
+    it should "write a file as a link" giving (markdown "file a-1.file 5 notes.pdf") as "[notes.pdf](files/a-1.file \"5 bytes\")\n",
+    it should "write an image" giving (markdown "image https://appflowy.com/a.png") as "![](https://appflowy.com/a.png)\n",
+    # bulleted_list_node_parser.dart, todo_list_node_parser.dart, toggle_list_node_parser.dart
+    it should "write lists with the blocks inside" giving (markdown "b One\n  t Two\n    x Three\nn3 Four\nn Five\ng Six\n  p Seven") as "* One\n\t- [ ] Two\n\t\t- [x] Three\n3. Four\n4. Five\n- Six\n\tSeven\n",
+    it should "write headings, quotes, code and lines" giving (markdown "h2 Title\nq Words\n  p Inside\ncode a/  b\n---\np End") as "## Title\n\n> Words\n> Inside\n\n```\na\n  b\n```\n\n---\n\nEnd\n",
+    it should "write signs that are only letters with an escape" giving (markdown "p # a * b_c [d] 1. x\np 1. a\np - b") as "\\# a \\* b\\_c \\[d\\] 1. x\n\n1\\. a\n\n\\- b\n",
+    it should "write only letters" giving (plain text of (blocks "h1 Title\nb One\n  x Two\n---\nfile a-1.file 5 notes.pdf\npage b2") named by (test namer)) as "Title\nOne\nTwo\nnotes.pdf\nPage b2\n"
+  ]
+}.
+
+core {reading cases} (List of Case) {
+  [
+    # simple_table_markdown_test.dart
+    it should "read a table" giving (outline of the markdown "|A|B|\n|---|:-:|\n|D||") as "table 160 160:center\n  row\n    cell\n      p A\n    cell\n      p B\n  row\n    cell\n      p D\n    cell\n      p",
+    it should "not read a table without its line of signs" giving (outline of the markdown "|A|B|\n|D|E|") as "p |A|B|\np |D|E|",
+    it should "keep names with `_`, as other programs do" giving (outline of the markdown "a_b_c and __d__") as "p a_b_c and <b:d>",
+    it should "read escapes" giving (outline of the markdown "\\# a \\*b\\* \\\\ `c\\*`") as "p # a *b* \\ <m:c\\*>",
+    it should "read code with backquotes inside" giving (outline of the markdown "`` a`b ``\n````\n```\nx\n````") as "p <m:a`b>\ncode ```/x",
+    it should "read a callout" giving (outline of the markdown "> 📌\n> Words\n> - One") as "c Words\n  b One",
+    it should "read code inside an item" giving (outline of the markdown "- One\n  ```rust\n  a\n    b\n  ```") as "b One\n  code a/  b",
+    it should "only give a number to the first item" giving (outline of the markdown "3. a\n4. b\n\n5. c") as "n3 a\nn b\nn c"
+  ]
+}.
+
+# --- What Markdown can hold ---
+
+# The spaces at the ends of some letters with a style go outside of its signs, and a new line has no style. A link keeps both.
+core {TextRun $run held in markdown} (List of TextRun) {
+  (run $style) with [$color nothing, $background nothing] → style.
+  ((style $mention) is there) match [
+    $true {
+      [
+        TextRun [$text (run $text), $style ((plain style) with [$mention (style $mention)])]
+      ]
+    },
+    $false {
+      (plain style) with [$link (style $link)] → loose.
+      (run $text) split by "\n" → lines.
+      (flattened (lines map {
+        (List of Char) of _ → letters.
+        (first of ((letters numbered) keep {not ((_ $item) is a space)})) match [$none {length of letters}, $some {_ $index}] → start.
+        (last of ((letters numbered) keep {not ((_ $item) is a space)})) match [$none {length of letters}, $some {((_ $index) plus 1)!}] → end.
+        (style $code) match [
+          $true {[TextRun [$text (U8String of letters), $style style]]},
+          $false {
+            [
+              TextRun [$text (U8String of (first start of letters)), $style loose],
+              TextRun [$text (U8String of (letters from start until end)), $style style],
+              TextRun [$text (U8String of (letters without first end)), $style loose]
+            ]
+          }
+        ]; _ followed by [TextRun [$text "\n", $style loose]]
+      })) without last 1
+    }
+  ]
+}.
+
+# The spaces at the ends of a line go away, unless they are code.
+core {RichText $text without the spaces at its ends} RichText {
+  size of text → count.
+  (count equals 0) match [
+    $true {text},
+    $false {
+      ((part of text from (count minus 1)! until count) is only a space) match [
+        $true {(text until (count minus 1)!) without the spaces at its ends},
+        $false {
+          ((text until 1) is only a space) match [$true {(text from 1) without the spaces at its ends}, $false {text}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {RichText $letter is only a space} Boolean {
+  ([" ", "\t"] contains (letters of letter)) and (not ((((letter $runs) at 0) $style) $code))
+}.
+
+core {RichText $text held in a line of markdown} RichText {
+  (rich text of (flattened ((text $runs) map {_ held in markdown}))) without the spaces at its ends
+}.
+
+core {TextKind $kind around RichText $text and (List of BlockTree) $inside} BlockTree {new (kind written with text) around inside}.
+
+core {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
+  numbers of trees → numbers.
+  flattened ((trees numbered) map {
+    _ → place.
+    place $item → tree.
+    (tree $inside) held in markdown → inside.
+    (tree $content) match [
+      $written {
+        _ → written.
+        (written $text) held in a line of markdown → text.
+        (written $kind) → kind.
+        kind match [
+          $paragraph {
+            ((size of text) equals 0) match [$true {inside}, $false {[kind around text and inside]}]
+          },
+          [$heading, $bulleted, $todo, $quote, $callout] {[kind around text and inside]},
+          $numbered {[(TextKind [$numbered (numbers at (place $index))]) around text and inside]},
+          $toggle {
+            (_ $level) match [
+              $none {[(TextKind [$bulleted nothing]) around text and inside]},
+              $some {[(TextKind [$heading _]) around text and []] followed by inside}
+            ]
+          },
+          $code {[kind around (written $text) and inside]}
+        ]
+      },
+      $image {
+        [
+          new (BlockContent [$image (_ with [$width nothing, $alignment nothing])]) around []
+        ]
+      },
+      $outline {
+        [
+          new (BlockContent [$outline (Outline [$depth (HeadingLevel of 6), $background nothing])]) around []
+        ]
+      },
+      [$divider, $file, $page, $database] {[tree]},
+      [$columns, $column, $row, $cell] {inside},
+      $table {[_ and (tree $inside) as a table of markdown]}
+    ]
+  })
+}.
+
+# The text of the blocks of a cell in one paragraph. A line alone in a cell is nothing.
+core {TableShape $shape and (List of BlockTree) $rows as a table of markdown} BlockTree {
+  (shape $columns) map {
+    (usual column) with [$look ((usual look) with [$alignment ((_ $look) $alignment)])]
+  } → columns.
+  rows map {
+    (_ $inside) map {
+      _ $inside → inside.
+      (texts in inside) keep {not (_ is empty)} → texts.
+      (texts fold from (no text) {
+        _ → step.
+        (step $accumulated) → before.
+        (before is empty) match [$true {step $item}, $false {(before and (plain "\n")) and (step $item)}]
+      }) without the spaces at its ends → text.
+      # An image alone in its cell stays one.
+      (((length of inside) equals 1) and ((written part of ((inside at 0) $content)) equals nothing)) match [$true {inside held in markdown}, $false {[paragraph around text and []]}]; new (BlockContent [$cell nothing]) around _
+    } → cells.
+    new (BlockContent [$row (usual look)]) around cells
+  } → held.
+  TableShape [
+    $columns columns,
+    $hasHeaderRow false,
+    $hasHeaderColumn false,
+    $alignment nothing
+  ] → plainShape.
+  new (BlockContent [$table plainShape]) around held
+}.
+
+core {texts in (List of BlockTree) $trees} (List of RichText) {
+  flattened (trees map {
+    _ → tree.
+    (written part of (tree $content)) match [
+      $none {[]},
+      $some {[rich text of (flattened (((_ $text) $runs) map {_ held in markdown}))]}
+    ]; _ followed by (texts in (tree $inside))
+  })
+}.
+
+# --- Many documents ---
+
+core {(List of BlockTree) $trees in one form} U8String {(json from ((copies of trees with (test names)) $trees)) $text}.
+
+# The documents after some random actions of `changes.espuki`.
+core {random trees NaturalNumber $seed} (List of BlockTree) {trees of ((last of (run 40 from (seed times 104729)!))! $document)}.
+
+core {seeds that fail (Block [$input (List of BlockTree), $result Boolean]) $promise} U8String {
+  (1 through 60) map {(NaturalNumber of _)!}; keep {not (promise of (random trees _))}; map {U8String of _}; separated by " "
+}.
+
+core {(List of BlockTree) $trees come back from a page} Boolean {
+  page of trees called "A <b> title" named by (test namer) → page.
+  (blocks in the own page (parts of the html page)) match [$none {false}, $some {(_ in one form) equals (trees in one form)}]
+}.
+
+core {(List of BlockTree) $trees come back from markdown} Boolean {
+  blocks in the markdown (markdown of trees named by (test namer)) → back.
+  (back in one form) equals ((((trees held in markdown) with numbers that go on)) in one form)
+}.
+
+# A document with everything that the random ones do not have.
+core {full document} (List of BlockTree) {
+  blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\nfile a-1.file 5 my <notes>.pdf\npage b2\ndatabase c3\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
+  # Letters with every style.
+  (plain style) with [
+    $bold true,
+    $color (TextColor [$red nothing]),
+    $background (BackgroundColor [$aqua nothing])
+  ] → bold.
+  (plain style) with [$italic true, $strikethrough true, $underline true, $code true] → others.
+  [
+    "a" styled as ((plain style) with [$italic true]),
+    plain "b & <i>c</i>  ",
+    " in  bold " styled as bold,
+    "`co`de" styled as others,
+    plain "\n",
+    "link" styled as ((plain style) with [$link ((link to "https://a.b/c_d")!), $italic true]),
+    mention of (Mention [$page (page identifier from "b2")!]),
+    mention of (Mention [$day (day in "2026-12-24")!])
+  ]; fold from (no text) {(_ $accumulated) and (_ $item)} → text.
+  trees followed by [paragraph around text and []]
+}.
+
+core {round cases} (List of Case) {
+  [
+    it should "give the same document after a page of HTML" giving (seeds that fail {_ come back from a page}) as "",
+    it should "give after Markdown what it can hold" giving (seeds that fail {_ come back from markdown}) as "",
+    it should "give the same document with everything in it after a page" giving (((full document) come back from a page) match [$true {"the same"}, $false {"another"}]) as "the same",
+    it should "give what Markdown can hold of it" giving ((blocks in the markdown (markdown of (full document) named by (test namer))) as an outline) as (((full document) held in markdown; _ with numbers that go on) as an outline)
+  ]
+}.
+
+shell {main} Nothing {
+  check (writing cases).
+  check (reading cases).
+  check (round cases)
+}.

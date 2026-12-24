@@ -2,7 +2,7 @@
 # Everything that a person can do with a drag is also here.
 import "amounts.espuki" only [AmountFormat, {amount formats}, {name of _}].
 
-import "arranging.espuki" only [{_ can make groups}].
+import "arranging.espuki" only [{_ is of a date}, {_ can make groups}].
 
 import "board_view.espuki" only [{title of _ in _ in _}].
 
@@ -83,6 +83,7 @@ core {kinds to choose} (List of FieldKind) {
     FieldKind [$multiple []],
     FieldKind [$checkbox nothing],
     FieldKind [$checklist nothing],
+    FieldKind [$media nothing],
     FieldKind [$url nothing],
     FieldKind [$created noted],
     FieldKind [$modified noted]
@@ -212,7 +213,7 @@ core {
     $date {choices of dates for field with _ in labels},
     [$created, $modified] {choices of moments for field with _ in labels},
     [$single, $multiple] {options of field with _ and typed in labels},
-    [$text, $checkbox, $checklist, $url] {no html}
+    [$text, $checkbox, $checklist, $media, $url] {no html}
   ]
 }.
 
@@ -487,7 +488,7 @@ core {
         $oninput (with text {setting filter place to (give of _)})
       ] []
     },
-    [$options, $date, $checkbox, $checklist] {no html}
+    [$options, $date, $checkbox, $checklist, $media] {no html}
   ]
 }.
 
@@ -595,6 +596,21 @@ core {
         ]
       ]
     },
+    $media {
+      _ → hasFiles.
+      choice of (labels $condition) among [
+        ListedChoice [
+          $name (labels $isEmpty),
+          $event (setting filter place to (Condition [$media false])),
+          $isChosen (not hasFiles)
+        ],
+        ListedChoice [
+          $name (labels $isNotEmpty),
+          $event (setting filter place to (Condition [$media true])),
+          $isChosen hasFiles
+        ]
+      ]
+    },
     $checklist {
       _ → isComplete.
       choice of (labels $condition) among [
@@ -684,21 +700,20 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of AppEvent) {
     ((length of sorts) equals 0) match [
       $true {$p [$class "quiet"] (labels $noSorts)},
       $false {
-        $ul [$class "actions"] ((sorts numbered) map {
-          _ → place.
-          place $item → sort.
+        $ul [$class "actions"] (sorts map {
+          _ → sort.
           (field (sort $field) of database)! → given.
           name of given in labels → name.
           $li [$key (U8String of (sort $field)), $class "option-row"] [
             choice of name among [
               ListedChoice [
                 $name (labels $ascending),
-                $event (setting (SettingsChange [$sortSet [$place (place $index), $sort (sort with [$isDescending false])]])),
+                $event (setting (SettingsChange [$sortSet (sort with [$isDescending false])])),
                 $isChosen (not (sort $isDescending))
               ],
               ListedChoice [
                 $name (labels $descending),
-                $event (setting (SettingsChange [$sortSet [$place (place $index), $sort (sort with [$isDescending true])]])),
+                $event (setting (SettingsChange [$sortSet (sort with [$isDescending true])])),
                 $isChosen (sort $isDescending)
               ]
             ],
@@ -706,7 +721,7 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of AppEvent) {
               $class "icon",
               $ariaLabel ([labels $deleteSort, name] separated by ": "),
               $title (labels $deleteSort),
-              $onclick (setting (SettingsChange [$sortRemoved (place $index)]))
+              $onclick (setting (SettingsChange [$sortRemoved (sort $field)]))
             ] "✕"
           ]
         })
@@ -739,12 +754,7 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of AppEvent) {
   ((open view of editor) $settings) $grouping → grouping.
   grouping match [$none {nothing}, $some {_ $field}] → (FieldId?) chosen.
   (all fields of editor) keep {(kind of ((field _ of database)! $column)) can make groups} → able.
-  (chosen match [
-    $none {false},
-    $some {
-      ["date", "created", "modified"] contains (name of kind (kind of ((field _ of database)! $column)))
-    }
-  ]) → isDate.
+  (chosen match [$none {false}, $some {(kind of ((field _ of database)! $column)) is of a date}]) → isDate.
   panel (labels $groupBy) in labels around [
     $ul [$class "actions"] (able map {
       _ → id.
@@ -926,6 +936,7 @@ core {export of TableEditor $editor as U8String $title in Labels $labels} (Html 
     widget (url "files.js") showing (json from (FileWidget [
       $file [
         $name ([title, ".csv"] separated by ""),
+        $type "text/csv;charset=utf-8",
         $text written,
         $save (labels $saveFile)
       ]

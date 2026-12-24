@@ -1,0 +1,609 @@
+# Documents as pages of HTML, for the files that a person exports, and back. Any browser shows such a page, and the names of
+# its classes, which start with `af-`, say everything that the app needs to make the same document again. `ui/clipboard.js`
+# gives those names without their start as `$marks`. A page of another program has none, and `pasted_pages.espuki` reads it.
+import "media.espuki" only [FileName].
+
+import "identifiers.espuki" only [PageId, {page identifier from _}].
+
+import "moments.espuki" only [{day in _}, {_ as _}, DateFormat].
+
+import "markdown.espuki" only [{file in the address _}, {image source in _}].
+
+import "regions.espuki" only [{_ for _}, {usual column}].
+
+import "types" only [{variants of _}].
+
+import "lists.espuki" only [{_ is there}].
+
+import "pasted_pages.espuki" only [{raw letters of _}, PageElement, PagePart].
+
+import "rich_text.espuki" only [
+  {mention sign},
+  {rich text of _},
+  {link to _},
+  {no text},
+  {plain style},
+  TextColor,
+  {letters of _},
+  Mention,
+  BackgroundColor,
+  {_ begins with _},
+  RichText,
+  TextRun,
+  TextStyle
+].
+
+import "blocks.espuki".
+
+import "written_markdown.espuki" only [PageNamer].
+
+# --- Writing ---
+
+core {html U8String $text} U8String {
+  [["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ["\"", "&quot;"]] fold from text {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+}.
+
+# A name in the class of an element, which has no spaces.
+core {word U8String $text} U8String {
+  [["%", "%25"], [" ", "%20"], ["\n", "%0A"], ["\t", "%09"]] fold from text {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+}.
+
+core {text of the word U8String $word} U8String {
+  [["%0A", "\n"], ["%09", "\t"], ["%20", " "], ["%25", "%"]] fold from word {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+}.
+
+core {class of (List of U8String) $marks} U8String {
+  (marks keep {not (_ equals "")}) map {["af-", word _] separated by ""}; separated by " " → names.
+  [" class=\"", html names, "\""] separated by ""
+}.
+
+core {
+  U8String $tag with (List of U8String) $marks around (List of U8String) $parts (with the attributes U8String $more or "")
+} U8String {
+  ["<", tag, class of marks, more, ">", parts separated by "", "</", tag, ">"] separated by ""
+}.
+
+core {U8String $mark when Boolean $isOn} U8String {isOn match [$true {mark}, $false {""}]}.
+
+core {variant of (Type $sum) $value} U8String {value match {U8String of (_ $name)}}.
+
+core {marks of BlockStyle $look} (List of U8String) {
+  [
+    (look $background) match [$none {""}, $some {["on-", variant of _] separated by ""}],
+    (look $alignment) match [$none {""}, $some {["align-", variant of _] separated by ""}],
+    (look $direction) match [$none {""}, $some {["to-", variant of _] separated by ""}]
+  ]
+}.
+
+core {marks of TextStyle $style} (List of U8String) {
+  [
+    "run",
+    "bold" when (style $bold),
+    "italic" when (style $italic),
+    "underline" when (style $underline),
+    "struck" when (style $strikethrough),
+    "code" when (style $code),
+    (style $color) match [$none {""}, $some {["color-", variant of _] separated by ""}],
+    (style $background) match [$none {""}, $some {["on-", variant of _] separated by ""}],
+    (style $link) match [$none {""}, $some {["link-", U8String of _] separated by ""}],
+    (style $mention) match [
+      $none {""},
+      $some {
+        _ match [
+          $page {["page-", U8String of _] separated by ""},
+          $day {["day-", _ as (DateFormat [$iso nothing])] separated by ""}
+        ]
+      }
+    ]
+  ]
+}.
+
+core {lines U8String $text} U8String {(html text) split by "\n"; separated by "<br>"}.
+
+core {U8String $inner in the tag U8String $tag when Boolean $isOn} U8String {
+  isOn match [$true {["<", tag, ">", inner, "</", tag, ">"] separated by ""}, $false {inner}]
+}.
+
+core {TextRun $run as html named by PageNamer $name} U8String {
+  run $style → style.
+  (style $mention) match [
+    $none {lines (run $text)},
+    $some {
+      _ match [
+        $page {html (["@", name of _] separated by "")},
+        $day {["@", _ as (DateFormat [$friendly nothing])] separated by ""}
+      ] → shown.
+      ((List of Char) of (run $text)) map {shown}; separated by ""
+    }
+  ] → text.
+  (style equals (plain style)) match [
+    $true {text},
+    $false {
+      # The usual elements are for other programs.
+      text in the tag "code" when (style $code); _ in the tag "s" when (style $strikethrough); _ in the tag "u" when (style $underline); _ in the tag "em" when (style $italic); _ in the tag "strong" when (style $bold) → styled.
+      (style $link) match [$none {""}, $some {[" href=\"", html (U8String of _), "\""] separated by ""}] → address.
+      ((style $link) is there) match [$true {"a"}, $false {"span"}] → tag.
+      tag with (marks of style) around [styled] with the attributes address
+    }
+  ]
+}.
+
+core {RichText $text as html named by PageNamer $name} U8String {(text $runs) map {_ as html named by name}; separated by ""}.
+
+# A block with a text: `$tag` has the text, and `$around` has it with the blocks inside, for the kinds that need another one.
+core {
+  WrittenBlock $written with (List of U8String) $marks in U8String $tag around (List of U8String) $inside named by PageNamer $name
+} U8String {
+  (written $text) as html named by name → text.
+  marks followed by (marks of (written $style)) → all.
+  ((length of inside) equals 0) match [
+    $true {tag with (all followed by ["text"]) around [text]},
+    $false {"div" with all around ([tag with ["text"] around [text]] followed by inside)}
+  ]
+}.
+
+core {
+  WrittenBlock $written around (List of U8String) $inside as html named by PageNamer $name
+} U8String {
+  (written $text) as html named by name → text.
+  marks of (written $style) → look.
+  (written $kind) match [
+    $paragraph {written with ["paragraph"] in "p" around inside named by name},
+    $heading {
+      U8String of (Integer of _) → level.
+      written with ["heading", level] in ("h" joined with level) around inside named by name
+    },
+    $bulleted {
+      "ul" with (["bulleted"] followed by look) around ["<li>", "span" with ["text"] around [text], inside separated by "", "</li>"]
+    },
+    $numbered {
+      (_ match [$none {""}, $some {U8String of _}]) → number.
+      (number equals "") match [$true {""}, $false {[" start=\"", number, "\""] separated by ""}] → start.
+      "ol" with (["numbered", number] followed by look) around ["<li>", "span" with ["text"] around [text], inside separated by "", "</li>"] with the attributes start
+    },
+    $todo {
+      _ → isDone.
+      [
+        "<input type=\"checkbox\" disabled",
+        isDone match [$true {" checked"}, $false {""}],
+        ">"
+      ] separated by "" → box.
+      "ul" with (["todo", "done" when isDone] followed by look) around [
+        "<li>",
+        box,
+        "span" with ["text"] around [text],
+        inside separated by "",
+        "</li>"
+      ]
+    },
+    $toggle {
+      _ → toggle.
+      (toggle $level) match [$none {""}, $some {U8String of (Integer of _)}] → level.
+      (toggle $isClosed) match [$true {""}, $false {" open"}] → open.
+      "details" with (["toggle", level, "closed" when (toggle $isClosed)] followed by look) around (["summary" with ["text"] around [text]] followed by inside) with the attributes open
+    },
+    $quote {
+      "blockquote" with (["quote"] followed by look) around (["p" with ["text"] around [text]] followed by inside)
+    },
+    $callout {
+      _ → icon.
+      "aside" with (["callout", ["icon-", icon] separated by ""] followed by look) around (["<span>", html icon, "</span> ", "span" with ["text"] around [text]] followed by inside)
+    },
+    $code {
+      _ match [$none {""}, $some {_}] → language.
+      (language equals "") match [$true {""}, $false {["language-", language] separated by ""}] → mark.
+      # Other programs look for the class of the language without a start.
+      [
+        "<code class=\"af-text ",
+        html (word mark),
+        "\">",
+        html (letters of (written $text)),
+        "</code>"
+      ] separated by "" → code.
+      "pre" with (["code", mark] followed by look) around [code]
+    }
+  ]
+}.
+
+core {(List of BlockTree) $trees as html blocks named by PageNamer $name} (List of U8String) {trees map {["\n", _ as html named by name] separated by ""}}.
+
+core {column TableColumn $column in the head} U8String {
+  [
+    "<col",
+    class of (["tablecolumn", ["wide-", U8String of (column $width)] separated by ""] followed by (marks of (column $look))),
+    ">"
+  ] separated by ""
+}.
+
+core {BlockTree $tree as html named by PageNamer $name} U8String {
+  (tree $inside) as html blocks named by name → inside.
+  (tree $content) match [
+    $written {_ around inside as html named by name},
+    $divider {["<hr", class of ["divider"], ">"] separated by ""},
+    $image {
+      _ → picture.
+      (picture $source) match [$file {["files/", U8String of _] separated by ""}, $address {U8String of _}] → address.
+      (picture $width) match [$none {""}, $some {["width-", U8String of (Integer of _)] separated by ""}] → width.
+      marks of ((usual look) with [$alignment (picture $alignment)]) → look.
+      "div" with (["image", ["source-", address] separated by "", width] followed by look) around [["<img alt=\"\" src=\"", html address, "\">"] separated by ""]
+    },
+    $file {
+      _ → file.
+      [
+        "file",
+        ["source-files/", U8String of (file $file)] separated by "",
+        ["size-", U8String of (file $size)] separated by ""
+      ] → marks.
+      [
+        "<a class=\"af-text\" href=\"files/",
+        U8String of (file $file),
+        "\">",
+        html (file $name),
+        "</a>"
+      ] separated by "" → link.
+      "div" with marks around [link]
+    },
+    $outline {
+      _ → outline.
+      U8String of (Integer of (outline $depth)) → depth.
+      "nav" with (["outline", depth] followed by (marks of ((usual look) with [$background (outline $background)]))) around []
+    },
+    $page {
+      "p" with ["page", ["id-", U8String of _] separated by ""] around [html (name of _)]
+    },
+    $database {
+      "p" with ["database", ["id-", U8String of _] separated by ""] around [html (name of _)]
+    },
+    $columns {"div" with ["columns"] around inside},
+    $column {
+      U8String of (Integer of _) → width.
+      "div" with ["column", width] around inside with the attributes ([" style=\"flex:", width, "\""] separated by "")
+    },
+    $table {
+      _ → shape.
+      (shape $alignment) match [$none {""}, $some {["align-", variant of _] separated by ""}] → alignment.
+      [
+        "table",
+        "head-row" when (shape $hasHeaderRow),
+        "head-column" when (shape $hasHeaderColumn),
+        alignment
+      ] → marks.
+      (shape $columns) map {column _ in the head} → columns.
+      "table" with marks around ((["<colgroup>"] followed by columns) followed by ((["</colgroup><tbody>"] followed by inside) followed by ["</tbody>"]))
+    },
+    $row {"tr" with (["row"] followed by (marks of _)) around inside},
+    $cell {"td" with ["cell"] around inside}
+  ]
+}.
+
+# How the classes look in a browser.
+core {style of the page} U8String {
+  "body{max-width:800px;margin:2em auto;padding:0 16px;font:16px/1.5 system-ui,sans-serif}.af-text{white-space:pre-wrap}ul,ol{margin:0}.af-todo{list-style:none;padding-inline-start:1em}.af-columns{display:flex;gap:2em}.af-callout{background:#f3f4f6;border-radius:8px;padding:8px 12px;margin:8px 0}blockquote{border-inline-start:3px solid #888;margin:8px 0;padding-inline-start:12px}pre{background:#f3f4f6;padding:12px;border-radius:8px;overflow-x:auto}table{border-collapse:collapse}td{border:1px solid #ccc;padding:4px 8px;vertical-align:top}.af-image img{max-width:100%}.af-align-center{text-align:center}.af-align-right{text-align:right}.af-to-rightToLeft{direction:rtl}.af-on-gray{background:#e5e7eb}.af-on-brown{background:#eadfd8}.af-on-orange{background:#fde4cf}.af-on-yellow{background:#fbf0bf}.af-on-green{background:#d5f0dd}.af-on-blue{background:#d9e6fd}.af-on-purple{background:#ecdffb}.af-on-pink{background:#fbdcea}.af-on-red{background:#fbdada}.af-on-lime{background:#e6f5c4}.af-on-aqua{background:#d0f1f3}.af-color-gray{color:#6b7280}.af-color-brown{color:#8a5a3b}.af-color-orange{color:#b45309}.af-color-yellow{color:#8a6a00}.af-color-green{color:#15803d}.af-color-blue{color:#1d4ed8}.af-color-purple{color:#7e22ce}.af-color-pink{color:#be185d}.af-color-red{color:#b91c1c}"
+}.
+
+# A document as a page.
+core {
+  page of (List of BlockTree) $trees called U8String $title named by PageNamer $name
+} U8String {
+  [
+    "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>",
+    html title,
+    "</title>\n<style>",
+    style of the page,
+    "</style>\n</head>\n<body>\n",
+    "main" with ["document"] around (trees as html blocks named by name),
+    "\n</body>\n</html>\n"
+  ] separated by ""
+}.
+
+# --- Reading ---
+
+# An element of a page of the app, with the ones inside it that the app knows. The others are only for browsers.
+core {known elements in (List of PagePart) $parts} (List of PageElement) {
+  flattened (parts map {
+    _ match [
+      $text {[]},
+      $element {
+        _ → element.
+        ((length of (element $marks)) greater than 0) match [$true {[element]}, $false {known elements in (element $parts)}]
+      }
+    ]
+  })
+}.
+
+core {(List of U8String) $marks have U8String $mark} Boolean {marks contains mark}.
+
+# The rest of the first mark with a start, as `red` in `color-red`.
+core {value after U8String $start in (List of U8String) $marks} U8String? {
+  (first of marks where {_ begins with start}) match [
+    $none {nothing},
+    $some {
+      text of the word (U8String of (((List of Char) of _) without first (length of start)))
+    }
+  ]
+}.
+
+core {number in (List of U8String) $marks} Integer? {
+  (first of ((marks map {Integer from _}) keep {_ is there})) match [$none {nothing}, $some {_}]
+}.
+
+core {variant of Type $sum named U8String? $name} sum? {
+  name match [
+    $none {nothing},
+    $some {
+      _ → wanted.
+      (variants of sum)! fold from ((sum?) of nothing) {
+        _ → step.
+        (wanted equals (U8String of ((step $item) $name))) match [$true {sum [((step $item) $name) nothing]}, $false {step $accumulated}]
+      }
+    }
+  ]
+}.
+
+core {look in (List of U8String) $marks} BlockStyle {
+  BlockStyle [
+    $background (variant of BackgroundColor named (value after "on-" in marks)),
+    $alignment (variant of Alignment named (value after "align-" in marks)),
+    $direction (variant of Direction named (value after "to-" in marks))
+  ]
+}.
+
+core {style in (List of U8String) $marks} TextStyle {
+  TextStyle [
+    $bold (marks have "bold"),
+    $italic (marks have "italic"),
+    $underline (marks have "underline"),
+    $strikethrough (marks have "struck"),
+    $code (marks have "code"),
+    $color (variant of TextColor named (value after "color-" in marks)),
+    $background (variant of BackgroundColor named (value after "on-" in marks)),
+    $link ((value after "link-" in marks) match [$none {nothing}, $some {link to _}]),
+    $mention nothing
+  ]
+}.
+
+core {mention in (List of U8String) $marks} Mention? {
+  (value after "page-" in marks) match [
+    $some {(page identifier from _) match [$none {nothing}, $some {Mention [$page _]}]},
+    $none {
+      (value after "day-" in marks) match [
+        $none {nothing},
+        $some {(day in _) match [$none {nothing}, $some {Mention [$day _]}]}
+      ]
+    }
+  ]
+}.
+
+core {runs in PagePart $part} (List of TextRun) {
+  part match [
+    $text {[TextRun [$text _, $style (plain style)]]},
+    $element {
+      _ → element.
+      element $marks → marks.
+      style in marks → style.
+      (mention in marks) match [
+        $none {[TextRun [$text (raw letters of [PagePart [$element element]]), $style style]]},
+        $some {[TextRun [$text (mention sign), $style (style with [$mention _])]]}
+      ]
+    }
+  ]
+}.
+
+core {text in PageElement? $element} RichText {
+  element match [$none {no text}, $some {rich text of (flattened ((_ $parts) map {runs in _}))}]
+}.
+
+core {source in (List of U8String) $marks} ImageSource? {
+  (value after "source-" in marks) match [$none {nothing}, $some {image source in _}]
+}.
+
+# What the first name of an element says that it is, and how to make its content again.
+Struct [$word U8String, $makes (Block [$input PageElement, $result BlockContent?])] → PageReader.
+
+core {TextKind $kind in PageElement $element} BlockContent? {
+  known elements in (element $parts) → inner.
+  # An element without others inside is the one with the text.
+  ((element $marks) have "text") match [$true {element}, $false {first of inner where {(_ $marks) have "text"}}] → (PageElement?) holder.
+  BlockContent [$written (kind with (text in holder) looking as (look in (element $marks)))]
+}.
+
+core {level in PageElement $element} HeadingLevel? {
+  (number in (element $marks)) match [
+    $none {nothing},
+    $some {(HeadingLevel of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
+  ]
+}.
+
+core {page in PageElement $element} PageId? {
+  (value after "id-" in (element $marks)) match [$none {nothing}, $some {page identifier from _}]
+}.
+
+core {page readers} (List of PageReader) {
+  [
+    PageReader [$word "paragraph", $makes {(paragraph) in _}],
+    PageReader [$word "bulleted", $makes {(TextKind [$bulleted nothing]) in _}],
+    PageReader [$word "quote", $makes {(TextKind [$quote nothing]) in _}],
+    PageReader [
+      $word "todo",
+      $makes {
+        _ → element.
+        (TextKind [$todo ((element $marks) have "done")]) in element
+      }
+    ],
+    PageReader [
+      $word "numbered",
+      $makes {
+        _ → element.
+        (number in (element $marks)) match [
+          $none {nothing},
+          $some {(NaturalNumber of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
+        ] → (NaturalNumber?) number.
+        (TextKind [$numbered number]) in element
+      }
+    ],
+    PageReader [
+      $word "heading",
+      $makes {
+        _ → element.
+        (level in element) match [$none {nothing}, $some {(TextKind [$heading _]) in element}]
+      }
+    ],
+    PageReader [
+      $word "toggle",
+      $makes {
+        _ → element.
+        (TextKind [
+          $toggle (Toggle [$isClosed ((element $marks) have "closed"), $level (level in element)])
+        ]) in element
+      }
+    ],
+    PageReader [
+      $word "callout",
+      $makes {
+        _ → element.
+        (value after "icon-" in (element $marks)) match [$none {nothing}, $some {(TextKind [$callout _]) in element}]
+      }
+    ],
+    PageReader [
+      $word "code",
+      $makes {
+        _ → element.
+        (TextKind [$code (value after "language-" in (element $marks))]) in element
+      }
+    ],
+    PageReader [$word "divider", $makes {divider}],
+    PageReader [
+      $word "image",
+      $makes {
+        _ $marks → marks.
+        (source in marks) match [
+          $none {nothing},
+          $some {
+            _ → source.
+            (value after "width-" in marks) match [$none {nothing}, $some {Integer from _}] → (Integer?) width.
+            BlockContent [
+              $image (Picture [
+                $source source,
+                $width (width match [
+                  $none {nothing},
+                  $some {(PictureWidth of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
+                ]),
+                $alignment ((look in marks) $alignment)
+              ])
+            ]
+          }
+        ]
+      }
+    ],
+    PageReader [
+      $word "file",
+      $makes {
+        _ → element.
+        element $marks → marks.
+        (value after "source-" in marks) match [$none {nothing}, $some {file in the address _}] → (FileName?) file.
+        (value after "size-" in marks) match [$none {nothing}, $some {NaturalNumber from _}] → (NaturalNumber?) size.
+        ((file equals nothing) or (size equals nothing)) match [
+          $true {nothing},
+          $false {
+            BlockContent [
+              $file (Attachment [$file file!, $name (raw letters of (element $parts)), $size size!])
+            ]
+          }
+        ]
+      }
+    ],
+    PageReader [
+      $word "outline",
+      $makes {
+        _ → element.
+        (level in element) match [
+          $none {nothing},
+          $some {
+            BlockContent [
+              $outline (Outline [$depth _, $background ((look in (element $marks)) $background)])
+            ]
+          }
+        ]
+      }
+    ],
+    PageReader [
+      $word "page",
+      $makes {(page in _) match [$none {nothing}, $some {BlockContent [$page _]}]}
+    ],
+    PageReader [
+      $word "database",
+      $makes {(page in _) match [$none {nothing}, $some {BlockContent [$database _]}]}
+    ],
+    PageReader [$word "columns", $makes {BlockContent [$columns nothing]}],
+    PageReader [
+      $word "column",
+      $makes {
+        (number in (_ $marks)) match [
+          $none {nothing},
+          $some {
+            (ColumnWidth of _) match [$value {BlockContent [$column _]}, [$overflow, $underflow] {nothing}]
+          }
+        ]
+      }
+    ],
+    PageReader [
+      $word "table",
+      $makes {
+        _ → element.
+        element $marks → marks.
+        BlockContent [
+          $table (TableShape [
+            $columns ((known elements in (element $parts)) keep {((_ $marks) at 0) equals "tablecolumn"}; map {table column in (_ $marks)}),
+            $hasHeaderRow (marks have "head-row"),
+            $hasHeaderColumn (marks have "head-column"),
+            $alignment ((look in marks) $alignment)
+          ])
+        ]
+      }
+    ],
+    PageReader [$word "row", $makes {BlockContent [$row (look in (_ $marks))]}],
+    PageReader [$word "cell", $makes {BlockContent [$cell nothing]}]
+  ]
+}.
+
+core {table column in (List of U8String) $marks} TableColumn {
+  (value after "wide-" in marks) match [$none {nothing}, $some {NaturalNumber from _}] → (NaturalNumber?) width.
+  TableColumn [
+    $width (width match [$none {(usual column) $width}, $some {_}]),
+    $look (look in marks)
+  ]
+}.
+
+core {trees of (List of PageElement) $elements} (List of BlockTree) {
+  flattened (elements map {
+    _ → element.
+    (element $marks) at 0 → word.
+    (first of (page readers) where {(_ $word) equals word}) match [
+      $none {[]},
+      $some {
+        ((_ $makes) of element) match [
+          $none {[]},
+          $some {
+            _ → content.
+            [new content around (trees of (known elements in (element $parts)))]
+          }
+        ]
+      }
+    ]
+  })
+}.
+
+# The blocks of a page that the app wrote, or nothing for one of another program. What a person changed in the file can be
+# anything, so the blocks go through the same check as a paste.
+core {blocks in the own page (List of PagePart) $parts} (List of BlockTree)? {
+  (first of (known elements in parts)) match [
+    $none {nothing},
+    $some {
+      _ → element.
+      ((element $marks) equals ["document"]) match [
+        $true {(trees of (known elements in (element $parts))) for nothing},
+        $false {nothing}
+      ]
+    }
+  ]
+}.

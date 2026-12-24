@@ -1,16 +1,21 @@
 # What the cells become when a field gets another type, and the texts of cells, with the results of the original
 # (`rust-lib/flowy-database2/tests/database/field_test` and `share_test`).
+import "../backend/database.espuki" only [{row _ of _}, {field _ of _}].
+
 import "../backend/amounts.espuki" only [AmountFormat].
 
 import "../backend/columns.espuki" only [FieldKind, {kind of _}].
 
 import "../backend/conversions.espuki".
 
-import "../backend/database.espuki" only [{field _ of _}, {row _ of _}].
-
 import "tools/cases.espuki".
 
 import "tools/sheet.espuki".
+
+# Whether a field has the same cells as one of the grid.
+core {cells of Field $field beside field NaturalNumber $place} U8String {
+  ((field $column) equals ((field (field place) of (original grid))! $column)) match [$true {"the same"}, $false {"others"}]
+}.
 
 core {field NaturalNumber $place as FieldKind $kind} Field {
   (((field (field place) of (original grid))!) as kind after (test names)) $field
@@ -31,6 +36,16 @@ core {option names of Field $field} U8String {
 }.
 
 core {text kind} FieldKind {FieldKind [$text nothing]}.
+
+core {files as FieldKind $kind} Field {((field (field 1) of (files grid))! as kind after (test names)) $field}.
+
+# The texts of a field of `files grid`.
+core {texts of files Field $field} U8String {
+  ((List of NaturalNumber) of [0, 1, 2, 3]) map {
+    row _ → row.
+    text of row with ((row row of (files grid))! $times) in (field $column)
+  }; separated by "|"
+}.
 
 core {cases} (List of Case) {
   [
@@ -56,6 +71,10 @@ core {cases} (List of Case) {
     it should "read numbers of texts" giving (texts of ((field 1 as (text kind)) then as (FieldKind [$number (AmountFormat [$plain nothing])]))) as "1|2|3|14||5|",
     it should "read dates of texts" giving (texts of ((field 2 as (text kind)) then as (FieldKind [$date (test dates)]))) as "2022/03/14|2022/03/14|2022/03/14|2022/11/17|2022/11/13|2022/12/25|",
     it should "bring back the cells that did not fit" giving (texts of ((field 0 as (FieldKind [$number (AmountFormat [$plain nothing])])) then as (text kind))) as "A||C|DA|AE|AE|CB",
+    it should "show the names of files" giving (texts of files (files as (text kind))) as "cat.png, notes.txt||plan.pdf|",
+    it should "make no files of texts" giving (texts of (field 0 as (FieldKind [$media nothing]))) as "||||||",
+    it should "bring back the files of a field that was a text" giving (texts of files ((files as (text kind)) then as (FieldKind [$media nothing]))) as "cat.png, notes.txt||plan.pdf|",
+    it should "bring back a checklist that was a text" giving (cells of ((field 7 as (text kind)) then as (FieldKind [$checklist nothing])) beside field 7) as "the same",
     it should "show nothing of texts that are no numbers" giving (texts of (field 0 as (FieldKind [$number (AmountFormat [$plain nothing])]))) as "||||||"
   ]
 }.

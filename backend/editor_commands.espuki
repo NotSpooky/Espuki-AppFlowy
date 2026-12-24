@@ -1,8 +1,10 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
+
 import "moments.espuki" only [Day].
 
 import "block_looks.espuki" only [
+  {_ with the image _ as wide as _},
   {_ as code in _},
   {_ with the icon _},
   {_ looking after _},
@@ -26,7 +28,15 @@ import "block_actions.espuki" only [
 
 import "block_tables.espuki" only [TableChange, {_ after tab back _}].
 
-import "blocks.espuki" only [BlockContent, HeadingLevel, TextKind].
+import "blocks.espuki" only [
+  {new _ around _},
+  ImageSource,
+  Picture,
+  PictureWidth,
+  BlockContent,
+  HeadingLevel,
+  TextKind
+].
 
 import "document.espuki" only [{around _ in _}, {_ of _}].
 
@@ -51,6 +61,8 @@ import "kinds.espuki" only [Sign, Choice].
 import "lists.espuki" only [{_ is there}].
 
 import "rich_text.espuki" only [
+  {_ begins with _},
+  LinkAddress,
   {mention of _},
   Mention,
   {no text},
@@ -93,6 +105,20 @@ Sum [
   $showLook BlockId?,
   $look (Struct [$block BlockId?, $change LookChange]),
   $depth (Struct [$block BlockId, $depth HeadingLevel]),
+  $size (Struct [$block BlockId, $width PictureWidth?]),
+  # The address of an image that the person writes, and the end of it.
+  $typedAddress U8String,
+  $embedded Nothing,
+  # The bar that finds and replaces.
+  $showFind Nothing,
+  $sought U8String,
+  $replacement U8String,
+  $switchedCase Nothing,
+  $nextMatch Nothing,
+  $previousMatch Nothing,
+  $replaced Nothing,
+  $replacedAll Nothing,
+  $closedFind Nothing,
   $showIcon BlockId,
   $icon (Struct [$block BlockId, $icon U8String]),
   # An emoji where the caret is.
@@ -177,7 +203,11 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $slash {
       (editor writing (Sign [$slash nothing]) in (draft of editor) at now) calling the caret
     },
-    $chose {(editor choosing _ at now) and back to the text},
+    $chose {
+      editor choosing _ at now → next.
+      # Some choices open a panel with a field, which has the caret then.
+      ((($emojis in (next $panel)) is there) or (($media in (next $panel)) is there)) match [$true {next}, $false {next calling the caret}]
+    },
     $blockMenu {
       (editor $selection) match [$none {editor}, $some {editor opening (Panel [$block ((_ $focus) $block)])}]
     },
@@ -239,6 +269,51 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
         }
       } at now
     },
+    $size {
+      _ → sized.
+      editor if (sized $block) is there after {_ with the image (sized $block) as wide as (sized $width)} at now
+    },
+    $typedAddress {
+      _ → address.
+      ($media in (editor $panel)) match [
+        $none {editor},
+        $some {editor opening (Panel [$media (_ with [$address address])])}
+      ]
+    },
+    $embedded {
+      ($media in (editor $panel)) match [
+        $none {editor},
+        $some {
+          _ → panel.
+          panel $block → block.
+          (web address in (panel $address)) match [
+            # The panel stays open and says what an address looks like.
+            $none {editor},
+            $some {
+              Picture [$source (ImageSource [$address _]), $width nothing, $alignment nothing] → picture.
+              editor changing block with {_ choosing [new (BlockContent [$image picture]) around []] at block} at now
+            }
+          ]
+        }
+      ]
+    },
+    $showFind {editor with a search},
+    $sought {
+      _ → letters.
+      editor searching with {_ with [$wanted letters, $chosen 0]}
+    },
+    $replacement {
+      _ → letters.
+      editor searching with {_ with [$replacement letters]}
+    },
+    $switchedCase {
+      editor searching with {_ with [$isCaseSensitive (not (_ $isCaseSensitive)), $chosen 0]}
+    },
+    $nextMatch {editor going to another match by 1},
+    $previousMatch {editor going to another match by -1},
+    $replaced {editor replacing all of them false at now},
+    $replacedAll {editor replacing all of them true at now},
+    $closedFind {(editor with [$search nothing]) calling the caret},
     $showIcon {editor opening (Panel [$icon (BlockSearch [$block _, $search ""])])},
     $icon {
       _ → chosen.
@@ -308,7 +383,8 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           $blockKinds,
           $look,
           $looks,
-          $table
+          $table,
+          $media
         ] {editor}
       ]
     },
@@ -324,4 +400,16 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
 # The item of a menu that Enter takes, which the arrows can move past the end.
 core {place NaturalNumber $chosen in NaturalNumber $count} NaturalNumber {
   (count equals 0) match [$true {0}, $false {remainder of chosen divided by count}]
+}.
+
+# The address of an image on the internet. A page of the workspace or a mail is none.
+core {web address in U8String $text} LinkAddress? {
+  (link to text) match [
+    $none {nothing},
+    $some {
+      _ → link.
+      U8String of link → address.
+      ((address begins with "https://") or (address begins with "http://")) match [$true {link}, $false {nothing}]
+    }
+  ]
 }.

@@ -1,5 +1,11 @@
 # The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
 # callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "json_values.espuki" only [{json from _}].
+
+import "html/widgets.espuki" only [{widget _ showing _}].
+
+import "transfers.espuki" only [MediaTarget].
+
 import "lists.espuki" only [{_ is there}].
 
 import "texts.espuki" only [{small letters of _}].
@@ -30,11 +36,12 @@ import "drafts.espuki" only [{content of _ in _}, {inside of _ in _}, Draft].
 
 import "labels.espuki" only [Labels].
 
-import "editor.espuki" only [BlockSearch].
+import "editor.espuki" only [MediaPanel, BlockSearch].
 
 import "state.espuki" only [AppEvent].
 
 import "blocks.espuki" only [
+  PictureWidth,
   {_ is code},
   {written part of _},
   HeadingLevel,
@@ -160,7 +167,8 @@ core {
       $h3 [] (labels $backgroundColor),
       backgrounds called (labels $backgroundColor) for {EditorCommand [$look [$block block, $change (LookChange [$background _])]]} in labels
     ]) when (looks $hasColor),
-    (depths for block having content in labels)
+    depths for block having content in labels,
+    widths for block having content in labels
   ]
 }.
 
@@ -324,4 +332,59 @@ core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of
 
 core {TableColumn $column narrower} NaturalNumber {
   ((column $width) greater than 40) match [$true {((column $width) minus 40)!}, $false {0}]
+}.
+
+# --- Images and files ---
+
+# Some widths for an image. A person can also drag its side.
+core {widths for BlockId? $block having BlockContent? $content in Labels $labels} (Html of AppEvent) {
+  (content match [$none {nothing}, $some {$image in _}]) match [
+    $none {no html},
+    $some {
+      _ $width → width.
+      group of [
+        $h3 [] (labels $imageWidth),
+        $div [$class "options"] ([25, 50, 75, 100] map {
+          (PictureWidth of _)! → wide.
+          [U8String of (Integer of wide), "%"] separated by "" → name.
+          option name shown as name chosen (width equals wide) doing (EditorCommand [$size [$block block!, $width wide]])
+        })
+      ]
+    }
+  ]
+}.
+
+# What `ui/picker.js` needs to pick a file and send it to its place.
+# @contract picker-widget
+Struct [$name U8String, $busy U8String, $accept U8String, $target MediaTarget] → PickerWidget.
+
+core {
+  picker of an image Boolean $isImage called U8String $name for MediaTarget $target in Labels $labels
+} (Html of Never) {
+  widget (url "picker.js") showing (json from (PickerWidget [
+    $name name,
+    $busy (labels $importing),
+    $accept (isImage match [$true {"image/*"}, $false {""}]),
+    $target target
+  ]))
+}.
+
+core {media panel for MediaPanel $panel in Labels $labels} (Html of AppEvent) {
+  panel $isImage → isImage.
+  isImage match [$true {labels $image}, $false {labels $file}] → name.
+  $div [$class ["panel", "for-block"], $role "group", $ariaLabel name] [
+    picker of an image isImage called (isImage match [$true {labels $pickImage}, $false {labels $pickFile}]) for (MediaTarget [$block [$block (panel $block), $isImage isImage]]) in labels,
+    ($form [$class "field", $onsubmit (doing (EditorCommand [$embedded nothing]))] [
+      $input [
+        $value (panel $address),
+        $ariaLabel (labels $imageAddress),
+        $placeholder (labels $imageAddress),
+        $inputmode "url",
+        $oninput (with text {doing (EditorCommand [$typedAddress _])}),
+        $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
+      ] [],
+      $button [$type "submit"] (labels $embedImage)
+    ]) when isImage,
+    $p [$class "quiet"] (labels $mediaHint)
+  ]
 }.

@@ -11,6 +11,7 @@
 // @contract editor-messages
 
 import { copied, pasted } from './clipboard.js';
+import { load, release, save, upload } from './media.js';
 
 // Positions count characters (code points), as the program does, and not the units of UTF-16 of the DOM.
 const count = (text) => { let length = 0; for (const letter of text) length += letter ? 1 : 0; return length; };
@@ -125,9 +126,17 @@ export default function draw(element, first, send) {
   const tables = new Set();
   const outlines = new Set();
   let hasNewHeadings = false;
+  let shownMatch;
   // The names of the pages in the document, as the program last said, and the ones to ask for.
   let names = new Map();
   const wanted = new Set();
+  // The images of the internet that the person asked for, by their address.
+  const allowed = new Set();
+  // Images load when they come near the part of the page that the person sees.
+  const inSight = new Map();
+  const observer = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) if (isIntersecting) seeNow(target);
+  }, { rootMargin: '600px' }) : null;
   // The edge of a column while a person drags it.
   let edge = null;
 
@@ -225,6 +234,90 @@ export default function draw(element, first, send) {
     line.setAttribute('dir', { leftToRight: 'ltr', rightToLeft: 'rtl' }[direction] ?? 'auto');
   }
 
+  // --- Images and files ---
+
+  function seeNow(node) {
+    observer?.unobserve(node);
+    inSight.get(node)?.();
+    inSight.delete(node);
+  }
+
+  function whenInSight(node, act) {
+    inSight.set(node, act);
+    if (observer) observer.observe(node);
+    else queueMicrotask(() => seeNow(node));
+  }
+
+  const say = (text) => create('p', 'quiet', [document.createTextNode(text)]);
+
+  function drawImage(block, { source, width }) {
+    const [kind, value] = partsOf(source);
+    const frame = create('div', 'picture');
+    if (width) frame.style.setProperty('width', `${width}%`);
+    const show = (address) => {
+      frame.replaceChildren();
+      const image = create('img');
+      image.setAttribute('alt', '');
+      image.setAttribute('draggable', 'false');
+      // A server that has an image does not learn from which page the person comes.
+      image.setAttribute('referrerpolicy', 'no-referrer');
+      image.addEventListener('error', () => { frame.replaceChildren(); frame.insertBefore(say(labels.noImageShown), null); });
+      image.setAttribute('src', address);
+      frame.insertBefore(image, null);
+      frame.insertBefore(imageEdge(block, frame), null);
+    };
+    if (kind === 'file') {
+      frame.insertBefore(say(labels.loadingImage), null);
+      whenInSight(frame, async () => {
+        const address = await load(value);
+        if (address === null) { frame.replaceChildren(); frame.insertBefore(say(labels.noImageShown), null); } else show(address);
+      });
+    } else if (allowed.has(value)) {
+      show(value);
+    } else {
+      // An image of the internet tells its server that somebody opened the page, so the person decides.
+      const ask = button('load-image', labels.loadImage, labels.loadImage);
+      ask.addEventListener('click', () => { allowed.add(value); show(value); });
+      frame.insertBefore(create('p', 'address', [document.createTextNode(value)]), null);
+      frame.insertBefore(ask, null);
+    }
+    return frame;
+  }
+
+  // The side of an image that a person drags to change how wide it is. The menu of the block has some widths too.
+  function imageEdge(block, frame) {
+    const side = create('span', 'edge');
+    side.setAttribute('title', labels.columnEdge);
+    side.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      side.setPointerCapture?.(event.pointerId);
+      const whole = block.line.getBoundingClientRect().width;
+      edge = { block, frame, whole, widths: [frame.getBoundingClientRect().width], place: 0, start: event.clientX, moved: 0 };
+    });
+    return side;
+  }
+
+  const shares = ({ whole, widths, moved }) => Math.min(100, Math.max(10, Math.round(((widths[0] + moved) * 100) / whole)));
+
+  const sizes = [[1024 * 1024, 'MB'], [1024, 'KB'], [1, 'B']];
+
+  function drawFile(block, { file, name, size }) {
+    const [unit, sign] = sizes.find(([least]) => size >= least) ?? sizes.at(-1);
+    const keep = button('save-file', labels.saveFile, labels.saveFile);
+    keep.addEventListener('click', async () => { if (!(await save(file, name))) keep.childNodes[0].data = labels.noFile; });
+    return create('div', 'attachment', [
+      create('span', 'page-icon', [document.createTextNode('📎')]),
+      create('span', 'file-name', [document.createTextNode(name)]),
+      create('span', 'quiet', [document.createTextNode(`${Math.round((size / unit) * 10) / 10} ${sign}`)]),
+      keep,
+    ]);
+  }
+
+  // Images of a person that they paste or drop go after a block, and other files too.
+  function uploadTo(files, block) {
+    for (const file of files) upload(file, { block: { block, isImage: false } });
+  }
+
   // What the line of a block without a text shows.
   const lines = {
     divider: () => [create('hr')],
@@ -240,6 +333,8 @@ export default function draw(element, first, send) {
       column.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: false } }));
       return [row, column];
     },
+    image: (block, picture) => [drawImage(block, picture)],
+    file: (block, file) => [drawFile(block, file)],
     page: (block, page) => {
       const link = button('page-link', labels.openPage, '');
       link.setAttribute('data-page', page);
@@ -395,6 +490,10 @@ export default function draw(element, first, send) {
     if (!edge) return;
     const { block, place, siblings, widths } = edge;
     edge.moved = event.clientX - edge.start;
+    if (block.kind === 'image') {
+      edge.frame.style.setProperty('width', `${shares(edge)}%`);
+      return;
+    }
     if (block.kind === 'cell') {
       const table = around(block, 'table');
       const width = Math.max(36, Math.round(widths[place] + edge.moved));
@@ -405,20 +504,25 @@ export default function draw(element, first, send) {
     // What one column gets, the next one loses.
     const least = Math.min(64, widths[place], widths[place + 1]);
     const moved = Math.max(least - widths[place], Math.min(widths[place + 1] - least, edge.moved));
-    edge.shares = widths.map((width, index) => width + (index === place ? moved : index === place + 1 ? -moved : 0));
-    siblings.forEach(({ node }, index) => node.style.setProperty('flex', `${edge.shares[index]} 1 0`));
+    edge.parts = widths.map((width, index) => width + (index === place ? moved : index === place + 1 ? -moved : 0));
+    siblings.forEach(({ node }, index) => node.style.setProperty('flex', `${edge.parts[index]} 1 0`));
   }
 
   function dropEdge() {
     if (!edge) return;
-    const { block, place, siblings, widths, moved, shares } = edge;
+    const dropped = edge;
+    const { block, place, siblings, widths, moved } = edge;
     edge = null;
     if (moved === 0) return;
+    if (block.kind === 'image') {
+      tell({ sized: { block: block.id, width: shares(dropped) } }, { withSelection: false });
+      return;
+    }
     if (block.kind === 'cell') {
       tell({ widened: { cell: block.id, width: Math.max(36, Math.round(widths[place] + moved)) } }, { withSelection: false });
-    } else if (shares) {
-      const whole = shares.reduce((sum, share) => sum + share, 0);
-      tell({ shared: siblings.map(({ id }, index) => ({ column: id, width: Math.max(1, Math.round((shares[index] * 100) / whole)) })) }, { withSelection: false });
+    } else if (dropped.parts) {
+      const whole = dropped.parts.reduce((sum, part) => sum + part, 0);
+      tell({ shared: siblings.map(({ id }, index) => ({ column: id, width: Math.max(1, Math.round((dropped.parts[index] * 100) / whole)) })) }, { withSelection: false });
     }
   }
 
@@ -462,6 +566,32 @@ export default function draw(element, first, send) {
     names = next;
     for (const page of next.keys()) wanted.delete(page);
     for (const node of root.querySelectorAll('[data-page]')) drawPageName(node, node.getAttribute('data-page'));
+  }
+
+  // The matches of a search are colors over the text, so they change nothing in it. A browser without them selects the match
+  // where the person is.
+  function showMatches() {
+    const { matches = [], match } = shown;
+    const colors = globalThis.CSS?.highlights;
+    const ranges = matches.map(({ block, from = 0, until }) => {
+      const start = placeOf({ block, offset: from });
+      const end = placeOf({ block, offset: until });
+      return start && end && document.createRange ? (() => {
+        const range = document.createRange();
+        range.setStart(...start);
+        range.setEnd(...end);
+        return range;
+      })() : null;
+    }).filter(Boolean);
+    if (colors) {
+      colors.delete('found');
+      colors.delete('found-now');
+      if (ranges.length > 0) colors.set('found', new Highlight(...ranges));
+      if (ranges[match]) colors.set('found-now', new Highlight(ranges[match]));
+    }
+    const now = matches[match];
+    if (!isSame(now, shownMatch) && now) blocks.get(now.block)?.node.scrollIntoView?.({ block: 'center' });
+    shownMatch = now;
   }
 
   // Draws what depends on several blocks, after the steps of some revisions.
@@ -707,6 +837,11 @@ export default function draw(element, first, send) {
     touched.clear();
     showNames();
     drawDependents();
+    showMatches();
+    const isLocked = shown.isLocked === true;
+    root.setAttribute('contenteditable', String(!isLocked));
+    if (isLocked) element.setAttribute('data-locked', '');
+    else element.removeAttribute('data-locked');
     const isCalled = (shown.calls ?? 0) > calls;
     calls = shown.calls ?? 0;
     if (isCalled) root.focus({ preventScroll: true });
@@ -910,6 +1045,7 @@ export default function draw(element, first, send) {
       if (letter === 'z') stop(event.shiftKey ? 'redo' : 'undo');
       else if (letter === 'y') stop('redo');
       else if (letter === 's' && event.shiftKey) stop({ marked: 'strikethrough' });
+      else if (letter === 'f' && !event.shiftKey) stop('soughtText');
       else if (marks[letter] && !event.shiftKey) stop({ marked: marks[letter] });
       else if (key === 'Enter' && selected && ['toggle', 'todo'].includes(blocks.get(selected.focus.block)?.kind)) stop({ switched: selected.focus.block });
     }
@@ -981,6 +1117,11 @@ export default function draw(element, first, send) {
     if (now) selected = now;
     const html = event.clipboardData.getData('text/html');
     const text = event.clipboardData.getData('text/plain');
+    const files = [...event.clipboardData.files ?? []];
+    if (files.length > 0 && text === '' && selected) {
+      uploadTo(files, selected.focus.block);
+      return;
+    }
     tell({ pasted: { ...pasted(isPlainPaste ? '' : html), text, isPlain: isPlainPaste } });
     isPlainPaste = false;
   }
@@ -1052,7 +1193,10 @@ export default function draw(element, first, send) {
   }
 
   function dragOver(event) {
-    if (!dragged) return;
+    if (!dragged) {
+      if ([...event.dataTransfer?.types ?? []].includes('Files')) event.preventDefault();
+      return;
+    }
     const block = blockAt(event.target);
     if (!block || (HOLDERS.has(block.kind) && block.kind !== 'table')) return;
     event.preventDefault();
@@ -1079,6 +1223,9 @@ export default function draw(element, first, send) {
 
   function drop(event) {
     event.preventDefault();
+    const files = [...event.dataTransfer?.files ?? []];
+    const at = blockAt(event.target) ?? blocks.get(selected?.focus.block);
+    if (!dragged && files.length > 0 && at && !HOLDERS.has(at.kind)) uploadTo(files, at.id);
     if (dragged?.target) tell({ dropped: { block: dragged.block, ...dragged.target } }, { withSelection: false });
     dragEnd();
   }
@@ -1160,6 +1307,8 @@ export default function draw(element, first, send) {
     },
     remove() {
       listening.abort();
+      observer?.disconnect();
+      release(() => false);
     },
   };
 }

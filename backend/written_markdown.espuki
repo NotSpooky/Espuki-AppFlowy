@@ -1,0 +1,434 @@
+# Documents as Markdown and as plain text, for the files that a person exports. The signs are the ones of the original
+# (`editor_plugins/parsers` and the encoder of `appflowy-editor`), and `markdown.espuki` reads them again. What Markdown has no
+# words for is lost: colors, alignment, widths, columns, toggles and empty paragraphs (`COVERAGE.md` has the list).
+import "lists.espuki" only [{_ is there}].
+
+import "moments.espuki" only [{_ as _}, DateFormat].
+
+import "markdown.espuki" only [{_ is blank}, {trimmed _}, {number at the start of _}, {_ is a part of a word}].
+
+import "rich_text.espuki" only [{letters of _}, RichText, TextRun, {_ is a space}, Mention, TextStyle].
+
+import "identifiers.espuki" only [PageId].
+
+import "blocks.espuki".
+
+# The name of a page for the ones who read the file.
+Block [$input PageId, $result U8String] → PageNamer.
+
+# --- Letters ---
+
+core {Char $letter needs an escape} Boolean {
+  ((List of Char) of ["\\", "`", "*", "_", "~", "[", "]", "<", "|", "&"]) contains letter
+}.
+
+core {escaped U8String $text} U8String {
+  U8String of (flattened (((List of Char) of text) map {
+    _ → letter.
+    (letter needs an escape) match [$true {(List of Char) of ["\\", letter]}, $false {[letter]}]
+  }))
+}.
+
+# The longest line of backquotes in some code, which the ones around it have to pass.
+core {backquotes in U8String $code} NaturalNumber {
+  ((List of Char) of code) fold from [$now (NaturalNumber of 0), $most (NaturalNumber of 0)] {
+    _ → step.
+    step $accumulated → before.
+    ((step $item) equals "`") match [$true {((before $now) plus 1)!}, $false {0}] → now.
+    [
+      $now now,
+      $most ((now greater than (before $most)) match [$true {now}, $false {before $most}])
+    ]
+  }; _ $most
+}.
+
+core {NaturalNumber $count backquotes} U8String {(((0 until (Integer of count)!) map {"`"}) separated by "")}.
+
+core {code U8String $code between signs} U8String {
+  (((backquotes in code) plus 1)! backquotes) → sign.
+  (List of Char) of code → letters.
+  ((first of letters) equals ("`")) or ((last of letters) equals ("`")) → touches.
+  (((first of letters) equals (" ")) and ((last of letters) equals (" "))) and (not (code is blank)) → isLoose.
+  (touches or isLoose) match [$true {" "}, $false {""}] → space.
+  [sign, space, code, space, sign] separated by ""
+}.
+
+# --- Styles ---
+
+Struct [$open U8String, $close U8String] → Signs.
+
+core {signs of TextStyle $style after Char? $last before Char? $next} (List of Signs) {
+  (last equals ("*")) → isAfterStar.
+  # `_` does not count inside a word, so there the style is a tag.
+  ((last is a part of a word) or (next is a part of a word)) and (not (style $bold)) → isInWord.
+  [
+    (style $bold) match [
+      $false {nothing},
+      $true {
+        isAfterStar match [
+          $true {Signs [$open "<b>", $close "</b>"]},
+          $false {Signs [$open "**", $close "**"]}
+        ]
+      }
+    ],
+    (style $italic) match [
+      $false {nothing},
+      $true {
+        isInWord match [
+          $true {Signs [$open "<i>", $close "</i>"]},
+          $false {Signs [$open "_", $close "_"]}
+        ]
+      }
+    ],
+    (style $strikethrough) match [
+      $false {nothing},
+      $true {
+        (last equals ("~")) match [
+          $true {Signs [$open "<s>", $close "</s>"]},
+          $false {Signs [$open "~~", $close "~~"]}
+        ]
+      }
+    ],
+    (style $underline) match [$false {nothing}, $true {Signs [$open "<u>", $close "</u>"]}]
+  ] keep {_ is there}; map {_!}
+}.
+
+# An address without the signs that end it.
+core {address U8String $address in a link} U8String {
+  [["(", "%28"], [")", "%29"], [" ", "%20"]] fold from address {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+}.
+
+core {Mention $mention named by PageNamer $name} U8String {
+  mention match [
+    $page {["[@", escaped (name of _), "](page:", U8String of _, ")"] separated by ""},
+    $day {
+      [
+        "[@",
+        _ as (DateFormat [$friendly nothing]),
+        "](date:",
+        _ as (DateFormat [$iso nothing]),
+        ")"
+      ] separated by ""
+    }
+  ]
+}.
+
+core {spaces at the end of (List of Char) $letters} (List of Char) {
+  (first of (((reversed letters) numbered) keep {not ((_ $item) is a space)})) match [$none {letters}, $some {last (_ $index) of letters}]
+}.
+
+core {spaces at the start of (List of Char) $letters} (List of Char) {
+  (first of ((letters numbered) keep {not ((_ $item) is a space)})) match [$none {letters}, $some {first (_ $index) of letters}]
+}.
+
+# Some letters without a new line, with the signs of their style. The spaces at their ends go outside, since a sign beside a
+# space does not count.
+core {
+  letters U8String $text in TextStyle $style after Char? $last before Char? $next
+} U8String {
+  (List of Char) of text → letters.
+  spaces at the start of letters → before.
+  ((length of before) equals (length of letters)) match [
+    $true {
+      ((style $code) and (not (text equals ""))) match [$true {code text between signs}, $false {text}]
+    },
+    $false {
+      (style $code) match [$true {[]}, $false {before}] → start.
+      (style $code) match [$true {[]}, $false {spaces at the end of letters}] → end.
+      U8String of ((letters without first (length of start)) without last (length of end)) → core.
+      ((length of start) greater than 0) match [$true {last of start}, $false {last}] → (Char?) left.
+      ((length of end) greater than 0) match [$true {first of end}, $false {next}] → (Char?) right.
+      signs of style after left before right → signs.
+      (style $code) match [$true {code core between signs}, $false {escaped core}] → inside.
+      [
+        U8String of start,
+        signs map {_ $open}; separated by "",
+        inside,
+        (reversed signs) map {_ $close}; separated by "",
+        U8String of end
+      ] separated by ""
+    }
+  ]
+}.
+
+core {
+  TextRun $run after U8String $before and before Char? $next named by PageNamer $name
+} U8String {
+  run $style → style.
+  last of ((List of Char) of before) → last.
+  (style $mention) match [
+    $some {
+      _ named by name → mention.
+      ((List of Char) of (run $text)) map {mention}; separated by ""
+    },
+    $none {
+      (style $link) match [$none {"["}, $some {"["}] → open.
+      (run $text) split by "\n" → lines.
+      lines numbered; map {
+        _ → line.
+        line $index → place.
+        (place equals 0) match [$true {(style $link) match [$none {last}, $some {nothing}]}, $false {nothing}] → (Char?) left.
+        ((place plus 1)! equals (length of lines)) match [$true {(style $link) match [$none {next}, $some {nothing}]}, $false {nothing}] → (Char?) right.
+        letters (line $item) in style after left before right
+      }; separated by "<br>" → text.
+      (style $link) match [
+        $none {text},
+        $some {[open, text, "](", address (U8String of _) in a link, ")"] separated by ""}
+      ]
+    }
+  ]
+}.
+
+core {RichText $text in markdown named by PageNamer $name} U8String {
+  text $runs → runs.
+  (runs numbered) fold from "" {
+    _ → step.
+    step $accumulated → written.
+    (step $item) $item → run.
+    ((step $item) $index) → place.
+    (first of (runs without first (place plus 1)!)) match [$none {nothing}, $some {first of ((List of Char) of (_ $text))}] → (Char?) next.
+    written joined with (run after written and before next named by name)
+  }
+}.
+
+# A text whose first letters would be the start of another kind of line.
+core {start of the line U8String $line} U8String {
+  (List of Char) of line → letters.
+  ((first of letters) match [$none {false}, $some {((List of Char) of ["#", "-", "+", ">"]) contains _}]) match [
+    $true {["\\", line] separated by ""},
+    $false {
+      # The reader takes a number alone for an empty item.
+      (number at the start of ([line, " "] separated by "")) match [
+        $none {line},
+        $some {
+          line split by "." → parts.
+          [parts at 0, (parts without first 1) separated by "."] separated by "\\."
+        }
+      ]
+    }
+  ]
+}.
+
+core {RichText $text as a line named by PageNamer $name} U8String {start of the line (trimmed (text in markdown named by name))}.
+
+# --- Blocks ---
+
+core {U8String $start before (List of U8String) $lines} (List of U8String) {
+  lines map {
+    _ → line.
+    (line equals "") match [$true {trimmed start}, $false {[start, line] separated by ""}]
+  }
+}.
+
+core {BlockTree $tree is an item of a list} Boolean {
+  (written part of (tree $content)) match [
+    $none {false},
+    $some {
+      (_ $kind) match [
+        [$bulleted, $numbered, $todo] {true},
+        $toggle {(_ $level) equals nothing},
+        [$paragraph, $heading, $quote, $callout, $code] {false}
+      ]
+    }
+  ]
+}.
+
+# The number that an item of a list shows: the one of the person for the first item, and one more for each one after it.
+core {numbers of (List of BlockTree) $trees} (List of NaturalNumber) {
+  trees fold from ((List of NaturalNumber) of []) {
+    _ → step.
+    step $accumulated → numbers.
+    (written part of ((step $item) $content)) match [
+      $none {numbers followed by [0]},
+      $some {
+        (_ $kind) match [
+          $numbered {
+            _ → own.
+            (last of numbers) match [$none {0}, $some {_}] → before.
+            numbers followed by [
+              (before equals 0) match [$true {own match [$none {1}, $some {_}]}, $false {(before plus 1)!}]
+            ]
+          },
+          [$paragraph, $heading, $bulleted, $todo, $toggle, $quote, $callout, $code] {numbers followed by [0]}
+        ]
+      }
+    ]
+  }
+}.
+
+core {markdown lines of (List of BlockTree) $trees named by PageNamer $name} (List of U8String) {
+  numbers of trees → numbers.
+  (trees numbered) fold from ((List of U8String) of []) {
+    _ → step.
+    step $accumulated → before.
+    (step $item) $item → tree.
+    (step $item) $index → place.
+    markdown lines of the tree tree with number (numbers at place) named by name → lines.
+    # Items of a list follow each other. Other blocks have an empty line between them, or they would be one for other programs.
+    (((length of before) equals 0) or ((length of lines) equals 0)) or ((tree is an item of a list) and ((place greater than 0) match [$true {(trees at (place minus 1)!) is an item of a list}, $false {true}])) → isNext.
+    isNext match [
+      $true {before followed by lines},
+      $false {(before followed by [""]) followed by lines}
+    ]
+  }
+}.
+
+core {
+  markdown lines of the tree BlockTree $tree with number NaturalNumber $number named by PageNamer $name
+} (List of U8String) {
+  tree $inside → inside.
+  (tree $content) match [
+    $written {markdown lines of _ with number number around inside named by name},
+    $divider {["---"]},
+    $image {
+      (_ $source) match [
+        $file {["files/", U8String of _] separated by ""},
+        $address {address (U8String of _) in a link}
+      ] → address.
+      [["![](", address, ")"] separated by ""]
+    },
+    $file {
+      [
+        [
+          "[",
+          escaped (_ $name),
+          "](files/",
+          U8String of (_ $file),
+          " \"",
+          U8String of (_ $size),
+          " bytes\")"
+        ] separated by ""
+      ]
+    },
+    $outline {["[TOC]"]},
+    $page {
+      [
+        ["[", escaped (name of _), "](page:", U8String of _, " \"page\")"] separated by ""
+      ]
+    },
+    $database {
+      [
+        ["[", escaped (name of _), "](page:", U8String of _, " \"database\")"] separated by ""
+      ]
+    },
+    [$columns, $column, $row, $cell] {markdown lines of inside named by name},
+    $table {markdown table of _ with inside named by name}
+  ]
+}.
+
+core {
+  markdown lines of WrittenBlock $written with number NaturalNumber $number around (List of BlockTree) $inside named by PageNamer $name
+} (List of U8String) {
+  (written $text) as a line named by name → line.
+  markdown lines of inside named by name → more.
+  ("\t" before more) → nested.
+  (written $kind) match [
+    $paragraph {
+      (line equals "") match [
+        # An empty paragraph is nothing in Markdown, and what it has inside takes its place.
+        $true {more},
+        $false {[line] followed by nested}
+      ]
+    },
+    $heading {[(heading signs of _ before line)] followed by nested},
+    $bulleted {[["* ", line] separated by ""] followed by nested},
+    $numbered {[[U8String of number, ". ", line] separated by ""] followed by nested},
+    $todo {
+      [[_ match [$true {"- [x] "}, $false {"- [ ] "}], line] separated by ""] followed by nested
+    },
+    $toggle {
+      # The blocks of a toggle heading go after it.
+      (_ $level) match [
+        $none {[["- ", line] separated by ""] followed by nested},
+        $some {
+          [(heading signs of _ before line)] followed by (((length of more) equals 0) match [$true {[]}, $false {[""] followed by more}])
+        }
+      ]
+    },
+    $quote {"> " before ([line] followed by more)},
+    $callout {"> " before ([_, line] followed by more)},
+    $code {
+      _ → language.
+      letters of (written $text) → code.
+      ((backquotes in code) plus 1)! → least.
+      ((least less than 3) match [$true {3}, $false {least}]) backquotes → sign.
+      ([[sign, language match [$none {""}, $some {_}]] separated by ""] followed by (code split by "\n")) followed by [sign]
+    }
+  ]
+}.
+
+core {heading signs of HeadingLevel $level before U8String $line} U8String {
+  [((1 through (Integer of level)) map {"#"}) separated by "", " ", line] separated by ""
+}.
+
+# All the text of a cell in one line, or its image.
+core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
+  flattened (inside map {
+    _ → tree.
+    (tree $content) match [
+      $written {
+        [(_ $text) in markdown named by name] followed by [(tree $inside) in a cell named by name]
+      },
+      # Something without a text only has a place alone in the cell.
+      [$image, $file, $page, $database] {
+        ((length of inside) equals 1) match [
+          $true {markdown lines of the tree tree with number 1 named by name},
+          $false {[]}
+        ]
+      },
+      [$divider, $outline, $columns, $column, $table, $row, $cell] {[]}
+    ]
+  }); keep {not (_ equals "")}; separated by "<br>"
+}.
+
+core {
+  markdown table of TableShape $shape with (List of BlockTree) $rows named by PageNamer $name
+} (List of U8String) {
+  rows map {
+    (_ $inside) map {(_ $inside) in a cell named by name} → cells.
+    ["|", cells separated by "|", "|"] separated by ""
+  } → lines.
+  (shape $columns) map {
+    ((_ $look) $alignment) match [
+      $none {"---"},
+      $some {_ match [$left {":--"}, $center {":-:"}, $right {"--:"}]}
+    ]
+  } → marks.
+  (first 1 of lines) followed by [["|", marks separated by "|", "|"] separated by ""]; _ followed by (lines without first 1)
+}.
+
+# A document in Markdown.
+core {markdown of (List of BlockTree) $trees named by PageNamer $name} U8String {markdown lines of trees named by name; separated by "\n"; joined with "\n"}.
+
+# --- Plain text ---
+
+core {RichText $text in plain letters named by PageNamer $name} U8String {
+  (text $runs) map {
+    _ → run.
+    ((run $style) $mention) match [
+      $none {run $text},
+      $some {
+        _ match [
+          $page {["@", name of _] separated by ""},
+          $day {["@", _ as (DateFormat [$friendly nothing])] separated by ""}
+        ]
+      }
+    ]
+  }; separated by ""
+}.
+
+core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List of U8String) {
+  flattened (trees map {
+    _ → tree.
+    (tree $content) match [
+      $written {[(_ $text) in plain letters named by name]},
+      $file {[_ $name]},
+      [$page, $database] {[name of _]},
+      [$divider, $image, $outline, $columns, $column, $table, $row, $cell] {[]}
+    ] → own.
+    own followed by (plain lines of (tree $inside) named by name)
+  })
+}.
+
+# The letters of a document, with a line for each block.
+core {plain text of (List of BlockTree) $trees named by PageNamer $name} U8String {plain lines of trees named by name; separated by "\n"; joined with "\n"}.

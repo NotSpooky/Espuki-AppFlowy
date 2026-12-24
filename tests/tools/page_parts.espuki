@@ -1,0 +1,71 @@
+# The parts of a page that `ui/clipboard.js` gives for some HTML, for tests without a browser. It only reads the pages that the
+# app writes: every element has its end, and the attributes have quotes.
+import "../../backend/pasted_pages.espuki" only [PageElement, PagePart].
+
+# An element that is open, with the parts that it has so far.
+Struct [$element PageElement, $parts (List of PagePart)] → Open.
+
+core {letters of the html U8String $text} U8String {
+  [["&lt;", "<"], ["&gt;", ">"], ["&quot;", "\""], ["&amp;", "&"]] fold from text {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+}.
+
+core {attribute U8String $name in U8String $tag} U8String? {
+  tag split by ([" ", name, "=\""] separated by "") → parts.
+  ((length of parts) greater than 1) match [
+    $true {letters of the html (((parts at 1) split by "\"") at 0)},
+    $false {nothing}
+  ]
+}.
+
+core {element U8String $tag} PageElement {
+  (tag split by " ") at 0 → name.
+  (attribute "class" in tag) match [$none {[]}, $some {_ split by " "}] → (List of U8String) classes.
+  PageElement [
+    $tag name,
+    $isBold false,
+    $isItalic false,
+    $isUnderlined false,
+    $isStruck false,
+    $link (attribute "href" in tag),
+    $language ((["pre", "code"] contains name) match [$true {attribute "class" in tag}, $false {nothing}]),
+    $isBox (name equals "input"),
+    $isDone ((length of (tag split by " checked")) greater than 1),
+    $source (attribute "src" in tag),
+    $marks (classes keep {(length of (_ split by "af-")) greater than 1}; map {((_ split by "af-") without first 1) separated by "af-"}),
+    $parts []
+  ]
+}.
+
+core {(List of Open) $open with PagePart $part} (List of Open) {
+  (last of open)! → inner.
+  (open without last 1) followed by [inner with [$parts ((inner $parts) followed by [part])]]
+}.
+
+# Each piece is a tag and the text after it.
+core {(List of Open) $open after the piece U8String $piece} (List of Open) {
+  piece split by ">" → halves.
+  halves at 0 → tag.
+  (halves without first 1) separated by ">" → text.
+  ((List of Char) of tag) → signs.
+  ((first of signs) equals ("/")) match [
+    $true {
+      (last of open)! → closed.
+      (open without last 1) with (PagePart [$element ((closed $element) with [$parts (closed $parts)])])
+    },
+    $false {
+      element tag → element.
+      (["br", "hr", "img", "input", "col", "meta"] contains (element $tag)) match [
+        $true {open with (PagePart [$element element])},
+        $false {open followed by [Open [$element element, $parts []]]}
+      ]
+    }
+  ] → next.
+  (text equals "") match [$true {next}, $false {next with (PagePart [$text (letters of the html text)])}]
+}.
+
+# The parts of the body of a page.
+core {parts of the html U8String $page} (List of PagePart) {
+  ((((page split by "<body>") at 1) split by "</body>") at 0) split by "<" → pieces.
+  (pieces without first 1) fold from [Open [$element (element "body"), $parts []]] {(_ $accumulated) after the piece (_ $item)} → open.
+  (open at 0) $parts
+}.

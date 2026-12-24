@@ -40,6 +40,10 @@ function part(node) {
   };
   const link = node.localName === 'a' ? node.getAttribute('href') : null;
   if (link !== null) element.link = link;
+  if (node.localName === 'img') element.source = node.getAttribute('src') ?? '';
+  // What the app wrote in a page that it exported (`backend/own_pages.espuki`).
+  const marks = (node.getAttribute('class') ?? '').split(' ').filter((name) => name.startsWith('af-')).map((name) => name.slice(3));
+  if (marks.length > 0) element.marks = marks;
   const language = ['pre', 'code'].includes(node.localName) ? node.getAttribute('class') : null;
   if (language !== null) element.language = language;
   return [{ element }];

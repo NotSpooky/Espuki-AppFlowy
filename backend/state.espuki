@@ -1,5 +1,38 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "table_changes.espuki" only [CellChange].
+
+import "written_markdown.espuki" only [PageNamer].
+
+import "page_names.espuki" only [{name of _ in _}].
+
+import "exchange.espuki" only [
+  {blocks in the file _ as _},
+  ImportFormat,
+  {_ called _ as _ named by _},
+  {title of the file _},
+  {format of the file _},
+  ExportFormat,
+  ExportedFile
+].
+
+import "media.espuki" only [{new file _ as _ after _}, {media type of _}, {_ is an image}, FileName].
+
+import "streams" only [{byte list}].
+
+import "transfers.espuki" only [
+  {_ after _},
+  {part _ of _ with _},
+  UploadPart,
+  {_ missing},
+  Sending,
+  MediaMessage,
+  {no media},
+  MediaQueue,
+  MediaTarget,
+  Upload
+].
+
 import "rich_text.espuki" only [Mention].
 
 import "editing.espuki" only [{_ with enter}].
@@ -10,9 +43,9 @@ import "kinds.espuki" only [NewPage, Choice, KindChoice].
 
 import "sign_menus.espuki" only [{chosen item of _ in _}, {items in _ from _}, MenuSource].
 
-import "block_actions.espuki" only [{copies of _ with _}].
+import "block_actions.espuki" only [{_ choosing _ at _}, {copies of _ with _}].
 
-import "blocks.espuki" only [BlockContent, BlockTree].
+import "blocks.espuki" only [{new _ around _}, ImageSource, Picture, Attachment, BlockContent, BlockTree].
 
 import "conversions.espuki" only [{trimmed _}].
 
@@ -23,18 +56,27 @@ import "database.espuki" only [DatabaseOperation, {row _ of _}].
 import "document.espuki" only [{trees of _}, Operation, Document, {document of _}].
 
 import "editor.espuki" only [
+  {_ entered from the title},
+  {_ if _ is there after _ at _},
   {_ turning a draft with _ at _},
+  {_ after _ at _},
+  {editor of _ with _},
   {no panel},
   Editor,
-  EditorMessage,
-  {_ after _ at _},
-  {_ entered from the title},
-  {editor of _ with _}
+  EditorMessage
 ].
 
-import "editor_commands.espuki" only [{_ opening _}, EditorCommand, {_ after _ at _}].
+import "editor_commands.espuki" only [{_ opening _}, {_ after _ at _}, EditorCommand].
 
-import "identifiers.espuki" only [Names, PageId, RowId, {_ after giving _}, {names from _}, {new page _ after _}].
+import "identifiers.espuki" only [
+  BlockId,
+  Names,
+  PageId,
+  RowId,
+  {_ after giving _},
+  {names from _},
+  {new page _ after _}
+].
 
 import "first_databases.espuki" only [{board words in _}, {first database as _ in _ with _ at _}].
 
@@ -48,7 +90,7 @@ import "labels.espuki" only [Labels].
 
 import "lists.espuki" only [{_ is there}].
 
-import "markdown.espuki" only [{new _ around _}, {blocks in the markdown _}, {_ is blank}].
+import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
 
 import "moments.espuki" only [{day of _}, Day, Moment].
 
@@ -112,7 +154,10 @@ Sum [
   $delete PageId,
   $deleteAll Nothing,
   $restoreAll Nothing,
-  $theme Nothing
+  $theme Nothing,
+  $cover PageId,
+  # The forms of a file, and then the file for the person.
+  $export (Struct [$page PageId, $file ExportedFile?])
 ] → Dialog.
 
 Struct [
@@ -138,7 +183,10 @@ Struct [
   # The parts of a file that the page is sending.
   $incoming (List of U8String),
   # The day of the last event, for the menu of days.
-  $today Day
+  $today Day,
+  # A file that is arriving from the page, and the ones on their way to it.
+  $upload Upload?,
+  $media MediaQueue
 ] → App.
 
 # A part of a file that a person imports. The page sends a large one in several messages.
@@ -163,8 +211,9 @@ Sum [
   # What a person does in a database, and a message of `ui/grid.js`.
   $table TableAction,
   $grid Json,
-  # A message of `ui/files.js`.
+  # A message of `ui/files.js`, and one of `ui/media.js`.
   $file Json,
+  $media Json,
   $opened PageId,
   $showedTrash Nothing,
   $added (Struct [$inside PageId?, $kind PageKind]),
@@ -178,6 +227,9 @@ Sum [
   $acceptedName Nothing,
   $searched U8String,
   $gaveIcon U8String?,
+  $gaveCover Cover?,
+  $locked PageId,
+  $exported ExportFormat,
   $marked PageId,
   $duplicated PageId,
   $trashed PageId,
@@ -204,7 +256,7 @@ Sum [
 
 # Whether an event only has to do with what is in a page, so the tree of pages stays as it is.
 core {AppEvent $event is only about the text} Boolean {
-  ["said", "command", "table", "grid"] contains (event match {U8String of (_ $name)})
+  ["said", "command", "table", "grid", "media"] contains (event match {U8String of (_ $name)})
 }.
 
 # --- Tasks ---
@@ -220,7 +272,12 @@ Sum [
   $forgetRows (List of RowPage),
   # Waits until the disk has some files, or sends `$flushed` after a moment.
   $flush (List of SavedFile),
-  $flushLater Nothing
+  $flushLater Nothing,
+  # A part of a file of a person, and then the name for the whole of it.
+  $receive (Struct [$bytes (byte list), $isFirst Boolean]),
+  $keep FileName,
+  # Reads a file for the page.
+  $load FileName
 ] → Task.
 
 # A row of the database of a page, whose document has a file.
@@ -270,7 +327,9 @@ core {first app with Names $names in Labels $labels} Step {
     $unflushed nothing,
     $notice nothing,
     $incoming [],
-    $today (Day of 0)
+    $today (Day of 0),
+    $upload nothing,
+    $media (no media)
   ] → app.
   (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
   app changing [
@@ -299,7 +358,9 @@ core {
     $unflushed nothing,
     $notice nothing,
     $incoming [],
-    $today (Day of 0)
+    $today (Day of 0),
+    $upload nothing,
+    $media (no media)
   ] → app.
   (settings $last) match [
     $none {nothing},
@@ -554,14 +615,26 @@ core {largest number of parts} NaturalNumber {150}.
 
 core {App $app importing U8String $text named U8String $file at Moment $now} Step {
   app with [$incoming []] → ready.
-  (database in the csv text named ((app $labels) $grid) with (names for a page after (app $names)) at now) match [
-    $none {(ready telling ((app $labels) $noCsv)) alone},
-    $some {
-      _ $database → database.
-      # The name of the file, without what comes after its last point.
-      file split by "." → parts.
-      ((length of parts) greater than 1) match [$true {(parts without last 1) separated by "."}, $false {file}] → name.
-      (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$grid nothing]) named (trimmed name) inside nothing with file ((whole file of database) $text)
+  format of the file file → format.
+  trimmed (title of the file file) → title.
+  names for a page after (app $names) → names.
+  (format equals (ImportFormat [$table nothing])) match [
+    $true {
+      (database in the csv text named ((app $labels) $grid) with names at now) match [
+        $none {((ready without a dialog) telling ((app $labels) $noCsv)) alone},
+        $some {
+          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$grid nothing]) named title inside nothing with file ((whole file of (_ $database)) $text)
+        }
+      ]
+    },
+    $false {
+      (blocks in the file text as format) match [
+        $none {((ready without a dialog) telling ((app $labels) $noImport)) alone},
+        $some {
+          (copies of _ with names) $trees → trees.
+          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$document nothing]) named title inside nothing with file (text of a new page with trees)
+        }
+      ]
     }
   ]
 }.
@@ -686,7 +759,9 @@ core {App $app accepting its dialog} App {
       $delete,
       $deleteAll,
       $restoreAll,
-      $theme
+      $theme,
+      $cover,
+      $export
     ] {app}
   ]
 }.
@@ -696,7 +771,17 @@ core {App $app searching U8String $text} App {
     $icon {app with [$dialog (Dialog [$icon (_ with [$search text])])]},
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
-    [$nothing, $create, $menu, $delete, $deleteAll, $restoreAll, $theme] {app}
+    [
+      $nothing,
+      $create,
+      $menu,
+      $delete,
+      $deleteAll,
+      $restoreAll,
+      $theme,
+      $cover,
+      $export
+    ] {app}
   ]
 }.
 
@@ -720,7 +805,9 @@ core {App $app giving its page the icon U8String? $icon} App {
       $delete,
       $deleteAll,
       $restoreAll,
-      $theme
+      $theme,
+      $cover,
+      $export
     ] {app}
   ]
 }.
@@ -737,7 +824,9 @@ core {page to move in App $app} PageId? {
       $delete,
       $deleteAll,
       $restoreAll,
-      $theme
+      $theme,
+      $cover,
+      $export
     ] {nothing}
   ]
 }.
@@ -841,6 +930,52 @@ core {
 }.
 
 core {(WorkspaceChange) $change as a try} WorkspaceChange? {change}.
+
+# --- Files for other programs ---
+
+core {PageId $page by its name in App $app} U8String {
+  (page page in (app $workspace)) match [$none {(app $labels) $deletedPage}, $some {name of _ in (app $labels)}]
+}.
+
+core {names in App $app} PageNamer {{_ by its name in app}}.
+
+# The dialog with the document of the open page as a file.
+core {App $app exporting its document as ExportFormat $format} App {
+  ((($export in (app $dialog)) is there) and ((editor in app) is there)) match [
+    $false {app},
+    $true {
+      ($export in (app $dialog))! → dialog.
+      (editor in app)! $document → document.
+      (dialog $page) by its name in app → title.
+      trees of document; _ called title as format named by (names in app) → file.
+      app with [$dialog (Dialog [$export (dialog with [$file file])])]
+    }
+  ]
+}.
+
+# A lock is for the page and everything in it: its name, its cover, its document and its database.
+core {App $after unless the lock of App $before} App {
+  page in (before $shown) → page.
+  (page match [$none {false}, $some {_ is locked in (before $workspace)}]) match [
+    $false {after},
+    $true {
+      (editor in before) match [$none {[]}, $some {_ $unsaved}] → (List of Operation) written.
+      (editor in after) match [$none {[]}, $some {_ $unsaved}] → (List of Operation) writtenAfter.
+      (database in before) match [$none {[]}, $some {((_ $database) $editor) $unsaved}] → (List of DatabaseOperation) changed.
+      (database in after) match [$none {[]}, $some {((_ $database) $editor) $unsaved}] → (List of DatabaseOperation) changedAfter.
+      ((length of writtenAfter) greater than (length of written)) or ((length of changedAfter) greater than (length of changed)) → hasChanged.
+      (hasChanged and ((page in (after $shown)) equals page)) match [
+        # The editor of the page still learns that the program heard it.
+        $true {
+          before changing its editor with {
+            _ with [$answered ((editor in after) match [$none {_ $answered}, $some {_ $answered}])]
+          }
+        },
+        $false {after}
+      ]
+    }
+  ]
+}.
 
 core {menu source of App $app} MenuSource {
   MenuSource [
@@ -984,7 +1119,7 @@ core {App $after following its blocks since App $before} App {
 core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
-  step with [$app ((step $app) following its blocks since ready)]
+  step with [$app (((step $app) unless the lock of ready) following its blocks since ready)]
 }.
 
 core {App $app answering AppEvent $event at Moment $moment} Step {
@@ -1034,6 +1169,8 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
               $tableGrown,
               $widened,
               $shared,
+              $sized,
+              $soughtText,
               $leftUp,
               $below
             ] {changed alone}
@@ -1055,6 +1192,9 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $file {
       (value of FileMessage in _) match [$none {app alone}, $some {app after _ at moment}]
+    },
+    $media {
+      (value of MediaMessage in _) match [$none {app alone}, $some {app moving files after _ at moment}]
     },
     $opened {app opening _},
     $showedTrash {
@@ -1084,7 +1224,12 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $titled {
       _ → name.
-      (page in (app $shown)) match [$none {app}, $some {app renaming _ to name}]; _ alone
+      (page in (app $shown)) match [
+        $none {app},
+        $some {
+          (_ is locked in (app $workspace)) match [$true {app}, $false {app renaming _ to name}]
+        }
+      ]; _ alone
     },
     $leftTitle {(app changing its editor with {_ entered from the title}) alone},
     $openedDialog {(app with [$dialog _]) alone},
@@ -1092,6 +1237,21 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     [$typedName, $searched] {(app searching _) alone},
     $acceptedName {(app accepting its dialog) alone},
     $gaveIcon {(app giving its page the icon _) alone},
+    $gaveCover {
+      _ → cover.
+      ($cover in (app $dialog)) match [
+        $none {app},
+        $some {
+          _ → page.
+          app if page is there after {(giving page the cover cover in _) as a try}
+        }
+      ]; _ alone
+    },
+    $locked {
+      _ → page.
+      (app if page is there after {(switching the lock of page in _) as a try}) alone
+    },
+    $exported {(app exporting its document as _) alone},
     $marked {
       _ → page.
       (app if page is there after {(switching the mark of page in _) as a try}) alone
@@ -1149,6 +1309,143 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $ended {(app alone) leaving the rows of app; _ flushing first},
     $closedNotice {(app with [$notice nothing]) alone}
   ]
+}.
+
+# --- Images and files ---
+
+core {App $app loading the next file} Step {
+  (first of ((app $media) $next)) match [
+    $none {(app with [$media (no media)]) alone},
+    $some {
+      _ → file.
+      (app with [
+        $media (MediaQueue [$sending nothing, $next (((app $media) $next) without first 1)])
+      ]) alone; _ and then (Task [$load file])
+    }
+  ]
+}.
+
+core {App $app sending Sending $sending} App {app with [$media ((app $media) with [$sending sending])]}.
+
+# The app after it read a file for the page.
+core {App $app with the media FileName $file having (byte list)? $bytes} App {
+  app sending (bytes match [$none {file missing}, $some {part 0 of file with _}])
+}.
+
+core {App $app moving files after MediaMessage $message at Moment $now} Step {
+  app $labels → labels.
+  message match [
+    $wanted {
+      _ → files.
+      app $media → media.
+      # A page that asks for the file on its way does not have its first parts.
+      (media $sending) match [
+        $none {media},
+        $some {
+          (files contains (_ $file)) match [$true {media with [$sending nothing]}, $false {media}]
+        }
+      ] → ready.
+      files keep {not ((ready $next) contains _)} → more.
+      ready with [$next ((ready $next) followed by more)] → longer.
+      app with [$media longer] → next.
+      # Without a file on its way, the first one starts. A task of one that was read before does no harm.
+      ((longer $sending) is there) match [$true {next alone}, $false {next loading the next file}]
+    },
+    $got {
+      _ → got.
+      ((app $media) $sending) match [
+        $none {app alone},
+        $some {
+          _ → sending.
+          (((sending $file) equals (got $file)) and ((sending $place) equals (got $place))) match [
+            $false {app alone},
+            $true {
+              (sending $isLast) match [
+                $true {app loading the next file},
+                $false {
+                  (app sending (part ((got $place) plus 1)! of (sending $file) with (sending $bytes))) alone
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    $part {app receiving _ at now},
+    $large {((app with [$upload nothing]) telling (labels $largeMedia)) alone},
+    $unreadable {((app with [$upload nothing]) telling (labels $unreadableFile)) alone}
+  ]
+}.
+
+core {App $app receiving UploadPart $part at Moment $now} Step {
+  app $labels → labels.
+  app with [$upload nothing] → without.
+  (part after (app $upload)) match [
+    $failed {
+      _ match [
+        $large {(without telling (labels $largeMedia)) alone},
+        $broken {(without telling (labels $unreadableFile)) alone}
+      ]
+    },
+    $succeeded {
+      _ → arrival.
+      arrival $upload → upload.
+      Task [$receive [$bytes (arrival $bytes), $isFirst (part $isFirst)]] → keeping.
+      (part $isLast) match [
+        $false {(app with [$upload upload]) alone; _ after first keeping},
+        $true {
+          new file 0 as (media type of (upload $start)) after (app $names) → file.
+          Attachment [$file file, $name (part $name), $size (upload $size)] → attachment.
+          ((part $target) wants an image) and (not (file is an image)) → isWrong.
+          isWrong match [
+            $true {(without telling (labels $noImage)) alone},
+            $false {
+              # The task that keeps the file goes after the one with its last part.
+              (without with [$names ((app $names) after giving 1)]) placing attachment at (part $target) at now; _ alone; _ after first (Task [$keep file]); _ after first keeping
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {MediaTarget $target wants an image} Boolean {target match [$block {_ $isImage}, $cell {false}, $cover {true}]}.
+
+# The app with a new file in its place. When the place went away in the meantime, nothing names the file, and the next start
+# of the app deletes it.
+core {App $app placing Attachment $file at MediaTarget $target at Moment $now} App {
+  target match [
+    $block {
+      _ $block → block.
+      app putting (file as a block) at block at now
+    },
+    $cover {
+      _ → page.
+      (app if page is there after {(giving page the cover (Cover [$file (file $file)]) in _) as a try}) without a dialog
+    },
+    $cell {
+      (app doing (TableAction [$cell [$place _, $change (CellChange [$fileAdded file])]]) at now) $app
+    }
+  ]
+}.
+
+core {Attachment $file as a block} BlockContent {
+  ((file $file) is an image) match [
+    $true {
+      BlockContent [
+        $image (Picture [$source (ImageSource [$file (file $file)]), $width nothing, $alignment nothing])
+      ]
+    },
+    $false {BlockContent [$file file]}
+  ]
+}.
+
+core {App $app putting BlockContent $content at BlockId $block at Moment $now} App {
+  app changing its editor with {
+    _ → editor.
+    (editor opening (no panel)) if block is there after {_ choosing [new content around []] at block} at (now $milliseconds)
+  }
 }.
 
 # --- Saving ---

@@ -5,6 +5,19 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "finding.espuki" only [
+  {_ replacing _ with _},
+  {place of the match in _ among _},
+  {_ replacing all of _ with _},
+  {_ moved by _ among _},
+  {matches of _ in _},
+  Match,
+  {new search},
+  Search
+].
+
+import "block_looks.espuki" only [{_ with the image _ as wide as _}].
+
 import "moments.espuki" only [Day].
 
 import "types" only [{_ in _}].
@@ -26,6 +39,8 @@ import "block_tables.espuki" only [
 ].
 
 import "blocks.espuki" only [
+  {new _ around _},
+  PictureWidth,
   ColumnWidth,
   {role of _},
   BlockContent,
@@ -77,7 +92,7 @@ import "kinds.espuki" only [{letter of _}, Sign, Choice].
 
 import "lists.espuki" only [{_ is there}].
 
-import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain text _}, {new _ around _}].
+import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain text _}].
 
 import "pasted_pages.espuki" only [PagePart, {blocks in the page _}].
 
@@ -168,6 +183,10 @@ Sum [
   # The edges of columns, when a person drags them: of a table, by one of its cells, and of the page.
   $widened (Struct [$cell BlockId, $width NaturalNumber]),
   $shared (List of SharedWidth),
+  # The same for an image.
+  $sized (Struct [$block BlockId, $width PictureWidth]),
+  # Ctrl+F.
+  $soughtText Nothing,
   # From the first line to the title.
   $leftUp Nothing,
   # A press below the last block.
@@ -192,6 +211,9 @@ Struct [$name U8String, $blocks (List of BlockTree)] → Copy.
 Struct [$sign Sign, $block BlockId, $from NaturalNumber, $chosen NaturalNumber] → SignMenu.
 
 Struct [$block BlockId, $search U8String] → BlockSearch.
+
+# Where an image or another file goes, and the address that the person writes for an image.
+Struct [$block BlockId, $isImage Boolean, $address U8String] → MediaPanel.
 
 # The letters of a text that are one link, and a mention of a day.
 Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber, $link LinkAddress] → LinkPlace.
@@ -221,7 +243,8 @@ Sum [
   # The row and the column of a cell.
   $table BlockId,
   # The emojis for the place of the caret, with what the person writes to find one.
-  $emojis U8String
+  $emojis U8String,
+  $media MediaPanel
 ] → Panel.
 
 Struct [
@@ -237,6 +260,8 @@ Struct [
   # What the disk does not have.
   $unsaved (List of Operation),
   $panel Panel,
+  # What a person looks for in the document, while its bar is open.
+  $search Search?,
   $copy Copy?,
   # The pages that the document names, as far as the page of the editor asked for them.
   $named (List of PageId),
@@ -270,6 +295,7 @@ core {editor of Document $document with Names $names} Editor {
     $news [Revision [$number 1, $steps [start (trees of (draft $document))], $unseen []]],
     $unsaved (draft $operations),
     $panel (no panel),
+    $search nothing,
     $copy nothing,
     $named [],
     $leaves false,
@@ -522,6 +548,9 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
         $emoji {closed doing (cut typing _) at now},
         $sign {closed writing _ in cut at now},
         $emojis {(closed doing cut at now) with [$panel (Panel [$emojis ""])]},
+        $file {
+          (closed doing cut at now) with [$panel (Panel [$media (MediaPanel [$block block, $isImage _, $address ""])])]
+        },
         # The app makes the page first, and then puts in the blocks or the mention.
         $newPage {closed}
       ]
@@ -725,6 +754,52 @@ core {
             }
           ] → pasted.
           draft pasting pasted
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Find and replace ---
+
+core {Editor $editor with a search} Editor {
+  editor with [
+    $search ((editor $search) match [$none {new search}, $some {_}]),
+    $panel (no panel)
+  ]
+}.
+
+core {matches in Editor $editor} (List of Match) {
+  (editor $search) match [$none {[]}, $some {matches of _ in (editor $document)}]
+}.
+
+core {Editor $editor searching with (Block [$input Search, $result Search]) $change} Editor {
+  (editor $search) match [$none {editor}, $some {editor with [$search (change of _)]}]
+}.
+
+core {Editor $editor going to another match by Integer $steps} Editor {
+  length of (matches in editor) → count.
+  editor searching with {_ moved by steps among count}
+}.
+
+# Replaces the match where the person is, or all of them. The next one is then the match at the same place.
+core {Editor $editor replacing all of them Boolean $isAll at Integer $now} Editor {
+  matches in editor → matches.
+  ((editor $search) match [
+    $none {nothing},
+    $some {
+      (length of matches) greater than 0; match [$true {editor $search}, $false {nothing}]
+    }
+  ]) match [
+    $none {editor},
+    $some {
+      _ → search.
+      search $replacement → letters.
+      isAll match [
+        $true {editor turning a draft with {_ replacing all of matches with letters} at now},
+        $false {
+          matches at (place of the match in search among (length of matches)) → chosen.
+          editor turning a draft with {_ replacing chosen with letters} at now
         }
       ]
     }
@@ -1045,6 +1120,11 @@ core {
       _ → widths.
       editor turning a draft with {_ sharing the page as widths} at now
     },
+    $sized {
+      _ → sized.
+      editor if (sized $block) is there after {_ with the image (sized $block) as wide as (sized $width)} at now
+    },
+    $soughtText {editor with a search},
     $leftUp {editor going to the title},
     $below {
       (editor turning a draft with {_ with a place to write at its end} at now) calling the caret

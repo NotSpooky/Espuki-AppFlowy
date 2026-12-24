@@ -1,5 +1,7 @@
-// A button that reads a CSV file of the person, or one that gives them a file. `backend/sheets_view.espuki` has what it
+// A button that reads a file of the person as a text, or one that gives them a file. `backend/sheets_view.espuki` has what it
 // shows and `backend/state.espuki` what it says (`@contract file-parts`).
+
+import { pasted } from './clipboard.js';
 
 // The largest file, and how many letters go in one message, since the program takes at most 1 MiB in each one.
 const LARGEST = 20 * 1024 * 1024;
@@ -13,6 +15,8 @@ async function read(file, send) {
   let text;
   try {
     text = (await file.text()).toWellFormed();
+    // The browser reads the elements of a page here, in a document that runs nothing.
+    if (/\.html?$/i.test(file.name)) text = JSON.stringify(pasted(text).page).toWellFormed();
   } catch {
     send('unreadable');
     return;
@@ -35,10 +39,10 @@ function button(name) {
   return made;
 }
 
-function pick(element, { pick: name, busy }, send) {
+function pick(element, { pick: name, busy, accept }, send) {
   const field = document.createElement('input');
   field.setAttribute('type', 'file');
-  field.setAttribute('accept', '.csv,text/csv');
+  field.setAttribute('accept', accept);
   field.setAttribute('class', 'hidden');
   field.setAttribute('aria-label', name);
   const chooser = button(name);
@@ -53,11 +57,11 @@ function pick(element, { pick: name, busy }, send) {
   element.insertBefore(field, null);
 }
 
-function save(element, { name, text, save: label }) {
+function save(element, { name, type, text, save: label }) {
   const saver = button(label);
   saver.addEventListener('click', () => {
     const link = document.createElement('a');
-    const address = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const address = URL.createObjectURL(new Blob([text], { type }));
     link.setAttribute('href', address);
     link.setAttribute('download', name);
     link.click();

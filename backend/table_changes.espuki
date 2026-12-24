@@ -1,10 +1,14 @@
 # What a person changes in a database, as functions from what is there to what comes next: the settings of a view, a cell
 # and the type of a field. `table_editor.espuki` turns the results into operations.
+import "conversions.espuki" only [{_ with options _}, {options of kind _}, {option _ in _}].
+
+import "media.espuki" only [FileName].
+
+import "blocks.espuki" only [Attachment].
+
 import "amounts.espuki" only [AmountFormat, {amount in _ as _}].
 
 import "columns.espuki".
-
-import "conversions.espuki" only [{option _ in _}, {options of kind _}, {_ with options _}].
 
 import "database.espuki".
 
@@ -37,8 +41,9 @@ Sum [
   $filterRemoved NaturalNumber,
   $joined Boolean,
   $sortAdded Sort,
-  $sortSet (Struct [$place NaturalNumber, $sort Sort]),
-  $sortRemoved NaturalNumber,
+  # In the place of the one of the same field. A field has one sort at most.
+  $sortSet Sort,
+  $sortRemoved FieldId,
   $sortsRemoved Nothing,
   $calculated (Struct [$field FieldId, $calculation Calculation?]),
   $grouped FieldId,
@@ -162,8 +167,16 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
         $false {settings with [$sorts ((settings $sorts) followed by [added])]}
       ]
     },
-    $sortSet {settings with [$sorts ((settings $sorts) with (_ $sort) at (_ $place))]},
-    $sortRemoved {settings with [$sorts ((settings $sorts) without the one at _)]},
+    $sortSet {
+      _ → set.
+      settings with [
+        $sorts ((settings $sorts) map {((_ $field) equals (set $field)) match [$true {set}, $false {_}]})
+      ]
+    },
+    $sortRemoved {
+      _ → removed.
+      settings with [$sorts ((settings $sorts) keep {not ((_ $field) equals removed)})]
+    },
     $sortsRemoved {settings with [$sorts []]},
     $calculated {
       _ → calculated.
@@ -225,6 +238,7 @@ core {first condition for FieldKind $kind} Condition? {
     $multiple {Condition [$options [$how (OptionCondition [$contains nothing]), $value []]]},
     $checkbox {Condition [$checkbox true]},
     $checklist {Condition [$checklist false]},
+    $media {Condition [$media false]},
     [$date, $created, $modified] {day}
   ]
 }.
@@ -246,6 +260,8 @@ Sum [
   $itemSwitched OptionId,
   $itemNamed (Struct [$item OptionId, $name U8String]),
   $itemRemoved OptionId,
+  $fileAdded Attachment,
+  $fileRemoved FileName,
   $cleared Nothing
 ] → CellChange.
 
@@ -257,7 +273,7 @@ core {cell with U8String $text in FieldKind $kind} Cell? {
         $text {Cell [$text text]},
         $url {Cell [$url text]},
         $number {(amount in text as _) match [$none {nothing}, $some {Cell [$number _]}]},
-        [$date, $single, $multiple, $checkbox, $checklist, $created, $modified] {nothing}
+        [$date, $single, $multiple, $checkbox, $checklist, $media, $created, $modified] {nothing}
       ]
     }
   ]
@@ -291,6 +307,8 @@ core {dates of Cell? $cell} DateCell? {cell match [$none {nothing}, $some {$date
 core {items of Cell? $cell} (List of ChecklistItem) {
   cell match [$none {[]}, $some {($checklist in _) match [$none {[]}, $some {_}]}]
 }.
+
+core {files in Cell? $cell} (List of Attachment) {cell match [$none {[]}, $some {($media in _) match [$none {[]}, $some {_}]}]}.
 
 core {checklist of (List of ChecklistItem) $items} Cell? {
   ((length of items) equals 0) match [$true {nothing}, $false {Cell [$checklist items]}]
@@ -371,6 +389,12 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
     $itemRemoved {
       _ → id.
       checklist of ((items of cell) keep {not ((_ $id) equals id)})
+    },
+    $fileAdded {Cell [$media ((files in cell) followed by [_])]},
+    $fileRemoved {
+      _ → file.
+      (files in cell) keep {not ((_ $file) equals file)} → left.
+      ((length of left) equals 0) match [$true {nothing}, $false {Cell [$media left]}]
     }
   ]
 }.
@@ -411,7 +435,7 @@ core {
     $date {FieldKind [$date (change of _)]},
     $created {FieldKind [$created (_ with [$shape (change of (_ $shape))])]},
     $modified {FieldKind [$modified (_ with [$shape (change of (_ $shape))])]},
-    [$text, $number, $single, $multiple, $checkbox, $checklist, $url] {kind}
+    [$text, $number, $single, $multiple, $checkbox, $checklist, $media, $url] {kind}
   ]
 }.
 
@@ -460,7 +484,7 @@ core {FieldKind $kind after KindChange $change} FieldKind {
       kind match [
         $created {FieldKind [$created (_ with [$hasTime hasTime])]},
         $modified {FieldKind [$modified (_ with [$hasTime hasTime])]},
-        [$text, $number, $date, $single, $multiple, $checkbox, $checklist, $url] {kind}
+        [$text, $number, $date, $single, $multiple, $checkbox, $checklist, $media, $url] {kind}
       ]
     }
   ]

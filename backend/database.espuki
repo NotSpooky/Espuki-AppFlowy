@@ -1,16 +1,18 @@
 # A database: fields with their cells, rows, and the views that show them, with the operations that change it. The state of
 # the page, undo and the file of a database all use these operations, as the ones of a document (`document.espuki`).
+import "types" only [{_ in _}].
+
+import "conversions.espuki" only [{rows in _}, Field, RowTimes].
+
 import "columns.espuki" only [
+  {_ with the settings of _},
+  {kind of _},
+  {cell of _ in _},
+  {_ having _ for _},
   Cell,
   FieldKind,
-  {_ having _ for _},
-  {_ with the settings of _},
-  {cell of _ in _},
-  {kind of _},
   {name of kind _}
 ].
-
-import "conversions.espuki" only [Field, RowTimes, {rows in _}].
 
 import "identifiers.espuki" only [FieldId, OptionId, RowId, ViewId].
 
@@ -76,7 +78,9 @@ Sum [
   $options (Struct [$how OptionCondition, $value (List of OptionId)]),
   $date (Struct [$how DateCondition, $value Day?, $end Day?]),
   $checkbox Boolean,
-  $checklist Boolean
+  $checklist Boolean,
+  # Whether there are files.
+  $media Boolean
 ] → Condition.
 
 Struct [$field FieldId, $condition Condition] → Filter.

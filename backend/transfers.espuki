@@ -1,0 +1,184 @@
+# Images and files of a person on their way between the page and the disk. They go in parts through the same messages as
+# everything else, so the browser and the window work in the same way (`ui/media.js`), and no address gives a file away.
+import "table_changes.espuki" only [{files in _}].
+
+import "types" only [{_ in _}].
+
+import "database.espuki" only [Database].
+
+import "table_editor.espuki" only [CellPlace].
+
+import "document.espuki" only [Document].
+
+import "blocks.espuki" only [Attachment, BlockContent].
+
+import "lists.espuki" only [{_ is there}].
+
+import "streams" only [{byte list}].
+
+import "identifiers.espuki" only [PageId, BlockId].
+
+import "media.espuki".
+
+import "encodings" only [{bytes from base64 _}, {base64 text of _}].
+
+import "json" only [JsonText].
+
+import "json_values.espuki" only [{json from _}].
+
+# The largest file that a person can add: 20 MiB. The page keeps the images that it shows in its memory.
+core {largest file} NaturalNumber {20971520}.
+
+# How many bytes go in a part. A multiple of three is a whole number of groups in base64.
+core {bytes in a part} NaturalNumber {120000}.
+
+# --- From the page to the disk ---
+
+# Where a file goes: to a block of the open document, or to a cell of the open database.
+# @contract media-messages
+Sum [
+  $block (Struct [$block BlockId, $isImage Boolean]),
+  $cell CellPlace,
+  $cover PageId
+] → MediaTarget.
+
+# @contract media-messages
+Struct [
+  $target MediaTarget,
+  $name U8String,
+  # In base64.
+  $data U8String,
+  $isFirst Boolean,
+  $isLast Boolean
+] → UploadPart.
+
+# What a page says about files.
+# @contract media-messages
+Sum [
+  # The images in sight that the page does not have, and a file that the person saves again.
+  $wanted (List of FileName),
+  # The page has a part and can take the next one.
+  $got (Struct [$file FileName, $place NaturalNumber]),
+  $part UploadPart,
+  $large Nothing,
+  $unreadable Nothing
+] → MediaMessage.
+
+# A file that is arriving: how much of it there is, and its first bytes, which say what it is.
+Struct [$size NaturalNumber, $start (byte list)] → Upload.
+
+Struct [$upload Upload, $bytes (byte list)] → Arrival.
+
+Sum [$large Nothing, $broken Nothing] → UploadProblem.
+
+# A part of a file after the ones before it. The page checks the size too, but anybody can write a message.
+core {UploadPart $part after Upload? $before} (Result of Arrival or UploadProblem) {
+  (part $isFirst) match [$true {Upload [$size 0, $start []]}, $false {before}] → (Upload?) known.
+  bytes from base64 (part $data) → decoded.
+  ((known equals nothing) or (decoded equals nothing)) match [
+    $true {[$failed (UploadProblem [$broken nothing])]},
+    $false {
+      known! → upload.
+      decoded! → bytes.
+      ((upload $size) plus (length of bytes))! → size.
+      (size greater than (largest file)) match [
+        $true {[$failed (UploadProblem [$large nothing])]},
+        $false {
+          (part $isFirst) match [$true {first 4000 of bytes}, $false {upload $start}] → start.
+          [
+            $succeeded (Arrival [$upload (Upload [$size size, $start start]), $bytes bytes])
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- From the disk to the page ---
+
+# A part of a file for the page, or that the file is not there.
+# @contract media-messages
+Struct [
+  $file FileName,
+  # What the browser calls the type of the file.
+  $type U8String,
+  $place NaturalNumber,
+  $isLast Boolean,
+  $isMissing Boolean,
+  $data U8String
+] → MediaPart.
+
+# A file that goes to the page, with the message for the part that the page waits for.
+Struct [
+  $file FileName,
+  $bytes (byte list),
+  $place NaturalNumber,
+  $isLast Boolean,
+  $message JsonText
+] → Sending.
+
+core {part NaturalNumber $place of FileName $file with (byte list) $bytes} Sending {
+  (place times (bytes in a part))! → start.
+  first (bytes in a part) of (bytes without first start) → part.
+  (start plus (bytes in a part))! at least (length of bytes) → isLast.
+  json from (MediaPart [
+    $file file,
+    $type (web type of (type of file)),
+    $place place,
+    $isLast isLast,
+    $isMissing false,
+    $data (base64 text of part)
+  ]) → message.
+  Sending [$file file, $bytes bytes, $place place, $isLast isLast, $message message]
+}.
+
+core {FileName $file missing} Sending {
+  json from (MediaPart [$file file, $type "", $place 0, $isLast true, $isMissing true, $data ""]) → message.
+  Sending [$file file, $bytes [], $place 0, $isLast true, $message message]
+}.
+
+# The files that the page waits for: the one on its way, and the next ones.
+Struct [$sending Sending?, $next (List of FileName)] → MediaQueue.
+
+core {no media} MediaQueue {MediaQueue [$sending nothing, $next []]}.
+
+# --- The files that something names ---
+
+# The names of files in what the disk gets. They are always the value of a member `file` (`json_values.espuki`), and a text
+# of a person cannot look like one, because its quotes have a `\` before them.
+core {files in the text U8String $text} (List of FileName) {
+  (text split by "\"file\":\"") without first 1; map {file name from ((_ split by "\"") at 0)}; keep {_ is there}; map {_!}
+}.
+
+core {files in BlockContent $content} (List of FileName) {
+  content match [
+    $image {((_ $source) match [$file {[_]}, $address {[]}])},
+    $file {[_ $file]},
+    [
+      $written,
+      $divider,
+      $outline,
+      $page,
+      $database,
+      $columns,
+      $column,
+      $table,
+      $row,
+      $cell
+    ] {[]}
+  ]
+}.
+
+core {files in Document $document} (List of FileName) {
+  flattened ((entries of (document $placed)) map {files in ((_ $value) $content)})
+}.
+
+# The files of a database, also the ones of the cells that a field had with another type.
+core {files in the database Database $database} (List of FileName) {
+  flattened ((entries of (database $fields)) map {
+    _ $value → field.
+    (($media in (field $column)) match [$none {[]}, $some {(entries of (_ $cells)) map {_ $value}}]) → (List of (List of Attachment)) now.
+    ((entries of (field $earlier)) map {files in (_ $value)}) → earlier.
+    (flattened (now followed by earlier)) map {_ $file}
+  })
+}.

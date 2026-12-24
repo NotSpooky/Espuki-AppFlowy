@@ -1,0 +1,87 @@
+# Find and replace in a document. The program finds the matches, so the page shows the same ones that a replacement changes.
+import "rich_text.espuki" only [{letters of _}, {_ styled as _}, {part of _ from _ until _}].
+
+import "document.espuki" only [{order of _}, Document].
+
+import "texts.espuki" only [{small letters of _}].
+
+import "identifiers.espuki" only [{names from _}, BlockId].
+
+import "drafts.espuki".
+
+# What a person looks for, with the match where they are now.
+Struct [
+  $wanted U8String,
+  $replacement U8String,
+  $isCaseSensitive Boolean,
+  $chosen NaturalNumber
+] → Search.
+
+core {new search} Search {Search [$wanted "", $replacement "", $isCaseSensitive false, $chosen 0]}.
+
+# Some letters of a block.
+Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber] → Match.
+
+core {U8String $text for a search Boolean $isCaseSensitive} U8String {isCaseSensitive match [$true {text}, $false {small letters of text}]}.
+
+# Where some letters are in a text, one after another. A small letter counts as much as its large one.
+core {places of U8String $wanted in U8String $text} (List of NaturalNumber) {
+  length of wanted → size.
+  (text split by wanted) without last 1; fold from [$at (NaturalNumber of 0), $places ((List of NaturalNumber) of [])] {
+    _ → step.
+    step $accumulated → before.
+    ((before $at) plus (length of (step $item)))! → place.
+    [$at (place plus size)!, $places ((before $places) followed by [place])]
+  }; _ $places
+}.
+
+# The matches in the order of the page.
+core {matches of Search $search in Document $document} (List of Match) {
+  search $isCaseSensitive → isCaseSensitive.
+  (search $wanted) for a search isCaseSensitive → wanted.
+  (wanted equals "") match [
+    $true {[]},
+    $false {
+      length of wanted → size.
+      draft of document with nothing and (names from "none") → draft.
+      flattened ((order of document) map {
+        _ → block.
+        (written block in draft) match [
+          $none {[]},
+          $some {
+            places of wanted in ((letters of (_ $text)) for a search isCaseSensitive); map {Match [$block block, $from _, $until (_ plus size)!]}
+          }
+        ]
+      })
+    }
+  ]
+}.
+
+# The match where a person is, which goes around at the ends.
+core {place of the match in Search $search among NaturalNumber $count} NaturalNumber {
+  (count equals 0) match [$true {0}, $false {remainder of (search $chosen) divided by count}]
+}.
+
+core {Search $search moved by Integer $steps among NaturalNumber $count} Search {
+  (count equals 0) match [
+    $true {search},
+    $false {
+      # One more round keeps the number above zero.
+      ((Integer of ((place of the match in search among count) plus count)!)! plus steps)! → next.
+      search with [$chosen (remainder of (NaturalNumber of next)! divided by count)]
+    }
+  ]
+}.
+
+# The new letters get the style of the first ones that they replace, as in the original.
+core {Draft $draft replacing Match $match with U8String $letters} Draft {
+  match $from → from.
+  (written (match $block) in draft)! $text → text.
+  (((part of text from from until (from plus 1)!) $runs) at 0) $style → style.
+  draft writing (letters styled as (style with [$mention nothing])) in (match $block) at from in the place of ((match $until) minus from)!
+}.
+
+# All of them, from the last one on, so that the others stay where they are.
+core {Draft $draft replacing all of (List of Match) $matches with U8String $letters} Draft {
+  (reversed matches) fold from draft {(_ $accumulated) replacing (_ $item) with letters}
+}.

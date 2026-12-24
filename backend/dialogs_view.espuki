@@ -1,10 +1,22 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "block_panels.espuki" only [{picker of an image _ called _ for _ in _}].
+
+import "transfers.espuki" only [MediaTarget].
+
+import "exchange.espuki" only [ExportFormat, ExportedFile].
+
+import "menu_parts.espuki" only [{backgrounds in _}].
+
+import "editor_commands.espuki" only [EditorCommand].
+
+import "lists.espuki" only [{_ is there}].
+
 import "emojis.espuki".
 
 import "html/html.espuki".
 
-import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
+import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
 
 import "identifiers.espuki" only [PageId].
 
@@ -36,6 +48,11 @@ core {
   question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels
 } (Html of AppEvent) {question title with hint answered by answer sending event or closing in labels}.
 
+# Whether the page that a person sees is a document, and this one.
+core {PageId $page is the open document in App $app} Boolean {
+  ((page in (app $shown)) equals page) and ((editor in app) is there); _ and ((database in app) equals nothing)
+}.
+
 core {menu of PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   (page of (app $workspace)) match [
@@ -52,6 +69,10 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
           action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp page]),
           action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown page]),
           action (labels $moveTo) shown as "→" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
+          action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover page])),
+          action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
+          (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when (page is the open document in app),
+          (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when (page is the open document in app),
           action (labels $collapseAll) shown as "▸" sending (AppEvent [$collapsedAll page]),
           action (labels $delete) shown as "🗑️" sending (AppEvent [$trashed page])
         ]
@@ -72,7 +93,13 @@ core {new page inside PageId? $parent in Labels $labels} (Html of AppEvent) {
     ],
     (parent equals nothing) match [
       $true {
-        widget (url "files.js") showing (json from (FileWidget [$picker [$pick (labels $importCsv), $busy (labels $importing)]])) sending Json as {AppEvent [$file _]}
+        widget (url "files.js") showing (json from (FileWidget [
+          $picker [
+            $pick (labels $importFile),
+            $busy (labels $importing),
+            $accept ".csv,.md,.markdown,.txt,.html,.htm"
+          ]
+        ])) sending Json as {AppEvent [$file _]}
       },
       $false {no html}
     ]
@@ -194,6 +221,82 @@ core {dialog of App $app} (Html of AppEvent) {
     $restoreAll {
       question (labels $restoreAllQuestion) with (labels $restoreAllHint) answered by (labels $restoreAll) sending (AppEvent [$restoredAll nothing]) in labels
     },
-    $theme {theme choices with ((app $settings) $theme) in labels}
+    $theme {theme choices with ((app $settings) $theme) in labels},
+    $cover {cover of _ in labels},
+    $export {export with (_ $file) in labels}
+  ]
+}.
+
+core {gradient Gradient $gradient called U8String $name} (Html of AppEvent) {
+  $button [
+    $class [
+      "cover-choice",
+      ["cover", U8String of (gradient match {_ $name})] separated by "-"
+    ],
+    $ariaLabel name,
+    $title name,
+    $onclick (AppEvent [$gaveCover (Cover [$gradient gradient])])
+  ] []
+}.
+
+core {cover of PageId $page in Labels $labels} (Html of AppEvent) {
+  sheet (labels $changeCover) in labels around [
+    $h3 [] (labels $colors),
+    $div [$class "covers"] ((backgrounds in labels) map {
+      _ → named.
+      $button [
+        $class [
+          "cover-choice",
+          ["background", U8String of ((named $color) match {_ $name})] separated by "-"
+        ],
+        $ariaLabel (named $name),
+        $title (named $name),
+        $onclick (AppEvent [$gaveCover (Cover [$color (named $color)])])
+      ] []
+    }),
+    $h3 [] (labels $gradients),
+    $div [$class "covers"] ((gradients) numbered; map {
+      gradient (_ $item) called ([labels $gradient, U8String of ((_ $index) plus 1)!] separated by " ")
+    }),
+    picker of an image true called (labels $pickImage) for (MediaTarget [$cover page]) in labels,
+    $button [$class "wide", $onclick (AppEvent [$gaveCover nothing])] (labels $removeCover)
+  ]
+}.
+
+core {gradients} (List of Gradient) {
+  [
+    Gradient [$grape nothing],
+    Gradient [$sunset nothing],
+    Gradient [$sea nothing],
+    Gradient [$steel nothing],
+    Gradient [$peach nothing],
+    Gradient [$lagoon nothing],
+    Gradient [$night nothing]
+  ]
+}.
+
+# The forms of a file for other programs, and then the button that saves it.
+core {export with ExportedFile? $file in Labels $labels} (Html of AppEvent) {
+  sheet (labels $exportPage) in labels around [
+    $ul [$class "actions"] [
+      action "Markdown" shown as "M↓" sending (AppEvent [$exported (ExportFormat [$markdown nothing])]),
+      action "HTML" shown as "</>" sending (AppEvent [$exported (ExportFormat [$html nothing])]),
+      action (labels $text) shown as "T" sending (AppEvent [$exported (ExportFormat [$text nothing])])
+    ],
+    file match [
+      $none {no html},
+      $some {
+        _ → ready.
+        widget (url "files.js") showing (json from (FileWidget [
+          $file [
+            $name (ready $name),
+            $type (ready $type),
+            $text (ready $text),
+            $save ([labels $saveFile, ready $name] separated by ": ")
+          ]
+        ]))
+      }
+    ],
+    $p [$class "quiet"] (labels $exportPageHint)
   ]
 }.

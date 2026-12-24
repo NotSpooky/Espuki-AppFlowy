@@ -1,15 +1,19 @@
 # The grid and the board of the tests of the original (`flowy-database2/tests/database/mock_data`), and databases written
 # as texts: a line for each row, with `|` between its cells. An item of a checklist that is done starts with `x `.
-import "../../backend/columns.espuki".
-
 import "../../backend/conversions.espuki" only [
-  Field,
   RowTimes,
   {cell in _ for _},
-  {names in _},
   {text of _ with _ in _},
-  {trimmed _}
+  Field,
+  {trimmed _},
+  {names in _}
 ].
+
+import "../../backend/media.espuki" only [{new file _ as _ after _}, MediaType].
+
+import "../../backend/blocks.espuki" only [Attachment].
+
+import "../../backend/columns.espuki".
 
 import "../../backend/database.espuki".
 
@@ -82,8 +86,35 @@ core {items in U8String $text} Cell? {
   ((length of items) equals 0) match [$true {nothing}, $false {Cell [$checklist items]}]
 }.
 
+# Files with these names, which are all plain files of 10 bytes.
+core {files called U8String $text} Cell? {
+  (names in text) numbered; map {
+    _ → name.
+    Attachment [
+      $file (new file (name $index) as (MediaType [$file nothing]) after (test names)),
+      $name (name $item),
+      $size 10
+    ]
+  } → files.
+  ((length of files) equals 0) match [$true {nothing}, $false {Cell [$media files]}]
+}.
+
 core {cell U8String $text of FieldKind $kind} Cell? {
-  ((name of kind kind) equals "checklist") match [$true {items in text}, $false {cell in (trimmed text) for kind}]
+  kind match [
+    $checklist {items in text},
+    $media {files called text},
+    [
+      $text,
+      $number,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $url,
+      $created,
+      $modified
+    ] {cell in (trimmed text) for kind}
+  ]
 }.
 
 core {time NaturalNumber $minute} Moment {Moment [$milliseconds ((Integer of minute)! times 60000)!, $offset 0]}.
@@ -141,6 +172,14 @@ core {original grid} Database {
     "AE|5|1671938394|Planned|Facebook|true||x Sprint,Sprint some more,x Rest",
     "CB|||||||"
   ]
+}.
+
+# Rows with files and without them.
+core {files grid} Database {
+  database with [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "Files", $kind (FieldKind [$media nothing])]
+  ] and rows ["A|cat.png,notes.txt", "B|", "C|plan.pdf", "D|"]
 }.
 
 core {original board} Database {

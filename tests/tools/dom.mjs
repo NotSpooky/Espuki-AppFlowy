@@ -194,7 +194,7 @@ const HTML = 'http://www.w3.org/1999/xhtml';
 
 const entities = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' };
 const decoded = (text) => text.replace(/&(#?\w+);/g, (all, name) => (name[0] === '#' ? String.fromCodePoint(Number(name.slice(1))) : entities[name] ?? all));
-const lonely = new Set(['br', 'hr', 'img', 'input', 'meta', 'link']);
+const lonely = new Set(['br', 'col', 'hr', 'img', 'input', 'meta', 'link']);
 
 // Reads the HTML of the tests, whose tags are all closed.
 class DOMParser {
