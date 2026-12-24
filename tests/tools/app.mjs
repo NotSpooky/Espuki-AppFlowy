@@ -98,7 +98,9 @@ export async function openPage(address, options = {}) {
 // What a test does in a page.
 function page(root, streams, options) {
   const all = (check) => findAll(root, (node) => node.localName !== undefined && check(node));
-  const named = (name) => all((node) => node.localName === 'button' && (node.getAttribute('aria-label') === name || node.textContent.trim() === name));
+  // The words of a button without its icon.
+  const words = (node) => node.childNodes.map((child) => (child.getAttribute?.('aria-hidden') === 'true' ? '' : child.textContent)).join('').trim();
+  const named = (name) => all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? words(node)) === name);
   return {
     root,
     all,
@@ -141,6 +143,11 @@ function page(root, streams, options) {
         assert.equal(this.outline(), expected);
       }
     },
+    // The last messages reach the program before the person leaves.
+    async leave() {
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      this.close();
+    },
     close() { for (const stream of streams) stream.close(); },
   };
 }
@@ -174,19 +181,27 @@ export function outline(node, margin = '') {
   return lines.join('\n');
 }
 
-// Runs the tests of an object one after another, and gives whether all of them passed.
+// Runs the tests of an object, each one in a process of its own and some at the same time, and gives whether all of them
+// passed. The process of a test gets its name after the other arguments.
 export async function runTests(tests) {
-  const wanted = process.argv[3];
-  let failed = 0;
-  for (const [name, test] of Object.entries(tests)) {
-    if (wanted && !name.includes(wanted)) continue;
-    try {
-      await test();
-      console.log(`passed ${name}`);
-    } catch (problem) {
-      failed += 1;
-      console.log(`failed ${name}\n${problem.stack}`);
-    }
+  const { argv, execPath } = process;
+  const chosen = argv[3];
+  if (chosen in tests) {
+    await tests[chosen]();
+    return true;
   }
-  return failed === 0;
+  const left = Object.keys(tests).filter((name) => name.includes(chosen ?? ''));
+  const failed = [];
+  const work = async () => {
+    for (let name = left.shift(); name !== undefined; name = left.shift()) {
+      const child = spawn(execPath, [argv[1], argv[2], name], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let output = '';
+      for (const stream of [child.stdout, child.stderr]) stream.on('data', (part) => { output += part; });
+      const status = await new Promise((resolve) => { child.on('close', resolve); });
+      console.log(`${status === 0 ? 'passed' : 'FAILED'} ${name}${status === 0 ? '' : `\n${output}`}`);
+      if (status !== 0) failed.push(name);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, work));
+  return failed.length === 0;
 }

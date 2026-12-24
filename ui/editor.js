@@ -94,7 +94,8 @@ export default function draw(element, given, send) {
   // An action that the program has not answered can change any block, so until then the letters go to the program too.
   let waiting = 0;
   let selected = null;
-  let composedOver = null;
+  // Whether the letters that a person composes go to the program and not to the text of the page.
+  let isAside = false;
   let active = null;
   let dragged = null;
   let isPlainPaste = false;
@@ -359,12 +360,12 @@ export default function draw(element, given, send) {
 
   function tell(action, { withSelection = true } = {}) {
     sent += 1;
-    const isTyping = typeof action === 'object' && 'typed' in action;
-    const isLooking = action === 'looked';
-    if (!isTyping && !isLooking) waiting = sent;
+    const [name] = partsOf(action);
+    const isTyping = name === 'typed';
     const message = { number: sent, seen, action };
     // Until the program answers, the page does not know where the caret is, so the program uses the one that it has.
-    if (withSelection && !isTyping && (waiting === 0 || waiting === sent) && selected) message.selection = selected;
+    if (withSelection && !isTyping && waiting === 0 && selected) message.selection = selected;
+    if (!['typed', 'looked', 'copied'].includes(name)) waiting = sent;
     send(JSON.stringify(message));
   }
 
@@ -457,29 +458,29 @@ export default function draw(element, given, send) {
       tell(event.inputType === 'insertParagraph' ? (shown.isMenuOpen ? 'menuAccepted' : 'enter') : 'newLine');
       return;
     }
-    if (composedOver) return;
+    if (isAside) return;
     const block = blockAt(page.getSelection().focusNode) ?? blocks.get(selected?.focus.block);
     if (block?.text) typed(block);
   }
 
+  // Nothing can stop the browser from writing the letters that a person composes. When their place is not one text of the
+  // page, because several blocks are selected or an answer is on its way, the program puts them in when they are ready.
   function composeStart() {
     composing = true;
-    const now = selectionNow();
+    const now = waiting === 0 ? selectionNow() : null;
     if (now) selected = now;
-    // The browser would join the blocks by itself. The program does it when the letters are ready.
-    composedOver = now && !isOneText(now) ? now : null;
+    isAside = now === null || !isOneText(now);
   }
 
   function composeEnd(event) {
     composing = false;
-    if (composedOver) {
-      selected = composedOver;
-      composedOver = null;
-      restore();
-      tell(event.data ? { wrote: event.data } : 'backspace');
+    if (!isAside) {
+      settle();
       return;
     }
-    settle();
+    isAside = false;
+    restore();
+    if (event.data) tell({ wrote: event.data });
   }
 
   // --- Keys ---

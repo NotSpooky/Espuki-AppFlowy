@@ -360,7 +360,36 @@ core {Editor $editor choosing BlockContent $content at Integer $now} Editor {
 
 # --- What a person typed ---
 
-# The letters that the browser wrote in a text, and what they turn into.
+# What the last letters turn into, when they are a shortcut of Markdown or open the menu of `/`.
+core {Editor $editor after the last of U8String $added} Editor {
+  draft of editor → draft.
+  ((editor $selection) match [$none {nothing}, $some {(Position?) [$some (_ $focus)]}]) match [
+    $none {editor},
+    $some {
+      _ → end.
+      (last of ((List of Char) of added)) match [
+        $none {editor},
+        $some {
+          _ → letter.
+          draft after the letter letter at (end $offset) of (end $block) → turned.
+          ((length of (turned $operations)) equals 0) match [
+            # Undo takes back the shortcut and not the letters.
+            $false {(editor with [$changedAt (nothing)]) doing turned at (nothing) from (Origin [$new (nothing)])},
+            $true {
+              ((kind of (end $block) in draft) match [$none {true}, $some {_ is code}]) → isCode.
+              ((letter equals "/") and (not isCode)) match [
+                $true {editor with the menu after a sign at (end $offset) of (end $block)},
+                $false {editor}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The letters that the browser wrote in a text.
 core {
   Editor $editor after typing U8String $added in the place of NaturalNumber $count letters at NaturalNumber $at of BlockId $block at Integer $now
 } Editor {
@@ -375,23 +404,7 @@ core {
       (added styled as style) → letters.
       (start plus (size of letters))! → end.
       draft writing letters in block at start in the place of removed; _ with the caret at end of block → typed.
-      editor doing typed at ((Integer?) [$some now]) from (Origin [$known (nothing)]) → next.
-      (last of ((List of Char) of added)) match [
-        $none {next},
-        $some {
-          _ → letter.
-          ((draft of next) after the letter letter at end of block) → turned.
-          ((length of (turned $operations)) equals 0) match [
-            $false {(next with [$changedAt (nothing)]) doing turned at (nothing) from (Origin [$new (nothing)])},
-            $true {
-              ((letter equals "/") and (not ((written $kind) is code))) match [
-                $true {next with the menu after a sign at end of block},
-                $false {next}
-              ]
-            }
-          ]
-        }
-      ]
+      editor doing typed at ((Integer?) [$some now]) from (Origin [$known (nothing)]); _ after the last of added
     }
   ]
 }.
@@ -655,7 +668,7 @@ core {Editor $editor after EditorAction $action seen NaturalNumber $seen at Inte
     },
     $wrote {
       _ → letters.
-      editor turning a draft with {_ typing letters} at now
+      (editor turning a draft with {_ typing letters} at now) after the last of letters
     },
     $enter {editor turning a draft with {_ with enter} at now},
     $newLine {editor turning a draft with {_ with a new line} at now},
