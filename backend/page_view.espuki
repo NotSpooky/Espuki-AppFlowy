@@ -111,12 +111,12 @@ core {writing Editor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {ShownDocument? $shown in Labels $labels} (Html of AppEvent) {
-  shown match [
+core {OpenRow? $row in Labels $labels} (Html of AppEvent) {
+  row match [
     $none {no html},
     $some {
-      (_ $read) match [
-        $ready {writing (_ $editor) in labels},
+      (_ $content) match [
+        $document {writing (_ $editor) in labels},
         $damaged {group of [$p [$role "alert"] (labels $rowCannotOpen), $p [$class "quiet"] _]}
       ]
     }
@@ -128,11 +128,8 @@ core {RowId $row of Database $database has no title} Boolean {
   ((cell of row and (database $primary) in database) match [$none {true}, $some {_ equals (Cell [$text ""])}])
 }.
 
-core {
-  database OpenDatabase $open of OpenPage $shown for Page $page in Labels $labels
-} (Html of AppEvent) {
-  shown $page → id.
-  open $editor → editor.
+core {DatabasePage $shown of PageId $id for Page $page in Labels $labels} (Html of AppEvent) {
+  (shown $database) $editor → editor.
   name of page in labels → name.
   (editor $row) match [
     $none {
@@ -145,7 +142,7 @@ core {
       _ → row.
       $article [$class "page", $key ([U8String of id, U8String of row] separated by "/")] [
         page of row in editor with focus (row of (editor $database) has no title) in labels,
-        (shown $document) in labels,
+        (shown $row) in labels,
         panel of editor for page name in labels
       ]
     }
@@ -154,12 +151,15 @@ core {
 
 core {content of OpenPage $open for Page $page in Labels $labels} (Html of AppEvent) {
   open $page → id.
-  (open $database) match [
-    $some {database _ of open for page in labels},
-    $none {
-      (document in (open $document)) match [$none {false}, $some {(_ $editor) $leaves}] → hasFocus.
-      $article [$class "page", $key (U8String of id)] [title of page for id with focus hasFocus in labels, (open $document) in labels]
-    }
+  (open $content) match [
+    $document {
+      _ $editor → editor.
+      $article [$class "page", $key (U8String of id)] [
+        title of page for id with focus (editor $leaves) in labels,
+        writing editor in labels
+      ]
+    },
+    $database {_ of id for page in labels}
   ]
 }.
 

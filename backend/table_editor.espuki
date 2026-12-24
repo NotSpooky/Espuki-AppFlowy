@@ -170,6 +170,15 @@ Struct [
 
 Struct [$first NaturalNumber, $count NaturalNumber] → RowWindow.
 
+# The text that a person writes in a panel: a name, or the text of a filter by its place.
+Sum [
+  $view Nothing,
+  $field FieldId,
+  $option OptionId,
+  $item OptionId,
+  $filter NaturalNumber
+] → Subject.
+
 Struct [
   $database Database,
   $names Names,
@@ -183,7 +192,7 @@ Struct [
   $history (History of DatabaseOperation and CellPlace),
   # What the person was writing in a panel with the last action, such as the name of a field, and whether this action goes
   # on with it. Undo takes back all of its letters at once.
-  $subject U8String?,
+  $subject Subject?,
   $goesOn Boolean,
   $unsaved (List of DatabaseOperation),
   # A group is here once for each time that the person asked for more of its cards.
@@ -341,7 +350,7 @@ core {
 core {inverses of (List of DatabaseOperation) $operations} (List of DatabaseOperation) {(reversed operations) map {inverse of _}}.
 
 core {TableEditor $editor undoing at Moment $now} TableEditor {
-  (change to undo in (editor $history)) match [
+  (last of ((editor $history) $undo)) match [
     $none {editor},
     $some {
       _ → change.
@@ -351,7 +360,7 @@ core {TableEditor $editor undoing at Moment $now} TableEditor {
 }.
 
 core {TableEditor $editor redoing at Moment $now} TableEditor {
-  (change to redo in (editor $history)) match [
+  (last of ((editor $history) $redo)) match [
     $none {editor},
     $some {
       _ → change.

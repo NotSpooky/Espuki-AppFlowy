@@ -68,14 +68,18 @@ Struct [$code U8String, $isWhole Boolean] → FileState.
 # A document with the file that it goes to.
 Struct [$editor Editor, $file FileState] → OpenDocument.
 
-# The document that a person writes in: the one of the page, or the one of a row of its database, or why the app cannot
-# read it.
-Struct [$row RowId?, $read (Sum [$ready OpenDocument, $damaged U8String])] → ShownDocument.
-
 Struct [$editor TableEditor, $file FileState] → OpenDatabase.
 
-# The page that is open. Without a database it has a document. With one, it has the document of the row that is open.
-Struct [$page PageId, $database OpenDatabase?, $document ShownDocument?] → OpenPage.
+# The page of a row: its document, or why the app cannot read it.
+Struct [$row RowId, $content (Sum [$document OpenDocument, $damaged U8String])] → OpenRow.
+
+# The page of a database, with the page of a row over it after the app read its document.
+Struct [$database OpenDatabase, $row OpenRow?] → DatabasePage.
+
+Sum [$document OpenDocument, $database DatabasePage] → PageContent.
+
+# The page that is open.
+Struct [$page PageId, $content PageContent] → OpenPage.
 
 # What the place of the document shows.
 Sum [
@@ -326,10 +330,10 @@ core {Step $step leaving the rows of App $app} Step {
     $none {step},
     $some {
       _ → open.
-      (open $database) match [
-        $none {step},
-        $some {
-          _ $editor → editor.
+      (open $content) match [
+        $document {step},
+        $database {
+          (_ $database) $editor → editor.
           (editor $gone) keep {(row _ of (editor $database)) equals nothing}; map {RowPage [$page (open $page), $row _]} → rows.
           ((length of rows) equals 0) match [$true {step}, $false {step and then (Task [$forgetRows rows])}]
         }
@@ -361,11 +365,7 @@ core {App $app with the file of PageId $page having U8String $text at Moment $no
         $kept {
           document from _ with names → document.
           document with [$editor ((document $editor) with [$leaves isNew])] → ready.
-          (OpenPage [
-            $page page,
-            $database nothing,
-            $document (ShownDocument [$row nothing, $read [$ready ready]])
-          ]) shown in named
+          (OpenPage [$page page, $content (PageContent [$document ready])]) shown in named
         }
       ]
     },
@@ -375,7 +375,10 @@ core {App $app with the file of PageId $page having U8String $text at Moment $no
         $kept {
           _ → kept.
           OpenDatabase [$editor (editor of (kept $value) with names at now), $file (file after kept)] → database.
-          (OpenPage [$page page, $database database, $document nothing]) shown in named
+          (OpenPage [
+            $page page,
+            $content (PageContent [$database (DatabasePage [$database database, $row nothing])])
+          ]) shown in named
         }
       ]
     }
@@ -389,38 +392,74 @@ core {page in Shown $shown} PageId? {shown match [[$nothing, $trash] {nothing}, 
 
 core {open page in App $app} OpenPage? {(app $shown) match [$page {_}, [$nothing, $trash, $damaged] {nothing}]}.
 
-core {document in ShownDocument? $shown} OpenDocument? {
-  shown match [$none {nothing}, $some {(_ $read) match [$ready {_}, $damaged {nothing}]}]
+core {App $app with PageContent $content of the page} App {
+  (open page in app) match [$none {app}, $some {(_ with [$content content]) shown in app}]
 }.
 
+# The page of the open database, if the page has one.
+core {database in App $app} DatabasePage? {
+  (open page in app) match [
+    $none {nothing},
+    $some {(_ $content) match [$document {nothing}, $database {_}]}
+  ]
+}.
+
+core {document in OpenRow? $row} OpenDocument? {
+  row match [
+    $none {nothing},
+    $some {(_ $content) match [$document {_}, $damaged {nothing}]}
+  ]
+}.
+
+core {document in PageContent $content} OpenDocument? {content match [$document {_}, $database {document in (_ $row)}]}.
+
 # The document that a person writes in: the one of the page, or the one of the row that is open.
-core {document in App $app} OpenDocument? {(open page in app) match [$none {nothing}, $some {document in (_ $document)}]}.
+core {document in App $app} OpenDocument? {(open page in app) match [$none {nothing}, $some {document in (_ $content)}]}.
 
 core {editor in App $app} Editor? {(document in app) match [$none {nothing}, $some {(_ $editor)}]}.
 
-core {OpenPage $open with OpenDocument $document} OpenPage {
-  (open $document) match [$none {open}, $some {open with [$document (_ with [$read [$ready document]])]}]
+core {PageContent $content with OpenDocument $document} PageContent {
+  content match [
+    $document {PageContent [$document document]},
+    $database {
+      _ → shown.
+      (shown $row) match [
+        $none {content},
+        $some {
+          PageContent [$database (shown with [$row (_ with [$content [$document document]])])]
+        }
+      ]
+    }
+  ]
 }.
 
 core {App $app with OpenDocument $document} App {
-  (open page in app) match [$none {app}, $some {((_ with document) noting its document) shown in app}]
+  (open page in app) match [
+    $none {app},
+    $some {app with (((_ $content) with document) noting its document) of the page}
+  ]
 }.
 
-# The database that knows that the row of the open page has a document, once somebody wrote there.
-core {OpenPage $open noting its document} OpenPage {
-  (open $document) match [$none {nothing}, $some {_ $row}] → row.
-  ((row equals nothing) or ((open $database) equals nothing)) match [
-    $true {open},
-    $false {
-      (open $database)! → database.
-      database $editor → editor.
-      (row row! of (editor $database)) match [$none {true}, $some {_ $hasDocument}] → isNoted.
-      (document in (open $document)) match [$none {false}, $some {(length of ((_ $editor) $unsaved)) greater than 0}] → isWritten.
-      (isWritten and (not isNoted)) match [
-        $false {open},
-        $true {
-          editor with [DatabaseOperation [$rowNoted [$row row!, $hasDocument true]]] done → noted.
-          open with [$database (database with [$editor noted])]
+# The database that knows that its open row has a document, once somebody wrote there.
+core {PageContent $content noting its document} PageContent {
+  content match [
+    $document {content},
+    $database {
+      _ → shown.
+      (shown $row) match [
+        $none {content},
+        $some {
+          _ $row → row.
+          (shown $database) $editor → editor.
+          (row row of (editor $database)) match [$none {true}, $some {_ $hasDocument}] → isNoted.
+          (document in (shown $row)) match [$none {false}, $some {(length of ((_ $editor) $unsaved)) greater than 0}] → isWritten.
+          (isWritten and (not isNoted)) match [
+            $false {content},
+            $true {
+              editor with [DatabaseOperation [$rowNoted [$row row, $hasDocument true]]] done → noted.
+              PageContent [$database (shown with [$database ((shown $database) with [$editor noted])])]
+            }
+          ]
         }
       ]
     }
@@ -692,15 +731,6 @@ core {page to move in App $app} PageId? {
 
 # --- Databases ---
 
-# The page after an action in its database. The document of a row that the person left goes away with it.
-core {OpenPage $open with TableEditor $editor} OpenPage {
-  (open $document) match [$none {nothing}, $some {_ $row}] → before.
-  open with [
-    $database ((open $database)! with [$editor editor]),
-    $document ((before equals (editor $row)) match [$true {open $document}, $false {nothing}])
-  ]
-}.
-
 # What an action does to the open database. The page of a row opens after its document is read, and closes after the
 # changes of the document are on the disk.
 core {App $app doing TableAction $action at Moment $now} Step {
@@ -708,24 +738,24 @@ core {App $app doing TableAction $action at Moment $now} Step {
     $none {app alone},
     $some {
       _ → open.
-      (open $database) match [
-        $none {app alone},
-        $some {
-          _ $editor → before.
-          before after action with (board words in (app $labels)) at now → next.
+      (open $content) match [
+        $document {app alone},
+        $database {
+          _ → shown.
+          (shown $database) → database.
+          (database $editor) after action with (board words in (app $labels)) at now → next.
           next $row → row.
-          (open with next) shown in app → changed.
-          (row equals (before $row)) match [
-            $true {changed alone},
+          shown with [$database (database with [$editor next])] → changed.
+          (row equals ((database $editor) $row)) match [
+            $true {(app with (PageContent [$database changed]) of the page) alone},
             $false {
               ((app $problem) is there) match [
                 $true {app alone},
                 $false {
+                  (app with (PageContent [$database (changed with [$row nothing])]) of the page) alone → left.
                   row match [
-                    $none {changed alone},
-                    $some {
-                      (changed alone) and then (Task [$readRow (RowPage [$page (open $page), $row _])])
-                    }
+                    $none {left},
+                    $some {left and then (Task [$readRow (RowPage [$page (open $page), $row _])])}
                   ]
                 }
               ]
@@ -737,14 +767,22 @@ core {App $app doing TableAction $action at Moment $now} Step {
   ]
 }.
 
-core {App $app showing ShownDocument $shown of RowPage $row} App {
+core {App $app showing OpenRow $row of PageId $page} App {
   (open page in app) match [
     $none {app},
     $some {
-      # The person can have closed the row or the page while the app read the file.
       _ → open.
-      (open $database) match [$none {nothing}, $some {(_ $editor) $row}] → opened.
-      (((open $page) equals (row $page)) and (opened equals (row $row))) match [$true {(open with [$document shown]) shown in app}, $false {app}]
+      (open $content) match [
+        $document {app},
+        $database {
+          _ → shown.
+          # The person can have closed the row or the page while the app read the file.
+          (((open $page) equals page) and ((((shown $database) $editor) $row) equals (row $row))) match [
+            $true {app with (PageContent [$database (shown with [$row row])]) of the page},
+            $false {app}
+          ]
+        }
+      ]
     }
   ]
 }.
@@ -757,23 +795,25 @@ core {App $app with the document of RowPage $row having U8String? $text} App {
   text match [
     $none {
       (editor of (document of [])! with names) with [$unsaved []] → editor.
-      next showing (ShownDocument [
+      next showing (OpenRow [
         $row (row $row),
-        $read [$ready (OpenDocument [$editor editor, $file (new file)])]
-      ]) of row
+        $content [$document (OpenDocument [$editor editor, $file (new file)])]
+      ]) of (row $page)
     },
     $some {
       (document in the file _) match [
         $damaged {next without the document of row because _},
         $kept {
-          next showing (ShownDocument [$row (row $row), $read [$ready (document from _ with names)]]) of row
+          next showing (OpenRow [$row (row $row), $content [$document (document from _ with names)]]) of (row $page)
         }
       ]
     }
   ]
 }.
 
-core {App $app without the document of RowPage $row because U8String $problem} App {app showing (ShownDocument [$row (row $row), $read [$damaged problem]]) of row}.
+core {App $app without the document of RowPage $row because U8String $problem} App {
+  app showing (OpenRow [$row (row $row), $content [$damaged problem]]) of (row $page)
+}.
 
 # A change of a page that another change may have taken away.
 core {
@@ -999,33 +1039,9 @@ core {saving OpenDocument $open in SavedFile $name} SavedChanges {
   saving (editor $unsaved) of (editor $document) in name as (open $file)
 }.
 
-core {Saving $saving with the document of OpenPage $open} Saving {
-  (document in (open $document)) match [
-    $none {saving},
-    $some {
-      _ → document.
-      open $page → page.
-      (open $document)! $row; match [
-        $none {SavedFile [$page page]},
-        $some {SavedFile [$row (RowPage [$page page, $row _])]}
-      ] → name.
-      saving document in name → saved.
-      saving with saved and ((open with (document after saved)) shown in (saving $app))
-    }
-  ]
-}.
-
-core {Saving $saving with the database of OpenPage $open} Saving {
-  (open $database) match [
-    $none {saving},
-    $some {
-      _ → database.
-      database $editor → editor.
-      saving (editor $unsaved) of (editor $database) in (SavedFile [$page (open $page)]) as (database $file) → saved.
-      OpenDatabase [$editor (editor with [$unsaved []]), $file (saved $file)] → left.
-      saving with saved and ((open with [$database left]) shown in (saving $app))
-    }
-  ]
+core {Saving $saving with OpenDocument $document in SavedFile $name} Saving {
+  saving document in name → saved.
+  saving with saved and ((saving $app) with (document after saved))
 }.
 
 # The document of a row goes first, so the database never names one that is not on the disk.
@@ -1033,8 +1049,24 @@ core {Saving $saving with the page} Saving {
   (open page in (saving $app)) match [
     $none {saving},
     $some {
-      saving with the document of _ → first.
-      first with the database of (open page in (first $app))!
+      _ → open.
+      open $page → page.
+      (open $content) match [
+        $document {saving with _ in (SavedFile [$page page])},
+        $database {
+          _ $row → row.
+          (document in row) match [
+            $none {saving},
+            $some {saving with _ in (SavedFile [$row (RowPage [$page page, $row (row! $row)])])}
+          ] → first.
+          (database in (first $app))! → shown.
+          shown $database → database.
+          database $editor → editor.
+          saving (editor $unsaved) of (editor $database) in (SavedFile [$page page]) as (database $file) → saved.
+          OpenDatabase [$editor (editor with [$unsaved []]), $file (saved $file)] → left.
+          first with saved and ((first $app) with (PageContent [$database (shown with [$database left])]) of the page)
+        }
+      ]
     }
   ]
 }.
@@ -1078,24 +1110,24 @@ core {FileState $file to write whole} FileState {file with [$isWhole true]}.
 
 core {OpenDocument $open to write whole} OpenDocument {open with [$file ((open $file) to write whole)]}.
 
+core {PageContent $content to write whole} PageContent {
+  (document in content) match [$none {content}, $some {content with (_ to write whole)}] → next.
+  next match [
+    $document {next},
+    $database {
+      _ → shown.
+      shown $database → database.
+      PageContent [
+        $database (shown with [$database (database with [$file ((database $file) to write whole)])])
+      ]
+    }
+  ]
+}.
+
 # The app after a save failed: the one before the save, whose files go whole to the disk the next time.
 core {App $app after a save that failed because U8String $problem} App {
   app with [$problem problem, $file ((app $file) to write whole)] → failed.
-  (open page in failed) match [
-    $none {failed},
-    $some {
-      _ → open.
-      (document in (open $document)) match [$none {open}, $some {open with (_ to write whole)}] → next.
-      (next $database) match [
-        $none {next},
-        $some {
-          _ → database.
-          next with [$database (database with [$file ((database $file) to write whole)])]
-        }
-      ] → ready.
-      ready shown in failed
-    }
-  ]
+  (open page in failed) match [$none {failed}, $some {failed with ((_ $content) to write whole) of the page}]
 }.
 
 core {settings in the file U8String $text} (Result of Settings or U8String) {
