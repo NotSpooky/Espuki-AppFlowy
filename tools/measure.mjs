@@ -38,6 +38,12 @@ function processorTime(pid) {
   return (Number(fields[13]) + Number(fields[14])) * 10;
 }
 
+function memoryOf(pid) {
+  const status = readFileSync(`/proc/${pid}/status`, 'utf8');
+  const [most, now] = ['VmHWM', 'VmRSS'].map((name) => Number(status.match(new RegExp(`${name}:\\s+(\\d+)`))[1]) / 1024);
+  return `${now.toFixed(0)} MiB, and ${most.toFixed(0)} MiB at most`;
+}
+
 async function measure(name, folder, isLarge) {
   const app = await start(program, folder);
   const before = performance.now();
@@ -126,6 +132,7 @@ async function measureGrid(folder) {
     page.fill('Type a value...', ['1', '12', '2', '23', '3', '34'][turn]);
     await until(() => grid.getAttribute('aria-rowcount') !== count);
   })}`);
+  console.log(`  memory of the program: ${memoryOf(app.pid)}`);
   page.close();
   await app.stop();
   console.log(`  file of the page: ${(sizes[0][0] / 1024).toFixed(0)} KiB`);
@@ -156,12 +163,15 @@ async function measureImages(folder) {
   const page = await openPage(app.line.replace('Open ', ''));
   await until(() => page.writer.editor && page.writer.texts.length > 199);
   console.log(`A document with ${names.length} images of 200 KB\n  open: ${shown(performance.now() - before)}`);
+  const { writer } = page;
+  // As in `measure`, without the time to look for the text.
+  const { editor, texts } = writer;
+  Object.defineProperties(writer, { editor: { get: () => editor }, texts: { get: () => texts } });
   const letters = async () => {
-    const { writer } = page;
     writer.put(100, 5);
     return repeated(50, async () => {
       writer.type('a');
-      await until(() => !writer.editor.parentNode.hasAttribute('data-waiting'));
+      await until(() => !editor.parentNode.hasAttribute('data-waiting'));
     });
   };
   console.log(`  a letter while the images arrive: ${await letters()}`);
@@ -169,8 +179,7 @@ async function measureImages(folder) {
   await until(() => page.all('img').filter((image) => image.getAttribute('src')).length >= names.length);
   console.log(`  all the images: ${shown(performance.now() - before)}`);
   console.log(`  a letter after that: ${await letters()}`);
-  const memory = readFileSync(`/proc/${app.pid}/status`, 'utf8').match(/Vm(HWM|RSS):\s+\d+/g).join(', ');
-  console.log(`  memory of the program in KiB: ${memory}`);
+  console.log(`  memory of the program: ${memoryOf(app.pid)}`);
   page.close();
   await app.stop();
 }

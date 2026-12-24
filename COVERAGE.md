@@ -30,7 +30,7 @@ The paths in the column "Original" are short:
 | Banner of a page that is in the trash | `lib/plugins/document/presentation/banner.dart` | done | `workspace.mjs` |
 | Way to a page above its title | `lib/workspace/presentation/widgets/view_title_bar.dart` | done | `workspace.mjs` |
 | Collapse all the pages inside one | `lib/workspace/presentation/home/menu/view/view_action_type.dart` | done | `workspace.mjs` |
-| Lock a page | `lib/plugins/shared/share`, `lib/plugins/document/application/document_bloc.dart` | done | `pages.mjs`, `inner.mjs`. The state refuses the changes, and not only the page |
+| Lock a page | `lib/features/page_access_level`, `lib/workspace/presentation/widgets/more_view_actions` | done | `pages.mjs`, `inner.mjs`. The state refuses the changes, and not only the page |
 | Spaces, public and private | `lib/workspace/presentation/home/menu/sidebar/space` | not yet | |
 | Recent pages | `lib/workspace/application/recent` | not yet | |
 | Tabs, back and forward | `lib/workspace/application/tabs` | not yet | |
