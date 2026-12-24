@@ -160,7 +160,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 | Nothing joins a text to one that a closed toggle hides | The text goes to a place that nobody sees |
 | Undo after a shortcut at the start of a block gives back the signs with their space | It gives back the signs without it |
 | A link in Markdown with an address that is not safe stays as text | It becomes a link |
-| Styles around one word with a link: `Link` and `Remove link` need a selection | A menu opens over the link |
+| `Link` and `Remove link` in the toolbar need a selection | A menu opens with the pointer over a link |
 
 ## Later, with a server in Espuki
 

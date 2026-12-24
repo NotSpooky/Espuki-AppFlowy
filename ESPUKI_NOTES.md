@@ -6,7 +6,7 @@ most expensive ones come first in each section. Each note says what the app need
 ## Language
 
 - **One arm for several variants.** `TextKind` has nine variants, and most questions about a block have one answer for one
-  or two of them. About twenty functions repeat the same value for the others:
+  or two of them. About thirty matches, over the kinds, the panels and the dialogs, repeat the same value for the others:
   `kind match [$code {true}, $paragraph {false}, $heading {false}, …]`. `(name of kind) equals $quote` is shorter, and then
   the compiler does not check the name. The app writes all the arms where a new kind would need a decision.
 - **Conditions that stop early.** `and` and `or` compute both sides, so a check such as "it has a first item, and that one is

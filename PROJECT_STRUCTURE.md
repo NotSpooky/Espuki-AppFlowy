@@ -59,6 +59,8 @@ The folder has `workspace.txt`, `settings.txt`, `lock` and a file in `pages` for
   last line without an end is a save that the app could not finish, so the reader leaves it out.
 - After a save that failed, nothing goes to the disk until the next attempt, everything stays in the state, and the person
   sees why. The page stays open until its changes are saved.
+- Only one page has the workspace at a time. When a save failed in a page and another one takes the workspace, the changes
+  that were not saved are only in the first page, which cannot save them any more.
 - An added line is not flushed. The app can crash without losing it, but the last seconds can be lost when the computer
   loses its power.
 
@@ -116,7 +118,8 @@ function. The other files of the app only have core functions, which know nothin
 
 On a screen of less than 720 pixels the tree is a drawer and the dialogs are sheets at the bottom. With a finger, the toolbar
 is above the keyboard and also has what other people do with keys: indent, outdent, undo, redo, the menu of `/` and the menu
-of the block. Every drag has another way in a menu.
+of the block. A page and a block also move with their menus. Only a drop inside a quote, a callout or a
+toggle has no menu: there, cut and paste do the same.
 
 ## src-tauri (the window)
 
