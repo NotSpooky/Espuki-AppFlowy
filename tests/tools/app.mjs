@@ -129,6 +129,13 @@ function page(root, streams, options, show) {
       return found;
     },
     press(name, place) { this.button(name, place).dispatch('click'); },
+    // A new page of a kind, inside another one if there is one.
+    async add(kind = 'Document', around) {
+      this.press(around ? `Quickly add a page inside: ${around}` : 'Add a new page');
+      await this.until(() => all((node) => node.localName === 'dialog').length === 1, 'the kinds of page');
+      this.press(kind);
+      await this.until(() => all((node) => node.localName === 'dialog').length === 0, 'the new page');
+    },
     field: (label) => all((node) => node.localName === 'input' && node.getAttribute('aria-label') === label)[0],
     fill(label, text) {
       const field = this.field(label);

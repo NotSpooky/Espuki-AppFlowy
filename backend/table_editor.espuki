@@ -328,7 +328,7 @@ core {
 core {inverses of (List of DatabaseOperation) $operations} (List of DatabaseOperation) {(reversed operations) map {inverse of _}}.
 
 core {TableEditor $editor undoing at Moment $now} TableEditor {
-  (last of ((editor $history) $undo)) match [
+  (change to undo in (editor $history)) match [
     $none {editor},
     $some {
       _ → change.
@@ -338,7 +338,7 @@ core {TableEditor $editor undoing at Moment $now} TableEditor {
 }.
 
 core {TableEditor $editor redoing at Moment $now} TableEditor {
-  (last of ((editor $history) $redo)) match [
+  (change to redo in (editor $history)) match [
     $none {editor},
     $some {
       _ → change.
@@ -474,7 +474,9 @@ core {TableEditor $editor writing U8String $text at CellPlace $place at Moment $
     $false {
       # The rows stay where they are until the person ends, and undo takes everything back at once.
       (goesOn match [
-        $true {(editor $history) with operations in its last change},
+        $true {
+          (editor $history) with operations in its last change selecting place at nothing
+        },
         $false {
           (editor $history) after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before place, $after place]) at nothing
         }

@@ -18,7 +18,7 @@ async function inNewPage(act, options) {
   const app = await start(program, folder);
   const page = await openPage(app.line.replace('Open ', ''), options);
   await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
-  page.press('Add a new page');
+  await page.add();
   await page.shows('p');
   page.writer.put(0, 0);
   try {

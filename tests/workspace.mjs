@@ -28,7 +28,7 @@ async function again({ app, page }, folder) {
 
 // A new page with a name, inside another one if there is one.
 async function add(page, name, around) {
-  page.press(around ? `Quickly add a page inside: ${around}` : 'Add a new page');
+  await page.add('Document', around);
   await page.until(() => page.field('Page name')?.value === '' && page.writer.editor, 'an empty page');
   page.fill('Page name', name);
   await page.until(() => page.tree().some((line) => line.trim() === name), `the page ${name}`);

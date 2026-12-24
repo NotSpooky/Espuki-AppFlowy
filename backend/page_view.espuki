@@ -103,17 +103,23 @@ core {writing Editor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
+# The page of a row: its fields and its document.
 core {content of OpenPage $open for Page $page in Labels $labels} (Html of AppEvent) {
   open $page → id.
-  (open $content) match [
-    $document {
-      _ $editor → editor.
-      $article [$class "page", $key (U8String of id)] [
-        title of page for id with focus (editor $leaves) in labels,
-        writing editor in labels
+  (document in (open $document)) match [$none {nothing}, $some {(_ $editor)}] → (Editor?) editor.
+  (open $database) match [
+    $none {
+      editor match [
+        $none {no html},
+        $some {
+          $article [$class "page", $key (U8String of id)] [
+            title of page for id with focus (_ $leaves) in labels,
+            writing editor! in labels
+          ]
+        }
       ]
     },
-    $database {
+    $some {
       $article [$class ["page", "database"], $key (U8String of id)] [
         title of page for id with focus false in labels,
         table of (_ $editor) in labels
