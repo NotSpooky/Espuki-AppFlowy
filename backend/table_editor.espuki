@@ -565,11 +565,13 @@ core {TableEditor $editor moving Direction $direction at Moment $now} TableEdito
 
 # --- Rows ---
 
-# The cells of a new row in the order that a database gives them. When a field is there twice, the first one counts.
+# The cells of a new row in the order that a database gives them. When a field is there twice, the first one counts. The
+# group of a card can be of the field before, when the person changes the groups while the page still shows the old ones.
 core {(List of FieldCell) $cells as Database $database has them} (List of FieldCell) {
   (entries of (database $fields)) map {
-    _ $key → field.
-    first of cells where {(_ $field) equals field}
+    _ → entry.
+    kind of ((entry $value) $column) → kind.
+    first of cells where {((_ $field) equals (entry $key)) and (((Cell?) [$some (_ $cell)]) fits kind)}
   }; keep {_ is there}; map {_!}
 }.
 
