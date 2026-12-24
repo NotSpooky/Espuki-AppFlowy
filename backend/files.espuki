@@ -1,0 +1,235 @@
+# The files of the app: the only code that reads and writes the disk. The folder has the file `workspace.txt`, and a file
+# in `pages` for each page.
+#
+# A whole file goes to a new one first, which then takes the place of the old one in one step, after the disk has it. So
+# a crash or a full disk leaves the old file or the new one. A change is a line at the end of a file. When only a part of
+# the line gets there, the reader leaves it out (`kept.espuki`), and the next save writes the whole file.
+import "c".
+import "streams" only [{all bytes of _}, {byte list}, {message of _}, {text from _}, {utf8 bytes of _}, {write _ to _}].
+
+core {file system} CLibrary {
+  CLibrary [$name "c", $headers ["stdio.h", "stdlib.h", "unistd.h", "fcntl.h", "sys/stat.h", "sys/file.h"]]
+}.
+
+# The folder where a person has a workspace.
+U8String → DataFolder.
+
+# The name of a file inside the folder, which only code of the app makes.
+Struct [$folder DataFolder, $name U8String] → KeptFile.
+
+core {path of KeptFile $file} U8String {[U8String of (file $folder), file $name] separated by "/"}.
+
+# --- Reading ---
+
+# What is in a file: nothing when it does not exist, a text, or why the app cannot read it.
+Sum [$missing Nothing, $text U8String, $problem U8String] → FileContent.
+
+core {readable Type $value as (value) $given} (Validated of value) {(Validated of value) [$valid given]}.
+
+core {content SystemError $problem} FileContent {
+  # 2 is ENOENT: there is no such file.
+  ((problem $code) match [$none {false}, $some {_ equals 2}]) match [
+    $true {FileContent [$missing (nothing)]},
+    $false {FileContent [$problem (message of problem)]}
+  ]
+}.
+
+core {content (byte list) $bytes} FileContent {
+  (text from bytes) match [
+    $some {FileContent [$text _]},
+    $none {FileContent [$problem "The file does not have text in UTF-8."]}
+  ]
+}.
+
+core {file path KeptFile $file} FilePath {FilePath of (path of file)}.
+
+input {read KeptFile $file} (Validated of FileContent) {
+  open file (file path file) to read; match [
+    $failed {readable FileContent as (content _)},
+    $succeeded {
+      _ → stream.
+      all bytes of stream → bytes.
+      close stream; match [
+        $failed {readable FileContent as (content _)},
+        $succeeded {
+          bytes match [
+            $invalid {readable FileContent as (content _)},
+            $valid {readable FileContent as (content _)}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The names of the files in a folder of the app that this app did not make are of no interest, so there is no list of
+# files: the workspace knows its pages.
+
+# --- Calls of the system ---
+
+core {number (integer32) $given} (Validated of (integer32)) {(Validated of (integer32)) [$valid given]}.
+
+input {renamed U8String $path as U8String $newPath} (Validated of (integer32)) {
+  number (call "rename" of (file system) with [bytes of terminated text path, bytes of terminated text newPath] giving (integer32))
+}.
+
+# The permissions 0700: only the person can read the folder.
+core {private folder} (natural32) {448}.
+
+input {made folder U8String $path} (Validated of (integer32)) {
+  number (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving (integer32))
+}.
+
+input {file handle of U8String $path as U8String $mode} (Validated of CAddress) {
+  address from (call "fopen" of (file system) with [bytes of terminated text path, bytes of terminated text mode] giving CAddress?) or "The system refused to open a file."
+}.
+
+input {descriptor of CAddress $file} (Validated of (integer32)) {
+  number (call "fileno" of (file system) with [file] giving (integer32))
+}.
+
+input {flushed (integer32) $descriptor} (Validated of (integer32)) {
+  number (call "fsync" of (file system) with [descriptor] giving (integer32))
+}.
+
+input {ended handle CAddress $file} (Validated of (integer32)) {
+  number (call "fclose" of (file system) with [file] giving (integer32))
+}.
+
+# 6 is LOCK_EX with LOCK_NB: the lock is for one program, and the call does not wait for another one.
+core {one program without waiting} (integer32) {6}.
+
+input {locked (integer32) $descriptor} (Validated of (integer32)) {
+  number (call "flock" of (file system) with [descriptor, one program without waiting] giving (integer32))
+}.
+
+core {(Validated of (integer32)) $result is success} Boolean {result match [$invalid {false}, $valid {_ equals 0}]}.
+
+# --- Writing ---
+
+Sum [$saved Nothing, $failed U8String] → SaveResult.
+
+core {saved} SaveResult {SaveResult [$saved (nothing)]}.
+
+core {failure U8String $problem} SaveResult {SaveResult [$failed problem]}.
+
+core {save failure SystemError $problem} SaveResult {failure (message of problem)}.
+
+core {refusal to U8String $action KeptFile $file} SaveResult {
+  SaveResult [$failed (["The system refused to ", action, " ", path of file, "."] separated by "")]
+}.
+
+# Writes some text to a stream and closes it, also when the write fails.
+shell {put U8String $text in SystemStream $stream} SaveResult {
+  write (utf8 bytes of text) to stream → written.
+  close stream → closed.
+  written match [
+    $failed {save failure _},
+    $succeeded {closed match [$failed {save failure _}, $succeeded {saved}]}
+  ]
+}.
+
+# Adds a line at the end of a file that exists.
+shell {add U8String $line to KeptFile $file} SaveResult {
+  open file (file path file) to append; match [
+    $failed {save failure _},
+    $succeeded {put line in _}
+  ]
+}.
+
+core {new version of KeptFile $file} KeptFile {file with [$name ((file $name) joined with ".new")]}.
+
+# Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
+shell {flush KeptFile $file} SaveResult {
+  file handle of (path of file) as "r"; match [
+    $invalid {refusal to "read" file},
+    $valid {
+      _ → opened.
+      descriptor of opened; match [$invalid {throw (_ $message)}, $valid {flushed _}] → flushing.
+      ended handle opened → closing.
+      (flushing is success) match [
+        $true {(closing is success) match [$true {saved}, $false {refusal to "close" file}]},
+        $false {refusal to "keep" file}
+      ]
+    }
+  ]
+}.
+
+# Puts a text in a file in the place of what it has, as one step.
+shell {save U8String $text in KeptFile $file} SaveResult {
+  new version of file → fresh.
+  open file (file path fresh) to write; match [
+    $failed {save failure _},
+    $succeeded {
+      (put text in _) match [
+        $failed {failure _},
+        $saved {
+          (flush fresh) match [
+            $failed {failure _},
+            $saved {
+              ((renamed (path of fresh) as (path of file)) is success) match [
+                $true {saved},
+                $false {refusal to "replace" file}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {deletion FileContent $refusal} SaveResult {
+  refusal match [$missing {saved}, $text {saved}, $problem {failure _}]
+}.
+
+# Deletes a file. One that does not exist is what the caller wants.
+shell {forget KeptFile $file} SaveResult {
+  delete file (file path file); match [
+    $succeeded {saved},
+    $failed {deletion (content _)}
+  ]
+}.
+
+core {page folder of DataFolder $folder} U8String {[U8String of folder, "pages"] separated by "/"}.
+
+core {folders down to U8String $path} (List of U8String) {
+  path split by "/" → names.
+  (1 through (length of names)) map {(first _ of names) separated by "/"}; keep {not (["", ".", ".."] contains _)}
+}.
+
+core {rest of (List of U8String) $items} (List of U8String) {items without first 1}.
+
+# Makes some folders. The system refuses the ones that exist, and the first save says when one is really missing.
+shell {make the folders (List of U8String) $folders} Nothing {
+  (first of folders) match [
+    $none {nothing},
+    $some {
+      (made folder _) match [$invalid {throw (_ $message)}, $valid {nothing}].
+      make the folders (rest of folders)
+    }
+  ]
+}.
+
+core {lock of DataFolder $folder} U8String {[U8String of folder, "lock"] separated by "/"}.
+
+# Whether this program has the folder for itself. The lock lasts until the program ends, also when it crashes, and two
+# programs never write the same files.
+Sum [$ours Nothing, $taken Nothing, $refused U8String] → Claim.
+
+core {claim (Validated of (integer32)) $result} Claim {
+  (result is success) match [$true {Claim [$ours (nothing)]}, $false {Claim [$taken (nothing)]}]
+}.
+
+core {refused claim U8String $problem} Claim {Claim [$refused problem]}.
+
+# Gets the folder ready and claims it.
+shell {claim the folder DataFolder $folder} Claim {
+  make the folders (folders down to (page folder of folder)).
+  file handle of (lock of folder) as "a"; match [
+    $invalid {refused claim (_ $message)},
+    $valid {
+      descriptor of _; match [$invalid {throw (_ $message)}, $valid {claim (locked _)}]
+    }
+  ]
+}.

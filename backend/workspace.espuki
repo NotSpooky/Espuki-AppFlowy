@@ -142,10 +142,38 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
 
 core {no parts} WorkspaceParts {WorkspaceParts [$pages ((Forest of Page named by PageId) [$top [], $placed []]), $favorites [], $trash []]}.
 
+# Whether no name is there twice.
+core {(List of PageId) $names are different} Boolean {
+  length of (names fold from ((Map [$key PageId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)}) → count.
+  count equals (length of names)
+}.
+
+core {start of the workspace} PagePlace {PagePlace [$parent (nothing), $after (nothing)]}.
+
+# The parts of a workspace that a file has, or nothing when they cannot be one.
+core {
+  parts with (List of PageTree) $pages and favorites (List of PageId) $favorites and trash (List of Trashed) $trash
+} WorkspaceParts? {
+  (flattened (pages map {names in _})) followed by (flattened (trash map {names in (_ $tree)})) → names.
+  ((names are different) match [
+    $true {(no parts) changed by (WorkspaceChange [$inserted [$place (start of the workspace), $pages pages]])},
+    $false {nothing}
+  ]) match [
+    $none {nothing},
+    $some {(_ with [$trash trash]) changed by (WorkspaceChange [$favored [$before [], $after favorites]])}
+  ]
+}.
+
 # Every page is in one place: in the tree, where none is inside itself, or in the trash. The favorites are pages of the
 # tree, each one once.
 WorkspaceParts made by [
   core {empty workspace} Workspace {Workspace of (no parts)},
+  # The workspace of a file, or nothing when its parts do not fit together.
+  core {
+    workspace with (List of PageTree) $pages and favorites (List of PageId) $favorites and trash (List of Trashed) $trash
+  } Workspace? {
+    (parts with pages and favorites favorites and trash trash) match [$none {nothing}, $some {(Workspace?) [$some (Workspace of _)]}]
+  },
   # The workspace after a change, or nothing when the change is for another workspace.
   core {Workspace $workspace after WorkspaceChange $change} Workspace? {
     ((WorkspaceParts of workspace) changed by change) match [$none {nothing}, $some {(Workspace?) [$some (Workspace of _)]}]
@@ -219,7 +247,7 @@ core {end of PageId? $parent in Workspace $workspace} PagePlace {
 core {adding PageId $page named U8String $name inside PageId? $parent in Workspace $workspace} WorkspaceChange {
   WorkspaceChange [
     $inserted [
-      $place (parent match [$none {PagePlace [$parent (nothing), $after (nothing)]}, $some {end of parent in workspace}]),
+      $place (parent match [$none {start of the workspace}, $some {end of parent in workspace}]),
       $pages [PageTree [$id page, $content (Page [$name name, $icon (nothing)]), $inside []]]
     ]
   ]

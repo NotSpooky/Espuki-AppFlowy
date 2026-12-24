@@ -1,0 +1,59 @@
+# Saving and reading files on a real disk. `/dev/full` is a disk of Linux without space.
+import "../backend/files.espuki".
+import "tools/cases.espuki".
+
+core {folder} DataFolder {DataFolder of "/tmp/espuki-appflowy-files-test"}.
+
+core {file U8String $name} KeptFile {KeptFile [$folder (folder), $name name]}.
+
+core {file on a full disk} KeptFile {KeptFile [$folder (DataFolder of "/dev"), $name "full"]}.
+
+core {said SaveResult $result} U8String {result match [$saved {"saved"}, $failed {"failed"}]}.
+
+core {said (Validated of FileContent) $result} U8String {
+  result match [
+    $invalid {"invalid"},
+    $valid {_ match [$missing {"missing"}, $text {"text " joined with _}, $problem {"problem"}]}
+  ]
+}.
+
+core {said Claim $claim} U8String {claim match [$ours {"ours"}, $taken {"taken"}, $refused {"refused"}]}.
+
+shell {main} Nothing {
+  claim the folder (folder) → first.
+  claim the folder (folder) → second.
+  forget (file "a") → cleaned.
+  read (file "a") → before.
+  save "one\n" in (file "a") → written.
+  add "two\n" to (file "a") → added.
+  read (file "a") → both.
+  save "three\n" in (file "a") → replaced.
+  read (file "a") → after.
+  read (file "a.new") → fresh.
+  add "more" to (file on a full disk) → full.
+  save "x" in (file "missing/a") → lost.
+  forget (file "a") → gone.
+  forget (file "a") → again.
+  check (cases for claims first and second reads before and both and after and fresh saves cleaned and written and added and replaced and full and lost and gone and again)
+}.
+
+core {
+  cases for claims Claim $first and Claim $second reads (Sum [$invalid ValidationError, $valid FileContent]) $before and (Sum [$invalid ValidationError, $valid FileContent]) $both and (Sum [$invalid ValidationError, $valid FileContent]) $after and (Sum [$invalid ValidationError, $valid FileContent]) $fresh saves SaveResult $cleaned and SaveResult $written and SaveResult $added and SaveResult $replaced and SaveResult $full and SaveResult $lost and SaveResult $gone and SaveResult $again
+} (List of Case) {
+  [
+    it should "claim a folder" giving (said first) as "ours",
+    it should "refuse a folder that another one has" giving (said second) as "taken",
+    it should "delete a file that is not there" giving (said cleaned) as "saved",
+    it should "say that a file is not there" giving (said before) as "missing",
+    it should "save a file" giving (said written) as "saved",
+    it should "add a line" giving (said added) as "saved",
+    it should "read both lines" giving (said both) as "text one\ntwo\n",
+    it should "put a file in the place of another one" giving (said replaced) as "saved",
+    it should "read the new file" giving (said after) as "text three\n",
+    it should "leave no other file" giving (said fresh) as "missing",
+    it should "say that the disk is full" giving (said full) as "failed",
+    it should "say that a folder is not there" giving (said lost) as "failed",
+    it should "delete a file" giving (said gone) as "saved",
+    it should "delete it again" giving (said again) as "saved"
+  ]
+}.

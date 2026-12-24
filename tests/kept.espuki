@@ -1,0 +1,82 @@
+# What the app reads from files that are whole, cut or damaged. Losing what a person wrote is worse than an error, so a
+# file with something wrong in it never gives a document with less.
+import "../backend/document.espuki" only [Document, {_ of _}].
+import "../backend/drafts.espuki".
+import "../backend/editing.espuki" only [{_ typing _}, {_ with enter}].
+import "../backend/identifiers.espuki" only [PageId, {page identifier from _}].
+import "../backend/json_values.espuki" only [{json from _}].
+import "../backend/kept.espuki".
+import "../backend/workspace.espuki".
+import "tools/cases.espuki".
+import "tools/outline.espuki".
+
+core {first} Draft {draft "h1 Ti|tle\ng Toggle\n  n3 Item\nt Task\nc Callout\n---\ncode a/b"}.
+
+core {second} Draft {((first) typing "t \"é\" 😀 \\") with enter}.
+
+# The file of a document, and one more line for its change.
+core {file} U8String {
+  whole file of ((first) $document) → whole.
+  [whole $text, (line with (json from ((second) $operations)) after (whole $code)) $text] separated by ""
+}.
+
+core {seen (FileReading of Document) $reading} U8String {
+  reading match [
+    $damaged {"damaged: " joined with _},
+    $kept {
+      _ → kept.
+      [
+        outline of (draft of (kept $value) with (nothing) and (test names)),
+        (kept $isTorn) match [$true {"\n(cut)"}, $false {""}]
+      ] separated by ""
+    }
+  ]
+}.
+
+core {reading U8String $text} U8String {seen (document in the file text)}.
+
+core {lines} (List of U8String) {(file) split by "\n"}.
+
+core {after the change} U8String {outline of ((second) with [$selection (nothing)])}.
+
+core {before the change} U8String {outline of ((first) with [$selection (nothing)])}.
+
+core {file with U8String $text in the place of U8String $other} U8String {((file) split by other) separated by text}.
+
+core {file without the last NaturalNumber $count letters} U8String {
+  (List of Char) of (file); _ without last count; U8String of _
+}.
+
+core {page U8String $name} PageId {(page identifier from name)!}.
+
+core {workspace} Workspace {
+  (empty workspace) after (adding (page "a") named "A" inside (nothing) in (empty workspace)); _! → one.
+  (one after (adding (page "b") named "B" inside (page "a") in one))! → two.
+  (two after (switching the mark of (page "a") in two))! → three.
+  (three after (trashing (page "b") in three))!
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "read a document after its changes" giving (reading (file)) as (after the change),
+    it should "leave out a change that is cut" giving (reading (file without the last 20 letters)) as ((before the change) joined with "\n(cut)"),
+    it should "leave out a change that only misses its end" giving (reading (file without the last 1 letters)) as ((before the change) joined with "\n(cut)"),
+    it should "refuse a letter that changed" giving (reading (file with "Tusk" in the place of "Task")) as "damaged: Line 2 is not what the app wrote.",
+    it should "refuse a line that is there twice" giving (reading ([file, (lines) at 2, "\n"] separated by "")) as "damaged: Line 4 is not what the app wrote.",
+    it should "refuse a line that is missing" giving (reading ([(lines) at 0, "\n", (lines) at 2, "\n"] separated by "")) as "damaged: Line 2 is not what the app wrote.",
+    it should "refuse an empty file" giving (reading "") as "damaged: The first line is not the one of a file of this app.",
+    it should "refuse a file that ends before its document" giving (reading ([(lines) at 0, "\n"] separated by "")) as "damaged: The file ends before what it holds.",
+    it should "refuse a file of a newer app" giving (reading (file with "\"version\":2" in the place of "\"version\":1")) as "damaged: A newer version of the app wrote the file. It has the form 2.",
+    it should "refuse the file of a workspace" giving (reading ((whole file of (workspace)) $text)) as "damaged: The file holds a workspace and not a document.",
+    it should "refuse a change that does not fit" giving (reading ([
+      (whole file of ((first) $document)) $text,
+      (line with (json from [((second) $operations) at 1]) after ((whole file of ((first) $document)) $code)) $text
+    ] separated by "")) as "damaged: A change in the file does not fit with what is before it.",
+    it should "read a workspace" giving ((workspace in the file ((whole file of (workspace)) $text)) match [
+      $damaged {_},
+      $kept {((_ $value) equals (workspace)) match [$true {"the same"}, $false {"another one"}]}
+    ]) as "the same"
+  ]
+}.
+
+shell {main} Nothing {check (cases)}.

@@ -21,7 +21,7 @@ import "json_values.espuki" only [{json from _}, {value of _ in _}].
 import "lists.espuki" only [{_ is there}].
 import "streams" only [{utf8 bytes of _}].
 import "workspace.espuki" only [
-  PagePlace, PageTree, Trashed, Workspace, WorkspaceChange, {_ after _}, {empty workspace}, {trees of _}
+  PageTree, Trashed, Workspace, WorkspaceChange, {_ after _}, {trees of _}, {workspace with _ and favorites _ and trash _}
 ].
 
 core {form version} NaturalNumber {1}.
@@ -33,39 +33,15 @@ core {Workspace $workspace as kept} KeptWorkspace {
   KeptWorkspace [$pages (trees of workspace), $favorites (workspace $favorites), $trash (workspace $trash)]
 }.
 
-core {Workspace? $workspace after all of (List of WorkspaceChange) $changes} Workspace? {
-  changes fold from workspace {
+core {workspace from KeptWorkspace $kept} Workspace? {
+  workspace with (kept $pages) and favorites (kept $favorites) and trash (kept $trash)
+}.
+
+core {Workspace $workspace after all of (List of WorkspaceChange) $changes} Workspace? {
+  changes fold from ((Workspace?) [$some workspace]) {
     _ → step.
     (step $accumulated) match [$none {nothing}, $some {_ after (step $item)}]
   }
-}.
-
-# The workspace that a file has, which its changes build again, so no file can make one that the app could not.
-core {workspace from KeptWorkspace $kept} Workspace? {
-  PagePlace [$parent (nothing), $after (nothing)] → start.
-  (kept $trash) fold from ((Workspace?) [$some (empty workspace)]) {
-    _ → step.
-    step $item → trashed.
-    # A page goes to the trash from the tree, so it is there for a moment.
-    (step $accumulated) after all of [
-      WorkspaceChange [$inserted [$place start, $pages [trashed $tree]]],
-      WorkspaceChange [$trashed (Trashed [$tree (trashed $tree), $place start])]
-    ]
-  } → withTrash.
-  withTrash match [
-    $none {nothing},
-    $some {
-      _ → parts.
-      ((parts $trash) equals (kept $trash)) match [
-        $true {withTrash},
-        $false {nothing}
-      ]
-    }
-  ] → (Workspace?) checked.
-  checked after all of [
-    WorkspaceChange [$inserted [$place start, $pages (kept $pages)]],
-    WorkspaceChange [$favored [$before [], $after (kept $favorites)]]
-  ]
 }.
 
 # --- Writing ---
@@ -223,7 +199,7 @@ core {workspace in the file U8String $text} (FileReading of Workspace) {
     _ → step.
     (value of (List of WorkspaceChange) in (step $change)) match [
       $none {nothing},
-      $some {((Workspace?) [$some (step $value)]) after all of _}
+      $some {(step $value) after all of _}
     ]
   }
 }.
