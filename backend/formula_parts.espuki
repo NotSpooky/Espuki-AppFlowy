@@ -1,0 +1,1016 @@
+# What a formula is made of, and what each command of TeX makes. The commands and what they draw are the ones of KaTeX
+# (https://katex.org/docs/support_table.html), which the original follows. `formulas.espuki` reads a text with this table, and
+# `formula_view.espuki` draws the parts.
+import "algorithms" only [{chunks of _ by _}].
+
+import "sets" only [{Set of _}, {_ has _}, {set of _}].
+
+import "texts" only [{lowercase of _}].
+
+import "types" only [{_ in _}].
+
+# --- The parts ---
+
+# What TeX calls the class of a part. The classes of two neighbors decide the space between them.
+Sum [
+  [
+    $ordinary,
+    $operator,
+    $binary,
+    $relation,
+    $opening,
+    $closing,
+    $punctuation,
+    $inner
+  ] Nothing
+] → PartClass.
+
+# A part of a line, in thousandths of the size of the letters (`em`).
+Bounded [$minimum -100000, $maximum 100000] → Length.
+
+# How large the letters are, in thousandths of the ones around the formula: from `\tiny` to `\Huge`.
+Bounded [$minimum 500, $maximum 2488] → LetterSize.
+
+# The four styles of TeX. Sums are larger in the first one, and scripts are in the last two.
+Sum [[$display, $text, $script, $smallest] Nothing] → MathStyle.
+
+# Where scripts go: beside their base, below and above it, or below and above it only in the style for blocks.
+Sum [[$beside, $around, $display] Nothing] → ScriptPlace.
+
+# The names of the colors of CSS.
+core {color names} (Set of U8String) {
+  set of ("aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen" split by " ")
+}.
+
+# A color that CSS knows, by its name or by its digits, so no text can add other styles to a page.
+U8String made by [
+  core {color named U8String $text} FormulaColor? {
+    lowercase of text → name.
+    (List of Char) of name → letters.
+    ((letters without first 1) all {((List of Char) of "0123456789abcdef") contains _}) and (((List of NaturalNumber) of [4, 5, 7, 9]) contains (length of letters)) → isCode.
+    (((first of letters) equals "#") and isCode) or ((color names) has name); match [$true {FormulaColor of name}, $false {nothing}]
+  }
+] → FormulaColor.
+
+# What a part says about how it looks. What it does not say is as around it.
+Struct [$color FormulaColor?, $size LetterSize?, $style MathStyle?] → PartLook.
+
+# A letter. One of the usual alphabets is in italics, unless it is upright.
+Struct [$letter U8String, $isUpright Boolean] → Letter.
+
+# How tall a sign is: as in the font, larger in the style for blocks, as tall as what is beside it, as wide as what is below and
+# above it, or with a height.
+Sum [$usual Nothing, $large ScriptPlace, $tall Nothing, $wide Nothing, $high Length] → SignGrowth.
+
+Struct [$text U8String, $class PartClass, $growth SignGrowth] → Sign.
+
+# A function with a name, such as `sin`.
+Struct [$name U8String, $place ScriptPlace] → NamedFunction.
+
+Sum [[$roman, $sans, $mono] Nothing] → TextFamily.
+
+Struct [$isBold Boolean, $isItalic Boolean, $family TextFamily] → TextFont.
+
+Struct [$text U8String, $font TextFont] → Words.
+
+# A sign above or below some parts, such as an accent, an arrow or a brace. A label of a brace goes on its other side.
+Struct [$sign U8String, $isBelow Boolean, $isWide Boolean, $takesLabel Boolean] → Mark.
+
+Sum [[$up, $down, $through] Nothing] → Stroke.
+
+# What goes around some parts: a box with its colors, a line above or below, or lines through them.
+Sum [
+  $box (Struct [$border FormulaColor?, $fill FormulaColor?, $hasBorder Boolean]),
+  [$above, $below] Nothing,
+  $strokes (List of Stroke)
+] → Frame.
+
+Sum [[$left, $center, $right] Nothing] → Side.
+
+# How much room some parts take, and whether a person sees them. Without a width they are at one side of their place.
+Struct [$isVisible Boolean, $overlap Side?, $hasHeight Boolean, $hasDepth Boolean] → Room.
+
+Sum [[$solid, $dashed, $double] Nothing] → TableLine.
+
+# A column: its side, the space before it, and the line in that space.
+Struct [$side Side, $gap Length, $line TableLine?] → FormulaColumn.
+
+Struct [$look PartLook, $shape PartShape] → FormulaPart.
+
+Struct [$class PartClass, $place ScriptPlace, $parts (List of FormulaPart)] → PartGroup.
+
+Sum [
+  [$below, $above] (List of FormulaPart),
+  $both (Struct [[$below, $above] (List of FormulaPart)])
+] → Scripts.
+
+# Scripts on a part. The base is empty when nothing is before them.
+Struct [$base (List of FormulaPart), $scripts Scripts, $place ScriptPlace] → ScriptedPart.
+
+Struct [[$top, $bottom] (List of FormulaPart), $hasLine Boolean] → Fraction.
+
+Struct [$parts (List of FormulaPart), $degree (List of FormulaPart)?] → Root.
+
+Struct [
+  $cells (List of (List of FormulaPart)),
+  $line TableLine?,
+  $gap Length,
+  $tag (List of FormulaPart)
+] → FormulaLine.
+
+# A table. It has a column for each cell of its longest row. The style of its cells is the one around it when it has none. `$edge` is the space at both sides, `$gap` the one between rows,
+# and the last lines are the ones after everything.
+Struct [
+  $columns (List of FormulaColumn),
+  $rows (List of FormulaLine),
+  $style MathStyle?,
+  $edge Length,
+  $gap Length,
+  [$lastColumnLine, $lastRowLine] TableLine?
+] → FormulaTable.
+
+Sum [
+  $letter Letter,
+  $number U8String,
+  $sign Sign,
+  $function NamedFunction,
+  $words Words,
+  $space Length,
+  $group PartGroup,
+  $scripts ScriptedPart,
+  $fraction Fraction,
+  $root Root,
+  $mark (Struct [$mark Mark, $parts (List of FormulaPart)]),
+  $frame (Struct [$frame Frame, $parts (List of FormulaPart)]),
+  $room (Struct [$room Room, $parts (List of FormulaPart)]),
+  $table FormulaTable
+] → PartShape.
+
+# --- What the parts are for their neighbors ---
+
+core {ordinary} PartClass {PartClass [$ordinary nothing]}.
+
+core {operator} PartClass {PartClass [$operator nothing]}.
+
+core {binary} PartClass {PartClass [$binary nothing]}.
+
+core {relation} PartClass {PartClass [$relation nothing]}.
+
+core {opening} PartClass {PartClass [$opening nothing]}.
+
+core {closing} PartClass {PartClass [$closing nothing]}.
+
+core {punctuation} PartClass {PartClass [$punctuation nothing]}.
+
+core {inner} PartClass {PartClass [$inner nothing]}.
+
+core {beside} ScriptPlace {ScriptPlace [$beside nothing]}.
+
+core {over and under} ScriptPlace {ScriptPlace [$around nothing]}.
+
+core {below in blocks} ScriptPlace {ScriptPlace [$display nothing]}.
+
+core {plain look} PartLook {PartLook [[$color, $size, $style] nothing]}.
+
+core {plain PartShape $shape} FormulaPart {FormulaPart [$look (plain look), $shape shape]}.
+
+# The class of a part, or nothing for a space, which its neighbors do not see.
+core {class of PartShape $shape} PartClass? {
+  shape match [
+    $space {nothing},
+    $sign {_ $class},
+    $function {operator},
+    $group {_ $class},
+    $scripts {class of the base (_ $base)},
+    $mark {((_ $mark) $takesLabel) match [$true {operator}, $false {ordinary}]},
+    [$letter, $number, $words, $fraction, $root, $frame, $room, $table] {ordinary}
+  ]
+}.
+
+core {class of the base (List of FormulaPart) $base} PartClass {
+  (first of base) match [
+    $none {ordinary},
+    $some {(class of (_ $shape)) match [$none {ordinary}, $some {_}]}
+  ]
+}.
+
+# Where the scripts of a part go when no command says it.
+core {place of scripts on PartShape $shape} ScriptPlace {
+  shape match [
+    $sign {(_ $growth) match [$large {_}, [$usual, $tall, $wide, $high] {beside}]},
+    $function {_ $place},
+    $group {_ $place},
+    $mark {((_ $mark) $takesLabel) match [$true {over and under}, $false {beside}]},
+    [
+      $letter,
+      $number,
+      $words,
+      $space,
+      $scripts,
+      $fraction,
+      $root,
+      $frame,
+      $room,
+      $table
+    ] {beside}
+  ]
+}.
+
+# --- What the commands mean ---
+
+# The letters that a command such as `\mathbb` chooses.
+Sum [
+  [
+    $upright,
+    $italic,
+    $bold,
+    $boldItalic,
+    $double,
+    $script,
+    $fraktur,
+    $sans,
+    $mono
+  ] Nothing
+] → Alphabet.
+
+# What a command such as `\textbf` changes in the letters of a text.
+Sum [
+  [
+    $nothing,
+    $plain,
+    $bold,
+    $medium,
+    $italic,
+    $upright,
+    $emphasis,
+    $roman,
+    $sans,
+    $mono
+  ] Nothing
+] → FontChange.
+
+# A fraction, with the signs around it and the style that its command chooses.
+Struct [$hasLine Boolean, [$open, $close] U8String, $style MathStyle?] → FractionLook.
+
+# What a command or a character makes, with what follows it.
+Sum [
+  # Always the same.
+  $shapes (List of PartShape),
+  # `…` or `⋯`, as the part after it asks.
+  $dots Nothing,
+  # `{`.
+  $group Nothing,
+  # With one or two formulas after it.
+  $fraction FractionLook,
+  $root Nothing,
+  $mark Mark,
+  $stack (Struct [$isBelow Boolean, $class PartClass?]),
+  $arrow U8String,
+  $alphabet Alphabet,
+  $class PartClass,
+  $room Room,
+  $between (Struct [[$before, $after] (List of PartShape), $class PartClass]),
+  $functionName ScriptPlace,
+  $negation Nothing,
+  # With a text, a color or a length.
+  $words FontChange,
+  $frame (Struct [$frame Frame, $isText Boolean]),
+  $colorBox (Struct [$hasBorder Boolean]),
+  $textColor Nothing,
+  $letterMark U8String,
+  $space Nothing,
+  # With a sign that can be tall.
+  $high (Struct [$height Length, $class PartClass]),
+  [$left, $middle] Nothing,
+  # Tables.
+  [$begin, $stackedRows] Nothing
+] → PartMeaning.
+
+# What a command or a character changes in the line that it is in.
+Sum [
+  $script (Struct [$isBelow Boolean]),
+  $prime Nothing,
+  $alphabet Alphabet,
+  $size LetterSize,
+  $style MathStyle,
+  $color Nothing,
+  # The parts before it are the top of a fraction, and the ones after it the bottom.
+  $split FractionLook,
+  $place ScriptPlace,
+  $tag (Struct [$hasParentheses Boolean]),
+  $nothing Nothing
+] → LineChange.
+
+# Only a part can be the argument of a command. `$end` is for what ends a line, such as `}` or `&`.
+Sum [$part PartMeaning, $change LineChange, $rowLine TableLine, $end Nothing] → Meaning.
+
+# --- The alphabets ---
+
+core {entry of Type $value} Type {Struct [$key U8String, $value value]}.
+
+core {capitals} U8String {"ABCDEFGHIJKLMNOPQRSTUVWXYZ"}.
+
+core {small letters} U8String {"abcdefghijklmnopqrstuvwxyz"}.
+
+core {digits} U8String {"0123456789"}.
+
+core {greek capitals} U8String {"ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡϴΣΤΥΦΧΨΩ"}.
+
+core {characters of U8String $text} (List of U8String) {((List of Char) of text) map {U8String of ((List of Char) of [_])}}.
+
+# Some letters as the ones that follow each other from a code of Unicode.
+core {letters U8String $letters from NaturalNumber $code} (List of (entry of Letter)) {
+  ((characters of letters) numbered) map {
+    _ → letter.
+    Char of ((code plus (letter $index))!) → character.
+    (entry of Letter) [
+      $key (letter $item),
+      $value (Letter [$letter (U8String of ((List of Char) of [character!])), $isUpright false])
+    ]
+  }
+}.
+
+core {letters U8String $letters upright Boolean $isUpright} (List of (entry of Letter)) {
+  (characters of letters) map {(entry of Letter) [$key _, $value (Letter [$letter _, $isUpright isUpright])]}
+}.
+
+core {alphabet (List of (List of (entry of Letter))) $lists with U8String $older} (Map [$key U8String, $value Letter]) {
+  # Unicode had these ones before it got the whole alphabet.
+  (pairs in older) fold from ((Map [$key U8String, $value Letter]) of (flattened lists)) {
+    (_ $accumulated) with ((_ $item) $name) as (Letter [$letter ((_ $item) $text), $isUpright false])
+  }
+}.
+
+# What an alphabet makes of each letter. The other ones stay as they are. MathML Core has no attribute for this, so they are
+# other characters.
+core {letters of Alphabet $alphabet} (Map [$key U8String, $value Letter]) {
+  alphabet match [
+    $upright {
+      alphabet [letters (capitals) upright true, letters (small letters) upright true] with ""
+    },
+    $italic {
+      alphabet [
+        letters (capitals) upright false,
+        letters (small letters) upright false,
+        letters (greek capitals) upright false
+      ] with ""
+    },
+    $bold {
+      alphabet [
+        letters (capitals) from 119808,
+        letters (small letters) from 119834,
+        letters (greek capitals) from 120488,
+        letters (digits) from 120782
+      ] with ""
+    },
+    $boldItalic {
+      alphabet [
+        letters (capitals) from 119912,
+        letters (small letters) from 119938,
+        letters ((greek capitals) joined with "∇αβγδεζηθικλμνξοπρςστυφχψω∂ϵϑϰϕϱϖ") from 120604,
+        letters (digits) from 120782
+      ] with ""
+    },
+    $double {
+      alphabet [
+        letters (capitals) from 120120,
+        letters (small letters) from 120146,
+        letters (digits) from 120792
+      ] with "C ℂ H ℍ N ℕ P ℙ Q ℚ R ℝ Z ℤ"
+    },
+    $script {
+      alphabet [letters (capitals) from 119964, letters (small letters) from 119990] with "B ℬ E ℰ F ℱ H ℋ I ℐ L ℒ M ℳ R ℛ e ℯ g ℊ o ℴ"
+    },
+    $fraktur {
+      alphabet [letters (capitals) from 120068, letters (small letters) from 120094] with "C ℭ H ℌ I ℑ R ℜ Z ℨ"
+    },
+    $sans {
+      alphabet [
+        letters (capitals) from 120224,
+        letters (small letters) from 120250,
+        letters (digits) from 120802
+      ] with ""
+    },
+    $mono {
+      alphabet [
+        letters (capitals) from 120432,
+        letters (small letters) from 120458,
+        letters (digits) from 120822
+      ] with ""
+    }
+  ]
+}.
+
+# --- The table ---
+
+core {names in U8String $words} (List of U8String) {(words split by " ") keep {not (_ equals "")}}.
+
+# Names and what each one stands for, from a text such as `alpha α beta β`.
+core {pairs in U8String $words} (List of (Struct [$name U8String, $text U8String])) {(chunks of (names in words) by 2) map {[$name (_ at 0), $text (_ at 1)]}}.
+
+core {commands U8String $words mean Meaning $meaning} (List of (entry of Meaning)) {
+  (names in words) map {(entry of Meaning) [$key ("\\" joined with _), $value meaning]}
+}.
+
+core {commands U8String $words make PartMeaning $meaning} (List of (entry of Meaning)) {commands words mean (Meaning [$part meaning])}.
+
+core {commands U8String $words change LineChange $change} (List of (entry of Meaning)) {commands words mean (Meaning [$change change])}.
+
+# What always shows the same.
+core {showing (List of PartShape) $shapes} Meaning {Meaning [$part (PartMeaning [$shapes shapes])]}.
+
+core {
+  commands U8String $words show (Block [$input U8String, $result PartShape]) $shape
+} (List of (entry of Meaning)) {
+  (pairs in words) map {
+    _ → pair.
+    (entry of Meaning) [$key ("\\" joined with (pair $name)), $value (showing [shape of (pair $text)])]
+  }
+}.
+
+# The same for characters that a person writes as they are.
+core {
+  characters U8String $words show (Block [$input U8String, $result PartShape]) $shape
+} (List of (entry of Meaning)) {
+  (commands words show shape) map {
+    _ → command.
+    command with [$key (U8String of (((List of Char) of (command $key)) without first 1))]
+  }
+}.
+
+core {sign U8String $text of the class PartClass $class} PartShape {
+  PartShape [$sign (Sign [$text text, $class class, $growth (SignGrowth [$usual nothing])])]
+}.
+
+core {large sign U8String $text with scripts ScriptPlace $place} PartShape {
+  PartShape [
+    $sign (Sign [$text text, $class operator, $growth (SignGrowth [$large place])])
+  ]
+}.
+
+core {letter U8String $text upright Boolean $isUpright} PartShape {PartShape [$letter (Letter [$letter text, $isUpright isUpright])]}.
+
+core {function U8String $name with scripts ScriptPlace $place} PartShape {PartShape [$function (NamedFunction [$name name, $place place])]}.
+
+core {space Length $length} PartShape {PartShape [$space length]}.
+
+core {group of PartClass $class with (List of PartShape) $shapes} PartShape {
+  PartShape [
+    $group (PartGroup [$class class, $place beside, $parts (shapes map {plain _})])
+  ]
+}.
+
+core {usual font} TextFont {
+  TextFont [$isBold false, $isItalic false, $family (TextFamily [$roman nothing])]
+}.
+
+core {words U8String $text} PartShape {PartShape [$words (Words [$text text, $font (usual font)])]}.
+
+# The function `lim` with a line or an arrow, as `\varlimsup`.
+core {limit with PartShape $shape} PartMeaning {
+  PartMeaning [
+    $shapes [
+      PartShape [
+        $group (PartGroup [$class operator, $place (below in blocks), $parts [plain shape]])
+      ]
+    ]
+  ]
+}.
+
+core {limit parts} (List of FormulaPart) {[plain (function "lim" with scripts beside)]}.
+
+core {letters with accents} (List of (entry of Meaning)) {commands "aa å AA Å ae æ AE Æ oe œ OE Œ o ø O Ø ss ß i ı j ȷ" show {words _}}.
+
+core {
+  mark U8String $sign below Boolean $isBelow wide Boolean $isWide (labelled Boolean $takesLabel or false)
+} PartMeaning {
+  PartMeaning [
+    $mark (Mark [$sign sign, $isBelow isBelow, $isWide isWide, $takesLabel takesLabel])
+  ]
+}.
+
+core {
+  marks U8String $words below Boolean $isBelow wide Boolean $isWide (labelled Boolean $takesLabel or false)
+} (List of (entry of Meaning)) {
+  (pairs in words) map {
+    (entry of Meaning) [
+      $key ("\\" joined with (_ $name)),
+      $value (Meaning [$part (mark (_ $text) below isBelow wide isWide labelled takesLabel)])
+    ]
+  }
+}.
+
+core {
+  fraction with a line Boolean $hasLine between U8String $open and U8String $close (in MathStyle? $style or nothing)
+} FractionLook {FractionLook [$hasLine hasLine, $open open, $close close, $style style]}.
+
+core {room visible Boolean $isVisible at Side? $overlap high Boolean $hasHeight} PartMeaning {
+  PartMeaning [
+    $room (Room [$isVisible isVisible, $overlap overlap, [$hasHeight, $hasDepth] hasHeight])
+  ]
+}.
+
+core {frame Frame $frame around text Boolean $isText} PartMeaning {PartMeaning [$frame [$frame frame, $isText isText]]}.
+
+core {crossed by (List of Stroke) $strokes} Frame {Frame [$strokes strokes]}.
+
+core {plain box} Frame {Frame [$box [[$border, $fill] nothing, $hasBorder true]]}.
+
+# The signs that `\left`, `\right` and `\big` take, besides the ones that open and close.
+core {other fences} U8String {
+  "| ‖ Vert ‖ vert | backslash \\ uparrow ↑ downarrow ↓ updownarrow ↕ Uparrow ⇑ Downarrow ⇓ Updownarrow ⇕ ulcorner ⌜ urcorner ⌝ llcorner ⌞ lrcorner ⌟"
+}.
+
+core {opening signs} U8String {
+  "{ { lbrace { lbrack [ lparen ( langle ⟨ lang ⟨ lceil ⌈ lfloor ⌊ lvert | lVert ‖ lgroup ⟮ lmoustache ⎰ llbracket ⟦ lBrace ⦃"
+}.
+
+core {closing signs} U8String {
+  "} } rbrace } rbrack ] rparen ) rangle ⟩ rang ⟩ rceil ⌉ rfloor ⌋ rvert | rVert ‖ rgroup ⟯ rmoustache ⎱ rrbracket ⟧ rBrace ⦄"
+}.
+
+# What a person can write after `\left`, `\right` and `\big`, with the sign that it stands for. `.` stands for none.
+core {fences} (Map [$key U8String, $value U8String]) {
+  ([opening signs, closing signs, other fences] map {pairs in _}; flattened _) map {[$key ("\\" joined with (_ $name)), $value (_ $text)]} → commands.
+  (pairs in "( ( ) ) [ [ ] ] < ⟨ > ⟩ ⟨ ⟨ ⟩ ⟩ | | / / ⌈ ⌈ ⌉ ⌉ ⌊ ⌊ ⌋ ⌋ ‖ ‖ ↑ ↑ ↓ ↓ ↕ ↕") map {[$key (_ $name), $value (_ $text)]} → characters.
+  (Map [$key U8String, $value U8String]) of (flattened [commands, characters, [[$key ".", $value ""]]])
+}.
+
+core {commands for letters} (List of (entry of Meaning)) {
+  flattened [
+    commands "alpha α beta β gamma γ delta δ epsilon ϵ varepsilon ε zeta ζ eta η theta θ vartheta ϑ thetasym ϑ iota ι kappa κ varkappa ϰ lambda λ mu μ nu ν xi ξ omicron ο pi π varpi ϖ rho ρ varrho ϱ sigma σ varsigma ς tau τ upsilon υ phi ϕ varphi φ chi χ psi ψ omega ω digamma ϝ varGamma Γ varDelta Δ varTheta Θ varLambda Λ varXi Ξ varPi Π varSigma Σ varUpsilon Υ varPhi Φ varPsi Ψ varOmega Ω partial ∂ imath ı jmath ȷ" show {letter _ upright false},
+    commands "Alpha Α Beta Β Gamma Γ Delta Δ Epsilon Ε Zeta Ζ Eta Η Theta Θ Iota Ι Kappa Κ Lambda Λ Mu Μ Nu Ν Xi Ξ Omicron Ο Pi Π Rho Ρ Sigma Σ Tau Τ Upsilon Υ Phi Φ Chi Χ Psi Ψ Omega Ω" show {letter _ upright true},
+    commands "infty ∞ infin ∞ nabla ∇ ell ℓ hbar ℏ hslash ℏ Re ℜ real ℜ Im ℑ image ℑ wp ℘ weierp ℘ aleph ℵ alef ℵ alefsym ℵ beth ℶ gimel ℷ daleth ℸ eth ð mho ℧ Finv Ⅎ Game ⅁ complement ∁ forall ∀ exists ∃ exist ∃ nexists ∄ emptyset ∅ empty ∅ varnothing ∅ neg ¬ lnot ¬ top ⊤ bot ⊥ angle ∠ measuredangle ∡ sphericalangle ∢ triangle △ triangledown ▽ blacktriangle ▲ blacktriangledown ▼ square □ Box □ blacksquare ■ lozenge ◊ blacklozenge ⧫ Diamond ◊ bigstar ★ diagup ╱ diagdown ╲ surd √ flat ♭ natural ♮ sharp ♯ clubsuit ♣ clubs ♣ diamondsuit ♢ diamonds ♢ heartsuit ♡ hearts ♡ spadesuit ♠ spades ♠ checkmark ✓ maltese ✠ circledS Ⓢ circledR ® copyright © degree ° backprime ‵ prime ′ yen ¥ pounds £ mathsterling £ dag † ddag ‡ S § sect § P ¶ lq ‘ rq ’ # # % % & & _ _ $ $" show {letter _ upright true},
+    commands "R ℝ Reals ℝ reals ℝ N ℕ natnums ℕ Z ℤ Complex ℂ cnums ℂ Bbbk 𝕜" show {letter _ upright true},
+    commands "textdollar $ textunderscore _ textbackslash \\ textasciitilde ~ textasciicircum ^ textbraceleft { textbraceright } textless < textgreater > textbar | textbardbl ‖ textdegree ° textregistered ® textdagger † textdaggerdbl ‡ textsterling £ textellipsis … textemdash — textendash – textquoteleft ‘ textquoteright ’ textquotedblleft “ textquotedblright ” TeX TeX LaTeX LaTeX KaTeX KaTeX" show {words _},
+    letters with accents,
+    (characters of ((capitals) joined with (small letters))) map {(entry of Meaning) [$key _, $value (showing [letter _ upright false])]},
+    (characters of (digits)) map {(entry of Meaning) [$key _, $value (showing [PartShape [$number _]])]},
+    characters "\" ” ` ‘ @ @" show {letter _ upright true}
+  ]
+}.
+
+core {commands for signs} (List of (entry of Meaning)) {
+  flattened [
+    characters "+ + - − * ∗" show {sign _ of the class (binary)},
+    commands "pm ± plusmn ± mp ∓ times × div ÷ cdot ⋅ sdot ⋅ centerdot ⋅ ast ∗ star ⋆ circ ∘ bullet ∙ bull ∙ cap ∩ cup ∪ uplus ⊎ sqcap ⊓ sqcup ⊔ vee ∨ lor ∨ wedge ∧ land ∧ setminus ∖ smallsetminus ∖ wr ≀ amalg ⨿ diamond ⋄ And & oplus ⊕ ominus ⊖ otimes ⊗ oslash ⊘ odot ⊙ bigcirc ◯ circledast ⊛ circledcirc ⊚ circleddash ⊝ minuso ⦵ boxplus ⊞ boxminus ⊟ boxtimes ⊠ boxdot ⊡ dagger † ddagger ‡ Dagger ‡ triangleleft ◃ triangleright ▹ bigtriangleup △ bigtriangledown ▽ lhd ⊲ rhd ⊳ unlhd ⊴ unrhd ⊵ barwedge ⊼ veebar ⊻ doublebarwedge ⩞ curlywedge ⋏ curlyvee ⋎ Cap ⋒ doublecap ⋒ Cup ⋓ doublecup ⋓ dotplus ∔ divideontimes ⋇ intercal ⊺ ltimes ⋉ rtimes ⋊ leftthreetimes ⋋ rightthreetimes ⋌ lessdot ⋖ gtrdot ⋗" show {sign _ of the class (binary)},
+    characters "= = < < > > : :" show {sign _ of the class (relation)},
+    commands "lt < gt > le ≤ leq ≤ ge ≥ geq ≥ ne ≠ neq ≠ equiv ≡ sim ∼ simeq ≃ approx ≈ cong ≅ asymp ≍ propto ∝ doteq ≐ in ∈ isin ∈ notin ∉ ni ∋ owns ∋ notni ∌ subset ⊂ sub ⊂ supset ⊃ subseteq ⊆ sube ⊆ supseteq ⊇ supe ⊇ sqsubset ⊏ sqsupset ⊐ sqsubseteq ⊑ sqsupseteq ⊒ prec ≺ succ ≻ preceq ⪯ succeq ⪰ ll ≪ gg ≫ mid ∣ parallel ∥ perp ⊥ vdash ⊢ dashv ⊣ models ⊨ smile ⌣ frown ⌢ bowtie ⋈ Join ⋈ therefore ∴ because ∵" show {sign _ of the class (relation)},
+    commands "leqq ≦ geqq ≧ leqslant ⩽ geqslant ⩾ eqslantless ⪕ eqslantgtr ⪖ lesssim ≲ gtrsim ≳ lessapprox ⪅ gtrapprox ⪆ lll ⋘ llless ⋘ ggg ⋙ gggtr ⋙ lessgtr ≶ gtrless ≷ lesseqgtr ⋚ gtreqless ⋛ lesseqqgtr ⪋ gtreqqless ⪌ approxeq ≊ thickapprox ≈ thicksim ∼ backsim ∽ backsimeq ⋍ eqsim ≂ bumpeq ≏ Bumpeq ≎ doteqdot ≑ Doteq ≑ fallingdotseq ≒ risingdotseq ≓ eqcirc ≖ circeq ≗ triangleq ≜ between ≬ pitchfork ⋔ varpropto ∝ backepsilon ∍ shortmid ∣ shortparallel ∥ smallsmile ⌣ smallfrown ⌢ origof ⊶ imageof ⊷ multimap ⊸ subseteqq ⫅ supseteqq ⫆ Subset ⋐ Supset ⋑ preccurlyeq ≼ succcurlyeq ≽ curlyeqprec ⋞ curlyeqsucc ⋟ precsim ≾ succsim ≿ precapprox ⪷ succapprox ⪸ vartriangle △ vartriangleleft ⊲ vartriangleright ⊳ trianglelefteq ⊴ trianglerighteq ⊵ blacktriangleleft ◀ blacktriangleright ▶ Vdash ⊩ vDash ⊨ Vvdash ⊪" show {sign _ of the class (relation)},
+    commands "nless ≮ ngtr ≯ nleq ≰ ngeq ≱ nleqq ≰ ngeqq ≱ nleqslant ≰ ngeqslant ≱ lneq ⪇ gneq ⪈ lneqq ≨ gneqq ≩ lvertneqq ≨ gvertneqq ≩ lnsim ⋦ gnsim ⋧ lnapprox ⪉ gnapprox ⪊ nprec ⊀ nsucc ⊁ npreceq ⋠ nsucceq ⋡ precneqq ⪵ succneqq ⪶ precnsim ⋨ succnsim ⋩ precnapprox ⪹ succnapprox ⪺ nsim ≁ ncong ≆ nmid ∤ nshortmid ∤ nparallel ∦ nshortparallel ∦ nvdash ⊬ nvDash ⊭ nVdash ⊮ nVDash ⊯ ntriangleleft ⋪ ntriangleright ⋫ ntrianglelefteq ⋬ ntrianglerighteq ⋭ nsubseteq ⊈ nsupseteq ⊉ nsubseteqq ⊈ nsupseteqq ⊉ subsetneq ⊊ supsetneq ⊋ varsubsetneq ⊊ varsupsetneq ⊋ subsetneqq ⫋ supsetneqq ⫌ varsubsetneqq ⫋ varsupsetneqq ⫌" show {sign _ of the class (relation)},
+    commands "to → gets ← rightarrow → rarr → leftarrow ← larr ← leftrightarrow ↔ harr ↔ lrarr ↔ Rightarrow ⇒ rArr ⇒ Rarr ⇒ Leftarrow ⇐ lArr ⇐ Larr ⇐ Leftrightarrow ⇔ hArr ⇔ Harr ⇔ lrArr ⇔ Lrarr ⇔ longrightarrow ⟶ longleftarrow ⟵ longleftrightarrow ⟷ Longrightarrow ⟹ Longleftarrow ⟸ Longleftrightarrow ⟺ mapsto ↦ mapsfrom ↤ longmapsto ⟼ uparrow ↑ uarr ↑ downarrow ↓ darr ↓ updownarrow ↕ Uparrow ⇑ uArr ⇑ Uarr ⇑ Downarrow ⇓ dArr ⇓ Darr ⇓ Updownarrow ⇕ nearrow ↗ searrow ↘ swarrow ↙ nwarrow ↖ hookleftarrow ↩ hookrightarrow ↪ leftharpoonup ↼ leftharpoondown ↽ rightharpoonup ⇀ rightharpoondown ⇁ upharpoonleft ↿ upharpoonright ↾ restriction ↾ downharpoonleft ⇃ downharpoonright ⇂ rightleftharpoons ⇌ leftrightharpoons ⇋ leftleftarrows ⇇ rightrightarrows ⇉ upuparrows ⇈ downdownarrows ⇊ leftrightarrows ⇆ rightleftarrows ⇄ Lleftarrow ⇚ Rrightarrow ⇛ twoheadleftarrow ↞ twoheadrightarrow ↠ leftarrowtail ↢ rightarrowtail ↣ looparrowleft ↫ looparrowright ↬ curvearrowleft ↶ curvearrowright ↷ circlearrowleft ↺ circlearrowright ↻ Lsh ↰ Rsh ↱ leadsto ⇝ rightsquigarrow ⇝ leftrightsquigarrow ↭ dashleftarrow ⇠ dashrightarrow ⇢ nleftarrow ↚ nrightarrow ↛ nleftrightarrow ↮ nLeftarrow ⇍ nRightarrow ⇏ nLeftrightarrow ⇎" show {sign _ of the class (relation)},
+    commands "vcentcolon : ratio : dblcolon ∷ coloncolon ∷ coloneqq ≔ colonequals ≔ Coloneqq ⩴ coloncolonequals ⩴ eqqcolon ≕ equalscolon ≕ Eqqcolon =∷ equalscoloncolon =∷ coloneq :− colonminus :− Coloneq ∷− coloncolonminus ∷− eqcolon ∹ minuscolon ∹ Eqcolon −∷ minuscoloncolon −∷ colonapprox :≈ Colonapprox ∷≈ coloncolonapprox ∷≈ colonsim :∼ Colonsim ∷∼ coloncolonsim ∷∼ approxcolon ≈: approxcoloncolon ≈∷ simcolon ∼: simcoloncolon ∼∷" show {sign _ of the class (relation)},
+    commands (opening signs) show {sign _ of the class (opening)},
+    characters "( ( [ [ ⟨ ⟨" show {sign _ of the class (opening)},
+    commands (closing signs) show {sign _ of the class (closing)},
+    characters ") ) ] ] ! ! ? ? ⟩ ⟩" show {sign _ of the class (closing)},
+    characters "/ / . . | |" show {sign _ of the class (ordinary)},
+    commands "| ‖ Vert ‖ vert | backslash \\ ulcorner ⌜ urcorner ⌝ llcorner ⌞ lrcorner ⌟" show {sign _ of the class (ordinary)},
+    characters ", , ; ;" show {sign _ of the class (punctuation)},
+    commands "ldotp . cdotp ⋅ colon :" show {sign _ of the class (punctuation)},
+    commands "ldots … mathellipsis … dotsc … dotso … cdots ⋯ dotsb ⋯ dotsm ⋯ dotsi ⋯ ddots ⋱" show {sign _ of the class (inner)},
+    commands "vdots ⋮" show {sign _ of the class (ordinary)},
+    commands "sum ∑ prod ∏ coprod ∐ bigcap ⋂ bigcup ⋃ bigvee ⋁ bigwedge ⋀ bigodot ⨀ bigoplus ⨁ bigotimes ⨂ biguplus ⨄ bigsqcup ⨆ intop ∫" show {large sign _ with scripts (below in blocks)},
+    commands "int ∫ iint ∬ iiint ∭ oint ∮ oiint ∯ oiiint ∰" show {large sign _ with scripts (beside)},
+    commands "smallint ∫" show {function _ with scripts (beside)}
+  ]
+}.
+
+core {commands for functions} (List of (entry of Meaning)) {
+  flattened [
+    commands "arccos arccos arcctg arcctg arcsin arcsin arctan arctan arctg arctg arg arg ch ch cos cos cosec cosec cosh cosh cot cot cotg cotg coth coth csc csc ctg ctg cth cth deg deg dim dim exp exp hom hom ker ker lg lg ln ln log log sec sec sin sin sinh sinh sh sh tan tan tanh tanh tg tg th th" show {function _ with scripts (beside)},
+    commands "det det gcd gcd inf inf lim lim max max min min Pr Pr sup sup plim plim" show {function _ with scripts (below in blocks)},
+    [
+      ["argmax", "arg max"],
+      ["argmin", "arg min"],
+      ["liminf", "lim inf"],
+      ["limsup", "lim sup"],
+      ["injlim", "inj lim"],
+      ["projlim", "proj lim"]
+    ] map {
+      (entry of Meaning) [
+        $key ("\\" joined with (_ at 0)),
+        $value (showing [function (_ at 1) with scripts (below in blocks)])
+      ]
+    },
+    commands "varlimsup" make (limit with (PartShape [$frame [$frame (Frame [$above nothing]), $parts (limit parts)]])),
+    commands "varliminf" make (limit with (PartShape [$frame [$frame (Frame [$below nothing]), $parts (limit parts)]])),
+    commands "varinjlim" make (limit with (PartShape [
+      $mark [
+        $mark (Mark [$sign "→", $isBelow true, $isWide true, $takesLabel false]),
+        $parts (limit parts)
+      ]
+    ])),
+    commands "varprojlim" make (limit with (PartShape [
+      $mark [
+        $mark (Mark [$sign "←", $isBelow true, $isWide true, $takesLabel false]),
+        $parts (limit parts)
+      ]
+    ])),
+    commands "operatorname" make (PartMeaning [$functionName (beside)]),
+    commands "operatorname* operatornamewithlimits" make (PartMeaning [$functionName (below in blocks)]),
+    commands "bmod" make (PartMeaning [$shapes [group of (binary) with [function "mod" with scripts (beside)]]]),
+    commands "mod" make (PartMeaning [
+      $shapes [
+        space (Length of 667),
+        function "mod" with scripts (beside),
+        space (Length of 333)
+      ]
+    ]),
+    commands "pmod" make (PartMeaning [
+      $between [
+        $before [
+          space (Length of 444),
+          sign "(" of the class (opening),
+          function "mod" with scripts (beside),
+          space (Length of 333)
+        ],
+        $after [sign ")" of the class (closing)],
+        $class (ordinary)
+      ]
+    ]),
+    commands "pod" make (PartMeaning [
+      $between [
+        $before [space (Length of 444), sign "(" of the class (opening)],
+        $after [sign ")" of the class (closing)],
+        $class (ordinary)
+      ]
+    ])
+  ]
+}.
+
+core {spaces U8String $names of Length $length} (List of (entry of Meaning)) {commands names make (PartMeaning [$shapes [space length]])}.
+
+core {commands for spaces} (List of (entry of Meaning)) {
+  flattened [
+    spaces ", thinspace" of (Length of 167),
+    spaces ": > medspace" of (Length of 222),
+    spaces "; thickspace" of (Length of 278),
+    spaces "! negthinspace" of (Length of -167),
+    spaces "negmedspace" of (Length of -222),
+    spaces "negthickspace" of (Length of -278),
+    spaces "enspace enskip" of (Length of 500),
+    spaces "quad" of (Length of 1000),
+    spaces "qquad" of (Length of 2000),
+    spaces "space nobreakspace" of (Length of 333),
+    ["\\ ", "~"] map {(entry of Meaning) [$key _, $value (showing [space (Length of 333)])]},
+    commands "hspace hspace* hskip kern mkern mskip" make (PartMeaning [$space nothing])
+  ]
+}.
+
+core {display} MathStyle {MathStyle [$display nothing]}.
+
+core {commands for fractions} (List of (entry of Meaning)) {
+  MathStyle [$text nothing] → small.
+  flattened [
+    commands "frac" make (PartMeaning [$fraction (fraction with a line true between "" and "")]),
+    commands "dfrac cfrac" make (PartMeaning [$fraction (fraction with a line true between "" and "" in (display))]),
+    commands "tfrac" make (PartMeaning [$fraction (fraction with a line true between "" and "" in small)]),
+    commands "binom" make (PartMeaning [$fraction (fraction with a line false between "(" and ")")]),
+    commands "dbinom" make (PartMeaning [$fraction (fraction with a line false between "(" and ")" in (display))]),
+    commands "tbinom" make (PartMeaning [$fraction (fraction with a line false between "(" and ")" in small)]),
+    commands "over" change (LineChange [$split (fraction with a line true between "" and "")]),
+    commands "atop" change (LineChange [$split (fraction with a line false between "" and "")]),
+    commands "choose" change (LineChange [$split (fraction with a line false between "(" and ")")]),
+    commands "brace" change (LineChange [$split (fraction with a line false between "{" and "}")]),
+    commands "brack" change (LineChange [$split (fraction with a line false between "[" and "]")]),
+    commands "sqrt" make (PartMeaning [$root nothing])
+  ]
+}.
+
+core {commands for marks} (List of (entry of Meaning)) {
+  flattened [
+    marks "hat ˆ check ˇ tilde ˜ acute ´ grave ` dot ˙ ddot ¨ dddot … ddddot .... breve ˘ bar ¯ vec → mathring ˚" below false wide false,
+    marks "widehat ̂ widecheck ˇ widetilde ~ overrightarrow → overleftarrow ← overleftrightarrow ↔ Overrightarrow ⇒ overleftharpoon ↼ overrightharpoon ⇀ overgroup ⏠" below false wide true,
+    marks "utilde ~ underrightarrow → underleftarrow ← underleftrightarrow ↔ undergroup ⏡" below true wide true,
+    marks "overbrace ⏞ overbracket ⎴" below false wide true labelled true,
+    marks "underbrace ⏟ underbracket ⎵" below true wide true labelled true,
+    commands "overset" make (PartMeaning [$stack [$isBelow false, $class nothing]]),
+    commands "underset" make (PartMeaning [$stack [$isBelow true, $class nothing]]),
+    commands "stackrel" make (PartMeaning [$stack [$isBelow false, $class (relation)]]),
+    (pairs in "xrightarrow → xleftarrow ← xleftrightarrow ↔ xRightarrow ⇒ xLeftarrow ⇐ xLeftrightarrow ⇔ xmapsto ↦ xlongequal = xhookrightarrow ↪ xhookleftarrow ↩ xrightharpoonup ⇀ xrightharpoondown ⇁ xleftharpoonup ↼ xleftharpoondown ↽ xrightleftharpoons ⇌ xleftrightharpoons ⇋ xtwoheadrightarrow ↠ xtwoheadleftarrow ↞ xtofrom ⇄") map {
+      (entry of Meaning) [
+        $key ("\\" joined with (_ $name)),
+        $value (Meaning [$part (PartMeaning [$arrow (_ $text)])])
+      ]
+    },
+    # In a text, as `\'e`. The character goes after the letter, and the font puts both together.
+    (pairs in "' ́ ` ̀ ^ ̂ ~ ̃ \" ̈ = ̄ . ̇ u ̆ v ̌ r ̊ H ̋ c ̧") map {
+      (entry of Meaning) [
+        $key ("\\" joined with (_ $name)),
+        $value (Meaning [$part (PartMeaning [$letterMark (_ $text)])])
+      ]
+    }
+  ]
+}.
+
+core {letters as large as LetterSize $size} LineChange {LineChange [$size size]}.
+
+# The commands that take the letters of an alphabet in an argument, and the ones that choose them for the rest of a group.
+core {
+  alphabet Alphabet $alphabet of U8String $commands and U8String $commandsForRest
+} (List of (entry of Meaning)) {
+  (commands commands make (PartMeaning [$alphabet alphabet])) followed by (commands commandsForRest change (LineChange [$alphabet alphabet]))
+}.
+
+core {commands for looks} (List of (entry of Meaning)) {
+  flattened [
+    commands "displaystyle" change (LineChange [$style (display)]),
+    commands "textstyle" change (LineChange [$style (MathStyle [$text nothing])]),
+    commands "scriptstyle" change (LineChange [$style (MathStyle [$script nothing])]),
+    commands "scriptscriptstyle" change (LineChange [$style (MathStyle [$smallest nothing])]),
+    commands "tiny" change (letters as large as (LetterSize of 500)),
+    commands "sixptsize" change (letters as large as (LetterSize of 600)),
+    commands "scriptsize" change (letters as large as (LetterSize of 700)),
+    commands "footnotesize" change (letters as large as (LetterSize of 800)),
+    commands "small" change (letters as large as (LetterSize of 900)),
+    commands "normalsize" change (letters as large as (LetterSize of 1000)),
+    commands "large" change (letters as large as (LetterSize of 1200)),
+    commands "Large" change (letters as large as (LetterSize of 1440)),
+    commands "LARGE" change (letters as large as (LetterSize of 1728)),
+    commands "huge" change (letters as large as (LetterSize of 2074)),
+    commands "Huge" change (letters as large as (LetterSize of 2488)),
+    alphabet (Alphabet [$upright nothing]) of "mathrm mathup" and "rm",
+    alphabet (Alphabet [$italic nothing]) of "mathit mathnormal" and "it",
+    alphabet (Alphabet [$bold nothing]) of "mathbf bold" and "bf",
+    alphabet (Alphabet [$boldItalic nothing]) of "boldsymbol bm pmb" and "",
+    alphabet (Alphabet [$double nothing]) of "mathbb Bbb" and "",
+    alphabet (Alphabet [$script nothing]) of "mathcal mathscr" and "cal",
+    alphabet (Alphabet [$fraktur nothing]) of "mathfrak" and "frak",
+    alphabet (Alphabet [$sans nothing]) of "mathsf" and "sf",
+    alphabet (Alphabet [$mono nothing]) of "mathtt" and "tt",
+    commands "text mbox hbox" make (PartMeaning [$words (FontChange [$nothing nothing])]),
+    commands "textnormal" make (PartMeaning [$words (FontChange [$plain nothing])]),
+    commands "textbf" make (PartMeaning [$words (FontChange [$bold nothing])]),
+    commands "textmd" make (PartMeaning [$words (FontChange [$medium nothing])]),
+    commands "textit" make (PartMeaning [$words (FontChange [$italic nothing])]),
+    commands "textup" make (PartMeaning [$words (FontChange [$upright nothing])]),
+    commands "emph" make (PartMeaning [$words (FontChange [$emphasis nothing])]),
+    commands "textrm" make (PartMeaning [$words (FontChange [$roman nothing])]),
+    commands "textsf" make (PartMeaning [$words (FontChange [$sans nothing])]),
+    commands "texttt" make (PartMeaning [$words (FontChange [$mono nothing])]),
+    commands "color" change (LineChange [$color nothing]),
+    commands "textcolor" make (PartMeaning [$textColor nothing]),
+    commands "colorbox" make (PartMeaning [$colorBox [$hasBorder false]]),
+    commands "fcolorbox" make (PartMeaning [$colorBox [$hasBorder true]])
+  ]
+}.
+
+# The commands for signs of the four heights that TeX has.
+core {high signs U8String $words of the class PartClass $class} (List of (entry of Meaning)) {
+  ((names in words) paired with [Length of 1200, Length of 1800, Length of 2400, Length of 3000]) map {
+    (entry of Meaning) [
+      $key ("\\" joined with (_ $first)),
+      $value (Meaning [$part (PartMeaning [$high [$height (_ $second), $class class]])])
+    ]
+  }
+}.
+
+core {commands for groups} (List of (entry of Meaning)) {
+  Stroke [$up nothing] → up.
+  Stroke [$down nothing] → down.
+  flattened [
+    commands "mathord" make (PartMeaning [$class (ordinary)]),
+    commands "mathop" make (PartMeaning [$class (operator)]),
+    commands "mathbin" make (PartMeaning [$class (binary)]),
+    commands "mathrel" make (PartMeaning [$class (relation)]),
+    commands "mathopen" make (PartMeaning [$class (opening)]),
+    commands "mathclose" make (PartMeaning [$class (closing)]),
+    commands "mathpunct" make (PartMeaning [$class (punctuation)]),
+    commands "mathinner" make (PartMeaning [$class (inner)]),
+    high signs "big Big bigg Bigg" of the class (ordinary),
+    high signs "bigl Bigl biggl Biggl" of the class (opening),
+    high signs "bigr Bigr biggr Biggr" of the class (closing),
+    high signs "bigm Bigm biggm Biggm" of the class (relation),
+    commands "left" make (PartMeaning [$left nothing]),
+    commands "middle" make (PartMeaning [$middle nothing]),
+    commands "overline" make (frame (Frame [$above nothing]) around text false),
+    commands "underline underbar" make (frame (Frame [$below nothing]) around text false),
+    commands "boxed" make (frame (plain box) around text false),
+    commands "fbox" make (frame (plain box) around text true),
+    commands "cancel" make (frame (crossed by [up]) around text false),
+    commands "bcancel" make (frame (crossed by [down]) around text false),
+    commands "xcancel" make (frame (crossed by [up, down]) around text false),
+    commands "sout" make (frame (crossed by [Stroke [$through nothing]]) around text true),
+    commands "phantom" make (room visible false at nothing high true),
+    commands "hphantom" make (room visible false at nothing high false),
+    commands "vphantom" make (room visible false at (Side [$left nothing]) high true),
+    commands "smash" make (room visible true at nothing high false),
+    commands "mathrlap rlap" make (room visible true at (Side [$left nothing]) high true),
+    commands "mathllap llap" make (room visible true at (Side [$right nothing]) high true),
+    commands "mathclap clap" make (room visible true at (Side [$center nothing]) high true),
+    commands "bra" make (between "⟨" and "|" growing false),
+    commands "ket" make (between "|" and "⟩" growing false),
+    commands "braket" make (between "⟨" and "⟩" growing false),
+    commands "set" make (between "{" and "}" growing false),
+    commands "Bra" make (between "⟨" and "|" growing true),
+    commands "Ket" make (between "|" and "⟩" growing true),
+    commands "Braket" make (between "⟨" and "⟩" growing true),
+    commands "Set" make (between "{" and "}" growing true),
+    commands "not" make (PartMeaning [$negation nothing]),
+    commands "dots" make (PartMeaning [$dots nothing]),
+    commands "iff" make (between spaces (sign "⟺" of the class (relation))),
+    commands "implies" make (between spaces (sign "⟹" of the class (relation))),
+    commands "impliedby" make (between spaces (sign "⟸" of the class (relation))),
+    commands "limits" change (LineChange [$place (over and under)]),
+    commands "nolimits" change (LineChange [$place (beside)]),
+    commands "displaylimits" change (LineChange [$place (below in blocks)])
+  ]
+}.
+
+core {between spaces PartShape $shape} PartMeaning {PartMeaning [$shapes [space (Length of 278), shape, space (Length of 278)]]}.
+
+# Some parts between two signs, which are as tall as the parts when they grow.
+core {between U8String $open and U8String $close growing Boolean $isGrowing} PartMeaning {
+  isGrowing match [$true {SignGrowth [$tall nothing]}, $false {SignGrowth [$usual nothing]}] → growth.
+  PartMeaning [
+    $between [
+      $before [PartShape [$sign (Sign [$text open, $class (opening), $growth growth])]],
+      $after [PartShape [$sign (Sign [$text close, $class (closing), $growth growth])]],
+      $class (inner)
+    ]
+  ]
+}.
+
+core {commands for lines and tables} (List of (entry of Meaning)) {
+  flattened [
+    commands "begin" make (PartMeaning [$begin nothing]),
+    commands "substack" make (PartMeaning [$stackedRows nothing]),
+    commands "\\ cr newline right end" mean (Meaning [$end nothing]),
+    commands "hline" mean (Meaning [$rowLine (TableLine [$solid nothing])]),
+    commands "hdashline" mean (Meaning [$rowLine (TableLine [$dashed nothing])]),
+    commands "tag" change (LineChange [$tag [$hasParentheses true]]),
+    commands "tag*" change (LineChange [$tag [$hasParentheses false]]),
+    commands "notag nonumber relax allowbreak nobreak" change (LineChange [$nothing nothing]),
+    # Nothing is the text at the end.
+    ["", "}", "&", "$"] map {(entry of Meaning) [$key _, $value (Meaning [$end nothing])]},
+    [
+      (entry of Meaning) [$key "{", $value (Meaning [$part (PartMeaning [$group nothing])])],
+      (entry of Meaning) [$key " ", $value (Meaning [$change (LineChange [$nothing nothing])])],
+      (entry of Meaning) [$key "^", $value (Meaning [$change (LineChange [$script [$isBelow false]])])],
+      (entry of Meaning) [$key "_", $value (Meaning [$change (LineChange [$script [$isBelow true]])])],
+      (entry of Meaning) [$key "'", $value (Meaning [$change (LineChange [$prime nothing])])]
+    ]
+  ]
+}.
+
+# The character that a command always shows, when it is only one and a person can write it instead of the command.
+core {character of Meaning $meaning} U8String? {
+  meaning match [$part {$shapes in _}, [$change, $rowLine, $end] {nothing}] → (List of PartShape)? always.
+  always match [
+    $none {nothing},
+    $some {
+      _ → shapes.
+      ((length of shapes) equals 1) match [
+        $false {nothing},
+        $true {
+          (shapes at 0) match [
+            $letter {_ $letter},
+            $sign {_ $text},
+            $words {_ $text},
+            [
+              $number,
+              $function,
+              $space,
+              $group,
+              $scripts,
+              $fraction,
+              $root,
+              $mark,
+              $frame,
+              $room,
+              $table
+            ] {""}
+          ] → text.
+          (List of Char) of text → letters.
+          (((length of letters) equals 1) and (letters all {_ greater than "~"})) match [$true {text}, $false {nothing}]
+        }
+      ]
+    }
+  ]
+}.
+
+# What each command and each character means. A character such as `≤` means the same as the first command that shows it.
+core {meanings} (Map [$key U8String, $value Meaning]) {
+  flattened [
+    commands for letters,
+    commands for signs,
+    commands for functions,
+    commands for spaces,
+    commands for fractions,
+    commands for marks,
+    commands for looks,
+    commands for groups,
+    commands for lines and tables
+  ] → commands.
+  commands fold from ((Map [$key U8String, $value Meaning]) of commands) {
+    _ → step.
+    step $accumulated → known.
+    (character of ((step $item) $value)) match [
+      $none {known},
+      $some {
+        _ → character.
+        (known at character) match [$none {known with character as ((step $item) $value)}, $some {known}]
+      }
+    ]
+  }
+}.
+
+# --- The tables ---
+
+# What a table takes after its name: nothing, columns such as `[r]` or `{c|c}`, or a number that says nothing new.
+Sum [[$nothing, $side, $columns, $count] Nothing] → TableArgument.
+
+# A table with a name: the signs around it, the sides that its columns repeat, and the space between two repetitions, at both
+# edges and between rows. `$isAligned` is for the ones where a cell can start with its relation, as in `a &= b`.
+Struct [
+  [$open, $close] U8String,
+  $sides (List of Side),
+  [$gap, $edge, $rowGap] Length,
+  $style MathStyle,
+  $isAligned Boolean,
+  $argument TableArgument
+] → TableKind.
+
+core {center} Side {Side [$center nothing]}.
+
+core {left} Side {Side [$left nothing]}.
+
+core {right} Side {Side [$right nothing]}.
+
+core {matrix between U8String $open and U8String $close with TableArgument $argument} TableKind {
+  TableKind [
+    $open open,
+    $close close,
+    $sides [center],
+    $gap (Length of 1000),
+    # A little room beside the signs.
+    $edge (((open joined with close) equals "") match [$true {Length of 0}, $false {Length of 100}]),
+    $rowGap (Length of 400),
+    $style (MathStyle [$text nothing]),
+    $isAligned false,
+    $argument argument
+  ]
+}.
+
+# Rows whose columns have some sides, one after another.
+core {
+  rows with columns (List of Side) $sides every Length $gap in MathStyle $style with TableArgument $argument
+} TableKind {
+  (matrix between "" and "" with argument) with [$sides sides, $gap gap, $rowGap (Length of 600), $style style]
+}.
+
+# Small rows, for the limits of a sum.
+core {small rows with TableArgument $argument} TableKind {
+  (matrix between "" and "" with argument) with [
+    $gap (Length of 278),
+    $rowGap (Length of 100),
+    $style (MathStyle [$script nothing])
+  ]
+}.
+
+core {cases between U8String $open and U8String $close in MathStyle $style} TableKind {
+  (matrix between open and close with (TableArgument [$nothing nothing])) with [$sides [left], $style style]
+}.
+
+core {tables} (Map [$key U8String, $value TableKind]) {
+  MathStyle [$text nothing] → small.
+  TableArgument [$nothing nothing] → alone.
+  TableArgument [$columns nothing] → columns.
+  TableArgument [$count nothing] → count.
+  matrix between "" and "" with columns; _ with [$edge (Length of 500)] → array.
+  (rows with columns [right, left] every (Length of 1000) in (display) with alone) with [$isAligned true] → aligned.
+  (rows with columns [right, left] every (Length of 0) in (display) with count) with [$isAligned true] → spaced.
+  rows with columns [center] every (Length of 0) in (display) with alone → gathered.
+  # The ones with a star take a side for all the columns.
+  (pairs in "matrix _ pmatrix () bmatrix [] Bmatrix {} vmatrix || Vmatrix ‖‖") map {
+    _ → pair.
+    ((pair $text) equals "_") match [$true {""}, $false {pair $text}]; characters of _; _ followed by ["", ""] → signs.
+    [
+      (entry of TableKind) [
+        $key (pair $name),
+        $value (matrix between (signs at 0) and (signs at 1) with alone)
+      ],
+      (entry of TableKind) [
+        $key ((pair $name) joined with "*"),
+        $value (matrix between (signs at 0) and (signs at 1) with (TableArgument [$side nothing]))
+      ]
+    ]
+  }; flattened _ → matrices.
+  (Map [$key U8String, $value TableKind]) of (flattened [
+    matrices,
+    (names in "align align* aligned split") map {(entry of TableKind) [$key _, $value aligned]},
+    (names in "alignat alignat* alignedat") map {(entry of TableKind) [$key _, $value spaced]},
+    (names in "gather gather* gathered equation equation*") map {(entry of TableKind) [$key _, $value gathered]},
+    [
+      (entry of TableKind) [$key "array", $value array],
+      (entry of TableKind) [$key "darray", $value (array with [$style (display)])],
+      (entry of TableKind) [$key "subarray", $value (small rows with columns)],
+      (entry of TableKind) [$key "smallmatrix", $value (small rows with alone)],
+      (entry of TableKind) [$key "cases", $value (cases between "{" and "" in small)],
+      (entry of TableKind) [$key "dcases", $value (cases between "{" and "" in (display))],
+      (entry of TableKind) [$key "rcases", $value (cases between "" and "}" in small)],
+      (entry of TableKind) [$key "drcases", $value (cases between "" and "}" in (display))]
+    ]
+  ])
+}.

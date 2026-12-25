@@ -203,6 +203,9 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `editor_commands.espuki` | What the buttons and menus do to the editor |
 | `markdown.espuki`, `written_markdown.espuki` | Markdown as blocks, and blocks as Markdown and plain text |
 | `markdown_lines.espuki` | The links, code and styles of one line of Markdown |
+| `formulas.espuki` | A formula from its text in TeX, or what is wrong in the text and where |
+| `formula_parts.espuki` | What a formula is made of, and the table with what each command of TeX makes |
+| `formula_view.espuki` | A formula as MathML, as a block or in a line, with the spaces of TeX |
 | `archives.espuki` | The pages, tables and links in a ZIP file of Notion |
 | `own_pages.espuki` | Documents as pages of HTML, and back |
 | `exchange.espuki` | Which form a file has, for what a person exports and imports |
