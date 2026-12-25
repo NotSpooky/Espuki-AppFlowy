@@ -104,7 +104,7 @@ import "history.espuki".
 
 import "identifiers.espuki" only [PageId, BlockId, Names].
 
-import "kinds.espuki" only [{letter of _}, Sign, Choice].
+import "kinds.espuki" only [{signs}, {letters of the sign _}, Sign, Choice].
 
 import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain text _}].
 
@@ -610,6 +610,18 @@ core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} S
 
 # --- The menus of the signs ---
 
+# A number such as `+34`, or a sum such as `1 + 2`, is no search for a page.
+core {U8String $search can come after Sign $sign} Boolean {
+  (first of ((List of Char) of search)) match [
+    $none {true},
+    $some {
+      _ → letter.
+      (letter equals " ") or ((letter at least "0") and (letter at most "9")) → isOther.
+      sign match [$plus {not isOther}, [$slash, $at, $colon, $brackets] {true}]
+    }
+  ]
+}.
+
 # The letters after the sign, which choose the items, or nothing when the caret left them.
 core {letters for SignMenu $menu in Editor $editor} U8String? {
   (editor $selection) match [
@@ -621,9 +633,13 @@ core {letters for SignMenu $menu in Editor $editor} U8String? {
         $some {
           _ $text → text.
           (focus $offset) within text → offset.
-          (((focus $block) equals (menu $block)) and (offset at least (menu $from))) and ((menu $from) greater than 0) → isInside.
-          (isInside and ((letters of (part of text from ((menu $from) minus 1)! until (menu $from))) equals (letter of (menu $sign)))) match [
-            $true {letters of (part of text from (menu $from) until offset)},
+          letters of the sign (menu $sign) → sign.
+          (((focus $block) equals (menu $block)) and (offset at least (menu $from))) and ((menu $from) at least (length of sign)) → isInside.
+          (isInside and ((letters of (part of text from ((menu $from) minus (length of sign))! until (menu $from))) equals sign)) match [
+            $true {
+              letters of (part of text from (menu $from) until offset) → search.
+              (search can come after (menu $sign)) match [$true {search}, $false {nothing}]
+            },
             $false {nothing}
           ]
         }
@@ -652,7 +668,7 @@ core {
 
 # Writes a sign and opens its menu.
 core {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor {
-  draft typing (letter of sign) → written.
+  draft typing (letters of the sign sign) → written.
   (written $selection) match [
     $none {editor},
     $some {
@@ -685,8 +701,9 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
     $some {
       _ → menu.
       (letters for menu in editor) match [$none {0}, $some {length of _}] → count.
+      length of (letters of the sign (menu $sign)) → size.
       (menu $block) → block.
-      (draft of editor) writing ((U8String of "") styled as (style of the caret in (draft of editor))) in block at ((menu $from) minus 1)! in the place of (count plus 1)! → cut.
+      (draft of editor) writing ((U8String of "") styled as (style of the caret in (draft of editor))) in block at ((menu $from) minus size)! in the place of (count plus size)! → cut.
       editor with [$panel (no panel)] → closed.
       choice match [
         $kind {closed doing (cut choosing _ at block) at now},
@@ -713,28 +730,32 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
 
 # --- What a person typed ---
 
-# The sign that a letter is, if it opens a menu. A `:` only does it at the start of a word, since people write it after one.
-core {sign of Char $letter in Draft $draft before Position $end} Sign? {
-  (letter equals "/") match [
-    $true {Sign [$slash nothing]},
-    $false {
-      (letter equals "@") match [
-        $true {Sign [$at nothing]},
-        $false {
-          (letter equals ":") match [
-            $false {nothing},
-            $true {
-              (List of Char) of (letters of (((written (end $block) in draft)! $text) until (end $offset))) → before.
-              ((last of (before without last 1)) match [
-                $none {true},
-                $some {[" ", "\n", " ", "("] contains (U8String of ((List of Char) of [_]))}
-              ]) match [$true {Sign [$colon nothing]}, $false {nothing}]
-            }
-          ]
-        }
+# Whether a sign opens its menu after some letters. People write a `:` after a word, and a `+` between two of them.
+core {Sign $sign opens a menu after (List of Char) $before} Boolean {
+  sign match [
+    [$slash, $at, $brackets] {true},
+    [$colon, $plus] {
+      (last of before) match [
+        $none {true},
+        $some {[" ", "\n", " ", "("] contains (U8String of ((List of Char) of [_]))}
       ]
     }
   ]
+}.
+
+# The sign that ends with a letter and opens a menu there.
+core {sign of Char $letter in Draft $draft before Position $end} Sign? {
+  first of (signs) where {
+    _ → known.
+    (List of Char) of (letters of the sign known) → sign.
+    ((last of sign) equals letter) match [
+      $false {false},
+      $true {
+        (List of Char) of (letters of (((written (end $block) in draft)! $text) until (end $offset))) → before.
+        ((last (length of sign) of before) equals sign) and (known opens a menu after (before without last (length of sign)))
+      }
+    ]
+  }
 }.
 
 # What the last letters turn into, when they are a shortcut of Markdown or open the menu of a sign.

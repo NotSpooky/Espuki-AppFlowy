@@ -2,6 +2,12 @@
 # the words are the ones of the original (`lib/plugins/inline_actions/handlers`,
 # `editor_plugins/sub_page/sub_page_transaction_handler.dart`).
 
+import "../backend/markdown.espuki" only [{trimmed _}].
+
+import "../backend/written_markdown.espuki" only [{plain text of _ named by _}].
+
+import "../backend/document.espuki" only [{trees of _}].
+
 import "../backend/page_names.espuki" only [{name of _ in _}].
 
 import "../backend/kinds.espuki" only [NewPage, Choice].
@@ -49,9 +55,33 @@ core {items after U8String $letters in App $app} U8String {
   (items of the menu in (app writing letters)) match [$none {"nothing"}, $some {(_ map {_ $name}) separated by ", "}]
 }.
 
+# The app after the person opened a page and came back.
+core {App $app after a look at U8String $name} App {
+  (first of (order of (app $workspace)) where {((page _ in (app $workspace))! $name) equals name})! → visited.
+  (app remembering that visited is open) remembering that (page in (app $shown))! is open
+}.
+
+# The text after the first item of the menu.
+core {choice after U8String $letters in App $app} U8String {
+  app writing letters → ready.
+  (items of the menu in ready)! at 0 → item.
+  (ready choosing (item $gives) at (today)) $app → chosen.
+  trimmed (plain text of (trees of ((editor in chosen)! $document)) named by (names in chosen))
+}.
+
 core {menu cases} (List of Case) {
   app with the pages ["Open", "One", "Two", "Three", "Four", "Five", "Six"] → app.
   [
+    it should "offer only pages after [[" giving (items after "[[" in app) as "One, Two, Three, Four, Five",
+    it should "offer the last pages first" giving (items after "[[" in ((app after a look at "Three") after a look at "Six")) as "Six, Three, One, Two, Four",
+    it should "offer more pages for letters than without them" giving (items after "see[[e" in app) as "One, Three, Five, Getting started, Create: e",
+    it should "offer nothing for one bracket" giving (items after "[t" in app) as "nothing",
+    it should "take both brackets away" giving (choice after "see[[six" in app) as "see@Six",
+    it should "offer pages after a plus" giving (items after "see +tw" in app) as "Two, Create: tw",
+    it should "take the plus away" giving (choice after "+six" in app) as "@Six",
+    it should "offer nothing for a plus after a word" giving (items after "C+t" in app) as "nothing",
+    it should "offer nothing for a sum" giving (items after "1 + t" in app) as "nothing",
+    it should "offer nothing for a number with its sign" giving (items after "+34" in app) as "nothing",
     it should "offer five pages and three days" giving (items after "@" in app) as "One, Two, Three, Four, Five, Today, Tomorrow, Yesterday, Reminder: Tomorrow, Reminder: 1 week",
     it should "leave out the page of the document" giving (items after "@open" in app) as "Create: open",
     it should "find pages by a part of their name" giving (items after "@E" in app) as "One, Three, Five, Getting started, Yesterday, Reminder: 1 week, Create: E",

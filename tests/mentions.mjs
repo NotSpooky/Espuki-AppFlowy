@@ -32,6 +32,26 @@ const tests = {
     });
   },
 
+  async 'should name a page with [[ and with +, and leave a sum alone'() {
+    await inPage(async (page, writer) => {
+      writer.type('See [[getting');
+      await page.until(() => page.panel('Link to page')?.textContent.includes('Getting started'), 'the pages');
+      // Nothing but pages.
+      assert(!page.panel('Link to page').textContent.includes('Today'));
+      writer.press('Enter');
+      await page.until(() => page.outline() === 'p See [Getting started]', 'the mention');
+      writer.type(' and +get');
+      await page.until(() => page.panel('Link to page'), 'the pages again');
+      writer.press('Enter');
+      await page.until(() => page.plain() === 'p See [Getting started] and [Getting started]', 'the second mention');
+      writer.type(', 1 + 2');
+      writer.press('Enter');
+      writer.type('C++');
+      await page.until(() => page.plain() === 'p See [Getting started] and [Getting started], 1 + 2\np C++', 'the sum');
+      assert(!page.panel('Link to page'));
+    });
+  },
+
   async 'should offer every page when some have the same name'() {
     await inPage(async (page, writer) => {
       for (const count of [1, 2]) {

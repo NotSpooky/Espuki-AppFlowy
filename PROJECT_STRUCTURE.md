@@ -215,7 +215,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `exchange.espuki` | Which form a file has, for what a person exports and imports |
 | `finding.espuki` | Find and replace |
 | `pasted_pages.espuki` | A pasted page as blocks |
-| `sign_menus.espuki` | What the menus of `/`, `@` and `:` offer |
+| `sign_menus.espuki` | What the menus of `/`, `@`, `:`, `+` and `[[` offer |
 | `page_names.espuki` | The name and the icon that a page shows |
 | `languages.espuki` | The languages for blocks of code |
 | `code_colors.espuki` | The colors of code: the parts of one line, what it leaves open for the next one, and a guess of the language |
@@ -309,7 +309,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `blocks.espuki` | Tables, columns and how blocks look, with the results of the original |
 | `exports.espuki` | What the app exports and reads again: the results of the original, and many random documents |
 | `media.espuki` | What a file is by its first bytes, the names and the parts of files |
-| `mentions.espuki` | Mentions, links to pages, the menus of `@` and `:`, and the pages whose blocks come and go |
+| `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |

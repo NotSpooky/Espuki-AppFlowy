@@ -27,10 +27,22 @@ import "blocks.espuki" only [
 
 import "labels.espuki" only [Labels].
 
-# The signs that open a menu in a text: `/` for blocks, `@` for pages and days, and `:` for emojis.
-Sum [$slash Nothing, $at Nothing, $colon Nothing] → Sign.
+# The signs that open a menu in a text: `/` for blocks, `@` for pages and days, `:` for emojis, and `+` and `[[` only for pages.
+Sum [$slash Nothing, $at Nothing, $colon Nothing, $plus Nothing, $brackets Nothing] → Sign.
 
-core {letter of Sign $sign} U8String {sign match [$slash {"/"}, $at {"@"}, $colon {":"}]}.
+core {signs} (List of Sign) {
+  [
+    Sign [$slash nothing],
+    Sign [$at nothing],
+    Sign [$colon nothing],
+    Sign [$plus nothing],
+    Sign [$brackets nothing]
+  ]
+}.
+
+core {letters of the sign Sign $sign} U8String {
+  sign match [$slash {"/"}, $at {"@"}, $colon {":"}, $plus {"+"}, $brackets {"[["}]
+}.
 
 # What a menu puts in: a kind for the block with the caret, other blocks, a mention, an emoji, a page that does not exist
 # yet, or what the person chooses in the next menu.

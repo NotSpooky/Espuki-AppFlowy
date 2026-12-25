@@ -72,7 +72,7 @@ The paths in the column "Original" are short:
 | Color of the text and of its background | `editor/desktop_toolbar/color_picker.dart` | done | `exports.espuki`, `writing.mjs`: the colors with a name, and own colors. An own color has no opacity, which the original lets a person choose |
 | Links | `editor/desktop_toolbar/link` | done | `shortcuts.espuki`, `mentions.espuki`, `mentions.mjs`, `safety.espuki`: to addresses and to pages, with a menu to open, copy, change or remove one |
 | Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`: a font of the device, and not the ones of Google, which need its site. The original has no size for a part of a text |
-| Mention of a page or a date | `editor/mention`, `lib/plugins/inline_actions` | part | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. No `[[` or `+` to open the menu, and no mention of a block |
+| Mention of a page or a date | `editor/mention`, `lib/plugins/inline_actions` | part | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. `[[` and `+` only offer pages. A `+` does it at the start of a word and not before a number, while in the original it does it everywhere. No mention of a block |
 | Math equation in a text | `editor/inline_math_equation` | done | `editing.espuki`, `mentions.mjs`, `browser.mjs`: from the selected letters and back, with a button and Ctrl+Shift+E |
 | Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The 201 emojis of the icons |
 

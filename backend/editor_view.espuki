@@ -26,7 +26,7 @@ import "moments.espuki" only [{time in _}, ClockTime, TimeFormat, {day in _}, {_
 
 import "workspace.espuki" only [{_ is locked in _}, {_ of _}, Page, {page _ in _}].
 
-import "sign_menus.espuki" only [{_ or none}, {pages for _ from _}].
+import "sign_menus.espuki" only [{_ or none}, {at most _ pages for _ from _}].
 
 import "identifiers.espuki" only [BlockId, PageId].
 
@@ -390,14 +390,14 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-# The items of `/`, `@` or `:`. Only the menu of `/` says that nothing was found, since people also write the other signs.
+# The items of the menu of a sign. Only the menu of `/` says that nothing was found, since people also write the other signs.
 core {
   menu of Sign $sign with (List of KindChoice) $items and NaturalNumber $chosen chosen in Labels $labels
 } (Html of AppEvent) {
   place chosen in (length of items) → place.
   (sign match [
     $slash {labels $slashMenu},
-    $at {labels $mentionMenu},
+    [$at, $plus, $brackets] {labels $mentionMenu},
     $colon {labels $emojiKind}
   ]) → name.
   ((length of items) equals 0) match [
@@ -511,7 +511,7 @@ core {link panel with U8String $address in App $app} (Html of AppEvent) {
 }.
 
 core {pages to link for U8String $search in App $app} (List of (Item of AppEvent)) {
-  flattened ((pages for search from (menu source of app)) map {
+  flattened ((at most 5 pages for search from (menu source of app)) map {
     _ → choice.
     (($mention in (choice $gives)) match [$none {nothing}, $some {$page in _}]) match [
       $none {[]},

@@ -1,4 +1,4 @@
-# The items of the menus that a sign opens: blocks for `/`, pages and days for `@`, and emojis for `:`. The limits and the
+# The items of the menus that a sign opens: blocks for `/`, pages and days for `@`, only pages for `+` and `[[`, and emojis for `:`. The limits and the
 # words are the ones of the original (`slash_menu_items`, `inline_actions/handlers`).
 import "icons.espuki" only [ChosenIcon].
 
@@ -22,7 +22,7 @@ import "types" only [{_ in _}].
 
 import "drafts.espuki" only [{after _ in _}, Draft].
 
-import "workspace.espuki" only [{_ is a database}, {page _ in _}, {order of _}, PageKind, Workspace].
+import "workspace.espuki" only [{_ of _}, {_ is a database}, {page _ in _}, {order of _}, PageKind, Workspace].
 
 import "editor.espuki" only [{draft of _}, {letters for _ in _}, Editor, SignMenu].
 
@@ -44,6 +44,8 @@ Struct [
   $workspace Workspace,
   # The page of the document, which its own menu does not offer.
   $page PageId?,
+  # The pages that the person opened, the last one first.
+  $recent (List of PageId),
   $today Day,
   # How the days look in the text.
   $dates DateFormat
@@ -53,15 +55,26 @@ core {mention choice U8String $name shown as Icon $icon of Mention $mention} Kin
   KindChoice [$name name, $icon icon, $words [], $gives (Choice [$mention mention])]
 }.
 
-# Five pages, as in the original. Without letters, the first ones of the tree.
-core {pages for U8String $search from MenuSource $source} (List of KindChoice) {
+# The most pages that a menu offers without letters, as in the original.
+core {most recent choices} NaturalNumber {5}.
+
+# At most some pages, and fewer without letters. The recent ones then come before the rest of the tree.
+core {at most NaturalNumber $most pages for U8String $search from MenuSource $source} (List of KindChoice) {
   lowercase of search → wanted.
   source $workspace → workspace.
   source $labels → labels.
-  (order of workspace) keep {
+  (search equals "") match [
+    $false {order of workspace},
+    $true {
+      (source $recent) keep {(_ of workspace) has a value} → recent.
+      recent followed by ((order of workspace) keep {not (recent contains _)})
+    }
+  ] → offered.
+  (search equals "") match [$true {most recent choices}, $false {most}] → count.
+  offered keep {
     _ → page.
     (not ((source $page) equals page)) and ((lowercase of (name of (page page in workspace)! in labels)) has the text wanted)
-  }; first 5 of _; map {
+  }; first count of _; map {
     _ → page.
     (page page in workspace)! → content.
     mention choice (name of content in labels) shown as (icon of content) of (Mention [$page page])
@@ -206,9 +219,12 @@ core {
     $slash {
       (choices for search in (source $labels)) followed by (databases for search from source); _ keep {(_ $gives) fits around (menu $block) in draft}
     },
+    [$plus, $brackets] {
+      (at most 10 pages for search from source) followed by (new page for search from source)
+    },
     $at {
       flattened [
-        pages for search from source,
+        at most 5 pages for search from source,
         days for search from source,
         reminders for search from source,
         new page for search from source
