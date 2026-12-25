@@ -246,9 +246,7 @@ try {
     };
     try {
       await test(open);
-      // The library has no icon for the window of the browser yet.
-      const problems = pages.flatMap((page) => page.problems).filter((problem) => !problem.includes('favicon.ico'));
-      assert.deepEqual(problems, [], 'The browser found something wrong.');
+      assert.deepEqual(pages.flatMap(({ problems }) => problems), [], 'The browser found something wrong.');
       console.log(`passed ${name}`);
     } catch (problem) {
       hasFailed = true;

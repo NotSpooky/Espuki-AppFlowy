@@ -278,6 +278,7 @@ windows, processes or paths.
 | `signs.css` | The drawings of the signs, in the color of the text |
 | `client.js` | The page of espuki-html, a copy |
 | `index.html`, `main.js` | The page in the window |
+| `favicon.ico` | The icon of the window, for the tab of a browser |
 | `espuki.js` | The messages with the window, a copy from espuki-tauri |
 
 A menu is a dialog beside the element that opened it, with the class `menu`, and a question or something large is one in the
