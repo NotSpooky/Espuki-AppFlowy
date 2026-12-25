@@ -113,7 +113,8 @@ The paths in the column "Original" are short:
 | Grid: write in the cells, with keys and with the clipboard | `lib/plugins/database/grid` | done | `tables.espuki`, `databases.mjs`. A copy is of one cell, as in the original |
 | Rows: add, insert above and below, duplicate, move, delete | `lib/plugins/database/grid/presentation/widgets/row/action.dart`, `rust/flowy-database2/src/services/database` | done | `tables.espuki`, `databases.mjs` |
 | Fields: add, insert left and right, rename, duplicate, move, hide, resize, clear, delete | `lib/plugins/database/widgets/field` | done | `tables.espuki`, `databases.mjs` |
-| Wrap the text of a column, icons of fields, compact mode | `lib/plugins/database/widgets/field` | not yet | Every row of a grid has the same height |
+| Wrap the text of a column, compact mode | `lib/plugins/database/widgets/field`, `widgets/setting/database_layout_selector.dart` | done | `databases.mjs`. A row is as high as its content. Compact mode is of a view, and the original keeps it for all the views of a page |
+| Icons of fields | `lib/plugins/database/widgets/field/field_editor.dart` | not yet | They come from the icon set |
 | Text, number with 36 formats, checkbox, URL | `rust/flowy-database2/src/services/field/type_options` | done | `amounts.espuki`, `conversions.espuki`, `databases.mjs` |
 | Date and time, with an end | `rust/flowy-database2/src/services/field/type_options/date_type_option` | part | `moments.espuki`, `tables.espuki`. Six formats and the clock of 12 or 24 hours. The picker is the one of the browser |
 | Select and multiselect: options with colors, in an order | `rust/flowy-database2/src/services/field/type_options/selection_type_option` | done | `conversions.espuki`, `tables.espuki`, `databases.mjs` |
@@ -253,7 +254,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 547 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 549 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -261,39 +262,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 384 | 70 % |
-| English (GB) (`en-GB`) | 383 | 70 % |
-| العربية (`ar-SA`) | 382 | 70 % |
-| русский (`ru-RU`) | 382 | 70 % |
-| 한국어 (`ko-KR`) | 381 | 70 % |
-| 日本語 (`ja-JP`) | 371 | 68 % |
-| Türkçe (`tr-TR`) | 371 | 68 % |
-| Français (FR) (`fr-FR`) | 368 | 67 % |
-| ไทย (`th-TH`) | 368 | 67 % |
-| Tiếng Việt (`vi-VN`) | 352 | 64 % |
-| українська (`uk-UA`) | 347 | 63 % |
-| Deutsch (`de-DE`) | 344 | 63 % |
-| मराठी (`mr-IN`) | 337 | 62 % |
-| עברית (`he`) | 334 | 61 % |
-| 简体中文 (`zh-CN`) | 320 | 59 % |
-| Español (`es-VE`) | 301 | 55 % |
+| 繁體中文 (`zh-TW`) | 386 | 70 % |
+| English (GB) (`en-GB`) | 385 | 70 % |
+| العربية (`ar-SA`) | 384 | 70 % |
+| русский (`ru-RU`) | 384 | 70 % |
+| 한국어 (`ko-KR`) | 383 | 70 % |
+| 日本語 (`ja-JP`) | 372 | 68 % |
+| Türkçe (`tr-TR`) | 372 | 68 % |
+| Français (FR) (`fr-FR`) | 370 | 67 % |
+| ไทย (`th-TH`) | 369 | 67 % |
+| Tiếng Việt (`vi-VN`) | 353 | 64 % |
+| українська (`uk-UA`) | 348 | 63 % |
+| Deutsch (`de-DE`) | 345 | 63 % |
+| मराठी (`mr-IN`) | 339 | 62 % |
+| עברית (`he`) | 335 | 61 % |
+| 简体中文 (`zh-CN`) | 320 | 58 % |
+| Español (`es-VE`) | 302 | 55 % |
 | Italiano (`it-IT`) | 289 | 53 % |
 | Français (CA) (`fr-CA`) | 269 | 49 % |
-| Português (`pt-BR`) | 260 | 48 % |
+| Português (`pt-BR`) | 260 | 47 % |
 | Čeština (`cs-CZ`) | 253 | 46 % |
 | Polski (`pl-PL`) | 242 | 44 % |
 | Bahasa Indonesia (`id-ID`) | 224 | 41 % |
 | አማርኛ (`am-ET`) | 208 | 38 % |
 | کوردی سۆرانی (`ckb-KU`) | 208 | 38 % |
 | Português (PT) (`pt-PT`) | 205 | 37 % |
-| Català (`ca-ES`) | 189 | 35 % |
+| Català (`ca-ES`) | 189 | 34 % |
 | हिन्दी (`hin`) | 186 | 34 % |
 | اردو (`ur`) | 184 | 34 % |
 | فارسی (`fa`) | 174 | 32 % |
 | Euskera (`eu-ES`) | 159 | 29 % |
 | Svenska (`sv-SE`) | 157 | 29 % |
-| Magyar (`hu-HU`) | 156 | 29 % |
-| Ελληνικά (`el-GR`) | 96 | 18 % |
+| Magyar (`hu-HU`) | 156 | 28 % |
+| Ελληνικά (`el-GR`) | 96 | 17 % |
 
 ## What is different on purpose
 

@@ -303,6 +303,13 @@ core {
             ]
           }
         ],
+        shown match [
+          $none {no html},
+          $some {
+            (_ $isOneLine) → isOneLine.
+            switch (labels $wrapText) on (not isOneLine) sending (setting (SettingsChange [$oneLine [$field id, $isOn (not isOneLine)]]))
+          }
+        ],
         $ul [$class "actions"] [
           action (labels $insertLeft) shown as "⇤" sending (opening (TablePanel [$newField (FieldSpot [$before id])])),
           action (labels $insertRight) shown as "⇥" sending (opening (TablePanel [$newField (FieldSpot [$after id])])),
@@ -962,6 +969,7 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
       [$value (Layout [$board nothing]), $name (labels $board)],
       [$value (Layout [$calendar nothing]), $name (labels $calendar)]
     ]) chosen layout giving {doing (TableAction [$laidOut _])},
+    (switch (labels $compactMode) on (settings $isCompact) sending (setting (SettingsChange [$compact (not (settings $isCompact))]))) when (not (layout equals (Layout [$calendar nothing]))),
     $ul [$class "actions"] [
       (group of [
         action (labels $moveLeft) shown as "←" sending (doing (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft true]])),

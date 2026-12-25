@@ -162,10 +162,17 @@ class Element extends Node {
 
   scrollIntoView() {}
 
-  // Every line of a document is 20 pixels high, one below the other.
+  // Every line of a document is 20 pixels high, one below the other. The parts of a grid are one below the other too.
   getBoundingClientRect() {
-    const height = gridParts.get(this.getAttribute('class')?.split(' ')[0]);
-    if (height !== undefined) return { left: 0, top: 0, height, width: this.hasAttribute('draggable') ? 150 : 1000 };
+    const [name] = this.getAttribute('class')?.split(' ') ?? [];
+    if (name === 'grid') return { left: 0, top: 0, height: this.clientHeight, width: 1000 };
+    if (name === 'grid-field') return { left: 0, top: 0, height: 36, width: 150 };
+    if (['grid-head', 'grid-feet'].includes(name)) return { left: 0, top: 0, height: 36, width: 1000 };
+    if (name === 'grid-row') {
+      const { childNodes } = this.parentNode;
+      const over = childNodes.slice(0, childNodes.indexOf(this)).reduce((sum, node) => sum + heightInGrid(node), 0);
+      return { left: 0, top: over - this.parentNode.scrollTop, height: heightInGrid(this), width: 1000 };
+    }
     lines ??= new Map(findAll(globalThis.document.body, (node) => node.getAttribute?.('class') === 'line').map((line, place) => [line, place]));
     // The cells of a table are 160 pixels wide, and as high as the lines of the highest one in their row.
     if (this.getAttribute('data-kind') === 'cell') {
@@ -182,6 +189,8 @@ class Element extends Node {
 
   hear(event, isGoingDown) { this.#heard.hear(event, isGoingDown); }
 
+  dispatchEvent({ type, bubbles }) { return !this.dispatch(type, { bubbles }).defaultPrevented; }
+
   // An event that happens here, as a browser gives it to the elements around it on its way down and then up.
   dispatch(type, details = {}) {
     const event = { type, target: this, bubbles: true, cancelable: true, defaultPrevented: false, button: 0, ...details };
@@ -197,8 +206,15 @@ class Element extends Node {
   }
 }
 
-// The heights of the parts of a grid (`ui/table.css`).
-const gridParts = new Map([['grid-row', 36], ['grid-head', 36], ['grid-feet', 36], ['grid-field', 36]]);
+// How high a part of a grid is (`ui/table.css`): the space for some rows, or a row with 20 more pixels for each new line of
+// its texts.
+function heightInGrid(node) {
+  const [name] = node.getAttribute('class')?.split(' ') ?? [];
+  if (name === 'grid-space') return Number(/\* (\d+)\)/.exec(node.style.height)[1]) * Number.parseFloat(node.parentNode.style['--average'] ?? '36');
+  if (name !== 'grid-row') return 36;
+  const lines = node.querySelectorAll('.cell').filter((cell) => !cell.getAttribute('class').includes('one-line')).map((cell) => cell.textContent.split('\n').length);
+  return 16 + 20 * Math.max(1, ...lines);
+}
 
 const HTML = 'http://www.w3.org/1999/xhtml';
 

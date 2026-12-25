@@ -621,6 +621,72 @@ const tests = {
     await app.stop();
   },
 
+  async 'should show long texts whole, or in one line when the person wants that'() {
+    const { page, app } = await open(await newFolder());
+    const tall = (place) => place % 10 === 0;
+    const rows = Array.from({ length: 1000 }, (_, place) => (tall(place) ? `"Row ${place}\nand\nmore"` : `Row ${place}`));
+    await importFile(page, new File([['Name', ...rows].join('\n')], 'Tall.csv'));
+    await page.until(() => page.grid, 'the grid');
+    const nodes = () => page.all((node) => node.getAttribute('class') === 'grid-row');
+    const seen = () => nodes().filter((row) => { const { top, height } = row.getBoundingClientRect(); return top + height > 36 && top < page.grid.clientHeight - 36; }).map((row) => row.textContent);
+    // Down by some rows at a time, the rows go on where they were, whatever the other ones measure.
+    let last = seen()[0];
+    for (let turn = 0; turn < 40; turn += 1) {
+      const target = nodes().find((row) => row.textContent === last);
+      const { top } = target.getBoundingClientRect();
+      page.grid.scrollTop += 200;
+      page.grid.dispatch('scroll', { bubbles: false });
+      await page.settled();
+      // Less than a pixel is only rounding.
+      if (target.parentNode) assert(Math.abs(target.getBoundingClientRect().top - (top - 200)) < 1, `${last} moved.`);
+      assert(seen().length >= 5, `Nothing is in sight after ${last}.`);
+      last = seen()[0];
+    }
+    // Back at the start, the first row is right under the head.
+    page.grid.scrollTop = 0;
+    page.grid.dispatch('scroll', { bubbles: false });
+    await page.until(() => page.rows()[0].startsWith('Row 0'), 'the first rows');
+    assert(Math.abs(nodes()[0].getBoundingClientRect().top - 36) < 1);
+    assert.equal(nodes()[0].getBoundingClientRect().height, 76);
+    await page.inPanel('Name', async () => { page.press('Wrap text'); await page.until(() => page.button('Wrap text').getAttribute('aria-checked') === 'false', 'the other setting'); });
+    assert.equal(nodes()[0].getBoundingClientRect().height, 36);
+    await app.stop();
+  },
+
+  // On a slow computer the field of the cell arrives after some more letters.
+  async 'should keep every letter that a person writes on a chosen cell'() {
+    const { page, app } = await withNew('Grid', { delay: 30 });
+    page.grid.focus();
+    page.key('ArrowDown');
+    await page.settled();
+    for (const key of 'one two') page.key(key);
+    await page.until(() => page.all('.cell-input')[0]?.value === 'one two', 'every letter in the field');
+    page.key('Enter');
+    await page.until(() => page.all('.cell-input').length === 0, 'no field');
+    page.key('ArrowDown');
+    await page.settled();
+    // Enter comes before the field.
+    for (const key of ['a', 'b', 'Enter']) page.key(key);
+    await page.settled();
+    assert.deepEqual(page.rows().map((row) => row.split('|')[0]).slice(0, 2), ['one two', 'ab']);
+    // Enter and the space open the cell with the text that it has.
+    for (const key of ['Enter', 'c', 'd']) page.key(key);
+    await page.until(() => page.all('.cell-input')[0]?.value === 'abcd', 'the letters after the ones of the cell');
+    await app.stop();
+  },
+
+  async 'should have low rows and narrow groups in compact mode'() {
+    const { page, app, folder } = await withNew('Grid');
+    page.all((node) => node.getAttribute('class')?.startsWith('view chosen'))[0].dispatch('click');
+    await page.until(() => page.offers('Compact mode'), 'the menu of the view');
+    page.press('Compact mode');
+    await page.until(() => page.grid.getAttribute('class') === 'grid compact', 'low rows');
+    const { app: next, page: other } = await again({ page, app }, folder);
+    await other.until(() => other.all('.grid').length === 1, 'the grid again');
+    assert.equal(other.all('.grid')[0].getAttribute('class'), 'grid compact');
+    await next.stop();
+  },
+
   async 'should work with a keyboard on a screen'() {
     const { page, app } = await withNew('Grid', { hasKeys: false });
     // On a small screen this button is the one for new rows (`ui/table.css`). The row opens its page.

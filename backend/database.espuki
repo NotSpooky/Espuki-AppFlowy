@@ -114,7 +114,13 @@ core {field width near NaturalNumber $width} FieldWidth {
   (FieldWidth of width) match [$value {_}, $underflow {FieldWidth of 60}, $overflow {FieldWidth of 1200}]
 }.
 
-Struct [$field FieldId, $width FieldWidth, $isHidden Boolean] → ShownField.
+# How a view shows a field. A text that is longer than the column goes on below, as in the original, unless the person wants
+# one line.
+Struct [$field FieldId, $width FieldWidth, $isHidden Boolean, $isOneLine Boolean] → ShownField.
+
+core {FieldId $field as at the start} ShownField {
+  ShownField [$field field, $width (FieldWidth of 150), $isHidden false, $isOneLine false]
+}.
 
 # The day that starts the weeks of a calendar.
 Sum [$sunday Nothing, $monday Nothing] → WeekStart.
@@ -135,8 +141,28 @@ Struct [
   $sorts (List of Sort),
   $calculations (List of FieldCalculation),
   $grouping Grouping?,
-  $calendar CalendarDays?
+  $calendar CalendarDays?,
+  # Lower rows in a grid, and narrower groups in a board.
+  $isCompact Boolean
 ] → ViewSettings.
+
+core {
+  plain settings of (List of ShownField) $fields named U8String $name as Layout $layout
+} ViewSettings {
+  ViewSettings [
+    $name name,
+    $layout layout,
+    $fields fields,
+    $filters [],
+    $isAny false,
+    $groups [],
+    $sorts [],
+    $calculations [],
+    $grouping nothing,
+    $calendar nothing,
+    $isCompact false
+  ]
+}.
 
 Struct [$id ViewId, $settings ViewSettings, $rows (List of RowId)] → View.
 
@@ -673,18 +699,7 @@ core {
   new database with (List of NewField) $fields and rows (List of RowId) $rows in the view ViewId $view named U8String $name as Layout $layout by Grouping? $grouping and CalendarDays? $calendar at Moment $now
 } Database {
   Row [$times (RowTimes [$created now, $modified now]), $hasDocument false] → row.
-  ViewSettings [
-    $name name,
-    $layout layout,
-    $fields (fields map {ShownField [$field (_ $id), $width (FieldWidth of 150), $isHidden false]}),
-    $filters [],
-    $isAny false,
-    $groups [],
-    $sorts [],
-    $calculations [],
-    $grouping grouping,
-    $calendar calendar
-  ] → settings.
+  plain settings of (fields map {(_ $id) as at the start}) named name as layout; _ with [$grouping grouping, $calendar calendar] → settings.
   (database of (DatabaseParts [
     $primary ((fields at 0) $id),
     $fields ((Map [$key FieldId, $value Field]) of (fields map {[$key (_ $id), $value (_ $field)]})),

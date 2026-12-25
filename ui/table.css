@@ -1,8 +1,9 @@
 /* The look of databases: the grid, the board, the page of a row and the panels. The colors and the sheets are the ones of
  * `app.css`. `backend/grid_view.espuki` and the other files `backend/*_view.espuki` have the elements.
  *
- * Every row of a grid has the same height, `--row-height`, because the page only has the rows around the ones in sight.
- * On a small screen a row is a card, and a press anywhere on it opens its page. */
+ * A row of a grid is as high as its content, and at least `--row-height`. The page only has the rows around the ones in sight,
+ * and `ui/grid.js` gives the others the height that these ones have on average, `--average`.
+ * On a small screen a row is a card, as high as its fields need, and a press anywhere on it opens its page. */
 
 .app {
   --row-height: 36px;
@@ -37,7 +38,11 @@
 
 /* --- The grid --- */
 
-.grid { flex: 1; min-height: 160px; overflow: auto; border-top: 1px solid var(--edge); position: relative; outline: none; scroll-padding: 40px 0; }
+.grid { flex: 1; min-height: 160px; overflow: auto; overflow-anchor: none; border-top: 1px solid var(--edge); position: relative; outline: none; scroll-padding: 40px 0; }
+
+.grid.compact { --row-height: 32px; }
+
+.board.compact .group { width: 196px; }
 
 /* The chosen cell shows the focus, and the head shows it while no cell is chosen. */
 .grid:focus-visible:not(:has(.cell.selected)) > .grid-head { box-shadow: inset 0 -2px var(--main); }
@@ -50,7 +55,7 @@
 
 .grid-feet { bottom: 0; border-top: 1px solid var(--edge); }
 
-.grid-row { height: var(--row-height); border-bottom: 1px solid var(--edge); }
+.grid-row { min-height: var(--row-height); border-bottom: 1px solid var(--edge); }
 
 .grid-row:hover { background: var(--side); }
 
@@ -227,6 +232,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 @media (pointer: coarse) {
   .app { --row-height: 48px; --tools: 92px; }
 
+  .grid.compact { --row-height: 44px; }
+
   .check, select { min-width: 44px; min-height: 44px; }
 
   .edge { width: 24px; inset-inline-end: -12px; }
@@ -272,6 +279,26 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .event-time { color: var(--quiet); font-size: 12px; }
 
+/* On a small screen, a row is a card, whose styles are below. */
+@media (min-width: 721px) {
+  /* The space over and under one line in a row. */
+  .grid { --cell-space: calc((var(--row-height) - 1px - 1.5em) / 2); }
+
+  .grid .cell-text { align-items: flex-start; padding-block: var(--cell-space); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .grid .cell-text:has(> .chip) { flex-wrap: wrap; align-content: flex-start; gap: 6px 4px; }
+
+  .grid .cell-text > .chip { margin-block: -1px; }
+
+  .grid textarea.cell-input { field-sizing: content; height: auto; min-height: 100%; padding-block: var(--cell-space); }
+
+  .grid .check, .grid .way-out { align-self: flex-start; min-height: calc(var(--row-height) - 1px); }
+
+  .grid .one-line .cell-text { flex-wrap: nowrap; white-space: nowrap; }
+
+  .grid .one-line textarea.cell-input { field-sizing: fixed; height: calc(var(--row-height) - 1px); min-height: 0; }
+}
+
 @media (min-width: 721px) and (not (pointer: coarse)) {
   .new-event { opacity: 0; }
 
@@ -283,7 +310,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 
 @media (max-width: 720px) {
-  .app { --row-height: 104px; }
+  .app, .grid.compact { --row-height: 56px; }
 
   /* A day is one button, and its rows are in the list below. */
   .day { min-height: 52px; padding: 0; }
@@ -333,16 +360,20 @@ button:disabled { opacity: 0.45; cursor: default; }
     isolation: isolate;
   }
 
-  /* The card, with some space to the next one. All the rows have the same height for `ui/grid.js`. */
+  /* The card, with some space to the next one. */
   .grid-row::before { content: ""; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--side); }
 
-  .grid-row .cell { flex: 0 1 auto; max-width: 100%; border: 0; box-shadow: none; font-size: 14px; height: 26px; }
+  .grid-row .cell { flex: 0 1 auto; max-width: 100%; border: 0; box-shadow: none; font-size: 14px; min-height: 26px; }
 
   .grid-row .cell:nth-child(2) { flex: 1 0 100%; font-size: 16px; font-weight: 600; }
 
   .grid-row .cell-text { padding: 0; min-width: 0; min-height: 0; }
 
-  .grid-row .cell:nth-child(n + 3)::before { content: attr(data-name); flex: none; align-self: center; margin-inline-end: 6px; color: var(--quiet); font-size: 12px; }
+  .grid-row .cell:not(.one-line) .cell-text { white-space: normal; overflow-wrap: anywhere; }
+
+  .grid-row .cell:not(.one-line) .cell-text:has(> .chip) { flex-wrap: wrap; }
+
+  .grid-row .cell:nth-child(n + 3)::before { content: attr(data-name); flex: none; line-height: 24px; margin-inline-end: 6px; color: var(--quiet); font-size: 12px; }
 
   .grid-row .cell:has(> .cell-text:empty) { display: none; }
 

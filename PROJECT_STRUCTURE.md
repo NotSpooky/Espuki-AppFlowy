@@ -74,8 +74,10 @@ to them, and `relations.espuki` makes a second database where the links are titl
 sorts, calculations, cards and CSV files read that one, so only rows that exist can show. Nothing ever writes in it.
 
 **The page only has the rows near the ones in sight.** The program makes the rows around the ones in sight, and
-`ui/grid.js` says which ones those are. It also turns the arrows, Enter and Escape into messages. Everything else of a
-database is components in Espuki. On a small screen the same rows are cards, which open the page of the row.
+`ui/grid.js` says which ones those are. A row is as high as its content, so this file measures the rows of the page, gives
+the others the same height on average, and keeps the first row in sight where it was. It also turns the arrows, Enter and
+Escape into messages. Everything else of a database is components in Espuki. On a small screen the same rows are cards,
+which open the page of the row.
 
 ## The document on the page
 

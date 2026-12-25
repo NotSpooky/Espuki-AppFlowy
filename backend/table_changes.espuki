@@ -45,6 +45,9 @@ Sum [
   $shifted (Struct [$field FieldId, $isLeft Boolean]),
   $dropped (Struct [$field FieldId, $before FieldId]),
   $widened (Struct [$field FieldId, $width NaturalNumber]),
+  # Whether the cells of a field have only one line.
+  $oneLine (Struct [$field FieldId, $isOn Boolean]),
+  $compact Boolean,
   $filterAdded (Struct [$path (List of NaturalNumber), $filter Filter]),
   $filterSet (Struct [$spot FilterSpot, $condition Condition]),
   $filterRemoved FilterSpot,
@@ -137,6 +140,11 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
       _ → widened.
       settings with {_ with [$width (field width near (widened $width))]} of (widened $field)
     },
+    $oneLine {
+      _ → chosen.
+      settings with {_ with [$isOneLine (chosen $isOn)]} of (chosen $field)
+    },
+    $compact {settings with [$isCompact _]},
     $shifted {
       _ → shifted.
       (first of fields where {(_ $field) equals (shifted $field)}) match [

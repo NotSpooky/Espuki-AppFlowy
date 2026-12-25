@@ -156,7 +156,12 @@ core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labe
   name of (given $field) in labels → name.
   (editor $selected) equals place → isSelected.
   $div [
-    $class ["cell", name of kind kind, "selected" when isSelected],
+    $class [
+      "cell",
+      name of kind kind,
+      "one-line" when ((given $shown) $isOneLine),
+      "selected" when isSelected
+    ],
     $role "gridcell",
     # On a small screen, where the row is a card, the cell says what it is about.
     $dataName ((id equals ((editor $database) $primary)) match [$true {labels $untitled}, $false {name}]),
@@ -240,11 +245,12 @@ core {foot of GridField $given in TableEditor $editor in Labels $labels} (Html o
   ]
 }.
 
+# The place of the rows that the page does not have. `ui/grid.js` measures how high the other ones are on average.
 core {space of NaturalNumber $count rows} (Html of Never) {
   $div [
     $class "grid-space",
     $style [
-      $height (["calc(var(--row-height) * ", U8String of count, ")"] separated by "")
+      $height (["calc(var(--average, var(--row-height)) * ", U8String of count, ")"] separated by "")
     ]
   ] []
 }.
@@ -271,7 +277,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
     $isWriting ((editor $writing) has a value)
   ] → shown.
   $div [
-    $class "grid",
+    $class ["grid", "compact" when ((view $settings) $isCompact)],
     $role "grid",
     $tabindex 0,
     $ariaLabel ((view $settings) $name),

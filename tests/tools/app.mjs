@@ -254,7 +254,7 @@ function page(root, streams, told, options, show) {
       }
     },
     // The grid of a database: the names of its fields, and the texts of the rows that the page has.
-    get grid() { return all((node) => node.getAttribute('class') === 'grid')[0]; },
+    get grid() { return all('.grid')[0]; },
     fields: () => all((node) => node.getAttribute('class') === 'grid-field').map((field) => field.querySelector('.field-text').textContent),
     rows: () => all((node) => node.getAttribute('class') === 'grid-row').map((row) => row.querySelectorAll('.cell').map((cell) => {
       const box = cell.querySelector('.box');
