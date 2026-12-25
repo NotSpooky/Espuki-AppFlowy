@@ -388,6 +388,8 @@ Struct [$name U8String, $text U8String, $isLast Boolean] → FilePart.
 Sum [
   $started Nothing,
   $texts (List of FilePart),
+  # The page stopped, because all the files together are too large.
+  $large Nothing,
   $ended (Struct [$name U8String, $leftOut (List of U8String)])
 ] → ArchiveMessage.
 
@@ -1211,6 +1213,9 @@ core {App $app after the archive message ArchiveMessage $message at Moment $now}
           $false {before with [$incoming parts]}
         ]
       }; _ alone
+    },
+    $large {
+      ((app with [$incoming [], $archive (empty archive)]) without a dialog; _ telling ((app $labels) $largeArchive)) alone
     },
     $ended {
       _ → end.

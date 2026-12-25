@@ -8,6 +8,10 @@ import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { newFolder, openPage, runTests, start } from './tools/app.mjs';
 import { zip } from './tools/zip.mjs';
+import { readArchive, TOO_LARGE } from '../ui/archive.js';
+
+// WebKit has this since its version 27 only, and the page has to work without it.
+delete ReadableStream.prototype[Symbol.asyncIterator];
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -158,6 +162,38 @@ const tests = {
     await app.stop();
   },
 
+  async 'should count what every file has after unpacking it'() {
+    const texts = (count) => Array.from({ length: count }, (_, place) => ({ path: `${place}.md`, data: 'a'.repeat(300) }));
+    const read = async (files) => {
+      const given = [];
+      const leftOut = await readArchive(new Blob([zip(files)]), (path) => given.push(path), () => {}, { files: 10, bytes: 1000, letters: 1000 });
+      return [given.length, leftOut];
+    };
+    assert.deepEqual(await read(texts(3)), [3, []]);
+    await assert.rejects(read(texts(4)), TOO_LARGE);
+    // The bytes of a ZIP file inside count, and the ones of its files too.
+    assert.deepEqual(await read([{ path: 'a.zip', data: zip(texts(1)) }, { path: 'bad.zip', data: 'no' }]), [1, ['bad.zip']]);
+    await assert.rejects(read([{ path: 'a.zip', data: zip(texts(3)) }]), TOO_LARGE);
+  },
+
+  // One budget is for the whole import, so many files that are each small enough do not keep the page busy for hours.
+  async 'should stop when all the files together are too large'() {
+    const many = zip(Array.from({ length: 12_000 }, (_, place) => ({ path: `${place}.md`, isPacked: false })));
+    const large = Buffer.alloc(19 * 1024 * 1024, 97);
+    for (const files of [
+      [{ path: 'Part-1.zip', data: many }, { path: 'Part-2.zip', data: many }],
+      Array.from({ length: 7 }, (_, place) => ({ path: `Part-${place}.zip`, data: zip([{ path: `${place}.md`, data: large }]) })),
+    ]) {
+      const { app, page, said } = await imported(await newFolder(), 'Large.zip', zip([...files, good]));
+      assert.equal(said, 'The ZIP file has more files or more text than the app can import.');
+      assert.deepEqual(page.tree(), ['Getting started']);
+      assert.equal(app.errors(), '');
+      // A page without its program would look for the next one.
+      page.close();
+      await app.stop();
+    }
+  },
+
   async 'should keep one page for each file when a path is there twice'() {
     const { app, page, said } = await imported(await newFolder(), 'Twice.zip', zip([good, { ...good, data: '# Good\n\nThe last one.' }]));
     assert.equal(said, 'Imported pages: 1');
@@ -191,6 +227,7 @@ const tests = {
       const { app, page, said } = await imported(await newFolder(), 'Bad.zip', bytes);
       assert.equal(said, expected);
       assert.deepEqual(page.tree(), ['Getting started']);
+      page.close();
       await app.stop();
     }
   },

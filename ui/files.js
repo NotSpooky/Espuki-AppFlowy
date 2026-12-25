@@ -1,7 +1,7 @@
 // A button that reads a file of the person as a text, or one that gives them a file. `backend/sheets_view.espuki` has what it
 // shows and `backend/state.espuki` what it says (`@contract file-parts`).
 
-import { readArchive } from './archive.js';
+import { readArchive, TOO_LARGE } from './archive.js';
 import { pasted } from './clipboard.js';
 import { upload } from './media.js';
 
@@ -48,8 +48,8 @@ async function unpack(file, send) {
       (path, each) => upload(each, { archive: path }),
     );
     tell();
-  } catch {
-    send('unreadable');
+  } catch (problem) {
+    send(problem === TOO_LARGE ? { archive: 'large' } : 'unreadable');
     return;
   }
   send({ archive: { ended: { name: file.name, leftOut: leftOut.slice(0, 100) } } });

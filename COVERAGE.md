@@ -197,6 +197,24 @@ A finger can drag pages, rows and cards after a long press, in the browsers that
 Chrome on Android. The original does the same with a long press. For the others there are the menus. A block has no button to
 drag on a phone, as in the original, and its menu moves it.
 
+## What the app needs from a browser
+
+The window uses the browser of the system: WebKit on Linux and Mac, and Chromium on Windows. The versions here are the ones
+of the compatibility data of MDN on 25 December 2026. Nobody has tried the app in WebKit or in Firefox, only in Chromium 156.
+
+**It needs Safari 17.5, Chrome 123 or Firefox 120**, because every color comes from `light-dark()`. The rest of what it cannot
+do without is older. These parts have another way in an older browser:
+
+| Part | Since Safari | Without it |
+| --- | --- | --- |
+| A number that is too long for its cell shows its start (`safe`) | 17.6 | It shows its end |
+| The space for a scroll bar stays free (`scrollbar-gutter`) | 18.2 | The page moves a little when the bar comes |
+| Fields that grow with their text (`field-sizing`) | 26.2 | They have one size, and the text moves inside |
+| Menus beside what opened them (anchor positions) | 27 | They open in the middle of the window |
+| A press beside a menu closes it (`closedby`) | 27.3 | Escape and the button to close it do |
+
+`tests/archives.mjs` runs without the shorter way to read a stream, which WebKit only has since 27.
+
 ## Data from other programs
 
 A ZIP file of Notion, or any other one with Markdown and CSV files, becomes pages with their tables, rows, images and links.
@@ -212,8 +230,9 @@ What the app does in another way than the original:
 - It says which files it left out: damaged ones, ones with a password, and ones of more than 20 MB.
 
 A file cannot write anywhere, because its paths are only names: the app gives each page and image a name of its own. The
-page unpacks each file up to the size that it says and at most 20 MB, at most 20,000 files and 100 million letters. An import
-takes about 5 ms for each page, since the disk confirms every one.
+page unpacks each file up to the size that it says and at most 20 MB. A whole import, with the ZIP files inside it, has at
+most 20,000 files, 4 GiB and 100 million letters, and one with more stops with a message. An import takes about 5 ms for
+each page, since the disk confirms every one.
 
 **The data of the original itself.** A workspace of the original is a RocksDB database whose values are updates of `yrs`, the
 library for shared documents. A reader in Espuki is about 2,200 to 2,700 lines and its tests:
@@ -292,7 +311,6 @@ original.
 | Undo and redo work for every change of a database | Databases have no undo |
 | A link to a deleted row shows nowhere, comes back when somebody undoes the deletion, and goes with the next change of the cell | The cell keeps the link |
 | A CSV file has the titles of the linked rows | It has their identifiers |
-| What writes in a cell with options, dates or tasks opens in the middle of the page | It opens beside the cell |
 | An image of the internet shows its address and a button, and loads when the person presses it, because its server learns who opened the page | It loads at once |
 | In a calendar, a row with an end can go to another day, and its end moves as many days | Nothing happens |
 
