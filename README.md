@@ -5,7 +5,7 @@ migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with
 The license is the one of the original, AGPL-3.0 (`LICENSE`).
 
 This is a first version, with the workspace, the documents and the databases. [COVERAGE.md](COVERAGE.md) lists the
-features of the original and their state here, and what is different on purpose.
+features of the original and their state here, what is different on purpose, and which browsers it needs.
 
 ## Try it in a browser
 
@@ -17,7 +17,7 @@ espuki build backend/browser.espuki appflowy
 ```
 
 It prints an address with a key, which only works on this computer. `Add a new page` offers a document, a grid, a board,
-a calendar, or a file (Markdown, text, HTML or CSV). The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
+a calendar, a space, or a file (Markdown, text, HTML, CSV, or a ZIP file of Notion). The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
 
 ## Open it in its window
 

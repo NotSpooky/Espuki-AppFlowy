@@ -117,14 +117,14 @@ async function measureGrid(folder) {
   console.log(`  a letter, processor time of the program: ${shown((processorTime(app.pid) - used) / 100)}`);
   field.parentNode.dispatch('submit');
   await until(() => !grid.querySelector('.cell-input'));
-  const open = async (name) => { page.press(name); await until(() => page.dialog()?.getAttribute('aria-label') === name.replace('+ ', '').replace(/ \(.*/, '')); };
+  const open = async (name) => { page.press(name); await until(() => page.dialog()?.getAttribute('aria-label') === name.replace(/ \(.*/, '')); };
   await open('Sort');
-  await open('+ Add sort');
+  await open('Add sort');
   console.log(`  a sort by a number: ${await repeated(1, async () => { const last = first(); page.press('Field 1', -1); await until(() => first() !== last); })}`);
   page.press('Close');
   await until(() => !page.dialog());
   await open('Filter');
-  await open('+ Add filter');
+  await open('Add filter');
   page.press('Field 0', -1);
   await until(() => page.field('Type a value...'));
   console.log(`  a letter of a filter, with the sort: ${await repeated(6, async (turn) => {
