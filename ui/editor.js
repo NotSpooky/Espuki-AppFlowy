@@ -254,9 +254,15 @@ export default function draw(element, first, send, placePart) {
   const say = (text) => create('p', 'quiet', [document.createTextNode(text)]);
 
   function drawImage(block, { source, width }) {
+    const frame = pictureOf(source, (picture) => picture.insertBefore(imageEdge(block, picture), null));
+    if (width) frame.style.setProperty('width', `${width}%`);
+    return frame;
+  }
+
+  // An image where it goes. `finish` runs each time that the image is there.
+  function pictureOf(source, finish = () => {}) {
     const [kind, value] = partsOf(source);
     const frame = create('div', 'picture');
-    if (width) frame.style.setProperty('width', `${width}%`);
     const show = (address) => {
       frame.replaceChildren();
       const image = create('img');
@@ -267,7 +273,7 @@ export default function draw(element, first, send, placePart) {
       image.addEventListener('error', () => { frame.replaceChildren(); frame.insertBefore(say(labels.noImageShown), null); });
       image.setAttribute('src', address);
       frame.insertBefore(image, null);
-      frame.insertBefore(imageEdge(block, frame), null);
+      finish(frame);
     };
     if (kind === 'file') {
       frame.insertBefore(say(labels.loadingImage), null);
@@ -284,6 +290,39 @@ export default function draw(element, first, send, placePart) {
       frame.insertBefore(create('p', 'address', [document.createTextNode(value)]), null);
       frame.insertBefore(ask, null);
     }
+    return frame;
+  }
+
+  // A gallery: all the images in a grid, or the chosen one large with all of them below it. The button for its images is always
+  // there, since a phone has no pointer over it.
+  function drawGallery(block, { images = [], isGrid = false }) {
+    const frame = create('div', isGrid ? 'gallery grid' : 'gallery');
+    const edit = button('gallery-edit', labels.editGallery, '🎞');
+    edit.addEventListener('click', () => { activate(block); placeMenus(); tell({ openedGallery: block.id }); });
+    if (images.length === 0) {
+      frame.insertBefore(say(labels.emptyGallery), null);
+    } else if (isGrid) {
+      for (const source of images) frame.insertBefore(pictureOf(source), null);
+    } else {
+      const large = create('div', 'gallery-large');
+      const small = create('div', 'gallery-small');
+      const choose = (place) => {
+        large.replaceChildren();
+        large.insertBefore(pictureOf(images[place]), null);
+        for (const [index, node] of small.childNodes.entries()) node.setAttribute('aria-pressed', String(index === place));
+      };
+      for (const [place, source] of images.entries()) {
+        const picture = create('button', 'gallery-choice', [pictureOf(source)]);
+        picture.setAttribute('type', 'button');
+        picture.setAttribute('aria-label', `${labels.imageNumber} ${place + 1}`);
+        picture.addEventListener('click', () => choose(place));
+        small.insertBefore(picture, null);
+      }
+      choose(0);
+      frame.insertBefore(large, null);
+      if (images.length > 1) frame.insertBefore(small, null);
+    }
+    frame.insertBefore(edit, null);
     return frame;
   }
 
@@ -337,6 +376,7 @@ export default function draw(element, first, send, placePart) {
       return [row, column];
     },
     image: (block, picture) => [drawImage(block, picture)],
+    gallery: (block, gallery) => [drawGallery(block, gallery)],
     file: (block, file) => [drawFile(block, file)],
     page: (block, page) => {
       const link = button('page-link', labels.openPage, '');

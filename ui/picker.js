@@ -7,6 +7,8 @@ export default function draw(element, { name, busy, accept, target }) {
   const field = document.createElement('input');
   field.setAttribute('type', 'file');
   if (accept) field.setAttribute('accept', accept);
+  // A gallery takes several images at once.
+  if (target.gallery) field.setAttribute('multiple', '');
   field.setAttribute('class', 'hidden');
   field.setAttribute('aria-label', name);
   const button = document.createElement('button');
@@ -15,10 +17,11 @@ export default function draw(element, { name, busy, accept, target }) {
   button.insertBefore(document.createTextNode(name), null);
   button.addEventListener('click', () => field.click());
   field.addEventListener('change', () => {
-    const [file] = field.files;
-    if (file === undefined) return;
+    const files = [...field.files];
+    if (files.length === 0) return;
     button.childNodes[0].data = busy;
-    upload(file, target);
+    // The panel of a gallery stays open after its images arrived.
+    Promise.all(files.map((file) => upload(file, target))).then(() => { button.childNodes[0].data = name; });
   });
   element.insertBefore(button, null);
   element.insertBefore(field, null);

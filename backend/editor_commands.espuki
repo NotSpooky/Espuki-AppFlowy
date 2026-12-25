@@ -4,6 +4,8 @@
 import "moments.espuki" only [Day].
 
 import "block_looks.espuki" only [
+  {_ with the images of _ after _},
+  GalleryChange,
   {_ with the image _ as wide as _},
   {_ as code in _},
   {_ with the icon _},
@@ -107,6 +109,9 @@ Sum [
   $depth (Struct [$block BlockId, $depth HeadingLevel]),
   $size (Struct [$block BlockId, $width PictureWidth?]),
   # The address of an image that the person writes, and the end of it.
+  # The images of a gallery, and the panel that shows them.
+  $gallery (Struct [$block BlockId, $change GalleryChange]),
+  $showGallery BlockId,
   $typedAddress U8String,
   $embedded Nothing,
   # The bar that finds and replaces.
@@ -206,7 +211,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $chose {
       editor choosing _ at now → next.
       # Some choices open a panel with a field, which has the caret then.
-      ((($emojis in (next $panel)) is there) or (($media in (next $panel)) is there)) match [$true {next}, $false {next calling the caret}]
+      ((($emojis in (next $panel)) is there) or ((($media in (next $panel)) is there) or (($gallery in (next $panel)) is there))) match [$true {next}, $false {next calling the caret}]
     },
     $blockMenu {
       (editor $selection) match [$none {editor}, $some {editor opening (Panel [$block ((_ $focus) $block)])}]
@@ -273,6 +278,11 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       _ → sized.
       editor if (sized $block) is there after {_ with the image (sized $block) as wide as (sized $width)} at now
     },
+    $gallery {
+      _ → changed.
+      editor if (changed $block) is there after {_ with the images of (changed $block) after (changed $change)} at now
+    },
+    $showGallery {editor opening (Panel [$gallery _])},
     $typedAddress {
       _ → address.
       ($media in (editor $panel)) match [
@@ -384,7 +394,8 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           $look,
           $looks,
           $table,
-          $media
+          $media,
+          $gallery
         ] {editor}
       ]
     },

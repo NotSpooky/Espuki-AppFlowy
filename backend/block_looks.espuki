@@ -2,7 +2,7 @@
 # menu of a block. Each function gives the same block when it has nothing to change there.
 import "types" only [{_ in _}].
 
-import "lists.espuki" only [{_ is there}].
+import "lists.espuki" only [{_ with _ one place _ among _}, {_ is there}].
 
 import "editing.espuki" only [{range in _}].
 
@@ -53,7 +53,7 @@ core {BlockContent $content looking after LookChange $change} BlockContent {
         [$alignment, $direction] {content}
       ]
     },
-    [$divider, $file, $page, $database, $columns, $column, $row, $cell] {content}
+    [$divider, $gallery, $file, $page, $database, $columns, $column, $row, $cell] {content}
   ]
 }.
 
@@ -68,7 +68,7 @@ core {look choices of BlockContent $content} LookChoices {
     },
     [$image, $table] {LookChoices [$hasColor false, $hasAlignment true, $hasDirection false]},
     $outline {LookChoices [$hasColor true, $hasAlignment false, $hasDirection false]},
-    [$divider, $file, $page, $database, $columns, $column, $row, $cell] {LookChoices [$hasColor false, $hasAlignment false, $hasDirection false]}
+    [$divider, $gallery, $file, $page, $database, $columns, $column, $row, $cell] {LookChoices [$hasColor false, $hasAlignment false, $hasDirection false]}
   ]
 }.
 
@@ -84,6 +84,46 @@ core {Draft $draft with the selected blocks after LookChange $change} Draft {
       ((_ $blocks) keep {(written _ in draft) is there}) fold from draft {(_ $accumulated) with (_ $item) after {_ looking after change}}
     }
   ]
+}.
+
+# What a person does with the images of a gallery.
+Sum [
+  $added ImageSource,
+  $removed NaturalNumber,
+  $shifted (Struct [$place NaturalNumber, $isUp Boolean]),
+  $grid Boolean
+] → GalleryChange.
+
+core {Gallery $gallery after GalleryChange $change} Gallery {
+  gallery $images → images.
+  change match [
+    $added {gallery with [$images (images followed by [_])]},
+    $removed {
+      _ → place.
+      gallery with [
+        $images ((images numbered) keep {not ((_ $index) equals place)}; map {_ $item})
+      ]
+    },
+    $shifted {
+      _ → shifted.
+      # The same image can be there twice, but each place only once.
+      images numbered → placed.
+      (first of (placed without first (shifted $place))) match [
+        $none {gallery},
+        $some {
+          gallery with [$images ((placed with _ one place (shifted $isUp) among placed) map {_ $item})]
+        }
+      ]
+    },
+    $grid {gallery with [$isGrid _]}
+  ]
+}.
+
+core {Draft $draft with the images of BlockId $block after GalleryChange $change} Draft {
+  draft with block after {
+    _ → content.
+    ($gallery in content) match [$none {content}, $some {BlockContent [$gallery (_ after change)]}]
+  }
 }.
 
 core {BlockContent $content as code in U8String? $language} BlockContent {

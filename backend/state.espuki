@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "block_looks.espuki" only [{_ with the images of _ after _}, GalleryChange].
+
 import "relations.espuki" only [{_ is known in _}, {pages related to _}].
 
 import "first_databases.espuki" only [
@@ -1616,6 +1618,7 @@ core {page in BlockContent $content} PageId? {
       $written,
       $divider,
       $image,
+      $gallery,
       $file,
       $outline,
       $columns,
@@ -1723,6 +1726,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
               $openedLink,
               $placed,
               $openedIcon,
+              $openedGallery,
               $openedLanguages,
               $openedTable,
               $tableGrown,
@@ -2292,7 +2296,7 @@ core {App $app receiving UploadPart $part at Moment $now} Step {
   ]
 }.
 
-core {MediaTarget $target wants an image} Boolean {target match [$block {_ $isImage}, $cell {false}, $cover {true}]}.
+core {MediaTarget $target wants an image} Boolean {target match [$block {_ $isImage}, $cell {false}, [$cover, $gallery] {true}]}.
 
 # The app with a new file in its place. When the place went away in the meantime, nothing names the file, and the next start
 # of the app deletes it.
@@ -2301,6 +2305,14 @@ core {App $app placing Attachment $file at MediaTarget $target at Moment $now} A
     $block {
       _ $block → block.
       app putting (file as a block) at block at now
+    },
+    $gallery {
+      _ → block.
+      app changing its editor with {
+        _ if block is there after {
+          _ with the images of block after (GalleryChange [$added (ImageSource [$file (file $file)])])
+        } at (now $milliseconds)
+      }
     },
     $cover {
       _ → page.

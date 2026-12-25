@@ -273,6 +273,14 @@ core {markdown lines of (List of BlockTree) $trees named by PageNamer $name} (Li
   }
 }.
 
+core {markdown image from ImageSource $source} U8String {
+  source match [
+    $file {["files/", U8String of _] separated by ""},
+    $address {address (U8String of _) in a link}
+  ] → address.
+  ["![](", address, ")"] separated by ""
+}.
+
 core {
   markdown lines of the tree BlockTree $tree with number NaturalNumber $number named by PageNamer $name
 } (List of U8String) {
@@ -280,13 +288,9 @@ core {
   (tree $content) match [
     $written {markdown lines of _ with number number around inside named by name},
     $divider {["---"]},
-    $image {
-      (_ $source) match [
-        $file {["files/", U8String of _] separated by ""},
-        $address {address (U8String of _) in a link}
-      ] → address.
-      [["![](", address, ")"] separated by ""]
-    },
+    $image {[markdown image from (_ $source)]},
+    # An image after another one, as in the original.
+    $gallery {(_ $images) map {markdown image from _}},
     $file {
       [
         [
@@ -370,7 +374,7 @@ core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
         [(_ $text) in markdown named by name] followed by [(tree $inside) in a cell named by name]
       },
       # Something without a text only has a place alone in the cell.
-      [$image, $file, $page, $database] {
+      [$image, $gallery, $file, $page, $database] {
         ((length of inside) equals 1) match [
           $true {markdown lines of the tree tree with number 1 named by name},
           $false {[]}
@@ -424,7 +428,7 @@ core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List 
       $written {[(_ $text) in plain letters named by name]},
       $file {[_ $name]},
       [$page, $database] {[name of _]},
-      [$divider, $image, $outline, $columns, $column, $table, $row, $cell] {[]}
+      [$divider, $image, $gallery, $outline, $columns, $column, $table, $row, $cell] {[]}
     ] → own.
     own followed by (plain lines of (tree $inside) named by name)
   })

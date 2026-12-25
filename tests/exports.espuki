@@ -45,6 +45,7 @@ import "../backend/rich_text.espuki" only [
 ].
 
 import "../backend/blocks.espuki" only [
+  Picture,
   {paragraph},
   HeadingLevel,
   Outline,
@@ -90,6 +91,7 @@ core {writing cases} (List of Case) {
     it should "write a callout with its icon" giving (markdown "c Words") as "> 📌\n> Words\n",
     it should "write a file as a link" giving (markdown "file a-1.file 5 notes.pdf") as "[notes.pdf](files/a-1.file \"5 bytes\")\n",
     it should "write an image" giving (markdown "image https://appflowy.com/a.png") as "![](https://appflowy.com/a.png)\n",
+    it should "write the images of a gallery one below the other" giving (markdown "gallery grid a-1.png https://appflowy.com/a.png") as "![](files/a-1.png)\n![](https://appflowy.com/a.png)\n",
     # bulleted_list_node_parser.dart, todo_list_node_parser.dart, toggle_list_node_parser.dart
     it should "write lists with the blocks inside" giving (markdown "b One\n  t Two\n    x Three\nn3 Four\nn Five\ng Six\n  p Seven") as "* One\n\t- [ ] Two\n\t\t- [x] Three\n3. Four\n4. Five\n- Six\n\tSeven\n",
     it should "write headings, quotes, code and lines" giving (markdown "h2 Title\nq Words\n  p Inside\ncode a/  b\n---\np End") as "## Title\n\n> Words\n> Inside\n\n```\na\n  b\n```\n\n---\n\nEnd\n",
@@ -202,6 +204,11 @@ core {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
           new (BlockContent [$image (_ with [$width nothing, $alignment nothing])]) around []
         ]
       },
+      $gallery {
+        (_ $images) map {
+          new (BlockContent [$image (Picture [$source _, $width nothing, $alignment nothing])]) around []
+        }
+      },
       $outline {
         [
           new (BlockContent [$outline (Outline [$depth (HeadingLevel of 6), $background nothing])]) around []
@@ -275,7 +282,7 @@ core {(List of BlockTree) $trees come back from markdown} Boolean {
 
 # A document with everything that the random ones do not have.
 core {full document} (List of BlockTree) {
-  blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\nfile a-1.file 5 my <notes>.pdf\npage b2\ndatabase c3\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
+  blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\ngallery grid a-1.png https://appflowy.com/a.png\ngallery a-1.png\nfile a-1.file 5 my <notes>.pdf\npage b2\ndatabase c3\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
   # Letters with every style.
   (plain style) with [
     $bold true,

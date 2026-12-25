@@ -215,6 +215,11 @@ core {column TableColumn $column in the head} U8String {
   ] separated by ""
 }.
 
+# Where a browser finds an image. The ones of the person are in a folder beside the page.
+core {address of ImageSource $source} U8String {
+  source match [$file {["files/", U8String of _] separated by ""}, $address {U8String of _}]
+}.
+
 core {BlockTree $tree as html named by PageNamer $name} U8String {
   (tree $inside) as html blocks named by name → inside.
   (tree $content) match [
@@ -222,10 +227,15 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
     $divider {["<hr", class of ["divider"], ">"] separated by ""},
     $image {
       _ → picture.
-      (picture $source) match [$file {["files/", U8String of _] separated by ""}, $address {U8String of _}] → address.
+      address of (picture $source) → address.
       (picture $width) match [$none {""}, $some {["width-", U8String of (Integer of _)] separated by ""}] → width.
       marks of ((usual look) with [$alignment (picture $alignment)]) → look.
       "div" with (["image", ["source-", address] separated by "", width] followed by look) around [["<img alt=\"\" src=\"", html address, "\">"] separated by ""]
+    },
+    $gallery {
+      _ → gallery.
+      (gallery $images) map {address of _} → addresses.
+      "div" with (["gallery", "grid" when (gallery $isGrid)] followed by (addresses map {["source-", _] separated by ""})) around (addresses map {["<img alt=\"\" src=\"", html _, "\">"] separated by ""})
     },
     $file {
       _ → file.
@@ -278,7 +288,7 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
 
 # How the classes look in a browser.
 core {style of the page} U8String {
-  "body{max-width:800px;margin:2em auto;padding:0 16px;font:16px/1.5 system-ui,sans-serif}.af-text{white-space:pre-wrap}ul,ol{margin:0}.af-todo{list-style:none;padding-inline-start:1em}.af-columns{display:flex;gap:2em}.af-callout{background:#f3f4f6;border-radius:8px;padding:8px 12px;margin:8px 0}blockquote{border-inline-start:3px solid #888;margin:8px 0;padding-inline-start:12px}pre{background:#f3f4f6;padding:12px;border-radius:8px;overflow-x:auto}table{border-collapse:collapse}td{border:1px solid #ccc;padding:4px 8px;vertical-align:top}.af-image img{max-width:100%}.af-align-center{text-align:center}.af-align-right{text-align:right}.af-to-rightToLeft{direction:rtl}.af-on-gray{background:#e5e7eb}.af-on-brown{background:#eadfd8}.af-on-orange{background:#fde4cf}.af-on-yellow{background:#fbf0bf}.af-on-green{background:#d5f0dd}.af-on-blue{background:#d9e6fd}.af-on-purple{background:#ecdffb}.af-on-pink{background:#fbdcea}.af-on-red{background:#fbdada}.af-on-lime{background:#e6f5c4}.af-on-aqua{background:#d0f1f3}.af-color-gray{color:#6b7280}.af-color-brown{color:#8a5a3b}.af-color-orange{color:#b45309}.af-color-yellow{color:#8a6a00}.af-color-green{color:#15803d}.af-color-blue{color:#1d4ed8}.af-color-purple{color:#7e22ce}.af-color-pink{color:#be185d}.af-color-red{color:#b91c1c}"
+  "body{max-width:800px;margin:2em auto;padding:0 16px;font:16px/1.5 system-ui,sans-serif}.af-text{white-space:pre-wrap}ul,ol{margin:0}.af-todo{list-style:none;padding-inline-start:1em}.af-columns{display:flex;gap:2em}.af-callout{background:#f3f4f6;border-radius:8px;padding:8px 12px;margin:8px 0}blockquote{border-inline-start:3px solid #888;margin:8px 0;padding-inline-start:12px}pre{background:#f3f4f6;padding:12px;border-radius:8px;overflow-x:auto}table{border-collapse:collapse}td{border:1px solid #ccc;padding:4px 8px;vertical-align:top}.af-image img,.af-gallery img{max-width:100%}.af-gallery{display:flex;flex-wrap:wrap;gap:8px}.af-gallery img{flex:1 1 40%}.af-align-center{text-align:center}.af-align-right{text-align:right}.af-to-rightToLeft{direction:rtl}.af-on-gray{background:#e5e7eb}.af-on-brown{background:#eadfd8}.af-on-orange{background:#fde4cf}.af-on-yellow{background:#fbf0bf}.af-on-green{background:#d5f0dd}.af-on-blue{background:#d9e6fd}.af-on-purple{background:#ecdffb}.af-on-pink{background:#fbdcea}.af-on-red{background:#fbdada}.af-on-lime{background:#e6f5c4}.af-on-aqua{background:#d0f1f3}.af-color-gray{color:#6b7280}.af-color-brown{color:#8a5a3b}.af-color-orange{color:#b45309}.af-color-yellow{color:#8a6a00}.af-color-green{color:#15803d}.af-color-blue{color:#1d4ed8}.af-color-purple{color:#7e22ce}.af-color-pink{color:#be185d}.af-color-red{color:#b91c1c}"
 }.
 
 # A document as a page.
@@ -493,6 +503,14 @@ core {page readers} (List of PageReader) {
             ]
           }
         ]
+      }
+    ],
+    PageReader [
+      $word "gallery",
+      $makes {
+        _ $marks → marks.
+        (marks keep {_ begins with "source-"}) map {source in [_]}; keep {_ is there}; map {_!} → images.
+        BlockContent [$gallery (Gallery [$images images, $isGrid (marks have "grid")])]
       }
     ],
     PageReader [

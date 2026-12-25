@@ -17,12 +17,12 @@ import "database.espuki".
 import "identifiers.espuki" only [PageId, FieldId, OptionId].
 
 import "lists.espuki" only [
+  {_ with _ one place _ among _},
   {_ is there},
   {_ with _ after _},
   {_ with _ in the place of _ at _},
   {_ without the _},
-  {item before _ in _},
-  {position in _ of _}
+  {item before _ in _}
 ].
 
 import "moments.espuki" only [ClockTime, DateFormat, Day, TimeFormat].
@@ -91,37 +91,6 @@ core {(List of (Type $item)) $items with (item) $changed at NaturalNumber $place
 
 core {(List of (Type $item)) $items without the one at NaturalNumber $place} (List of item) {
   (place less than (length of items)) match [$true {items with [] in the place of 1 at place}, $false {items}]
-}.
-
-# The list with an item one place before or after, among the ones that count.
-core {
-  (List of (Type $item)) $items with (item) $moved one place Boolean $isBack among (List of item) $shown
-} (List of item) {
-  (position in shown of moved) match [
-    $none {items},
-    $some {
-      _ → place.
-      items without the moved → left.
-      isBack match [
-        $true {
-          (place equals 0) match [
-            $true {items},
-            $false {
-              (left with moved after (item before (shown at (place minus 1)!) in left)) match [$none {items}, $some {_}]
-            }
-          ]
-        },
-        $false {
-          ((place plus 1)! at least (length of shown)) match [
-            $true {items},
-            $false {
-              (left with moved after ((item?) [$some (shown at (place plus 1)!)])) match [$none {items}, $some {_}]
-            }
-          ]
-        }
-      ]
-    }
-  ]
 }.
 
 # The group at some places, each one inside the one before.

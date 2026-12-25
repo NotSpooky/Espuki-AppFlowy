@@ -10,7 +10,7 @@ import "table_editor.espuki" only [CellPlace].
 
 import "document.espuki" only [Document].
 
-import "blocks.espuki" only [Attachment, BlockContent].
+import "blocks.espuki" only [ImageSource, Attachment, BlockContent].
 
 import "lists.espuki" only [{_ is there}].
 
@@ -38,6 +38,8 @@ core {bytes in a part} NaturalNumber {120000}.
 # @contract media-messages
 Sum [
   $block (Struct [$block BlockId, $isImage Boolean]),
+  # At the end of the images of a gallery.
+  $gallery BlockId,
   $cell (Struct [$page PageId, $place CellPlace]),
   $cover PageId
 ] → MediaTarget.
@@ -150,9 +152,12 @@ core {files in the text U8String $text} (List of FileName) {
   (text split by "\"file\":\"") without first 1; map {file name from ((_ split by "\"") at 0)}; keep {_ is there}; map {_!}
 }.
 
+core {files in ImageSource $source} (List of FileName) {source match [$file {[_]}, $address {[]}]}.
+
 core {files in BlockContent $content} (List of FileName) {
   content match [
-    $image {((_ $source) match [$file {[_]}, $address {[]}])},
+    $image {files in (_ $source)},
+    $gallery {flattened ((_ $images) map {files in _})},
     $file {[_ $file]},
     [
       $written,

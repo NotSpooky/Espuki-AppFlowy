@@ -39,6 +39,7 @@ import "block_tables.espuki" only [
 ].
 
 import "blocks.espuki" only [
+  Gallery,
   {new _ around _},
   PictureWidth,
   ColumnWidth,
@@ -176,6 +177,8 @@ Sum [
   $placed (List of BlockId),
   # The buttons in a callout, in a block of code and in a cell of a table.
   $openedIcon BlockId,
+  # The images of a gallery.
+  $openedGallery BlockId,
   $openedLanguages BlockId,
   $openedTable BlockId,
   # The buttons that add a row or a column at the end of a table.
@@ -244,7 +247,8 @@ Sum [
   $table BlockId,
   # The emojis for the place of the caret, with what the person writes to find one.
   $emojis U8String,
-  $media MediaPanel
+  $media MediaPanel,
+  $gallery BlockId
 ] → Panel.
 
 Struct [
@@ -572,6 +576,12 @@ core {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor 
   ]
 }.
 
+# The last gallery that a draft put in.
+core {gallery put in by Draft $draft} BlockId? {
+  flattened ((draft $operations) map {_ match [$inserted {(_ $blocks)}, [$removed, $moved, $turned, $edited] {[]}]}) → added.
+  (last of (added keep {($gallery in (_ $content)) is there})) match [$none {nothing}, $some {_ $id}]
+}.
+
 # Takes away the sign and the letters after it, and puts in what the person chose.
 core {Editor $editor choosing Choice $choice at Integer $now} Editor {
   ($menu in (editor $panel)) match [
@@ -591,6 +601,13 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
         $emojis {(closed doing cut at now) with [$panel (Panel [$emojis ""])]},
         $file {
           (closed doing cut at now) with [$panel (Panel [$media (MediaPanel [$block block, $isImage _, $address ""])])]
+        },
+        # The panel for its images opens at once.
+        $gallery {
+          cut choosing [new (BlockContent [$gallery (Gallery [$images [], $isGrid false])]) around []] at block → placed.
+          (closed doing placed at now) with [
+            $panel ((gallery put in by placed) match [$none {no panel}, $some {Panel [$gallery _]}])
+          ]
         },
         # The app makes the page first, and then puts in the blocks or the mention.
         $newPage {closed}
@@ -1147,6 +1164,10 @@ core {
     $openedIcon {
       _ → block.
       editor opening (Panel [$icon (BlockSearch [$block block, $search ""])]) for block
+    },
+    $openedGallery {
+      _ → block.
+      editor opening (Panel [$gallery block]) for block
     },
     $openedLanguages {
       _ → block.

@@ -48,3 +48,34 @@ core {(List of (Type $item)) $items with (item) $added after (item?) $before} (L
 }.
 
 core {(List of (Type $item)) $items without the (item) $removed} (List of item) {items keep {not (_ equals removed)}}.
+
+# The list with an item one place before or after, among the ones that count.
+core {
+  (List of (Type $item)) $items with (item) $moved one place Boolean $isBack among (List of item) $shown
+} (List of item) {
+  (position in shown of moved) match [
+    $none {items},
+    $some {
+      _ → place.
+      items without the moved → left.
+      isBack match [
+        $true {
+          (place equals 0) match [
+            $true {items},
+            $false {
+              (left with moved after (item before (shown at (place minus 1)!) in left)) match [$none {items}, $some {_}]
+            }
+          ]
+        },
+        $false {
+          ((place plus 1)! at least (length of shown)) match [
+            $true {items},
+            $false {
+              (left with moved after ((item?) [$some (shown at (place plus 1)!)])) match [$none {items}, $some {_}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.

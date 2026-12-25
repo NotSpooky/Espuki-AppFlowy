@@ -55,6 +55,38 @@ const tests = {
     });
   },
 
+  async 'should put several images in a gallery, and change their order and their layout'() {
+    await inPage(async (page, writer, folder) => {
+      writer.type('/gallery');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Photo gallery'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => page.field('Add images'), 'the panel');
+      assert.equal(page.plain(), 'gallery 0 images\np');
+      // Three images of different sizes at once, and a text that is no image.
+      const field = page.field('Add images');
+      assert(field.hasAttribute('multiple'));
+      field.files = [300, 400, 500].map((size) => new File([picture(size)], `${size}.png`)).concat(new File(['words'], 'notes.txt'));
+      field.dispatch('change');
+      await page.until(() => page.plain() === 'gallery 3 images\np', 'the images');
+      assert.equal((await files(folder)).length, 3);
+      const small = () => page.all('.gallery-choice').map((node) => node.querySelector('img')).filter(Boolean);
+      const sizes = async () => {
+        const addresses = small().map((node) => node.getAttribute('src'));
+        return Promise.all(addresses.map(async (address) => (await fetchBlob(address)).size));
+      };
+      await page.until(() => small().length === 3, 'the small images');
+      assert.deepEqual(await sizes(), [300, 400, 500]);
+      page.press('Move up: Image 3');
+      await page.until(() => small().length === 3, 'the images again');
+      for (let turn = 0; turn < 100 && String(await sizes()) !== '300,500,400'; turn += 1) await new Promise((resolve) => { setTimeout(resolve, 10); });
+      assert.deepEqual(await sizes(), [300, 500, 400]);
+      page.press('Remove this image: Image 1');
+      await page.until(() => page.plain() === 'gallery 2 images\np', 'two images');
+      page.press('Grid', -1);
+      await page.until(() => page.plain() === 'gallery grid 2 images\np', 'the grid of images');
+    });
+  },
+
   async 'should choose an image in the menu, change its width and align it'() {
     await inPage(async (page, writer) => {
       writer.type('/image');

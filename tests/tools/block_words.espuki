@@ -85,6 +85,18 @@ core {makers for the look BlockStyle $look} (List of Maker) {
       $makes {BlockContent [$column (ColumnWidth of (number in _)!)!]}
     ],
     Maker [$word "image", $makes {BlockContent [$image (picture in _)]}],
+    Maker [
+      $word "gallery",
+      $makes {
+        _ → words.
+        BlockContent [
+          $gallery (Gallery [
+            $images ((words keep {not (_ equals "grid")}) map {(picture in [_]) $source}),
+            $isGrid (words contains "grid")
+          ])
+        ]
+      }
+    ],
     Maker [$word "file", $makes {BlockContent [$file (attachment in _)]}],
     Maker [
       $word "outline",
@@ -144,6 +156,14 @@ core {words for BlockContent $content} U8String {
         (picture $width) match [$none {""}, $some {U8String of (Integer of _)}],
         (picture $alignment) match [$none {""}, $some {word of _}]
       ] keep {not (_ equals "")}; separated by " "
+    },
+    $gallery {
+      _ → gallery.
+      [
+        ["gallery"],
+        (gallery $isGrid) match [$true {["grid"]}, $false {[]}],
+        (gallery $images) map {_ match [[$file, $address] {U8String of _}]}
+      ]; flattened _; separated by " "
     },
     $file {
       ["file", U8String of (_ $file), U8String of (_ $size), _ $name] separated by " "

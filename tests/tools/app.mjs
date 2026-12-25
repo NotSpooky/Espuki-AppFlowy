@@ -276,6 +276,7 @@ const others = {
   page: (block) => `page ${block.querySelector('.page-text').textContent}`,
   database: () => 'database',
   image: (block) => ['image', block.querySelector('img')?.getAttribute('src').split(':')[0] ?? block.querySelector('.picture').textContent, block.querySelector('.picture').style.width, block.getAttribute('data-align')].filter(Boolean).join(' '),
+  gallery: (block) => ['gallery', block.querySelector('.grid') && 'grid', `${block.querySelectorAll('.gallery-choice').length || block.querySelectorAll('.picture').length} images`].filter(Boolean).join(' '),
   file: (block) => `file ${block.querySelector('.file-name').textContent}`,
   outline: (block) => ['outline', ...block.querySelectorAll('.outline-item').map((item) => item.textContent)].join(' / '),
 };
@@ -291,7 +292,7 @@ export function outline(node, margin = '') {
     const kind = block.getAttribute('data-kind');
     if (others[kind]) {
       lines.push(`${margin}${others[kind](block)}`);
-      const parts = ['outline', 'divider', 'page', 'database', 'image', 'file'].includes(kind) ? '' : outline(inside, `${margin}  `);
+      const parts = ['outline', 'divider', 'page', 'database', 'image', 'gallery', 'file'].includes(kind) ? '' : outline(inside, `${margin}  `);
       if (parts) lines.push(parts);
       continue;
     }

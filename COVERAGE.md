@@ -57,7 +57,7 @@ The paths in the column "Original" are short:
 | Simple table | `editor/simple_table` | part | `blocks.espuki`, `blocks.mjs`: write, move with the keys, add, duplicate, clear, delete and move rows and columns, header row and column, colors, alignment and width. Rows and columns move with their menu and not by dragging. A table goes at the top of the page or in a column, and not inside a list, a quote or a toggle |
 | Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page |
 | Image | `editor/image` | done | `media.espuki`, `media.mjs`: chosen, pasted, dropped or with an address, with its width and alignment. An image of the internet loads when the person asks for it |
-| Gallery of photos | `editor/image/multi_image_block_component` | not yet | Several images go one below the other or in columns |
+| Gallery of photos | `editor/image/multi_image_block_component` | part | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, their order, a large one with the others below it or a grid. Nothing shows one over the whole screen, and an image of the internet cannot go in |
 | File | `editor/file` | done | `media.espuki`, `media.mjs`. At most 20 MB |
 | Outline (table of contents) | `editor/outline` | done | `blocks.espuki`, `blocks.mjs` |
 | Page inside a document | `editor/sub_page` | part | `mentions.espuki`, `mentions.mjs`. A copy of the block names the same page, and the original copies the page |
@@ -171,7 +171,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 
 ## Languages
 
-The app has 499 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 509 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -179,39 +179,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| English (GB) (`en-GB`) | 348 | 70 % |
-| 繁體中文 (`zh-TW`) | 347 | 70 % |
-| 한국어 (`ko-KR`) | 346 | 69 % |
-| русский (`ru-RU`) | 346 | 69 % |
-| العربية (`ar-SA`) | 345 | 69 % |
-| 日本語 (`ja-JP`) | 336 | 67 % |
-| Türkçe (`tr-TR`) | 336 | 67 % |
-| Français (FR) (`fr-FR`) | 334 | 67 % |
-| ไทย (`th-TH`) | 333 | 67 % |
-| Tiếng Việt (`vi-VN`) | 317 | 64 % |
-| मराठी (`mr-IN`) | 313 | 63 % |
-| українська (`uk-UA`) | 312 | 63 % |
-| Deutsch (`de-DE`) | 311 | 62 % |
-| עברית (`he`) | 310 | 62 % |
-| 简体中文 (`zh-CN`) | 297 | 60 % |
-| Español (`es-VE`) | 277 | 56 % |
-| Italiano (`it-IT`) | 266 | 53 % |
-| Français (CA) (`fr-CA`) | 247 | 49 % |
-| Português (`pt-BR`) | 247 | 49 % |
-| Čeština (`cs-CZ`) | 240 | 48 % |
-| Polski (`pl-PL`) | 229 | 46 % |
-| Bahasa Indonesia (`id-ID`) | 212 | 42 % |
-| کوردی سۆرانی (`ckb-KU`) | 205 | 41 % |
-| አማርኛ (`am-ET`) | 196 | 39 % |
-| Português (PT) (`pt-PT`) | 195 | 39 % |
-| Català (`ca-ES`) | 185 | 37 % |
-| हिन्दी (`hin`) | 184 | 37 % |
-| اردو (`ur`) | 182 | 36 % |
-| فارسی (`fa`) | 172 | 34 % |
-| Euskera (`eu-ES`) | 157 | 31 % |
-| Svenska (`sv-SE`) | 155 | 31 % |
-| Magyar (`hu-HU`) | 154 | 31 % |
-| Ελληνικά (`el-GR`) | 94 | 19 % |
+| English (GB) (`en-GB`) | 354 | 70 % |
+| 繁體中文 (`zh-TW`) | 353 | 69 % |
+| 한국어 (`ko-KR`) | 352 | 69 % |
+| русский (`ru-RU`) | 352 | 69 % |
+| العربية (`ar-SA`) | 351 | 69 % |
+| 日本語 (`ja-JP`) | 342 | 67 % |
+| Türkçe (`tr-TR`) | 342 | 67 % |
+| Français (FR) (`fr-FR`) | 339 | 67 % |
+| ไทย (`th-TH`) | 339 | 67 % |
+| Tiếng Việt (`vi-VN`) | 323 | 63 % |
+| मराठी (`mr-IN`) | 319 | 63 % |
+| українська (`uk-UA`) | 318 | 62 % |
+| Deutsch (`de-DE`) | 315 | 62 % |
+| עברית (`he`) | 314 | 62 % |
+| 简体中文 (`zh-CN`) | 302 | 59 % |
+| Español (`es-VE`) | 281 | 55 % |
+| Italiano (`it-IT`) | 270 | 53 % |
+| Português (`pt-BR`) | 251 | 49 % |
+| Français (CA) (`fr-CA`) | 250 | 49 % |
+| Čeština (`cs-CZ`) | 244 | 48 % |
+| Polski (`pl-PL`) | 233 | 46 % |
+| Bahasa Indonesia (`id-ID`) | 215 | 42 % |
+| کوردی سۆرانی (`ckb-KU`) | 207 | 41 % |
+| አማርኛ (`am-ET`) | 199 | 39 % |
+| Português (PT) (`pt-PT`) | 198 | 39 % |
+| Català (`ca-ES`) | 188 | 37 % |
+| हिन्दी (`hin`) | 186 | 37 % |
+| اردو (`ur`) | 184 | 36 % |
+| فارسی (`fa`) | 174 | 34 % |
+| Euskera (`eu-ES`) | 159 | 31 % |
+| Magyar (`hu-HU`) | 156 | 31 % |
+| Svenska (`sv-SE`) | 156 | 31 % |
+| Ελληνικά (`el-GR`) | 95 | 19 % |
 
 ## What is different on purpose
 
@@ -240,7 +240,7 @@ original.
 - **HTML** gives the same document again. Only the bytes of images and files are not in it: it has their names in the
   folder of the workspace, so the same workspace shows them again.
 - **Markdown** has no place for colors, alignment, direction, the width of an image or of a column, empty paragraphs,
-  header rows and columns, or the depth of an outline. A toggle becomes an item of a list, a toggle heading a heading, and columns the blocks one below the other. The blocks of
+  header rows and columns, the images of a gallery together, or the depth of an outline. A toggle becomes an item of a list, a toggle heading a heading, and columns the blocks one below the other. The blocks of
   a cell become one paragraph with `<br>` between them. Spaces at the end of a line and next to bold or italic letters
   lose their style or go away. A quote with only an emoji and other blocks inside comes back as a callout.
 - **Text** only has the letters.
