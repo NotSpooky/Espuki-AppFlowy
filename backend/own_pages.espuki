@@ -1,6 +1,10 @@
 # Documents as pages of HTML, for the files that a person exports, and back. Any browser shows such a page, and the names of
 # its classes, which start with `af-`, say everything that the app needs to make the same document again. `ui/clipboard.js`
 # gives those names without their start as `$marks`. A page of another program has none, and `pasted_pages.espuki` reads it.
+import "colors.espuki" only [{color from _}].
+
+import "fonts.espuki" only [{font named _}, TextSize].
+
 import "icons.espuki" only [{_ as an emoji}, {icon in the text _}, {text of _}].
 
 import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
@@ -22,6 +26,7 @@ import "types" only [{variants of _}].
 import "pasted_pages.espuki" only [{raw letters of _}, PageElement, PagePart].
 
 import "rich_text.espuki" only [
+  {word of _},
   {naming _},
   {moment that _ names},
   {mention sign},
@@ -66,7 +71,41 @@ core {class of (List of U8String) $marks} U8String {
 core {
   U8String $tag with (List of U8String) $marks around (List of U8String) $parts (with the attributes U8String $more or "")
 } U8String {
-  ["<", tag, class of marks, more, ">", parts separated by "", "</", tag, ">"] separated by ""
+  [
+    "<",
+    tag,
+    class of marks,
+    styles of marks,
+    more,
+    ">",
+    parts separated by "",
+    "</",
+    tag,
+    ">"
+  ] separated by ""
+}.
+
+# What the person made themselves, for the browser: the classes of the page only have the colors with a name.
+core {styles of (List of U8String) $marks} U8String {
+  flattened (marks map {
+    _ → mark.
+    [
+      ["color-#", "color:#", ""],
+      ["on-#", "background:#", ""],
+      ["font-", "font-family:", ""],
+      ["pixels-", "font-size:", "px"]
+    ] keep {mark begins with (_ at 0)}; map {
+      [
+        _ at 1,
+        U8String of (((List of Char) of mark) without first (length of (_ at 0))),
+        _ at 2
+      ] separated by ""
+    }
+  }) → found.
+  ((length of found) equals 0) match [
+    $true {""},
+    $false {[" style=\"", html (found separated by ";"), "\""] separated by ""}
+  ]
 }.
 
 core {U8String $mark when Boolean $isOn} U8String {isOn match [$true {mark}, $false {""}]}.
@@ -89,8 +128,10 @@ core {marks of TextStyle $style} (List of U8String) {
     "underline" when (style $underline),
     "struck" when (style $strikethrough),
     "code" when (style $code),
-    (style $color) match [$none {""}, $some {["color-", variant of _] separated by ""}],
-    (style $background) match [$none {""}, $some {["on-", variant of _] separated by ""}],
+    (style $color) match [$none {""}, $some {["color-", word of _] separated by ""}],
+    (style $background) match [$none {""}, $some {["on-", word of _] separated by ""}],
+    (style $font) match [$none {""}, $some {["font-", U8String of _] separated by ""}],
+    (style $size) match [$none {""}, $some {["pixels-", U8String of (Integer of _)] separated by ""}],
     (style $link) match [$none {""}, $some {["link-", U8String of _] separated by ""}],
     (style $mention) match [
       $none {""},
@@ -357,15 +398,39 @@ core {variant of Type $sum named U8String? $name} sum? {
       _ → wanted.
       (variants of sum)! fold from ((sum?) of nothing) {
         _ → step.
-        (wanted equals (U8String of ((step $item) $name))) match [$true {sum [((step $item) $name) nothing]}, $false {step $accumulated}]
+        # A variant with a value has another word than its name.
+        (((step $item) $type) equals Nothing) match [
+          $true {
+            (wanted equals (U8String of ((step $item) $name))) match [$true {sum [((step $item) $name) nothing]}, $false {step $accumulated}]
+          },
+          $false {step $accumulated}
+        ]
       }
     }
   ]
 }.
 
+core {color in the word U8String? $word} TextColor? {
+  (word match [$none {nothing}, $some {color from _}]) match [$some {TextColor [$own _]}, $none {variant of TextColor named word}]
+}.
+
+core {background in the word U8String? $word} BackgroundColor? {
+  (word match [$none {nothing}, $some {color from _}]) match [
+    $some {BackgroundColor [$own _]},
+    $none {variant of BackgroundColor named word}
+  ]
+}.
+
+core {size in the word U8String? $word} TextSize? {
+  (word match [$none {nothing}, $some {NaturalNumber from _}]) match [
+    $none {nothing},
+    $some {(TextSize of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
+  ]
+}.
+
 core {look in (List of U8String) $marks} BlockStyle {
   BlockStyle [
-    $background (variant of BackgroundColor named (value after "on-" in marks)),
+    $background (background in the word (value after "on-" in marks)),
     $alignment (variant of Alignment named (value after "align-" in marks)),
     $direction (variant of Direction named (value after "to-" in marks))
   ]
@@ -378,8 +443,10 @@ core {style in (List of U8String) $marks} TextStyle {
     $underline (marks have "underline"),
     $strikethrough (marks have "struck"),
     $code (marks have "code"),
-    $color (variant of TextColor named (value after "color-" in marks)),
-    $background (variant of BackgroundColor named (value after "on-" in marks)),
+    $color (color in the word (value after "color-" in marks)),
+    $font ((value after "font-" in marks) match [$none {nothing}, $some {font named _}]),
+    $size (size in the word (value after "pixels-" in marks)),
+    $background (background in the word (value after "on-" in marks)),
     $link ((value after "link-" in marks) match [$none {nothing}, $some {link to _}]),
     $mention nothing
   ]

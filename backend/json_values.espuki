@@ -8,6 +8,8 @@
 # their own functions can make, such as an identifier or a link, go through those functions, so a text from outside never
 # becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
 # how a type is written changes both.
+import "fonts.espuki" only [{font named _}, FontName].
+
 import "colors.espuki" only [{color from _}, OwnColor].
 
 import "icons.espuki" only [{icon named _}, IconName, ChosenIcon].
@@ -137,7 +139,8 @@ core {identifiers} (List of Type) {
     WorkspaceId,
     DataFolder,
     IconName,
-    OwnColor
+    OwnColor,
+    FontName
   ]
 }.
 
@@ -224,7 +227,12 @@ core {Type $wanted named U8String $text} wanted? {
                                       (wanted equals IconName) match [
                                         $true {icon named text},
                                         $false {
-                                          (wanted equals OwnColor) match [$true {color from text}, $false {file name from text}]
+                                          (wanted equals OwnColor) match [
+                                            $true {color from text},
+                                            $false {
+                                              (wanted equals FontName) match [$true {font named text}, $false {file name from text}]
+                                            }
+                                          ]
                                         }
                                       ]
                                     }

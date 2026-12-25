@@ -1,5 +1,11 @@
 # The text of a block: letters with their style. A position in a text counts characters (code points), and a run is a part
 # whose letters have the same style.
+import "types" only [{_ in _}].
+
+import "fonts.espuki" only [TextSize, FontName].
+
+import "colors.espuki" only [OwnColor].
+
 import "optionals" only [{_ has a value}].
 
 import "reminder_times.espuki" only [NamedMoment].
@@ -17,7 +23,8 @@ Sum [
   $blue Nothing,
   $purple Nothing,
   $pink Nothing,
-  $red Nothing
+  $red Nothing,
+  $own OwnColor
 ] → TextColor.
 
 Sum [
@@ -31,8 +38,26 @@ Sum [
   $pink Nothing,
   $red Nothing,
   $lime Nothing,
-  $aqua Nothing
+  $aqua Nothing,
+  $own OwnColor
 ] → BackgroundColor.
+
+# The name of a color, or the color itself for one of the person: `red` or `#a34afd`.
+core {word of TextColor $color} U8String {
+  ($own in color) match [$some {U8String of _}, $none {color match {U8String of (_ $name)}}]
+}.
+
+core {word of BackgroundColor $color} U8String {
+  ($own in color) match [$some {U8String of _}, $none {color match {U8String of (_ $name)}}]
+}.
+
+# A background for the styles of the page, where each color with a name is another one in the dark (`ui/app.css`).
+core {css of BackgroundColor $color} U8String {
+  ($own in color) match [
+    $some {U8String of _},
+    $none {["var(--back-", word of color, ")"] separated by ""}
+  ]
+}.
 
 # What a text can name: a page of the workspace, which shows with the name that it has now, a day, or a day with a time or a
 # reminder.
@@ -103,6 +128,9 @@ Struct [
   $code Boolean,
   $color TextColor?,
   $background BackgroundColor?,
+  # The letters and the size of the document are the ones of all its texts without their own.
+  $font FontName?,
+  $size TextSize?,
   $link LinkAddress?,
   $mention Mention?
 ] → TextStyle.
@@ -116,6 +144,8 @@ core {plain style} TextStyle {
     $code false,
     $color nothing,
     $background nothing,
+    $font nothing,
+    $size nothing,
     $link nothing,
     $mention nothing
   ]

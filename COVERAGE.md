@@ -52,7 +52,7 @@ The paths in the column "Original" are short:
 | Divider | `package/block_component/divider_block_component` | done | `shortcuts.espuki`, `random.mjs` |
 | Code | `editor/code_block` | part | `editing.espuki`, `blocks.mjs`. A person chooses the language and copies the code. No colors: see "What needs a package or another site" |
 | Blocks inside blocks | `package/block_component/base_component` | done | `editing.espuki`, `changes.espuki` |
-| Color of a block | `editor/actions/option/color_option_action.dart` | done | `blocks.espuki`, `blocks.mjs`. The colors with a name, and no own colors |
+| Color of a block | `editor/actions/option/color_option_action.dart` | done | `blocks.espuki`, `blocks.mjs`: the colors with a name, and own colors. An own color has no opacity, which the original lets a person choose |
 | Alignment and direction of the text | `editor/align_toolbar_item`, `package/block_component/base_component` | done | `blocks.espuki`, `blocks.mjs` |
 | Simple table | `editor/simple_table` | part | `blocks.espuki`, `blocks.mjs`: write, move with the keys, add, duplicate, clear, delete and move rows and columns, header row and column, colors, alignment and width. A table goes at the top of the page or in a column, and not inside a list, a quote or a toggle |
 | Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page |
@@ -68,9 +68,9 @@ The paths in the column "Original" are short:
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
 | Bold, italic, underline, strikethrough, code | `package/editor_component/service/shortcuts/command/markdown_commands.dart` | done | `editing.espuki`, `writing.mjs` |
-| Color of the text and of its background | `editor/desktop_toolbar/color_picker.dart` | part | `writing.mjs`. The colors with a name, and no own colors |
+| Color of the text and of its background | `editor/desktop_toolbar/color_picker.dart` | done | `exports.espuki`, `writing.mjs`: the colors with a name, and own colors. An own color has no opacity, which the original lets a person choose |
 | Links | `editor/desktop_toolbar/link` | done | `shortcuts.espuki`, `mentions.espuki`, `mentions.mjs`, `safety.espuki`: to addresses and to pages, with a menu to open, copy, change or remove one |
-| Font and size of a text | `editor/font` | not yet | |
+| Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`: a font of the device, and not the ones of Google, which need its site. The original has no size for a part of a text |
 | Mention of a page or a date | `editor/mention`, `lib/plugins/inline_actions` | part | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. No `[[` or `+` to open the menu, and no mention of a block |
 | Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The 201 emojis of the icons |
 
@@ -84,7 +84,7 @@ The paths in the column "Original" are short:
 | Markdown shortcuts for blocks | `editor/shortcuts/character_shortcuts.dart` | done | `shortcuts.espuki`, `writing.mjs` |
 | Markdown shortcuts inside a text | `package/editor_component/service/shortcuts/character/markdown_syntax_character_shortcut_events.dart` | done | `shortcuts.espuki`, `writing.mjs` |
 | Slash menu | `editor/slash_menu` | done | `writing.mjs`, `mentions.mjs`, `inner.mjs`. It has the kinds of block that exist here |
-| Toolbar of a selection | `editor/desktop_toolbar` | part | `writing.mjs`, `blocks.mjs`. No font or size |
+| Toolbar of a selection | `editor/desktop_toolbar` | done | `writing.mjs`, `blocks.mjs` |
 | Turn a block into another kind | `turnIntoBlock` in `editor/actions/block_action_option_cubit.dart` | done | `editing.espuki`, `writing.mjs` |
 | Copy, cut and paste blocks | `editor/copy_and_paste` | done | `editing.espuki`, `writing.mjs` |
 | Paste from other programs: HTML, Markdown, text, images | `editor/copy_and_paste/paste_from_html.dart` | done | `pasting.espuki`, `writing.mjs`, `media.mjs` |
@@ -254,7 +254,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 564 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 568 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -262,34 +262,34 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 397 | 70 % |
-| English (GB) (`en-GB`) | 396 | 70 % |
-| العربية (`ar-SA`) | 395 | 70 % |
-| русский (`ru-RU`) | 395 | 70 % |
-| 한국어 (`ko-KR`) | 394 | 70 % |
-| 日本語 (`ja-JP`) | 383 | 68 % |
-| Türkçe (`tr-TR`) | 383 | 68 % |
-| Français (FR) (`fr-FR`) | 381 | 68 % |
-| ไทย (`th-TH`) | 380 | 67 % |
-| Tiếng Việt (`vi-VN`) | 364 | 65 % |
-| українська (`uk-UA`) | 359 | 64 % |
-| Deutsch (`de-DE`) | 356 | 63 % |
-| मराठी (`mr-IN`) | 350 | 62 % |
-| עברית (`he`) | 345 | 61 % |
-| 简体中文 (`zh-CN`) | 330 | 59 % |
-| Español (`es-VE`) | 312 | 55 % |
-| Italiano (`it-IT`) | 299 | 53 % |
-| Français (CA) (`fr-CA`) | 279 | 49 % |
-| Português (`pt-BR`) | 270 | 48 % |
-| Čeština (`cs-CZ`) | 263 | 47 % |
-| Polski (`pl-PL`) | 252 | 45 % |
-| Bahasa Indonesia (`id-ID`) | 229 | 41 % |
+| 繁體中文 (`zh-TW`) | 398 | 70 % |
+| English (GB) (`en-GB`) | 397 | 70 % |
+| العربية (`ar-SA`) | 396 | 70 % |
+| русский (`ru-RU`) | 396 | 70 % |
+| 한국어 (`ko-KR`) | 395 | 70 % |
+| 日本語 (`ja-JP`) | 384 | 68 % |
+| Türkçe (`tr-TR`) | 384 | 68 % |
+| Français (FR) (`fr-FR`) | 382 | 67 % |
+| ไทย (`th-TH`) | 381 | 67 % |
+| Tiếng Việt (`vi-VN`) | 365 | 64 % |
+| українська (`uk-UA`) | 360 | 63 % |
+| Deutsch (`de-DE`) | 357 | 63 % |
+| मराठी (`mr-IN`) | 351 | 62 % |
+| עברית (`he`) | 346 | 61 % |
+| 简体中文 (`zh-CN`) | 331 | 58 % |
+| Español (`es-VE`) | 313 | 55 % |
+| Italiano (`it-IT`) | 300 | 53 % |
+| Français (CA) (`fr-CA`) | 280 | 49 % |
+| Português (`pt-BR`) | 271 | 48 % |
+| Čeština (`cs-CZ`) | 264 | 46 % |
+| Polski (`pl-PL`) | 253 | 45 % |
+| Bahasa Indonesia (`id-ID`) | 230 | 40 % |
 | کوردی سۆرانی (`ckb-KU`) | 214 | 38 % |
 | አማርኛ (`am-ET`) | 213 | 38 % |
 | Português (PT) (`pt-PT`) | 210 | 37 % |
 | Català (`ca-ES`) | 192 | 34 % |
 | हिन्दी (`hin`) | 191 | 34 % |
-| اردو (`ur`) | 189 | 34 % |
+| اردو (`ur`) | 189 | 33 % |
 | فارسی (`fa`) | 179 | 32 % |
 | Euskera (`eu-ES`) | 162 | 29 % |
 | Magyar (`hu-HU`) | 159 | 28 % |
@@ -321,7 +321,7 @@ original.
 
 - **HTML** gives the same document again. Only the bytes of images and files are not in it: it has their names in the
   folder of the workspace, so the same workspace shows them again.
-- **Markdown** has no place for colors, alignment, direction, the width of an image or of a column, empty paragraphs,
+- **Markdown** has no place for colors, fonts and sizes, alignment, direction, the width of an image or of a column, empty paragraphs,
   header rows and columns, the images of a gallery together, or the depth of an outline. A toggle becomes an item of a list, a toggle heading a heading, and columns the blocks one below the other. The blocks of
   a cell become one paragraph with `<br>` between them. Spaces at the end of a line and next to bold or italic letters
   lose their style or go away. A quote with only an emoji and other blocks inside comes back as a callout.

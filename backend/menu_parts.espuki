@@ -1,11 +1,13 @@
 # The parts that the menus of a document share: panels, their items and the colors.
+import "colors.espuki" only [{color from _}, OwnColor].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "state.espuki" only [AppEvent].
 
 import "labels.espuki" only [Labels].
 
-import "rich_text.espuki" only [BackgroundColor, TextColor].
+import "rich_text.espuki" only [{word of _}, BackgroundColor, TextColor].
 
 import "kinds.espuki" only [KindChoice].
 
@@ -93,7 +95,29 @@ core {
     swatch (labels $defaultColor) with "" called label doing (make of nothing),
     group of ((backgrounds in labels) map {
       _ → named.
-      swatch (named $name) with ((named $color) match {["background", U8String of (_ $name)] separated by "-"}) called label doing (make of (named $color))
-    })
+      swatch (named $name) with (["background", word of (named $color)] separated by "-") called label doing (make of (named $color))
+    }),
+    own color called label for {make of (BackgroundColor [$own _])} in labels
+  ]
+}.
+
+# A color that a person makes with the picker of the browser.
+core {
+  own color called U8String $label for (Block [$input OwnColor, $result EditorCommand]) $make in Labels $labels
+} (Html of AppEvent) {
+  $label [$class ["swatch", "own-color"], $title (labels $ownColor)] [
+    drawing of "+",
+    $input [
+      $type "color",
+      $value "#a34afd",
+      $ariaLabel ([label, labels $ownColor] separated by ": "),
+      $onchange (with text {
+        (color from _) match [
+          # The browser only gives colors.
+          $none {doing (EditorCommand [$close nothing])},
+          $some {doing (make of _)}
+        ]
+      })
+    ] []
   ]
 }.

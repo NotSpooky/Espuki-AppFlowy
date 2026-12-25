@@ -16,6 +16,7 @@ import { fromStart, wayOf } from './direction.js';
 import { drawIcon } from './icons.js';
 import { combinationOf } from './keys.js';
 import { load, release, save, upload } from './media.js';
+import { familyOf } from './preferences.js';
 
 // Positions count characters (code points), as the program does, and not the units of UTF-16 of the DOM.
 const count = (text) => { let length = 0; for (const letter of text) length += letter ? 1 : 0; return length; };
@@ -201,9 +202,13 @@ export default function draw(element, first, send, placePart) {
     if (style.mention) return [...text].map(() => mention(style));
     const classes = ['run'];
     for (const name of ['bold', 'italic', 'underline', 'strikethrough', 'code']) if (style[name]) classes.push(name);
-    if (style.color) classes.push(`color-${style.color}`);
-    if (style.background) classes.push(`background-${style.background}`);
+    // The colors with a name have a class, and the ones of the person are in the element.
+    for (const name of ['color', 'background']) if (typeof style[name] === 'string') classes.push(`${name}-${style[name]}`);
     const node = create(style.link ? 'a' : 'span', classes.join(' '), [document.createTextNode(text)]);
+    if (style.color?.own) node.style.setProperty('color', style.color.own);
+    if (style.background?.own) node.style.setProperty('background', style.background.own);
+    if (style.font) node.style.setProperty('font-family', familyOf(style.font));
+    if (style.size) node.style.setProperty('font-size', `${style.size}px`);
     // The program only has addresses that are safe (`LinkAddress`).
     if (style.link) {
       // A page of the workspace has no address for the browser.
@@ -245,8 +250,8 @@ export default function draw(element, first, send, placePart) {
   // The background, the alignment and the direction of a block, for the styles.
   function drawLook(node, line, { background, alignment, direction } = {}) {
     if (background) {
-      node.setAttribute('data-background', background);
-      node.style.setProperty('--back', `var(--back-${background})`);
+      node.setAttribute('data-background', background.own ?? background);
+      node.style.setProperty('--back', background.own ?? `var(--back-${background})`);
     } else {
       node.removeAttribute('data-background');
       node.style.removeProperty('--back');
@@ -1430,10 +1435,10 @@ export default function draw(element, first, send, placePart) {
     if (view) style.setProperty('--keyboard', `${Math.max(0, globalThis.innerHeight - view.height - view.offsetTop)}px`);
   }
 
-  // A press on a menu keeps the caret in the text. The button that a person drags needs its press, or the browser starts no drag,
-  // so it gives the focus back when the press or the drag ends.
+  // A press on a menu keeps the caret in the text, but a field of it needs the caret to write in it. The button that a person
+  // drags needs its press, or the browser starts no drag, so it gives the focus back when the press or the drag ends.
   function keepCaret(event) {
-    if (grip.contains(event.target)) return;
+    if (grip.contains(event.target) || (event.target.localName === 'input' && event.target.getAttribute('type') !== 'color')) return;
     for (let node = event.target; node && node.getAttribute; node = node.parentNode) {
       if (node.getAttribute('data-keeps-caret') !== null) { event.preventDefault(); return; }
     }

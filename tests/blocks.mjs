@@ -239,6 +239,13 @@ const tests = {
       page.press('Quote');
       await page.shows('q Words|');
       assert.equal(block().getAttribute('data-align'), 'center');
+      await page.until(() => page.offers('Color and alignment'), 'the toolbar');
+      page.press('Color and alignment');
+      await page.until(() => page.field('Background Color: Custom color'), 'the looks');
+      page.field('Background Color: Custom color').value = '#102030';
+      page.field('Background Color: Custom color').dispatch('change');
+      await page.until(() => block().getAttribute('data-background') === '#102030', 'the color of the person');
+      assert.equal(block().style['--back'], '#102030');
     });
   },
 };

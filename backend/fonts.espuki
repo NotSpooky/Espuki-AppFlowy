@@ -1,0 +1,33 @@
+# The fonts and the sizes of letters that a person chooses, for all the documents or for some letters of one.
+
+# The name of a family of letters. It goes to the styles of the page, so it only has letters, digits, spaces and `-`.
+U8String made by [
+  core {font named U8String $text} FontName? {
+    (List of Char) of text; keep {
+      _ → letter.
+      NaturalNumber of letter → code.
+      ((letter at least "a") and (letter at most "z")) or ((letter at least "A") and (letter at most "Z")) → isLatin.
+      (isLatin or ((letter at least "0") and (letter at most "9"))) or ((code at least 192) or ([" ", "-"] contains (U8String of ((List of Char) of [letter]))))
+    }; first 60 of _; U8String of _ → name.
+    (((name split by " ") separated by "") equals "") match [$true {nothing}, $false {FontName of name}]
+  }
+] → FontName.
+
+# The letters that most devices have. A person can also write the name of another family.
+core {known fonts} (List of FontName) {
+  [
+    "system-ui",
+    "Arial",
+    "Georgia",
+    "Noto Sans",
+    "Noto Serif",
+    "Roboto",
+    "Times New Roman",
+    "Verdana"
+  ] map {(font named _)!}
+}.
+
+# How high some letters are, in pixels.
+Bounded [$minimum 8, $maximum 96] → TextSize.
+
+core {text sizes} (List of TextSize) {[12, 14, 16, 18, 20, 24, 28, 32, 40, 48] map {(TextSize of _)!}}.

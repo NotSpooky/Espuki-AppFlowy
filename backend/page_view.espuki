@@ -1,4 +1,8 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "fonts.espuki" only [FontName].
+
+import "rich_text.espuki" only [{css of _}].
+
 import "icons.espuki" only [{new icon picker}].
 
 import "optionals" only [{_ or _}, {_ has a value}].
@@ -184,7 +188,7 @@ core {keys of App $app} (Html of AppEvent) {
 # @contract language-words
 Struct [
   $language U8String?,
-  $font U8String?,
+  $font FontName?,
   $textSize NaturalNumber,
   $pageWidth NaturalNumber
 ] → PreferencesWidget.
@@ -229,12 +233,7 @@ core {cover of Page $content in Labels $labels} (Html of AppEvent) {
     $none {no html},
     $some {
       _ match [
-        $color {
-          $div [
-            $class ["cover", ["background", U8String of (_ match {_ $name})] separated by "-"],
-            $ariaHidden true
-          ] []
-        },
+        $color {$div [$class "cover", $style [$background (css of _)], $ariaHidden true] []},
         $gradient {
           $div [
             $class ["cover", ["cover", U8String of (_ match {_ $name})] separated by "-"],

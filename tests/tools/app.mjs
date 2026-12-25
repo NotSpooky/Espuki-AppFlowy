@@ -358,7 +358,9 @@ export function outline(node, margin = '') {
       // The browser leaves an empty element where it took the letters away.
       if (data === '' && caret === null) return '';
       const shown = caret === null || caret > data.length ? data : `${data.slice(0, caret)}|${data.slice(caret)}`;
-      const style = [...classes.map((name) => signs[name] ?? name), ...run.localName === 'a' ? [`l ${run.getAttribute('href')}`] : []].join(' ');
+      const { color, background, 'font-family': font, 'font-size': size } = run.style ?? {};
+      const own = [color, background && `on ${background}`, font && `font ${font.replaceAll('"', '')}`, size && `size ${size.replace('px', '')}`].filter(Boolean);
+      const style = [...classes.map((name) => signs[name] ?? name), ...own, ...run.localName === 'a' ? [`l ${run.getAttribute('href')}`] : []].join(' ');
       return style ? `<${style}:${shown}>` : shown;
     }).join('').replace(/\n/g, '/');
     const isEmptyCaret = letters === '' && text !== undefined && selection.focusNode === text;

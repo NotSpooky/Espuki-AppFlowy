@@ -1,6 +1,8 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
+import "fonts.espuki" only [TextSize, FontName].
+
 import "icons.espuki" only [{new icon picker}].
 
 import "optionals" only [{_ has a value}].
@@ -84,6 +86,9 @@ Sum [
   $kind TextKind,
   $color TextColor?,
   $background BackgroundColor?,
+  $showLetters Nothing,
+  $font FontName?,
+  $textSize TextSize?,
   $typedLink U8String,
   $acceptedLink Nothing,
   $removedLink Nothing,
@@ -163,6 +168,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     },
     $showKinds {editor opening (Panel [$kinds nothing])},
     $showColors {editor opening (Panel [$colors nothing])},
+    $showLetters {editor opening (Panel [$letters nothing])},
     $showLink {editor opening (Panel [$link (address in editor)])},
     $kind {
       _ → kind.
@@ -175,6 +181,14 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $background {
       _ → color.
       editor turning a draft with {_ styling the selection after (StyleChange [$background color])} at now; _ and back to the text
+    },
+    $font {
+      _ → font.
+      editor turning a draft with {_ styling the selection after (StyleChange [$font font])} at now; _ and back to the text
+    },
+    $textSize {
+      _ → size.
+      editor turning a draft with {_ styling the selection after (StyleChange [$size size])} at now; _ and back to the text
     },
     $typedLink {
       _ → typed.
@@ -391,6 +405,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           $menu,
           $kinds,
           $colors,
+          $letters,
           $link,
           $linkMenu,
           $day,

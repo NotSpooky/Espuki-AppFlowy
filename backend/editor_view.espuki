@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "fonts.espuki" only [{text sizes}, {known fonts}, {font named _}].
+
 import "icon_picker.espuki" only [{emojis for _ in _ in _ giving _}].
 
 import "optionals" only [{_ has a value}].
@@ -27,6 +29,7 @@ import "identifiers.espuki" only [BlockId, PageId].
 import "block_looks.espuki" only [LookChoices, {look choices of _}].
 
 import "block_panels.espuki" only [
+  {option _ shown as _ chosen _ doing _},
   {search _ called _},
   {icon panel for _ with _ in _},
   {gallery panel for _ in _ and _},
@@ -40,6 +43,7 @@ import "block_panels.espuki" only [
 ].
 
 import "menu_parts.espuki" only [
+  {own color called _ for _ in _},
   {choice _ chosen _ sending _},
   {panel called _ as _ around _},
   {backgrounds called _ for _ in _},
@@ -78,7 +82,7 @@ import "kinds.espuki".
 
 import "labels.espuki" only [Labels].
 
-import "rich_text.espuki" only [{page of _}, TextStyle].
+import "rich_text.espuki" only [TextColor, {plain style}, {word of _}, {page of _}, TextStyle].
 
 import "state.espuki".
 
@@ -308,6 +312,7 @@ core {Editor $editor has a panel} Boolean {
     [
       $kinds,
       $colors,
+      $letters,
       $link,
       $linkMenu,
       $day,
@@ -348,6 +353,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
         mark tool (labels $strikethrough) shown as "S" for (Mark [$strikethrough nothing]) in styles,
         mark tool (labels $inlineCode) shown as "</>" for (Mark [$code nothing]) in styles,
         tool (labels $color) shown as "A" as "color" doing (EditorCommand [$showColors nothing]),
+        tool (labels $letters) shown as "Aa" as "letters" doing (EditorCommand [$showLetters nothing]),
         (tool (labels $link) shown as "🔗" as "link" doing (EditorCommand [$showLink nothing])) when (not isCaret),
         tool (labels $look) shown as "≡" as "look" doing (EditorCommand [$showLook nothing]),
         tool (labels $outdent) shown as "⇤" as "only-touch" doing (EditorCommand [$outdent nothing]),
@@ -400,11 +406,61 @@ core {colors panel in Labels $labels} (Html of AppEvent) {
       swatch (labels $defaultColor) with "" called (labels $textColor) doing (EditorCommand [$color nothing]),
       group of ((text colors in labels) map {
         _ → named.
-        swatch (named $name) with ((named $color) match {["color", U8String of (_ $name)] separated by "-"}) called (labels $textColor) doing (EditorCommand [$color (named $color)])
-      })
+        swatch (named $name) with (["color", word of (named $color)] separated by "-") called (labels $textColor) doing (EditorCommand [$color (named $color)])
+      }),
+      own color called (labels $textColor) for {EditorCommand [$color (TextColor [$own _])]} in labels
     ],
     $h3 [] (labels $backgroundColor),
     backgrounds called (labels $backgroundColor) for {EditorCommand [$background _]} in labels
+  ]
+}.
+
+# The letters and the size of the selected text. What all of it has is the chosen one.
+core {letters panel for (List of TextStyle) $selected in Labels $labels} (Html of AppEvent) {
+  ((length of selected) equals 0) match [$true {[plain style]}, $false {selected}] → styles.
+  (styles at 0) $font → font.
+  styles all {(_ $font) equals font} → isOneFont.
+  panel called (labels $letters) as "for-selection" around [
+    $h3 [] (labels $fontFamily),
+    $div [$class "options"] [
+      option (labels $usualFont) shown as (labels $usualFont) chosen (isOneFont and (font equals nothing)) doing (EditorCommand [$font nothing]),
+      group of ((known fonts) map {
+        _ → known.
+        isOneFont and (font equals known) → isChosen.
+        $button [
+          $class ["option", "chosen" when isChosen],
+          $style [$fontFamily (U8String of known)],
+          $ariaPressed isChosen,
+          $onclick (doing (EditorCommand [$font known]))
+        ] (U8String of known)
+      })
+    ],
+    # Another font that the device has.
+    $input [
+      $class "own-font",
+      $value (font match [
+        $none {""},
+        $some {
+          _ → name.
+          (isOneFont and (not ((known fonts) contains name))) match [$true {U8String of name}, $false {""}]
+        }
+      ]),
+      $ariaLabel (labels $otherFont),
+      $placeholder (labels $otherFont),
+      $autocomplete "off",
+      $spellcheck "false",
+      $onchange (with text {doing (EditorCommand [$font (font named _)])}),
+      $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
+    ] [],
+    $h3 [] (labels $textSize),
+    $div [$class "options"] [
+      option (labels $defaultSize) shown as "A" chosen (styles all {(_ $size) equals nothing}) doing (EditorCommand [$textSize nothing]),
+      group of ((text sizes) map {
+        _ → offered.
+        U8String of (Integer of offered) → number.
+        option number shown as number chosen (styles all {(_ $size) equals offered}) doing (EditorCommand [$textSize offered])
+      })
+    ]
   ]
 }.
 
@@ -627,6 +683,7 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     },
     $kinds {kinds panel in labels},
     $colors {colors panel in labels},
+    $letters {letters panel for (styles of the selection in draft) in labels},
     $link {link panel with _ in app},
     $linkMenu {link menu for _ in app},
     $day {day panel for _ with times as (time format of app) in labels},

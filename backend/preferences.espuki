@@ -1,5 +1,7 @@
 # What a person prefers on this device, for all of their workspaces: colors, letters, dates, the language and the shortcuts. A
 # preference that the person did not choose is nothing, and the app decides it.
+import "fonts.espuki" only [{font named _}, FontName].
+
 import "emojis.espuki" only [SkinTone].
 
 import "icons.espuki" only [{_ after using _}, ChosenIcon].
@@ -82,7 +84,7 @@ Struct [
   # The code of a language of `spoken_languages.espuki`.
   $language U8String?,
   # The name of a family of letters that the device has.
-  $font U8String?,
+  $font FontName?,
   # In pixels: the size of the letters of a document, and its width.
   $textSize NaturalNumber?,
   $pageWidth NaturalNumber?,
@@ -149,17 +151,6 @@ core {usual text size} NaturalNumber {16}.
 core {usual page width} NaturalNumber {800}.
 
 core {usual width of the tree} NaturalNumber {268}.
-
-# The name of a family of letters goes to the styles of the page, so it only has letters, digits, spaces and `-`.
-core {font named U8String $text} U8String? {
-  (List of Char) of text; keep {
-    _ → letter.
-    NaturalNumber of letter → code.
-    ((letter at least "a") and (letter at most "z")) or ((letter at least "A") and (letter at most "Z")) → isLatin.
-    (isLatin or ((letter at least "0") and (letter at most "9"))) or ((code at least 192) or ([" ", "-"] contains (U8String of ((List of Char) of [letter]))))
-  }; first 60 of _; U8String of _ → name.
-  (((name split by " ") separated by "") equals "") match [$true {nothing}, $false {name}]
-}.
 
 core {Preferences $preferences without the keys of ShortcutName $name} Preferences {
   preferences with [$shortcuts ((preferences $shortcuts) keep {not ((_ $name) equals name)})]

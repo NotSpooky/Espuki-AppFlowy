@@ -4,6 +4,9 @@
 
 import { dayWords } from './days.js';
 
+// The name of a family can have spaces, but `system-ui` is no name.
+export const familyOf = (font) => (/^[a-z-]+$/i.test(font) ? font : `"${font}"`);
+
 export default function draw(element, first, send) {
   const { style } = document.documentElement;
   let language = null;
@@ -22,9 +25,8 @@ export default function draw(element, first, send) {
   }
 
   function update({ language: wanted = null, font = null, textSize, pageWidth }) {
-    // The name of a family can have spaces, but `system-ui` is no name.
     if (font === null) style.removeProperty('--text-font');
-    else style.setProperty('--text-font', /^[a-z-]+$/i.test(font) ? font : `"${font}"`);
+    else style.setProperty('--text-font', familyOf(font));
     style.setProperty('--text-size', `${textSize}px`);
     style.setProperty('--page-width', `${pageWidth}px`);
     if (wanted === language) return;

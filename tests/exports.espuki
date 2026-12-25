@@ -1,6 +1,10 @@
 # What the app exports and reads again. The first results are the ones of the original (`simple_table_markdown_test.dart`,
 # `markdown_parser_test.dart` and its writers in `editor_plugins/parsers`). The others are promises about all documents, on
 # some of them: a page of HTML gives the same document, and Markdown gives what `held in markdown` says that it can hold.
+import "../backend/fonts.espuki" only [TextSize, {font named _}].
+
+import "../backend/colors.espuki" only [{color from _}].
+
 import "optionals" only [{_ has a value}].
 
 import "../backend/moments.espuki" only [{day in _}].
@@ -20,6 +24,7 @@ import "../backend/block_actions.espuki" only [{copies of _ with _}].
 import "../backend/markdown.espuki" only [{_ with numbers that go on}, {blocks in the markdown _}].
 
 import "../backend/rich_text.espuki" only [
+  TextStyle,
   {mention of _},
   Mention,
   {link to _},
@@ -117,7 +122,7 @@ core {reading cases} (List of Case) {
 
 # The spaces at the ends of some letters with a style go outside of its signs, and a new line has no style. A link keeps both.
 core {TextRun $run held in markdown} (List of TextRun) {
-  (run $style) with [$color nothing, $background nothing] → style.
+  (run $style) with [$color nothing, $background nothing, $font nothing, $size nothing] → style.
   ((style $mention) has a value) match [
     $true {
       [
@@ -298,6 +303,7 @@ core {full document} (List of BlockTree) {
     plain "b & <i>c</i>  ",
     " in  bold " styled as bold,
     "`co`de" styled as others,
+    "own" styled as (own style),
     plain "\n",
     "link" styled as ((plain style) with [$link ((link to "https://a.b/c_d")!), $italic true]),
     mention of (Mention [$page (page identifier from "b2")!]),
@@ -306,8 +312,31 @@ core {full document} (List of BlockTree) {
   trees followed by [paragraph around text and []]
 }.
 
+# What a person makes without the names of the app.
+core {own style} TextStyle {
+  (plain style) with [
+    $color (TextColor [$own (color from "#a34afd")!]),
+    $background (BackgroundColor [$own (color from "#102030")!]),
+    $font (font named "Times New Roman"),
+    $size (TextSize of 28)
+  ]
+}.
+
+core {page in the own style} U8String {
+  page of [paragraph around ("Own" styled as (own style)) and []] called "" named by (test namer)
+}.
+
+# The outline of the page, after somebody changed it.
+core {page in the own style after U8String $new in the place of U8String $old} U8String {
+  (blocks in the own page (parts of the html (((page in the own style) split by old) separated by new))) match [$none {"no page"}, $some {_ as an outline}]
+}.
+
 core {round cases} (List of Case) {
   [
+    it should "write own colors, letters and sizes for any browser" giving ((((page in the own style) split by " style=\"") at 1; split by "\"") at 0) as "color:#a34afd;background:#102030;font-family:Times New Roman;font-size:28px",
+    it should "read own colors, letters and sizes again" giving (page in the own style after "" in the place of "nothing of it") as "p <#a34afd on #102030 font Times New Roman size 28:Own>",
+    it should "leave out a color that is none" giving (page in the own style after "color-#a34afg" in the place of "color-#a34afd") as "p <on #102030 font Times New Roman size 28:Own>",
+    it should "leave out a size that no letters have" giving (page in the own style after "pixels-97" in the place of "pixels-28") as "p <#a34afd on #102030 font Times New Roman:Own>",
     it should "give the same document after a page of HTML" giving (seeds that fail {_ come back from a page}) as "",
     it should "give after Markdown what it can hold" giving (seeds that fail {_ come back from markdown}) as "",
     it should "give the same document with everything in it after a page" giving (((full document) come back from a page) match [$true {"the same"}, $false {"another"}]) as "the same",

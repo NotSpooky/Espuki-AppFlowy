@@ -220,6 +220,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `icon_names.espuki` | The names of the icon set, and the words that find each icon |
 | `icon_picker.espuki` | The picker of an icon, for pages, spaces, callouts and fields |
 | `colors.espuki` | The colors that a person makes |
+| `fonts.espuki` | The fonts and the sizes of letters that a person can choose |
 | `labels.espuki` | Every text for people, in English |
 | `spoken_languages.espuki` | The languages of the app, and the texts of the one that the person chose |
 | `named_days.espuki` | Days and months in the language of the person |

@@ -120,6 +120,57 @@ const tests = {
     });
   },
 
+  async 'should give a selection letters, a size and a color that the person makes, and take them away again'() {
+    await inPage(async (page, writer) => {
+      const toolbar = () => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1;
+      const choose = (field, value) => { page.field(field).value = value; page.field(field).dispatch('change'); };
+      writer.type('some words');
+      writer.put(0, 5, 0, 10);
+      await page.until(toolbar, 'the toolbar');
+      page.press('Color');
+      await page.until(() => page.has('Text color'), 'the colors');
+      choose('Text color: Custom color', '#a34afd');
+      await page.shows('p some <#a34afd:words|>');
+      page.press('Color');
+      await page.until(() => page.has('Background Color'), 'the colors');
+      choose('Background Color: Custom color', '#102030');
+      await page.shows('p some <#a34afd on #102030:words|>');
+      page.press('Font and size');
+      await page.until(() => page.offers('Times New Roman'), 'the letters');
+      page.press('Times New Roman');
+      await page.shows('p some <#a34afd on #102030 font Times New Roman:words|>');
+      page.press('Font and size');
+      await page.until(() => page.offers('28'), 'the sizes');
+      page.press('28');
+      await page.shows('p some <#a34afd on #102030 font Times New Roman size 28:words|>');
+      // The panel shows what the selected letters have.
+      const isChosen = (name) => page.button(name).getAttribute('aria-pressed') === 'true';
+      page.press('Font and size');
+      await page.until(() => page.offers('28') && isChosen('28') && isChosen('Times New Roman') && !isChosen('Default size'), 'the letters of the selection');
+      choose('Another font on this device', 'My "Font"; 2');
+      await page.shows('p some <#a34afd on #102030 font My Font 2 size 28:words|>');
+      page.press('Font and size');
+      await page.until(() => page.field('Another font on this device')?.value === 'My Font 2', 'the letters of the person');
+      page.press('The one of the app');
+      await page.shows('p some <#a34afd on #102030 size 28:words|>');
+      // Letters with several sizes have no chosen one.
+      writer.put(0, 0, 0, 10);
+      await page.until(toolbar, 'the toolbar');
+      page.press('Font and size');
+      await page.until(() => page.offers('28') && !isChosen('28') && !isChosen('Default size') && isChosen('The one of the app'), 'no size');
+      writer.put(0, 5, 0, 10);
+      await page.settled();
+      page.press('Font and size');
+      await page.until(() => page.offers('Default size'), 'the sizes');
+      // Changes that follow each other at once are one for undo.
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      page.press('Default size');
+      await page.shows('p some <#a34afd on #102030:words|>');
+      page.press('Undo');
+      await page.shows('p some <#a34afd on #102030 size 28:words|>');
+    });
+  },
+
   async 'should give a selection a link, and refuse one that runs code'() {
     await inPage(async (page, writer) => {
       writer.type('a link');

@@ -1,5 +1,7 @@
 # The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
 # a pointer that hovers, a right click or a drag.
+import "rich_text.espuki" only [{css of _}, BackgroundColor].
+
 import "optionals" only [{_ or _}].
 
 import "signs.espuki" only [{drawing of _}].
@@ -116,8 +118,8 @@ core {favorite PageId $page in App $app} (Item of AppEvent) {
 
 # The icon of a space on its color.
 core {sign of the space Page $space} (Html of Never) {
-  ($space in (space $kind)) match [$none {"gray"}, $some {_ match {U8String of (_ $name)}}] → color.
-  $span [$class ["space-sign", ["background", color] separated by "-"]] [drawing of (icon of space)]
+  ($space in (space $kind)) or (BackgroundColor [$gray nothing]) → color.
+  $span [$class "space-sign", $style [$background (css of color)]] [drawing of (icon of space)]
 }.
 
 # The name of the space whose pages the tree shows, which opens the list of all of them.
