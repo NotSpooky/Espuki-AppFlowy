@@ -31,12 +31,15 @@ export function use(random, node, others) {
     node.value = node.childNodes[random(node.childNodes.length)].getAttribute('value');
     node.dispatch('change');
   } else if (['input', 'textarea'].includes(node.localName)) {
-    const texts = { date: ['2026-02-11', '2027-01-01', ''], time: ['10:35', ''] };
+    const texts = { date: ['2026-02-11', '2027-01-01', ''], time: ['10:35', ''], color: ['#a34afd', '#102030', 'red'] };
     const type = node.getAttribute('type');
     const choices = texts[type] ?? ['a', '12.5', 'Done', '', 'x, y', '-3'];
     node.value = choices[random(choices.length)];
+    // A person can also close the window of the system without a file.
+    if (type === 'file') node.files = [];
     node.dispatch('input');
-    if (type in texts || type === 'number') node.dispatch('change');
+    // The browser says it when the person leaves the field or presses Enter. The ones that a person does not write in always do.
+    if (type in texts || type === 'number' || random(2) === 0) node.dispatch('change');
     if (random(2) === 0) node.dispatch('focusout');
     if (random(3) === 0) formOf(node)?.dispatch('submit');
   } else {
