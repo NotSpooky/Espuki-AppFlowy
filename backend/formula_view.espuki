@@ -116,33 +116,22 @@ core {PartClass $class after PartClass? $left before PartClass? $right} PartClas
 
 # --- Where the spaces go ---
 
-# A part with the class of the next one, which is nothing at the end.
-Struct [$part FormulaPart, $next PartClass?] → PartBeforeClass.
-
-core {classes after (List of FormulaPart) $parts} (List of PartBeforeClass) {
-  (reversed parts) fold from [$found ((List of PartBeforeClass) of []), $class ((PartClass?) of nothing)] {
+# The class of the next part after each one. Spaces do not count.
+core {next classes in (List of FormulaPart) $parts} (List of (PartClass?)) {
+  (reversed parts) fold from [$found ((List of (PartClass?)) of []), $next ((PartClass?) of nothing)] {
     _ → step.
-    step $accumulated → before.
-    [
-      $found ((before $found) followed by [PartBeforeClass [$part (step $item), $next (before $class)]]),
-      $class ((class of ((step $item) $shape)) match [$none {before $class}, $some {(PartClass?) of _}])
-    ]
+    (step $accumulated) $next → next.
+    (class of ((step $item) $shape)) match [$none {next}, $some {(PartClass?) of _}] → own.
+    [$found (((step $accumulated) $found) followed by [next]), $next own]
   }; reversed (_ $found)
 }.
-
-# A part with the spaces around it. A sign has them itself. `$space` is the one before a part that is no sign and that comes
-# after another one that is none.
-Struct [$part FormulaPart, [$before, $after, $space] Integer] → SpacedPart.
-
-# The parts so far, with the last one apart, because its space after it is not known yet.
-Struct [$parts (List of SpacedPart), $last (List of SpacedPart), $class PartClass?] → SpacedLine.
 
 # Whether MathML puts the spaces of a sign around the whole part: a sign, also with scripts.
 core {FormulaPart $part is a sign} Boolean {
   (part $shape) match [
     $sign {true},
     $scripts {
-      (_ $base) → base.
+      _ $base → base.
       ((length of base) equals 1) and (base all {is of a sign (_ $shape)})
     },
     [
@@ -183,55 +172,54 @@ core {is of a sign PartShape $shape} Boolean {
   ]
 }.
 
-core {(List of FormulaPart) $parts with spaces in Setting $setting} (List of SpacedPart) {
-  (classes after parts) fold from (SpacedLine [[$parts, $last] [], $class nothing]) {
+# A part with the space between it and the part before it, and what both of them are.
+Struct [$part FormulaPart, $space Integer, [$isSign, $followsSign] Boolean] → PartAfterSpace.
+
+core {(List of FormulaPart) $parts after spaces in Setting $setting} (List of PartAfterSpace) {
+  (parts paired with (next classes in parts)) fold from [
+    $found ((List of PartAfterSpace) of []),
+    $class ((PartClass?) of nothing),
+    $wasSign false
+  ] {
     _ → step.
-    step $accumulated → before.
-    (step $item) $part → part.
-    ((before $parts) followed by (before $last)) → older.
-    (class of (part $shape)) match [
-      # What a command says to be a space.
-      $none {
-        SpacedLine [
-          $parts older,
-          $last [SpacedPart [$part part, [$before, $after, $space] 0]],
-          $class (before $class)
-        ]
+    (step $item) $first → part.
+    (step $accumulated) $class → left.
+    (step $accumulated) $wasSign → wasSign.
+    (class of (part $shape)) match [$none {nothing}, $some {_ after left before ((step $item) $second)}] → own.
+    own match [$none {0}, $some {space between left and _ in setting}] → space.
+    part is a sign → isSign.
+    [
+      $found (((step $accumulated) $found) followed by [
+        PartAfterSpace [$part part, $space space, $isSign isSign, $followsSign wasSign]
+      ]),
+      # What a command says to be a space does not come between the classes of its neighbors.
+      $class (own match [$none {left}, $some {(PartClass?) of _}]),
+      $wasSign isSign
+    ]
+  }; _ $found
+}.
+
+# A part with the spaces around it. A sign has them itself. `$space` is the one before a part that is no sign and that comes
+# after another one that is none.
+Struct [$part FormulaPart, [$before, $after, $space] Integer] → SpacedPart.
+
+core {(List of FormulaPart) $parts with spaces in Setting $setting} (List of SpacedPart) {
+  parts after spaces in setting → all.
+  # The end is as a sign with no space before it.
+  ((all without first 1) map {((_ $isSign) or (not (_ $followsSign))) match [$true {0}, $false {_ $space}]}) followed by [0] → afters.
+  (all paired with afters) map {
+    _ → pair.
+    pair $first → own.
+    (own $isSign) match [
+      $true {
+        SpacedPart [$part (own $part), $before (own $space), $after (pair $second), $space 0]
       },
-      $some {
-        _ after (before $class) before ((step $item) $next) → class.
-        space between (before $class) and class in setting → space.
-        (part is a sign) match [
-          $true {
-            SpacedLine [
-              $parts older,
-              $last [SpacedPart [$part part, $before space, [$after, $space] 0]],
-              $class class
-            ]
-          },
-          $false {
-            ((before $last) any {(_ $part) is a sign}) match [
-              $true {
-                SpacedLine [
-                  $parts ((before $parts) followed by ((before $last) map {_ with [$after space]})),
-                  $last [SpacedPart [$part part, [$before, $after, $space] 0]],
-                  $class class
-                ]
-              },
-              $false {
-                SpacedLine [
-                  $parts older,
-                  $last [SpacedPart [$part part, [$before, $after] 0, $space space]],
-                  $class class
-                ]
-              }
-            ]
-          }
-        ]
+      $false {
+        (own $followsSign) match [$true {0}, $false {own $space}] → space.
+        SpacedPart [$part (own $part), [$before, $after] 0, $space space]
       }
     ]
-  } → line.
-  (line $parts) followed by (line $last)
+  }
 }.
 
 # --- Styles inside the parts ---

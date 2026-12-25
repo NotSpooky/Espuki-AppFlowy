@@ -43,7 +43,14 @@ Sum [
 # A mistake and the position of its first character in the text, from 0.
 Struct [$mistake FormulaMistake, $place NaturalNumber] → FormulaProblem.
 
-core {U8String $written in quotes} U8String {["`", written, "`"] separated by ""}.
+# What the person wrote, without the end of a long text.
+core {U8String $written in quotes} U8String {
+  (List of Char) of written → characters.
+  ((length of characters) greater than 40) match [
+    $true {(U8String of (first 40 of characters)) joined with "…"},
+    $false {written}
+  ]; ["`", _, "`"] separated by ""
+}.
 
 # What a person reads about a problem.
 core {message of FormulaProblem $problem} U8String {
@@ -373,9 +380,10 @@ core {checked length U8String $written at Token $command} (Result of Length or F
 }.
 
 # A length without braces, as in `\kern1em`: what is there until the two letters of its unit.
-core {bare length after (List of Token) $rest so far U8String $text} (Read of U8String) {
+core {
+  bare length after (List of Token) $rest so far U8String $text in its unit Boolean $isInUnit
+} (Read of U8String) {
   next of rest → token.
-  (last of ((List of Char) of text)) match [$none {false}, $some {_ is a letter}] → isInUnit.
   (first of ((List of Char) of (token $text))) match [
     $none {text before rest},
     $some {
@@ -385,12 +393,12 @@ core {bare length after (List of Token) $rest so far U8String $text} (Read of U8
         $true {
           isInUnit match [
             $true {longer before (rest after a token)},
-            $false {bare length after (rest after a token) so far longer}
+            $false {bare length after (rest after a token) so far longer in its unit true}
           ]
         },
         $false {
           ((not isInUnit) and (((List of Char) of "+-. 0123456789") contains character)) match [
-            $true {bare length after (rest after a token) so far longer},
+            $true {bare length after (rest after a token) so far longer in its unit false},
             $false {text before rest}
           ]
         }
@@ -403,7 +411,7 @@ core {length after (List of Token) $given for Token $command} (reading of Length
   given after blanks → rest.
   ((next of rest) $text) equals "{"; match [
     $true {text after rest for command},
-    $false {succeeded with (bare length after rest so far "")}
+    $false {succeeded with (bare length after rest so far "" in its unit false)}
   ]; then {
     _ → read.
     (checked length (read $value) at command); then {succeeded with (_ before (read $rest))}
@@ -606,7 +614,13 @@ core {meaning of Token $token} (Result of Meaning or FormulaProblem) {
     $some {succeeded with _},
     $none {
       (token is a command) match [
-        $true {(FormulaMistake [$unknownCommand (token $text)]) for token},
+        $true {
+          # A `\` alone is only at the end.
+          ((token $text) equals "\\") match [
+            $true {incomplete token},
+            $false {(FormulaMistake [$unknownCommand (token $text)]) for token}
+          ]
+        },
         # Any other character, such as one of another language, shows as it is.
         $false {succeeded with (showing [letter (token $text) upright true])}
       ]
@@ -721,11 +735,15 @@ core {LineChange $change of Line $line at Token $token before (List of Token) $r
     $style {
       succeeded with ((line looking as ((around $look) with [$style _])) before rest)
     },
+    # A `match` and not a `then`: its block runs once, so the parts of the line do not have to be copied.
     $color {
-      (color after rest for token); then {
-        _ → read.
-        succeeded with ((line looking as ((around $look) with [$color (read $value)])) before (read $rest))
-      }
+      (color after rest for token) match [
+        $failed {failed with _},
+        $succeeded {
+          _ → read.
+          succeeded with ((line looking as ((around $look) with [$color (read $value)])) before (read $rest))
+        }
+      ]
     },
     $split {
       _ → look.
@@ -1281,18 +1299,25 @@ core {WordsSoFar $before with the words of Token $token before (List of Token) $
   before $around → around.
   ((token $text) equals "{") match [
     $true {
-      (words from token after rest in around); then {
-        _ → read.
-        succeeded with ((before with (read $value)) before (read $rest))
-      }
+      (words from token after rest in around) match [
+        $failed {failed with _},
+        $succeeded {
+          _ → read.
+          succeeded with ((before with (read $value)) before (read $rest))
+        }
+      ]
     },
     $false {
       ((token $text) equals "$") match [
         $true {
-          (group from token until "$" after rest in (around with [$alphabet nothing])); then {
-            _ → read.
-            succeeded with ((before with [group of (read $value) as (ordinary) in around]) before (read $rest))
-          }
+          (group from token until "$" after rest in (around with [$alphabet nothing])) match [
+            $failed {failed with _},
+            $succeeded {
+              _ → read.
+              group of (read $value) as (ordinary) in around → formula.
+              succeeded with ((before with [formula]) before (read $rest))
+            }
+          ]
         },
         $false {
           (token is a command) match [
@@ -1308,31 +1333,37 @@ core {WordsSoFar $before with the words of Token $token before (List of Token) $
 }.
 
 core {WordsSoFar $before with the command Token $token before (List of Token) $rest} (reading of WordsSoFar) {
-  (meaning of token); then {
-    _ match [
-      [$rowLine, $end] {(FormulaMistake [$misplaced (token $text)]) for token},
-      $change {
-        (_ equals (LineChange [$nothing nothing])) match [
-          $true {succeeded with (before before rest)},
-          $false {(FormulaMistake [$misplaced (token $text)]) for token}
-        ]
-      },
-      $part {
-        _ → meaning.
-        ($shapes in meaning) match [
-          $some {
-            _ fold from before {(_ $accumulated) with the shape (_ $item)}; _ before rest; succeeded with _
-          },
-          $none {
-            (parts for meaning of token before rest in (before $around)); then {
-              _ → read.
-              succeeded with ((before with (read $value)) before (read $rest))
+  (meaning of token) match [
+    $failed {failed with _},
+    $succeeded {
+      _ match [
+        [$rowLine, $end] {(FormulaMistake [$misplaced (token $text)]) for token},
+        $change {
+          (_ equals (LineChange [$nothing nothing])) match [
+            $true {succeeded with (before before rest)},
+            $false {(FormulaMistake [$misplaced (token $text)]) for token}
+          ]
+        },
+        $part {
+          _ → meaning.
+          ($shapes in meaning) match [
+            $some {
+              _ fold from before {(_ $accumulated) with the shape (_ $item)}; _ before rest; succeeded with _
+            },
+            $none {
+              (parts for meaning of token before rest in (before $around)) match [
+                $failed {failed with _},
+                $succeeded {
+                  _ → read.
+                  succeeded with ((before with (read $value)) before (read $rest))
+                }
+              ]
             }
-          }
-        ]
-      }
-    ]
-  }
+          ]
+        }
+      ]
+    }
+  ]
 }.
 
 # The text in braces after their first token.
