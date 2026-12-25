@@ -264,6 +264,7 @@ windows, processes or paths.
 | `app.css` | The themes, and the page for wide and small screens |
 | `table.css` | Grids, boards, the page of a row and the panels |
 | `signs.css` | The drawings of the signs, in the color of the text |
+| `formulas.css` | How formulas look. Its font is `ui/fonts/STIXTwoMath-Regular.woff2`, STIX Two Math v2.13b171 of https://github.com/stipub/stixfonts, not changed. Its license, the SIL Open Font License 1.1, is `ui/fonts/OFL.txt` |
 | `client.js` | The page of espuki-html, a copy |
 | `index.html`, `main.js` | The page in the window |
 | `espuki.js` | The messages with the window, a copy from espuki-tauri |
