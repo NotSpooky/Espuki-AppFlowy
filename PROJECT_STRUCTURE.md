@@ -101,9 +101,17 @@ another program that only searches. It keeps an index of the texts, answers one 
 reads a file again when the app says that it changed. The names of the pages are in the state, so they show at once. The
 program ends when its input closes, also when the app stops all at once.
 
+## Reminders
+
+A reminder is a part of the day in a text or of the date in a cell, so it goes and comes back with them. After a change that
+can have changed one, `state.espuki` finds the reminders of that file again and saves the list in `reminders.txt`, which also
+says which ones the person read. The app knows all of them from that list without reading the pages, and corrects it whenever a
+page opens. Their times are the ones of the clock on the wall. The app waits for the next one, and at least every 30 seconds it
+looks at the clock.
+
 ## Files on the disk
 
-The folder has `workspace.txt`, `settings.txt`, `lock`, a file in `pages` for each page, a file in `rows` for each
+The folder has `workspace.txt`, `settings.txt`, `reminders.txt`, `lock`, a file in `pages` for each page, a file in `rows` for each
 row of a database with a document, and the images and files of the person in `files`. `kept.espuki` has the form of the
 pages and rows, and `files.espuki` is the only code that touches the disk.
 
@@ -159,6 +167,8 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `amounts.espuki`, `moments.espuki` | Numbers with their formats, and days, times and instants |
 | `durations.espuki` | The time that something takes, as `90` or `1h 30m` |
 | `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
+| `reminder_times.espuki` | When a reminder comes, and a day in a text with its time and its reminder |
+| `reminders.espuki` | The reminders of documents and databases, and the list with what the person read |
 | `relations.espuki` | Links to the rows of other databases, rollups, and the database with what both show |
 | `known_workspaces.espuki` | The workspaces of a person with their folders, and which path can be one |
 | `kept_files.espuki` | Where each thing of a workspace is in its folder |
@@ -283,16 +293,18 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
 | `relations.espuki` | Links, rows that are gone, and what a rollup makes of the linked rows |
+| `reminders.espuki` | The choices and the times of the original, and what the app does when a reminder comes |
 | `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
 | `kept.espuki`, `files.espuki`, `saving.espuki` | Files that are whole, cut or damaged, a full disk, and when lines are flushed |
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `reminders.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
 | `tests/tools/table_use.espuki` | A person who uses a database at one moment |
+| `tests/tools/page_use.espuki` | A person who writes in a page |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 

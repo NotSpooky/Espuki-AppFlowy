@@ -1,0 +1,161 @@
+# Reminders: when they come, with the choices of the original (`reminder_selector.dart`) and what its tests expect
+# (`database_reminder_test.dart`, `document_reminder_test.dart`), and what the app does then.
+import "../backend/columns.espuki" only [DateSpot, {minutes of _}].
+
+import "../backend/reminder_times.espuki".
+
+import "../backend/reminders.espuki".
+
+import "../backend/moments.espuki" only [{day in _}, {time in _}, Moment].
+
+import "../backend/editor.espuki" only [EditorAction].
+
+import "../backend/state.espuki".
+
+import "tools/cases.espuki".
+
+import "tools/page_use.espuki".
+
+# --- Times ---
+
+core {event} DateSpot {DateSpot [$day (day in "2026-12-24")!, $time (time in "18:05")!]}.
+
+# How many minutes before the event, or before the start of its day, each choice comes, which is what `fromMinutes` of the
+# original reads.
+core {minutes before Boolean $isTimed} U8String {
+  (isTimed match [$true {event}, $false {(event) with [$time nothing]}]) → spot.
+  (reminder choices with a time isTimed) map {U8String of ((minutes of spot) minus (_ for (spot $day) and (spot $time)))!}; separated by " "
+}.
+
+core {name of ReminderChoice? $choice} U8String {choice match [$none {"none"}, $some {U8String of (_ match {_ $name})}]}.
+
+core {time cases} (List of Case) {
+  ReminderChoice [$onDayOfEvent nothing] → wholeDay.
+  ReminderChoice [$timeOfEvent nothing] → timed.
+  [
+    it should "come before a time" giving (first 7 of ((minutes before true) split by " "); separated by " ") as "0 5 10 15 30 60 120",
+    it should "come at nine for a whole day" giving (minutes before false) as "-540 900 2340 9540",
+    it should "come at nine some days before a time" giving (((minutes before true) split by " ") without first 7; separated by " ") as "1985 3425 10625",
+    it should "remind of the time when a day gets one" giving (name of (wholeDay with a time true)) as "timeOfEvent",
+    it should "remind of the day when a date loses its time" giving (name of ((ReminderChoice [$oneHourBefore nothing]) with a time false)) as "onDayOfEvent",
+    it should "keep a choice that fits both" giving (name of ((ReminderChoice [$oneWeekBefore nothing]) with a time false)) as "oneWeekBefore",
+    it should "keep having no reminder" giving (name of (((ReminderChoice?) of nothing) with a time true)) as "none",
+    it should "come at the time of the event" giving (name of (timed with a time true)) as "timeOfEvent"
+  ]
+}.
+
+core {read again U8String $text} U8String {(moment in text) match [$none {"nothing"}, $some {text of the moment _}]}.
+
+core {text cases} (List of Case) {
+  [
+    "2026-12-24",
+    "2026-12-24T18:05",
+    "2026-12-24~oneDayBefore",
+    "2026-12-24T18:05~fiveMinutesBefore"
+  ] → whole.
+  [
+    "",
+    "T18:05",
+    "2026-12-24T",
+    "2026-12-24T25:00",
+    "2026-12-24~",
+    "2026-12-24~never",
+    "2026-12-24T18:05T18:05",
+    "2026-13-24"
+  ] → damaged.
+  (whole map {it should "read what it writes" giving (read again _) as _}) followed by (damaged map {it should "refuse another form" giving (read again _) as "nothing"})
+}.
+
+# --- In the app ---
+
+core {at U8String $day and U8String $time} Moment {
+  Moment [
+    $milliseconds ((minutes of (DateSpot [$day (day in day)!, $time (time in time)!])) times 60000)!,
+    $offset 0
+  ]
+}.
+
+core {reminders of App $app} U8String {
+  (app $reminders) map {
+    _ → reminder.
+    [
+      reminder $text,
+      U8String of ((reminder $key) $due),
+      U8String of ((reminder $state) match {_ $name})
+    ] separated by " "
+  }; separated by ", "
+}.
+
+# The app after an event and its saves, as the shell does it.
+core {App $app after AppEvent $event and saves at Moment $now} App {((saving ((app after event at now) $app) at now) kept at now) $app}.
+
+core {app with a reminder} App {
+  (app with the pages ["Open", "Other"]) writing "Call @remind tomorrow" → written.
+  written hearing (EditorAction [$menuAccepted nothing]) with nothing → chosen.
+  ((saving chosen at (today)) kept at (today)) $app
+}.
+
+core {waits of Step $step} U8String {
+  (step $after) map {
+    (_ match [
+      $wait {U8String of _},
+      $flushLater {"flush"},
+      $create {""},
+      $copy {""},
+      $read {""},
+      $readRow {""},
+      $readDatabase {""},
+      $readRelated {""},
+      $forget {""},
+      $forgetRows {""},
+      $flush {""},
+      $receive {""},
+      $keep {""},
+      $load {""},
+      $search {""},
+      $moveData {""},
+      $findWorkspace {""}
+    ])
+  }; separated by ","
+}.
+
+core {app cases} (List of Case) {
+  app with a reminder → app.
+  AppEvent [$waited nothing] → waited.
+  (app after waited and saves at (at "2026-12-25" and "08:59")) → early.
+  (app after waited and saves at (at "2026-12-25" and "09:00")) → came.
+  ((came $reminders) at 0) $key → key.
+  came after (AppEvent [$noted [$reminder key, $state (ReminderState [$read nothing])]]) and saves at (at "2026-12-25" and "09:01") → read.
+  came after (AppEvent [$noted [$reminder nothing, $state (ReminderState [$archived nothing])]]) and saves at (at "2026-12-25" and "09:01") → archived.
+  came after (AppEvent [$trashed (page of ((came $reminders) at 0))]) and saves at (at "2026-12-25" and "09:01") → gone.
+  app hearing (EditorAction [$undo nothing]) with nothing → undone.
+  (minutes of (DateSpot [$day (day in "2026-12-25")!, $time (time in "09:00")!])) → due.
+  [
+    it should "find the reminder of a text" giving (reminders of app) as (["Call @Dec 25, 2026 ", U8String of due, " waiting"] separated by ""),
+    it should "say nothing before its time" giving ([
+      U8String of (length of (early $came)),
+      U8String of (number of unread reminders in early)
+    ] separated by " ") as "0 0",
+    it should "come at its time" giving ([
+      U8String of (length of (came $came)),
+      U8String of (number of unread reminders in came)
+    ] separated by " ") as "1 1",
+    it should "not be unread after the person read it" giving (U8String of (number of unread reminders in read)) as "0",
+    it should "put all of the inbox away" giving ([
+      U8String of (length of ((reminders in archived) shown in (ReminderList [$inbox nothing]))),
+      U8String of (length of ((reminders in archived) shown in (ReminderList [$archived nothing])))
+    ] separated by " ") as "0 1",
+    it should "not show a reminder whose page is in the trash" giving (U8String of (length of (reminders in gone))) as "0",
+    it should "forget a reminder that undo took away" giving (reminders of ((saving undone at (today)) $app)) as "",
+    it should "look again after half a minute at most" giving (waits of (((app with [$isWaiting false]) alone) waiting for its reminders at (at "2026-12-25" and "08:59"))) as "30000",
+    it should "wait for only what is left" giving (waits of (((app with [$isWaiting false]) alone) waiting for its reminders at ((at "2026-12-25" and "09:00") with [$milliseconds (((at "2026-12-25" and "09:00") $milliseconds) minus 1500)!]))) as "1500",
+    it should "wait only once" giving (waits of ((app alone) waiting for its reminders at (at "2026-12-25" and "08:59"))) as "",
+    it should "wait for nothing when all of them came" giving (waits of ((came alone) waiting for its reminders at (at "2026-12-25" and "09:01"))) as ""
+  ]
+}.
+
+shell {main} Nothing {
+  check (time cases).
+  check (text cases).
+  check (app cases)
+}.

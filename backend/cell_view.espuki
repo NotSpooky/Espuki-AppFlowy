@@ -7,7 +7,10 @@ import "relations.espuki" only [
   {title of _ in _}
 ].
 
-import "sheets_view.espuki" only [{arrows for _ in _ sending _}].
+import "sheets_view.espuki" only [
+  {reminders with _ for a time _ as _ in _ sending _},
+  {arrows for _ in _ sending _}
+].
 
 import "durations.espuki" only [{_ as a duration}].
 
@@ -348,7 +351,9 @@ core {switch U8String $name on Boolean $isOn sending TableEvent $event} (Html of
   ]
 }.
 
-core {dates of CellPlace $place with DateCell? $date in Labels $labels} (Html of TableEvent) {
+core {
+  dates of CellPlace $place with DateCell? $date and times as TimeFormat $times in Labels $labels
+} (Html of TableEvent) {
   date match [$none {nothing}, $some {(_ $start)}] → (DateSpot?) start.
   date match [$none {nothing}, $some {(_ $end)}] → (DateSpot?) end.
   (start match [$none {nothing}, $some {(_ $time)}]) → (ClockTime?) time.
@@ -366,6 +371,7 @@ core {dates of CellPlace $place with DateCell? $date in Labels $labels} (Html of
         group of [
           switch (labels $endDate) on (end is there) sending (changing place with (CellChange [$endShown (not (end is there))])),
           switch (labels $includeTime) on (time is there) sending (doing (TableAction [$timeShown [$place place, $isShown (not (time is there))]])),
+          reminders with (date! $reminder) for a time (time is there) as times in labels sending {changing place with (CellChange [$reminder _])},
           $button [$class "wide", $onclick (changing place with (CellChange [$cleared nothing]))] (labels $clearDate)
         ]
       }
@@ -590,7 +596,9 @@ core {
         },
         $none {
           column match [
-            $date {dates of place with ((_ $cells) at (place $row)) in labels},
+            $date {
+              dates of place with ((_ $cells) at (place $row)) and times as ((_ $settings) $time) in labels
+            },
             $media {
               files of place of (editor $page) with (files of (place $row) in column) in labels
             },

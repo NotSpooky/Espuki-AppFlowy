@@ -11,7 +11,7 @@
 // @contract editor-messages
 
 import { copied, pasted } from './clipboard.js';
-import { dayWriter } from './days.js';
+import { dayWriter, timeWriter } from './days.js';
 import { fromStart, wayOf } from './direction.js';
 import { combinationOf } from './keys.js';
 import { load, release, save, upload } from './media.js';
@@ -84,6 +84,7 @@ const isSame = (first, second) => JSON.stringify(first) === JSON.stringify(secon
 export default function draw(element, first, send, placePart) {
   const { labels } = first;
   const written = dayWriter(first.dates, labels);
+  const writtenTime = timeWriter(first.times);
   const root = create('div', 'document');
   const tail = create('div', 'tail');
   const add = button('handle-add', labels.addBelow, '+');
@@ -172,7 +173,9 @@ export default function draw(element, first, send, placePart) {
       node.setAttribute('data-page', value);
       drawPageName(node, value);
     } else {
-      node.insertBefore(document.createTextNode(`@${written(value ?? 0)}`), null);
+      const { day, time, reminder } = kind === 'day' ? { day: value } : value;
+      const words = [`@${written(day)}`, ...(time === undefined ? [] : [writtenTime(time)]), ...(reminder ? ['⏰'] : [])];
+      node.insertBefore(document.createTextNode(words.join(' ')), null);
     }
     known.set(node, { style: styleKey(style), sign: MENTION });
     return node;

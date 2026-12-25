@@ -1,29 +1,18 @@
 # Mentions and links in texts, what the menus of `@` and `:` offer, and the pages whose blocks come and go. The limits and
 # the words are the ones of the original (`lib/plugins/inline_actions/handlers`,
 # `editor_plugins/sub_page/sub_page_transaction_handler.dart`).
-import "../backend/known_workspaces.espuki" only [DataFolder].
-
-import "json" only [{json value of _}].
-
-import "../backend/json_values.espuki" only [{json from _}].
 
 import "../backend/page_names.espuki" only [{name of _ in _}].
 
 import "../backend/kinds.espuki" only [NewPage, Choice].
 
-import "../backend/drafts.espuki" only [{caret at _ of _}, Selection].
+import "../backend/drafts.espuki" only [{caret at _ of _}].
 
-import "../backend/kept.espuki" only [{whole file of _}].
+import "../backend/editor.espuki" only [EditorAction].
 
-import "../backend/document.espuki" only [{document of _}].
+import "../backend/workspace.espuki" only [PageKind, {page _ in _}, {order of _}].
 
-import "../backend/editor.espuki" only [EditorMessage, EditorAction].
-
-import "../backend/workspace.espuki" only [{renaming _ to _ in _}, PageKind, {page _ in _}, {order of _}].
-
-import "../backend/moments.espuki" only [Moment].
-
-import "../backend/identifiers.espuki" only [{names from _}, {page identifier from _}, PageId].
+import "../backend/identifiers.espuki" only [{page identifier from _}, PageId].
 
 import "../backend/rich_text.espuki".
 
@@ -33,12 +22,9 @@ import "tools/cases.espuki".
 
 import "tools/outline.espuki".
 
-core {page U8String $name} PageId {(page identifier from name)!}.
+import "tools/page_use.espuki".
 
-core {today} Moment {
-  # 2026-12-24 at noon.
-  Moment [$milliseconds 1798113600000, $offset 0]
-}.
+core {page U8String $name} PageId {(page identifier from name)!}.
 
 # --- Texts ---
 
@@ -59,39 +45,6 @@ core {text cases} (List of Case) {
 
 # --- Menus ---
 
-# A workspace with some pages before the first one, and the first of them open and empty.
-core {app with the pages (List of U8String) $titles} App {
-  (first app with (names from "0a1b2c3d") of (new device in (DataFolder of "/tmp"))) $app → start.
-  (reversed titles) fold from start {
-    _ → step.
-    ((step $accumulated) after (AppEvent [$added [$inside nothing, $kind (PageKind [$document nothing])]]) at (today)) $app → added.
-    first of (((added $workspace) $pages) $top) → page.
-    added changing [renaming page! to (step $item) in (added $workspace)]
-  } → named.
-  first of (((named $workspace) $pages) $top) → open.
-  named with the file of open! having ((whole file of (document of [])!) $text) at (today)
-}.
-
-# The app after a message of the page about its editor, a second after the one before.
-core {App $app hearing EditorAction $action with Selection? $selection} App {
-  (editor in app)! $answered → before.
-  EditorMessage [$number (before plus 1)!, $seen 1, $selection selection, $action action] → message.
-  Moment [
-    $milliseconds (((today) $milliseconds) plus ((Integer of before)! times 1000)!)!,
-    $offset 0
-  ] → time.
-  (json value of ((json from message) $text)) match [$failed {app}, $succeeded {(app after (AppEvent [$said _]) at time) $app}]
-}.
-
-# The app after a person wrote some letters at the start of the document, one after another.
-core {App $app writing U8String $letters} App {
-  first of (((editor in app)! $document) $top) → block.
-  app hearing (EditorAction [$looked nothing]) with (caret at 0 of block!) → ready.
-  ((List of Char) of letters) fold from ready {
-    (_ $accumulated) hearing (EditorAction [$wrote (U8String of ((List of Char) of [_ $item]))]) with nothing
-  }
-}.
-
 core {items after U8String $letters in App $app} U8String {
   (items of the menu in (app writing letters)) match [$none {"nothing"}, $some {(_ map {_ $name}) separated by ", "}]
 }.
@@ -99,11 +52,13 @@ core {items after U8String $letters in App $app} U8String {
 core {menu cases} (List of Case) {
   app with the pages ["Open", "One", "Two", "Three", "Four", "Five", "Six"] → app.
   [
-    it should "offer five pages and three days" giving (items after "@" in app) as "One, Two, Three, Four, Five, Today, Tomorrow, Yesterday",
+    it should "offer five pages and three days" giving (items after "@" in app) as "One, Two, Three, Four, Five, Today, Tomorrow, Yesterday, Reminder: Tomorrow, Reminder: 1 week",
     it should "leave out the page of the document" giving (items after "@open" in app) as "Create: open",
-    it should "find pages by a part of their name" giving (items after "@E" in app) as "One, Three, Five, Getting started, Yesterday, Create: E",
-    it should "find a day that the person writes" giving (items after "@2026-02-03" in app) as "Feb 03, 2026, Create: 2026-02-03",
+    it should "find pages by a part of their name" giving (items after "@E" in app) as "One, Three, Five, Getting started, Yesterday, Reminder: 1 week, Create: E",
+    it should "find a day that the person writes" giving (items after "@2026-02-03" in app) as "Feb 03, 2026, Reminder: Feb 03, 2026, Create: 2026-02-03",
     it should "offer all the days for the word of them" giving (items after "@date" in app) as "Today, Tomorrow, Yesterday, Create: date",
+    it should "offer reminders for the start of their word" giving (items after "@rem" in app) as "Reminder: Tomorrow, Reminder: 1 week, Create: rem",
+    it should "offer reminders for their word and a day" giving (items after "@remind tomorrow" in app) as "Reminder: Tomorrow, Reminder: 1 week, Create: remind tomorrow",
     it should "find emojis" giving (items after ":rocket" in app) as "rocket launch",
     it should "offer nothing for a sign inside a word" giving (items after "a:rocket" in app) as "nothing",
     it should "offer no emojis without letters" giving (items after ":" in app) as "",

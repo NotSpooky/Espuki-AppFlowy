@@ -1,5 +1,7 @@
 # The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
 # a pointer that hovers, a right click or a drag.
+import "reminders.espuki" only [ReminderList].
+
 import "preferences.espuki" only [PreferenceChange, {usual width of the tree}].
 
 import "known_workspaces.espuki" only [{open one of _}].
@@ -147,6 +149,19 @@ core {edge of the tree in App $app} (Html of AppEvent) {
   $div [$class "not-small"] (widget (url "edge.js") showing edge sending NaturalNumber as {AppEvent [$preferred (PreferenceChange [$treeWidth _])]})
 }.
 
+# The button of the notifications, with how many the person did not read.
+core {notifications of App $app} (Html of AppEvent) {
+  number of unread reminders in app → count.
+  $button [
+    $class "wide",
+    $onclick (opening of dialog (Dialog [$notifications (ReminderList [$inbox nothing])]))
+  ] [
+    $span [$ariaHidden true] "🔔 ",
+    text ((app $labels) $notifications),
+    ($span [$class "count"] (U8String of count)) when (count greater than 0)
+  ]
+}.
+
 core {tree of App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
@@ -224,6 +239,7 @@ core {tree of App $app} (Html of AppEvent) {
       ] []) when (not ((app $dragged) equals ((PageId?) of nothing)))
     ],
     $footer [] [
+      notifications of app,
       $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [$span [$ariaHidden true] "🗑️ ", text (labels $trash)],
       $button [$class "wide", $onclick (opening of dialog (Dialog [$settings nothing]))] [$span [$ariaHidden true] "⚙️ ", text (labels $settings)]
     ],

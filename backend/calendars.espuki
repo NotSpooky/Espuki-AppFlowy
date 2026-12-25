@@ -3,7 +3,7 @@
 # a person changes it.
 import "algorithms" only [{runs of _ where _}].
 
-import "columns.espuki" only [{minutes of _}, {cell of _ in _}, Cell, DateCell, DateSpot].
+import "columns.espuki" only [{only _}, {minutes of _}, {cell of _ in _}, Cell, DateSpot].
 
 import "database.espuki" only [Database, WeekStart, {field _ of _}].
 
@@ -94,7 +94,7 @@ core {rows of Day $day in CalendarRows $calendar} (List of RowId) {((calendar $d
 
 # The cell of a row that goes to a day. It keeps its time, and an end goes as many days forward or back as the start.
 core {cell on Day $day after Cell? $cell} Cell {
-  (DateCell [$start (DateSpot [$day day, $time nothing]), $end nothing]) → fresh.
+  only (DateSpot [$day day, $time nothing]) → fresh.
   cell match [
     $none {Cell [$date fresh]},
     $some {
@@ -103,7 +103,7 @@ core {cell on Day $day after Cell? $cell} Cell {
           _ → date.
           days from ((date $start) $day) to day → distance.
           Cell [
-            $date (DateCell [
+            $date (date with [
               $start ((date $start) with [$day day]),
               $end ((date $end) match [$none {nothing}, $some {_ with [$day ((_ $day) moved by distance)]}])
             ])

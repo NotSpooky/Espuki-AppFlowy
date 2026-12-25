@@ -1,12 +1,22 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "sheets_view.espuki" only [{reminders with _ for a time _ as _ in _ sending _}].
+
+import "own_pages.espuki" only [{_ in _}].
+
+import "table_editor.espuki" only [{_ in _}].
+
+import "conversions.espuki" only [{_ in _}].
+
+import "reminder_times.espuki" only [{_ with the time _}, {morning}].
+
 import "preferences.espuki" only [{bound keys in _}, ShortcutName, BoundKeys].
 
 import "finding.espuki" only [{place of the match in _ among _}, Match].
 
 import "page_names.espuki" only [{icon of _}, {name of _ in _}].
 
-import "moments.espuki" only [{day in _}, {_ as _}, DateFormat].
+import "moments.espuki" only [{time in _}, ClockTime, TimeFormat, {day in _}, {_ as _}, DateFormat].
 
 import "workspace.espuki" only [{_ is locked in _}, {_ of _}, Page, {page _ in _}].
 
@@ -139,8 +149,9 @@ Struct [
   # Whether nobody can write now.
   $isLocked Boolean,
   $labels EditorLabels,
-  # How the days in the text look, and the shortcuts of the text.
+  # How the days and the times in the text look, and the shortcuts of the text.
   $dates DateFormat,
+  $times TimeFormat,
   $keys (List of BoundKeys)
 ] → ShownEditor.
 
@@ -236,6 +247,7 @@ core {shown Editor $editor in App $app} ShownEditor {
     $isLocked ((page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]),
     $labels (labels for the editor in (app $labels)),
     $dates (date format of app),
+    $times (time format of app),
     $keys ((bound keys in ((app $device) $preferences)) keep {(_ $name) is of the text})
   ]
 }.
@@ -422,8 +434,12 @@ core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
 # @contract copy-widget
 Struct [$text U8String, $name U8String, $done U8String] → CopyWidget.
 
-# Another day for a mention.
-core {day panel for DayPlace $place in Labels $labels} (Html of AppEvent) {
+# Another day for a mention, its time and its reminder.
+core {
+  day panel for DayPlace $place with times as TimeFormat $times in Labels $labels
+} (Html of AppEvent) {
+  place $named → named.
+  named $time → clock.
   $div [
     $class ["panel", "for-selection"],
     $role "group",
@@ -431,12 +447,38 @@ core {day panel for DayPlace $place in Labels $labels} (Html of AppEvent) {
   ] [
     $input [
       $type "date",
-      $value ((place $day) as (DateFormat [$iso nothing])),
+      $value ((named $day) as (DateFormat [$iso nothing])),
       $ariaLabel (labels $selectDate),
       $onchange (with text {
-        doing (EditorCommand [$dated ((day in _) match [$none {place $day}, $some {_}])])
+        doing (EditorCommand [$dated ((day in _) match [$none {named}, $some {named with [$day _]}])])
       })
     ] [],
+    $button [
+      $class "wide",
+      $role "switch",
+      $ariaChecked (clock is there),
+      $onclick (doing (EditorCommand [
+        $dated (named with the time (clock match [$none {(ClockTime?) of (morning)}, $some {nothing}]))
+      ]))
+    ] [
+      text (labels $includeTime),
+      $span [$class "space"] [],
+      $span [$class "switch", $ariaHidden true] []
+    ],
+    clock match [
+      $none {no html},
+      $some {
+        $input [
+          $type "time",
+          $value (_ as (TimeFormat [$hours24 nothing])),
+          $ariaLabel (labels $startTime),
+          $onchange (with text {
+            doing (EditorCommand [$dated ((time in _) match [$none {named}, $some {named with [$time _]}])])
+          })
+        ] []
+      }
+    ],
+    reminders with (named $reminder) for a time (clock is there) as times in labels sending {doing (EditorCommand [$dated (named with [$reminder _])])},
     $button [$class "wide", $onclick (doing (EditorCommand [$dated nothing]))] (labels $removeMention)
   ]
 }.
@@ -546,7 +588,7 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     $colors {colors panel in labels},
     $link {link panel with _ in app},
     $linkMenu {link menu for _ in app},
-    $day {day panel for _ in labels},
+    $day {day panel for _ with times as (time format of app) in labels},
     $emojis {emojis panel for _ in labels},
     $block {
       (chosen _ in draft) match [$none {no html}, $some {block menu for _ in labels}]

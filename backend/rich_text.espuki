@@ -1,5 +1,7 @@
 # The text of a block: letters with their style. A position in a text counts characters (code points), and a run is a part
 # whose letters have the same style.
+import "reminder_times.espuki" only [NamedMoment].
+
 import "moments.espuki" only [Day].
 
 import "identifiers.espuki" only [{page identifier from _}, PageId].
@@ -32,8 +34,9 @@ Sum [
   $aqua Nothing
 ] → BackgroundColor.
 
-# What a text can name: a page of the workspace, which shows with the name that it has now, or a day.
-Sum [$page PageId, $day Day] → Mention.
+# What a text can name: a page of the workspace, which shows with the name that it has now, a day, or a day with a time or a
+# reminder.
+Sum [$page PageId, $day Day, $moment NamedMoment] → Mention.
 
 # The character that stands for a mention in a text. A person cannot write it.
 core {mention sign} U8String {"￼"}.
@@ -184,6 +187,19 @@ core {U8String $text styled as TextStyle $style} RichText {rich text of [TextRun
 core {plain U8String $text} RichText {text styled as (plain style)}.
 
 core {no text} RichText {rich text of []}.
+
+# A day with nothing else is only the day.
+core {naming NamedMoment $named} Mention {
+  (((named $time) equals nothing) and ((named $reminder) equals nothing)) match [$true {Mention [$day (named $day)]}, $false {Mention [$moment named]}]
+}.
+
+core {moment that Mention $mention names} NamedMoment? {
+  mention match [
+    $page {nothing},
+    $day {NamedMoment [$day _, $time nothing, $reminder nothing]},
+    $moment {_}
+  ]
+}.
 
 core {mention of Mention $mention} RichText {(mention sign) styled as ((plain style) with [$mention mention])}.
 

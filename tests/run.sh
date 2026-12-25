@@ -40,7 +40,7 @@ is_built() {
 check_page() {
   is_built browser || return 1
   status=0
-  for test in writing blocks mentions media pages workspace workspaces databases calendar inner search settings random; do node "tests/$test.mjs" "$results/browser" || status=1; done
+  for test in writing blocks mentions reminders media pages workspace workspaces databases calendar inner search settings random; do node "tests/$test.mjs" "$results/browser" || status=1; done
   return $status
 }
 

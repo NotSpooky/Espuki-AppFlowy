@@ -20,6 +20,15 @@ export function dayWriter(format, { monthNames, shortMonthNames }) {
   };
 }
 
+// Writes a time, which is its minutes after midnight, as `backend/moments.espuki` does.
+export function timeWriter(format) {
+  const two = (number) => `${number}`.padStart(2, '0');
+  return (time) => {
+    const [hour, minute] = [Math.floor(time / 60), time % 60];
+    return format === 'hours12' ? `${two(hour % 12 || 12)}:${two(minute)} ${hour < 12 ? 'AM' : 'PM'}` : `${two(hour)}:${two(minute)}`;
+  };
+}
+
 // The names that the browser has for a language, by the names of the labels. For a language that it does not know they are the
 // English ones.
 export function dayWords(language) {

@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "reminder_times.espuki" only [NamedMoment].
+
 import "editor_commands.espuki" only [{_ changing _ with _ at _}].
 
 import "finding.espuki" only [
@@ -19,8 +21,6 @@ import "finding.espuki" only [
 ].
 
 import "block_looks.espuki" only [{_ with the image _ as wide as _}].
-
-import "moments.espuki" only [Day].
 
 import "types" only [{_ in _}].
 
@@ -100,6 +100,7 @@ import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain 
 import "pasted_pages.espuki" only [PagePart, {blocks in the page _}].
 
 import "rich_text.espuki" only [
+  {moment that _ names},
   {rich text of _},
   Mention,
   {mention of _},
@@ -225,7 +226,7 @@ Struct [$block BlockId, $isImage Boolean, $address U8String] → MediaPanel.
 # The letters of a text that are one link, and a mention of a day.
 Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber, $link LinkAddress] → LinkPlace.
 
-Struct [$block BlockId, $at NaturalNumber, $day Day] → DayPlace.
+Struct [$block BlockId, $at NaturalNumber, $named NamedMoment] → DayPlace.
 
 # What is open over the document. Only one thing can be.
 Sum [
@@ -288,7 +289,7 @@ core {no panel} Panel {Panel [$nothing nothing]}.
 
 core {pages named in RichText $text} (List of PageId) {
   flattened ((text $runs) map {
-    ((_ $style) $mention) match [$none {[]}, $some {_ match [$page {[_]}, $day {[]}]}]
+    ((_ $style) $mention) match [$none {[]}, $some {_ match [$page {[_]}, [$day, $moment] {[]}]}]
   })
 }.
 
@@ -1065,9 +1066,11 @@ core {
         $some {editor with [$panel (Panel [$linkMenu _])]},
         $none {
           (first of ((part of text from at until (at plus 1)!) $runs)) match [$none {nothing}, $some {(_ $style) $mention}] → (Mention?) mention.
-          (mention match [$none {nothing}, $some {$day in _}]) match [
+          (mention match [$none {nothing}, $some {moment that _ names}]) match [
             $none {editor},
-            $some {editor with [$panel (Panel [$day (DayPlace [$block block, $at at, $day _])])]}
+            $some {
+              editor with [$panel (Panel [$day (DayPlace [$block block, $at at, $named _])])]
+            }
           ]
         }
       ]

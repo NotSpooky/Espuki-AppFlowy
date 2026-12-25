@@ -1,7 +1,7 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
-import "moments.espuki" only [Day].
+import "reminder_times.espuki" only [NamedMoment].
 
 import "block_looks.espuki" only [
   {_ with the images of _ after _},
@@ -63,10 +63,10 @@ import "kinds.espuki" only [Sign, Choice].
 import "lists.espuki" only [{_ is there}].
 
 import "rich_text.espuki" only [
+  {naming _},
   {_ begins with _},
   LinkAddress,
   {mention of _},
-  Mention,
   {no text},
   {link to the page _},
   BackgroundColor,
@@ -133,7 +133,8 @@ Sum [
   $editedLink Nothing,
   $unlinked Nothing,
   # Another day for a mention, or none.
-  $dated Day?,
+  # Another day, time or reminder for the mention of a day, or none of it.
+  $dated NamedMoment?,
   $showLanguages BlockId,
   $language (Struct [$block BlockId, $language U8String?]),
   # What a person writes to find an icon or a language.
@@ -357,15 +358,25 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       ]
     },
     $dated {
-      _ → day.
+      _ → named.
       ($day in (editor $panel)) match [
         $none {editor},
         $some {
           _ → place.
           place $block → block.
-          editor changing block with {
-            _ writing (day match [$none {no text}, $some {mention of (Mention [$day _])}]) in block at (place $at) in the place of 1
-          } at now
+          named match [
+            $none {
+              editor changing block with {_ writing (no text) in block at (place $at) in the place of 1} at now
+            },
+            # The panel stays, because a person can choose a day, a time and a reminder.
+            $some {
+              _ → chosen.
+              editor if block is there after {
+                _ writing (mention of (naming chosen)) in block at (place $at) in the place of 1
+              } at now → changed.
+              changed with [$panel (Panel [$day (place with [$named chosen])])]
+            }
+          ]
         }
       ]
     },

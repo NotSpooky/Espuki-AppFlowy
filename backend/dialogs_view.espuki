@@ -1,5 +1,21 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "markdown.espuki" only [{_ is blank}].
+
+import "moments.espuki" only [{_ as _}].
+
+import "named_days.espuki" only [{_ as _ in _}].
+
+import "reminders.espuki" only [
+  {_ is unread},
+  {name of _},
+  {_ shown in _},
+  {page of _},
+  ReminderState,
+  ReminderList,
+  Reminder
+].
+
 import "known_workspaces.espuki" only [{open one of _}, {all of _}, KnownWorkspace].
 
 import "searching.espuki" only [Excerpt, {words of _}].
@@ -370,6 +386,104 @@ core {order of the favorites in App $app} (Html of AppEvent) {
   ]
 }.
 
+# --- Reminders ---
+
+# The day, and the time, in the form that the person chose.
+core {when of Reminder $reminder in App $app} U8String {
+  (reminder $day) as (date format of app) in (app $labels) → day.
+  (reminder $time) match [$none {day}, $some {[day, _ as (time format of app)] separated by " "}]
+}.
+
+core {
+  button of U8String $name about U8String $what noting Reminder $reminder as ReminderState $state
+} (Html of AppEvent) {
+  $button [
+    $ariaLabel ([name, what] separated by ": "),
+    $onclick (AppEvent [$noted [$reminder (reminder $key), $state state]])
+  ] name
+}.
+
+core {Reminder $reminder in ReminderList $list of App $app} (Item of AppEvent) {
+  app $labels → labels.
+  (page (page of reminder) in (app $workspace))! → content.
+  name of content in labels → page.
+  ((reminder $text) is blank) match [$true {labels $untitled}, $false {reminder $text}] → text.
+  $li [
+    $key (name of (reminder $key)),
+    $class ["reminder", "unread" when (reminder is unread)]
+  ] [
+    $button [
+      $class ["wide", "found"],
+      $onclick (AppEvent [$openedReminder (reminder $key)])
+    ] [
+      $span [$class "action-icon", $ariaHidden true] "⏰",
+      $span [$class "found-words"] [
+        $span [$class "page-text"] text,
+        $span [$class "excerpt"] ([when of reminder in app, [icon of content, page] separated by " "] separated by " · ")
+      ]
+    ],
+    $div [$class "answers"] [
+      (button of (labels $markAsRead) about text noting reminder as (ReminderState [$read nothing])) when (reminder is unread),
+      list match [
+        $archived {
+          button of (labels $unarchive) about text noting reminder as (ReminderState [$unread nothing])
+        },
+        [$inbox, $unread] {
+          button of (labels $archive) about text noting reminder as (ReminderState [$archived nothing])
+        }
+      ]
+    ]
+  ]
+}.
+
+core {nothing in ReminderList $list for Labels $labels} (Html of AppEvent) {
+  list match [
+    $inbox {[$title (labels $emptyInbox), $hint (labels $emptyInboxHint)]},
+    $unread {[$title (labels $emptyUnread), $hint (labels $emptyUnreadHint)]},
+    $archived {[$title (labels $emptyArchived), $hint (labels $emptyArchivedHint)]}
+  ] → (Struct [$title U8String, $hint U8String]) said.
+  group of [$p [] (said $title), $p [$class "quiet"] (said $hint)]
+}.
+
+core {notifications ReminderList $list of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (reminders in app) shown in list → shown.
+  (List of (Struct [$list ReminderList, $name U8String])) of [
+    [$list (ReminderList [$inbox nothing]), $name (labels $inbox)],
+    [$list (ReminderList [$unread nothing]), $name (labels $unread)],
+    [$list (ReminderList [$archived nothing]), $name (labels $archived)]
+  ] → lists.
+  sheet (labels $notifications) in labels around [
+    $div [$class "choices", $role "group", $ariaLabel (labels $notifications)] (lists map {
+      $button [
+        $ariaPressed ((_ $list) equals list),
+        $onclick (AppEvent [$openedDialog (Dialog [$notifications (_ $list)])])
+      ] (_ $name)
+    }),
+    ((length of shown) equals 0) match [
+      $true {nothing in list for labels},
+      $false {
+        group of [
+          (list equals (ReminderList [$archived nothing])) match [
+            $true {no html},
+            $false {
+              $div [$class "answers"] [
+                $button [
+                  $onclick (AppEvent [$noted [$reminder nothing, $state (ReminderState [$read nothing])]])
+                ] (labels $markAllAsRead),
+                $button [
+                  $onclick (AppEvent [$noted [$reminder nothing, $state (ReminderState [$archived nothing])]])
+                ] (labels $archiveAll)
+              ]
+            }
+          ],
+          $ul [$class "actions"] (shown map {_ in list of app})
+        ]
+      }
+    ]
+  ]
+}.
+
 # --- The search over all the pages ---
 
 core {excerpt Excerpt? $excerpt} (Html of Never) {
@@ -501,6 +615,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $favorites {order of the favorites in app},
     $workspaces {workspaces in app},
     $workspaceName {name _ of the workspace in labels},
+    $notifications {notifications _ of app},
     $folder {_ in labels}
   ]
 }.

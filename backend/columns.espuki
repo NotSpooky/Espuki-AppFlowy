@@ -3,6 +3,8 @@
 #
 # `Column` and `Cell` have the same names for the same kinds. The functions that do the same for every kind go through
 # these names while the program is compiled.
+import "reminder_times.espuki" only [ReminderChoice].
+
 import "types" only [{_ in _}].
 
 import "blocks.espuki" only [Attachment].
@@ -33,7 +35,10 @@ Struct [$id OptionId, $name U8String, $color OptionColor] → SelectOption.
 # A day, maybe with a time, and maybe with another one where the time ends.
 Struct [$day Day, $time ClockTime?] → DateSpot.
 
-Struct [$start DateSpot, $end DateSpot?] → DateCell.
+# The reminder is about the start.
+Struct [$start DateSpot, $end DateSpot?, $reminder ReminderChoice?] → DateCell.
+
+core {only DateSpot $spot} DateCell {DateCell [$start spot, $end nothing, $reminder nothing]}.
 
 # The place of a date in time, for an order. A day without a time goes before its times.
 core {minutes of DateSpot $spot} Integer {

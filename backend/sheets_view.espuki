@@ -1,5 +1,9 @@
 # What a menu, a question or a panel of the app is made of. On a small screen each one is a sheet at the bottom
 # (`ui/app.css`).
+import "moments.espuki" only [{_ as _}, TimeFormat].
+
+import "reminder_times.espuki" only [{reminder choices with a time _}, {morning}, ReminderChoice].
+
 import "html/html.espuki".
 
 import "labels.espuki" only [Labels].
@@ -76,6 +80,45 @@ core {
       $option [$value (U8String of (place $index)), $selected ((place $item) $isChosen)] ((place $item) $name)
     })
   ]
+}.
+
+core {name of ReminderChoice $choice in Labels $labels} U8String {
+  choice match [
+    $timeOfEvent {labels $timeOfEvent},
+    $fiveMinutesBefore {labels $fiveMinutesBefore},
+    $tenMinutesBefore {labels $tenMinutesBefore},
+    $fifteenMinutesBefore {labels $fifteenMinutesBefore},
+    $thirtyMinutesBefore {labels $thirtyMinutesBefore},
+    $oneHourBefore {labels $oneHourBefore},
+    $twoHoursBefore {labels $twoHoursBefore},
+    $onDayOfEvent {labels $onDayOfEvent},
+    $oneDayBefore {labels $oneDayBefore},
+    $twoDaysBefore {labels $twoDaysBefore},
+    $oneWeekBefore {labels $oneWeekBefore}
+  ]
+}.
+
+# When the app reminds a person of a day, or of a time. The choices for a whole day say their time, as in the original.
+core {
+  reminders with ReminderChoice? $chosen for a time Boolean $hasTime as TimeFormat $times in Labels $labels sending (Block [$input ReminderChoice?, $result (Type $event)]) $give
+} (Html of event) {
+  (morning) as times → early.
+  (Alternative of event) [
+    $name (labels $calcNone),
+    $event (give of nothing),
+    $isChosen (chosen equals nothing)
+  ] → none.
+  (reminder choices with a time hasTime) map {
+    _ → choice.
+    (((reminder choices with a time true) contains choice) and ((reminder choices with a time false) contains choice)) or (not hasTime) → isEarly.
+    name of choice in labels → name.
+    (Alternative of event) [
+      $name (isEarly match [$true {[name, " (", early, ")"] separated by ""}, $false {name}]),
+      $event (give of choice),
+      $isChosen (chosen equals choice)
+    ]
+  } → choices.
+  choice of (labels $reminder) among ([none] followed by choices) or (give of chosen)
 }.
 
 core {

@@ -1,6 +1,6 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `e55d909`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `60fcf05`
 of Espuki, or a newer one.
 
 ## Check
@@ -28,6 +28,8 @@ the name of a test, to run only some.
 - `node tests/writing.mjs /tmp/browser [name]`: a person writes, copies, pastes and uses the menus.
 - `node tests/blocks.mjs /tmp/browser [name]`: tables, columns, the outline, callouts, code and the looks of blocks.
 - `node tests/mentions.mjs /tmp/browser [name]`: pages and days in a text, links, emojis, and pages inside a document.
+- `node tests/reminders.mjs /tmp/browser [name]`: reminders in texts and cells, and the notifications. One test waits up to a
+  minute, until the next minute of the clock.
 - `node tests/media.mjs /tmp/browser [name]`: images and files, in a document and in a database.
 - `node tests/pages.mjs /tmp/browser [name]`: export and import, cover, lock, find and replace.
 - `node tests/workspace.mjs /tmp/browser [name]`: pages, crashes, damaged files and full disks.

@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "reminders.espuki" only [ReminderList].
+
 import "relations.espuki" only [NamedDatabase].
 
 import "lists.espuki" only [{_ is there}].
@@ -530,6 +532,41 @@ core {notice of App $app} (Html of AppEvent) {
   ]
 }.
 
+# The reminders that came. One of them opens from here, and several from the list.
+core {message about the reminders of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  app $came → came.
+  (reminders in app) keep {came contains (_ $key)} → shown.
+  ((length of shown) equals 0) match [
+    $true {no html},
+    $false {
+      (length of shown) equals 1 → isOne.
+      $div [$class ["banner", "reminders"], $role "alert"] [
+        $span [] ([
+          "⏰ ",
+          isOne match [
+            $true {[labels $reminder, (shown at 0) $text] separated by ": "},
+            $false {[labels $notifications, U8String of (length of shown)] separated by ": "}
+          ],
+          ". ",
+          labels $rememberThis
+        ] separated by ""),
+        isOne match [
+          $true {
+            $button [$onclick (AppEvent [$openedReminder ((shown at 0) $key)])] (labels $open)
+          },
+          $false {
+            $button [
+              $onclick (opening of dialog (Dialog [$notifications (ReminderList [$unread nothing])]))
+            ] (labels $viewNotifications)
+          }
+        ],
+        $button [$onclick (AppEvent [$closedReminders nothing])] (labels $close)
+      ]
+    }
+  ]
+}.
+
 core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   app $labels → labels.
   language of ((app $device) $words) → language.
@@ -546,6 +583,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
       tabs of app,
       problem of app,
       notice of app,
+      message about the reminders of app,
       (app $shown) match [
         $nothing {
           group of [

@@ -1,5 +1,24 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "reminders.espuki" only [
+  {_ with _ in _ at _},
+  {_ changes the reminders of _},
+  {reminders of _ in _ named by _},
+  {_ shown in _},
+  {_ in _},
+  {_ changes the reminders _ of _},
+  {reminders of _ on _},
+  {page of _},
+  {source of _},
+  {_ waits},
+  {_ is unread},
+  ReminderSource,
+  ReminderState,
+  ReminderKey,
+  Reminder,
+  ReminderList
+].
+
 import "block_looks.espuki" only [{_ with the images of _ after _}, GalleryChange].
 
 import "relations.espuki" only [{_ is known in _}, {pages related to _}].
@@ -23,6 +42,7 @@ import "spoken_languages.espuki" only [
 import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
 
 import "known_workspaces.espuki" only [
+  {_ of _},
   {only the workspace in _},
   {_ renaming _ to _},
   {workspace of _ in _},
@@ -155,11 +175,11 @@ import "kept.espuki".
 
 import "labels.espuki" only [Labels].
 
-import "lists.espuki" only [{_ is there}].
+import "lists.espuki" only [{_ without the _}, {_ is there}].
 
 import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
 
-import "moments.espuki" only [DateFormat, {day of _}, Day, Moment].
+import "moments.espuki" only [{minutes on the clock of _}, TimeFormat, DateFormat, {day of _}, Day, Moment].
 
 import "table_actions.espuki" only [{_ after _ with _ at _}].
 
@@ -273,7 +293,8 @@ Sum [
   # The list of the workspaces, the name of the open one, and the path of a folder.
   $workspaces Nothing,
   $workspaceName U8String,
-  $folder FolderQuestion
+  $folder FolderQuestion,
+  $notifications ReminderList
 ] → Dialog.
 
 # A path that a person writes: where the open workspace goes, or where another one is.
@@ -312,6 +333,12 @@ Struct [
   $unflushed Unflushed?,
   # Something that the person should know once, until they close it.
   $notice U8String?,
+  # Every reminder that the app knows, as it is and as the disk has it, and the ones that came since the person closed the last
+  # message about them. While the app waits for the next one, another event will come.
+  $reminders (List of Reminder),
+  $savedReminders (List of Reminder),
+  $came (List of ReminderKey),
+  $isWaiting Boolean,
   # The parts of a file that the page is sending.
   $incoming (List of U8String),
   # The day of the last event, for the menu of days.
@@ -408,6 +435,12 @@ Sum [
   $flushed Nothing,
   $ended Nothing,
   $closedNotice Nothing,
+  # The time for a reminder came, or maybe not yet.
+  $waited Nothing,
+  $openedReminder ReminderKey,
+  # One reminder that the person read or put away, or all the ones of the inbox.
+  $noted (Struct [$reminder ReminderKey?, $state ReminderState]),
+  $closedReminders Nothing,
   # Takes the workspace from the page that has it, also when that one has changes that it could not save.
   $tookOver Nothing,
   $tookOverAnyway Nothing
@@ -436,6 +469,8 @@ Sum [
   # Waits until the disk has some files, or sends `$flushed` after a moment.
   $flush (List of SavedFile),
   $flushLater Nothing,
+  # Sends `$waited` after some milliseconds.
+  $wait NaturalNumber,
   # A part of a file of a person, and then the name for the whole of it.
   $receive (Struct [$bytes (byte list), $isFirst Boolean]),
   $keep FileName,
@@ -501,6 +536,10 @@ core {first app with Names $names of Device $device} Step {
     $problem nothing,
     $unflushed nothing,
     $notice nothing,
+    $reminders [],
+    $savedReminders [],
+    $came [],
+    $isWaiting false,
     $incoming [],
     $today (Day of 0),
     $upload nothing,
@@ -518,7 +557,7 @@ core {first app with Names $names of Device $device} Step {
 
 # The app with a workspace that was on the disk, which opens the last page again.
 core {
-  app with (Kept of Workspace) $kept and Settings $settings and Names $names of Device $device
+  app with (Kept of Workspace) $kept and Settings $settings and (List of Reminder) $reminders and Names $names of Device $device
 } Step {
   labels of (device $words) → labels.
   App [
@@ -540,6 +579,10 @@ core {
     $problem nothing,
     $unflushed nothing,
     $notice nothing,
+    $reminders reminders,
+    $savedReminders reminders,
+    $came [],
+    $isWaiting false,
     $incoming [],
     $today (Day of 0),
     $upload nothing,
@@ -682,7 +725,18 @@ core {Step $step leaving the rows of App $app} Step {
     (database of page in app)! $editor → editor.
     (editor $gone) keep {(row _ of (editor $database)) equals nothing}; map {RowPage [$page page, $row _]}
   }) → rows.
-  ((length of rows) equals 0) match [$true {step}, $false {step and then (Task [$forgetRows rows])}]
+  ((length of rows) equals 0) match [
+    $true {step},
+    $false {
+      step $app → left.
+      rows map {ReminderSource [$page (_ $page), $row (_ $row)]} → sources.
+      (step with [
+        $app (left with [
+          $reminders ((left $reminders) keep {not (sources contains (source of ((_ $key) $place)))})
+        ])
+      ]) and then (Task [$forgetRows rows])
+    }
+  ]
 }.
 
 core {App $app remembering Settings $settings} App {app with [$settings settings]}.
@@ -1174,7 +1228,8 @@ core {App $app deleting (List of Trashed) $pages} Step {
   (app without a dialog) changing [WorkspaceChange [$deleted pages]] → next.
   (page in (next $shown)) match [$none {false}, $some {gone contains _}] → wasOpen.
   (wasOpen match [$true {next with [$shown (Shown [$trash nothing])]}, $false {next}]) with tabs of its pages → left.
-  (left alone) and then (Task [$forget gone])
+  left with [$reminders ((left $reminders) keep {not (gone contains (page of _))})] → known.
+  (known alone) and then (Task [$forget gone])
 }.
 
 core {App $app dropping PageId $page at DropPlace $place} WorkspaceChange? {
@@ -1236,6 +1291,7 @@ core {App $app accepting its dialog} App {
       $spaceColor,
       $deleteSpace,
       $favorites,
+      $notifications,
       $workspaces,
       $folder
     ] {app}
@@ -1266,6 +1322,7 @@ core {App $app searching U8String $text} App {
       $spaceColor,
       $deleteSpace,
       $favorites,
+      $notifications,
       $workspaces
     ] {app}
   ]
@@ -1301,6 +1358,7 @@ core {App $app giving its page the icon U8String? $icon} App {
       $spaceColor,
       $deleteSpace,
       $favorites,
+      $notifications,
       $workspaces,
       $workspaceName,
       $folder
@@ -1330,6 +1388,7 @@ core {page to move in App $app} PageId? {
       $spaceColor,
       $deleteSpace,
       $favorites,
+      $notifications,
       $workspaces,
       $workspaceName,
       $folder
@@ -1942,8 +2001,156 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $triedAgain {(app with [$problem nothing]) alone},
     $flushed {app flushing at now},
     $ended {(app alone) leaving the rows of app; _ flushing first},
-    $closedNotice {(app with [$notice nothing]) alone}
+    $closedNotice {(app with [$notice nothing]) alone},
+    $waited {(app with the reminders that came at moment) alone},
+    $openedReminder {
+      _ → key.
+      # Its page or its row can be gone since the page of the browser drew it.
+      ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
+    },
+    $noted {
+      _ → noted.
+      (app noting (noted $reminder) as (noted $state)) alone
+    },
+    $closedReminders {(app with [$came []]) alone}
   ]
+}.
+
+# --- Reminders ---
+
+# The app after it looked for the reminders of some files that are open.
+core {
+  App $app finding the reminders of (List of ReminderSource) $sources at Moment $now
+} App {
+  names in app → name.
+  sources fold from app {
+    _ → step.
+    step $accumulated → next.
+    step $item → source.
+    source $page → page.
+    ((source $row) match [$none {database of page in next}, $some {nothing}]) → (OpenDatabase?) database.
+    database match [
+      $some {((List of Reminder)?) of (reminders of ((_ $editor) $database) on page)},
+      $none {
+        ((page in (next $shown)) equals page) and ((source $row) equals (open row in next)) → isOpen.
+        (isOpen match [$true {document in next}, $false {nothing}]) match [
+          $none {((List of Reminder)?) of nothing},
+          $some {
+            ((List of Reminder)?) of (reminders of ((_ $editor) $document) in source named by name)
+          }
+        ]
+      }
+    ]; match [
+      $none {next},
+      $some {
+        next with [
+          $reminders ((next $reminders) with _ in source at (minutes on the clock of now))
+        ]
+      }
+    ]
+  }
+}.
+
+# The row whose document is open.
+core {open row in App $app} RowId? {
+  (database in app) match [$none {nothing}, $some {(_ $row) match [$none {nothing}, $some {_ $row}]}]
+}.
+
+# The open files whose changes, which the disk does not have yet, can have changed a reminder.
+core {files with other reminders in App $app} (List of ReminderSource) {
+  app $reminders → known.
+  (pages with open databases in app) keep {
+    _ → page.
+    ((database of page in app)! $editor) $unsaved; any {_ changes the reminders known of page}
+  }; map {ReminderSource [$page _, $row nothing]} → databases.
+  (document in app) match [
+    $none {databases},
+    $some {
+      _ $editor → editor.
+      ((editor $unsaved) any {_ changes the reminders of (editor $document)}) match [
+        $true {
+          databases followed by [ReminderSource [$page (page in (app $shown))!, $row (open row in app)]]
+        },
+        $false {databases}
+      ]
+    }
+  ]
+}.
+
+# The reminders whose page is in the tree, and whose row is there as far as the app can see.
+core {reminders in App $app} (List of Reminder) {
+  (app $reminders) keep {
+    _ → reminder.
+    page of reminder → page.
+    (page of (app $workspace)) is there → isInTree.
+    (((reminder $key) $place) match [$text {_ $row}, $cell {(RowId?) of (_ $row)}]) → (RowId?) row.
+    (row equals nothing) match [
+      $true {true},
+      $false {
+        (database of page in app) match [$none {true}, $some {(row row! of ((_ $editor) $database)) is there}]
+      }
+    ] → hasRow.
+    isInTree and hasRow
+  }
+}.
+
+core {number of unread reminders in App $app} NaturalNumber {length of ((reminders in app) keep {_ is unread})}.
+
+# The app looks at its reminders at least this often, in milliseconds, since a computer can sleep and its clock can change.
+core {longest wait for a reminder} Integer {30000}.
+
+core {Step $step waiting for its reminders at Moment $now} Step {
+  step $app → app.
+  (app $isWaiting) match [
+    $true {step},
+    $false {
+      ((reminders in app) keep {_ waits}; map {(_ $key) $due}) → dues.
+      (minimum of dues) match [
+        $none {step},
+        $some {
+          ((_ times 60000)! minus ((now $milliseconds) plus ((now $offset) times 60000)!)!)! → left.
+          (left at most 1) match [$true {1}, $false {left}] → atLeast.
+          (atLeast at most (longest wait for a reminder)) match [$true {atLeast}, $false {longest wait for a reminder}] → wait.
+          (step with [$app (app with [$isWaiting true])]) and then (Task [$wait (NaturalNumber of wait)!])
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app with the reminders that came at Moment $now} App {
+  minutes on the clock of now → minute.
+  (reminders in app) keep {(_ waits) and (((_ $key) $due) at most minute)}; map {_ $key} → came.
+  app with [$isWaiting false] → next.
+  ((length of came) equals 0) match [
+    $true {next},
+    $false {
+      next with [
+        $reminders ((next $reminders) map {
+          (came contains (_ $key)) match [$true {_ in (ReminderState [$unread nothing])}, $false {_}]
+        }),
+        $came ((next $came) followed by came)
+      ]
+    }
+  ]
+}.
+
+core {App $app noting ReminderKey? $key as ReminderState $state} App {
+  (reminders in app) shown in (ReminderList [$inbox nothing]); map {_ $key} → inbox.
+  app with [
+    $reminders ((app $reminders) map {
+      _ → reminder.
+      (key match [$none {inbox contains (reminder $key)}, $some {(reminder $key) equals _}]) match [$true {reminder in state}, $false {reminder}]
+    })
+  ]
+}.
+
+# Goes to the text or the row of a reminder, which the person has read then.
+core {App $app opening the reminder ReminderKey $key} Step {
+  ((app noting key as (ReminderState [$read nothing])) with [$came ((app $came) without the key)]) opening ((key $place) match [
+    $text {PageSpot [$page (_ $page), $row (_ $row), $block (_ $block)]},
+    $cell {PageSpot [$page (_ $page), $row (_ $row), $block nothing]}
+  ])
 }.
 
 # --- What a person prefers ---
@@ -1977,6 +2184,10 @@ core {first day of the week in App $app} WeekStart {
 # How the app writes the days outside of the databases, whose fields have their own form.
 core {date format of App $app} DateFormat {
   (((app $device) $preferences) $dates) match [$none {DateFormat [$friendly nothing]}, $some {_}]
+}.
+
+core {time format of App $app} TimeFormat {
+  (((app $device) $preferences) $times) match [$none {TimeFormat [$hours24 nothing]}, $some {_}]
 }.
 
 core {App $app with the workspaces KnownWorkspaces $known} App {app with [$device ((app $device) with [$known known])]}.
@@ -2374,6 +2585,7 @@ Sum [
   $workspaces Nothing,
   $preferences Nothing,
   $words Nothing,
+  $reminders Nothing,
   $page PageId,
   $row RowPage
 ] → SavedFile.
@@ -2385,7 +2597,8 @@ Struct [$app App, $saves (List of Save)] → Saving.
 
 # A step with the app after its saves are on the disk. The files that got a line are flushed later. A whole file is
 # flushed when it is written.
-core {Saving $saving kept at Integer $now} Step {
+core {Saving $saving kept at Moment $moment} Step {
+  moment $milliseconds → now.
   saving $app → app.
   (saving $saves) keep {not (_ $isWhole)}; map {_ $file} → files.
   ((length of files) equals 0) match [
@@ -2404,7 +2617,7 @@ core {Saving $saving kept at Integer $now} Step {
         }
       ]
     }
-  ]
+  ]; _ waiting for its reminders at moment
 }.
 
 # What a file needs for some changes of its value: a line, or the whole value.
@@ -2494,6 +2707,12 @@ core {Saving $saving with the settings} Saving {
   next with (app $settings) unless it is (app $savedSettings) as "settings" in (SavedFile [$settings nothing])
 }.
 
+core {Saving $saving with the reminders} Saving {
+  saving $app → app.
+  saving with [$app (app with [$savedReminders (app $reminders)])] → next.
+  next with (app $reminders) unless it is (app $savedReminders) as "reminders" in (SavedFile [$reminders nothing])
+}.
+
 # A file with one value, which goes whole to the disk when the value is another one.
 core {
   Saving $saving with (Type $value) $now unless it is (value) $before as U8String $what in SavedFile $file
@@ -2538,13 +2757,13 @@ core {value of Type $wanted in the file U8String $text holding U8String $what} (
 
 # What has to go to the disk after an event. After a save that failed, nothing goes there until the person or a timer
 # tries again, and everything stays in the state.
-core {saving App $app} Saving {
-  Saving [$app app, $saves []] → start.
+core {saving App $app at Moment $now} Saving {
   ((app $problem) is there) match [
-    $true {start},
+    $true {Saving [$app app, $saves []]},
     # The document of a row goes before its database, which never names one that is not on the disk.
     $false {
-      start with the open document; _ with the open databases; _ with the workspace; _ with the settings; _ with the device
+      app finding the reminders of (files with other reminders in app) at now → found.
+      Saving [$app found, $saves []]; _ with the open document; _ with the open databases; _ with the workspace; _ with the settings; _ with the reminders; _ with the device
     }
   ]
 }.

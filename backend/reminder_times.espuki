@@ -1,0 +1,139 @@
+# When the app reminds a person of a day or a time, with the choices of the original (`reminder_selector.dart`).
+import "lists.espuki" only [{_ is there}].
+
+import "moments.espuki" only [TimeFormat, {time in _}, {_ as _}, {day in _}, DateFormat, ClockTime, Day].
+
+# How long before. The ones without a time come at 9:00, so they also fit a day without a time.
+Sum [
+  $timeOfEvent Nothing,
+  $fiveMinutesBefore Nothing,
+  $tenMinutesBefore Nothing,
+  $fifteenMinutesBefore Nothing,
+  $thirtyMinutesBefore Nothing,
+  $oneHourBefore Nothing,
+  $twoHoursBefore Nothing,
+  $onDayOfEvent Nothing,
+  $oneDayBefore Nothing,
+  $twoDaysBefore Nothing,
+  $oneWeekBefore Nothing
+] → ReminderChoice.
+
+core {minutes of a day} Integer {1440}.
+
+# The time of the choices without a time.
+core {morning} ClockTime {ClockTime of 540}.
+
+# The choices for a day, or for a time of a day.
+core {reminder choices with a time Boolean $hasTime} (List of ReminderChoice) {
+  [
+    ReminderChoice [$oneDayBefore nothing],
+    ReminderChoice [$twoDaysBefore nothing],
+    ReminderChoice [$oneWeekBefore nothing]
+  ] → days.
+  hasTime match [
+    $true {
+      [
+        ReminderChoice [$timeOfEvent nothing],
+        ReminderChoice [$fiveMinutesBefore nothing],
+        ReminderChoice [$tenMinutesBefore nothing],
+        ReminderChoice [$fifteenMinutesBefore nothing],
+        ReminderChoice [$thirtyMinutesBefore nothing],
+        ReminderChoice [$oneHourBefore nothing],
+        ReminderChoice [$twoHoursBefore nothing]
+      ] followed by days
+    },
+    $false {[ReminderChoice [$onDayOfEvent nothing]] followed by days}
+  ]
+}.
+
+# The choice after a day got a time or lost it, as in the original: the one for the whole day and the ones for a time take the
+# place of each other.
+core {ReminderChoice? $choice with a time Boolean $hasTime} ReminderChoice? {
+  choice match [
+    $none {nothing},
+    $some {
+      _ → chosen.
+      ((reminder choices with a time hasTime) contains chosen) match [
+        $true {chosen},
+        $false {
+          hasTime match [
+            $true {ReminderChoice [$timeOfEvent nothing]},
+            $false {ReminderChoice [$onDayOfEvent nothing]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# When a reminder comes, in minutes on the clock of the person, so another time zone does not move it.
+core {ReminderChoice $choice for Day $day and ClockTime? $time} Integer {
+  ((Integer of day) times (minutes of a day))! → start.
+  (start plus (time match [$none {0}, $some {Integer of _}]))! → event.
+  (start plus (Integer of (morning)))! → atMorning.
+  choice match [
+    $timeOfEvent {event},
+    $fiveMinutesBefore {(event minus 5)!},
+    $tenMinutesBefore {(event minus 10)!},
+    $fifteenMinutesBefore {(event minus 15)!},
+    $thirtyMinutesBefore {(event minus 30)!},
+    $oneHourBefore {(event minus 60)!},
+    $twoHoursBefore {(event minus 120)!},
+    $onDayOfEvent {atMorning},
+    $oneDayBefore {(atMorning minus (minutes of a day))!},
+    $twoDaysBefore {(atMorning minus ((minutes of a day) times 2)!)!},
+    $oneWeekBefore {(atMorning minus ((minutes of a day) times 7)!)!}
+  ]
+}.
+
+# --- A day in a text ---
+
+# A day that a text names, maybe with a time and a reminder.
+Struct [$day Day, $time ClockTime?, $reminder ReminderChoice?] → NamedMoment.
+
+core {NamedMoment $named with the time ClockTime? $time} NamedMoment {
+  named with [
+    $time time,
+    $reminder ((named $reminder) with a time (not (time equals nothing)))
+  ]
+}.
+
+# The form for files and other programs, such as `2026-12-24`, `2026-12-24T18:05` or `2026-12-24T18:05~oneHourBefore`.
+core {text of the moment NamedMoment $named} U8String {
+  [
+    (named $day) as (DateFormat [$iso nothing]),
+    (named $time) match [
+      $none {""},
+      $some {["T", _ as (TimeFormat [$hours24 nothing])] separated by ""}
+    ],
+    (named $reminder) match [$none {""}, $some {["~", U8String of (_ match {_ $name})] separated by ""}]
+  ] separated by ""
+}.
+
+core {reminder choice named U8String $name} ReminderChoice? {
+  (reminder choices with a time true) followed by (reminder choices with a time false); first of _ where {(U8String of (_ match {_ $name})) equals name}
+}.
+
+core {moment in U8String $text} NamedMoment? {
+  text split by "~" → halves.
+  (halves at 0) split by "T" → parts.
+  (day in (parts at 0)) → day.
+  ((length of parts) equals 2) match [$true {time in (parts at 1)}, $false {nothing}] → (ClockTime?) time.
+  ((length of halves) equals 2) match [$true {reminder choice named (halves at 1)}, $false {nothing}] → (ReminderChoice?) reminder.
+  (((length of parts) equals 1) or ((time is there) and ((length of parts) equals 2))) and (((length of halves) equals 1) or ((reminder is there) and ((length of halves) equals 2))) → isWhole.
+  (isWhole and (day is there)) match [
+    $false {nothing},
+    $true {
+      NamedMoment [$day day!, $time time, $reminder (reminder with a time (time is there))]
+    }
+  ]
+}.
+
+# The day and its time as a person reads them in English, for what leaves the app.
+core {NamedMoment $named in words} U8String {
+  (named $day) as (DateFormat [$friendly nothing]) → day.
+  (named $time) match [
+    $none {day},
+    $some {[day, _ as (TimeFormat [$hours24 nothing])] separated by " "}
+  ]
+}.

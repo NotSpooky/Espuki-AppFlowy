@@ -13,7 +13,7 @@ import "tools/cases.espuki".
 core {start} App {
   (first app with (names from "0a1b2c3d") of (new device in (DataFolder of "/tmp"))) $app → app.
   # The first save of a workspace writes a whole file, which is flushed at once.
-  (saving app) $app
+  (saving app at (moment 0)) $app
 }.
 
 # The app after some changes at some times, each one saved, and what the last one leaves to do.
@@ -22,7 +22,7 @@ core {app changed at (List of Integer) $times} Step {
     _ → step.
     step $item → time.
     ((step $accumulated) $app) after (AppEvent [$marked ((first page of (start))!)]) at (moment time) → added.
-    (saving (added $app)) kept at time
+    (saving (added $app) at (moment time)) kept at (moment time)
   }
 }.
 
@@ -34,6 +34,7 @@ core {name of Task $task} U8String {
   task match [
     $flush {["flush", U8String of (length of _)] separated by " "},
     $flushLater {"later"},
+    $wait {"wait"},
     $create {"create"},
     $copy {"copy"},
     $read {"read"},

@@ -4,6 +4,8 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "reminders.espuki" only [ReminderSource, Reminder].
+
 import "relations.espuki" only [{_ linking to _ and not to _}].
 
 import "preferences.espuki" only [{no preferences}, Preferences].
@@ -87,6 +89,10 @@ import "workspace.espuki" only [{files in the workspace _}, {order of _}, {names
 core {workspace file} SavedFile {SavedFile [$workspace nothing]}.
 
 core {settings file} SavedFile {SavedFile [$settings nothing]}.
+
+core {reminders file} SavedFile {SavedFile [$reminders nothing]}.
+
+core {no reminders} (List of Reminder) {[]}.
 
 # --- Names ---
 
@@ -285,17 +291,17 @@ shell {
     $read {
       _ → spot.
       app with the file of (page of spot) having (read (file for page (page of spot) in folder)) at now → opened.
-      done ((opened reading its related databases in folder at now) at spot)
+      done (((opened reading its related databases in folder at now) at spot) finding the reminders of (only (file of spot)) at now)
     },
     $readDatabase {
       _ → next.
       text of a page in (read (file for page next in folder)) → content.
-      done ((app with the database of next having content at now) reading its related databases in folder at now)
+      done (((app with the database of next having content at now) reading its related databases in folder at now) finding the reminders of (only (file of (whole page next))) at now)
     },
     $readRelated {done (app reading its related databases in folder at now)},
     $readRow {
       _ → spot.
-      done ((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) at the block of spot)
+      done (((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) at the block of spot) finding the reminders of (only (file of the row (row of spot))) at now)
     },
     $forget {
       forget the pages _ in folder.
@@ -310,6 +316,14 @@ shell {
       async {
         wait (time before a flush) milliseconds.
         send (flushing) to browser.
+      }.
+      done app
+    },
+    $wait {
+      _ → time.
+      async {
+        wait time milliseconds.
+        send (waited) to browser.
       }.
       done app
     },
@@ -356,6 +370,10 @@ shell {
 core {page of PageSpot $spot} PageId {spot $page}.
 
 core {row of DocumentSpot $spot} RowPage {spot $row}.
+
+core {file of PageSpot $spot} ReminderSource {ReminderSource [$page (spot $page), $row nothing]}.
+
+core {file of the row RowPage $row} ReminderSource {ReminderSource [$page (row $page), $row (row $row)]}.
 
 core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
 
@@ -529,6 +547,8 @@ core {time before a flush} NaturalNumber {1000}.
 
 core {flushing} AppEvent {AppEvent [$flushed nothing]}.
 
+core {waited} AppEvent {AppEvent [$waited nothing]}.
+
 shell {flush all of (List of SavedFile) $files in DataFolder $folder} SaveResult {
   (first of files) match [
     $none {saved},
@@ -605,7 +625,7 @@ shell {
 core {folder of SavedFile $file in Home $home} DataFolder {
   file match [
     [$workspaces, $preferences, $words] {home $base},
-    [$workspace, $settings, $page, $row] {home $folder}
+    [$workspace, $settings, $reminders, $page, $row] {home $folder}
   ]
 }.
 
@@ -648,7 +668,7 @@ core {files with texts in (List of Save) $saves} (List of SearchedFile) {
     (_ $file) match [
       $page {[SearchedFile [$page _, $row nothing]]},
       $row {[SearchedFile [$page (_ $page), $row (_ $row)]]},
-      [$workspace, $settings, $workspaces, $preferences, $words] {[]}
+      [$workspace, $settings, $workspaces, $preferences, $words, $reminders] {[]}
     ]
   })
 }.
@@ -662,11 +682,11 @@ shell {
     $failed {before waiting to save because _ on page},
     $done {
       _ → changed.
-      saving changed → saving.
+      saving changed at now → saving.
       (keep all of (saving $saves) in home) match [
         $failed {changed waiting to save because _ on page},
         $saved {
-          saving kept at (now $milliseconds) → kept.
+          saving kept at now → kept.
           tell the searching program of home that (files with texts in (saving $saves)) changed.
           ((kept $app) doing all of (step $after) in home on page at now) match [
             $failed {(kept $app) waiting to save because _ on page},
@@ -788,10 +808,11 @@ core {folder with the workspace (Result of FileContent) $read} FolderContent {
 core {Step $step telling U8String $notice} Step {step with [$app ((step $app) telling notice)]}.
 
 core {
-  step for (Kept of Workspace) $kept and (Found of Settings) $settings with Names $names of Device $device
+  step for (Kept of Workspace) $kept and (Found of Settings) $settings and (Found of (List of Reminder)) $reminders with Names $names of Device $device
 } Step {
-  app with kept and (settings $value) and names of device → step.
-  (settings $notice) match [$none {step}, $some {step telling _}]
+  app with kept and (settings $value) and (reminders $value) and names of device → step.
+  (settings $notice) match [$some {settings $notice}, $none {reminders $notice}] → notice.
+  notice match [$none {step}, $some {step telling _}]
 }.
 
 core {labels of Device $device} Labels {labels of (device $words)}.
@@ -805,7 +826,13 @@ shell {
   clean the files of (workspace of kept) in folder.
   (value of (file for (settings file) in folder) as "settings" or (first settings) at now telling ((labels of device) $damagedSettings)) match [
     $failed {failed with _},
-    $succeeded {succeeded with (step for kept and _ with names of device)}
+    $succeeded {
+      _ → settings.
+      (value of (file for (reminders file) in folder) as "reminders" or (no reminders) at now telling ((labels of device) $damagedReminders)) match [
+        $failed {failed with _},
+        $succeeded {succeeded with (step for kept and settings and _ with names of device)}
+      ]
+    }
   ]
 }.
 

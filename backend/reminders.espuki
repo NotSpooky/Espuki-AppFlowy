@@ -1,0 +1,259 @@
+# The reminders of a workspace: every day in a text and every date in a cell that has one. The app finds them again in what a
+# person changes and in what it opens, and keeps the list in a file, so it knows them without reading all the pages.
+import "lists.espuki" only [{_ is there}].
+
+import "types" only [{_ in _}].
+
+import "columns.espuki" only [Cell, Column].
+
+import "blocks.espuki" only [{_ written with _}, {paragraph}, {written part of _}, BlockTree, BlockContent].
+
+import "reminder_times.espuki".
+
+import "moments.espuki" only [ClockTime, Day].
+
+import "identifiers.espuki" only [BlockId, FieldId, PageId, RowId].
+
+import "document.espuki" only [Document, Operation, {_ of _}].
+
+import "relations.espuki" only [{title of _ in _}].
+
+import "database.espuki" only [Database, DatabaseOperation].
+
+import "written_markdown.espuki" only [PageNamer, {_ in plain letters named by _}].
+
+# Where a reminder is: in a text of a document, which is the one of a page or of a row, or in a cell.
+Sum [
+  $text (Struct [$page PageId, $row RowId?, $block BlockId]),
+  $cell (Struct [$page PageId, $row RowId, $field FieldId])
+] → ReminderPlace.
+
+# One that waits did not come yet. The others came, and the person did not see them, saw them, or put them away.
+Sum [$waiting Nothing, $unread Nothing, $read Nothing, $archived Nothing] → ReminderState.
+
+# What makes a reminder the same one after the app finds it again. At another time it is a new one.
+# @contract kept-files
+Struct [$place ReminderPlace, $due Integer] → ReminderKey.
+
+# The names of pages, blocks, rows and fields have no spaces.
+core {name of ReminderKey $key} U8String {
+  (key $place) match [
+    $text {
+      [
+        "text",
+        U8String of (_ $page),
+        (_ $row) match [$none {""}, $some {U8String of _}],
+        U8String of (_ $block)
+      ]
+    },
+    $cell {["cell", U8String of (_ $page), U8String of (_ $row), U8String of (_ $field)]}
+  ] → names.
+  (names followed by [U8String of (key $due)]) separated by " "
+}.
+
+# The day and the time that it is about, and the text beside it or the title of its row.
+# @contract kept-files
+Struct [
+  $key ReminderKey,
+  $day Day,
+  $time ClockTime?,
+  $text U8String,
+  $state ReminderState
+] → Reminder.
+
+# A file that can have reminders: the one of a page or the one of the document of a row.
+Struct [$page PageId, $row RowId?] → ReminderSource.
+
+core {source of ReminderPlace $place} ReminderSource {
+  place match [
+    $text {ReminderSource [$page (_ $page), $row (_ $row)]},
+    $cell {ReminderSource [$page (_ $page), $row nothing]}
+  ]
+}.
+
+core {page of Reminder $reminder} PageId {((source of ((reminder $key) $place)) $page)}.
+
+# How much of a text the list keeps.
+core {letters of a reminder} NaturalNumber {200}.
+
+core {
+  reminder at ReminderPlace $place for Day $day and ClockTime? $time with ReminderChoice $choice about U8String $text
+} Reminder {
+  Reminder [
+    $key (ReminderKey [$place place, $due (choice for day and time)]),
+    $day day,
+    $time time,
+    $text (U8String of (first (letters of a reminder) of ((List of Char) of text))),
+    $state (ReminderState [$waiting nothing])
+  ]
+}.
+
+# --- In documents ---
+
+core {moments with reminders in BlockContent $content} (List of NamedMoment) {
+  (written part of content) match [
+    $none {[]},
+    $some {
+      ((_ $text) $runs) map {((_ $style) $mention) match [$some {$moment in _}, $none {nothing}]}; keep {_ is there}; map {_!}; keep {(_ $reminder) is there}
+    }
+  ]
+}.
+
+core {
+  reminders of Document $document in ReminderSource $source named by PageNamer $name
+} (List of Reminder) {
+  flattened ((entries of (document $placed)) map {
+    _ → entry.
+    (entry $value) $content → content.
+    (moments with reminders in content) map {
+      _ → named.
+      ReminderPlace [$text [$page (source $page), $row (source $row), $block (entry $key)]] → place.
+      reminder at place for (named $day) and (named $time) with (named $reminder)! about (((written part of content)! $text) in plain letters named by name)
+    }
+  })
+}.
+
+core {(List of BlockTree) $trees have a reminder} Boolean {
+  trees any {
+    ((length of (moments with reminders in (_ $content))) greater than 0) or ((_ $inside) have a reminder)
+  }
+}.
+
+# Whether a change of a document can have changed its reminders, or the text of one.
+core {Operation $operation changes the reminders of Document $document} Boolean {
+  operation match [
+    [$inserted, $removed] {(_ $blocks) have a reminder},
+    $moved {false},
+    $turned {
+      _ → change.
+      ([change $before, change $after]) any {(length of (moments with reminders in _)) greater than 0}
+    },
+    $edited {
+      _ → change.
+      (moments with reminders in (paragraph written with (change $removed))) → before.
+      (((change $block) of document) match [$none {[]}, $some {moments with reminders in (_ $content)}]) → after.
+      ((length of before) greater than 0) or ((length of after) greater than 0)
+    }
+  ]
+}.
+
+# --- In databases ---
+
+core {Column $column has a reminder} Boolean {
+  ($date in column) match [
+    $none {false},
+    $some {(entries of (_ $cells)) any {((_ $value) $reminder) is there}}
+  ]
+}.
+
+core {Cell? $cell has a reminder} Boolean {
+  cell match [
+    $none {false},
+    $some {($date in _) match [$none {false}, $some {(_ $reminder) is there}]}
+  ]
+}.
+
+core {reminders of Database $database on PageId $page} (List of Reminder) {
+  flattened ((entries of (database $fields)) map {
+    _ → field.
+    ($date in ((field $value) $column)) match [
+      $none {[]},
+      $some {
+        (entries of (_ $cells)) keep {((_ $value) $reminder) is there}; map {
+          _ → entry.
+          (entry $value) $start → start.
+          ReminderPlace [$cell [$page page, $row (entry $key), $field (field $key)]] → place.
+          reminder at place for (start $day) and (start $time) with ((entry $value) $reminder)! about (title of (entry $key) in database)
+        }
+      }
+    ]
+  })
+}.
+
+core {Reminder $reminder is in a cell of RowId $row on PageId $page} Boolean {
+  ((reminder $key) $place) match [$text {false}, $cell {((_ $page) equals page) and ((_ $row) equals row)}]
+}.
+
+# Whether a change of a database can have changed its reminders, or the title of a row with one.
+core {
+  DatabaseOperation $operation changes the reminders (List of Reminder) $known of PageId $page
+} Boolean {
+  operation match [
+    [$rowAdded, $rowRemoved] {(_ $cells) any {((Cell?) of (_ $cell)) has a reminder}},
+    $cellSet {
+      _ → set.
+      (((set $before) has a reminder) or ((set $after) has a reminder)) match [$true {true}, $false {known any {_ is in a cell of (set $row) on page}}]
+    },
+    [$fieldAdded, $fieldRemoved] {((_ $field) $column) has a reminder},
+    $fieldTurned {
+      (((_ $before) $column) has a reminder) or (((_ $after) $column) has a reminder)
+    },
+    [
+      $rowMoved,
+      $rowNoted,
+      $fieldNamed,
+      $fieldSet,
+      $viewAdded,
+      $viewRemoved,
+      $viewMoved,
+      $viewSet
+    ] {false}
+  ]
+}.
+
+# --- The list ---
+
+core {Reminder $reminder in ReminderState $state} Reminder {reminder with [$state state]}.
+
+# The list after the app looked for the reminders of a file, at a time in minutes on the clock. The ones that it knew stay
+# as they were. A new one whose time is over is there without a message, as in the original.
+core {
+  (List of Reminder) $known with (List of Reminder) $found in ReminderSource $source at Integer $now
+} (List of Reminder) {
+  known keep {(source of ((_ $key) $place)) equals source} → before.
+  ((length of before) equals 0) and ((length of found) equals 0) → hasNone.
+  hasNone match [
+    $true {known},
+    $false {
+      (Map [$key U8String, $value ReminderState]) of (before map {[$key (name of (_ $key)), $value (_ $state)]}) → states.
+      # A text can name the same day two times.
+      (Map [$key U8String, $value Reminder]) of (found map {[$key (name of (_ $key)), $value _]}) → different.
+      (entries of different) map {
+        _ $value → reminder.
+        reminder in ((states at (name of (reminder $key))) match [
+          $some {_},
+          $none {
+            (((reminder $key) $due) at most now) match [
+              $true {ReminderState [$unread nothing]},
+              $false {ReminderState [$waiting nothing]}
+            ]
+          }
+        ])
+      } → after.
+      (before equals after) match [
+        $true {known},
+        $false {
+          (known keep {not ((source of ((_ $key) $place)) equals source)}) followed by after
+        }
+      ]
+    }
+  ]
+}.
+
+core {Reminder $reminder waits} Boolean {(reminder $state) equals (ReminderState [$waiting nothing])}.
+
+core {Reminder $reminder is unread} Boolean {(reminder $state) equals (ReminderState [$unread nothing])}.
+
+# What the lists of the person show, the last one first.
+Sum [$inbox Nothing, $unread Nothing, $archived Nothing] → ReminderList.
+
+core {(List of Reminder) $reminders shown in ReminderList $list} (List of Reminder) {
+  reminders keep {
+    (_ $state) match [
+      $waiting {false},
+      $unread {not (list equals (ReminderList [$archived nothing]))},
+      $read {list equals (ReminderList [$inbox nothing])},
+      $archived {list equals (ReminderList [$archived nothing])}
+    ]
+  }; sorted by {(_ $key) $due}; reversed _
+}.

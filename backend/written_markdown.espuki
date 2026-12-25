@@ -1,13 +1,23 @@
 # Documents as Markdown and as plain text, for the files that a person exports. The signs are the ones of the original
 # (`editor_plugins/parsers` and the encoder of `appflowy-editor`), and `markdown.espuki` reads them again. What Markdown has no
 # words for is lost: colors, alignment, widths, columns, toggles and empty paragraphs (`COVERAGE.md` has the list).
+import "reminder_times.espuki" only [{text of the moment _}, {_ in words}].
+
 import "lists.espuki" only [{_ is there}].
 
-import "moments.espuki" only [{_ as _}, DateFormat].
+import "moments.espuki" only [{_ as _}].
 
 import "markdown.espuki" only [{_ is blank}, {trimmed _}, {number at the start of _}, {_ is a part of a word}].
 
-import "rich_text.espuki" only [{letters of _}, RichText, TextRun, {_ is a space}, Mention, TextStyle].
+import "rich_text.espuki" only [
+  {moment that _ names},
+  {letters of _},
+  RichText,
+  TextRun,
+  {_ is a space},
+  Mention,
+  TextStyle
+].
 
 import "identifiers.espuki" only [PageId].
 
@@ -101,14 +111,9 @@ core {address U8String $address in a link} U8String {
 core {Mention $mention named by PageNamer $name} U8String {
   mention match [
     $page {["[@", escaped (name of _), "](page:", U8String of _, ")"] separated by ""},
-    $day {
-      [
-        "[@",
-        _ as (DateFormat [$friendly nothing]),
-        "](date:",
-        _ as (DateFormat [$iso nothing]),
-        ")"
-      ] separated by ""
+    [$day, $moment] {
+      (moment that mention names)! → named.
+      ["[@", named in words, "](date:", text of the moment named, ")"] separated by ""
     }
   ]
 }.
@@ -414,7 +419,7 @@ core {RichText $text in plain letters named by PageNamer $name} U8String {
       $some {
         _ match [
           $page {["@", name of _] separated by ""},
-          $day {["@", _ as (DateFormat [$friendly nothing])] separated by ""}
+          [$day, $moment] {["@", (moment that ((run $style) $mention)! names)! in words] separated by ""}
         ]
       }
     ]

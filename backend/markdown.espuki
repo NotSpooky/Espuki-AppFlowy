@@ -4,6 +4,8 @@
 
 # The signs that a `\` before them turns into letters. While the reader looks for signs, a character that no text has stands
 # for each of them.
+import "reminder_times.espuki" only [{moment in _}].
+
 import "regions.espuki" only [{whole _}, {usual column}].
 
 import "emojis.espuki" only [{_ is an emoji}].
@@ -31,11 +33,10 @@ import "blocks.espuki" only [
   BlockTree
 ].
 
-import "moments.espuki" only [{day in _}].
-
 import "media.espuki" only [{_ is an image}, {file name from _}, FileName].
 
 import "rich_text.espuki" only [
+  {naming _},
   {plain _},
   {mention sign},
   {link to _},
@@ -259,7 +260,7 @@ core {mention in FoundLink $found} Mention? {
         $none {
           ((found $address) begins with "date:") match [
             $true {
-              (day in ((found $address) without first "date:")) match [$none {nothing}, $some {Mention [$day _]}]
+              (moment in ((found $address) without first "date:")) match [$none {nothing}, $some {naming _}]
             },
             $false {nothing}
           ]

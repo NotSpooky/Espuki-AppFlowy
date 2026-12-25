@@ -145,20 +145,17 @@ core {date in U8String $text} DateCell? {
   (seconds in text) match [
     $some {
       day of (Moment [$milliseconds (_ times 1000)!, $offset 0]) → day.
-      DateCell [$start (DateSpot [$day day, $time nothing]), $end nothing]
+      only (DateSpot [$day day, $time nothing])
     },
     $none {
       (day in text) match [
-        $some {DateCell [$start (DateSpot [$day _, $time nothing]), $end nothing]},
+        $some {only (DateSpot [$day _, $time nothing])},
         $none {
           # A day and a time after it: `2022-03-14 18:05` or `2022-03-14 06:05 PM`.
           text split by " " → words.
           day in (words at 0) → day.
           time in ((words without first 1) separated by " ") → time.
-          ((day equals nothing) or (time equals nothing)) match [
-            $true {nothing},
-            $false {DateCell [$start (DateSpot [$day day!, $time time]), $end nothing]}
-          ]
+          ((day equals nothing) or (time equals nothing)) match [$true {nothing}, $false {only (DateSpot [$day day!, $time time])}]
         }
       ]
     }

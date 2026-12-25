@@ -71,7 +71,7 @@ The paths in the column "Original" are short:
 | Color of the text and of its background | `editor/desktop_toolbar/color_picker.dart` | part | `writing.mjs`. The colors with a name, and no own colors |
 | Links | `editor/desktop_toolbar/link` | done | `shortcuts.espuki`, `mentions.espuki`, `mentions.mjs`, `safety.espuki`: to addresses and to pages, with a menu to open, copy, change or remove one |
 | Font and size of a text | `editor/font` | not yet | |
-| Mention of a page or a date | `editor/mention`, `lib/plugins/inline_actions` | part | `mentions.espuki`, `mentions.mjs`. No reminders, no `[[` or `+` to open the menu, and no mention of a block |
+| Mention of a page or a date | `editor/mention`, `lib/plugins/inline_actions` | part | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. No `[[` or `+` to open the menu, and no mention of a block |
 | Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The 201 emojis of the icons |
 
 ## Documents: writing
@@ -115,7 +115,7 @@ The paths in the column "Original" are short:
 | Fields: add, insert left and right, rename, duplicate, move, hide, resize, clear, delete | `lib/plugins/database/widgets/field` | done | `tables.espuki`, `databases.mjs` |
 | Wrap the text of a column, icons of fields, compact mode | `lib/plugins/database/widgets/field` | not yet | Every row of a grid has the same height |
 | Text, number with 36 formats, checkbox, URL | `rust/flowy-database2/src/services/field/type_options` | done | `amounts.espuki`, `conversions.espuki`, `databases.mjs` |
-| Date and time, with an end | `rust/flowy-database2/src/services/field/type_options/date_type_option` | part | `moments.espuki`, `tables.espuki`. Six formats and the clock of 12 or 24 hours. The picker is the one of the browser. No reminders |
+| Date and time, with an end | `rust/flowy-database2/src/services/field/type_options/date_type_option` | part | `moments.espuki`, `tables.espuki`. Six formats and the clock of 12 or 24 hours. The picker is the one of the browser |
 | Select and multiselect: options with colors, in an order | `rust/flowy-database2/src/services/field/type_options/selection_type_option` | done | `conversions.espuki`, `tables.espuki`, `databases.mjs` |
 | Checklist | `rust/flowy-database2/src/services/field/type_options/checklist_type_option` | part | `arranging.espuki`, `tables.espuki`, `databases.mjs`: also the order of its items. Nothing hides the ones that are done |
 | Created and modified times | `rust/flowy-database2/src/services/field/type_options/timestamp_type_option` | done | `moments.espuki`, `tables.espuki` |
@@ -146,7 +146,7 @@ The paths in the column "Original" are short:
 | Font, size and width of a document | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. No height of the lines |
 | Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | part | `preferences.espuki`, `settings.mjs`: for the days in a text and for new calendars. A field of a database has its own format |
 | Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person writes the path, because a page of a browser cannot choose a folder of the computer |
-| Reminders and notifications | `lib/user/application/reminder` | not yet | |
+| Reminders and notifications | `lib/user/application/reminder`, `lib/workspace/presentation/notifications` | part | `reminders.espuki`, `reminders.mjs`. The choices, the inbox, the unread and the archived ones. They come while the app runs, and the ones that came before show at the next start. They show in the page, not as messages of the system. `@remind` gives a reminder at 9:00 of its day, and the original one a day after this moment. A page that came with a copy or a file has reminders from the first time that somebody opens it |
 
 ## Mobile
 
@@ -171,7 +171,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 
 ## Languages
 
-The app has 511 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 543 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -179,39 +179,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| English (GB) (`en-GB`) | 354 | 69 % |
-| 繁體中文 (`zh-TW`) | 353 | 69 % |
-| 한국어 (`ko-KR`) | 352 | 69 % |
-| русский (`ru-RU`) | 352 | 69 % |
-| العربية (`ar-SA`) | 351 | 69 % |
-| 日本語 (`ja-JP`) | 342 | 67 % |
-| Türkçe (`tr-TR`) | 342 | 67 % |
-| Français (FR) (`fr-FR`) | 339 | 66 % |
-| ไทย (`th-TH`) | 339 | 66 % |
-| Tiếng Việt (`vi-VN`) | 323 | 63 % |
-| मराठी (`mr-IN`) | 319 | 62 % |
-| українська (`uk-UA`) | 318 | 62 % |
-| Deutsch (`de-DE`) | 315 | 62 % |
-| עברית (`he`) | 314 | 61 % |
-| 简体中文 (`zh-CN`) | 302 | 59 % |
-| Español (`es-VE`) | 281 | 55 % |
-| Italiano (`it-IT`) | 270 | 53 % |
-| Português (`pt-BR`) | 251 | 49 % |
-| Français (CA) (`fr-CA`) | 250 | 49 % |
-| Čeština (`cs-CZ`) | 244 | 48 % |
-| Polski (`pl-PL`) | 233 | 46 % |
-| Bahasa Indonesia (`id-ID`) | 215 | 42 % |
-| کوردی سۆرانی (`ckb-KU`) | 207 | 41 % |
-| አማርኛ (`am-ET`) | 199 | 39 % |
-| Português (PT) (`pt-PT`) | 198 | 39 % |
-| Català (`ca-ES`) | 188 | 37 % |
-| हिन्दी (`hin`) | 186 | 36 % |
-| اردو (`ur`) | 184 | 36 % |
-| فارسی (`fa`) | 174 | 34 % |
-| Euskera (`eu-ES`) | 159 | 31 % |
-| Magyar (`hu-HU`) | 156 | 31 % |
-| Svenska (`sv-SE`) | 156 | 31 % |
-| Ελληνικά (`el-GR`) | 95 | 19 % |
+| 繁體中文 (`zh-TW`) | 384 | 71 % |
+| English (GB) (`en-GB`) | 383 | 71 % |
+| العربية (`ar-SA`) | 382 | 70 % |
+| русский (`ru-RU`) | 382 | 70 % |
+| 한국어 (`ko-KR`) | 381 | 70 % |
+| 日本語 (`ja-JP`) | 371 | 68 % |
+| Türkçe (`tr-TR`) | 371 | 68 % |
+| Français (FR) (`fr-FR`) | 368 | 68 % |
+| ไทย (`th-TH`) | 368 | 68 % |
+| Tiếng Việt (`vi-VN`) | 352 | 65 % |
+| українська (`uk-UA`) | 347 | 64 % |
+| Deutsch (`de-DE`) | 344 | 63 % |
+| मराठी (`mr-IN`) | 337 | 62 % |
+| עברית (`he`) | 334 | 62 % |
+| 简体中文 (`zh-CN`) | 320 | 59 % |
+| Español (`es-VE`) | 301 | 55 % |
+| Italiano (`it-IT`) | 289 | 53 % |
+| Français (CA) (`fr-CA`) | 269 | 50 % |
+| Português (`pt-BR`) | 260 | 48 % |
+| Čeština (`cs-CZ`) | 253 | 47 % |
+| Polski (`pl-PL`) | 242 | 45 % |
+| Bahasa Indonesia (`id-ID`) | 224 | 41 % |
+| አማርኛ (`am-ET`) | 208 | 38 % |
+| کوردی سۆرانی (`ckb-KU`) | 208 | 38 % |
+| Português (PT) (`pt-PT`) | 205 | 38 % |
+| Català (`ca-ES`) | 189 | 35 % |
+| हिन्दी (`hin`) | 186 | 34 % |
+| اردو (`ur`) | 184 | 34 % |
+| فارسی (`fa`) | 174 | 32 % |
+| Euskera (`eu-ES`) | 159 | 29 % |
+| Svenska (`sv-SE`) | 157 | 29 % |
+| Magyar (`hu-HU`) | 156 | 29 % |
+| Ελληνικά (`el-GR`) | 96 | 18 % |
 
 ## What is different on purpose
 
