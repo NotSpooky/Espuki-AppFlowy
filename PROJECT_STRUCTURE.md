@@ -142,9 +142,9 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
   the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
   read something, all of them stay for another start.
-- The version of the form is 6. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
-  version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, and version 5
-  no formulas.
+- The version of the form is 7. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
+  version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, version 5 no
+  formulas, and version 6 no mentions of blocks.
   Their files open as they are, and the next save writes them in the new form.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.

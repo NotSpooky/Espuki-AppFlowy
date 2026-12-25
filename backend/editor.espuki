@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "texts" only [{trimmed _}].
+
 import "code_sheets.espuki" only [{sheet for _ of _ in _ after _}, CodeSheet, CodeSight].
 
 import "icons.espuki" only [{new icon picker}, IconPicker].
@@ -53,6 +55,7 @@ import "block_tables.espuki" only [
 ].
 
 import "blocks.espuki" only [
+  {_ written with _},
   Gallery,
   {new _ around _},
   PictureWidth,
@@ -102,7 +105,7 @@ import "editing.espuki" only [
 
 import "history.espuki".
 
-import "identifiers.espuki" only [PageId, BlockId, Names].
+import "identifiers.espuki" only [{spot of _}, {whole page _}, PageSpot, BlockId, Names].
 
 import "kinds.espuki" only [{signs}, {letters of the sign _}, Sign, Choice].
 
@@ -111,6 +114,7 @@ import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain 
 import "pasted_pages.espuki" only [PagePart, {blocks in the page _}].
 
 import "rich_text.espuki" only [
+  {mention in the address _},
   {moment that _ names},
   {rich text of _},
   Mention,
@@ -184,12 +188,13 @@ Sum [
   # The buttons beside a block.
   $added BlockId,
   $opened BlockId,
-  # A press on a link, on the mention of a day or on a formula, by the place of its letter, and on a page.
+  # A press on a link, on the mention of a day or on a formula, by the place of its letter, and on a page or on the mention of a
+  # block.
   $openedLink (Struct [$block BlockId, $at NaturalNumber]),
   # A press on a formula that is a block, and the shortcut that makes one of the selection.
   $openedFormula BlockId,
   $turnedFormula Nothing,
-  $openedPage PageId,
+  $openedPage PageSpot,
   # The blocks with a database, or with formulas near the window. The app draws a part of the page for each one.
   $placed (List of BlockId),
   # The code that a person sees, or nearly.
@@ -297,8 +302,8 @@ Struct [
   # What a person looks for in the document, while its bar is open.
   $search Search?,
   $copy Copy?,
-  # The pages that the document names or named before. The page of the editor gets their names with the blocks.
-  $named (List of PageId),
+  # The pages and the blocks that the document names or named before. The page of the editor gets their names with the blocks.
+  $named (List of PageSpot),
   $placed (List of BlockId),
   # The code that the page shows, and its colors.
   $sights (List of CodeSight),
@@ -349,40 +354,45 @@ core {Panel $panel after a change to Document $document} Panel {
   ]
 }.
 
-# --- The pages that a document names ---
+# --- The pages and the blocks that a document names ---
 
-core {pages named in RichText $text} (List of PageId) {
+core {places named in RichText $text} (List of PageSpot) {
   flattened ((text $runs) map {
-    ((_ $style) $mention) match [$none {[]}, $some {_ match [$page {[_]}, [$day, $moment, $formula] {[]}]}]
+    ((_ $style) $mention) match [
+      $none {[]},
+      $some {
+        _ match [$page {[whole page _]}, $block {[spot of _]}, [$day, $moment, $formula] {[]}]
+      }
+    ]
   })
 }.
 
-core {pages named in BlockContent $content} (List of PageId) {
+core {places named in BlockContent $content} (List of PageSpot) {
   (written part of content) match [
-    $some {pages named in (_ $text)},
-    $none {($page in content) match [$none {[]}, $some {[_]}]}
+    $some {places named in (_ $text)},
+    $none {($page in content) match [$none {[]}, $some {[whole page _]}]}
   ]
 }.
 
-core {pages named in (List of BlockTree) $trees} (List of PageId) {
+core {places named in (List of BlockTree) $trees} (List of PageSpot) {
   flattened (trees map {
     _ → tree.
-    (pages named in (tree $content)) followed by (pages named in (tree $inside))
+    (places named in (tree $content)) followed by (places named in (tree $inside))
   })
 }.
 
-core {pages named in PageStep $step} (List of PageId) {
+core {places named in PageStep $step} (List of PageSpot) {
   step match [
-    $put {pages named in (_ $blocks)},
-    $shown {pages named in (_ $content)},
+    $put {places named in (_ $blocks)},
+    $shown {places named in (_ $content)},
     [$taken, $moved] {[]}
   ]
 }.
 
-# Each page once. Most steps name none.
-core {(List of PageId) $pages with the ones of (List of PageStep) $steps} (List of PageId) {
-  flattened (steps map {pages named in _}) → more.
-  ((length of more) equals 0) match [$true {pages}, $false {(pages followed by more) once each}]
+# Each place once. Most steps name none.
+core {(List of PageSpot) $places with the ones of (List of PageStep) $steps} (List of PageSpot) {
+  flattened (steps map {places named in _}) → more.
+  ((length of more) equals 0) match [$true {places}, $false {(places followed by more) once each}]
 }.
 
 core {start (List of BlockTree) $trees} PageStep {PageStep [$put [$parent nothing, $after nothing, $blocks trees]]}.
@@ -408,7 +418,7 @@ core {editor of Document $document with Names $names} Editor {
     $panel (no panel),
     $search nothing,
     $copy nothing,
-    $named (((List of PageId) of []) with the ones of steps),
+    $named (((List of PageSpot) of []) with the ones of steps),
     $placed [],
     $sights [],
     $sheets [],
@@ -900,7 +910,14 @@ core {caret is in code in Draft $draft} Boolean {
   ]
 }.
 
-# What a paste does: letters in code, a link on a selected text, or blocks.
+# The mentions that a text stands for, when each of its lines is the address of a page or of a block.
+core {mentions in the addresses U8String $text} (List of Mention) {
+  (trimmed text) split by "\n" → lines.
+  values in (lines map {mention in the address (trimmed _)}) → mentions.
+  ((length of mentions) equals (length of lines)) match [$true {mentions}, $false {[]}]
+}.
+
+# What a paste does: letters in code, a mention for the address of a block, a link on a selected text, or blocks.
 core {
   Draft $draft after pasting U8String $text or the page (List of PagePart) $page or the copy (List of BlockTree) $copy plainly Boolean $isPlain
 } Draft {
@@ -914,11 +931,17 @@ core {
           isPlain match [
             $true {blocks in the plain text text},
             $false {
+              mentions in the addresses text → mentions.
               ((length of copy) greater than 0) match [
                 $true {copy},
                 $false {
-                  blocks in the page page → blocks.
-                  ((length of blocks) greater than 0) match [$true {blocks}, $false {blocks in the markdown text}]
+                  ((length of mentions) greater than 0) match [
+                    $true {mentions map {new (paragraph written with (mention of _)) around []}},
+                    $false {
+                      blocks in the page page → blocks.
+                      ((length of blocks) greater than 0) match [$true {blocks}, $false {blocks in the markdown text}]
+                    }
+                  ]
                 }
               ]
             }
@@ -1177,7 +1200,7 @@ core {
             $none {editor},
             $some {
               _ match [
-                $page {editor},
+                [$page, $block] {editor},
                 $formula {editor opening (Panel [$formula (OpenFormula [$block block, $at at, $tex _])])},
                 [$day, $moment] {
                   editor opening (Panel [$day (DayPlace [$block block, $at at, $named (moment that mention! names)!])])

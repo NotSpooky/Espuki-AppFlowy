@@ -26,6 +26,8 @@ import "types" only [{variants of _}].
 import "pasted_pages.espuki" only [{raw letters of _}, PageElement, PagePart].
 
 import "rich_text.espuki" only [
+  {block in the address _},
+  {address of _},
   {word of _},
   {naming _},
   {moment that _ names},
@@ -138,6 +140,7 @@ core {marks of TextStyle $style} (List of U8String) {
       $some {
         _ match [
           $page {["page-", U8String of _] separated by ""},
+          $block {["block-", address of _] separated by ""},
           $formula {["formula-", _] separated by ""},
           [$day, $moment] {
             ["day-", text of the moment (moment that (style $mention)! names)!] separated by ""
@@ -161,6 +164,7 @@ core {TextRun $run as html named by PageNamer $name} U8String {
     $some {
       _ match [
         $page {html (["@", name of _] separated by "")},
+        $block {html (["@", name of (_ $page)] separated by "")},
         $formula {html _},
         [$day, $moment] {["@", (moment that (style $mention)! names)! in words] separated by ""}
       ] → shown.
@@ -457,17 +461,21 @@ core {style in (List of U8String) $marks} TextStyle {
 }.
 
 core {mention in (List of U8String) $marks} Mention? {
-  (value after "page-" in marks) match [
-    $some {(page identifier from _) match [$none {nothing}, $some {Mention [$page _]}]},
-    $none {
-      (value after "day-" in marks) match [
-        $none {
-          (value after "formula-" in marks) match [$none {nothing}, $some {Mention [$formula _]}]
-        },
-        $some {(moment in _) match [$none {nothing}, $some {naming _}]}
-      ]
-    }
-  ]
+  [
+    (value after "page-" in marks) match [
+      $none {(Mention?) of nothing},
+      $some {(page identifier from _) match [$none {nothing}, $some {Mention [$page _]}]}
+    ],
+    (value after "block-" in marks) match [
+      $none {(Mention?) of nothing},
+      $some {(block in the address _) match [$none {nothing}, $some {Mention [$block _]}]}
+    ],
+    (value after "day-" in marks) match [
+      $none {(Mention?) of nothing},
+      $some {(moment in _) match [$none {nothing}, $some {naming _}]}
+    ],
+    (value after "formula-" in marks) match [$none {(Mention?) of nothing}, $some {Mention [$formula _]}]
+  ]; values in _; first of _
 }.
 
 core {runs in PagePart $part} (List of TextRun) {

@@ -61,7 +61,7 @@ import "files.espuki".
 
 import "html/pages.espuki" only [{Page of _}, {send _ to _}].
 
-import "identifiers.espuki" only [Names, PageId, RowId, {names from _}].
+import "identifiers.espuki" only [{whole page _}, PageSpot, BlockPlace, Names, PageId, RowId, {names from _}].
 
 import "kept.espuki" only [
   {Kept of _},
@@ -228,6 +228,26 @@ shell {App $app reading its related databases in DataFolder $folder at Moment $n
   ]
 }.
 
+# Reads the documents with the blocks that the open one names, one after another. Each block is known after that, also when
+# nobody can read it, so this ends.
+shell {App $app reading the blocks that its document names in DataFolder $folder} App {
+  (first of (blocks to read in app)) match [
+    $none {app},
+    $some {
+      _ → place.
+      text of a page in (read (file with place in folder)) → content.
+      (app with the document around place having content) reading the blocks that its document names in folder
+    }
+  ]
+}.
+
+core {file with BlockPlace $place in DataFolder $folder} KeptFile {
+  (place $row) match [
+    $none {file for page (place $page) in folder},
+    $some {file for row (_ of the page (place $page)) in folder}
+  ]
+}.
+
 # Copies the documents of some rows, one after another, until one fails. A row can say that it has one that is not there,
 # when the app stopped right before it saved it.
 shell {
@@ -295,7 +315,7 @@ shell {
     $read {
       _ → spot.
       app with the file of (page of spot) having (read (file for page (page of spot) in folder)) at now → opened.
-      done (((opened reading its related databases in folder at now) at spot) finding the reminders of (only (file of spot)) at now)
+      done ((((opened reading its related databases in folder at now) reading the blocks that its document names in folder) at spot) finding the reminders of (only (file of spot)) at now)
     },
     $readDatabase {
       _ → next.
@@ -303,9 +323,10 @@ shell {
       done (((app with the database of next having content at now) reading its related databases in folder at now) finding the reminders of (only (file of (whole page next))) at now)
     },
     $readRelated {done (app reading its related databases in folder at now)},
+    $readNamed {done (app reading the blocks that its document names in folder)},
     $readRow {
       _ → spot.
-      done (((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) at the block of spot) finding the reminders of (only (file of the row (row of spot))) at now)
+      done ((((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) reading the blocks that its document names in folder) at the block of spot) finding the reminders of (only (file of the row (row of spot))) at now)
     },
     $forget {
       forget the pages _ in folder.

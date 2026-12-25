@@ -47,7 +47,7 @@ import "html/html.espuki".
 
 import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
 
-import "identifiers.espuki" only [PageId].
+import "identifiers.espuki" only [{whole page _}, PageId].
 
 import "json" only [Json].
 
@@ -100,8 +100,8 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
           action (labels $moveTo) shown as "→" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
           action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover page])),
           action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
-          (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when (page is the open document in app),
-          (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when (page is the open document in app),
+          (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when ((whole page page) is in the open document of app),
+          (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when ((whole page page) is in the open document of app),
           action (labels $collapseAll) shown as "▸" sending (AppEvent [$collapsedAll page]),
           action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page])
         ]

@@ -19,6 +19,7 @@ import "html/widgets.espuki" only [{widget _ showing _}].
 import "transfers.espuki" only [MediaTarget].
 
 import "menu_parts.espuki" only [
+  {copy button for _ called _ in _},
   {choice _ chosen _ sending _},
   {panel called _ as _ around _},
   {backgrounds called _ for _ in _},
@@ -97,7 +98,9 @@ core {chosen BlockId $block in Draft $draft} ChosenBlock? {
   ]
 }.
 
-core {block menu for ChosenBlock $chosen in Labels $labels} (Html of AppEvent) {
+core {
+  block menu for ChosenBlock $chosen with the address U8String $address in Labels $labels
+} (Html of AppEvent) {
   chosen $block → block.
   chosen $content → content.
   look choices of content → looks.
@@ -106,6 +109,7 @@ core {block menu for ChosenBlock $chosen in Labels $labels} (Html of AppEvent) {
     $ul [] [
       block action (labels $delete) shown as "🗑" doing (EditorCommand [$remove block]),
       block action (labels $duplicate) shown as "⧉" doing (EditorCommand [$duplicate block]),
+      $li [] [copy button for address called (labels $copyLinkToBlock) in labels],
       (block action (labels $turnInto) shown as "↻" doing (EditorCommand [$showBlockKinds block])) when (kind has a value),
       (block action (labels $look) shown as "🎨" doing (EditorCommand [$showLook block])) when ((looks $hasColor) or (looks $hasAlignment)),
       (block action (labels $editGallery) shown as "🎞" doing (EditorCommand [$showGallery block])) when (($gallery in content) has a value),

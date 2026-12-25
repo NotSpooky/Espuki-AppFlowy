@@ -4,11 +4,30 @@
 
 import assert from 'node:assert/strict';
 import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { Clipboard } from './tools/dom.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
 
 const inPage = (act, options) => inNewPage(program, act, options);
+
+// Copies the address of a block with its menu, and pastes it at a place of the document.
+const copyAddress = async (page, words) => {
+  page.all('.text').find((node) => node.textContent === words).dispatch('pointermove', { pointerType: 'mouse' });
+  page.press('Click to open menu. Drag to move');
+  await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+  page.press('Copy link to block');
+  await page.until(() => page.offers('Copied'), 'the copy');
+  const address = page.copiedText;
+  assert.match(address, /^page:[a-z0-9-]+(\/[a-z0-9-]+)?#[a-z0-9-]+$/);
+  return address;
+};
+const pasteAt = (writer, text, ...place) => {
+  writer.put(...place);
+  const clipboard = new Clipboard();
+  clipboard.setData('text/plain', text);
+  writer.paste(clipboard);
+};
 
 const tests = {
   async 'should name a page with @, and show its new name when it changes'() {
@@ -68,6 +87,85 @@ const tests = {
       await page.until(() => offered().length >= 2, 'both pages');
       offered()[1].click();
       await page.until(() => page.outline() === 'p [Notes]', 'the mention');
+    });
+  },
+
+  async 'should name a block, show its letters as they are now, and go to it'() {
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline() !== '', 'the first page');
+    await page.add();
+    await page.shows('p');
+    page.fill('Page name', 'Plans');
+    await page.until(() => page.tree().includes('Plans'), 'its name');
+    let { writer } = page;
+    writer.put(0, 0);
+    writer.type('First line');
+    writer.press('Enter');
+    writer.type('See ');
+    await page.shows('p First line\np See |');
+    const address = await copyAddress(page, 'First line');
+    pasteAt(writer, address, 1, 4);
+    await page.until(() => page.plain() === 'p First line\np See [First line]', 'the letters of the block');
+    writer.put(0, 10);
+    writer.type('!');
+    await page.until(() => page.plain() === 'p First line!\np See [First line!]', 'the new letters');
+    page.all('.mention')[0].dispatch('click');
+    await page.shows('p |First line!\np See [First line!]');
+    // In another document, the name of the page is there too.
+    await page.add();
+    await page.shows('p');
+    pasteAt(writer, address, 0, 0);
+    await page.until(() => page.plain() === 'p [Plans - First line!]', 'the page and the letters');
+    page.fill('Page name', 'Other');
+    await page.until(() => page.tree().includes('Other'), 'its name');
+    await page.leave();
+    await app.stop();
+    app = await start(program, folder);
+    page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline() !== '', 'the document');
+    assert.equal(page.plain(), 'p [Plans - First line!]');
+    page.all('.mention')[0].dispatch('click');
+    await page.shows('p |First line!\np See [First line!]');
+    // Without the block, only its page is left.
+    ({ writer } = page);
+    writer.put(0, 0);
+    writer.press('Backspace');
+    writer.put(0, 0, 0, 11);
+    await page.settled();
+    writer.press('Delete');
+    await page.until(() => page.plain() === 'p\np See [Plans]', 'the name of the page');
+    page.press('Other');
+    await page.until(() => page.plain() === 'p [Plans]', 'the name of the page in the other document');
+    page.close();
+    await app.stop();
+  },
+
+  async 'should name a block in the document of a row'() {
+    await inPage(async (page, writer) => {
+      page.fill('Page name', 'Outside');
+      await page.until(() => page.tree().includes('Outside'), 'its name');
+      await page.add('Grid');
+      await page.until(() => page.grid && page.rows().length === 3, 'the grid');
+      page.fill('Page name', 'Things');
+      await page.until(() => page.tree().includes('Things'), 'the name of the grid');
+      page.press('Open as a page', 1);
+      await page.shows('p');
+      writer.put(0, 0);
+      writer.type('Inside a row');
+      await page.shows('p Inside a row|');
+      const address = await copyAddress(page, 'Inside a row');
+      assert(address.includes('/'));
+      page.press('Outside');
+      await page.until(() => page.field('Page name')?.value === 'Outside', 'the other page');
+      pasteAt(writer, address, 0, 0);
+      await page.until(() => page.plain() === 'p [Things - Inside a row]', 'the mention');
+      page.all('.mention')[0].dispatch('click');
+      await page.shows('p |Inside a row');
+      assert(page.field('Name'), 'The page of the row has its title.');
+      page.press('Outside');
+      await page.until(() => page.plain() === 'p [Things - Inside a row]', 'the mention again');
     });
   },
 

@@ -72,7 +72,7 @@ The paths in the column "Original" are short:
 | Color of the text and of its background | `editor/desktop_toolbar/color_picker.dart` | done | `exports.espuki`, `writing.mjs`: the colors with a name, and own colors. An own color has no opacity, which the original lets a person choose |
 | Links | `editor/desktop_toolbar/link` | done | `shortcuts.espuki`, `mentions.espuki`, `mentions.mjs`, `safety.espuki`: to addresses and to pages, with a menu to open, copy, change or remove one |
 | Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`: a font of the device, and not the ones of Google, which need its site. The original has no size for a part of a text |
-| Mention of a page or a date | `editor/mention`, `lib/plugins/inline_actions` | part | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. `[[` and `+` only offer pages. A `+` does it at the start of a word and not before a number, while in the original it does it everywhere. No mention of a block |
+| Mention of a page, a block or a date | `editor/mention`, `lib/plugins/inline_actions` | done | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. `[[` and `+` only offer pages. A `+` does it at the start of a word and not before a number, while in the original it does it everywhere. "Copy link to block" copies an address, whose paste names the block, also in the document of a row |
 | Math equation in a text | `editor/inline_math_equation` | done | `editing.espuki`, `mentions.mjs`, `browser.mjs`: from the selected letters and back, with a button and Ctrl+Shift+E |
 | Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The 201 emojis of the icons |
 
@@ -258,7 +258,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 589 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 590 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -266,21 +266,21 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 403 | 68 % |
-| English (GB) (`en-GB`) | 402 | 68 % |
-| العربية (`ar-SA`) | 401 | 68 % |
-| русский (`ru-RU`) | 401 | 68 % |
-| 한국어 (`ko-KR`) | 400 | 68 % |
-| 日本語 (`ja-JP`) | 389 | 66 % |
-| Türkçe (`tr-TR`) | 389 | 66 % |
-| Français (FR) (`fr-FR`) | 387 | 66 % |
-| ไทย (`th-TH`) | 386 | 66 % |
+| 繁體中文 (`zh-TW`) | 404 | 68 % |
+| English (GB) (`en-GB`) | 403 | 68 % |
+| العربية (`ar-SA`) | 402 | 68 % |
+| русский (`ru-RU`) | 402 | 68 % |
+| 한국어 (`ko-KR`) | 401 | 68 % |
+| 日本語 (`ja-JP`) | 390 | 66 % |
+| Türkçe (`tr-TR`) | 390 | 66 % |
+| Français (FR) (`fr-FR`) | 388 | 66 % |
+| ไทย (`th-TH`) | 387 | 66 % |
 | Tiếng Việt (`vi-VN`) | 370 | 63 % |
 | українська (`uk-UA`) | 365 | 62 % |
-| Deutsch (`de-DE`) | 362 | 61 % |
-| मराठी (`mr-IN`) | 356 | 60 % |
-| עברית (`he`) | 351 | 60 % |
-| 简体中文 (`zh-CN`) | 336 | 57 % |
+| Deutsch (`de-DE`) | 363 | 62 % |
+| मराठी (`mr-IN`) | 357 | 61 % |
+| עברית (`he`) | 351 | 59 % |
+| 简体中文 (`zh-CN`) | 337 | 57 % |
 | Español (`es-VE`) | 318 | 54 % |
 | Italiano (`it-IT`) | 305 | 52 % |
 | Français (CA) (`fr-CA`) | 285 | 48 % |

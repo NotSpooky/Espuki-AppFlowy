@@ -144,7 +144,7 @@ export default function draw(element, first, send, placePart) {
   const outlines = new Set();
   let hasNewHeadings = false;
   let shownMatch;
-  // The names of the pages in the document, which come with the blocks that need them.
+  // The names of the pages and of the blocks that the document names, which come with the blocks that need them.
   let names = new Map();
   // The blocks with a database, or with formulas near the window, and the ones that the program knows about. It draws a part of
   // the page for each database and each formula.
@@ -180,15 +180,19 @@ export default function draw(element, first, send, placePart) {
 
   // --- Drawing ---
 
-  function nameOf(page) {
-    if (!names.has(page)) throw new Error(`The program sent a block that names the page ${page}, and not the name of the page.`);
-    return names.get(page);
+  // A page has one key, and each of its rows and blocks another one.
+  const keyOf = ({ page, row = '', block = '' }) => `${page}/${row}#${block}`;
+
+  function nameOf(key) {
+    if (!names.has(key)) throw new Error(`The program sent a block that names ${key}, and not its name.`);
+    return names.get(key);
   }
 
   const isGone = ({ state }) => state === 'trashed' || state === 'gone';
 
-  function drawPageName(node, page) {
-    const { name, icon, state } = nameOf(page);
+  function drawPageName(node, key) {
+    const { name, icon, state } = nameOf(key);
+    node.setAttribute('data-page', key);
     node.replaceChildren();
     node.insertBefore(create('span', 'page-icon', [icon.sign ? sign(icon.sign) : drawIcon(icon.chosen)]), null);
     node.insertBefore(create('span', 'page-text', [document.createTextNode(state === 'trashed' ? `${name} (${labels.trashHint})` : name)]), null);
@@ -196,14 +200,21 @@ export default function draw(element, first, send, placePart) {
     else node.removeAttribute('data-gone');
   }
 
-  // A mention is one letter of the text, which shows as the name of a page, a day or a formula.
+  // Goes to the page of an element that has its name, or to the block.
+  function openPlace(node) {
+    const { page, row, block } = nameOf(node.getAttribute('data-page'));
+    tell({ openedPage: { page, row, block } }, { withSelection: false });
+  }
+
+  // A mention is one letter of the text, which shows as the name of a page, the letters of a block, a day or a formula.
   function mention(style) {
     const [kind, value] = partsOf(style.mention);
     const node = still(create('span', 'mention'));
     node.setAttribute('data-mention', kind);
     if (kind === 'page') {
-      node.setAttribute('data-page', value);
-      drawPageName(node, value);
+      drawPageName(node, keyOf({ page: value }));
+    } else if (kind === 'block') {
+      drawPageName(node, keyOf(value));
     } else if (kind === 'formula') {
       // The program draws it. For another program it is its text.
       dress(node, style);
@@ -430,9 +441,8 @@ export default function draw(element, first, send, placePart) {
     file: (block, file) => [drawFile(block, file)],
     page: (block, page) => {
       const link = button('page-link', labels.openPage, '');
-      link.setAttribute('data-page', page);
-      drawPageName(link, page);
-      link.addEventListener('click', () => tell({ openedPage: page }, { withSelection: false }));
+      drawPageName(link, keyOf({ page }));
+      link.addEventListener('click', () => openPlace(link));
       return [link];
     },
     // The program draws the database in a part of the page with the name of the block. Nobody writes in it as in a text.
@@ -721,7 +731,7 @@ export default function draw(element, first, send, placePart) {
 
   // Takes the names of the pages, and shows them again in the blocks that are there when one of them changed.
   function showNames() {
-    const next = new Map((shown.pages ?? []).map((page) => [page.page, page]));
+    const next = new Map((shown.pages ?? []).map((place) => [keyOf(place), place]));
     if (isSame([...next], [...names])) return;
     names = next;
     for (const node of root.querySelectorAll('[data-page]')) drawPageName(node, node.getAttribute('data-page'));
@@ -1422,12 +1432,12 @@ export default function draw(element, first, send, placePart) {
     }
   }
 
-  // A press on a mention opens its page or the choice of another day, and one on a link its menu, or the address with Ctrl.
+  // A press on a mention opens its page or its block, or the choice of another day, and one on a link its menu, or the address with Ctrl.
   function pressText(event, block) {
     for (let node = event.target; node && node !== block.text && node !== root; node = node.parentNode) {
       const { sign } = known.get(node) ?? {};
       if (sign && node.getAttribute('data-page') !== null) {
-        tell({ openedPage: node.getAttribute('data-page') }, { withSelection: false });
+        openPlace(node);
         return;
       }
       if (!sign && node.localName !== 'a') continue;

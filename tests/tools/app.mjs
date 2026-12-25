@@ -367,7 +367,7 @@ export function outline(node, margin = '') {
       const classes = (run.getAttribute?.('class') ?? '').split(' ').slice(1);
       const caret = selection.focusNode !== null && run.contains(selection.focusNode) ? selection.focusOffset : null;
       const mention = run.getAttribute?.('data-mention');
-      const data = mention === 'page' ? `[${run.querySelector('.page-text').textContent}]` : mention === 'formula' ? `$${formulaIn(run)}$` : textOf(run);
+      const data = ['page', 'block'].includes(mention) ? `[${run.querySelector('.page-text').textContent}]` : mention === 'formula' ? `$${formulaIn(run)}$` : textOf(run);
       // The browser leaves an empty element where it took the letters away.
       if (data === '' && caret === null) return '';
       const shown = caret === null || caret > data.length ? data : `${data.slice(0, caret)}|${data.slice(caret)}`;

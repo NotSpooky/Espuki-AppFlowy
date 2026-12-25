@@ -2,11 +2,21 @@
 # the words are the ones of the original (`lib/plugins/inline_actions/handlers`,
 # `editor_plugins/sub_page/sub_page_transaction_handler.dart`).
 
+import "optionals" only [{_ or _}].
+
+import "../backend/editor_commands.espuki" only [EditorCommand].
+
+import "../backend/kept.espuki" only [{whole file of _}].
+
+import "../backend/blocks.espuki" only [{_ written with _}, {paragraph}, BlockTree].
+
+import "../backend/editor_view.espuki" only [{_ as _ names it}].
+
 import "../backend/markdown.espuki" only [{trimmed _}].
 
 import "../backend/written_markdown.espuki" only [{plain text of _ named by _}].
 
-import "../backend/document.espuki" only [{trees of _}].
+import "../backend/document.espuki" only [{document of _}, {trees of _}].
 
 import "../backend/page_names.espuki" only [{name of _ in _}].
 
@@ -18,7 +28,7 @@ import "../backend/editor.espuki" only [EditorAction].
 
 import "../backend/workspace.espuki" only [PageKind, {page _ in _}, {order of _}].
 
-import "../backend/identifiers.espuki" only [{page identifier from _}, PageId].
+import "../backend/identifiers.espuki" only [{block identifier from _}, BlockPlace, {page identifier from _}, PageId].
 
 import "../backend/rich_text.espuki".
 
@@ -46,6 +56,89 @@ core {text cases} (List of Case) {
     it should "not go on with a mention" giving (("x" styled as (style for writing in text at 5)) as signs) as "x",
     it should "read a link to a page" giving ((link to "page:a1") match [$none {"nothing"}, $some {U8String of (page of _)!}]) as "a1",
     it should "refuse a page with a name that no page can have" giving ((link to "page:../a") match [$none {"nothing"}, $some {U8String of _}]) as "nothing"
+  ]
+}.
+
+# --- Blocks ---
+
+core {place in U8String $address} U8String {
+  (block in the address address) match [
+    $none {"nothing"},
+    $some {
+      _ → place.
+      [
+        U8String of (place $page),
+        (place $row) match [$none {"no row"}, $some {U8String of _}],
+        U8String of (place $block),
+        address of place
+      ] separated by " "
+    }
+  ]
+}.
+
+core {App $app after pasting U8String $text} App {
+  (editor in app)! → editor.
+  (editor $selection) or (caret at 0 of (first of ((editor $document) $top))!) → selection.
+  app hearing (EditorAction [$pasted [$copy nothing, $page [], $text text, $isPlain false]]) with selection
+}.
+
+# What the page shows for everything that the document names.
+core {names of App $app} U8String {
+  ((editor in app)! $named) map {
+    _ as app names it → named.
+    [
+      (named $icon) match [$sign {_}, $chosen {"another"}],
+      " ",
+      named $name,
+      " (",
+      U8String of ((named $state) match {_ $name}),
+      ")"
+    ] separated by ""
+  }; separated by ", "
+}.
+
+core {places cases} (List of Case) {
+  app with the pages ["Open", "Other"] → app.
+  (page in (app $shown))! → open.
+  app writing "One" → one.
+  (first of (((editor in one)! $document) $top))! → block.
+  BlockPlace [$page open, $row nothing, $block block] → place.
+  one hearing (EditorAction [$enter nothing]) with (caret at 3 of block) → two.
+  two after pasting (address of place) → pasted.
+  # The other page, whose file has a block.
+  (first of (order of (app $workspace)) where {((page _ in (app $workspace))! $name) equals "Other"})! → other.
+  app after pasting (["page:", U8String of other, "#b1\npage:", U8String of other, "#b2"] separated by "") → waiting.
+  (whole file of (document of [
+    BlockTree [
+      $id (block identifier from "b1")!,
+      $content (paragraph written with (plain "  Far away ")),
+      $inside []
+    ]
+  ])!) $text → file.
+  waiting with the document around ((blocks to read in waiting) at 0) having [$succeeded file] → ready.
+  [
+    it should "read the address of a block" giving (place in "page:a1#b2") as "a1 no row b2 page:a1#b2",
+    it should "read the address of a block in a row" giving (place in "page:a1/r3#b2") as "a1 r3 b2 page:a1/r3#b2",
+    it should "refuse an address that names nothing after a sign" giving (([
+      "page:a1",
+      "page:a1#",
+      "page:a1/#b2",
+      "page:a1#b2#c3",
+      "page:a1/r3/s4#b2",
+      "page:../a#b2",
+      "a1#b2"
+    ] map {place in _}) separated by " ") as "nothing nothing nothing nothing nothing nothing nothing",
+    it should "show the letters of a block of the same document" giving (names of pasted) as "¶ One (there)",
+    it should "show them as they are now" giving (names of (pasted hearing (EditorAction [$wrote "!"]) with (caret at 3 of block))) as "¶ One! (there)",
+    it should "show the page of a block that is gone" giving (names of ((pasted after (AppEvent [$command (EditorCommand [$remove block])]) at (today)) $app)) as "📄 Open (there)",
+    it should "ask for the blocks of another document once" giving ([
+      length of (blocks to read in pasted),
+      length of (blocks to read in waiting),
+      length of (blocks to read in ready)
+    ] map {U8String of (Integer of _)!}; separated by " ") as "0 2 0",
+    it should "show the page and the letters of a block of another document" giving (names of ready) as "📄 Other - Far away (there), 📄 Other (there)",
+    it should "only show the page when nobody can read its file" giving (names of (waiting with the document around ((blocks to read in waiting) at 0) having [$failed "gone"])) as "📄 Other (there), 📄 Other (there)",
+    it should "leave a text that is no address as it is" giving (names of (app after pasting "page:a1#b2 and more")) as ""
   ]
 }.
 
@@ -131,6 +224,7 @@ core {block cases} (List of Case) {
 
 shell {main} Nothing {
   check (text cases).
+  check (places cases).
   check (menu cases).
   check (block cases)
 }.

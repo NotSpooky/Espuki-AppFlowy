@@ -12,7 +12,13 @@ import "reminder_times.espuki" only [NamedMoment].
 
 import "moments.espuki" only [Day].
 
-import "identifiers.espuki" only [{page identifier from _}, PageId].
+import "identifiers.espuki" only [
+  {block identifier from _},
+  {row identifier from _},
+  BlockPlace,
+  {page identifier from _},
+  PageId
+].
 
 Sum [
   $gray Nothing,
@@ -59,9 +65,15 @@ core {css of BackgroundColor $color} U8String {
   ]
 }.
 
-# What a text can have in the place of a letter: the name of a page of the workspace, as it is now, a day, a day with a time or a
-# reminder, or a formula in TeX.
-Sum [$page PageId, $day Day, $moment NamedMoment, $formula U8String] → Mention.
+# What a text can have in the place of a letter: the name of a page of the workspace, as it is now, the text of a block, a day, a
+# day with a time or a reminder, or a formula in TeX.
+Sum [
+  $page PageId,
+  $block BlockPlace,
+  $day Day,
+  $moment NamedMoment,
+  $formula U8String
+] → Mention.
 
 # The character that stands for a mention in a text. A person cannot write it.
 core {mention sign} U8String {"￼"}.
@@ -103,6 +115,38 @@ core {page in the address U8String $address} PageId? {
       page identifier from (U8String of (((List of Char) of address) without first 5))
     },
     $false {nothing}
+  ]
+}.
+
+# The address of a block: the one of its page or of its row, and then its name, as in `page:a-1#a-3` or `page:a-1/a-2#a-3`.
+core {address of BlockPlace $place} U8String {
+  [
+    U8String of (link to the page (place $page)),
+    (place $row) match [$none {""}, $some {["/", U8String of _] separated by ""}],
+    "#",
+    U8String of (place $block)
+  ] separated by ""
+}.
+
+core {block in the address U8String $address} BlockPlace? {
+  address split by "#" → parts.
+  (parts at 0) split by "/" → holders.
+  page in the address (holders at 0) → page.
+  (((length of holders) equals 2) match [$true {row identifier from (holders at 1)}, $false {nothing}]) → row.
+  (((length of parts) equals 2) match [$true {block identifier from (parts at 1)}, $false {nothing}]) → block.
+  # Every part of it has to name something.
+  ((length of holders) equals 1) or (row has a value) → isPlaced.
+  isPlaced and ((page has a value) and (block has a value)) → isWhole.
+  isWhole match [$true {BlockPlace [$page page!, $row row, $block block!]}, $false {nothing}]
+}.
+
+# The mention that an address of this app stands for.
+core {mention in the address U8String $address} Mention? {
+  (page in the address address) match [
+    $some {Mention [$page _]},
+    $none {
+      (block in the address address) match [$none {nothing}, $some {Mention [$block _]}]
+    }
   ]
 }.
 
@@ -220,7 +264,7 @@ core {naming NamedMoment $named} Mention {
 
 core {moment that Mention $mention names} NamedMoment? {
   mention match [
-    [$page, $formula] {nothing},
+    [$page, $block, $formula] {nothing},
     $day {NamedMoment [$day _, $time nothing, $reminder nothing]},
     $moment {_}
   ]

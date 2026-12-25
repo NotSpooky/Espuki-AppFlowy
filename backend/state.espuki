@@ -124,7 +124,7 @@ import "searching.espuki" only [
 
 import "table_changes.espuki" only [CellChange].
 
-import "written_markdown.espuki" only [PageNamer].
+import "written_markdown.espuki" only [{_ in plain letters named by _}, PageNamer].
 
 import "page_names.espuki" only [{name of _ in _}].
 
@@ -168,6 +168,7 @@ import "sign_menus.espuki" only [{chosen item of _ in _}, {items in _ from _}, M
 import "block_actions.espuki" only [{_ choosing _ at _}, {copies of _ with _}].
 
 import "blocks.espuki" only [
+  {written part of _},
   {usual callout icon},
   {byte count of _},
   {new _ around _},
@@ -203,6 +204,10 @@ import "editor.espuki" only [
 import "editor_commands.espuki" only [{_ and back to the text}, {_ after _ at _}, EditorCommand].
 
 import "identifiers.espuki" only [
+  {spot of _},
+  {whole page _},
+  PageSpot,
+  BlockPlace,
   {new workspace _ after _},
   WorkspaceId,
   BlockId,
@@ -277,11 +282,6 @@ core {Settings $settings after opening PageId $page} Settings {
   settings with [$last page, $recent (first (most recent pages) of ([page] followed by others))]
 }.
 
-# A page, and what the person goes to there: a row of its database, a block of the document, or both.
-Struct [$page PageId, $row RowId?, $block BlockId?] → PageSpot.
-
-core {whole page PageId $page} PageSpot {PageSpot [$page page, $row nothing, $block nothing]}.
-
 # How a file goes to the disk. After a save that failed, the end of the file can have half of a line, so the next save
 # writes the whole file.
 Struct [$code U8String, $isWhole Boolean] → FileState.
@@ -291,8 +291,17 @@ Struct [$editor TableEditor, $file FileState] → OpenDatabase.
 # The database of a page that a block of the document shows, or why the app cannot read it.
 Struct [$page PageId, $content (Sum [$database OpenDatabase, $damaged U8String])] → InnerDatabase.
 
-# A document with the file that it goes to, and the databases of its blocks that the app read.
-Struct [$editor Editor, $file FileState, $databases (List of InnerDatabase)] → OpenDocument.
+# The letters of a block of another document that the open one names, or none when the block is not there.
+Struct [$place BlockPlace, $letters U8String] → NamedBlock.
+
+# A document with the file that it goes to, and what its blocks show that the app read from other files: databases, and the
+# letters of the blocks that it names.
+Struct [
+  $editor Editor,
+  $file FileState,
+  $databases (List of InnerDatabase),
+  $named (List of NamedBlock)
+] → OpenDocument.
 
 # The page of a row: its document, or why the app cannot read it.
 Struct [$row RowId, $content (Sum [$document OpenDocument, $damaged U8String])] → OpenRow.
@@ -527,6 +536,8 @@ Sum [
   $readDatabase PageId,
   # The databases that the fields of the open ones link to.
   $readRelated Nothing,
+  # The documents with the blocks that the open one names.
+  $readNamed Nothing,
   $forget (List of PageId),
   $forgetRows (List of RowPage),
   # Waits until the disk has some files, or sends `$flushed` after a moment.
@@ -705,9 +716,9 @@ core {place of Shown $shown} Spot? {
   ]
 }.
 
-# Whether the page that a person sees is a document, and this one.
-core {PageId $page is the open document in App $app} Boolean {
-  ((page in (app $shown)) equals page) and (((editor in app) has a value) and ((database in app) equals nothing))
+# Whether a place is in the document that a person writes in: the one of the page, or the one of the open row.
+core {PageSpot $spot is in the open document of App $app} Boolean {
+  ((page in (app $shown)) equals (spot $page)) and (((editor in app) has a value) and ((open row in app) equals (spot $row)))
 }.
 
 core {App $app remembering that PageId $page is open} App {
@@ -728,9 +739,10 @@ core {App $app opening PageSpot $wanted} Step {
         $none {(left equals spot) match [$true {tabs}, $false {tabs going from left}]}
       ] → next.
       app with [$tabs next] → ready.
-      (((wanted $row) equals nothing) and ((wanted $page) is the open document in app)) match [
+      (wanted is in the open document of app) match [
         $true {
-          (((ready remembering that (wanted $page) is open) without a dialog) with [$isTreeOpen false]) at wanted; _ alone
+          ((ready remembering that (wanted $page) is open) without a dialog) with [$isTreeOpen false] → there.
+          (wanted $block) match [$none {there}, $some {there at _ of its document}]; _ alone
         },
         $false {ready loading wanted}
       ]
@@ -828,7 +840,8 @@ core {document from (Kept of Document) $kept with Names $names} OpenDocument {
   OpenDocument [
     $editor (editor of (kept $value) with names),
     $file (file after kept),
-    $databases []
+    $databases [],
+    $named []
   ]
 }.
 
@@ -1009,6 +1022,84 @@ core {databases to read in App $app} (List of PageId) {
       }
     }
   ]
+}.
+
+# --- The blocks that the document names ---
+
+# The most letters of a block that a mention shows. The line cuts a long one before that.
+core {most letters of a mention} NaturalNumber {300}.
+
+core {letters of BlockId $block in Document $document for App $app} U8String {
+  ((block of document) match [$none {nothing}, $some {written part of (_ $content)}]) match [
+    $none {""},
+    $some {
+      (_ $text) in plain letters named by (names in app) → letters.
+      U8String of (first (most letters of a mention) of ((List of Char) of (trimmed letters)))
+    }
+  ]
+}.
+
+# The letters of a block that the document names. The ones of the same document are always as they are now.
+core {letters of BlockPlace $place for App $app} U8String {
+  (document in app) match [
+    $none {""},
+    $some {
+      _ → document.
+      ((spot of place) is in the open document of app) match [
+        $true {letters of (place $block) in ((document $editor) $document) for app},
+        $false {
+          (first of (document $named) where {(_ $place) equals place}) match [$none {""}, $some {_ $letters}]
+        }
+      ]
+    }
+  ]
+}.
+
+# The blocks of other documents that the open one names and that the app did not try to read.
+core {blocks to read in App $app} (List of BlockPlace) {
+  (document in app) match [
+    $none {[]},
+    $some {
+      _ → document.
+      ((document $editor) $named) map {
+        _ → spot.
+        (spot $block) match [
+          $none {nothing},
+          $some {BlockPlace [$page (spot $page), $row (spot $row), $block _]}
+        ]
+      }; values in _; keep {
+        _ → place.
+        (spot of place) is in the open document of app → isHere.
+        (document $named) any {(_ $place) equals place} → isKnown.
+        ((page (place $page) in (app $workspace)) has a value) and (not (isHere or isKnown))
+      }
+    }
+  ]
+}.
+
+core {BlockPlace $one is in the document of BlockPlace $other} Boolean {((one $page) equals (other $page)) and ((one $row) equals (other $row))}.
+
+# The app after it read the document of a block, which can have other ones that the open document names. The mention of a block
+# in a file that nobody can read only shows the name of its page.
+core {
+  App $app with the document around BlockPlace $place having (Result of U8String or U8String) $read
+} App {
+  read match [
+    $failed {nothing},
+    $succeeded {(document in the file _) match [$damaged {nothing}, $kept {_ $value}]}
+  ] → (Document?) found.
+  (blocks to read in app) keep {_ is in the document of place}; map {
+    _ → wanted.
+    NamedBlock [
+      $place wanted,
+      $letters (found match [$none {""}, $some {letters of (wanted $block) in _ for app}])
+    ]
+  } → more.
+  (document in app) match [$none {app}, $some {app with (_ with [$named ((_ $named) followed by more)])}]
+}.
+
+core {Step $step reading the blocks that its document names} Step {
+  ((length of (blocks to read in (step $app))) equals 0) match [$true {step}, $false {step and then (Task [$readNamed nothing])}]
 }.
 
 # --- The databases that the open ones link to ---
@@ -1811,7 +1902,9 @@ core {App $app with the document of RowPage $row having U8String? $text} App {
       (editor of (document of [])! with names) with [$unsaved []] → editor.
       next showing (OpenRow [
         $row (row $row),
-        $content [$document (OpenDocument [$editor editor, $file (new file), $databases []])]
+        $content [
+          $document (OpenDocument [$editor editor, $file (new file), $databases [], $named []])
+        ]
       ]) of (row $page)
     },
     $some {
@@ -2062,7 +2155,7 @@ core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
   (((step $app) unless the lock of ready) following its blocks since ready) with one thing over it since ready → next.
-  (step with [$app next]) reading the databases of its document; _ reading the related databases
+  (step with [$app next]) reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
 }.
 
 core {App $app answering AppEvent $event at Moment $moment} Step {
@@ -2079,7 +2172,8 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
           (message $action) match [
             $menuAccepted {changed taking the chosen item at moment},
             $openedPage {
-              ((_ of (app $workspace)) has a value) match [$true {changed opening _}, $false {changed alone}]
+              _ → spot.
+              (((spot $page) of (app $workspace)) has a value) match [$true {changed opening spot}, $false {changed alone}]
             },
             [
               $looked,

@@ -19,6 +19,7 @@ import "moments.espuki" only [{_ as _}].
 import "markdown.espuki" only [{trimmed _}, {number at the start of _}].
 
 import "rich_text.espuki" only [
+  {address of _},
   {rich text of _},
   {formula in _},
   {moment that _ names},
@@ -152,6 +153,10 @@ core {Mention $mention before Char? $next named by PageNamer $name} U8String {
   mention match [
     $formula {formula _ before next},
     $page {["[@", escaped (name of _), "](page:", U8String of _, ")"] separated by ""},
+    $block {
+      _ → place.
+      ["[@", escaped (name of (place $page)), "](", address of place, ")"] separated by ""
+    },
     [$day, $moment] {
       (moment that mention names)! → named.
       ["[@", named in words, "](date:", text of the moment named, ")"] separated by ""
@@ -484,6 +489,7 @@ core {RichText $text in plain letters named by PageNamer $name} U8String {
       $some {
         _ match [
           $page {["@", name of _] separated by ""},
+          $block {["@", name of (_ $page)] separated by ""},
           $formula {_},
           [$day, $moment] {["@", (moment that ((run $style) $mention)! names)! in words] separated by ""}
         ]
