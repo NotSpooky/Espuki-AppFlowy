@@ -1,0 +1,75 @@
+# The colors of code that changes: after any change, the lines that a person sees have the colors of the whole text read from its
+# start.
+import "tools/cases.espuki".
+
+import "tools/chance.espuki" only [Chance, {chance _}, {_ after _}, {_ below _}].
+
+import "../backend/code_colors.espuki" only [{parts of _ in _}, ColoredLine].
+
+import "../backend/code_languages.espuki" only [{code language _}].
+
+import "../backend/code_sheets.espuki".
+
+import "../backend/identifiers.espuki" only [{names from _}, {new block _ after _}].
+
+import "../backend/rich_text.espuki" only [{plain _}].
+
+core {sight from NaturalNumber $from until NaturalNumber $until} CodeSight {
+  CodeSight [
+    $block (new block 0 after (names from "0123456789abcdef")),
+    $from from,
+    $until until
+  ]
+}.
+
+core {spans of (List of ColoredLine) $lines} (List of (List of CodeSpan)) {
+  lines map {(_ $parts) map {CodeSpan [$size (length of (_ $text)), $kind (_ $kind)]}}
+}.
+
+# Lines that open and close comments, texts and templates, for a change to reach the lines below it.
+core {pieces} (List of U8String) {
+  [
+    "const a = 1;",
+    "/* a comment",
+    "ends */ let b = `text ${a",
+    "} more`; // 😀 last",
+    "",
+    "`",
+    "function name(one) { return \"x\"; }",
+    "  */"
+  ]
+}.
+
+core {(List of U8String) $lines after Chance $chance} (List of U8String) {
+  chance below ((length of lines) plus 1)! → place.
+  (chance after 1) below 4 → removed.
+  (0 until ((chance after 2) below 4)) map {(pieces) at ((chance after (_ plus 3)!) below (length of (pieces)))} → added.
+  ((first place of lines) followed by added) followed by (lines without first (place plus removed)!)
+}.
+
+Struct [$lines (List of U8String), $sheet CodeSheet?, $isRight Boolean] → Reading.
+
+# Whether a sheet has the right colors after each of many changes, while the person also sees other lines.
+core {colors stay right from NaturalNumber $seed} Boolean {
+  chance seed → chance.
+  (1 through 60) fold from (Reading [$lines (pieces), $sheet nothing, $isRight true]) {
+    _ → step.
+    step $accumulated → before.
+    chance after (NaturalNumber of ((step $item) times 11)!)! → now.
+    (before $lines) after now → lines.
+    (now after 8) below 20 → from.
+    sight from from until (from plus ((now after 9) below 12))! → sight.
+    sheet for sight of (plain (lines separated by "\n")) in "JavaScript" after (before $sheet) → sheet.
+    (spans of (parts of (lines separated by "\n") in (code language "JavaScript"))) → all.
+    ((colors of sheet) $lines) equals ((first (sight $until) of all) without first from) → isRight.
+    Reading [$lines lines, $sheet sheet, $isRight ((before $isRight) and isRight)]
+  }; _ $isRight
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "give the colors of the whole text after any change" giving ((1 through 80) keep {not (colors stay right from (NaturalNumber of (_ times 7717)!)!)}; map {U8String of _}; separated by " ") as ""
+  ]
+}.
+
+shell {main} Nothing {check (cases)}.

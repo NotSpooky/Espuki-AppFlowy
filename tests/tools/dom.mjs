@@ -3,6 +3,8 @@
 // person who writes. `Writer` does what the specifications say that a browser does for each key (Input Events, UI Events).
 // It is no proof that a real browser does the same.
 
+import assert from 'node:assert/strict';
+
 // The place of each line on the page, until something in the page moves.
 let lines = null;
 
@@ -282,15 +284,31 @@ export function openDocument() {
     createElement: (name) => new Element(name, HTML),
     createElementNS: (namespace, name) => new Element(name, namespace),
     createTextNode: (data) => new Text(data),
+    createRange: () => new Range(),
     addEventListener: (...given) => heard.addEventListener(...given),
     hear: (event, isGoingDown) => heard.hear(event, isGoingDown),
   };
   globalThis.DOMParser = DOMParser;
+  globalThis.CSS = { highlights: new Map() };
+  globalThis.Highlight = class extends Set { constructor(...ranges) { super(ranges); } };
   globalThis.addEventListener ??= () => {};
   globalThis.innerHeight ??= 800;
   const root = document.createElement('div');
   body.insertBefore(root, null);
   return root;
+}
+
+// A part of the text for a color over it. A place that is not there is an error, as in a browser.
+class Range {
+  setStart(node, offset) { this.start = placeIn(node, offset); }
+
+  setEnd(node, offset) { this.end = placeIn(node, offset); }
+}
+
+function placeIn(node, offset) {
+  const { length } = node.data ?? node.childNodes;
+  assert(offset >= 0 && offset <= length, `There is no place ${offset} in a node of the length ${length}.`);
+  return [node, offset];
 }
 
 // The first node inside another one, or itself, for which a check gives true.

@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "code_sheets.espuki" only [{colors of _}, ColoredCode].
+
 import "fonts.espuki" only [{text sizes}, {known fonts}, {font named _}].
 
 import "icon_picker.espuki" only [{emojis for _ in _ in _ giving _}].
@@ -159,6 +161,8 @@ Struct [
   # The first matches of a search, and which one the person is at.
   $matches (List of Match),
   $match NaturalNumber?,
+  # The colors of the code that a person sees.
+  $code (List of ColoredCode),
   # Whether nobody can write now.
   $isLocked Boolean,
   $labels EditorLabels,
@@ -259,6 +263,7 @@ core {shown Editor $editor in App $app} ShownEditor {
     $pages ((editor $named) map {_ as app names it}),
     $matches (first 2000 of matches),
     $match ((editor $search) match [$none {nothing}, $some {place of the match in _ among (length of matches)}]),
+    $code ((editor $sheets) map {colors of _}),
     $isLocked ((page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]),
     $labels (labels for the editor in (app $labels)),
     $dates (date format of app),

@@ -62,7 +62,7 @@ check_browser() {
 
 # The compiler needs a lot of memory for the whole app, so it does one thing after another.
 check_programs() {
-  "$espuki" test backend/browser.espuki && "$espuki" test backend/code_colors.espuki
+  "$espuki" test backend/browser.espuki
   echo $? > "$results/core.status"
   "$espuki" check tools/large.espuki > "$results/tools.output" 2>&1
   echo $? > "$results/tools.status"

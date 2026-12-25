@@ -11,20 +11,14 @@
 // @contract editor-messages
 
 import { copied, pasted } from './clipboard.js';
+import { linesInSight, painterOfCode } from './code.js';
 import { dayWriter, timeWriter } from './days.js';
 import { fromStart, wayOf } from './direction.js';
 import { drawIcon } from './icons.js';
 import { combinationOf } from './keys.js';
+import { count, unitsAfter } from './letters.js';
 import { load, release, save, upload } from './media.js';
 import { familyOf } from './preferences.js';
-
-// Positions count characters (code points), as the program does, and not the units of UTF-16 of the DOM.
-const count = (text) => { let length = 0; for (const letter of text) length += letter ? 1 : 0; return length; };
-const units = (text, characters) => {
-  let index = 0;
-  for (let left = characters; left > 0 && index < text.length; left -= 1) index += text.codePointAt(index) > 0xffff ? 2 : 1;
-  return index;
-};
 
 // What changed from one text to another, when the caret is at a position of the new one: the change ends at the caret, so
 // a letter that repeats the one before it is found where the person wrote it.
@@ -152,6 +146,10 @@ export default function draw(element, first, send, placePart) {
   // The blocks with a database, and the ones that the program knows about. It draws a part of the page for each one.
   const databases = new Set();
   let placed = [];
+  // The blocks with code, and the lines of them that the program knows a person sees.
+  const codes = new Set();
+  const painter = painterOfCode();
+  let sights = [];
   // The images of the internet that the person asked for, by their address.
   const allowed = new Set();
   // Images load when they come near the part of the page that the person sees.
@@ -458,6 +456,7 @@ export default function draw(element, first, send, placePart) {
       block.text.removeAttribute('role');
       block.text.removeAttribute('aria-level');
     }
+    if (kind === 'code') codes.add(block);
     if (kind === 'code') block.text.setAttribute('spellcheck', 'false');
     else block.text.removeAttribute('spellcheck');
     line.insertBefore(block.text, null);
@@ -711,12 +710,47 @@ export default function draw(element, first, send, placePart) {
     if (colors) {
       colors.delete('found');
       colors.delete('found-now');
-      if (ranges.length > 0) colors.set('found', new Highlight(...ranges));
-      if (ranges[match]) colors.set('found-now', new Highlight(ranges[match]));
+      // They go over the colors of code.
+      const paint = (name, ...found) => colors.set(name, Object.assign(new Highlight(...found), { priority: 1 }));
+      if (ranges.length > 0) paint('found', ...ranges);
+      if (ranges[match]) paint('found-now', ranges[match]);
     }
     const now = matches[match];
     if (!isSame(now, shownMatch) && now) blocks.get(now.block)?.node.scrollIntoView?.({ block: 'center' });
     shownMatch = now;
+  }
+
+  // --- The colors of code ---
+
+  function linesOf(block) {
+    if (block.counted?.letters !== block.letters) block.counted = { letters: block.letters, lines: block.letters.split('\n').length };
+    return block.counted.lines;
+  }
+
+  // Tells the program which lines of code a person sees now, when they are others than before.
+  function seeCode() {
+    if (painter === null) return;
+    for (const block of codes) if (blocks.get(block.id) !== block || block.kind !== 'code') codes.delete(block);
+    const now = [...codes].flatMap((block) => {
+      const lines = linesInSight(block.text, linesOf(block));
+      return lines ? [{ block: block.id, ...lines }] : [];
+    });
+    if (isSame(now, sights)) return;
+    sights = now;
+    tell({ sawCode: now }, { withSelection: false });
+  }
+
+  // Many scrolls can come before the browser draws the page again, and one look is enough for all of them.
+  let isLooking = false;
+  function seeCodeSoon() {
+    if (isLooking || codes.size === 0) return;
+    isLooking = true;
+    requestAnimationFrame(() => { isLooking = false; if (!listening.signal.aborted) seeCode(); });
+  }
+
+  function paintCode() {
+    const known = (shown.code ?? []).filter(({ block }) => blocks.get(block)?.kind === 'code');
+    painter?.paint(known.map(({ block, from, lines = [] }) => ({ element: blocks.get(block).text, from, lines })));
   }
 
   // Draws what depends on several blocks, after the steps of some revisions.
@@ -889,7 +923,7 @@ export default function draw(element, first, send, placePart) {
     const walk = (node) => {
       if (node.data !== undefined) {
         const length = count(node.data);
-        last = [node, units(node.data, Math.min(left, length))];
+        last = [node, unitsAfter(node.data, Math.min(left, length))];
         if (left <= length) return true;
         left -= length;
         return false;
@@ -935,7 +969,7 @@ export default function draw(element, first, send, placePart) {
     const message = { number: sent, seen, action };
     // Until the program answers, the page does not know where the caret is, so the program uses the one that it has.
     if (withSelection && !isTyping && waiting === 0 && selected) message.selection = selected;
-    if (!['typed', 'looked', 'copied', 'placed'].includes(name)) waiting = sent;
+    if (!['typed', 'looked', 'copied', 'placed', 'sawCode'].includes(name)) waiting = sent;
     // The styles can show that something is on its way to the disk.
     element.setAttribute('data-waiting', '');
     send(wellFormed(message));
@@ -981,6 +1015,7 @@ export default function draw(element, first, send, placePart) {
     }
     touched.clear();
     drawDependents();
+    paintCode();
     showMatches();
     const isLocked = shown.isLocked === true;
     root.setAttribute('contenteditable', String(!isLocked));
@@ -1005,6 +1040,7 @@ export default function draw(element, first, send, placePart) {
       tell({ placed }, { withSelection: false });
     }
     for (const { id, line } of databases) placePart(id, line.querySelector('.database-place'));
+    seeCode();
     // A long list of revisions goes with every answer until the program knows that they are here.
     if (news.some(({ steps: next = [] }) => next.some((step) => step.put)) || news.length > 20) tell('looked');
   }
@@ -1503,9 +1539,11 @@ export default function draw(element, first, send, placePart) {
   hear(document, 'mousedown', keepCaret);
   if (globalThis.visualViewport) hear(globalThis.visualViewport, 'resize', placeMenus);
   hear(globalThis, 'scroll', placeMenus, { capture: true, passive: true });
+  hear(globalThis, 'scroll', seeCodeSoon, { capture: true, passive: true });
+  hear(globalThis, 'resize', seeCodeSoon);
 
   // An image or a database that arrives moves the blocks below it, and the buttons go with their block.
-  const heights = globalThis.ResizeObserver ? new ResizeObserver(() => { activate(active); placeMenus(); }) : null;
+  const heights = globalThis.ResizeObserver ? new ResizeObserver(() => { activate(active); placeMenus(); seeCodeSoon(); }) : null;
   heights?.observe(root);
 
   settle();
@@ -1518,6 +1556,7 @@ export default function draw(element, first, send, placePart) {
       listening.abort();
       observer?.disconnect();
       heights?.disconnect();
+      painter?.remove();
       release(() => false);
     },
   };

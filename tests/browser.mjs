@@ -48,6 +48,16 @@ function helped(page) {
 }
 
 const [DOCUMENT, GRID, BOARD] = [1, 2, 3];
+
+// The parts of the code that have a color, by the name of the color, and how many of them are in the window.
+const colored = (page, kind) => page.run(`[...CSS.highlights.get('code-${kind}') ?? []].map(String)`);
+const inLanguage = async (page, language) => {
+  await page.click('css=.code-language');
+  await page.type(language);
+  await page.click(language);
+  await page.until(`document.querySelector('.code-language').textContent === ${JSON.stringify(language)}`, 'the language');
+};
+const coloredInSight = (page) => page.run("[...CSS.highlights].filter(([name]) => name.startsWith('code-')).flatMap(([, ranges]) => [...ranges]).filter((range) => { const box = range.getBoundingClientRect(); return box.bottom > 0 && box.top < innerHeight; }).length");
 const PHONE = { width: 390, height: 844, isPhone: true };
 
 const tests = {
@@ -170,6 +180,56 @@ const tests = {
       assert(count >= 2, 'The menus of the view and of the page should open.');
       await page.close();
     }
+  },
+
+  async 'should color code while a person writes it'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Code');
+    await page.type('/code');
+    await page.until("document.querySelector('.panel .chosen') !== null", 'the menu');
+    await page.press('Enter');
+    await page.until("document.querySelector('.block').dataset.kind === 'code'", 'the code');
+    await inLanguage(page, 'JavaScript');
+    // An emoji is one character for the program, and two units of the text for the browser.
+    await page.lines('const a = "😀"; // 😀 one', 'const b = 2;', 'const c = 3; // two');
+    await page.becomes(() => colored(page, 'comment'), ['// 😀 one', '// two'], 'The comments should have their color.');
+    assert.deepEqual(await colored(page, 'text'), ['"😀"']);
+    // A comment that opens in the middle goes on until a line closes it.
+    await page.press('ArrowUp');
+    await page.press('Home');
+    await page.type('/* ');
+    await page.becomes(() => colored(page, 'comment'), ['// 😀 one', '/* const b = 2;', 'const c = 3; // two'], 'The comment should go on.');
+    await page.type('x */ ');
+    await page.becomes(() => colored(page, 'comment'), ['// 😀 one', '/* x */', '// two'], 'The comment should end.');
+    await page.press('z', { control: true });
+    await page.becomes(async () => (await page.blocks())[0].includes('/* x */'), false, 'Undo should take the letters away.');
+    await page.becomes(async () => (await colored(page, 'number')).includes('3'), false, 'Undo should give the colors before.');
+    // In Python these are no comments.
+    await inLanguage(page, 'Python');
+    await page.becomes(() => colored(page, 'comment'), [], 'The colors should be the ones of the other language.');
+    // Another document has no code.
+    await page.click('Getting started');
+    await page.becomes(() => coloredInSight(page), 0, 'The other document should have no colors.');
+  },
+
+  async 'should only color the lines of long code that a person sees'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Long');
+    await page.type('/code');
+    await page.until("document.querySelector('.panel .chosen') !== null", 'the menu');
+    await page.press('Enter');
+    await inLanguage(page, 'JavaScript');
+    const code = Array.from({ length: 3000 }, (_, place) => (place === 10 ? '/*' : place === 2900 ? '*/' : `const value${place} = "text"; // comment`)).join('\n');
+    await page.run(`(() => { const data = new DataTransfer(); data.setData('text/plain', ${JSON.stringify(code)}); document.querySelector('.document').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); })()`);
+    const last = "document.querySelector('.document > .block:last-child')";
+    await page.until(`${last}.textContent.includes('value2999')`, 'the code');
+    const scroll = (share) => page.run(`(() => { let node = document.querySelector('.document'); while (!/auto|scroll/.test(getComputedStyle(node).overflowY)) node = node.parentElement; node.scrollTop = node.scrollHeight * ${share}; })()`);
+    // The middle is inside of the comment that a line far over it opened.
+    await scroll(0.5);
+    await page.becomes(async () => [await coloredInSight(page) > 20, (await colored(page, 'keyword')).length], [true, 0], 'The middle should be a comment.');
+    await scroll(1);
+    await page.becomes(async () => await coloredInSight(page) > 20 && (await colored(page, 'keyword')).length > 20, true, 'The end should be code again.');
+    assert((await colored(page, 'comment')).length < 300);
   },
 
   async 'should drag blocks, pages, rows, fields and cards'(open) {

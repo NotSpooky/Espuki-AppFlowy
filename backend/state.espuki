@@ -185,6 +185,7 @@ import "database.espuki" only [WeekStart, Database, DatabaseOperation, {row _ of
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
 import "editor.espuki" only [
+  {_ with the colors of its code},
   BlockIcon,
   Panel,
   {_ opening _},
@@ -1134,7 +1135,10 @@ core {PageContent $content noting its document} PageContent {
 }.
 
 core {App $app with Editor $editor} App {
-  (document in app) match [$none {app}, $some {app with (_ with [$editor editor])}]
+  (document in app) match [
+    $none {app},
+    $some {app with (_ with [$editor (editor with the colors of its code)])}
+  ]
 }.
 
 core {
@@ -2100,6 +2104,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
               $opened,
               $openedLink,
               $placed,
+              $sawCode,
               $openedIcon,
               $openedGallery,
               $openedLanguages,

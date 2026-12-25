@@ -50,7 +50,7 @@ The paths in the column "Original" are short:
 | Quote | `editor/quote` | done | `editing.espuki`, `shortcuts.espuki` |
 | Callout with an icon | `editor/callout` | done | `editing.espuki`, `blocks.mjs`, `media.mjs` |
 | Divider | `package/block_component/divider_block_component` | done | `shortcuts.espuki`, `random.mjs` |
-| Code | `editor/code_block` | part | `editing.espuki`, `blocks.mjs`. A person chooses the language and copies the code. No colors: see "What needs a package or another site" |
+| Code | `editor/code_block` | done | `editing.espuki`, `blocks.mjs`, `code_colors.espuki`, `code_sheets.espuki`, `browser.mjs`: 66 languages with colors, a guess when the person chooses none, and a button that copies the code |
 | Blocks inside blocks | `package/block_component/base_component` | done | `editing.espuki`, `changes.espuki` |
 | Color of a block | `editor/actions/option/color_option_action.dart` | done | `blocks.espuki`, `blocks.mjs`: the colors with a name, and own colors. An own color has no opacity, which the original lets a person choose |
 | Alignment and direction of the text | `editor/align_toolbar_item`, `package/block_component/base_component` | done | `blocks.espuki`, `blocks.mjs` |
@@ -214,6 +214,8 @@ do without is older. These parts have another way in an older browser:
 | Menus beside what opened them (anchor positions) | 27 | They open in the middle of the window |
 | A press beside a menu closes it (`closedby`) | 27.3 | Escape and the button to close it do |
 
+Firefox shows the colors of code and the places that a search found since 140. An older one shows the text without them.
+
 `tests/archives.mjs` runs without the shorter way to read a stream, which WebKit only has since 27.
 
 ## Data from other programs
@@ -336,7 +338,6 @@ These parts are left out. Each one needs something that this repository does not
 | Feature | Original | What it would need |
 | --- | --- | --- |
 | Math equation, block and inline | `editor/math_equation`, `editor/inline_math_equation` | A package that draws TeX, such as KaTeX with its fonts |
-| Colors in code | `editor/code_block` | A package with the grammars of the languages, such as highlight.js |
 | Video | `editor/video` | A player for the addresses of other sites, which learn who opened the page. For files of the person, larger parts and reading from the middle of a file |
 | Preview of a link, embedded link | `editor/link_preview`, `editor/link_embed` | A request to the site of each link, which learns who wrote it, and a way to refuse addresses of the own network |
 

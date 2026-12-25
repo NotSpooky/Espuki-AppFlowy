@@ -1,0 +1,172 @@
+# The colors of the code that the page shows. The page says which lines a person sees, or nearly (`ui/code.js`), and gets the
+# colors of those. What a line leaves open decides the colors of the next one, so a sheet has the colors of all the lines until
+# there. After a change it reads the lines from the changed one, until one leaves open the same as before.
+import "algorithms" only [{_ plus _}].
+
+import "optionals" only [{_ or _}].
+
+import "identifiers.espuki" only [BlockId].
+
+import "rich_text.espuki" only [{letters of _}, {no text}, RichText].
+
+import "code_languages.espuki" only [{code language _}, CodeKind, CodeLanguage].
+
+import "code_colors.espuki" only [
+  {language of the code _},
+  {letters for a guess},
+  {nothing open},
+  {parts of line _ in _ after _},
+  ColoredLine,
+  OpenCode
+].
+
+# The lines of a block of code that a person sees, and some more on both sides.
+# @contract editor-messages
+Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber] → CodeSight.
+
+# Letters of a line that are of one kind.
+# @contract editor-messages
+Struct [$size NaturalNumber, $kind CodeKind] → CodeSpan.
+
+# The colors of some lines, from the first one that the page asked for.
+# @contract editor-messages
+Struct [$block BlockId, $from NaturalNumber, $lines (List of (List of CodeSpan))] → ColoredCode.
+
+# The code of a block, and the colors of its first lines.
+Struct [
+  $sight CodeSight,
+  # What the block has: the language that the person chose, or nothing for a guess, and the text.
+  $chosen U8String?,
+  $text RichText,
+  $language CodeLanguage,
+  $lines (List of U8String),
+  $colored (List of ColoredLine)
+] → CodeSheet.
+
+# The colors that some lines had before a change of the lines over them: the first of these lines, what was open there, and the
+# colors from there on.
+Struct [$start NaturalNumber, $open OpenCode, $colored (List of ColoredLine)] → CodeTail.
+
+core {what (List of ColoredLine) $colored leave open} OpenCode {(last of colored) match [$none {nothing open}, $some {_ $open}]}.
+
+# How many lines two lists have in common at their start, when the first `known` ones are the same.
+core {
+  NaturalNumber $known lines and more that (List of U8String) $lines and (List of U8String) $others share
+} NaturalNumber {
+  ((known less than (length of lines)) and ((known less than (length of others)) and ((lines at known) equals (others at known)))) match [
+    $true {(known plus 1)! lines and more that lines and others share},
+    $false {known}
+  ]
+}.
+
+# Whether the lines from a place have the colors that they had, because the ones before leave open the same.
+core {(List of ColoredLine) $done goes on as CodeTail $tail} Boolean {
+  (length of done) minus (tail $start); match [
+    [$underflow, $overflow] {false},
+    $value {
+      _ → place.
+      (place less than (length of (tail $colored))) match [
+        $true {
+          (place equals 0) match [$true {tail $open}, $false {what (first place of (tail $colored)) leave open}]; _ equals (what done leave open)
+        },
+        $false {false}
+      ]
+    }
+  ]
+}.
+
+core {no tail} CodeTail {CodeTail [$start 0, $open (nothing open), $colored []]}.
+
+# The colors of the lines until a place, after the first ones.
+core {
+  (List of ColoredLine) $done of (List of U8String) $lines until NaturalNumber $until in CodeLanguage $language with CodeTail $tail
+} (List of ColoredLine) {
+  length of done → place.
+  ((place less than until) and (place less than (length of lines))) match [
+    $false {done},
+    $true {
+      (done goes on as tail) match [
+        $true {
+          (done followed by ((tail $colored) without first (place minus (tail $start))!)) of lines until until in language with (no tail)
+        },
+        $false {
+          (done followed by [parts of line (lines at place) in language after (what done leave open)]) of lines until until in language with tail
+        }
+      ]
+    }
+  ]
+}.
+
+core {letters in (List of U8String) $lines} NaturalNumber {lines fold from 0 {(((_ $accumulated) plus (length of (_ $item)))! plus 1)!}}.
+
+# Whether some lines have all the letters that a guess of the language looks at.
+core {(List of U8String) $lines have the letters for a guess} Boolean {
+  (letters in (first (letters for a guess) of lines)) at least (letters for a guess)
+}.
+
+core {guessed language of (List of U8String) $lines} CodeLanguage {
+  (language of the code ((first (letters for a guess) of lines) separated by "\n")) or (code language "plain")
+}.
+
+core {empty sheet for CodeSight $sight} CodeSheet {
+  CodeSheet [
+    $sight sight,
+    $chosen nothing,
+    $text (no text),
+    $language (code language "plain"),
+    $lines [""],
+    $colored []
+  ]
+}.
+
+core {CodeSheet $sheet with the text RichText $text in U8String? $chosen} CodeSheet {
+  (letters of text) split by "\n" → lines.
+  sheet $lines → before.
+  sheet $colored → colored.
+  0 lines and more that lines and before share → shared.
+  chosen match [
+    $some {code language _},
+    $none {
+      (((sheet $chosen) equals nothing) and ((first shared of lines) have the letters for a guess)) match [$true {sheet $language}, $false {guessed language of lines}]
+    }
+  ] → language.
+  ((language $name) equals ((sheet $language) $name)) match [
+    $false {[] of lines until ((sheet $sight) $until) in language with (no tail)},
+    $true {
+      # The same lines at the end, without the ones that both also share at the start.
+      0 lines and more that (reversed (lines without first shared)) and (reversed (before without first shared)) share → end.
+      ((length of before) minus end)! → place.
+      CodeTail [
+        $start ((length of lines) minus end)!,
+        $open (what (first place of colored) leave open),
+        $colored (colored without first place)
+      ] → tail.
+      (first shared of colored) of lines until ((sheet $sight) $until) in language with tail
+    }
+  ] → next.
+  sheet with [$chosen chosen, $text text, $language language, $lines lines, $colored next]
+}.
+
+# The sheet of a block of code for what a person sees now, after the sheet that it had.
+core {
+  sheet for CodeSight $sight of RichText $text in U8String? $chosen after CodeSheet? $before
+} CodeSheet {
+  (before or (empty sheet for sight)) with [$sight sight] → sheet.
+  (((sheet $text) equals text) and ((sheet $chosen) equals chosen)) match [
+    $true {
+      sheet with [
+        $colored ((sheet $colored) of (sheet $lines) until (sight $until) in (sheet $language) with (no tail))
+      ]
+    },
+    $false {sheet with the text text in chosen}
+  ]
+}.
+
+core {colors of CodeSheet $sheet} ColoredCode {
+  sheet $sight → sight.
+  ColoredCode [
+    $block (sight $block),
+    $from (sight $from),
+    $lines (((first (sight $until) of (sheet $colored)) without first (sight $from)) map {(_ $parts) map {CodeSpan [$size (length of (_ $text)), $kind (_ $kind)]}})
+  ]
+}.

@@ -215,6 +215,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `languages.espuki` | The languages for blocks of code |
 | `code_colors.espuki` | The colors of code: the parts of one line, what it leaves open for the next one, and a guess of the language |
 | `code_languages.espuki` | The languages with colors as data: their comments, texts, words, names and numbers |
+| `code_sheets.espuki` | The colors of the code that the page shows, which only change from the changed line on |
 | `texts.espuki` | Texts without a difference between large and small letters, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
 | `emojis.espuki` | The emojis for the icons, and the color of the skin of some of them |
@@ -254,6 +255,8 @@ windows, processes or paths.
 | File | What it has |
 | --- | --- |
 | `editor.js` | Draws the document, and says what a person typed, selected, pasted or dragged |
+| `code.js` | Paints the colors of code over its text, and finds which lines of it a person sees |
+| `letters.js` | Positions that count characters, as in the program |
 | `icons.svg` | The drawings of the icon set, the free set "Core Solid" of Streamline (CC BY 4.0) |
 | `icons.js` | Draws the icons that a person chose in the document |
 | `clipboard.js` | What goes to the clipboard and what comes from it |
@@ -322,6 +325,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `code_colors.espuki` in `tests/proofs` | A proof for all texts: the parts of a line with colors are the line |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
 | `code_colors.espuki` | The parts of code in each language, with what the specifications of the languages say, random texts, long lines, and the guess of a language |
+| `code_sheets.espuki` | The colors of code after random changes are the ones of the whole code |
 | `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `reminders.mjs`, `media.mjs`, `pages.mjs`, `archives.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `browser.mjs` | What only a real browser shows: where menus are, what a drag does, and what fits on a phone |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
@@ -351,7 +355,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 
 | Name | What it is |
 | --- | --- |
-| `editor-messages` | The messages between `editor.espuki` and `ui/editor.js`, and how `json_values.espuki` writes them |
+| `editor-messages` | The messages between `editor.espuki`, `code_sheets.espuki`, `ui/editor.js` and `ui/code.js`, and how `json_values.espuki` writes them |
 | `grid-messages` | The messages between `table_editor.espuki`, `grid_view.espuki` and `ui/grid.js` |
 | `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file |
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
@@ -364,6 +368,6 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `database-parts` | The parts with the names of blocks that `editor_view.espuki` gives and `ui/editor.js` puts in the blocks of databases |
 | `signs` | The signs of `signs.espuki` and `ui/editor.js` that `ui/signs.css` draws |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
-| `code-kinds` | The kinds of the parts of code, which `code_languages.espuki` names and `ui/code.css` colors |
+| `code-kinds` | The kinds of the parts of code, which `code_languages.espuki` names, `ui/code.js` paints and `ui/code.css` colors |
 | `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

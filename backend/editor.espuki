@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "code_sheets.espuki" only [{sheet for _ of _ in _ after _}, CodeSheet, CodeSight].
+
 import "icons.espuki" only [{new icon picker}, IconPicker].
 
 import "sets" only [{Set of _}, {_ has _}, {set of _}].
@@ -13,7 +15,7 @@ import "maps" only [{last value for each key in _}].
 
 import "algorithms" only [{_ once each}].
 
-import "optionals" only [{_ or _}, {_ has a value}].
+import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
 
 import "reminder_times.espuki" only [NamedMoment].
 
@@ -186,6 +188,8 @@ Sum [
   $openedPage PageId,
   # The blocks with a database that the page shows. The app draws a part of the page for each one.
   $placed (List of BlockId),
+  # The code that a person sees, or nearly.
+  $sawCode (List of CodeSight),
   # The buttons in a callout, in a block of code and in a cell of a table.
   $openedIcon BlockId,
   # The images of a gallery.
@@ -288,6 +292,9 @@ Struct [
   # The pages that the document names or named before. The page of the editor gets their names with the blocks.
   $named (List of PageId),
   $placed (List of BlockId),
+  # The code that the page shows, and its colors.
+  $sights (List of CodeSight),
+  $sheets (List of CodeSheet),
   # Whether the caret goes to the title.
   $leaves Boolean,
   # How many times the editor asked the page to put the caret in the text, after a menu or the title had it.
@@ -395,6 +402,8 @@ core {editor of Document $document with Names $names} Editor {
     $copy nothing,
     $named (((List of PageId) of []) with the ones of steps),
     $placed [],
+    $sights [],
+    $sheets [],
     $leaves false,
     $calls 0,
     $answered 0
@@ -403,6 +412,31 @@ core {editor of Document $document with Names $names} Editor {
 
 core {draft of Editor $editor} Draft {
   (draft of (editor $document) with (editor $selection) and (editor $names)) with [$style (editor $style)]
+}.
+
+# --- The colors of code ---
+
+core {sheet of CodeSight $sight in Editor $editor} CodeSheet? {
+  sight $block → block.
+  (written block in (draft of editor)) match [
+    $none {nothing},
+    $some {
+      _ → written.
+      (written $kind) match [
+        $code {
+          _ → chosen.
+          first of (editor $sheets) where {((_ $sight) $block) equals block} → before.
+          sheet for sight of (written $text) in chosen after before
+        },
+        [$paragraph, $heading, $bulleted, $numbered, $todo, $toggle, $quote, $callout] {nothing}
+      ]
+    }
+  ]
+}.
+
+# The editor with the colors of the code that the page shows, as it is now. A sheet without changes stays as it is.
+core {Editor $editor with the colors of its code} Editor {
+  editor with [$sheets (values in ((editor $sights) map {sheet of _ in editor}))]
 }.
 
 # --- Steps for the page ---
@@ -1202,6 +1236,7 @@ core {
     # The app opens it (`state.espuki`).
     $openedPage {editor},
     $placed {editor with [$placed (_ once each)]},
+    $sawCode {editor with [$sights _]},
     $openedIcon {
       _ → block.
       editor opening (Panel [$icon (BlockIcon [$block block, $picker (new icon picker)])])
