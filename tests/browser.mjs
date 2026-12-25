@@ -94,6 +94,13 @@ const tests = {
     await page.becomes(isShown, true, 'The toolbar should be there.');
     const [caret, toolbar] = [await page.caret(), await page.first('.toolbar')];
     assert(toolbar.bottom <= caret.top && caret.top - toolbar.bottom < 14);
+    // A menu shows all that it has when the window has the room.
+    await page.click('Font and size');
+    await page.until("document.querySelector('.panel') !== null", 'the fonts and the sizes');
+    assert.equal(await page.run("(() => { const node = document.querySelector('.panel'); return node.scrollHeight - node.clientHeight; })()"), 0);
+    assert((await page.first('.panel')).bottom <= 800);
+    await page.press('Escape');
+    await page.until("document.querySelector('.panel') === null", 'no fonts');
     // The menu of a block takes its place, and Escape closes that.
     await page.hover(await page.first('.block', 1));
     const handle = await page.first('.handle');

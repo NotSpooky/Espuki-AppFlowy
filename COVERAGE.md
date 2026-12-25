@@ -254,7 +254,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 568 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 569 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -266,9 +266,9 @@ original.
 | English (GB) (`en-GB`) | 397 | 70 % |
 | العربية (`ar-SA`) | 396 | 70 % |
 | русский (`ru-RU`) | 396 | 70 % |
-| 한국어 (`ko-KR`) | 395 | 70 % |
-| 日本語 (`ja-JP`) | 384 | 68 % |
-| Türkçe (`tr-TR`) | 384 | 68 % |
+| 한국어 (`ko-KR`) | 395 | 69 % |
+| 日本語 (`ja-JP`) | 384 | 67 % |
+| Türkçe (`tr-TR`) | 384 | 67 % |
 | Français (FR) (`fr-FR`) | 382 | 67 % |
 | ไทย (`th-TH`) | 381 | 67 % |
 | Tiếng Việt (`vi-VN`) | 365 | 64 % |
@@ -282,16 +282,16 @@ original.
 | Français (CA) (`fr-CA`) | 280 | 49 % |
 | Português (`pt-BR`) | 271 | 48 % |
 | Čeština (`cs-CZ`) | 264 | 46 % |
-| Polski (`pl-PL`) | 253 | 45 % |
+| Polski (`pl-PL`) | 253 | 44 % |
 | Bahasa Indonesia (`id-ID`) | 230 | 40 % |
 | کوردی سۆرانی (`ckb-KU`) | 214 | 38 % |
-| አማርኛ (`am-ET`) | 213 | 38 % |
+| አማርኛ (`am-ET`) | 213 | 37 % |
 | Português (PT) (`pt-PT`) | 210 | 37 % |
 | Català (`ca-ES`) | 192 | 34 % |
 | हिन्दी (`hin`) | 191 | 34 % |
 | اردو (`ur`) | 189 | 33 % |
-| فارسی (`fa`) | 179 | 32 % |
-| Euskera (`eu-ES`) | 162 | 29 % |
+| فارسی (`fa`) | 179 | 31 % |
+| Euskera (`eu-ES`) | 162 | 28 % |
 | Magyar (`hu-HU`) | 159 | 28 % |
 | Svenska (`sv-SE`) | 159 | 28 % |
 | Ελληνικά (`el-GR`) | 97 | 17 % |

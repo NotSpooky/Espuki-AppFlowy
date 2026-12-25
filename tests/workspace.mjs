@@ -102,7 +102,7 @@ const tests = {
     await inMenu(page, 'One', 'Change icon');
     page.press('Icons');
     await page.until(() => page.field('Search icons'), 'the icons');
-    page.press('#fb006d');
+    page.press('Pink');
     page.fill('Search icons', 'recycle bin 2');
     await page.until(() => page.has('No icons found'), 'nothing for a name with spaces');
     page.fill('Search icons', 'trash');

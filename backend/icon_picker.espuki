@@ -9,6 +9,8 @@ import "labels.espuki" only [Labels].
 
 import "colors.espuki" only [OwnColor].
 
+import "optionals" only [{_ or _}].
+
 import "preferences.espuki" only [Preferences].
 
 import "signs.espuki" only [{drawing of the icon _}, {drawing of _}].
@@ -118,12 +120,30 @@ core {
   ]
 }.
 
+# The names of the colors for icons, for who does not see them. Another color only has its numbers.
+core {name of OwnColor $color in Labels $labels} U8String {
+  ((Map [$key U8String, $value U8String]) of [
+    [$key "#a34afd", $value (labels $purple)],
+    [$key "#fb006d", $value (labels $pink)],
+    [$key "#00c8ff", $value (labels $aqua)],
+    [$key "#ffba00", $value (labels $yellow)],
+    [$key "#f254bc", $value (labels $lightPink)],
+    [$key "#2ac985", $value (labels $green)],
+    [$key "#aad93d", $value (labels $lime)],
+    [$key "#535ce4", $value (labels $blue)],
+    [$key "#808080", $value (labels $gray)],
+    [$key "#d2515f", $value (labels $red)],
+    [$key "#409bf8", $value (labels $lightBlue)],
+    [$key "#ff8933", $value (labels $orange)]
+  ]) at (U8String of color); _ or (U8String of color)
+}.
+
 core {
   icon colors with OwnColor? $chosen chosen in Labels $labels giving (Block [$input OwnColor?, $result (Type $event)]) $give
 } (Html of event) {
   $div [$class "tones", $role "group", $ariaLabel (labels $color)] (([(OwnColor?) of nothing] followed by ((colors for icons) map {(OwnColor?) [$some _]})) map {
     _ → color.
-    color match [$none {labels $defaultColor}, $some {U8String of _}] → name.
+    color match [$none {labels $defaultColor}, $some {name of _ in labels}] → name.
     $button [
       $class ["swatch", "chosen" when (color equals chosen)],
       $ariaPressed (color equals chosen),

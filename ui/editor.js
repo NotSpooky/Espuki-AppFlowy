@@ -1424,7 +1424,7 @@ export default function draw(element, first, send, placePart) {
       style.setProperty('--block-left', `${block.left}px`);
       style.setProperty('--block-top', `${block.top}px`);
     }
-    // A menu is at most 360 pixels high. It goes where there is more room when it does not fit below.
+    // A menu goes where there is more room when 360 pixels of it do not fit below.
     const isOver = (top, bottom) => globalThis.innerHeight - bottom < 374 && top > globalThis.innerHeight - bottom;
     document.documentElement.setAttribute('data-menus', [
       ...(spot && isOver(spot.top, spot.top + (spot.height ?? 0)) ? ['over-selection'] : []),

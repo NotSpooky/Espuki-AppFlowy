@@ -732,19 +732,22 @@ espuki-widget > button.wide.main { justify-content: center; margin-block: 8px; }
 .warning { flex-basis: 100%; margin: 0; color: var(--text-orange); font-size: 14px; }
 
 /* On a wide page, unless its pointer is a finger, the toolbar is over the selected letters, and the menus are beside the text.
- * `ui/editor.js` says with `data-menus` that a menu goes over its line, because there is more room there. */
+ * `ui/editor.js` says with `data-menus` that a menu goes over its line, because there is more room there. A menu is as high as
+ * its content in the room that there is, and one with a long list a bit less, so that it does not cover the page. */
 @media (min-width: 721px) and (not (pointer: coarse)) {
   .toolbar { left: clamp(8px, var(--selection-left), calc(100vw - 400px)); top: max(8px, calc(var(--selection-top) - 46px)); }
 
   .toolbar:not(.for-letters), .toolbar .only-touch { display: none; }
 
-  .panel { left: clamp(8px, var(--selection-left), calc(100vw - 300px)); top: calc(var(--selection-bottom) + 6px); max-height: min(360px, calc(100dvh - var(--selection-bottom) - 14px)); }
+  .panel { --most: 100dvh; left: clamp(8px, var(--selection-left), calc(100vw - 300px)); top: calc(var(--selection-bottom) + 6px); max-height: min(var(--most), calc(100dvh - var(--selection-bottom) - 14px)); }
 
-  .panel.for-block { left: clamp(8px, var(--block-left), calc(100vw - 300px)); top: calc(var(--block-top) + 28px); max-height: min(360px, calc(100dvh - var(--block-top) - 36px)); }
+  .panel:is(.slash, .list, .icon-panel) { --most: 360px; }
 
-  [data-menus~="over-selection"] .panel:not(.for-block) { top: auto; bottom: calc(100dvh - var(--selection-top) + 6px); max-height: min(360px, calc(var(--selection-top) - 14px)); }
+  .panel.for-block { left: clamp(8px, var(--block-left), calc(100vw - 300px)); top: calc(var(--block-top) + 28px); max-height: min(var(--most), calc(100dvh - var(--block-top) - 36px)); }
 
-  [data-menus~="over-block"] .panel.for-block { top: auto; bottom: calc(100dvh - var(--block-top) + 6px); max-height: min(360px, calc(var(--block-top) - 14px)); }
+  [data-menus~="over-selection"] .panel:not(.for-block) { top: auto; bottom: calc(100dvh - var(--selection-top) + 6px); max-height: min(var(--most), calc(var(--selection-top) - 14px)); }
+
+  [data-menus~="over-block"] .panel.for-block { top: auto; bottom: calc(100dvh - var(--block-top) + 6px); max-height: min(var(--most), calc(var(--block-top) - 14px)); }
 
   /* The buttons of a row show with the pointer or the focus on it. The menu "⋯" of the bar has the same actions. */
   .row .row-buttons { opacity: 0; }
