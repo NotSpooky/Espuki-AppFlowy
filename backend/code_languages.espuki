@@ -1,0 +1,2278 @@
+# The languages whose code has colors, as data: what is a comment, a text, a word, a name and a number in each one.
+# `code_colors.espuki` has the only code that reads a line, and nothing there names a language.
+#
+# The words come from the specifications and the manuals of the languages. A language without an entry is plain text.
+
+import "maps" only [{_ grouped by _}].
+
+import "optionals" only [{_ or _}].
+
+import "sets" only [
+  {Set of _},
+  {set of _},
+  {_ has _},
+  {_ with the members _},
+  {_ without the members _}
+].
+
+import "texts" only [{lowercase of _}, {_ with _ replaced by _}].
+
+# What a part of the code is. `ui/code.css` has a color for each one.
+# @contract code-kinds
+Sum [
+  [
+    $plain,
+    $keyword,
+    $type,
+    $constant,
+    $number,
+    $text,
+    $comment,
+    $function,
+    $property,
+    $operator,
+    $added,
+    $removed
+  ] Nothing
+] → CodeKind.
+
+# --- Rules ---
+
+# Where a rule can start: anywhere, with the line, after the spaces of a line, after a space or an opening bracket, and where the
+# code expects a value.
+Sum [[$anywhere, $column, $first, $apart, $value] Nothing] → CodePlace.
+
+# What has to come after the start of a rule: anything, a letter, anything but a space, a space, or nothing else in the line.
+Sum [[$anything, $letter, $solid, $space, $nothing] Nothing] → CodeFollowing.
+
+# Where a region ends: at its end sign, there or with the line, at its end sign also inside of what is open in it, at its end
+# sign when a line starts with it, or before the first line that does not start further in than the code before the region.
+Sum [[$sign, $line, $always, $first, $indentation] Nothing] → CodeEnding.
+
+# What the end of a region repeats from its start: nothing, a sign as many times as there, or a name.
+Sum [$nothing Nothing, $repeated Char, $name Nothing] → CodeCapture.
+
+# Code with rules of its own between two signs, such as a text or a comment.
+Struct [
+  # The name of the rules inside it.
+  $rules U8String,
+  # What its start and its end are.
+  $signs CodeKind,
+  $capture CodeCapture,
+  # What comes after the start and the capture, and what the end has before and after the capture.
+  [$opening, $closing, $end] (List of Char),
+  $ending CodeEnding,
+  # A sign inside it that needs an end of its own, or no letters.
+  $nested (List of Char),
+  # What starts like its end and does not end it.
+  $exceptions (List of (List of Char)),
+  # It starts in the next line.
+  $isBelow Boolean,
+  # Its start belongs to the code inside it, and its end to the code around it.
+  [$isStartInside, $isEndOutside] Boolean,
+  # The word after its start can name the language inside it.
+  $isNamed Boolean
+] → CodeRegion.
+
+# What begins at a sign: the sign alone, the sign and the name after it, one letter between two of the signs, the sign and the
+# letter after it, everything until the end of the line, or a region.
+Sum [[$sign, $name, $pair, $escape, $line] CodeKind, $region CodeRegion] → CodeEffect.
+
+Struct [
+  $start (List of Char),
+  $place CodePlace,
+  $following CodeFollowing,
+  $effect CodeEffect,
+  # What the next name is.
+  $next CodeKind
+] → CodeRule.
+
+# What a word is, and what the next name is.
+Struct [[$kind, $next] CodeKind] → CodeWord.
+
+# What a name is because of the sign after it.
+Struct [
+  $sign (List of Char),
+  $following CodeFollowing,
+  # Spaces can come before the sign.
+  $isApart Boolean,
+  # What comes before the sign is a key, also when it is a text or a word of the language.
+  $isKey Boolean,
+  $kind CodeKind
+] → CodeFollower.
+
+# The rules of some code, as the lists below write them.
+Struct [
+  # What no rule colors.
+  $kind CodeKind,
+  $starts (List of CodeRule),
+  $words (List of (Struct [$key U8String, $value CodeWord])),
+  # Large and small letters are the same in its words.
+  $isCaseless Boolean,
+  # Without names, only the rules of `starts` count, as inside a text.
+  $hasNames Boolean,
+  # Besides letters, digits and `_`: what a name can have, what it can also start with, and what a number can have.
+  [$inNames, $atNames, $inNumbers] U8String,
+  # Of those, what its names cannot have.
+  $notInNames U8String,
+  $operators U8String,
+  $followers (List of CodeFollower),
+  # Signs before a name that is no word of the language, such as the point in `list.for`.
+  $access (List of (List of Char)),
+  # The first name of a line, a name with a capital, a name with only capitals, and any other one.
+  [$firstName, $capitalized, $capitals, $otherName] CodeKind
+] → CodeRules.
+
+# What a letter can be in some code.
+Sum [[$nothing, $space, $letter, $digit, $operator, $closing, $other] Nothing] → CodeClass.
+
+# The same rules in lists with a place for each letter: the first 128 of Unicode, and one more for all the others.
+Struct [
+  $kind CodeKind,
+  $classes (List of CodeClass),
+  [$areInNames, $areInNumbers] (List of Boolean),
+  # The rules that can begin with each letter, the longest starts first.
+  $starts (List of (List of CodeRule)),
+  $words (Map [$key U8String, $value CodeWord]),
+  $isCaseless Boolean,
+  $followers (List of CodeFollower),
+  $access (List of (List of Char)),
+  [$firstName, $capitalized, $capitals, $otherName] CodeKind
+] → CodeTable.
+
+# A language that a person can choose. A clue is a piece of code that people write in this language and in few others, and a proof
+# one that no other language has. `^` stands for the start of a line.
+Struct [
+  $name U8String,
+  # What people also call it, such as after the first signs of a block in Markdown.
+  $others (List of U8String),
+  # The name of its rules.
+  $rules U8String,
+  [$clues, $proofs] (List of U8String)
+] → CodeLanguage.
+
+# --- Tables from rules ---
+
+core {slots} (List of NaturalNumber) {(NaturalNumber of 0) through 128}.
+
+core {slot of NaturalNumber $code} NaturalNumber {(code less than 128) match [$true {code}, $false {128}]}.
+
+core {slots of (List of Char) $letters} (List of NaturalNumber) {letters map {slot of (NaturalNumber of _)}}.
+
+core {slots of U8String $letters} (List of NaturalNumber) {slots of ((List of Char) of letters)}.
+
+# The class of each slot, for the ones that have one.
+Map [$key NaturalNumber, $value CodeClass] → CodeClasses.
+
+core {CodeClasses $classes with (List of NaturalNumber) $slots as CodeClass $class} CodeClasses {
+  slots fold from classes {(_ $accumulated) with (_ $item) as class; CodeClasses of _}
+}.
+
+core {digits} (List of NaturalNumber) {slots of "0123456789"}.
+
+# Every letter that is not one of the first 128 of Unicode can be in a name.
+core {letters} (List of NaturalNumber) {
+  (slots of "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") followed by [128]
+}.
+
+# The classes that all the code with names has.
+core {classes of code} CodeClasses {
+  CodeClasses of []; _ with (((NaturalNumber of 0) through 32) followed by [127]) as (CodeClass [$space nothing]); _ with (digits) as (CodeClass [$digit nothing]); _ with (letters) as (CodeClass [$letter nothing]); _ with (slots of ")]}") as (CodeClass [$closing nothing])
+}.
+
+core {parts of names} (Set of NaturalNumber) {set of ((letters) followed by (digits))}.
+
+core {
+  (Set of NaturalNumber) $known with the signs U8String $signs and not U8String $others
+} (List of Boolean) {
+  (known with the members (slots of signs)) without the members (slots of others) → chosen.
+  (slots) map {chosen has _}
+}.
+
+core {table of CodeRules $rules} CodeTable {
+  (rules $starts) sorted by {(1000 minus (length of (_ $start)))!}; grouped by {(slots of (first 1 of (_ $start))) at 0} → starts.
+  (rules $hasNames) match [
+    $true {
+      classes of code; with (slots of (rules $operators)) as (CodeClass [$operator nothing]); with (slots of (rules $atNames)) as (CodeClass [$letter nothing])
+    },
+    $false {
+      (CodeClasses of []) with ((entries of starts) map {_ $key}) as (CodeClass [$other nothing])
+    }
+  ] → classes.
+  (rules $hasNames) match [$true {CodeClass [$other nothing]}, $false {CodeClass [$nothing nothing]}] → others.
+  CodeTable [
+    $kind (rules $kind),
+    $classes ((slots) map {(classes at _) or others}),
+    $areInNames ((parts of names) with the signs ((rules $atNames) joined with (rules $inNames)) and not (rules $notInNames)),
+    $areInNumbers ((parts of names) with the signs (rules $inNumbers) and not ""),
+    $starts ((slots) map {(starts at _) or ((List of CodeRule) of [])}),
+    $words ((rules $words) fold from ((Map [$key U8String, $value CodeWord]) of []) {
+      _ → step.
+      (step $accumulated) with ((step $item) $key) as ((step $item) $value)
+    }),
+    $isCaseless (rules $isCaseless),
+    $followers (rules $followers),
+    $access (rules $access),
+    $firstName (rules $firstName),
+    $capitalized (rules $capitalized),
+    $capitals (rules $capitals),
+    $otherName (rules $otherName)
+  ]
+}.
+
+# --- Writing rules ---
+
+core {plain} CodeKind {CodeKind [$plain nothing]}.
+
+core {keyword} CodeKind {CodeKind [$keyword nothing]}.
+
+core {type} CodeKind {CodeKind [$type nothing]}.
+
+core {constant} CodeKind {CodeKind [$constant nothing]}.
+
+core {number} CodeKind {CodeKind [$number nothing]}.
+
+core {text} CodeKind {CodeKind [$text nothing]}.
+
+core {comment} CodeKind {CodeKind [$comment nothing]}.
+
+core {function} CodeKind {CodeKind [$function nothing]}.
+
+core {property} CodeKind {CodeKind [$property nothing]}.
+
+core {operator} CodeKind {CodeKind [$operator nothing]}.
+
+core {added} CodeKind {CodeKind [$added nothing]}.
+
+core {removed} CodeKind {CodeKind [$removed nothing]}.
+
+core {rules for (List of U8String) $starts with CodeEffect $effect} (List of CodeRule) {
+  starts map {
+    CodeRule [
+      $start ((List of Char) of _),
+      $place (CodePlace [$anywhere nothing]),
+      $following (CodeFollowing [$anything nothing]),
+      $effect effect,
+      $next plain
+    ]
+  }
+}.
+
+core {signs (List of U8String) $starts as CodeKind $kind} (List of CodeRule) {rules for starts with (CodeEffect [$sign kind])}.
+
+core {names after (List of U8String) $starts as CodeKind $kind} (List of CodeRule) {rules for starts with (CodeEffect [$name kind])}.
+
+core {lines after (List of U8String) $starts as CodeKind $kind} (List of CodeRule) {rules for starts with (CodeEffect [$line kind])}.
+
+core {letters after (List of U8String) $starts as CodeKind $kind} (List of CodeRule) {rules for starts with (CodeEffect [$escape kind])}.
+
+core {letters between (List of U8String) $signs as CodeKind $kind} (List of CodeRule) {rules for signs with (CodeEffect [$pair kind])}.
+
+core {from (List of U8String) $starts CodeRegion $region} (List of CodeRule) {rules for starts with (CodeEffect [$region region])}.
+
+core {(List of CodeRule) $rules only CodePlace $place} (List of CodeRule) {rules map {_ with [$place place]}}.
+
+core {(List of CodeRule) $rules before CodeFollowing $following} (List of CodeRule) {rules map {_ with [$following following]}}.
+
+core {(List of CodeRule) $rules naming CodeKind $next} (List of CodeRule) {rules map {_ with [$next next]}}.
+
+core {column} CodePlace {CodePlace [$column nothing]}.
+
+core {first} CodePlace {CodePlace [$first nothing]}.
+
+core {apart} CodePlace {CodePlace [$apart nothing]}.
+
+core {value} CodePlace {CodePlace [$value nothing]}.
+
+core {letter} CodeFollowing {CodeFollowing [$letter nothing]}.
+
+core {solid} CodeFollowing {CodeFollowing [$solid nothing]}.
+
+core {space} CodeFollowing {CodeFollowing [$space nothing]}.
+
+core {region of U8String $rules until U8String $end as CodeKind $signs} CodeRegion {
+  CodeRegion [
+    $rules rules,
+    $signs signs,
+    $capture (CodeCapture [$nothing nothing]),
+    $opening [],
+    $closing ((List of Char) of end),
+    $end [],
+    $ending (CodeEnding [$sign nothing]),
+    $nested [],
+    $exceptions [],
+    $isBelow false,
+    $isStartInside false,
+    $isEndOutside false,
+    $isNamed false
+  ]
+}.
+
+core {CodeRegion $region in one line} CodeRegion {region with [$ending (CodeEnding [$line nothing])]}.
+
+core {CodeRegion $region nesting U8String $sign} CodeRegion {region with [$nested ((List of Char) of sign)]}.
+
+core {CodeRegion $region except (List of U8String) $exceptions} CodeRegion {region with [$exceptions (exceptions map {(List of Char) of _})]}.
+
+# A region whose end has the same signs as its start, such as `r##"..."##`.
+core {
+  CodeRegion $region repeating CodeCapture $capture after U8String $opening before U8String $end
+} CodeRegion {
+  region with [
+    $capture capture,
+    $opening ((List of Char) of opening),
+    $end ((List of Char) of end)
+  ]
+}.
+
+core {repeated U8String $sign} CodeCapture {CodeCapture [$repeated (((List of Char) of sign) at 0)]}.
+
+core {name} CodeCapture {CodeCapture [$name nothing]}.
+
+core {words U8String $words as CodeKind $kind (naming CodeKind $next or plain)} (List of (Struct [$key U8String, $value CodeWord])) {
+  (words split by " ") map {[$key _, $value (CodeWord [$kind kind, $next next])]}
+}.
+
+core {names before U8String $sign as CodeKind $kind} CodeFollower {
+  CodeFollower [
+    $sign ((List of Char) of sign),
+    $following (CodeFollowing [$anything nothing]),
+    $isApart false,
+    $isKey false,
+    $kind kind
+  ]
+}.
+
+core {keys before U8String $sign} CodeFollower {(names before sign as property) with [$isKey true, $isApart true]}.
+
+core {calls} CodeFollower {names before "(" as function}.
+
+# --- Rules that several languages share ---
+
+# Code with names, numbers and the usual operators.
+core {usual code} CodeRules {
+  CodeRules [
+    $kind plain,
+    $starts [],
+    $words [],
+    $isCaseless false,
+    $hasNames true,
+    [$inNames, $atNames, $inNumbers, $notInNames] "",
+    $operators "+-*/%=<>!&|^~?:",
+    $followers [calls],
+    $access [(List of Char) of "."],
+    [$firstName, $capitalized, $capitals, $otherName] plain
+  ]
+}.
+
+# Code in which only some signs count.
+core {only (List of (List of CodeRule)) $starts in CodeKind $kind} CodeRules {(usual code) with [$kind kind, $starts (flattened starts), $hasNames false]}.
+
+core {escapes} (List of CodeRule) {letters after ["\\"] as constant}.
+
+core {lines of code} (List of CodeRule) {
+  lines after ["//"] as comment; followed by (from ["/*"] (region of "comment" until "*/" as comment))
+}.
+
+core {lines of code with nested comments} (List of CodeRule) {
+  lines after ["//"] as comment; followed by (from ["/*"] (region of "comment" until "*/" as comment; nesting "/*"))
+}.
+
+# Texts that end with the line, each one between two of the same signs.
+core {texts in (List of U8String) $signs of U8String $rules} (List of CodeRule) {
+  flattened (signs map {
+    _ → sign.
+    from [sign] ((region of rules until sign as text) in one line)
+  })
+}.
+
+core {long texts in (List of U8String) $signs of U8String $rules} (List of CodeRule) {
+  flattened (signs map {
+    _ → sign.
+    from [sign] (region of rules until sign as text)
+  })
+}.
+
+# Texts with letters before the first sign, such as `rb"..."`.
+core {texts in U8String $sign of U8String $rules after (List of U8String) $prefixes} (List of CodeRule) {from (prefixes map {_ joined with sign}) (region of rules until sign as text)}.
+
+# A letter between quotation marks, for languages where the same mark also has other uses.
+core {letters in quotes} (List of CodeRule) {
+  flattened [
+    signs ["'\\''", "'\\\\'"] as text,
+    from ["'\\"] ((region of "text" until "'" as text) in one line),
+    letters between ["'"] as text
+  ]
+}.
+
+# Code inside a text, such as `${name}`.
+core {
+  code of U8String $rules in U8String $start until U8String $end nesting U8String $nested
+} (List of CodeRule) {from [start] ((region of rules until end as operator) nesting nested)}.
+
+# A text that starts in the next line and ends at a line with the name after the first signs.
+core {
+  documents of U8String $rules after (List of U8String) $starts in quotes U8String $quote
+} (List of CodeRule) {
+  (region of rules until "" as constant) repeating name after quote before "" → region.
+  (from starts (region with [$ending (CodeEnding [$first nothing]), $isBelow true])) before letter
+}.
+
+# Comments and texts that many languages with braces have.
+core {code with braces} CodeRules {
+  (usual code) with [
+    $starts ((lines of code) followed by (texts in ["\"", "'"] of "escapes")),
+    $capitalized type,
+    $capitals constant
+  ]
+}.
+
+core {CodeRules $rules with more (List of (List of CodeRule)) $starts} CodeRules {rules with [$starts ((flattened starts) followed by (rules $starts))]}.
+
+# --- Languages for web pages ---
+
+core {javascript words} (List of (Struct [$key U8String, $value CodeWord])) {
+  flattened [
+    words "async await break case catch const continue debugger default delete do else export extends finally for from if import in instanceof let new of return static super switch throw try typeof var void while with yield" as keyword,
+    words "function" as keyword naming function,
+    words "class" as keyword naming type,
+    words "true false null undefined NaN Infinity this arguments globalThis" as constant
+  ]
+}.
+
+core {javascript} CodeRules {
+  (code with braces) with more [
+    long texts in ["`"] of "javascript template",
+    # A `/` after a value divides.
+    (from ["/"] ((region of "regular expression" until "/" as text) in one line)) only value,
+    names after ["#", "@"] as property,
+    lines after ["#!"] as comment; only column
+  ]; _ with [
+    $words (javascript words),
+    $atNames "$",
+    $followers [calls, names before ":" as property]
+  ]
+}.
+
+core {javascript template} CodeRules {only [escapes, code of "javascript" in "${" until "}" nesting "{"] in text}.
+
+# The brackets of a regular expression can have its end sign.
+core {regular expression} CodeRules {
+  only [escapes, from ["["] ((region of "escapes" until "]" as text) in one line)] in text
+}.
+
+core {typescript} CodeRules {
+  (javascript) with more [
+    # These are words of the language only before a name.
+    (signs ["type", "interface", "enum", "namespace"] as keyword) before space; naming type,
+    (signs ["declare", "abstract", "readonly", "is", "as", "satisfies", "module"] as keyword) before space
+  ]; _ with [
+    $words (flattened [
+      javascript words,
+      words "implements private protected public keyof infer override asserts unique" as keyword,
+      words "any bigint boolean never number object string symbol unknown" as type
+    ])
+  ]
+}.
+
+core {json} CodeRules {
+  (code with braces) with [
+    $words (words "true false null" as constant),
+    $followers [keys before ":"],
+    $operators "+-",
+    $access [],
+    [$capitalized, $capitals] plain
+  ]
+}.
+
+core {entities} (List of CodeRule) {names after ["&", "&#"] as constant}.
+
+core {tags} (List of CodeRule) {
+  flattened [
+    from ["<!--"] (region of "comment" until "-->" as comment),
+    from ["<![CDATA["] (region of "text" until "]]>" as text),
+    from ["<", "</", "<!"] (region of "tag" until ">" as keyword); before letter; naming keyword,
+    from ["<?"] (region of "tag" until "?>" as keyword); before letter; naming keyword
+  ]
+}.
+
+core {xml} CodeRules {only [entities, tags] in plain}.
+
+# Code in another language until the end of its element, whatever is open in it.
+core {code of U8String $rules until U8String $end around it} CodeRegion {
+  (region of rules until end as keyword) with [$ending (CodeEnding [$always nothing]), $isEndOutside true]
+}.
+
+core {html} CodeRules {
+  only [
+    entities,
+    tags,
+    from ["<script>"] (code of "javascript" until "</script" around it),
+    from ["<style>"] (code of "css" until "</style" around it),
+    from ["<script"] (code of "script tag" until "</script" around it); before space,
+    from ["<style"] (code of "style tag" until "</style" around it); before space
+  ] in plain
+}.
+
+core {tag} CodeRules {
+  (usual code) with [
+    $starts (long texts in ["\"", "'"] of "tag text"),
+    $inNames "-:.@",
+    $atNames "@:",
+    $operators "=/?",
+    $followers [],
+    $access [],
+    $otherName property
+  ]
+}.
+
+core {tag text} CodeRules {only [entities] in text}.
+
+core {tag before code of U8String $rules until U8String $end} CodeRules {(tag) with more [from [">"] (code of rules until end around it)]}.
+
+core {names of elements} U8String {
+  "a abbr address article aside audio b blockquote body button canvas code dd details dialog div dl dt em fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input kbd label legend li main menu nav ol optgroup option output p picture pre progress section select small span strong sub summary sup svg table tbody td template textarea tfoot th thead time tr u ul video"
+}.
+
+core {css} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      from ["/*"] (region of "comment" until "*/" as comment),
+      texts in ["\"", "'"] of "escapes",
+      from ["url("] ((region of "escapes" until ")" as text) in one line),
+      names after ["@", "!"] as keyword,
+      names after ["--"] as property,
+      names after ["."] as type; before letter,
+      names after ["#"] as constant
+    ]),
+    $words (flattened [
+      words (names of elements) as keyword,
+      words "active after before checked disabled empty enabled focus focus-visible focus-within has hover invalid is link not nth-child nth-of-type first-child last-child only-child placeholder required root target visited where" as constant
+    ]),
+    $inNames "-",
+    $inNumbers "%",
+    $operators ">+~*=|:&-/",
+    $followers [calls, names before ":" as property],
+    $access []
+  ]
+}.
+
+core {scss} CodeRules {
+  (css) with more [
+    lines after ["//"] as comment,
+    names after ["$"] as property,
+    names after ["%"] as type; before letter,
+    code of "scss" in "#{" until "}" nesting "{"
+  ]
+}.
+
+# Sass without braces: a comment goes on in the lines that start further in.
+core {sass} CodeRules {
+  (scss) with more [
+    from ["//", "/*"] ((region of "comment" until "" as comment) with [$ending (CodeEnding [$indentation nothing])]),
+    names after ["+", "="] as function; only first; before letter
+  ]
+}.
+
+core {less} CodeRules {
+  (css) with more [
+    lines after ["//"] as comment,
+    code of "less" in "@{" until "}" nesting "{",
+    signs [
+      "@media",
+      "@import",
+      "@plugin",
+      "@supports",
+      "@font-face",
+      "@keyframes",
+      "@container",
+      "@layer"
+    ] as keyword,
+    names after ["@", "@@"] as property
+  ]
+}.
+
+core {php} CodeRules {
+  (code with braces) with [
+    $starts (flattened [
+      # A comment ends with the code around it.
+      from ["//", "#"] ((region of "comment" until "?>" as comment) in one line; _ with [$isEndOutside true]),
+      from ["/*"] (region of "comment" until "*/" as comment),
+      from ["#["] (region of "php" until "]" as property; nesting "["),
+      signs ["<?php", "<?=", "<?"] as keyword,
+      from ["?>"] (code of "html" until "<?" around it),
+      # A file can start with the page.
+      from ["<"] ((code of "html" until "<?" around it) with [$isStartInside true]); only first; before letter,
+      names after ["$", "$$"] as property,
+      long texts in ["\""] of "php text",
+      long texts in ["'"] of "escapes",
+      documents of "php text" after ["<<<", "<<< "] in quotes "",
+      documents of "php text" after ["<<<\"", "<<< \""] in quotes "\"",
+      documents of "text" after ["<<<'", "<<< '"] in quotes "'"
+    ]),
+    $words (flattened [
+      words "abstract and as break callable case catch clone const continue declare default do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile exit extends final finally fn for foreach global goto if implements include include_once instanceof insteadof isset list match new or print private protected public readonly require require_once return static switch throw try unset use var while xor yield" as keyword,
+      words "function" as keyword naming function,
+      words "class enum interface namespace trait" as keyword naming type,
+      words "true false null self parent" as constant,
+      words "array bool float int iterable mixed never object string void" as type
+    ]),
+    $isCaseless true,
+    $access [(List of Char) of "->"],
+    $operators "+-*/%=<>!&|^~?:.@\\"
+  ]
+}.
+
+core {php text} CodeRules {
+  only [
+    escapes,
+    names after ["$"] as property; before letter,
+    code of "php" in "${" until "}" nesting "{",
+    code of "php" in "{$" until "}" nesting "{"; naming property
+  ] in text
+}.
+
+# --- Languages with braces ---
+
+core {c words} (List of (Struct [$key U8String, $value CodeWord])) {
+  flattened [
+    words "alignas alignof auto break case const constexpr continue default do else extern for goto if inline register restrict return sizeof static static_assert switch thread_local typedef typeof volatile while _Alignas _Alignof _Atomic _Generic _Noreturn _Static_assert _Thread_local" as keyword,
+    words "enum struct union" as keyword naming type,
+    words "bool char double float int long short signed unsigned void int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t size_t ssize_t ptrdiff_t intptr_t uintptr_t wchar_t FILE" as type,
+    words "true false nullptr NULL stdin stdout stderr errno" as constant
+  ]
+}.
+
+core {c code} CodeRules {
+  (code with braces) with more [
+    from ["#include", "# include", "#import", "#include_next"] (region of "included file" until "" as keyword; in one line); only first,
+    names after ["#", "# "] as keyword; only first
+  ]; _ with [
+    $words (c words),
+    $inNumbers "'",
+    $access [(List of Char) of ".", (List of Char) of "->"]
+  ]
+}.
+
+core {included file} CodeRules {
+  only [
+    from ["<"] ((region of "text" until ">" as text) in one line),
+    texts in ["\""] of "text",
+    lines of code
+  ] in plain
+}.
+
+core {cpp code} CodeRules {
+  (c code) with more [
+    from ["R\"", "LR\"", "uR\"", "UR\"", "u8R\""] ((region of "text" until ")" as text) repeating name after "(" before "\""),
+    from ["R\"(", "LR\"(", "uR\"(", "UR\"(", "u8R\"("] (region of "text" until ")\"" as text)
+  ]; _ with [
+    $words (flattened [
+      c words,
+      words "and and_eq asm bitand bitor catch co_await co_return co_yield compl const_cast consteval constinit decltype delete dynamic_cast explicit export final friend import module mutable new noexcept not not_eq operator or or_eq override private protected public reinterpret_cast requires static_cast template throw try typeid typename using virtual xor xor_eq" as keyword,
+      words "class concept namespace" as keyword naming type,
+      words "this" as constant,
+      words "char8_t char16_t char32_t string string_view vector map set unordered_map unordered_set unique_ptr shared_ptr optional variant" as type
+    ])
+  ]
+}.
+
+core {objective c code} CodeRules {
+  (c code) with more [
+    from ["@\""] ((region of "escapes" until "\"" as text) in one line),
+    names after ["@"] as keyword; before letter
+  ]; _ with [
+    $words (flattened [
+      c words,
+      words "in out inout bycopy byref oneway self super nonatomic atomic strong weak copy assign retain readonly readwrite nullable nonnull instancetype __block __weak __strong" as keyword,
+      words "YES NO nil Nil TRUE FALSE" as constant,
+      words "id BOOL SEL IMP Class" as type
+    ])
+  ]
+}.
+
+core {csharp} CodeRules {
+  (region of "text" until "\"" as text) except ["\"\""] → verbatim.
+  (code with braces) with more [
+    names after ["#"] as keyword; only first,
+    from ["@\""] verbatim,
+    from ["$@\"", "@$\""] (verbatim with [$rules "csharp verbatim text"]),
+    from ["$\""] ((region of "csharp text" until "\"" as text) in one line),
+    from ["\"\"\""] ((region of "text" until "\"\"\"" as text) repeating (repeated "\"") after "" before ""),
+    from ["$\"\"\""] (region of "csharp verbatim text" until "\"\"\"" as text)
+  ]; _ with [
+    $words (flattened [
+      words "abstract and as async await base break case catch checked const continue default delegate do else event explicit extern finally fixed for foreach get global goto if implicit in init internal is lock new not operator or out override params partial private protected public readonly ref required return sealed set sizeof stackalloc static switch throw try typeof unchecked unsafe using virtual volatile when where while with yield" as keyword,
+      words "class enum interface namespace record struct" as keyword naming type,
+      words "true false null this value" as constant,
+      words "bool byte char decimal double dynamic float int long nint nuint object sbyte short string uint ulong ushort var void" as type
+    ]),
+    $atNames "@"
+  ]
+}.
+
+core {csharp text} CodeRules {
+  only [
+    escapes,
+    signs ["{{", "}}"] as constant,
+    code of "csharp" in "{" until "}" nesting "{"
+  ] in text
+}.
+
+core {csharp verbatim text} CodeRules {
+  only [signs ["{{", "}}"] as constant, code of "csharp" in "{" until "}" nesting "{"] in text
+}.
+
+core {java} CodeRules {
+  (code with braces) with more [long texts in ["\"\"\""] of "escapes", names after ["@"] as property]; _ with [
+    $words (flattened [
+      words "abstract assert break case catch const continue default do else exports extends final finally for goto if implements import instanceof module native new non-sealed opens package permits private protected provides public requires return sealed static strictfp switch synchronized throw throws transient try uses var volatile when while with yield" as keyword,
+      words "class enum interface record" as keyword naming type,
+      words "true false null this super" as constant,
+      words "boolean byte char double float int long short void" as type
+    ])
+  ]
+}.
+
+core {kotlin} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines of code with nested comments,
+      long texts in ["\"\"\""] of "kotlin long text",
+      texts in ["\""] of "kotlin text",
+      texts in ["'"] of "escapes",
+      names after ["@"] as property,
+      texts in ["`"] of "plain"
+    ]),
+    $words (flattened [
+      words "abstract actual annotation as break by catch companion const constructor continue crossinline data delegate do else enum expect external final finally for get if import in infix init inline inner internal is lateinit noinline open operator out override package private protected public reified return sealed set suspend tailrec throw try val value var vararg when where while" as keyword,
+      words "fun" as keyword naming function,
+      words "class interface object typealias" as keyword naming type,
+      words "true false null this super it" as constant
+    ]),
+    $capitalized type,
+    $capitals constant
+  ]
+}.
+
+core {kotlin values in a text} (List of CodeRule) {
+  names after ["$"] as property; before letter; followed by (code of "kotlin" in "${" until "}" nesting "{")
+}.
+
+core {scala} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines of code with nested comments,
+      long texts in ["\"\"\""] of "text",
+      texts in ["\""] of "escapes",
+      texts in "\"\"\"" of "scala long text" after ["s", "f", "raw"],
+      from ["s\"", "f\"", "raw\""] ((region of "scala text" until "\"" as text) in one line),
+      letters in quotes,
+      names after ["'"] as constant,
+      names after ["@"] as property
+    ]),
+    $words (flattened [
+      words "abstract case catch derives do else end export extends extension final finally for forSome given if implicit import infix inline lazy match new open opaque override package private protected return sealed then throw transparent try using val var while with yield" as keyword,
+      words "def" as keyword naming function,
+      words "class enum object trait type" as keyword naming type,
+      words "true false null this super" as constant
+    ]),
+    $capitalized type,
+    $operators "+-*/%=<>!&|^~?:#@"
+  ]
+}.
+
+core {scala values in a text} (List of CodeRule) {
+  names after ["$"] as property; before letter; followed by (code of "scala" in "${" until "}" nesting "{")
+}.
+
+core {swift} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines of code with nested comments,
+      long texts in ["\"\"\""] of "swift text",
+      texts in ["\""] of "swift text",
+      from ["#"] ((region of "text" until "\"" as text) repeating (repeated "#") after "\"" before "#"),
+      names after ["#"] as keyword,
+      names after ["@"] as property,
+      names after ["$"] as property
+    ]),
+    $words (flattened [
+      words "actor any as associatedtype async await break case catch continue convenience default defer deinit didSet do dynamic else fallthrough fileprivate final for get guard if import in indirect infix init inout internal is isolated lazy let mutating nonisolated nonmutating open operator optional override postfix precedencegroup prefix private public repeat required rethrows return set some static subscript switch throw throws try typealias unowned var weak where while willSet" as keyword,
+      words "func" as keyword naming function,
+      words "class enum extension protocol struct" as keyword naming type,
+      words "true false nil self super" as constant
+    ]),
+    $capitalized type
+  ]
+}.
+
+core {swift text} CodeRules {only [code of "swift" in "\\(" until ")" nesting "(", escapes] in text}.
+
+core {go} CodeRules {
+  (code with braces) with more [long texts in ["`"] of "text"]; _ with [
+    $words (flattened [
+      words "break case chan const continue default defer else fallthrough for go goto if import interface map package range return select struct switch var" as keyword,
+      words "func" as keyword naming function,
+      words "type" as keyword naming type,
+      words "true false nil iota" as constant,
+      words "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr" as type
+    ]),
+    $capitals plain
+  ]
+}.
+
+core {rust} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines of code with nested comments,
+      long texts in ["\""] of "escapes",
+      texts in "\"" of "escapes" after ["b", "c"],
+      from ["r", "br", "cr"] ((region of "text" until "\"" as text) repeating (repeated "#") after "\"" before ""),
+      from ["#[", "#!["] (region of "rust" until "]" as property; nesting "["),
+      from ["b'"] ((region of "escapes" until "'" as text) in one line),
+      names after ["r#"] as plain,
+      letters in quotes,
+      # A name after a mark is the life of a reference.
+      names after ["'"] as type,
+      names after ["$"] as property
+    ]),
+    $words (flattened [
+      words "as async await break const continue crate dyn else extern for gen if impl in let loop match mod move mut pub ref return static super unsafe use where while yield" as keyword,
+      words "fn" as keyword naming function,
+      words "enum struct trait type union" as keyword naming type,
+      words "true false self" as constant,
+      words "Self bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize" as type
+    ]),
+    $followers [
+      calls,
+      names before "!(" as function,
+      names before "![" as function,
+      names before "! {" as function,
+      names before "!{" as function
+    ],
+    $capitalized type,
+    $capitals constant
+  ]
+}.
+
+core {dart} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines of code with nested comments,
+      long texts in ["\"\"\"", "'''"] of "dart text",
+      texts in ["\"", "'"] of "dart text",
+      texts in "\"\"\"" of "text" after ["r"],
+      texts in "'''" of "text" after ["r"],
+      from ["r\""] ((region of "text" until "\"" as text) in one line),
+      from ["r'"] ((region of "text" until "'" as text) in one line),
+      names after ["@"] as property
+    ]),
+    $words (flattened [
+      words "abstract as assert async await base break case catch const continue covariant default deferred do else export extends external factory final finally for get hide if implements import in is late library native new of on operator part required rethrow return sealed set show static switch sync throw try var when while with yield" as keyword,
+      words "class enum extension mixin typedef" as keyword naming type,
+      words "true false null this super" as constant,
+      words "bool double dynamic int num void" as type
+    ]),
+    $atNames "$",
+    $capitalized type
+  ]
+}.
+
+core {dart text} CodeRules {
+  only [
+    escapes,
+    names after ["$"] as property; before letter,
+    code of "dart" in "${" until "}" nesting "{"
+  ] in text
+}.
+
+core {groovy} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines of code,
+      long texts in ["\"\"\""] of "groovy text",
+      long texts in ["'''"] of "escapes",
+      texts in ["\""] of "groovy text",
+      texts in ["'"] of "escapes",
+      (from ["/"] ((region of "regular expression" until "/" as text) in one line)) only value; before solid,
+      names after ["@"] as property
+    ]),
+    $words (flattened [
+      words "abstract as assert break case catch const continue def default do else extends final finally for goto if implements import in instanceof native new package private protected public return static strictfp switch synchronized throw throws transient try var volatile while" as keyword,
+      words "class enum interface trait record" as keyword naming type,
+      words "true false null this super it" as constant,
+      words "boolean byte char double float int long short void" as type
+    ]),
+    $followers [calls, names before ":" as property],
+    $capitalized type,
+    $capitals constant
+  ]
+}.
+
+core {groovy text} CodeRules {
+  only [
+    escapes,
+    names after ["$"] as property; before letter,
+    code of "groovy" in "${" until "}" nesting "{"
+  ] in text
+}.
+
+core {solidity} CodeRules {
+  (code with braces) with [
+    $words (flattened [
+      words "abstract anonymous as assembly break calldata catch constant constructor continue delete do else emit external fallback for if immutable import indexed internal is memory modifier new override payable pragma private public pure receive return returns revert storage throw transient try unchecked using view virtual while" as keyword,
+      words "function" as keyword naming function,
+      words "contract enum error event interface library struct type" as keyword naming type,
+      words "true false this super msg block tx wei gwei ether seconds minutes hours days weeks" as constant,
+      words "address bool byte bytes bytes1 bytes4 bytes20 bytes32 fixed int int8 int16 int32 int64 int128 int256 mapping string ufixed uint uint8 uint16 uint32 uint64 uint96 uint112 uint128 uint160 uint256 var" as type
+    ])
+  ]
+}.
+
+core {zig} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["//"] as comment,
+      # Each line of a long text starts with these signs.
+      lines after ["\\\\"] as text,
+      texts in ["\"", "'"] of "escapes",
+      names after ["@"] as function,
+      from ["@\""] ((region of "escapes" until "\"" as plain) in one line)
+    ]),
+    $words (flattened [
+      words "addrspace align allowzero and anyframe asm async await break callconv catch comptime const continue defer else enum errdefer error export extern for if inline linksection noalias noinline nosuspend opaque or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while" as keyword,
+      words "fn" as keyword naming function,
+      words "true false null undefined" as constant,
+      words "anyerror anyopaque anytype bool comptime_float comptime_int f16 f32 f64 f80 f128 i8 i16 i32 i64 i128 isize noreturn type u8 u16 u21 u32 u64 u128 usize void c_int c_uint c_char" as type
+    ]),
+    $capitalized type
+  ]
+}.
+
+core {protobuf} CodeRules {
+  (code with braces) with [
+    $words (flattened [
+      words "edition extend extensions group import map oneof option optional package public repeated required reserved returns stream syntax to weak" as keyword,
+      words "enum message rpc service" as keyword naming type,
+      words "true false max inf nan" as constant,
+      words "bool bytes double fixed32 fixed64 float int32 int64 sfixed32 sfixed64 sint32 sint64 string uint32 uint64" as type
+    ])
+  ]
+}.
+
+core {graphql} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      long texts in ["\"\"\""] of "text",
+      texts in ["\""] of "escapes",
+      names after ["$", "@"] as property
+    ]),
+    $words (flattened [
+      words "extend fragment implements mutation on query repeatable schema subscription" as keyword,
+      words "directive enum input interface scalar type union" as keyword naming type,
+      words "true false null" as constant
+    ]),
+    $followers [calls, names before ":" as property],
+    $access [],
+    $capitalized type
+  ]
+}.
+
+# --- Languages for scripts ---
+
+core {python prefixes} (List of U8String) {["b", "B", "u", "U"]}.
+
+core {python raw prefixes} (List of U8String) {["r", "R", "br", "bR", "Br", "BR", "rb", "rB", "Rb", "RB"]}.
+
+core {python} CodeRules {
+  ["f", "F", "t", "T"] → prefixes.
+  ["rf", "rF", "Rf", "RF", "fr", "fR", "Fr", "FR"] → rawPrefixes.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      flattened (["\"\"\"", "'''"] map {
+        _ → sign.
+        flattened [
+          long texts in [sign] of "escapes",
+          texts in sign of "escapes" after (python prefixes),
+          texts in sign of "raw text" after (python raw prefixes),
+          texts in sign of "python text" after prefixes,
+          texts in sign of "python raw text" after rawPrefixes
+        ]
+      }),
+      flattened (["\"", "'"] map {
+        _ → sign.
+        flattened [
+          texts in [sign] of "escapes",
+          from ((python prefixes) map {_ joined with sign}) ((region of "escapes" until sign as text) in one line),
+          from ((python raw prefixes) map {_ joined with sign}) ((region of "raw text" until sign as text) in one line),
+          from (prefixes map {_ joined with sign}) ((region of "python text" until sign as text) in one line),
+          from (rawPrefixes map {_ joined with sign}) ((region of "python raw text" until sign as text) in one line)
+        ]
+      }),
+      names after ["@"] as property; only first,
+      # These are words of the language only at the start of a line and before a value.
+      signs ["match", "case", "type"] as keyword; only first; before space
+    ]),
+    $words (flattened [
+      words "and as assert async await break continue del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield" as keyword,
+      words "def" as keyword naming function,
+      words "class" as keyword naming type,
+      words "True False None self cls NotImplemented Ellipsis __name__" as constant,
+      words "bool bytearray bytes complex dict float frozenset int list object set str tuple" as type
+    ]),
+    $capitalized type,
+    $capitals constant
+  ]
+}.
+
+# In a raw text a `\` stays, and the sign after it does not end the text.
+core {raw text} CodeRules {only [letters after ["\\"] as text] in text}.
+
+core {python values in a text} (List of CodeRule) {
+  signs ["{{", "}}"] as constant; followed by (code of "python" in "{" until "}" nesting "{")
+}.
+
+core {ruby} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["=begin"] ((region of "comment" until "=end" as comment) with [$ending (CodeEnding [$first nothing])]); only column,
+      long texts in ["\"", "`"] of "ruby text",
+      long texts in ["'"] of "escapes",
+      from [":\""] (region of "quoted atom" until "\"" as constant),
+      signs ["::"] as operator,
+      names after [":"] as constant; before letter,
+      names after ["@", "@@", "$"] as property,
+      from ["%w[", "%i[", "%q["] (region of "escapes" until "]" as text; nesting "["),
+      from ["%w(", "%i(", "%q("] (region of "escapes" until ")" as text; nesting "("),
+      from ["%q{", "%w{", "%i{"] (region of "escapes" until "}" as text; nesting "{"),
+      from ["%Q(", "%(", "%x("] (region of "ruby text" until ")" as text; nesting "("); only value,
+      from ["%Q{", "%{", "%x{"] (region of "ruby text" until "}" as text; nesting "{"); only value,
+      from ["%Q[", "%W[", "%["] (region of "ruby text" until "]" as text; nesting "["); only value,
+      from ["%r{"] (region of "ruby text" until "}" as text; nesting "{"),
+      from ["/"] ((region of "ruby regular expression" until "/" as text) in one line); only value; before solid,
+      documents of "ruby text" after ["<<~", "<<-", "<<"] in quotes "",
+      documents of "ruby text" after ["<<~\"", "<<-\"", "<<\""] in quotes "\"",
+      documents of "text" after ["<<~'", "<<-'", "<<'"] in quotes "'",
+      letters after ["?"] as text; only value; before letter
+    ]),
+    $words (flattened [
+      words "BEGIN END alias and begin break case do else elsif end ensure for if in next not or redo rescue retry return super then undef unless until when while yield attr_accessor attr_reader attr_writer extend include prepend private protected public raise require require_relative" as keyword,
+      words "def" as keyword naming function,
+      words "class module" as keyword naming type,
+      words "true false nil self __FILE__ __LINE__ __method__" as constant
+    ]),
+    $inNames "?!",
+    $followers [calls, (names before ":" as constant) with [$following space]],
+    $capitalized type,
+    $capitals constant
+  ]
+}.
+
+core {ruby values in a text} (List of CodeRule) {escapes followed by (code of "ruby" in "#{" until "}" nesting "{")}.
+
+core {perl} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from [
+        "=pod",
+        "=head1",
+        "=head2",
+        "=head3",
+        "=over",
+        "=item",
+        "=encoding",
+        "=begin",
+        "=for"
+      ] ((region of "comment" until "=cut" as comment) with [$ending (CodeEnding [$first nothing])]); only column,
+      signs [
+        "$_",
+        "$!",
+        "$@",
+        "$/",
+        "$,",
+        "$;",
+        "$&",
+        "$0",
+        "$$",
+        "@_",
+        "@{",
+        "%{",
+        "${",
+        "$#{"
+      ] as property,
+      names after ["$", "@", "$#", "$::"] as property,
+      names after ["%", "&"] as property; only value; before letter,
+      texts in ["\""] of "perl text",
+      texts in ["'"] of "escapes",
+      texts in ["`"] of "perl text",
+      from ["qw(", "q("] (region of "escapes" until ")" as text; nesting "("),
+      from ["qw{", "q{"] (region of "escapes" until "}" as text; nesting "{"),
+      from ["qw[", "q["] (region of "escapes" until "]" as text; nesting "["),
+      from ["qw/", "q/"] (region of "escapes" until "/" as text),
+      from ["qq("] (region of "perl text" until ")" as text; nesting "("),
+      from ["qq{", "qr{", "m{", "s{"] (region of "perl text" until "}" as text; nesting "{"),
+      from ["qq[", "qr["] (region of "perl text" until "]" as text; nesting "["),
+      from ["m/", "qr/", "s/", "tr/", "y/"] ((region of "perl regular expression" until "/" as text) in one line),
+      from ["/"] ((region of "perl regular expression" until "/" as text) in one line); only value,
+      documents of "perl text" after ["<<~", "<<"] in quotes "",
+      documents of "perl text" after ["<<~\"", "<<\""] in quotes "\"",
+      documents of "text" after ["<<~'", "<<'"] in quotes "'"
+    ]),
+    $words (flattened [
+      words "BEGIN END and cmp continue do else elsif eq for foreach ge gt if last le local lt my ne next no not or our redo require return state unless until use while x xor" as keyword,
+      words "sub" as keyword naming function,
+      words "package" as keyword naming type,
+      words "bless chomp chop close defined delete die each eval exists grep join keys length lc map open ord pop print printf push ref reverse say scalar shift sort splice split sprintf substr uc undef unshift values wantarray warn" as function,
+      words "__PACKAGE__ __FILE__ __LINE__ __DATA__ __END__" as constant
+    ]),
+    $access [(List of Char) of "->"],
+    $capitalized type
+  ]
+}.
+
+core {perl values in a text} (List of CodeRule) {escapes followed by (names after ["$", "@"] as property; before letter)}.
+
+core {lua} CodeRules {
+  (region of "text" until "]" as text) repeating (repeated "=") after "[" before "]" → long.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["--"] as comment,
+      from ["--["] (long with [$rules "comment", $signs comment]),
+      from ["["] long,
+      texts in ["\"", "'"] of "escapes",
+      signs ["::"] as operator
+    ]),
+    $words (flattened [
+      words "and break do else elseif end for goto if in local not or repeat return then until while" as keyword,
+      words "function" as keyword naming function,
+      words "true false nil self _G _ENV" as constant
+    ]),
+    $operators "+-*/%=<>&|^~#:"
+  ]
+}.
+
+core {r code} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["r\"", "R\""] ((region of "text" until ")" as text) repeating (repeated "-") after "(" before "\""),
+      long texts in ["\"", "'"] of "escapes",
+      texts in ["`"] of "plain",
+      from ["%"] ((region of "sign" until "%" as operator) in one line)
+    ]),
+    $words (flattened [
+      words "break else for function if in next repeat return while library require" as keyword,
+      words "TRUE FALSE NULL NA NA_integer_ NA_real_ NA_character_ NaN Inf T F" as constant
+    ]),
+    $inNames ".",
+    $access [(List of Char) of "$", (List of Char) of "@"]
+  ]
+}.
+
+core {julia} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["#="] (region of "comment" until "=#" as comment; nesting "#="),
+      long texts in ["\"\"\"", "\""] of "julia text",
+      from ["r\"", "raw\"", "b\""] ((region of "raw text" until "\"" as text) in one line),
+      (letters in quotes) only value,
+      names after ["@"] as property,
+      signs ["::"] as operator,
+      names after [":"] as constant; only value; before letter
+    ]),
+    $words (flattened [
+      words "abstract baremodule begin break catch const continue do else elseif end export finally for global if import in isa let local mutable primitive public quote return try using where while" as keyword,
+      words "function macro" as keyword naming function,
+      words "module struct type" as keyword naming type,
+      words "true false nothing missing Inf NaN pi" as constant
+    ]),
+    $inNames "!",
+    $capitalized type
+  ]
+}.
+
+core {matlab} CodeRules {
+  (region of "text" until "\"" as text) in one line → doubled.
+  (region of "text" until "'" as text) in one line → single.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["%", "..."] as comment,
+      from ["%{"] (region of "comment" until "%}" as comment); before (CodeFollowing [$nothing nothing]),
+      from ["\""] (doubled except ["\"\""]),
+      # After a value the mark turns a matrix.
+      from ["'"] (single except ["''"]); only value,
+      names after ["@"] as function
+    ]),
+    $words (flattened [
+      words "break case catch classdef continue else elseif end enumeration events for function global if methods otherwise parfor persistent properties return spmd switch try while" as keyword,
+      words "true false pi Inf NaN eps ans inf nan" as constant
+    ])
+  ]
+}.
+
+core {elixir} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      long texts in ["\"\"\"", "'''", "\"", "'"] of "elixir text",
+      from ["~r/", "~s/"] ((region of "elixir text" until "/" as text) in one line),
+      from ["~r{", "~s{"] (region of "elixir text" until "}" as text; nesting "{"),
+      from ["~r|", "~s|"] (region of "elixir text" until "|" as text),
+      from ["~s(", "~w("] (region of "elixir text" until ")" as text; nesting "("),
+      from ["~w[", "~s["] (region of "elixir text" until "]" as text; nesting "["),
+      from ["~D[", "~T[", "~N[", "~U["] (region of "text" until "]" as text),
+      from ["~S\"\"\"", "~H\"\"\""] (region of "text" until "\"\"\"" as text),
+      signs ["::"] as operator,
+      from [":\""] (region of "quoted atom" until "\"" as constant),
+      names after [":"] as constant; before letter,
+      names after ["@"] as property; before letter,
+      letters after ["?"] as text; only value; before solid
+    ]),
+    $words (flattened [
+      words "after alias and case catch cond do else end fn for if import in not or quote raise receive require rescue reraise throw try unless unquote use when with" as keyword,
+      words "def defp defmacro defmacrop defguard defdelegate" as keyword naming function,
+      words "defmodule defprotocol defimpl" as keyword naming type,
+      words "defstruct defexception defoverridable" as keyword,
+      words "true false nil __MODULE__ __ENV__ self" as constant
+    ]),
+    $inNames "?!",
+    $followers [calls, (names before ":" as constant) with [$following space]],
+    $capitalized type
+  ]
+}.
+
+core {elixir values in a text} (List of CodeRule) {escapes followed by (code of "elixir" in "#{" until "}" nesting "{")}.
+
+core {coffeescript} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["###"] (region of "comment" until "###" as comment),
+      long texts in ["\"\"\"", "\""] of "coffeescript text",
+      long texts in ["'''", "'"] of "escapes",
+      from ["///"] (region of "coffeescript text" until "///" as text),
+      from ["/"] ((region of "regular expression" until "/" as text) in one line); only value; before solid,
+      names after ["@"] as property
+    ]),
+    $words (flattened [
+      words "and await break by catch continue delete do else export extends finally for from if import in instanceof is isnt loop new not of or return switch then throw try typeof unless until when while yield" as keyword,
+      words "class" as keyword naming type,
+      words "true false null undefined this super yes no on off" as constant
+    ]),
+    $atNames "$",
+    $followers [calls, names before ":" as property],
+    $capitalized type
+  ]
+}.
+
+# --- Shells and tools ---
+
+core {shell values} (List of CodeRule) {
+  flattened [
+    escapes,
+    names after ["$"] as property,
+    signs ["$?", "$#", "$@", "$*", "$$", "$!", "$-"] as property,
+    from ["${"] (region of "shell value" until "}" as property; nesting "{"),
+    code of "bash" in "$(" until ")" nesting "("; naming function,
+    code of "shell arithmetic" in "$((" until ")" nesting "(",
+    from ["`"] (region of "bash" until "`" as operator); naming function
+  ]
+}.
+
+core {bash} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      shell values,
+      lines after ["#"] as comment; only apart,
+      long texts in ["\""] of "shell text",
+      long texts in ["'"] of "text",
+      from ["$'"] (region of "escapes" until "'" as text),
+      code of "bash" in "<(" until ")" nesting "("; naming function,
+      code of "shell arithmetic" in "((" until ")" nesting "(",
+      signs ["|", "||", "&&", ";", ";;", "|&"] as operator; naming function,
+      signs ["{", "!"] as operator; before space; naming function,
+      signs ["<<<"] as operator,
+      names after ["-", "--"] as constant; only apart; before letter,
+      # What a person copies from a terminal starts with this sign.
+      signs ["$"] as comment; only first; before space,
+      documents of "shell text" after ["<<", "<<-", "<< ", "<<- "] in quotes "",
+      documents of "text" after ["<<'", "<<-'", "<< '", "<<- '"] in quotes "'",
+      documents of "text" after ["<<\"", "<<-\"", "<< \"", "<<- \""] in quotes "\""
+    ]),
+    $words (flattened [
+      words "if elif else then while until do time sudo exec" as keyword naming function,
+      words "break case continue declare done esac eval exit export fi for in local readonly return select set shift source trap typeset unset" as keyword,
+      words "function" as keyword naming function,
+      words "true false" as constant
+    ]),
+    $inNames "-",
+    $operators "=<>&*?!",
+    $followers [
+      names before "()" as function,
+      assignments,
+      assignments with [$sign ((List of Char) of "+=")]
+    ],
+    $access [(List of Char) of ".", (List of Char) of "/", (List of Char) of "-"],
+    $firstName function
+  ]
+}.
+
+# A name right before the sign is no command, also where one could come.
+core {assignments} CodeFollower {(names before "=" as property) with [$isKey true]}.
+
+core {shell arithmetic} CodeRules {(usual code) with [$starts (shell values)]}.
+
+core {powershell} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["<#"] (region of "comment" until "#>" as comment),
+      from ["\""] ((region of "powershell text" until "\"" as text) except ["\"\""]),
+      from ["'"] ((region of "text" until "'" as text) except ["''"]),
+      from ["@\""] ((region of "powershell text" until "\"@" as text) with [$ending (CodeEnding [$first nothing]), $isBelow true]),
+      from ["@'"] ((region of "text" until "'@" as text) with [$ending (CodeEnding [$first nothing]), $isBelow true]),
+      powershell values,
+      names after ["-"] as constant; only apart; before letter
+    ]),
+    $words (flattened [
+      words "begin break catch continue data do dynamicparam else elseif end exit filter finally for foreach from hidden if in param process return static switch throw trap try until using while" as keyword,
+      words "function" as keyword naming function,
+      words "class enum" as keyword naming type,
+      words "array bool byte char datetime decimal double float hashtable int long object pscustomobject psobject string void" as type
+    ]),
+    $isCaseless true,
+    $inNames "-",
+    $followers [calls, names before "=" as property],
+    $capitalized function
+  ]
+}.
+
+core {powershell values} (List of CodeRule) {
+  flattened [
+    letters after ["`"] as constant,
+    names after ["$", "$env:", "$script:", "$global:", "@"] as property; before letter,
+    signs ["$_", "$?", "$$"] as property,
+    from ["${"] (region of "quoted name" until "}" as property),
+    code of "powershell" in "$(" until ")" nesting "("
+  ]
+}.
+
+core {dockerfile} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment; only first,
+      # The rest of these lines is for a shell.
+      from ["RUN", "CMD", "ENTRYPOINT"] ((region of "bash" until "" as keyword) in one line); before space; naming function,
+      shell values,
+      texts in ["\""] of "shell text",
+      texts in ["'"] of "text",
+      names after ["-", "--"] as constant; only apart; before letter,
+      documents of "shell text" after ["<<", "<<-"] in quotes "",
+      documents of "text" after ["<<'", "<<-'"] in quotes "'",
+      documents of "text" after ["<<\"", "<<-\""] in quotes "\""
+    ]),
+    $words (words "ADD ARG AS COPY ENV EXPOSE FROM HEALTHCHECK LABEL MAINTAINER NONE ONBUILD SHELL STOPSIGNAL USER VOLUME WORKDIR" as keyword),
+    $inNames "-./",
+    $operators "=",
+    $followers [names before "=" as property],
+    $access []
+  ]
+}.
+
+core {makefile} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      # A line that starts with a tab is for a shell.
+      from ["\t"] (((region of "recipe" until "" as plain) in one line) with [$isStartInside true]); only column,
+      lines after ["#"] as comment,
+      make values
+    ]),
+    $words (words "define else endef endif export ifdef ifeq ifndef ifneq include override private undefine unexport vpath .PHONY .DEFAULT .SUFFIXES .PRECIOUS .INTERMEDIATE .SECONDARY .SILENT .ONESHELL .DEFAULT_GOAL" as keyword),
+    $inNames "-./",
+    $atNames ".",
+    $operators "=:?+|",
+    $followers (flattened [
+      ["=", ":=", "::=", "?=", "+=", "!="] map {(names before _ as property) with [$isApart true]},
+      [names before ":" as function]
+    ]),
+    $access []
+  ]
+}.
+
+core {make values} (List of CodeRule) {
+  flattened [
+    escapes,
+    from ["$("] (region of "make value" until ")" as property; nesting "("),
+    from ["${"] (region of "make value" until "}" as property; nesting "{"),
+    signs ["$@", "$<", "$^", "$*", "$?", "$+", "$|", "$%"] as property
+  ]
+}.
+
+core {recipe} CodeRules {
+  (bash) with more [
+    make values,
+    signs ["@", "-"] as operator; only first; naming function,
+    # A shell gets one of the two signs.
+    names after ["$$"] as property
+  ]
+}.
+
+core {cmake} CodeRules {
+  (region of "comment" until "]" as comment) repeating (repeated "=") after "[" before "]" → long.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["#["] long,
+      from ["["] (long with [$rules "text", $signs text]),
+      long texts in ["\""] of "cmake text",
+      cmake values
+    ]),
+    $words (flattened [
+      words "if elseif else endif foreach endforeach while endwhile function endfunction macro endmacro return break continue include block endblock" as keyword,
+      words "and or not on off true false yes no public private interface required version static shared module cache internal strequal matches exists defined equal less greater version_less version_greater" as constant
+    ]),
+    $isCaseless true,
+    $inNames "-",
+    $operators "",
+    $access []
+  ]
+}.
+
+core {cmake values} (List of CodeRule) {
+  escapes followed by (from ["${", "$ENV{", "$CACHE{"] (region of "quoted name" until "}" as property))
+}.
+
+# --- Languages of functions ---
+
+core {haskell} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["--"] as comment,
+      signs ["-->", "--^", "|--"] as operator,
+      from ["{-"] (region of "comment" until "-}" as comment; nesting "{-"),
+      from ["{-#"] (region of "name of a rule" until "#-}" as keyword),
+      texts in ["\""] of "escapes",
+      letters in quotes,
+      from ["`"] ((region of "sign" until "`" as operator) in one line)
+    ]),
+    $words (flattened [
+      words "as case class data default deriving do else family forall foreign hiding if import in infix infixl infixr instance let mdo module newtype of pattern proc qualified rec then type where" as keyword,
+      words "otherwise undefined" as constant
+    ]),
+    $inNames "'",
+    $operators "+-*/%=<>!&|^~?:$.@\\#",
+    $followers [(names before "::" as function) with [$isApart true]],
+    $access [],
+    $capitalized type
+  ]
+}.
+
+core {elm} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["--"] as comment,
+      from ["{-"] (region of "comment" until "-}" as comment; nesting "{-"),
+      long texts in ["\"\"\""] of "escapes",
+      texts in ["\"", "'"] of "escapes"
+    ]),
+    $words (words "alias as case effect else exposing if import in infix let module of port then type where" as keyword),
+    $operators "+-*/%=<>!&|^~?:.\\",
+    $followers [(names before ":" as function) with [$isApart true]],
+    $access [],
+    $capitalized type
+  ]
+}.
+
+core {ocaml} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      from ["(*"] (region of "ocaml comment" until "*)" as comment; nesting "(*"),
+      signs ["(*)"] as operator,
+      long texts in ["\""] of "escapes",
+      from ["{"] ((region of "text" until "|" as text) repeating name after "|" before "}"),
+      from ["{|"] (region of "text" until "|}" as text),
+      letters in quotes,
+      # A name after a mark stands for any type.
+      names after ["'"] as type,
+      names after ["~", "?"] as property; before letter,
+      names after ["`"] as constant
+    ]),
+    $words (flattened [
+      words "and as assert asr begin class constraint do done downto else end exception external for fun function functor if in include inherit initializer land lazy let lor lsl lsr lxor match method mod module mutable new nonrec object of open or private rec sig struct then to try type val virtual when while with" as keyword,
+      words "true false" as constant,
+      words "array bool bytes char exn float int list option string unit" as type
+    ]),
+    $inNames "'",
+    $operators "+-*/%=<>!&|^~?:@#$",
+    $followers [],
+    $access [(List of Char) of "."],
+    $capitalized type
+  ]
+}.
+
+core {fsharp} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["//"] as comment,
+      from ["(*"] (region of "comment" until "*)" as comment),
+      signs ["(*)"] as operator,
+      long texts in ["\"\"\""] of "text",
+      from ["$\"\"\""] (region of "fsharp text" until "\"\"\"" as text),
+      from ["$\""] (region of "fsharp text" until "\"" as text),
+      from ["@\""] ((region of "text" until "\"" as text) except ["\"\""]),
+      long texts in ["\""] of "escapes",
+      from ["[<"] (region of "fsharp" until ">]" as property),
+      letters in quotes,
+      names after ["'"] as type,
+      names after ["#"] as keyword; only first
+    ]),
+    $words (flattened [
+      words "abstract and as assert base begin default delegate do done downcast downto elif else end exception extern finally fixed for fun function global if in inherit inline interface internal lazy let match member mod mutable namespace new not of open or override private public rec return static struct then to try type upcast use val void when while with yield async task seq" as keyword,
+      words "module" as keyword naming type,
+      words "true false null this None Some" as constant,
+      words "array bool byte char decimal double float int int64 list obj option string unit" as type
+    ]),
+    $inNames "'",
+    $followers [],
+    $capitalized type
+  ]
+}.
+
+core {fsharp text} CodeRules {
+  only [
+    escapes,
+    signs ["{{", "}}"] as constant,
+    code of "fsharp" in "{" until "}" nesting "{"
+  ] in text
+}.
+
+core {erlang} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["%"] as comment,
+      long texts in ["\""] of "escapes",
+      from ["'"] ((region of "quoted atom" until "'" as constant) in one line),
+      letters after ["$"] as text,
+      names after ["-"] as keyword; only first; before letter,
+      names after ["?", "??"] as constant,
+      names after ["#"] as type; before letter
+    ]),
+    $words (flattened [
+      words "after and andalso band begin bnot bor bsl bsr bxor case catch cond div else end fun if let maybe not of or orelse receive rem try when xor" as keyword,
+      words "true false undefined ok error" as constant
+    ]),
+    $inNames "@",
+    $inNumbers "#",
+    $access [],
+    $capitalized property
+  ]
+}.
+
+core {lists in brackets} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after [";"] as comment,
+      from ["#|"] (region of "comment" until "|#" as comment; nesting "#|"),
+      long texts in ["\""] of "escapes",
+      # The first name of a list is what it calls.
+      signs ["(", "'("] as plain; naming function,
+      names after [":", "#:"] as constant,
+      names after ["#\\"] as text,
+      letters after ["#\\"] as text
+    ]),
+    $inNames "-*+/<>=!?&%$~^.:",
+    $atNames "*<>=!?&%$~^/",
+    $operators "+-'`,@",
+    $followers [],
+    $access []
+  ]
+}.
+
+core {lisp} CodeRules {
+  (lists in brackets) with [
+    $words (flattened [
+      words "and block case catch cond declare do do* dolist dotimes ecase eval-when flet funcall go handler-bind handler-case if in-package labels lambda let let* locally loop macrolet multiple-value-bind destructuring-bind or prog prog1 progn quote return return-from setf setq symbol-macrolet tagbody the throw typecase unless unwind-protect when with-open-file with-slots" as keyword,
+      words "defconstant defgeneric defmacro defmethod defparameter defun defvar" as keyword naming function,
+      words "defclass define-condition defpackage defstruct deftype" as keyword naming type,
+      words "nil t" as constant
+    ]),
+    $isCaseless true
+  ]
+}.
+
+core {scheme} CodeRules {
+  (lists in brackets) with more [signs ["#t", "#f", "#true", "#false"] as constant]; _ with [
+    $words (words "and begin call-with-current-continuation call/cc case case-lambda cond define define-record-type define-syntax define-values delay delay-force do else export guard if import include lambda let let* let*-values let-syntax let-values letrec letrec* or parameterize quasiquote quote set! syntax-rules unless unquote when" as keyword)
+  ]
+}.
+
+core {clojure} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after [";"] as comment,
+      signs ["#_"] as comment,
+      signs ["->", "->>"] as keyword,
+      long texts in ["\""] of "escapes",
+      from ["#\""] (region of "raw text" until "\"" as text),
+      signs ["(", "'(", "#("] as plain; naming function,
+      names after [":", "::"] as constant,
+      names after ["\\"] as text,
+      letters after ["\\"] as text,
+      names after ["^"] as type
+    ]),
+    $words (flattened [
+      words "and binding case catch comment cond cond-> cond->> condp do doall dorun doseq dosync dotimes extend-protocol extend-type finally fn for future if if-let if-not if-some import in-ns lazy-seq let letfn locking loop new or quote recur reify require set! throw try use var when when-first when-let when-not when-some while with-open as->" as keyword,
+      words "def defmacro defmethod defmulti defn defn- defonce ns" as keyword naming function,
+      words "definterface defprotocol defrecord deftype" as keyword naming type,
+      words "true false nil" as constant
+    ]),
+    $inNames "-*+/<>=!?&%$.:'#",
+    $atNames "*<>=!?&%$",
+    $operators "+-@~`/",
+    $followers [],
+    $access []
+  ]
+}.
+
+core {prolog} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["%"] as comment,
+      from ["/*"] (region of "comment" until "*/" as comment),
+      texts in ["\"", "`"] of "escapes",
+      from ["'"] ((region of "quoted atom" until "'" as constant) in one line),
+      letters after ["0'"] as text,
+      signs [":-", "-->", "?-", "\\+", "\\="] as operator
+    ]),
+    $words (flattened [
+      words "is mod rem not dynamic discontiguous" as keyword,
+      words "true false fail nl" as constant
+    ]),
+    $access [],
+    $operators "+-*/=<>|^~?:\\@!",
+    [$capitalized, $capitals] property
+  ]
+}.
+
+core {nix} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["/*"] (region of "comment" until "*/" as comment),
+      long texts in ["\""] of "nix text",
+      from ["''"] ((region of "nix long text" until "''" as text) except ["'''", "''$", "''\\"]),
+      from ["${"] ((region of "nix" until "}" as operator) nesting "{")
+    ]),
+    $words (flattened [
+      words "assert else if import in inherit let or rec then with" as keyword,
+      words "true false null builtins" as constant
+    ]),
+    $inNames "-'",
+    $operators "+-*/=<>!&|?:@",
+    $followers [(names before "=" as property) with [$isApart true]]
+  ]
+}.
+
+core {nix values in a text} (List of CodeRule) {code of "nix" in "${" until "}" nesting "{"}.
+
+# --- Data and texts ---
+
+core {sql} CodeRules {
+  (region of "text" until "'" as text) in one line → single.
+  (region of "quoted name" until "\"" as property) in one line → doubled.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["--"] as comment,
+      from ["/*"] (region of "comment" until "*/" as comment; nesting "/*"),
+      from ["'"] (single except ["''"]),
+      from ["E'", "e'"] (single with [$rules "escapes"]),
+      from ["\""] (doubled except ["\"\""]),
+      from ["`"] (doubled with [$closing ((List of Char) of "`")]),
+      # The body of a function in PostgreSQL.
+      from ["$$"] ((region of "sql" until "$$" as operator) with [$ending (CodeEnding [$always nothing])]),
+      from ["$"] (((region of "sql" until "$" as operator) repeating name after "$" before "$") with [$ending (CodeEnding [$always nothing])]); before letter,
+      names after ["$", ":", "@", "@@"] as property,
+      signs ["::"] as operator
+    ]),
+    $words (flattened [
+      words "add after all alter analyze and any as asc before begin between by call cascade case check collate column commit concurrently conflict constraint create cross cube current cursor database declare default deferrable delete desc distinct do drop each else elsif end escape except exception execute exists explain extension fetch filter first following for foreign from full function generated grant group grouping having if ilike in index inner insert intersect into is isnull join key language last lateral left like limit lock loop materialized merge natural next no not nothing notnull nulls of offset on only or order outer over partition perform preceding primary privileges procedure raise range recursive references rename replace restrict return returning returns revoke right rollback rollup row rows savepoint schema select sequence set show similar some start table tablespace temp temporary then to transaction trigger truncate union unique unlogged update use using vacuum values view when where while window with within without" as keyword,
+      words "true false null unknown current_date current_time current_timestamp current_user" as constant,
+      words "array bigint bigserial binary bit blob boolean bool bytea char character cidr date datetime decimal double enum float inet int integer interval json jsonb money numeric nvarchar precision real serial smallint text time timestamp timestamptz tinyint uuid varbinary varchar xml" as type
+    ]),
+    $isCaseless true
+  ]
+}.
+
+core {yaml} CodeRules {
+  (region of "text" until "" as operator) with [$ending (CodeEnding [$indentation nothing]), $isBelow true] → block.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment; only apart,
+      signs ["---", "..."] as operator; only column; before space,
+      lines after ["%"] as keyword; only column; before letter,
+      signs ["-", "?"] as operator; only first; before space,
+      from ["\""] ((region of "escapes" until "\"" as text) in one line); only apart,
+      from ["'"] (((region of "text" until "'" as text) in one line) except ["''"]); only apart,
+      names after ["&", "*"] as type; only apart; before letter,
+      names after ["!", "!!"] as type; only apart,
+      # A text of several lines that start further in.
+      from ["|", "|-", "|+", ">", ">-", ">+"] block; only apart; before (CodeFollowing [$nothing nothing])
+    ]),
+    $words (words "true True TRUE false False FALSE null Null NULL yes Yes no No on On off Off" as constant),
+    $inNames "-./",
+    $inNumbers "-",
+    $operators "",
+    $followers [(keys before ":") with [$following space]],
+    $access []
+  ]
+}.
+
+core {toml} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      from ["["] ((region of "section" until "]" as type; nesting "[") in one line); only column,
+      long texts in ["\"\"\""] of "escapes",
+      long texts in ["'''"] of "text",
+      texts in ["\""] of "escapes",
+      texts in ["'"] of "text"
+    ]),
+    $words (words "true false inf nan" as constant),
+    $inNames "-.",
+    $inNumbers "-:",
+    $operators "=+-",
+    $followers [keys before "="],
+    $access []
+  ]
+}.
+
+core {ini} CodeRules {
+  (toml) with [
+    $starts (flattened [
+      lines after ["#", ";"] as comment; only first,
+      lines after [";"] as comment; only apart,
+      from ["["] ((region of "section" until "]" as type) in one line); only first,
+      texts in ["\"", "'"] of "escapes"; only apart
+    ]),
+    $words (words "true false yes no on off" as constant),
+    $isCaseless true,
+    $inNames "-./\\",
+    $operators "=",
+    $followers [keys before "=", (keys before ":") with [$following space]]
+  ]
+}.
+
+core {markdown} CodeRules {
+  (region of "text" until "```" as operator) with [$ending (CodeEnding [$first nothing]), $isBelow true, $isNamed true] → fence.
+  only [
+    markdown marks,
+    lines after ["#", "##", "###", "####", "#####", "######"] as keyword; only first; before space,
+    lines after ["---", "***", "___", "===", "- - -", "* * *"] as operator; only first,
+    signs [">"] as operator; only first,
+    signs ["-", "+", "*"] as operator; only first; before space,
+    from ["```"] (fence repeating (repeated "`") after "" before ""); only first,
+    from ["~~~"] ((fence with [$closing ((List of Char) of "~~~")]) repeating (repeated "~") after "" before ""); only first,
+    from ["**", "__"] ((region of "strong words" until "**" as type) in one line); before solid; keep {(_ $start) equals ((List of Char) of "**")},
+    from ["__"] ((region of "strong words" until "__" as type) in one line); only apart; before solid,
+    from ["~~"] ((region of "comment" until "~~" as comment) in one line); before solid,
+    markdown stressed words,
+    from ["]("] ((region of "address" until ")" as constant; nesting "(") in one line),
+    lines after ["]:"] as constant; before space,
+    from ["<http://", "<https://", "<mailto:"] ((region of "address" until ">" as constant) in one line),
+    signs ["|"] as operator,
+    from ["<!--"] (region of "comment" until "-->" as comment),
+    from ["<", "</"] ((region of "tag" until ">" as keyword) in one line); before letter; naming keyword
+  ] in plain
+}.
+
+core {markdown marks} (List of CodeRule) {
+  escapes followed by (from ["`"] ((region of "text" until "`" as text; repeating (repeated "`") after "" before "") in one line))
+}.
+
+core {markdown stressed words} (List of CodeRule) {
+  from ["*"] ((region of "stressed words" until "*" as property) in one line); before solid; followed by (from ["_"] ((region of "stressed words" until "_" as property) in one line); only apart; before solid)
+}.
+
+core {diff} CodeRules {
+  only [
+    lines after ["+", ">"] as added; only column,
+    lines after ["-", "<"] as removed; only column,
+    lines after ["+++", "---", "***", "Only in ", "Binary files "] as property; only column,
+    lines after ["@@", "diff ", "Index: "] as keyword; only column,
+    lines after [
+      "index ",
+      "new file ",
+      "deleted file ",
+      "old mode ",
+      "new mode ",
+      "similarity ",
+      "rename ",
+      "\\ "
+    ] as comment; only column
+  ] in plain
+}.
+
+core {latex} CodeRules {
+  (only [
+    latex marks,
+    lines after ["%"] as comment,
+    from ["$"] ((region of "formula" until "$" as text) in one line),
+    from ["$$"] (region of "formula" until "$$" as text),
+    from ["\\["] (region of "formula" until "\\]" as text),
+    from ["\\("] (region of "formula" until "\\)" as text),
+    flattened (["verbatim", "lstlisting", "minted"] map {
+      _ → name.
+      ["\\end{", name, "}"] separated by "" → end.
+      from [["\\begin{", name, "}"] separated by ""] ((region of "text" until end as keyword) with [$ending (CodeEnding [$always nothing])])
+    })
+  ] in plain) with [$notInNames "_"]
+}.
+
+core {latex marks} (List of CodeRule) {
+  flattened [
+    names after ["\\"] as keyword,
+    letters after ["\\"] as constant,
+    signs ["&", "~", "^", "_"] as operator
+  ]
+}.
+
+# --- Hardware and older languages ---
+
+core {assembly} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after [";", "//"] as comment,
+      lines after ["#", "@"] as comment; before space,
+      from ["/*"] (region of "comment" until "*/" as comment),
+      texts in ["\"", "'"] of "escapes",
+      names after ["."] as keyword; before letter,
+      names after ["%", "$", "#"] as constant
+    ]),
+    $words (flattened [
+      words "section segment global extern bits org equ times" as keyword,
+      words "byte word dword qword ptr db dw dd dq resb resw resd resq" as type,
+      words "al ah ax eax rax bl bh bx ebx rbx cl ch cx ecx rcx dl dh dx edx rdx si esi rsi di edi rdi bp ebp rbp sp esp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip x0 x1 x2 x3 x29 x30 w0 w1 lr pc fp" as constant
+    ]),
+    $isCaseless true,
+    $inNames ".$",
+    $operators "+-*=",
+    $followers [names before ":" as property],
+    $access [],
+    $firstName function
+  ]
+}.
+
+core {basic words} (List of (Struct [$key U8String, $value CodeWord])) {
+  flattened [
+    words "and as byref byval call case continue const dim do each else elseif end exit for gosub goto if in input is let loop mod new next not on option or print read return select step stop sub then to until wend while with xor" as keyword,
+    words "function" as keyword naming function,
+    words "true false nothing" as constant,
+    words "boolean byte char date decimal double integer long object short single string variant" as type
+  ]
+}.
+
+core {basic code} CodeRules {
+  (region of "text" until "\"" as text) in one line → doubled.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["'"] as comment,
+      lines after ["REM", "Rem", "rem"] as comment; before space,
+      from ["\""] (doubled except ["\"\""])
+    ]),
+    $words (basic words),
+    $isCaseless true,
+    $inNames "$%"
+  ]
+}.
+
+core {visual basic} CodeRules {
+  (basic code) with more [names after ["#"] as keyword; only first]; _ with [
+    $words (flattened [
+      basic words,
+      words "addhandler addressof andalso async await catch declare default delegate directcast enum erase error event finally friend get getter gettype handles implements imports inherits iterator me mustinherit mustoverride mybase myclass narrowing notinheritable notoverridable of operator optional orelse overloads overridable overrides paramarray partial preserve private property protected public raiseevent readonly redim removehandler resume set shadows shared static synclock throw try trycast typeof using when widening withevents writeonly yield" as keyword,
+      words "class interface module namespace structure" as keyword naming type
+    ]),
+    $inNames ""
+  ]
+}.
+
+core {fortran} CodeRules {
+  (region of "text" until "'" as text) in one line → single.
+  (region of "text" until "\"" as text) in one line → doubled.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["!"] as comment,
+      from ["'"] (single except ["''"]),
+      from ["\""] (doubled except ["\"\""])
+    ]),
+    $words (flattened [
+      words "allocatable allocate assign associate block call case class close common concurrent contains continue cycle data deallocate default dimension do else elseif elsewhere end enddo endif entry equivalence exit external format forall go goto if implicit import in include inout inquire intent interface intrinsic kind len module namelist none nullify only open operator optional out parameter pause pointer print private procedure program protected public pure read recursive result return rewind save select sequence stop target then to type use value volatile where while write" as keyword,
+      words "function subroutine" as keyword naming function,
+      words "and or not eq ne lt le gt ge eqv neqv" as operator,
+      words "true false" as constant,
+      words "character complex double integer logical precision real" as type
+    ]),
+    $isCaseless true,
+    $access []
+  ]
+}.
+
+core {pascal} CodeRules {
+  (region of "text" until "'" as text) in one line → single.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["//"] as comment,
+      from ["{"] (region of "comment" until "}" as comment),
+      from ["{$"] (region of "comment" until "}" as keyword),
+      from ["(*"] (region of "comment" until "*)" as comment),
+      from ["'"] (single except ["''"]),
+      names after ["#"] as text,
+      names after ["$"] as number
+    ]),
+    $words (flattened [
+      words "and array as asm begin case class const constructor destructor div do downto else end except exports file finalization finally for goto if implementation in inherited initialization inline interface is label library mod not object of on or out override packed private property protected public published raise record repeat set shl shr string then threadvar to try type unit until uses var virtual while with xor" as keyword,
+      words "function procedure program" as keyword naming function,
+      words "true false nil self result" as constant,
+      words "ansistring boolean byte cardinal char currency double extended int64 integer longint longword pchar real shortint single smallint tobject widestring word" as type
+    ]),
+    $isCaseless true
+  ]
+}.
+
+core {verilog} CodeRules {
+  (code with braces) with [
+    $starts (flattened [
+      lines of code,
+      texts in ["\""] of "escapes",
+      names after ["`"] as keyword,
+      names after ["$"] as function,
+      signs ["(*", "*)"] as property,
+      names after ["'"] as number
+    ]),
+    $words (flattened [
+      words "always always_comb always_ff always_latch and assert assign assume automatic begin bind buf case casex casez class constraint cover covergroup default defparam disable do edge else end endcase endclass endfunction endgenerate endinterface endmodule endpackage endprogram endtask enum event export extends final for force forever fork function generate genvar if iff import initial inout input inside interface join localparam modport nand negedge new nor not or output package packed parameter posedge priority program property rand release repeat return sequence static struct task typedef union unique virtual wait while xnor xor" as keyword,
+      words "module" as keyword naming type,
+      words "bit byte int integer logic longint real reg shortint signed string supply0 supply1 time tri unsigned void wire" as type
+    ]),
+    $inNumbers "'",
+    [$capitalized, $capitals] constant
+  ]
+}.
+
+core {vhdl} CodeRules {
+  (region of "text" until "\"" as text) in one line → doubled.
+  (usual code) with [
+    $starts (flattened [
+      lines after ["--"] as comment,
+      from ["/*"] (region of "comment" until "*/" as comment),
+      from ["\"", "x\"", "X\"", "b\"", "B\"", "o\""] (doubled except ["\"\""]),
+      letters between ["'"] as text; only value
+    ]),
+    $words (flattened [
+      words "abs access after alias all and array assert attribute begin block body buffer bus case component configuration constant disconnect downto else elsif end exit file for function generate generic group guarded if impure in inertial inout is label library linkage literal loop map mod nand new next nor not null of on open or others out port postponed procedure process pure range record register reject rem report return rol ror select severity shared signal sla sll sra srl subtype then to transport type unaffected units until use variable wait when while with xnor xor" as keyword,
+      words "architecture entity package" as keyword naming type,
+      words "true false" as constant,
+      words "bit bit_vector boolean character integer natural positive real signed std_logic std_logic_vector string time unsigned" as type
+    ]),
+    $isCaseless true,
+    $inNumbers "#"
+  ]
+}.
+
+core {espuki} CodeRules {
+  (usual code) with [
+    $starts (flattened [
+      lines after ["#"] as comment,
+      long texts in ["\""] of "escapes",
+      signs ["→"] as operator,
+      signs ["core", "shell", "input"] as keyword; only first; before space,
+      names after ["$"] as property
+    ]),
+    $words (flattened [
+      words "assert because catch import made match mut throw try" as keyword,
+      words "true false nothing _" as constant
+    ]),
+    $operators "?!",
+    $followers [],
+    $access [],
+    $capitalized type
+  ]
+}.
+
+# --- Every set of rules ---
+
+core {U8String $name as CodeRules $rules} (Struct [$key U8String, $value CodeTable]) {[$key name, $value (table of rules)]}.
+
+# The insides of texts, comments and other regions.
+core {tables of regions} (List of (Struct [$key U8String, $value CodeTable])) {
+  [
+    "plain" as (only [] in plain),
+    "comment" as (only [] in comment),
+    "text" as (only [] in text),
+    "sign" as (only [] in operator),
+    "quoted name" as (only [] in property),
+    "quoted atom" as (only [escapes] in constant),
+    "section" as (only [] in type),
+    "address" as (only [] in constant),
+    "name of a rule" as (only [] in keyword),
+    "escapes" as (only [escapes] in text),
+    "raw text" as (raw text),
+    "regular expression" as (regular expression),
+    "javascript template" as (javascript template),
+    "tag" as (tag),
+    "tag text" as (tag text),
+    "script tag" as (tag before code of "javascript" until "</script"),
+    "style tag" as (tag before code of "css" until "</style"),
+    "php text" as (php text),
+    "included file" as (included file),
+    "csharp text" as (csharp text),
+    "csharp verbatim text" as (csharp verbatim text),
+    "kotlin text" as (only [escapes, kotlin values in a text] in text),
+    "kotlin long text" as (only [kotlin values in a text] in text),
+    "scala text" as (only [escapes, scala values in a text] in text),
+    "scala long text" as (only [scala values in a text] in text),
+    "swift text" as (swift text),
+    "dart text" as (dart text),
+    "groovy text" as (groovy text),
+    "python text" as (only [escapes, python values in a text] in text),
+    "python raw text" as (only [letters after ["\\"] as text, python values in a text] in text),
+    "ruby text" as (only [ruby values in a text] in text),
+    "ruby regular expression" as (only [
+      ruby values in a text,
+      from ["["] ((region of "escapes" until "]" as text) in one line)
+    ] in text),
+    "perl text" as (only [perl values in a text] in text),
+    "perl regular expression" as (only [
+      perl values in a text,
+      from ["["] ((region of "escapes" until "]" as text) in one line)
+    ] in text),
+    "julia text" as (only [
+      escapes,
+      names after ["$"] as property; before letter,
+      code of "julia" in "$(" until ")" nesting "("
+    ] in text),
+    "elixir text" as (only [elixir values in a text] in text),
+    "coffeescript text" as (only [escapes, code of "coffeescript" in "#{" until "}" nesting "{"] in text),
+    "shell text" as (only [shell values] in text),
+    "shell value" as (only [shell values] in property),
+    "shell arithmetic" as (shell arithmetic),
+    "powershell text" as (only [powershell values] in text),
+    "make value" as (only [make values] in property),
+    "recipe" as (recipe),
+    "cmake text" as (only [cmake values] in text),
+    # A text inside a comment can have the signs that end the comment.
+    "ocaml comment" as (only [
+      texts in ["\""] of "escapes"; map {
+        _ with [
+          $effect (CodeEffect [$region ((region of "comment" until "\"" as comment) in one line)])
+        ]
+      }
+    ] in comment),
+    "fsharp text" as (fsharp text),
+    "nix text" as (only [escapes, nix values in a text] in text),
+    "nix long text" as (only [nix values in a text] in text),
+    "formula" as ((only [latex marks] in text) with [$notInNames "_"]),
+    "strong words" as (only [markdown marks, markdown stressed words] in type),
+    "stressed words" as (only [markdown marks] in property)
+  ]
+}.
+
+core {tables of languages} (List of (Struct [$key U8String, $value CodeTable])) {
+  [
+    "assembly" as (assembly),
+    "bash" as (bash),
+    "basic" as (basic code),
+    "c" as (c code),
+    "clojure" as (clojure),
+    "cmake" as (cmake),
+    "coffeescript" as (coffeescript),
+    "cpp" as (cpp code),
+    "csharp" as (csharp),
+    "css" as (css),
+    "dart" as (dart),
+    "diff" as (diff),
+    "dockerfile" as (dockerfile),
+    "elixir" as (elixir),
+    "elm" as (elm),
+    "erlang" as (erlang),
+    "espuki" as (espuki),
+    "fortran" as (fortran),
+    "fsharp" as (fsharp),
+    "go" as (go),
+    "graphql" as (graphql),
+    "groovy" as (groovy),
+    "haskell" as (haskell),
+    "html" as (html),
+    "ini" as (ini),
+    "java" as (java),
+    "javascript" as (javascript),
+    "json" as (json),
+    "julia" as (julia),
+    "kotlin" as (kotlin),
+    "latex" as (latex),
+    "less" as (less),
+    "lisp" as (lisp),
+    "lua" as (lua),
+    "makefile" as (makefile),
+    "markdown" as (markdown),
+    "matlab" as (matlab),
+    "nix" as (nix),
+    "objective c" as (objective c code),
+    "ocaml" as (ocaml),
+    "pascal" as (pascal),
+    "perl" as (perl),
+    "php" as (php),
+    "powershell" as (powershell),
+    "prolog" as (prolog),
+    "protobuf" as (protobuf),
+    "python" as (python),
+    "r" as (r code),
+    "ruby" as (ruby),
+    "rust" as (rust),
+    "sass" as (sass),
+    "scala" as (scala),
+    "scheme" as (scheme),
+    "scss" as (scss),
+    "solidity" as (solidity),
+    "sql" as (sql),
+    "swift" as (swift),
+    "toml" as (toml),
+    "typescript" as (typescript),
+    "visual basic" as (visual basic),
+    "verilog" as (verilog),
+    "vhdl" as (vhdl),
+    "xml" as (xml),
+    "yaml" as (yaml),
+    "zig" as (zig)
+  ]
+}.
+
+core {code tables} (Map [$key U8String, $value CodeTable]) {
+  (Map [$key U8String, $value CodeTable]) of ((tables of regions) followed by (tables of languages))
+}.
+
+# --- The languages that a person can choose ---
+
+core {pieces of U8String $written} (List of U8String) {(written split by "|") keep {not (_ equals "")}}.
+
+core {clues in U8String $written} (List of U8String) {pieces of written; map {_ with "^" replaced by "\n"}}.
+
+core {
+  language U8String $name with rules U8String $rules (also called U8String $others or "") (like U8String $clues or "") (and only like U8String $proofs or "")
+} CodeLanguage {
+  CodeLanguage [
+    $name name,
+    $others (pieces of others),
+    $rules rules,
+    $clues (clues in clues),
+    $proofs (clues in proofs)
+  ]
+}.
+
+core {clues of scripts} U8String {
+  "^const |^let |^function |^export |^import |^return |=> |===|function(|() {|async |await | from '| from \"|require(|.map(|console."
+}.
+
+core {proofs of scripts} U8String {
+  "^#!/usr/bin/env node|console.log(|document.querySelector|document.getElementById|^module.exports|^import React|addEventListener("
+}.
+
+core {clues of c code} U8String {
+  "#include |^int |^void |^char |^struct |^typedef |^#define |^#ifdef |^#ifndef |^static |printf(|malloc(|sizeof(|NULL|->|^return "
+}.
+
+# With the same number of clues, the first one of the list counts, so a language goes before the ones that extend it.
+core {code languages with colors} (List of CodeLanguage) {
+  [
+    language "JavaScript" with rules "javascript" also called "js|jsx|mjs|cjs|node" like (clues of scripts) and only like (proofs of scripts),
+    language "TypeScript" with rules "typescript" also called "ts|tsx|mts" like ((clues of scripts) joined with "|^interface |^type |^enum |^private |: string|: number|: boolean|: void| as |readonly |^export type |^export interface |^import type ") and only like (proofs of scripts),
+    language "Python" with rules "python" also called "py|python3|pyw" like "^def |^class |^import |^from |^elif |^if __name__|^print(|^return |self.|self,|None|True|False|):| in range(|^for |^with |^except |^try:|^else:" and only like "^#!/usr/bin/env python|^#!/usr/bin/python|^elif |__init__(|^if __name__ ==",
+    language "Java" with rules "java" like "^import java|^package |^public |^private |^protected |^public class |String |@Override|new | extends | implements |^final |^return |System." and only like "System.out.print|public static void main(String|^import java.|^@Override",
+    language "C" with rules "c" also called "h" like (clues of c code) and only like "^#include <std|^int main(",
+    language "C++" with rules "cpp" also called "cpp|cxx|cc|hpp|c++" like ((clues of c code) joined with "|std::|cout|^class |^template|^using |nullptr|public:|private:|::|auto |const auto|^namespace ") and only like "^#include <iostream>|^#include <vector>|^#include <string>|std::|^using namespace ",
+    language "C#" with rules "csharp" also called "cs|csharp" like "^using |^namespace |^public |^private |^protected |string |Console.| get;|var |foreach (|new |async Task|^return |^[|=> " and only like "Console.Write|^using System|{ get; set; }|{ get; }|static void Main(",
+    language "Objective-C" with rules "objective c" also called "objc|objectivec|obj-c|m|mm" like ((clues of c code) joined with "|@\"|[self |@property|NSString|@end|nil") and only like "^#import <Foundation|^#import <UIKit|^@interface |^@implementation |^@property |NSLog(",
+    language "Go" with rules "go" also called "golang" like "^func |^package |^import |:= |fmt.|^type | struct {|^var |nil|^defer |^go |^return |[]" and only like "^package main|fmt.Print|err != nil|:= range ",
+    language "Rust" with rules "rust" also called "rs" like "^fn |^let |^let mut |^use |^impl |^pub |^struct |^enum |^match |^mod |-> |&self|&mut |::|Some(|Ok(|=> |^#[|!(" and only like "^let mut |println!(|^use std::|^#[derive(|^pub fn |fn main()",
+    language "Kotlin" with rules "kotlin" also called "kt|kts" like "^fun |^val |^var |println(|^import |^package |?.|?:|when (|^class |: String|: Int|^return |^override |listOf(" and only like "^data class |^fun main(|^override fun |^suspend fun |^companion object",
+    language "Swift" with rules "swift" like "^func |^let |^var |^import |^struct |^guard |^if let |-> |print(|^extension |^protocol |: String|: Int|self.|^return |^class |^enum " and only like "^import Foundation|^import SwiftUI|^import UIKit|^guard let |^@State ",
+    language "Dart" with rules "dart" like "^import '|^void |^final |^class |^var |^const |String |^@override| extends |Widget|print(|=> |^return |^late |required this." and only like "^import 'package:|^import 'dart:|Widget build(|^void main()",
+    language "Scala" with rules "scala" also called "sc" like "^def |^val |^var |^object |^case |^trait |^import |=> |^class |: String|: Int|println(|^given |List(" and only like "^case class |^object |^sealed trait |^implicit | extends App",
+    language "Groovy" with rules "groovy" also called "gradle" like "^def |println |^import |^class |^plugins {|^dependencies {|^implementation |^apply plugin|^stage(" and only like "^pipeline {|^apply plugin: |^implementation '|^repositories {",
+    language "PHP" with rules "php" like "<?php|<?=|$this->|^$|echo |^function |->|^namespace |^use |=> |^public function |array(" and only like "^<?php|<?=|$this->|^public function ",
+    language "Ruby" with rules "ruby" also called "rb" like "^def |^end|^class |^module |^require |^puts |^attr_| do |}|nil|.each|^if |@|^unless |^return " and only like "^#!/usr/bin/env ruby|^attr_accessor |^attr_reader |^require '|.each do |^puts |^require_relative ",
+    language "Perl" with rules "perl" also called "pl|pm" like "^my |^use |^sub |^print |$_|@_|=~ |->|^foreach |^package |^our " and only like "^#!/usr/bin/perl|^#!/usr/bin/env perl|^use strict|^my $|^my @|^my %|=~ ",
+    language "Lua" with rules "lua" like "^local |^function |^end|then|..|nil|^return |~=|^print(|^if |^for |--" and only like "^local function |^local | ~= |ipairs(|pairs(",
+    language "R" with rules "r" like "<- |^library(|function(|c(|TRUE|FALSE|%>%|$|data.frame(|NULL" and only like "%>%|^library(|<- function(|data.frame(|<- c(",
+    language "Julia" with rules "julia" also called "jl" like "^function |^end|^using |^println(|^struct |^for |^module |::|nothing|^import |^return |.=" and only like "^using Linear|^mutable struct |^abstract type |::Float64|::Int",
+    language "Haskell" with rules "haskell" also called "hs" like "^module |^import |:: |-> |^data |^where|^type |^instance |<- |^class |^main = |^let |deriving| $ " and only like "^main :: IO|^import qualified |^import Data.|deriving (|^{-# LANGUAGE|^module Main",
+    language "OCaml" with rules "ocaml" also called "ml|mli" like "^let |^let rec |^match |^type |^open |-> |;;|^module | in|fun |^(*|function" and only like "^let () =|;;|Printf.printf|^let rec ",
+    language "F#" with rules "fsharp" also called "fs|fsharp|fsx" like "^let |^open |^module |^type |-> |fun |^match |printfn|> List." and only like "printfn |^open System|<EntryPoint>|^let mutable ",
+    language "Elixir" with rules "elixir" also called "ex|exs" like "^def |^defmodule |^end| do|^defp |^alias |^use |@|IO.|-> |%{" and only like "^defmodule |^defp |IO.puts|IO.inspect",
+    language "Erlang" with rules "erlang" also called "erl" like "^-module(|^-export(|-> |^-|io:format(|end.|receive|::" and only like "^-module(|^-export(|io:format(",
+    language "Elm" with rules "elm" like "^module |^import |exposing (|^type alias |: |-> |^view |Html" and only like " exposing (|^type alias ",
+    language "Clojure" with rules "clojure" also called "clj|cljs|edn" like "^(def|^(ns |^(let |(fn |(defn |:require|(map |nil|^(" and only like "(defn |^(ns |:require [",
+    language "Lisp" with rules "lisp" also called "common lisp|commonlisp|cl|elisp|emacs-lisp|el" like "^(defun |^(let |^(setq |^(defvar |(lambda |nil|^(|(format " and only like "^(defun |^(setq |^(defvar |^(defmacro |^(in-package",
+    language "Scheme" with rules "scheme" also called "scm|racket|rkt" like "^(define |(lambda |^(let |#t|#f|^(|(cond" and only like "^(define |^#lang ",
+    language "Prolog" with rules "prolog" like ":- |^?- |^:- |).|\\+" and only like "^:- use_module|^?- ",
+    language "SQL" with rules "sql" also called "mysql|postgresql|postgres|psql|plsql|sqlite|tsql" like "^SELECT |^select |^FROM |^from | FROM | from |^WHERE |^where | WHERE | where |^INSERT INTO |^insert into |^UPDATE |^update |^DELETE FROM |^delete from |^CREATE |^create |^ALTER TABLE |^alter table | JOIN | join |^GROUP BY |^group by |^ORDER BY |^order by | VALUES | values |^DROP | NOT NULL| not null|^WITH " and only like "^SELECT * FROM |^select * from |^INSERT INTO |^insert into |^CREATE TABLE |^create table |^ALTER TABLE |^alter table |^DELETE FROM |^delete from ",
+    language "Bash" with rules "bash" also called "sh|zsh|shellscript|console|shell-session|ksh" like "^echo |^if [|^fi|^done|^then|^export |^cd |^sudo |^npm |^git |^apt |^curl |^mkdir |^docker |$(|${|&&|^for |^while |^pip |^brew |^$ |--" and only like "^#!/bin/|^#!/usr/bin/env bash|^#!/usr/bin/env sh|^#!/usr/bin/env zsh|^sudo |^npm install|^git clone |^pip install |^apt-get |^apt install |^fi|^if [ |^if [[ |^npm run |^docker run |^brew install |^curl -|^$ ",
+    language "Shell" with rules "bash",
+    language "PowerShell" with rules "powershell" also called "ps|ps1|pwsh" like "^$|^Get-|^Set-|^New-|^Write-|^param(|^function |-eq| Where-| ForEach-|^foreach (" and only like "Write-Host|Write-Output|^Get-|^param(|[CmdletBinding(|^Set-|^New-Item|$env:",
+    language "HTML" with rules "html" also called "htm|xhtml|vue|svelte" like "<div|</|<p>|<a |<span|<body|<head|<script|<img|/>|class=\"|<ul|<!--|<h1|<button|<input" and only like "^<!DOCTYPE html|^<!doctype html|^<html|<body|</div>|</p>|</a>|</script>|</span>|</ul>|</h1>|</button>",
+    language "XML" with rules "xml" also called "svg|xsd|xsl|rss|plist" like "</|/>|<!--|xmlns|=\"|^<" and only like "^<?xml |xmlns:|xmlns=",
+    language "CSS" with rules "css" like "^.|^#|px;|em;|color: |margin: |padding: |display: |^@media |: #|%;| {|^}" and only like "^@media |px;|rem;|^display: |^color: #|^margin: |^padding: |^background: |!important|^:root {",
+    language "SCSS" with rules "scss" like "^.|^#|px;|em;|color: |margin: |padding: |display: |^@media |: #|%;| {|^}|^$|^&|^@include |^@mixin |^@use |#{" and only like "^@media |px;|rem;|^display: |^color: #|^margin: |^padding: |^background: |!important|^:root {|^@include |^@mixin |^@use \"",
+    language "Less" with rules "less" like "^.|^#|px;|em;|color: |margin: |padding: |display: |^@media |: #|%;| {|^}|: @|();|@{" and only like "^@media |px;|rem;|^display: |^color: #|^margin: |^padding: |^background: |!important|^:root {|: @",
+    language "Sass" with rules "sass",
+    language "JSON" with rules "json" also called "jsonc|json5|jsonl|geojson|webmanifest" like "^{|^}|^[|^]|\": \"|\": {|\": [|\": true|\": false|\": null|\":\"|\",|^\"" and only like "\": {|\": [|^{\"|\":{\"|\": null|\": \"",
+    language "YAML" with rules "yaml" also called "yml" like "^- |^---|: |:\n|: true|: false|^name: |^version: |: \"|: |^#" and only like "^apiVersion: |^kind: |^- name: |^runs-on: |^services:\n|^---\n",
+    language "TOML" with rules "toml" like "^[|]\n| = \"| = [| = true| = false|^#|^name = |^version = " and only like "^[[|^[package]|^[dependencies]|^[tool.|^version = \"",
+    language "INI" with rules "ini" also called "cfg|conf|properties|dosini|editorconfig" like "^[|]\n|^;|=| = ",
+    language "Dockerfile" with rules "dockerfile" also called "docker|containerfile" like "^FROM |^RUN |^COPY |^WORKDIR |^CMD |^ENV |^EXPOSE |^ENTRYPOINT |^ADD |^ARG |^USER " and only like "^WORKDIR |^COPY . |^CMD [|^ENTRYPOINT [|^EXPOSE |^RUN apt|^RUN npm|^RUN pip",
+    language "Makefile" with rules "makefile" also called "make|mk|gnumake" like "^.PHONY|$(|$@|$<|:= |^all:|^clean:|^install:|^build:|^test:" and only like "^.PHONY: |$@|$<|^all: |^clean:\n",
+    language "CMake" with rules "cmake" like "^project(|^set(|^add_|^target_|^find_package(|${|^include(|^if(|^endif(" and only like "^cmake_minimum_required(|^add_executable(|^target_link_libraries(|^add_library(",
+    language "Markdown" with rules "markdown" also called "md|mdown|mkd" like "^# |^## |^### |^- |^* |](|**|^> |^```|^1. |`" and only like "^```|^## |](http",
+    language "LaTeX" with rules "latex" also called "tex" like "\\begin{|\\end{|\\section|\\usepackage|\\frac|\\item|\\text|^%|\\label" and only like "\\documentclass|\\begin{|\\usepackage|\\section{|\\frac{",
+    language "Diff" with rules "diff" also called "patch|udiff" like "^+++ |^--- |^@@ |^+|^-|^index " and only like "^diff --git |^@@ -|^--- a/|^+++ b/",
+    language "GraphQL" with rules "graphql" also called "gql" like "^query |^mutation |^type |^fragment |: String|: ID|: Int|]!|!\n|^input |^query {|^{" and only like ": String!|: ID!|: Int!|^mutation |^subscription |^query {|^schema {",
+    language "Protobuf" with rules "protobuf" also called "proto|protocol buffers" like "^syntax = |^message |^package |^option |^repeated | = 1;|^service |^rpc |^string |^int32 |^enum |^import \"" and only like "^syntax = \"proto|^message |^rpc | returns (",
+    language "Solidity" with rules "solidity" also called "sol" like "^pragma solidity|^contract |uint256|address |msg.sender|^function |mapping(|require(|^event |^emit |external|^import \"" and only like "^pragma solidity|msg.sender|uint256 |^contract |mapping(address",
+    language "Zig" with rules "zig" like "^const |^pub fn |@import(|^var |^try |!void|std.|^fn |^test \"|.{|^defer |[]const u8" and only like "@import(\"|!void|[]const u8|^pub fn main() ",
+    language "Nix" with rules "nix" like "{ pkgs|^inherit |^with |mkDerivation|^let\n|^in\n|''|pkgs.| = {|};" and only like "{ pkgs|mkDerivation|<nixpkgs>|^inherit |buildInputs",
+    language "Assembly" with rules "assembly" also called "asm|nasm|gas|x86asm|armasm" like "^mov |^section |^global |^.text|^.globl |^push |^pop |^ret|^call |^add |^jmp |%rax|eax|^int " and only like "^section .|^.globl |^mov e|^mov r|^movq |^push r|^global _start",
+    language "CoffeeScript" with rules "coffeescript" also called "coffee" like "-> |->\n|=> |@|unless |^class |#{| is | isnt ",
+    language "MATLAB" with rules "matlab" also called "octave" like "^function |^end|^%|zeros(|disp(|fprintf(|^for |^if |.*|...|plot(|^clc|^clear" and only like "^clc|^clear all|disp(|zeros(|fprintf('",
+    language "Fortran" with rules "fortran" also called "f90|f95|f03|for" like "^program |^end program|^implicit none|^integer|^real|^subroutine |^print *|^call |^do |^end do|^write(|^use " and only like "^implicit none|^end program|^end subroutine|^print *,|:: ",
+    language "Pascal" with rules "pascal" also called "delphi|objectpascal|pas" like "^program |^begin|^end.|^var\n|:= |writeln(|^procedure |^uses |^end;|: integer;|WriteLn(" and only like "writeln(|WriteLn(|^end.|: integer;|: Integer;",
+    language "BASIC" with rules "basic" also called "vb6|vba|qbasic" like "^10 |^20 |PRINT |GOTO |^REM |^DIM |^NEXT|^LET |INPUT |^Dim |^Sub |^End Sub" and only like "^10 PRINT |^20 GOTO |^10 REM ",
+    language "VB.Net" with rules "visual basic" also called "vb|vbnet|visual basic" like "^Dim |^Sub |^End Sub|^Imports |^Module |^Public |^Private |^End |As String|As Integer|Console.|^Function |^If " and only like "^Imports System|^End Module|^Public Class |^End Class|As String|As Integer",
+    language "Verilog" with rules "verilog" also called "systemverilog|sv|v" like "^module |^endmodule|^input |^output |^wire |^reg |^always |^assign |posedge |begin| <= |'b|'h" and only like "^endmodule|always @(|^assign |posedge |always_ff",
+    language "VHDL" with rules "vhdl" also called "vhd" like "^library |^use |^entity |^architecture |^begin|^end |^process|std_logic|<= |^signal |^port (" and only like "^library ieee|std_logic|^architecture |rising_edge(",
+    language "Espuki" with rules "espuki" like "^core {|^shell {|^input {|^import \"|→|^Struct [|^Sum [| match [|U8String|}.|NaturalNumber" and only like "^core {|^shell {|^input {|] → "
+  ]
+}.
+
+core {languages by name} (Map [$key U8String, $value CodeLanguage]) {
+  (code languages with colors) fold from ((Map [$key U8String, $value CodeLanguage]) of []) {
+    _ → step.
+    step $item → language.
+    (language $others) followed by [language $name] → names.
+    names fold from (step $accumulated) {(_ $accumulated) with (lowercase of (_ $item)) as language}
+  }
+}.
+
+core {rules of the language U8String $name} U8String? {
+  ((languages by name) at (lowercase of name)) match [$none {nothing}, $some {_ $rules}]
+}.
+
+# The language with a name, in large or small letters. Code in a language without rules is plain text.
+core {code language U8String $name} CodeLanguage {
+  ((languages by name) at (lowercase of name)) match [$none {language name with rules "plain"}, $some {_}]
+}.

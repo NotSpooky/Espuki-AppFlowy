@@ -211,6 +211,8 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `sign_menus.espuki` | What the menus of `/`, `@` and `:` offer |
 | `page_names.espuki` | The name and the icon that a page shows |
 | `languages.espuki` | The languages for blocks of code |
+| `code_colors.espuki` | The colors of code: the parts of one line, what it leaves open for the next one, and a guess of the language |
+| `code_languages.espuki` | The languages with colors as data: their comments, texts, words, names and numbers |
 | `texts.espuki` | Texts without a difference between large and small letters, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
 | `emojis.espuki` | The emojis for the icons |
