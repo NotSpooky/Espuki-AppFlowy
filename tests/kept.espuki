@@ -1,5 +1,9 @@
 # What the app reads from files that are whole, cut or damaged. Losing what a person wrote is worse than an error, so a
 # file with something wrong in it never gives a document with less.
+import "types" only [{_ in _}].
+
+import "../backend/database.espuki" only [{all filters in _}, {filters of _}, {cell of _ and _ in _}].
+
 import "../backend/document.espuki" only [Document, {_ of _}].
 
 import "../backend/drafts.espuki".
@@ -100,6 +104,32 @@ core {blocks in the old document} U8String {
   ]
 }.
 
+# A database that the app of the third version wrote, before a filter could have others inside, with a changed cell and a new
+# filter.
+core {old database} U8String {
+  "{\"app\":\"espuki-appflowy\",\"holds\":\"database\",\"version\":3}\n31c1a6346bf7badd {\"fields\":[{\"id\":\"1dd734d1097b84f9-4-0\",\"kind\":\"text\",\"name\":\"Name\"},{\"id\":\"1dd734d1097b84f9-4-1\",\"kind\":{\"single\":[]},\"name\":\"Type\"},{\"id\":\"1dd734d1097b84f9-4-2\",\"kind\":\"checkbox\",\"name\":\"Done\"}],\"primary\":\"1dd734d1097b84f9-4-0\",\"rows\":[{\"cells\":[null,null,null],\"id\":\"1dd734d1097b84f9-4-3\",\"row\":{\"times\":{\"created\":{\"milliseconds\":1798161762680,\"offset\":0},\"modified\":{\"milliseconds\":1798161762680,\"offset\":0}}}},{\"cells\":[null,null,null],\"id\":\"1dd734d1097b84f9-4-4\",\"row\":{\"times\":{\"created\":{\"milliseconds\":1798161762680,\"offset\":0},\"modified\":{\"milliseconds\":1798161762680,\"offset\":0}}}},{\"cells\":[null,null,null],\"id\":\"1dd734d1097b84f9-4-5\",\"row\":{\"times\":{\"created\":{\"milliseconds\":1798161762680,\"offset\":0},\"modified\":{\"milliseconds\":1798161762680,\"offset\":0}}}}],\"views\":[{\"id\":\"1dd734d1097b84f9-4-6\",\"rows\":[\"1dd734d1097b84f9-4-3\",\"1dd734d1097b84f9-4-4\",\"1dd734d1097b84f9-4-5\"],\"settings\":{\"fields\":[{\"field\":\"1dd734d1097b84f9-4-0\",\"width\":150},{\"field\":\"1dd734d1097b84f9-4-1\",\"width\":150},{\"field\":\"1dd734d1097b84f9-4-2\",\"width\":150}],\"layout\":\"grid\",\"name\":\"Grid\"}}]}\nf689f459600f327f [{\"cellSet\":{\"after\":{\"text\":\"Shoes\"},\"field\":\"1dd734d1097b84f9-4-0\",\"modifiedAfter\":{\"milliseconds\":1798161762718,\"offset\":0},\"modifiedBefore\":{\"milliseconds\":1798161762680,\"offset\":0},\"row\":\"1dd734d1097b84f9-4-3\"}}]\n55f429c54ae00581 [{\"viewSet\":{\"after\":{\"fields\":[{\"field\":\"1dd734d1097b84f9-4-0\",\"width\":150},{\"field\":\"1dd734d1097b84f9-4-1\",\"width\":150},{\"field\":\"1dd734d1097b84f9-4-2\",\"width\":150}],\"filters\":[{\"condition\":{\"text\":{\"how\":\"contains\",\"value\":\"\"}},\"field\":\"1dd734d1097b84f9-4-0\"}],\"layout\":\"grid\",\"name\":\"Grid\"},\"before\":{\"fields\":[{\"field\":\"1dd734d1097b84f9-4-0\",\"width\":150},{\"field\":\"1dd734d1097b84f9-4-1\",\"width\":150},{\"field\":\"1dd734d1097b84f9-4-2\",\"width\":150}],\"layout\":\"grid\",\"name\":\"Grid\"},\"view\":\"1dd734d1097b84f9-4-6\"}}]\n"
+}.
+
+core {what the old database has} U8String {
+  (database in the file (old database)) match [
+    $damaged {_},
+    $kept {
+      _ → kept.
+      kept $value → database.
+      (database $views) at 0 → view.
+      (view $rows) at 0 → row.
+      [
+        (cell of row and (database $primary) in database) match [$none {"empty"}, $some {($text in _) match [$none {"no text"}, $some {_}]}],
+        [
+          U8String of (length of (all filters in (filters of (view $settings)))),
+          " filter"
+        ] separated by "",
+        (kept $isOld) match [$true {"old"}, $false {"new"}]
+      ] separated by ", "
+    }
+  ]
+}.
+
 core {cases} (List of Case) {
   [
     it should "read a document after its changes" giving (reading file) as (after the change),
@@ -110,8 +140,8 @@ core {cases} (List of Case) {
     it should "refuse a line that is missing" giving (reading ([lines at 0, "\n", lines at 2, "\n"] separated by "")) as "damaged: Line 2 is not what the app wrote.",
     it should "refuse an empty file" giving (reading "") as "damaged: The first line is not the one of a file of this app.",
     it should "refuse a file that ends before its document" giving (reading ([lines at 0, "\n"] separated by "")) as "damaged: The file ends before what it holds.",
-    it should "refuse a file of a newer app" giving (reading (file with "\"version\":4" in the place of "\"version\":3")) as "damaged: A newer version of the app wrote the file. It has the form 4.",
-    it should "refuse a file of a form that it does not know" giving (reading (file with "\"version\":0" in the place of "\"version\":3")) as "damaged: The app does not know the form of the file, 0.",
+    it should "refuse a file of a newer app" giving (reading (file with "\"version\":5" in the place of "\"version\":4")) as "damaged: A newer version of the app wrote the file. It has the form 5.",
+    it should "refuse a file of a form that it does not know" giving (reading (file with "\"version\":0" in the place of "\"version\":4")) as "damaged: The app does not know the form of the file, 0.",
     it should "refuse the file of a workspace" giving (reading ((whole file of workspace) $text)) as "damaged: The file holds a workspace and not a document.",
     it should "refuse a change that does not fit" giving (reading ([
       (whole file of (first $document)) $text,
@@ -124,7 +154,8 @@ core {cases} (List of Case) {
       }
     ]) as "the same",
     it should "read a file of the first version, and write it whole the next time" giving (names in the old file) as "Old: document, Getting started: document (old)",
-    it should "read a document of the second version" giving (blocks in the old document) as "h1 Title\np\nb One\n  x Two\nc Note\n---\ncode a (old)"
+    it should "read a document of the second version" giving (blocks in the old document) as "h1 Title\np\nb One\n  x Two\nc Note\n---\ncode a (old)",
+    it should "read a database of the third version" giving (what the old database has) as "Shoes, 1 filter, old"
   ]
 }.
 

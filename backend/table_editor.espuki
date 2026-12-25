@@ -3,6 +3,8 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "durations.espuki" only [{_ as a duration}].
+
 import "calendars.espuki" only [
   {_ by the days of _ in _},
   {cell on _ after _},
@@ -96,9 +98,10 @@ Sum [
   $clearField FieldId,
   $calculation FieldId,
   $group GroupKey,
-  $filters Nothing,
-  $filter NaturalNumber,
-  $newFilter Nothing,
+  # A group of filters by the places of the ones around it, one of its filters, and the fields for a new one.
+  $filters (List of NaturalNumber),
+  $filter FilterSpot,
+  $newFilter (List of NaturalNumber),
   $sorts Nothing,
   $newSort Nothing,
   $properties Nothing,
@@ -169,6 +172,7 @@ Sum [
   $laidOut Layout,
   $viewOpened ViewId,
   $viewRemoved Nothing,
+  $viewShifted (Struct [$view ViewId, $isLeft Boolean]),
   $undone Nothing,
   $redone Nothing
 ] → TableAction.
@@ -199,7 +203,7 @@ Sum [
   $field FieldId,
   $option OptionId,
   $item OptionId,
-  $filter NaturalNumber
+  $filter FilterSpot
 ] → Subject.
 
 Struct [
@@ -256,6 +260,7 @@ core {FieldId $field of Database $database has days} Boolean {
           $checklist,
           $url,
           $media,
+          $duration,
           $created,
           $modified
         ] {false}
@@ -364,6 +369,7 @@ core {removed documents of DatabaseOperation $operation} (List of RowId) {
       $fieldTurned,
       $viewAdded,
       $viewRemoved,
+      $viewMoved,
       $viewSet
     ] {[]}
   ]
@@ -508,7 +514,7 @@ core {
 
 core {FieldKind $kind is written as a text} Boolean {
   kind match [
-    [$text, $number, $url] {true},
+    [$text, $number, $url, $duration] {true},
     [$single, $multiple, $date, $checklist, $checkbox, $media, $created, $modified] {false}
   ]
 }.
@@ -517,7 +523,7 @@ core {FieldKind $kind is written as a text} Boolean {
 core {FieldKind $kind is written in a panel} Boolean {
   kind match [
     [$single, $multiple, $date, $checklist, $media] {true},
-    [$text, $number, $url, $checkbox, $created, $modified] {false}
+    [$text, $number, $url, $duration, $checkbox, $created, $modified] {false}
   ]
 }.
 
@@ -529,6 +535,7 @@ core {text to write at CellPlace $place in Database $database} U8String {
       _ match [
         [$text, $url] {_},
         $number {plain text of _},
+        $duration {_ as a duration},
         [$date, $single, $multiple, $checkbox, $checklist, $media] {""}
       ]
     }
@@ -924,7 +931,7 @@ core {
   flattened ((database $views) map {
     _ → shown.
     shown $settings → settings.
-    setting shown to (settings with [$filters ((settings $filters) keep {not ((_ $field) equals field)})])
+    setting shown to (settings with the filters ((filters of settings) without the ones of field))
   })
 }.
 
@@ -942,8 +949,8 @@ core {operations for the views of Database $database leaving FieldId $field} (Li
       },
       $false {settings $calendar}
     ] → (CalendarDays?) calendar.
-    setting shown to (settings with [
-      $filters ((settings $filters) keep {not ((_ $field) equals field)}),
+    (settings with the filters ((filters of settings) without the ones of field)) → open.
+    setting shown to (open with [
       $sorts ((settings $sorts) keep {not ((_ $field) equals field)}),
       $calculations ((settings $calculations) keep {not ((_ $field) equals field)}),
       $grouping grouping,
@@ -1069,7 +1076,7 @@ core {ids in Cell? $cell} (List of OptionId) {
       _ match [
         $single {[_]},
         $multiple {_},
-        [$text, $number, $date, $checkbox, $checklist, $media, $url] {[]}
+        [$text, $number, $date, $checkbox, $checklist, $media, $url, $duration] {[]}
       ]
     }
   ]
@@ -1178,6 +1185,7 @@ core {
     $fields ((settings $fields) map {_ with [$isHidden false]}),
     $filters [],
     $isAny false,
+    $groups [],
     $sorts [],
     $calculations [],
     $grouping nothing,
@@ -1206,6 +1214,26 @@ core {
   ((ready $database) after all of (made $operations))! → database.
   (view ((open view of ready) $id) of database)! → view.
   (ready with [$names (made $names), $panel (no table panel)]) doing ((made $operations) followed by (setting view to ((view $settings) as layout with (made $field) in database and weeks from (words $weekStart)))) at now
+}.
+
+# A view one place to the left or to the right. The first one is the one of the page.
+core {TableEditor $editor shifting ViewId $id left Boolean $isLeft at Moment $now} TableEditor {
+  (editor $database) $views → views.
+  (view id of (editor $database)) match [
+    $none {editor},
+    $some {
+      _ → view.
+      views with view one place isLeft among views → next.
+      ((item before view in views) match [$none {nothing}, $some {_ $id}]) → (ViewId?) from.
+      ((item before view in next) match [$none {nothing}, $some {_ $id}]) → (ViewId?) to.
+      (from equals to) match [
+        $true {editor},
+        $false {
+          editor doing [DatabaseOperation [$viewMoved [$view id, $from from, $to to]]] at now
+        }
+      ]
+    }
+  ]
 }.
 
 core {TableEditor $editor removing its view at Moment $now} TableEditor {

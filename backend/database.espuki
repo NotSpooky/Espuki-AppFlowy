@@ -84,6 +84,9 @@ Sum [
 
 Struct [$field FieldId, $condition Condition] → Filter.
 
+# Filters, and groups of them inside. A row passes all of them together, or one is enough. An empty group asks nothing.
+Struct [$isAny Boolean, $filters (List of Filter), $groups (List of FilterGroup)] → FilterGroup.
+
 Struct [$field FieldId, $isDescending Boolean] → Sort.
 
 Sum [
@@ -128,8 +131,9 @@ Struct [
   $layout Layout,
   $fields (List of ShownField),
   $filters (List of Filter),
-  # Whether a row passes with one of the filters. Without it, it needs all of them.
+  # Whether a row passes with one of the filters or groups. Without it, it needs all of them.
   $isAny Boolean,
+  $groups (List of FilterGroup),
   $sorts (List of Sort),
   $calculations (List of FieldCalculation),
   $grouping Grouping?,
@@ -152,6 +156,32 @@ Struct [$id RowId, $row Row, $cells (List of FieldCell), $places (List of RowPla
 Struct [$view ViewId, $after FieldId?, $shown ShownField] → FieldPlace.
 
 Struct [$id FieldId, $field Field, $places (List of FieldPlace)] → PlacedField.
+
+# --- Filters ---
+
+# The filters of a view as one group.
+core {filters of ViewSettings $settings} FilterGroup {
+  FilterGroup [
+    $isAny (settings $isAny),
+    $filters (settings $filters),
+    $groups (settings $groups)
+  ]
+}.
+
+core {ViewSettings $settings with the filters FilterGroup $group} ViewSettings {
+  settings with [$isAny (group $isAny), $filters (group $filters), $groups (group $groups)]
+}.
+
+core {all filters in FilterGroup $group} (List of Filter) {
+  (group $filters) followed by (flattened ((group $groups) map {all filters in _}))
+}.
+
+core {FilterGroup $group without the ones of FieldId $field} FilterGroup {
+  group with [
+    $filters ((group $filters) keep {not ((_ $field) equals field)}),
+    $groups ((group $groups) map {_ without the ones of field})
+  ]
+}.
 
 # --- Operations ---
 
@@ -177,6 +207,7 @@ Sum [
   $fieldTurned (Struct [$field FieldId, $before Field, $after Field]),
   $viewAdded (Struct [$view View, $after ViewId?]),
   $viewRemoved (Struct [$view View, $after ViewId?]),
+  $viewMoved (Struct [$view ViewId, $from ViewId?, $to ViewId?]),
   $viewSet (Struct [$view ViewId, $before ViewSettings, $after ViewSettings])
 ] → DatabaseOperation.
 
@@ -219,6 +250,10 @@ core {inverse of DatabaseOperation $operation} DatabaseOperation {
     },
     $viewAdded {DatabaseOperation [$viewRemoved _]},
     $viewRemoved {DatabaseOperation [$viewAdded _]},
+    $viewMoved {
+      _ → moved.
+      DatabaseOperation [$viewMoved (moved with [$from (moved $to), $to (moved $from)])]
+    },
     $viewSet {
       _ → set.
       DatabaseOperation [$viewSet (set with [$before (set $after), $after (set $before)])]
@@ -255,7 +290,7 @@ core {ViewSettings $settings fit (Map [$key FieldId, $value Field]) $fields} Boo
   (entries of fields) map {_ $key} → names.
   (field names in settings) are the ones of names → hasAll.
   flattened [
-    (settings $filters) map {_ $field},
+    (all filters in (filters of settings)) map {_ $field},
     (settings $sorts) map {_ $field},
     (settings $calculations) map {_ $field},
     (settings $grouping) match [$none {(List of FieldId) of []}, $some {[_ $field]}],
@@ -572,6 +607,25 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
         $false {nothing}
       ]
     },
+    $viewMoved {
+      _ → moved.
+      parts $views → views.
+      (view (moved $view) in views) match [
+        $none {nothing},
+        $some {
+          _ → view.
+          ((item before view in views) match [$none {nothing}, $some {_ $id}]) → (ViewId?) before.
+          views without the view → left.
+          (moved $to) match [$none {(View?) of nothing}, $some {view _ in left}] → target.
+          ((before equals (moved $from)) and ((target is there) equals ((moved $to) is there))) match [
+            $false {nothing},
+            $true {
+              (left with view after target) match [$none {nothing}, $some {parts with [$views _]}]
+            }
+          ]
+        }
+      ]
+    },
     $viewSet {
       _ → set.
       (view (set $view) in (parts $views)) match [
@@ -627,6 +681,7 @@ core {
     $fields (fields map {ShownField [$field (_ $id), $width 150, $isHidden false]}),
     $filters [],
     $isAny false,
+    $groups [],
     $sorts [],
     $calculations [],
     $grouping grouping,

@@ -1,0 +1,22 @@
+# The time that something takes, with the values of `test/unit_test/util/time.dart` of `appflowy_flutter`.
+import "../backend/durations.espuki".
+
+import "tools/cases.espuki".
+
+core {minutes of (List of U8String) $texts} U8String {
+  texts map {(duration in _) match [$none {"none"}, $some {U8String of _}]}; separated by " "
+}.
+
+core {written (List of NaturalNumber) $minutes} U8String {(minutes map {_ as a duration}) separated by ", "}.
+
+core {cases} (List of Case) {
+  [
+    it should "read minutes" giving (minutes of ["10", "70m"]) as "10 70",
+    it should "read hours and minutes" giving (minutes of ["4h 20m", "1h 80m", "2h"]) as "260 140 120",
+    it should "read nothing from another text" giving (minutes of ["asffsa2h3m", "2h3m", "blah", "10a"]) as "none none none none",
+    it should "read nothing from a cut or an endless text" giving (minutes of ["", " ", "h", "h m", "1h ", "-5", "99999999999999999999"]) as "none none none none none none none",
+    it should "write minutes and hours" giving (written [5, 75, 120, 0]) as "5m, 1h 15m, 2h, 0m"
+  ]
+}.
+
+shell {main} Nothing {check cases}.

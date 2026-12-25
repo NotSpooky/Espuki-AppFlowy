@@ -1,5 +1,7 @@
 # The grid and the board of the tests of the original (`flowy-database2/tests/database/mock_data`), and databases written
 # as texts: a line for each row, with `|` between its cells. An item of a checklist that is done starts with `x `.
+import "../../backend/table_changes.espuki" only [{cell with _ in _}].
+
 import "../../backend/conversions.espuki" only [
   RowTimes,
   {cell in _ for _},
@@ -113,7 +115,8 @@ core {cell U8String $text of FieldKind $kind} Cell? {
       $url,
       $created,
       $modified
-    ] {cell in (trimmed text) for kind}
+    ] {cell in (trimmed text) for kind},
+    $duration {cell with (trimmed text) in kind}
   ]
 }.
 
@@ -126,6 +129,7 @@ core {plain settings for (List of FieldId) $fields} ViewSettings {
     $fields (fields map {ShownField [$field _, $width 150, $isHidden false]}),
     $filters [],
     $isAny false,
+    $groups [],
     $sorts [],
     $calculations [],
     $grouping nothing,

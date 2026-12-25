@@ -1,5 +1,7 @@
 # What a person changes in a database, as functions from what is there to what comes next: the settings of a view, a cell
 # and the type of a field. `table_editor.espuki` turns the results into operations.
+import "durations.espuki" only [{duration in _}].
+
 import "conversions.espuki" only [{_ with options _}, {options of kind _}, {option _ in _}].
 
 import "media.espuki" only [FileName].
@@ -29,6 +31,9 @@ import "types" only [{_ in _}].
 
 # --- Settings of a view ---
 
+# A filter in a view: the places of the groups around it, from the outermost one, and its own place there.
+Struct [$path (List of NaturalNumber), $place NaturalNumber] → FilterSpot.
+
 Sum [
   $named U8String,
   $hidden (Struct [$field FieldId, $isHidden Boolean]),
@@ -36,13 +41,18 @@ Sum [
   $shifted (Struct [$field FieldId, $isLeft Boolean]),
   $dropped (Struct [$field FieldId, $before FieldId]),
   $widened (Struct [$field FieldId, $width NaturalNumber]),
-  $filterAdded Filter,
-  $filterSet (Struct [$place NaturalNumber, $condition Condition]),
-  $filterRemoved NaturalNumber,
-  $joined Boolean,
+  $filterAdded (Struct [$path (List of NaturalNumber), $filter Filter]),
+  $filterSet (Struct [$spot FilterSpot, $condition Condition]),
+  $filterRemoved FilterSpot,
+  # Whether one filter of a group is enough.
+  $joined (Struct [$path (List of NaturalNumber), $isAny Boolean]),
+  # A new group at the end of another one, and a group with all that it has.
+  $filterGroupAdded (List of NaturalNumber),
+  $filterGroupRemoved (List of NaturalNumber),
   $sortAdded Sort,
   # In the place of the one of the same field. A field has one sort at most.
   $sortSet Sort,
+  $sortShifted (Struct [$field FieldId, $isUp Boolean]),
   $sortRemoved FieldId,
   $sortsRemoved Nothing,
   $calculated (Struct [$field FieldId, $calculation Calculation?]),
@@ -114,6 +124,42 @@ core {
   ]
 }.
 
+# The group at some places, each one inside the one before.
+core {group at (List of NaturalNumber) $path in FilterGroup $group} FilterGroup? {
+  (first of path) match [
+    $none {group},
+    $some {
+      (first of ((group $groups) without first _)) match [$none {nothing}, $some {group at (path without first 1) in _}]
+    }
+  ]
+}.
+
+core {
+  FilterGroup $group with (Block [$input FilterGroup, $result FilterGroup]) $change at (List of NaturalNumber) $path
+} FilterGroup {
+  (first of path) match [
+    $none {change of group},
+    $some {
+      _ → place.
+      (first of ((group $groups) without first place)) match [
+        $none {group},
+        $some {
+          group with [
+            $groups ((group $groups) with (_ with change at (path without first 1)) at place)
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {
+  ViewSettings $settings changing the filters at (List of NaturalNumber) $path with (Block [$input FilterGroup, $result FilterGroup]) $change
+} ViewSettings {settings with the filters ((filters of settings) with change at path)}.
+
+# How many groups can be inside each other, with the outermost one.
+core {most groups in each other} NaturalNumber {3}.
+
 core {ViewSettings $settings after SettingsChange $change} ViewSettings {
   settings $fields → fields.
   change match [
@@ -149,20 +195,57 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
         }
       ]
     },
-    $filterAdded {settings with [$filters ((settings $filters) followed by [_])]},
+    $filterAdded {
+      _ → added.
+      settings changing the filters at (added $path) with {_ with [$filters ((_ $filters) followed by [added $filter])]}
+    },
     $filterSet {
       _ → set.
-      (first of ((settings $filters) without first (set $place))) match [
-        $none {settings},
-        $some {
-          settings with [
-            $filters ((settings $filters) with (_ with [$condition (set $condition)]) at (set $place))
-          ]
+      (set $spot) $place → place.
+      settings changing the filters at ((set $spot) $path) with {
+        _ → group.
+        (first of ((group $filters) without first place)) match [
+          $none {group},
+          $some {
+            group with [
+              $filters ((group $filters) with (_ with [$condition (set $condition)]) at place)
+            ]
+          }
+        ]
+      }
+    },
+    $filterRemoved {
+      _ → spot.
+      settings changing the filters at (spot $path) with {_ with [$filters ((_ $filters) without the one at (spot $place))]}
+    },
+    $joined {
+      _ → joined.
+      settings changing the filters at (joined $path) with {_ with [$isAny (joined $isAny)]}
+    },
+    $filterGroupAdded {
+      _ → path.
+      ((length of path) plus 1)! less than (most groups in each other) → hasPlace.
+      hasPlace match [
+        $false {settings},
+        $true {
+          settings changing the filters at path with {
+            _ with [
+              $groups ((_ $groups) followed by [FilterGroup [$isAny false, $filters [], $groups []]])
+            ]
+          }
         }
       ]
     },
-    $filterRemoved {settings with [$filters ((settings $filters) without the one at _)]},
-    $joined {settings with [$isAny _]},
+    $filterGroupRemoved {
+      _ → path.
+      (last of path) match [
+        $none {settings},
+        $some {
+          _ → place.
+          settings changing the filters at (path without last 1) with {_ with [$groups ((_ $groups) without the one at place)]}
+        }
+      ]
+    },
     $sortAdded {
       _ → added.
       ((settings $sorts) any {(_ $field) equals (added $field)}) match [
@@ -174,6 +257,14 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
       _ → set.
       settings with [
         $sorts ((settings $sorts) map {((_ $field) equals (set $field)) match [$true {set}, $false {_}]})
+      ]
+    },
+    $sortShifted {
+      _ → shifted.
+      settings $sorts → sorts.
+      (first of sorts where {(_ $field) equals (shifted $field)}) match [
+        $none {settings},
+        $some {settings with [$sorts (sorts with _ one place (shifted $isUp) among sorts)]}
       ]
     },
     $sortRemoved {
@@ -248,7 +339,7 @@ core {first condition for FieldKind $kind} Condition? {
   Condition [$text [$how (TextCondition [$contains nothing]), $value ""]] → words.
   kind match [
     [$text, $url] {words},
-    $number {Condition [$number [$how (NumberCondition [$equal nothing]), $value ""]]},
+    [$number, $duration] {Condition [$number [$how (NumberCondition [$equal nothing]), $value ""]]},
     $single {Condition [$options [$how (OptionCondition [$is nothing]), $value []]]},
     $multiple {Condition [$options [$how (OptionCondition [$contains nothing]), $value []]]},
     $checkbox {Condition [$checkbox true]},
@@ -275,6 +366,7 @@ Sum [
   $itemSwitched OptionId,
   $itemNamed (Struct [$item OptionId, $name U8String]),
   $itemRemoved OptionId,
+  $itemShifted (Struct [$item OptionId, $isUp Boolean]),
   $fileAdded Attachment,
   $fileRemoved FileName,
   $cleared Nothing
@@ -288,6 +380,7 @@ core {cell with U8String $text in FieldKind $kind} Cell? {
         $text {Cell [$text text]},
         $url {Cell [$url text]},
         $number {(amount in text as _) match [$none {nothing}, $some {Cell [$number _]}]},
+        $duration {(duration in text) match [$none {nothing}, $some {Cell [$duration _]}]},
         [$date, $single, $multiple, $checkbox, $checklist, $media, $created, $modified] {nothing}
       ]
     }
@@ -401,6 +494,14 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
       _ → id.
       checklist of ((items of cell) keep {not ((_ $id) equals id)})
     },
+    $itemShifted {
+      _ → shifted.
+      items of cell → items.
+      (first of items where {(_ $id) equals (shifted $item)}) match [
+        $none {cell},
+        $some {checklist of (items with _ one place (shifted $isUp) among items)}
+      ]
+    },
     $fileAdded {Cell [$media ((files in cell) followed by [_])]},
     $fileRemoved {
       _ → file.
@@ -446,7 +547,17 @@ core {
     $date {FieldKind [$date (change of _)]},
     $created {FieldKind [$created (_ with [$shape (change of (_ $shape))])]},
     $modified {FieldKind [$modified (_ with [$shape (change of (_ $shape))])]},
-    [$text, $number, $single, $multiple, $checkbox, $checklist, $media, $url] {kind}
+    [
+      $text,
+      $number,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $media,
+      $url,
+      $duration
+    ] {kind}
   ]
 }.
 
@@ -495,7 +606,18 @@ core {FieldKind $kind after KindChange $change} FieldKind {
       kind match [
         $created {FieldKind [$created (_ with [$hasTime hasTime])]},
         $modified {FieldKind [$modified (_ with [$hasTime hasTime])]},
-        [$text, $number, $date, $single, $multiple, $checkbox, $checklist, $media, $url] {kind}
+        [
+          $text,
+          $number,
+          $date,
+          $single,
+          $multiple,
+          $checkbox,
+          $checklist,
+          $media,
+          $url,
+          $duration
+        ] {kind}
       ]
     }
   ]

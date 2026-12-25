@@ -96,8 +96,25 @@ core {
 # The panel that is open after a change of the settings that it shows.
 core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
   change match [
-    $filterAdded {TablePanel [$filter (length of (((open view of editor) $settings) $filters))]},
-    $filterRemoved {TablePanel [$filters nothing]},
+    $filterAdded {
+      _ $path → path.
+      (group at path in (filters of ((open view of editor) $settings))) match [
+        $none {no table panel},
+        $some {
+          TablePanel [$filter (FilterSpot [$path path, $place (length of (_ $filters))])]
+        }
+      ]
+    },
+    $filterRemoved {TablePanel [$filters (_ $path)]},
+    # The new group opens, so that a person puts filters in it.
+    $filterGroupAdded {
+      _ → path.
+      (group at path in (filters of ((open view of editor) $settings))) match [
+        $none {no table panel},
+        $some {TablePanel [$filters (path followed by [length of (_ $groups)])]}
+      ]
+    },
+    $filterGroupRemoved {TablePanel [$filters (_ without last 1)]},
     $sortAdded {TablePanel [$sorts nothing]},
     [$calculated, $groupHidden, $groupsPlaced, $sortsRemoved] {no table panel},
     [
@@ -109,6 +126,7 @@ core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
       $filterSet,
       $joined,
       $sortSet,
+      $sortShifted,
       $sortRemoved,
       $grouped,
       $datesGrouped,
@@ -176,6 +194,7 @@ core {
               $checklist,
               $url,
               $media,
+              $duration,
               $created,
               $modified
             ] {false}
@@ -370,6 +389,10 @@ core {
       ]
     },
     $viewRemoved {editor removing its view at now},
+    $viewShifted {
+      _ → shifted.
+      editor shifting (shifted $view) left (shifted $isLeft) at now
+    },
     $undone {editor undoing at now},
     $redone {editor redoing at now}
   ]
@@ -408,6 +431,7 @@ core {subject of TableAction $action} Subject? {
           $itemAdded,
           $itemSwitched,
           $itemRemoved,
+          $itemShifted,
           $fileAdded,
           $fileRemoved,
           $cleared
@@ -417,7 +441,7 @@ core {subject of TableAction $action} Subject? {
     $view {
       _ match [
         $named {Subject [$view nothing]},
-        $filterSet {Subject [$filter (_ $place)]},
+        $filterSet {Subject [$filter (_ $spot)]},
         [
           $hidden,
           $shifted,
@@ -425,9 +449,12 @@ core {subject of TableAction $action} Subject? {
           $widened,
           $filterAdded,
           $filterRemoved,
+          $filterGroupAdded,
+          $filterGroupRemoved,
           $joined,
           $sortAdded,
           $sortSet,
+          $sortShifted,
           $sortRemoved,
           $sortsRemoved,
           $calculated,
@@ -479,6 +506,7 @@ core {subject of TableAction $action} Subject? {
       $laidOut,
       $viewOpened,
       $viewRemoved,
+      $viewShifted,
       $undone,
       $redone
     ] {nothing}

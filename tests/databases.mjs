@@ -220,6 +220,99 @@ const tests = {
     await app.stop();
   },
 
+  async 'should put filters in a group inside others, and keep them'() {
+    const now = await withNew('Grid');
+    const { page, folder } = now;
+    for (const [row, name] of ['apple', 'banana', 'cherry'].entries()) await write(page, row, 'Name', name);
+    page.cell(2, 'Done').querySelector('button').dispatch('click');
+    await page.until(() => page.rows()[2] === 'cherry||☑', 'the checked box');
+    const title = () => page.dialog()?.getAttribute('aria-label');
+    // A filter for the text of a name, from the panel of its group.
+    const contains = async (group, text) => {
+      page.press('+ Add filter');
+      await page.until(() => title() === 'Add filter', 'the fields');
+      page.dialog().querySelector('li').querySelector('button').dispatch('click');
+      await page.until(() => page.field('Type a value...'), 'the filter');
+      page.fill('Type a value...', text);
+      await page.until(() => page.field('Type a value...').value === text && !page.root.querySelector('[data-waiting]'), 'the text');
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no panel');
+      page.press(page.offers('Filter') ? 'Filter' : `Filter (${group})`);
+      await page.until(() => title() === 'Filter', 'the filters');
+    };
+    page.press('Filter');
+    await page.until(() => title() === 'Filter', 'the filters');
+    await contains(1, 'an');
+    await page.until(() => page.rows().join() === 'banana||☐', 'the row with "an"');
+    page.press('+ Add filter group');
+    await page.until(() => title() === 'Filter group' && page.has('This group has no filters, so every row passes.'), 'the new group');
+    // An empty group asks nothing.
+    assert.equal(page.rows().join(), 'banana||☐');
+    page.press('+ Add filter');
+    await page.until(() => title() === 'Add filter', 'the fields');
+    page.dialog().querySelectorAll('button').find((node) => node.textContent.includes('Done')).dispatch('click');
+    await page.until(() => title() === 'Filter: Done', 'the filter of the box');
+    await page.until(() => page.rows().length === 0, 'no row with both');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no panel');
+    page.press('Filter (2)');
+    await page.until(() => title() === 'Filter', 'the filters');
+    page.choose('And / or', 'One of them has to match');
+    await page.until(() => page.rows().join() === 'banana||☐,cherry||☑', 'the rows with one of them');
+    const later = await again(now, folder);
+    await later.page.until(() => later.page.grid && later.page.rows().length > 0, 'the grid again');
+    assert.equal(later.page.rows().join(), 'banana||☐,cherry||☑');
+    later.page.press('Filter (2)');
+    const group = () => later.page.dialog()?.querySelectorAll('button').find((node) => node.textContent.endsWith('Done'));
+    await later.page.until(group, 'the group with the name of its field');
+    group().dispatch('click');
+    await later.page.until(() => later.page.offers('🗑️ Delete filter group'), 'the group');
+    later.page.press('🗑️ Delete filter group');
+    await later.page.until(() => later.page.rows().join() === 'banana||☐', 'the rows without the group');
+    await later.app.stop();
+  },
+
+  async 'should write times, and move tasks, sorts and views'() {
+    const { page, app } = await withNew('Grid');
+    const add = async (kind) => {
+      page.press('New property');
+      await page.until(() => page.has('Numbers'), 'the types');
+      page.press(kind);
+      await page.until(() => page.fields().includes(kind), `the field ${kind}`);
+    };
+    await add('Time');
+    await write(page, 0, 'Time', '90');
+    await page.until(() => page.cell(0, 'Time').textContent === '1h 30m', 'the time in hours and minutes');
+    await write(page, 1, 'Time', '1h 5m');
+    await add('Checklist');
+    page.cell(0, 'Checklist').querySelector('button').dispatch('click');
+    await page.until(() => page.field('Add a new task') ?? page.all((node) => node.getAttribute('class') === 'field')[0], 'the tasks');
+    const task = page.dialog().querySelector('form');
+    for (const name of ['One', 'Two']) {
+      const field = task.querySelector('input');
+      field.value = name;
+      field.dispatch('input');
+      task.dispatch('submit');
+      await page.until(() => page.offers(`Move up: ${name}`), `the task ${name}`);
+    }
+    const tasks = () => page.all('.task-row').map((node) => node.querySelector('input').value).join();
+    page.press('Move up: Two');
+    await page.until(() => tasks() === 'Two,One', 'the task in its new place');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no panel');
+    page.press('New view');
+    await page.until(() => page.dialog(), 'the kinds of view');
+    page.press('Board');
+    await page.until(() => page.board().length > 0, 'the board');
+    const views = () => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'view').map((node) => node.childNodes.at(-1).data ?? node.childNodes.at(-1).textContent).join();
+    assert.equal(views(), 'Grid,Board');
+    page.press('Board');
+    await page.until(() => page.field('View name'), 'the menu of the view');
+    page.press('Move left');
+    await page.until(() => views() === 'Board,Grid', 'the view in its new place');
+    await app.stop();
+  },
+
   async 'should start a board with the cards of the original, and move them with the menu and with a drag'() {
     const now = await withNew('Board');
     const { page, folder } = now;

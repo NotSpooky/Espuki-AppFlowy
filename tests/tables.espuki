@@ -1,5 +1,7 @@
 # What a person does in a grid and a board, with the results of the original, and many random actions on a database: undo
 # gives back the database before them, redo the one after them, and the file has the same database.
+import "types" only [{_ in _}].
+
 import "../backend/amounts.espuki" only [AmountFormat].
 
 import "../backend/columns.espuki".
@@ -58,6 +60,59 @@ core {late actions} TableEditor {
     TableAction [$rowShifted [$row (row 0), $isUp false, $group nothing]],
     TableAction [$rowAdded [$spot (RowSpot [$above (row 0)]), $group nothing, $opens false]]
   ] fold from left {(_ $accumulated) then (_ $item)}
+}.
+
+core {two views} TableEditor {
+  (start) then (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name "Board"]])
+}.
+
+core {views of (TableEditor) $editor} U8String {((editor $database) $views) map {(_ $settings) $name}; separated by ","}.
+
+core {(TableEditor) $editor with its view moved left Boolean $isLeft} TableEditor {
+  editor then (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft isLeft]])
+}.
+
+core {sorted} TableEditor {
+  [field 0, field 1] fold from (start) {
+    (_ $accumulated) then (changing the view with (SettingsChange [$sortAdded (Sort [$field (_ $item), $isDescending false])]))
+  }
+}.
+
+core {sorts after the second one moves up Boolean $isUp} U8String {
+  (sorted) then (changing the view with (SettingsChange [$sortShifted [$field (field 1), $isUp isUp]])) → editor.
+  ((open view of editor) $settings) $sorts; map {(field (_ $field) of (editor $database))! $name}; separated by ","
+}.
+
+# The tasks of a row with three of them, after the first one moves.
+core {tasks after the first one moves up Boolean $isUp} U8String {
+  place 5 and 7 → place.
+  (cell of (row 5) and (field 7) in (original grid)) match [$none {[]}, $some {($checklist in _)!}] → items.
+  CellChange [$itemShifted [$item ((items at 0) $id), $isUp isUp]] → change.
+  text of (row 5) and (field 7) in (((start) then (TableAction [$cell [$place place, $change change]])) $database)
+}.
+
+# What a cell of a field for times has after a person writes a text in it.
+core {time after U8String $text} U8String {
+  (grid of (database with [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "Time", $kind (FieldKind [$duration nothing])]
+  ] and rows ["A|"])) then (TableAction [$wrote [$place (place 0 and 1), $text text]]) → editor.
+  text of (row 0) and (field 1) in (editor $database)
+}.
+
+core {cases of orders} (List of Case) {
+  [
+    it should "move a view to the left" giving (views of ((two views) with its view moved left true)) as "Board,Grid",
+    it should "keep the first view at the start" giving (views of (((two views) with its view moved left true) with its view moved left true)) as "Board,Grid",
+    it should "keep the last view at the end" giving (views of ((two views) with its view moved left false)) as "Grid,Board",
+    it should "put a view back with undo" giving (views of (((two views) with its view moved left true) then (TableAction [$undone nothing]))) as "Grid,Board",
+    it should "move a sort before the one above it" giving (sorts after the second one moves up true) as "Price,Name",
+    it should "keep the last sort at the end" giving (sorts after the second one moves up false) as "Name,Price",
+    it should "move a task down" giving (tasks after the first one moves up false) as "Sprint some more,Sprint,Rest",
+    it should "keep the first task at the start" giving (tasks after the first one moves up true) as "Sprint,Sprint some more,Rest",
+    it should "write a time in minutes" giving (time after "1h 30m") as "90",
+    it should "leave a time empty when the text is none" giving (time after "soon") as ""
+  ]
 }.
 
 core {cases of rows} (List of Case) {
@@ -156,10 +211,13 @@ core {cases of views} (List of Case) {
       ]
     ]))) as "Name,Note,Price,Time,Status,Platform,is urgent,link,TODO",
     it should "delete a field that sorts and filters" giving (fields of ((((start) then (changing the view with (SettingsChange [$sortAdded (Sort [$field (field 1), $isDescending true])]))) then (changing the view with (SettingsChange [
-      $filterAdded (Filter [
-        $field (field 1),
-        $condition (Condition [$number [$how (NumberCondition [$isNotEmpty nothing]), $value ""]])
-      ])
+      $filterAdded [
+        $path [],
+        $filter (Filter [
+          $field (field 1),
+          $condition (Condition [$number [$how (NumberCondition [$isNotEmpty nothing]), $value ""]])
+        ])
+      ]
     ]))) then (TableAction [$fieldRemoved (field 1)]))) as "Name,Time,Status,Platform,is urgent,link,TODO",
     it should "keep the field with the titles" giving (fields of ((start) then (TableAction [$fieldRemoved (field 0)]))) as "Name,Price,Time,Status,Platform,is urgent,link,TODO"
   ]
@@ -261,7 +319,18 @@ core {kinds} (List of FieldKind) {
     FieldKind [$multiple []],
     FieldKind [$checkbox nothing],
     FieldKind [$checklist nothing],
-    FieldKind [$url nothing]
+    FieldKind [$url nothing],
+    FieldKind [$duration nothing]
+  ]
+}.
+
+# A place in the groups of filters, which can be one that is not there.
+core {random path from NaturalNumber $length} (List of NaturalNumber) {(0 until length) map {remainder of _ divided by 2}}.
+
+core {shift of the first item at CellPlace $place in TableEditor $editor} CellChange {
+  (cell of (place $row) and (place $field) in (editor $database)) match [$none {nothing}, $some {$checklist in _}]; match [
+    $none {CellChange [$cleared nothing]},
+    $some {CellChange [$itemShifted [$item ((_ at 0) $id), $isUp false]]}
   ]
 }.
 
@@ -286,12 +355,12 @@ core {random action Chance $chance for TableEditor $editor} TableAction {
     TableAction [$cardMoved [$row row, $from group, $to (GroupKey [$none nothing])]],
     TableAction [
       $fieldAdded [
-        $kind ((kinds) at (second below 8)),
+        $kind ((kinds) at (second below 9)),
         $name "More",
         $spot (FieldSpot [$after field])
       ]
     ],
-    TableAction [$fieldTurned [$field field, $kind ((kinds) at (second below 8))]],
+    TableAction [$fieldTurned [$field field, $kind ((kinds) at (second below 9))]],
     TableAction [$fieldCopied [$field field, $name "Copy"]],
     TableAction [$fieldCleared field],
     TableAction [$fieldRemoved field],
@@ -303,13 +372,36 @@ core {random action Chance $chance for TableEditor $editor} TableAction {
       $view (SettingsChange [$sortAdded (Sort [$field field, $isDescending ((second below 2) equals 0)])])
     ],
     TableAction [$view (SettingsChange [$sortsRemoved nothing])],
-    TableAction [$view (SettingsChange [$filterRemoved 0])],
     TableAction [
       $view (SettingsChange [
-        $filterAdded (Filter [
-          $field field,
-          $condition (first condition for (kind of ((field field of (editor $database))! $column)))!
-        ])
+        $filterRemoved (FilterSpot [$path (random path from (third below 3)), $place 0])
+      ])
+    ],
+    TableAction [$view (SettingsChange [$filterGroupAdded (random path from (third below 3))])],
+    TableAction [
+      $view (SettingsChange [$filterGroupRemoved (random path from (third below 3))])
+    ],
+    TableAction [
+      $view (SettingsChange [
+        $joined [$path (random path from (third below 3)), $isAny ((second below 2) equals 0)]
+      ])
+    ],
+    TableAction [
+      $view (SettingsChange [$sortShifted [$field field, $isUp ((second below 2) equals 0)]])
+    ],
+    TableAction [
+      $viewShifted [$view ((open view of editor) $id), $isLeft ((second below 2) equals 0)]
+    ],
+    TableAction [$cell [$place place, $change (shift of the first item at place in editor)]],
+    TableAction [
+      $view (SettingsChange [
+        $filterAdded [
+          $path (random path from (third below 3)),
+          $filter (Filter [
+            $field field,
+            $condition (first condition for (kind of ((field field of (editor $database))! $column)))!
+          ])
+        ]
       ])
     ],
     TableAction [$view (SettingsChange [$shifted [$field field, $isLeft true]])],
@@ -388,6 +480,7 @@ core {cases of random actions} (List of Case) {
 core {all cases} (List of Case) {
   flattened [
     cases of rows,
+    cases of orders,
     cases of cells,
     cases of panels,
     cases of keys,

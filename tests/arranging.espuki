@@ -3,7 +3,7 @@
 # some of them are wrong, so the ones here come from the rule (`TextFilterPB::is_visible`).
 import "../backend/arranging.espuki".
 
-import "../backend/columns.espuki" only [SelectOption, {_ having _ for _}].
+import "../backend/columns.espuki" only [FieldKind, SelectOption, {_ having _ for _}].
 
 import "../backend/conversions.espuki" only [{text of _ with _ in _}].
 
@@ -41,6 +41,51 @@ core {
 core {shown by NaturalNumber $place where Condition $condition} U8String {shown with [[$field place, $condition condition]] any false}.
 
 core {option NaturalNumber $place of (List of SelectOption) $options} OptionId {(options at place) $id}.
+
+# The rows that a filter with other ones inside it lets pass.
+core {shown in groups by FilterGroup $group} U8String {
+  (original grid) with settings {_ with the filters group} → database.
+  (rows shown in (main view of database) of database) in field 0 of database
+}.
+
+core {is checked} Filter {Filter [$field (field 5), $condition (Condition [$checkbox true])]}.
+
+# Of `advanced_filter_test.rs`: rows that are checked, or that have a later day and a number.
+core {advanced filter with (List of FilterGroup) $inside} FilterGroup {FilterGroup [$isAny true, $filters [is checked], $groups inside]}.
+
+core {later with a number} FilterGroup {
+  FilterGroup [
+    $isAny false,
+    $filters [
+      Filter [
+        $field (field 2),
+        $condition (date (DateCondition [$after nothing]) "2022/05/01")
+      ],
+      Filter [
+        $field (field 1),
+        $condition (number (NumberCondition [$isNotEmpty nothing]) "")
+      ]
+    ],
+    $groups []
+  ]
+}.
+
+core {empty group} FilterGroup {FilterGroup [$isAny false, $filters [], $groups []]}.
+
+# The cells that a new row gets under a filter with others inside.
+core {cells of a new row under FilterGroup $group} U8String {
+  (original grid) with settings {_ with the filters group} → database.
+  (cells that pass in (main view of database) of database) map {U8String of ((_ $cell) match {_ $name})}; separated by ","
+}.
+
+# How many of seven rows a filter lets pass, when one of them has 75 minutes (`time_filter_test.rs`).
+core {count of times where NumberCondition $how U8String $value} U8String {
+  database with [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "Time", $kind (FieldKind [$duration nothing])]
+  ] and rows ["A|75", "B|", "C|", "D|", "E|", "F|", "G|"]; _ with settings {_ with [$filters [Filter [$field (field 1), $condition (number how value)]]]} → database.
+  U8String of (length of (rows shown in (main view of database) of database))
+}.
 
 core {filter cases} (List of Case) {
   [
@@ -84,7 +129,19 @@ core {filter cases} (List of Case) {
     it should "need one of the filters" giving (shown with [
       [$field 5, $condition (Condition [$checkbox true])],
       [$field 0, $condition (text (TextCondition [$is nothing]) "CB")]
-    ] any true) as "A,,AE,CB"
+    ] any true) as "A,,AE,CB",
+    it should "need one of a filter and a group" giving (shown in groups by (advanced filter with [later with a number])) as "A,,DA,AE",
+    it should "ask nothing for an empty group" giving (shown in groups by (advanced filter with [empty group])) as "A,,AE",
+    it should "let all pass with only empty groups" giving (shown in groups by ((empty group) with [$groups [empty group]])) as "A,,C,DA,AE,AE,CB",
+    # `get_min_effective_filters` in `services/filter/entities.rs`.
+    it should "fill a new row for the first of several filters" giving (cells of a new row under (advanced filter with [later with a number])) as "checkbox",
+    it should "fill a new row for all the filters of a group" giving (cells of a new row under ((empty group) with [$filters [is checked], $groups [later with a number]])) as "checkbox,date",
+    it should "find a time" giving (count of times where (NumberCondition [$equal nothing]) "75") as "1",
+    it should "find a time that a person writes in hours" giving (count of times where (NumberCondition [$equal nothing]) "1h 15m") as "1",
+    it should "find shorter times" giving (count of times where (NumberCondition [$less nothing]) "80") as "1",
+    it should "find times up to one" giving (count of times where (NumberCondition [$atMost nothing]) "75") as "1",
+    it should "find rows without a time" giving (count of times where (NumberCondition [$isEmpty nothing]) "") as "6",
+    it should "find rows with a time" giving (count of times where (NumberCondition [$isNotEmpty nothing]) "") as "1"
   ]
 }.
 

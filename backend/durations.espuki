@@ -1,0 +1,55 @@
+# The time that something takes, in whole minutes, as the original writes it (`lib/util/time.dart` of `appflowy_flutter`):
+# `90` or `1h 30m`.
+import "lists.espuki" only [{_ is there}].
+
+# A number of at most nine digits, so that it fits also as hours.
+core {short number in U8String $text} NaturalNumber? {
+  (List of Char) of text → letters.
+  ((length of letters) at least 1) and ((length of letters) at most 9) → isShort.
+  (isShort and (letters all {(_ at least "0") and (_ at most "9")})) match [$true {NaturalNumber from text}, $false {nothing}]
+}.
+
+# The number before a letter at the end: 30 in `30m`.
+core {number before U8String $sign in U8String $text} NaturalNumber? {
+  text split by sign → parts.
+  (((length of parts) equals 2) and ((last of parts) equals "")) match [$true {short number in (parts at 0)}, $false {nothing}]
+}.
+
+# The minutes that a person writes, or nothing for another text.
+core {duration in U8String $text} NaturalNumber? {
+  text split by " " → parts.
+  (length of parts) equals 1 → isOne.
+  number before "h" in (parts at 0) → hours.
+  number before "m" in (last of parts)! → minutes.
+  (short number in text) match [
+    $some {_},
+    $none {
+      (isOne and (minutes is there)) match [
+        $true {minutes},
+        $false {
+          (isOne and (hours is there)) match [
+            $true {(hours! times 60)!},
+            $false {
+              (((length of parts) equals 2) and ((hours is there) and (minutes is there))) match [$true {((hours! times 60)! plus minutes!)!}, $false {nothing}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {NaturalNumber $minutes as a duration} U8String {
+  minutes divided by 60 → hours.
+  remainder of minutes divided by 60 → left.
+  [U8String of hours, "h"] separated by "" → written.
+  (hours equals 0) match [
+    $true {[U8String of left, "m"] separated by ""},
+    $false {
+      (left equals 0) match [
+        $true {written},
+        $false {[written, " ", U8String of left, "m"] separated by ""}
+      ]
+    }
+  ]
+}.

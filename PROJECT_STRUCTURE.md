@@ -64,7 +64,7 @@ the file of a page (`kept.espuki`) and the flush are the ones of documents.
 | a cell changed | The cell before and after, and when the row changed before and after |
 | a field added or removed | The column with all of its cells, and its place in each view |
 | a field changed | Its name and settings before and after. With another type, the whole column before and after |
-| a view added, removed or changed | The view, or its settings before and after |
+| a view added, removed, moved or changed | The view, its place before and after, or its settings before and after |
 
 A day (`moments.espuki`) is a day of the calendar and not an instant, so a date stays the same in every time zone. The
 times of the app, such as when a row was created, are instants with the offset of the place where they happened.
@@ -128,7 +128,8 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
   the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
   read something, all of them stay for another start.
-- The version of the form is 3. Version 1 only had documents, and version 2 no tables, columns, images or looks of blocks.
+- The version of the form is 4. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks, and
+  version 3 no groups of filters.
   Their files open as they are, and the next save writes them in the new form.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.
@@ -152,6 +153,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `columns.espuki` | The kinds of field, with their settings and cells |
 | `conversions.espuki` | Cells as texts and back, and what a field keeps when its type changes |
 | `amounts.espuki`, `moments.espuki` | Numbers with their formats, and days, times and instants |
+| `durations.espuki` | The time that something takes, as `90` or `1h 30m` |
 | `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
 | `known_workspaces.espuki` | The workspaces of a person with their folders, and which path can be one |
 | `kept_files.espuki` | Where each thing of a workspace is in its folder |
@@ -267,7 +269,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `mentions.espuki` | Mentions, links to pages, the menus of `@` and `:`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |
-| `moments.espuki`, `amounts.espuki` | The formats of dates and numbers of the original |
+| `moments.espuki`, `amounts.espuki`, `durations.espuki` | The formats of dates, numbers and times of the original |
 | `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
 | `conversions.espuki` | Another type for a field, with the results of the original |
 | `known_workspaces.espuki` | The list of workspaces, and paths that are no folder |

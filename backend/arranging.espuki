@@ -1,6 +1,8 @@
 # What a view of a database shows: the rows that its filters let pass, in the order of its sorts, in their groups, and the
 # calculations below its columns. The rules are the ones of the original (`services/filter`, `services/sort`,
 # `services/group` and `services/calculations` of `rust-lib/flowy-database2`).
+import "durations.espuki" only [{duration in _}].
+
 import "types" only [{_ in _}].
 
 import "conversions.espuki" only [{text of _ with _ in _}, RowTimes, {options of _ in _}].
@@ -152,7 +154,17 @@ core {day of RowId $row in Column $column of Database $database} Day? {
     $date {((_ $cells) at row) match [$none {nothing}, $some {(_ $start) $day}]},
     $created {day of ((times of row in database) $created)},
     $modified {day of ((times of row in database) $modified)},
-    [$text, $number, $single, $multiple, $checkbox, $checklist, $media, $url] {nothing}
+    [
+      $text,
+      $number,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $media,
+      $url,
+      $duration
+    ] {nothing}
   ]
 }.
 
@@ -167,6 +179,7 @@ core {written RowId $row in Column $column} U8String {
       $checkbox,
       $checklist,
       $media,
+      $duration,
       $created,
       $modified
     ] {""}
@@ -176,6 +189,9 @@ core {written RowId $row in Column $column} U8String {
 core {amount of RowId $row in Column $column} Amount? {
   column match [
     $number {(_ $cells) at row},
+    $duration {
+      ((_ $cells) at row) match [$none {nothing}, $some {Amount [$digits (LargeInteger of _), $places 0]}]
+    },
     [
       $text,
       $url,
@@ -203,6 +219,7 @@ core {RowId $row is checked in Column $column} Boolean {
       $multiple,
       $checklist,
       $media,
+      $duration,
       $created,
       $modified
     ] {false}
@@ -221,6 +238,7 @@ core {items of RowId $row in Column $column} (List of ChecklistItem) {
       $single,
       $multiple,
       $media,
+      $duration,
       $created,
       $modified
     ] {[]}
@@ -228,6 +246,14 @@ core {items of RowId $row in Column $column} (List of ChecklistItem) {
 }.
 
 core {(List of ChecklistItem) $items are complete} Boolean {((length of items) greater than 0) and (items all {_ $isDone})}.
+
+# The number of a filter. For the time that something takes, a person can also write `1h 30m`.
+core {number asked by U8String $value in Column $column} U8String {
+  ((kind of column) equals (FieldKind [$duration nothing])) match [
+    $false {value},
+    $true {(duration in value) match [$none {value}, $some {U8String of _}]}
+  ]
+}.
 
 # What a filter asks of a row, for many rows.
 core {test of Filter $filter in Database $database} (Block [$input RowId, $result Boolean]) {
@@ -240,7 +266,8 @@ core {test of Filter $filter in Database $database} (Block [$input RowId, $resul
     },
     $number {
       _ → condition.
-      {(amount of _ in column) passes (condition $how) with (condition $value)} → (Block [$input RowId, $result Boolean]) test.
+      number asked by (condition $value) in column → wanted.
+      {(amount of _ in column) passes (condition $how) with wanted} → (Block [$input RowId, $result Boolean]) test.
       test
     },
     $options {
@@ -275,26 +302,28 @@ core {test of Filter $filter in Database $database} (Block [$input RowId, $resul
   ]
 }.
 
-core {rows of View $view that pass in Database $database} (List of RowId) {
-  view $settings → settings.
-  (settings $filters) map {test of _ in database} → tests.
+# What a group asks of a row, or nothing when no filter is in it.
+core {test of FilterGroup $group in Database $database} (Block [$input RowId, $result Boolean])? {
+  flattened ((group $groups) map {(test of _ in database) match [$none {[]}, $some {[_]}]}) → (List of (Block [$input RowId, $result Boolean])) inner.
+  ((group $filters) map {test of _ in database}) followed by inner → tests.
+  group $isAny → isAny.
   ((length of tests) equals 0) match [
-    $true {view $rows},
+    $true {nothing},
     $false {
-      (settings $isAny) match [
-        $true {
-          (view $rows) keep {
-            _ → row.
-            tests any {_ of row}
-          }
-        },
-        $false {
-          (view $rows) keep {
-            _ → row.
-            tests all {_ of row}
-          }
-        }
-      ]
+      {
+        _ → row.
+        isAny match [$true {tests any {_ of row}}, $false {tests all {_ of row}}]
+      }
+    }
+  ]
+}.
+
+core {rows of View $view that pass in Database $database} (List of RowId) {
+  (test of (filters of (view $settings)) in database) match [
+    $none {view $rows},
+    $some {
+      _ → test.
+      (view $rows) keep {test of _}
     }
   ]
 }.
@@ -356,6 +385,10 @@ core {(List of RowId) $rows after Sort $sort in Database $database} (List of Row
   (field (sort $field) of database)! $column → column.
   column match [
     [$text, $url] {rows by {filled (written _ in column)} backwards isDescending},
+    $duration {
+      _ $cells → cells.
+      rows by {(cells at _) match [$none {nothing}, $some {(Integer of _)!}]} backwards isDescending
+    },
     $number {
       _ $cells → cells.
       largest places of ((entries of cells) map {_ $value}) → places.
@@ -462,7 +495,7 @@ core {
         $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
       ]
     },
-    [$text, $number, $checklist, $media] {[]}
+    [$text, $number, $checklist, $media, $duration] {[]}
   ] → keys.
   ((length of keys) equals 0) match [$true {[none]}, $false {keys}]
 }.
@@ -471,7 +504,17 @@ core {
 core {FieldKind $kind is of a date} Boolean {
   kind match [
     [$date, $created, $modified] {true},
-    [$text, $number, $single, $multiple, $checkbox, $checklist, $url, $media] {false}
+    [
+      $text,
+      $number,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $url,
+      $media,
+      $duration
+    ] {false}
   ]
 }.
 
@@ -479,7 +522,7 @@ core {FieldKind $kind is of a date} Boolean {
 core {FieldKind $kind can make groups} Boolean {
   kind match [
     [$single, $multiple, $checkbox, $url, $date, $created, $modified] {true},
-    [$text, $number, $checklist, $media] {false}
+    [$text, $number, $checklist, $media, $duration] {false}
   ]
 }.
 
@@ -488,7 +531,17 @@ core {groups without rows in Column $column} (List of GroupKey) {
   column match [
     [$single, $multiple] {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
     $checkbox {[GroupKey [$checked true], GroupKey [$checked false]]},
-    [$url, $date, $created, $modified, $text, $number, $checklist, $media] {[none]}
+    [
+      $url,
+      $date,
+      $created,
+      $modified,
+      $text,
+      $number,
+      $checklist,
+      $media,
+      $duration
+    ] {[none]}
   ]
 }.
 
@@ -557,7 +610,7 @@ core {options of Cell? $cell} (List of OptionId) {
       _ match [
         $multiple {_},
         $single {[_]},
-        [$text, $number, $date, $checkbox, $checklist, $media, $url] {[]}
+        [$text, $number, $date, $checkbox, $checklist, $media, $url, $duration] {[]}
       ]
     }
   ]
@@ -662,6 +715,16 @@ core {date cell on Day $day} Cell {
   Cell [$date (DateCell [$start (DateSpot [$day day, $time nothing]), $end nothing])]
 }.
 
+# The cell with a number in a column of numbers or of minutes. A time is never less than nothing.
+core {number cell with Amount $amount in Column $column} Cell? {
+  ((kind of column) equals (FieldKind [$duration nothing])) match [
+    $false {Cell [$number amount]},
+    $true {
+      (duration in (plain text of amount)) match [$none {nothing}, $some {Cell [$duration _]}]
+    }
+  ]
+}.
+
 # A cell that a filter lets pass, for a row that a person adds under it, when the filter says enough.
 core {cell that passes Filter $filter in Database $database} Cell? {
   (field (filter $field) of database)! $column → column.
@@ -682,14 +745,14 @@ core {cell that passes Filter $filter in Database $database} Cell? {
     },
     $number {
       _ → condition.
-      (decimal in (condition $value)) match [
+      (decimal in (number asked by (condition $value) in column)) match [
         $none {nothing},
         $some {
           _ → amount.
           (condition $how) match [
-            [$equal, $atLeast, $atMost] {Cell [$number amount]},
-            $greater {Cell [$number (amount moved by one down false)]},
-            $less {Cell [$number (amount moved by one down true)]},
+            [$equal, $atLeast, $atMost] {number cell with amount in column},
+            $greater {number cell with (amount moved by one down false) in column},
+            $less {number cell with (amount moved by one down true) in column},
             [$notEqual, $isEmpty, $isNotEmpty] {nothing}
           ]
         }
@@ -731,10 +794,20 @@ core {cell that passes Filter $filter in Database $database} Cell? {
   ]
 }.
 
-# The cells of a new row that a view with filters shows. With `any` filter, the first one is enough.
+# The filters that a new row has to pass. Where one of several is enough, it is the first one.
+core {filters for a new row in FilterGroup $group} (List of Filter) {
+  (group $groups) map {filters for a new row in _}; keep {(length of _) greater than 0} → inner.
+  (group $isAny) match [
+    $false {(group $filters) followed by (flattened inner)},
+    $true {
+      ((length of (group $filters)) greater than 0) match [$true {first 1 of (group $filters)}, $false {flattened (first 1 of inner)}]
+    }
+  ]
+}.
+
+# The cells of a new row that a view with filters shows.
 core {cells that pass in View $view of Database $database} (List of FieldCell) {
-  (view $settings) $filters → filters.
-  ((view $settings) $isAny) match [$true {first 1 of filters}, $false {filters}]; map {
+  filters for a new row in (filters of (view $settings)); map {
     _ → filter.
     (cell that passes filter in database) match [$none {nothing}, $some {FieldCell [$field (filter $field), $cell _]}]
   }; keep {_ is there}; map {_!} → cells.

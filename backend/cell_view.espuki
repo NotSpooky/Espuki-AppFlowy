@@ -1,5 +1,9 @@
 # The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
 # the pickers of the system for dates and times, because these are the fields of HTML.
+import "sheets_view.espuki" only [{arrows for _ in _ sending _}].
+
+import "durations.espuki" only [{_ as a duration}].
+
 import "block_panels.espuki" only [{picker of an image _ called _ for _ in _}].
 
 import "html/widgets.espuki" only [{widget _ showing _}].
@@ -54,6 +58,7 @@ core {name of kind FieldKind $kind in Labels $labels} U8String {
     $checkbox {labels $kindCheckbox},
     $checklist {labels $kindChecklist},
     $media {labels $kindMedia},
+    $duration {labels $kindDuration},
     $url {labels $kindUrl},
     $created {labels $kindCreated},
     $modified {labels $kindModified}
@@ -70,6 +75,7 @@ core {sign of FieldKind $kind} U8String {
     $checkbox {"☑"},
     $checklist {"✓"},
     $media {"📎"},
+    $duration {"⏱"},
     $url {"↗"},
     $created {"◔"},
     $modified {"◕"}
@@ -105,6 +111,7 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
         $span [$class "chip"] ([(((_ $file) is an image) match [$true {"🖼"}, $false {"📎"}]), _ $name] separated by " ")
       })
     },
+    $duration {((_ $cells) at row) match [$none {no html}, $some {text (_ as a duration)}]},
     [$text, $number, $date, $url, $created, $modified] {text words}
   ]
 }.
@@ -132,6 +139,7 @@ core {link in RowId $row of Column $column} LinkAddress? {
       $checkbox,
       $checklist,
       $media,
+      $duration,
       $created,
       $modified
     ] {nothing}
@@ -166,6 +174,7 @@ core {keyboard for FieldKind $kind} U8String {
       $checkbox,
       $checklist,
       $media,
+      $duration,
       $created,
       $modified
     ] {"text"}
@@ -363,6 +372,7 @@ core {task ChecklistItem $item of CellPlace $place in Labels $labels} (Item of T
       $autocomplete "off",
       $oninput (with text {changing place with (CellChange [$itemNamed [$item id, $name _]])})
     ] [],
+    arrows for (item $name) in labels sending {changing place with (CellChange [$itemShifted [$item id, $isUp _]])},
     $button [
       $class "icon",
       $ariaLabel ([labels $deleteTask, item $name] separated by ": "),
@@ -458,7 +468,17 @@ core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html
             $checklist {
               tasks of place with (((_ $cells) at (place $row)) match [$none {[]}, $some {_}]) and (editor $typed) in labels
             },
-            [$text, $number, $single, $multiple, $checkbox, $url, $created, $modified] {no html}
+            [
+              $text,
+              $number,
+              $duration,
+              $single,
+              $multiple,
+              $checkbox,
+              $url,
+              $created,
+              $modified
+            ] {no html}
           ]
         }
       ]

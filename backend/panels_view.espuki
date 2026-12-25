@@ -63,6 +63,7 @@ core {kinds to choose} (List of FieldKind) {
     FieldKind [$date shape],
     FieldKind [$single []],
     FieldKind [$multiple []],
+    FieldKind [$duration nothing],
     FieldKind [$checkbox nothing],
     FieldKind [$checklist nothing],
     FieldKind [$media nothing],
@@ -199,7 +200,7 @@ core {
     $date {choices of dates for field with _ in labels},
     [$created, $modified] {choices of moments for field with _ in labels},
     [$single, $multiple] {options of field with _ and typed in labels},
-    [$text, $checkbox, $checklist, $media, $url] {no html}
+    [$text, $checkbox, $checklist, $media, $url, $duration] {no html}
   ]
 }.
 
@@ -445,7 +446,7 @@ core {date conditions in Labels $labels} (List of (Struct [$how DateCondition, $
   ]
 }.
 
-core {setting filter NaturalNumber $place to Condition $condition} TableEvent {setting (SettingsChange [$filterSet [$place place, $condition condition]])}.
+core {setting filter FilterSpot $spot to Condition $condition} TableEvent {setting (SettingsChange [$filterSet [$spot spot, $condition condition]])}.
 
 core {
   ways to compare in (List of (Struct [$how (Type $given), $name U8String])) $ways chosen (given) $chosen sending (Block [$input given, $result TableEvent]) $give in Labels $labels
@@ -461,7 +462,7 @@ core {
 }.
 
 core {
-  value field of Condition $condition at NaturalNumber $place with U8String $value and U8String $keyboard in Labels $labels giving (Block [$input U8String, $result Condition]) $give
+  value field of Condition $condition at FilterSpot $place with U8String $value and U8String $keyboard in Labels $labels giving (Block [$input U8String, $result Condition]) $give
 } (Html of TableEvent) {
   condition match [
     [$text, $number] {
@@ -493,7 +494,7 @@ core {
 
 # What a filter asks, with a field for what it compares with.
 core {
-  condition Condition $condition at NaturalNumber $place for (List of SelectOption) $options in Labels $labels
+  condition Condition $condition at FilterSpot $place for (List of SelectOption) $options in Labels $labels
 } (Html of TableEvent) {
   condition match [
     $text {
@@ -615,64 +616,100 @@ core {
   ]
 }.
 
-core {filters of TableEditor $editor in Labels $labels} (Html of TableEvent) {
-  (open view of editor) $settings → settings.
-  settings $filters → filters.
-  panel (labels $filter) in labels around [
-    ((length of filters) equals 0) match [
-      $true {$p [$class "quiet"] (labels $noFilters)},
-      $false {
-        $ul [$class "actions"] ((filters numbered) map {
-          _ → place.
-          field action ((place $item) $field) of editor sending (opening (TablePanel [$filter (place $index)])) in labels
-        })
-      }
-    ],
-    ((length of filters) greater than 1) match [
-      $false {no html},
-      $true {
-        choice of (labels $filterMatch) among [
-          (Alternative of TableEvent) [
-            $name (labels $allFilters),
-            $event (setting (SettingsChange [$joined false])),
-            $isChosen (not (settings $isAny))
-          ],
-          (Alternative of TableEvent) [
-            $name (labels $anyFilter),
-            $event (setting (SettingsChange [$joined true])),
-            $isChosen (settings $isAny)
-          ]
-        ]
-      }
-    ],
-    $button [$class "wide", $onclick (opening (TablePanel [$newFilter nothing]))] (["+ ", labels $addFilter] separated by "")
+# What a group asks in a few words: the names of its fields, with the ones of the groups inside in parentheses.
+core {summary of FilterGroup $group in Database $database in Labels $labels} U8String {
+  (group $filters) map {name of (field (_ $field) of database)! in labels} → names.
+  (group $groups) map {["(", summary of _ in database in labels, ")"] separated by ""} → inner.
+  ((length of names) plus (length of inner)) equals 0 → isEmpty.
+  (group $isAny) match [$true {" | "}, $false {" + "}] → sign.
+  isEmpty match [
+    $true {labels $filterGroup},
+    $false {(names followed by inner) separated by sign}
   ]
 }.
 
-core {filter NaturalNumber $place of TableEditor $editor in Labels $labels} (Html of TableEvent) {
-  (first of ((((open view of editor) $settings) $filters) without first place)) match [
+core {
+  filters at (List of NaturalNumber) $path of TableEditor $editor in Labels $labels
+} (Html of TableEvent) {
+  editor $database → database.
+  (length of path) equals 0 → isWhole.
+  (group at path in (filters of ((open view of editor) $settings))) match [
+    $none {no html},
+    $some {
+      _ → group.
+      ((length of (group $filters)) plus (length of (group $groups)))! → count.
+      panel (isWhole match [$true {labels $filter}, $false {labels $filterGroup}]) in labels around [
+        ($button [
+          $class "wide",
+          $onclick (opening (TablePanel [$filters (path without last 1)]))
+        ] (["‹ ", labels $filter] separated by "")) when (not isWhole),
+        (count equals 0) match [
+          $true {
+            $p [$class "quiet"] (isWhole match [$true {labels $noFilters}, $false {labels $emptyFilterGroup}])
+          },
+          $false {
+            $ul [$class "actions"] [
+              group of (((group $filters) numbered) map {
+                _ → place.
+                field action ((place $item) $field) of editor sending (opening (TablePanel [$filter (FilterSpot [$path path, $place (place $index)])])) in labels
+              }),
+              group of (((group $groups) numbered) map {
+                action (summary of (_ $item) in database in labels) shown as "( )" sending (opening (TablePanel [$filters (path followed by [_ $index])]))
+              })
+            ]
+          }
+        ],
+        (count greater than 1) match [
+          $false {no html},
+          $true {
+            choice of (labels $filterMatch) among [
+              (Alternative of TableEvent) [
+                $name (labels $allFilters),
+                $event (setting (SettingsChange [$joined [$path path, $isAny false]])),
+                $isChosen (not (group $isAny))
+              ],
+              (Alternative of TableEvent) [
+                $name (labels $anyFilter),
+                $event (setting (SettingsChange [$joined [$path path, $isAny true]])),
+                $isChosen (group $isAny)
+              ]
+            ]
+          }
+        ],
+        $button [$class "wide", $onclick (opening (TablePanel [$newFilter path]))] (["+ ", labels $addFilter] separated by ""),
+        ($button [$class "wide", $onclick (setting (SettingsChange [$filterGroupAdded path]))] (["+ ", labels $addFilterGroup] separated by "")) when (((length of path) plus 1)! less than (most groups in each other)),
+        ($button [$class "wide", $onclick (setting (SettingsChange [$filterGroupRemoved path]))] (["🗑️ ", labels $deleteFilterGroup] separated by "")) when (not isWhole)
+      ]
+    }
+  ]
+}.
+
+core {filter at FilterSpot $spot of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  (group at (spot $path) in (filters of ((open view of editor) $settings))) match [$none {nothing}, $some {first of ((_ $filters) without first (spot $place))}]; match [
     $none {no html},
     $some {
       _ → filter.
       (field (filter $field) of (editor $database))! → given.
       (options of kind (kind of (given $column))) match [$none {[]}, $some {_}] → (List of SelectOption) options.
       panel ([labels $filter, name of given in labels] separated by ": ") in labels around [
-        condition (filter $condition) at place for options in labels,
+        condition (filter $condition) at spot for options in labels,
         $ul [$class "actions"] [
-          action (labels $deleteFilter) shown as "🗑️" sending (setting (SettingsChange [$filterRemoved place]))
+          action (labels $deleteFilter) shown as "🗑️" sending (setting (SettingsChange [$filterRemoved spot]))
         ]
       ]
     }
   ]
 }.
 
-core {new filter in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+core {
+  new filter at (List of NaturalNumber) $path in TableEditor $editor in Labels $labels
+} (Html of TableEvent) {
   editor $database → database.
   panel (labels $addFilter) in labels around [
     $ul [$class "actions"] ((all fields of editor) map {
       _ → id.
       (first condition for (kind of ((field id of database)! $column)))! → condition.
-      field action id of editor sending (setting (SettingsChange [$filterAdded (Filter [$field id, $condition condition])])) in labels
+      field action id of editor sending (setting (SettingsChange [$filterAdded [$path path, $filter (Filter [$field id, $condition condition])]])) in labels
     })
   ]
 }.
@@ -703,6 +740,7 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of TableEvent) {
                 $isChosen (sort $isDescending)
               ]
             ],
+            arrows for name in labels sending {setting (SettingsChange [$sortShifted [$field (sort $field), $isUp _]])},
             $button [
               $class "icon",
               $ariaLabel ([labels $deleteSort, name] separated by ": "),
@@ -976,6 +1014,10 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
       ]
     ],
     $ul [$class "actions"] [
+      (group of [
+        action (labels $moveLeft) shown as "←" sending (doing (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft true]])),
+        action (labels $moveRight) shown as "→" sending (doing (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft false]]))
+      ]) when ((length of ((editor $database) $views)) greater than 1),
       action (labels $exportCsv) shown as "⭳" sending (opening (TablePanel [$export nothing])),
       (action (labels $deleteView) shown as "🗑️" sending (opening (TablePanel [$deleteView nothing]))) when ((length of ((editor $database) $views)) greater than 1)
     ]
@@ -1030,9 +1072,9 @@ core {panel of TableEditor $editor for page U8String $title in Labels $labels} (
     },
     $calculation {calculations for _ in editor in labels},
     $group {menu of group _ in editor in labels},
-    $filters {filters of editor in labels},
-    $filter {filter _ of editor in labels},
-    $newFilter {new filter in editor in labels},
+    $filters {filters at _ of editor in labels},
+    $filter {filter at _ of editor in labels},
+    $newFilter {new filter at _ in editor in labels},
     $sorts {sorts of editor in labels},
     $newSort {new sort in editor in labels},
     $properties {properties of editor in labels},
