@@ -162,8 +162,7 @@ const tests = {
       await page.settled();
       page.press('Font and size');
       await page.until(() => page.offers('Default size'), 'the sizes');
-      // Changes that follow each other at once are one for undo.
-      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      await page.apart();
       page.press('Default size');
       await page.shows('p some <#a34afd on #102030:words|>');
       page.press('Undo');

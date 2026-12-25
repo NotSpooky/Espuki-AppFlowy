@@ -308,6 +308,12 @@ function page(root, streams, told, options, show) {
         if (told.requests > 0 || told.answered < told.sent) quiet = 0;
       }
     },
+    // Waits until the next change is a step of its own for undo, on a computer with much to do too. Changes that follow each
+    // other within 50 milliseconds are one (`backend/history.espuki`).
+    async apart() {
+      await this.settled();
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    },
     // The last messages reach the program before the person leaves.
     async leave() {
       await this.settled();

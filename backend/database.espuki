@@ -449,7 +449,9 @@ core {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
   placed $id → id.
   (rows in ((placed $field) $column)) all {((parts $rows) at _) has a value} → fits.
   ((placed $places) map {_ $view}) are the ones of ((parts $views) map {_ $id}) → hasPlaces.
-  ((fits and hasPlaces) and (((parts $fields) at id) equals nothing)) match [
+  # What each view shows has a name of its own, which a file of a stranger can give to another field.
+  ((placed $places) all {((_ $shown) $field) equals id}) and (((parts $fields) at id) equals nothing) → isNew.
+  ((fits and hasPlaces) and isNew) match [
     $false {nothing},
     $true {
       (parts $views) map {

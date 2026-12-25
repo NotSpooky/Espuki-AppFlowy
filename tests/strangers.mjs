@@ -3,7 +3,8 @@
 //
 //   node tests/strangers.mjs <program built from backend/browser.espuki> [part of the name of a test]
 //
-// A failure gives its seed, and the same seed does the same again.
+// A failure gives its seed, and the same seed does the same again, also on a computer with much to do. Only the clock
+// changes something: the time of now in a cell, and the icon of the button "Random".
 
 import assert from 'node:assert/strict';
 import { cp, readdir } from 'node:fs/promises';
@@ -74,10 +75,11 @@ async function madeWorkspace(seed) {
   await page.until(() => page.tree().includes('T'), 'the pages');
   page.press('T');
   await page.until(() => page.fields().includes('Due'), 'the database');
+  await page.settled();
   for (let turn = 0; turn < 60; turn += 1) {
     const found = parts(page.dialog() ?? page.all((node) => node.localName === 'article')[0]);
     use(random, found[random(found.length)], found.filter((node) => node.getAttribute('draggable') === 'true'));
-    await page.settled();
+    await page.apart();
   }
   await page.leave();
   await app.stop();
@@ -152,6 +154,7 @@ async function lookAround(random, app, page, seed) {
     hasRefused ||= refuses(page);
   };
   await page.until(() => page.root.textContent !== '' && !page.has('Opening...') || app.errors() !== '', 'the app');
+  await page.settled();
   isAlive();
   const rows = () => page.all('.page-name');
   for (let turn = 0; turn < 6; turn += 1) {
@@ -161,7 +164,7 @@ async function lookAround(random, app, page, seed) {
     for (let press = 0; press < 5; press += 1) {
       const found = parts(page.dialog() ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
       if (found.length > 0) use(random, found[random(found.length)], found);
-      await page.settled();
+      await page.apart();
       isAlive();
     }
     if (page.dialog() && page.offers('Close')) page.press('Close');
@@ -205,7 +208,9 @@ async function withChangedMessages(seeds, share) {
     const change = (event) => {
       const { path, name, detail } = event;
       const told = { path, name, detail };
-      if (random(100) < share) changed(random, random(4) > 0 && typeof detail === 'object' ? detail : told);
+      // The page sends its messages when the program answered others, so what a message becomes only depends on its number.
+      const twist = randomFrom(`${seed} ${event.number}`);
+      if (twist(100) < share) changed(twist, twist(4) > 0 && typeof detail === 'object' ? detail : told);
       Object.assign(event, told);
     };
     const page = await openPage(app.line.replace('Open ', ''), { change });
@@ -215,6 +220,7 @@ async function withChangedMessages(seeds, share) {
       if (share === 0) assert.deepEqual(failures, [], `The page failed with the seed ${seed}.`);
     };
     await page.until(() => page.all('.page-name').length > 0, 'the app');
+    await page.settled();
     for (let turn = 0; turn < 60; turn += 1) {
       const names = page.all('.page-name');
       const found = parts(page.dialog() ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
@@ -228,7 +234,8 @@ async function withChangedMessages(seeds, share) {
         clipboard.setData('text/plain', 'words');
         page.writer.paste(clipboard);
       }
-      if (random(3) === 0) await page.settled();
+      // Between two waits everything happens at once, so no answer comes in the middle.
+      if (random(3) === 0) await page.apart();
       isAlive();
     }
     await page.settled();

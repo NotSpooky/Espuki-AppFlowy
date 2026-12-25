@@ -61,8 +61,7 @@ const tests = {
       await page.until(() => cells(page).filter((cell) => cell.getAttribute('data-background') === 'yellow').length === 2, 'the color of the row');
       page.press('Header column');
       await page.until(() => cells(page).filter((cell) => cell.hasAttribute('data-header')).length === 3, 'the header');
-      // Changes that follow each other at once are one for undo.
-      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      await page.apart();
       page.all('.grow-column')[0].click();
       await page.until(() => cells(page).length === 9, 'another column');
       page.press('Undo');

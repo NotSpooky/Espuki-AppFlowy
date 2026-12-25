@@ -1,5 +1,11 @@
 # What a person does in a grid and a board, with the results of the original, and many random actions on a database: undo
 # gives back the database before them, redo the one after them, and the file has the same database.
+import "optionals" only [{values in _}].
+
+import "json" only [{json value of _}].
+
+import "algorithms" only [{_ with _ in the place of _ at _}].
+
 import "types" only [{_ in _}].
 
 import "../backend/amounts.espuki" only [AmountFormat].
@@ -10,7 +16,7 @@ import "../backend/database.espuki".
 
 import "../backend/identifiers.espuki".
 
-import "../backend/json_values.espuki" only [{json from _}].
+import "../backend/json_values.espuki" only [{value of _ in _}, {json from _}].
 
 import "../backend/kept.espuki".
 
@@ -488,8 +494,42 @@ core {
   (seeds) keep {not (promise of (run 40 from (_ times 104729)!))}; map {U8String of _}; separated by " "
 }.
 
+# --- Operations with the names of others ---
+
+# The operation with another number in the place of the one of one of its names, for each of its names. A file that somebody
+# changed can have any of them.
+core {DatabaseOperation $operation with other names by Chance $chance} (List of DatabaseOperation) {
+  # The names of the first database and the new ones end their first part with the same letter.
+  "f-" → start.
+  ((json from operation) $text) split by start → pieces.
+  (pieces numbered) without first 1; map {
+    _ → name.
+    (name $item) split by "\"" → parts.
+    ([U8String of ((chance after (name $index)) below 14)] followed by (parts without first 1)) separated by "\"" → changed.
+    (json value of ((pieces with [changed] in the place of 1 at (name $index)) separated by start)) match [$failed {nothing}, $succeeded {value of DatabaseOperation in _}]
+  }; values in _
+}.
+
+# Whether every change that a database takes gives one whose parts fit together, whatever names the change has.
+core {whole (List of TableEditor) $editors} Boolean {
+  ((last of editors)! $unsaved) numbered; fold from [$database ((Database?) [$some ((start) $database)]), $isWhole true] {
+    _ → step.
+    (step $accumulated) $database; _! → before.
+    (step $item) $item → operation.
+    operation with other names by (chance ((step $item) $index)) → others.
+    others all {
+      (before after _) match [$none {true}, $some {(DatabaseParts of _) fit together}]
+    } → isWhole.
+    [
+      $database (before after operation),
+      $isWhole (((step $accumulated) $isWhole) and isWhole)
+    ]
+  }; _ $isWhole
+}.
+
 core {cases of random actions} (List of Case) {
   [
+    it should "stay whole when a change names something else" giving (seeds that fail {whole _}) as "",
     it should "undo and redo every change" giving (seeds that fail {undone _}) as "",
     it should "read the same database from its file" giving (seeds that fail {kept _}) as ""
   ]

@@ -135,8 +135,7 @@ const tests = {
       writer.press('Enter');
       writer.type('Three');
       await page.shows('p One\np Two\np Three|');
-      // Changes that follow each other at once are one for undo.
-      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      await page.apart();
       page.press('Undo');
       await page.until(() => !page.plain().includes('Three'), 'the text without the last words');
     });
