@@ -1,0 +1,426 @@
+# The colors of code: what the specifications of the languages say about comments, texts, escapes and numbers, a person who
+# writes in the middle of some code, texts that somebody made to be slow, and the guess of the language.
+import "tools/cases.espuki".
+
+import "tools/chance.espuki" only [Chance, {chance _}, {_ after _}, {_ below _}].
+
+import "../backend/languages.espuki" only [{code languages}].
+
+import "../backend/code_languages.espuki" only [
+  CodeKind,
+  CodeLanguage,
+  {code language _},
+  {code languages with colors},
+  {code tables}
+].
+
+import "../backend/code_colors.espuki" only [
+  ColoredLine,
+  OpenCode,
+  {nothing open},
+  {parts of line _ in _ after _},
+  {parts of _ in _},
+  {language of the code _}
+].
+
+core {name of CodeKind $kind} U8String {kind match {U8String of (_ $name)}}.
+
+# The parts of one kind in some code, with `·` between them.
+core {U8String $kind parts of U8String $code in U8String $language} U8String {
+  parts of code in (code language language); map {(_ $parts) keep {(name of (_ $kind)) equals kind}; map {_ $text}}; flattened _; separated by "·"
+}.
+
+core {
+  in U8String $language the U8String $kind parts of U8String $code are U8String $expected
+} Case {
+  it should (["find the ", kind, " parts of ", language, " in ", code] separated by "") giving (kind parts of code in language) as expected
+}.
+
+# --- What the specifications say ---
+
+core {cases of web languages} (List of Case) {
+  [
+    in "JavaScript" the "comment" parts of "'/* a */' // b" are "// b",
+    in "JavaScript" the "comment" parts of "/* a 'b'\n c */ d /**/" are "/* a 'b'· c */·/**/",
+    in "JavaScript" the "text" parts of "'a\\'b' + \"c\"" are "'a·b'·\"c\"",
+    in "JavaScript" the "text" parts of "x = 'a\ny = 'b'" are "'a·'b'",
+    in "JavaScript" the "text" parts of "`a ${b + `c ${d}`} e\nf` g" are "`a ·`c ·`· e·f`",
+    in "JavaScript" the "number" parts of "`${ {a: {b: 1}} } 2` + 3" are "1·3",
+    in "JavaScript" the "text" parts of "a / b / c; d = /e[/]f/g" are "/e[/]f/",
+    in "JavaScript" the "text" parts of "return /'/.test(a) / 2 / b" are "/'/",
+    in "JavaScript" the "number" parts of "0xFFn 1_000.5e-3 .5 1..a b2 0b1" are "0xFFn·1_000.5e-3·5·1·0b1",
+    in "JavaScript" the "keyword" parts of "a.for(b.delete) in new C" are "in·new",
+    in "TypeScript" the "keyword" parts of "type A = B; let type = 1; interface C {}" are "type·let·type·interface",
+    in "JSON" the "property" parts of "{\"a\": \"b\", \"c:d\" : [\"e\"], \"f\\\"g\": 1}" are "\"a\"·\"c:d\"·\"f\\\"g\"",
+    in "JSON" the "text" parts of "{\"a\": \"b\", \"c:d\" : [\"e\"]}" are "\"b\"·\"e\"",
+    in "HTML" the "comment" parts of "<!-- <a> --><b title='<!-- c -->'>" are "<!-- <a> -->",
+    in "HTML" the "property" parts of "<a href=\"x\"\n hidden>title</a> b=c" are "href·hidden",
+    in "HTML" the "keyword" parts of "<script>if (a < b) '</p>' // </script>else" are "<script>if·</script>",
+    in "HTML" the "comment" parts of "<script src='a'>/* b */</script>/* c */" are "/* b */",
+    in "HTML" the "number" parts of "<style>a { b: 1px }</style> 2px" are "1px",
+    in "HTML" the "constant" parts of "a &lt; b &amp;&#38; c & d" are "&lt·&amp·&#38",
+    in "XML" the "text" parts of "<a b='c'><![CDATA[ <d e=\"f\"> ]]></a>" are "'c'·<![CDATA[ <d e=\"f\"> ]]>",
+    in "CSS" the "comment" parts of "a { b: \"/* c */\" } /* \"d */" are "/* \"d */",
+    in "CSS" the "number" parts of "a { width: calc(100% - 1.5em) }" are "100%·1.5em",
+    in "CSS" the "text" parts of "a { b: url(c//d.png); e: 'f' }" are "url(c//d.png)·'f'",
+    in "SCSS" the "comment" parts of "$a: 1px; // b\n/* c */" are "// b·/* c */",
+    in "Sass" the "comment" parts of "// a\n  b\nc: d" are "// a·  b",
+    in "PHP" the "text" parts of "<?php $a = 'b'; ?> it's <?= \"c\" ?>" are "'b'·\"c\"",
+    in "PHP" the "comment" parts of "<?php // a ?><b>// c</b><?php # d" are "// a ·# d",
+    in "PHP" the "property" parts of "<?php \"a $b {$c->d()} \\$e\"" are "$b·c",
+    in "PHP" the "text" parts of "<?php $a = <<<EOT\nit's $b\n  EOT;\n$c = 'd';" are "it's ·'d'"
+  ]
+}.
+
+core {cases of languages with braces} (List of Case) {
+  [
+    in "C" the "text" parts of "#include <a.h> // b\nif (a <b> c) \"d\"" are "<a.h>·\"d\"",
+    in "C" the "text" parts of "a = \"b\\\nc\"; d" are "\"b·c\"",
+    in "C" the "text" parts of "char a = '\"', b = '\\'';" are "'\"'·'·'",
+    in "C" the "number" parts of "0x1Fu + 1.5e-3f + 0xE+1 + 1e+5" are "0x1Fu·1.5e-3f·0xE·1·1e+5",
+    in "C++" the "text" parts of "R\"(a \"b\" )c\" d)\" + R\"x(e)\"f)x\" + g" are "R\"(a \"b\" )c\" d)\"·R\"x(e)\"f)x\"",
+    in "C++" the "number" parts of "1'000'000 + 'a' + 2" are "1'000'000·2",
+    in "C#" the "text" parts of "@\"a\\\" + \"b\\\\\" + @\"c\"\"d\"" are "@\"a\\\"·\"b·\"·@\"c\"\"d\"",
+    in "C#" the "text" parts of "$\"a {b + \"c\"} {{d}}\"" are "$\"a ·\"c\"· ·d·\"",
+    in "Objective-C" the "keyword" parts of "@interface A : B\n@end" are "@interface·@end",
+    in "Java" the "text" parts of "a = \"\"\"\n b \"c\"\n \"\"\"; d = 'e';" are "\"\"\"· b \"c\"· \"\"\"·'e'",
+    in "Kotlin" the "comment" parts of "/* a /* b */ c */ d // e" are "/* a /* b */ c */·// e",
+    in "Kotlin" the "property" parts of "\"$a \\$b ${c}\" + \"\"\"\\n $d\"\"\"" are "$a·$d",
+    in "Scala" the "text" parts of "s\"a ${b(\"c\")}\" + \"$d\" + 'e'" are "s\"a ·\"c\"·\"·\"$d\"·'e'",
+    in "Swift" the "comment" parts of "/* a /* b */ c */ d" are "/* a /* b */ c */",
+    in "Swift" the "text" parts of "\"a \\(b(\"c\")) d\" + #\"e \"f\" \\n\"#" are "\"a ·\"c\"· d\"·#\"e \"f\" \\n\"#",
+    in "Go" the "text" parts of "`a \\` + \"b\\\"c\" + '\\''" are "`a \\`·\"b·c\"·'·'",
+    in "Rust" the "comment" parts of "/* a /* b */ c */ d /* e\nf */" are "/* a /* b */ c */·/* e·f */",
+    in "Rust" the "text" parts of "r#\"a \"b\" \\\"# + r\"c\\\" + 'd' + '\\''" are "r#\"a \"b\" \\\"#·r\"c\\\"·'d'·'\\''",
+    in "Rust" the "type" parts of "fn a<'b>(c: &'b str)" are "'b·'b·str",
+    in "Rust" the "number" parts of "0..10 1.5e-3 1_000u64" are "0·10·1.5e-3·1_000u64",
+    in "Dart" the "text" parts of "r'a\\' + 'b $c' + '''d\n'e''' + 'f'" are "r'a\\'·'b ·'·'''d·'e'''·'f'",
+    in "Groovy" the "text" parts of "\"\"\"a ${b} 'c'\"\"\" + 'd'" are "\"\"\"a · 'c'\"\"\"·'d'",
+    in "Solidity" the "type" parts of "mapping(address => uint256) a; // int" are "mapping·address·uint256",
+    in "Zig" the "text" parts of "a =\n  \\\\b \"c\n;" are "\\\\b \"c",
+    in "Protobuf" the "number" parts of "string a = 1; // 2" are "1",
+    in "GraphQL" the "text" parts of "\"\"\"a \"b\"\"\" c(d: \"e\")" are "\"\"\"a \"b\"\"\"·\"e\""
+  ]
+}.
+
+core {cases of scripts} (List of Case) {
+  [
+    in "Python" the "text" parts of "'''a \"b\"\n#c''' + 'd' # e" are "'''a \"b\"·#c'''·'d'",
+    in "Python" the "text" parts of "r'a\\' + b' + 'c'" are "r'a\\' + b'·'c'",
+    in "Python" the "text" parts of "f'a {b['c']} {{d}}' + 'e'" are "f'a ·'c'· ·d·'·'e'",
+    in "Python" the "property" parts of "@a\nb = c @ d" are "@a",
+    in "Python" the "number" parts of "0x_ff 1_0.5e-3j a1 1.real" are "0x_ff·1_0.5e-3j·1",
+    in "Ruby" the "comment" parts of "=begin\na 'b\n=end\n\"#{c}\" # d" are "=begin·a 'b·=end·# d",
+    in "Ruby" the "text" parts of "a = <<~B\n  c 'd\n  B\ne = 'f'" are "  c 'd·'f'",
+    in "Ruby" the "text" parts of "\"a #{b(\"c\") { |d| \"e\" }} f\" + %w[g [h] i] + 'j'" are "\"a ·\"c\"·\"e\"· f\"·%w[g [h] i]·'j'",
+    in "Ruby" the "constant" parts of "a(:b, c: 1, d ? e : f)" are ":b·c",
+    in "Perl" the "comment" parts of "$#a; # b\n=pod\nit's\n=cut\n'#c'" are "# b·=pod·it's·=cut",
+    in "Perl" the "text" parts of "q(a (b) c) . qw{d e} . $f / $g / 2 . '$h'" are "q(a (b) c)·qw{d e}·'$h'",
+    in "Lua" the "comment" parts of "--[==[ a ]] b\n]==] c -- d" are "--[==[ a ]] b·]==]·-- d",
+    in "Lua" the "text" parts of "[[a 'b]] .. [=[c]]]=] .. 'd'" are "[[a 'b]]·[=[c]]]=]·'d'",
+    in "R" the "operator" parts of "a %in% b <- c" are "%in%·<-",
+    in "R" the "text" parts of "r\"--(a )\" b)--\" + 'c'" are "r\"--(a )\" b)--\"·'c'",
+    in "Julia" the "comment" parts of "#= a #= b =# c =# d # e" are "#= a #= b =# c =#·# e",
+    in "MATLAB" the "text" parts of "a = b' + 'c''d'; [e' 'f']" are "'c''d'·'f'",
+    in "Elixir" the "text" parts of "\"\"\"\na \"b\" #{c}\n\"\"\" <> ~s(d (e)) <> \"f\"" are "\"\"\"·a \"b\" ·\"\"\"·~s(d (e))·\"f\"",
+    in "CoffeeScript" the "comment" parts of "###\na\n### b # c" are "###·a·###·# c",
+    in "Bash" the "comment" parts of "a#b # c\necho '# d' ${#e} $# \"# f\"" are "# c",
+    in "Bash" the "text" parts of "cat <<'A' <<B\nit's $a\nA\n\"$b\"\nB\necho 'c'" are "it's $a·\"·\"·'c'",
+    in "Bash" the "number" parts of "echo $((1 << 2)) \"3 $(seq 4)\"\na 5" are "1·2·4·5",
+    in "Bash" the "property" parts of "A=1 b \"$C ${D:-${E}}\" '$F'" are "A·$C·${D:-${E}}",
+    in "PowerShell" the "comment" parts of "<# a\n b #> c # d" are "<# a· b #>·# d",
+    in "PowerShell" the "text" parts of "@\"\na \"b\" $c\n\"@\n'd''e'" are "@\"·a \"b\" ·\"@·'d''e'",
+    in "Dockerfile" the "keyword" parts of "FROM a AS b\nRUN if c; then \\\n  d; fi\nCOPY e f" are "FROM·AS·RUN·if·then·fi·COPY",
+    in "Makefile" the "comment" parts of "a: b # c\n\techo '# d' # e" are "# c·# e",
+    in "CMake" the "comment" parts of "#[=[ a ]]\n b ]=] c # d" are "#[=[ a ]]· b ]=]·# d"
+  ]
+}.
+
+core {cases of languages of functions} (List of Case) {
+  [
+    in "Haskell" the "comment" parts of "{- a {- b -} c -} d -- e\nf --> g" are "{- a {- b -} c -}·-- e",
+    in "Haskell" the "text" parts of "a' = 'b' : '\\'' : \"c\\\"d\"" are "'b'·'\\''·\"c·d\"",
+    in "Elm" the "comment" parts of "{- a {- b -} c -} d -- e" are "{- a {- b -} c -}·-- e",
+    in "OCaml" the "comment" parts of "(* a (* b *) \"*)\" c *) d" are "(* a (* b *) \"*)\" c *)",
+    in "OCaml" the "text" parts of "'a' ^ {x|b \"c\" |y}|x} ^ \"d\"" are "'a'·{x|b \"c\" |y}|x}·\"d\"",
+    in "F#" the "text" parts of "$\"a {b} c\" + @\"d\\\" + 'e'" are "$\"a · c\"·@\"d\\\"·'e'",
+    in "Erlang" the "comment" parts of "a % b\n\"% c\" $% d" are "% b",
+    in "Clojure" the "text" parts of "\"a\nb\" \\c \\newline #\"\\d\"" are "\"a·b\"·\\c·\\newline·#\"\\d\"",
+    in "Lisp" the "comment" parts of "#| a #| b |# c |# d ; e" are "#| a #| b |# c |#·; e",
+    in "Scheme" the "constant" parts of "(if #t 'a #f)" are "#t·#f",
+    in "Prolog" the "property" parts of "a(B, c) :- D = _." are "B·D",
+    in "Nix" the "text" parts of "''\n a ''${b} '''c ${d}\n'' + \"e\"" are "''· a ''${b} '''c ·''·\"e\""
+  ]
+}.
+
+core {cases of data and texts} (List of Case) {
+  [
+    in "SQL" the "text" parts of "select 'it''s -- a', \"b\" -- c" are "'it''s -- a'",
+    in "SQL" the "comment" parts of "/* a /* b */ c */ d -- e" are "/* a /* b */ c */·-- e",
+    in "SQL" the "keyword" parts of "SELECT a from b; do $x$ begin $y$ end $x$ or" are "SELECT·from·do·begin·end·or",
+    in "YAML" the "property" parts of "a: b\n\"c d\": 'e'\non: http://f:80 g" are "a·\"c d\"·on",
+    in "YAML" the "text" parts of "a: |\n  it's\n\n  b: c\nd: 'e'\nf: it's" are "  it's·  b: c·'e'",
+    in "YAML" the "text" parts of "- a: >-\n    b\n  c: \"d\"" are "    b·\"d\"",
+    in "YAML" the "comment" parts of "a: b#c # d" are "# d",
+    in "TOML" the "text" parts of "a = '''b\n'c''' # d\ne = 'f\\'" are "'''b·'c'''·'f\\'",
+    in "TOML" the "type" parts of "[a.b]\nc = [\n  [1]\n]\n[[d]]" are "[a.b]·[[d]]",
+    in "INI" the "property" parts of "; a = b\nc d = e\nf=g" are "d·f",
+    in "Markdown" the "text" parts of "`a` b ``c ` d`` e" are "`a`·``c ` d``",
+    in "Markdown" the "keyword" parts of "# a\n#b\n```js\nif (c)\n```\nif" are "# a·if",
+    in "Markdown" the "text" parts of "````\n```\na\n````\n'b'" are "```·a",
+    in "Markdown" the "property" parts of "a *b* c_d_e _f_ 2 * 3 * 4" are "*b*·_f_",
+    in "LaTeX" the "comment" parts of "a \\% b % c" are "% c",
+    in "LaTeX" the "text" parts of "\\begin{verbatim}\n\\a % b\n\\end{verbatim} \\c" are "\\a % b",
+    in "Diff" the "added" parts of "+++ b\n+c\n d\n-e" are "+c",
+    in "Diff" the "removed" parts of "--- a\n+c\n d\n-e" are "-e"
+  ]
+}.
+
+core {cases of other languages} (List of Case) {
+  [
+    in "Assembly" the "function" parts of "a: mov eax, 1 ; b\n  add eax, 2" are "add",
+    in "BASIC" the "text" parts of "10 PRINT \"a \"\"b\"\"\" ' \"c\"" are "\"a \"\"b\"\"\"",
+    in "VB.Net" the "comment" parts of "a = \"'b'\" ' c" are "' c",
+    in "Fortran" the "text" parts of "a = 'it''s ! b' ! 'c'" are "'it''s ! b'",
+    in "Pascal" the "comment" parts of "{ a } b := '{c}'; // d\n(* e\n f *)" are "{ a }·// d·(* e· f *)",
+    in "Verilog" the "number" parts of "8'hFF + 4'b10_1x + 'd5" are "8'hFF·4'b10_1x·'d5",
+    in "VHDL" the "text" parts of "a'event and b = '1' and c = x\"F\"" are "'1'·x\"F\"",
+    in "Espuki" the "text" parts of "a \"b\nc \\\" # d\" # \"e\"" are "\"b·c · # d\"",
+    in "Espuki" the "operator" parts of "a; _! → b. c?" are "!·→·?",
+    in "a language without rules" the "plain" parts of "// a \"b\"\nif" are "// a \"b\"·if"
+  ]
+}.
+
+# --- What holds for every text ---
+
+# Pieces of code that begin, end or bother something in some language.
+core {pieces} (List of U8String) {
+  "a B if x1 class CONST é 漢 😀 0x1F 1.5e-3 1..2 ' '' ''' \" \"\" \"\"\" ` ``` ~~~ \\ \\\" \\n // /* */ /** # ## -- --[[ ]] --[==[ ]==] {- -} (* *) <!-- --> <? ?> <?php <script> </script> <style </style> <a href= > < </ ${ $( $(( )) $x $$ $a$ #{ @{ \\( { } ( ) [ ] {{ }} r#\" \"# R\"x( )x\" <<EOF EOF <<~A <<-'A' A <<<B B @\" \"@ @' '@ %w[ q( s/ / =begin =end =pod =cut : :: := = => -> | |- > * ** _ __ % %{ & && ; . , ? ! + - @ $ ~ ^ → \t" split by " "
+}.
+
+core {random line from Chance $chance} U8String {
+  ((NaturalNumber of 0) until ((chance after 1) below 12)) map {
+    _ → place.
+    (pieces) at ((chance after (place plus 2)!) below (length of (pieces))) → piece.
+    [
+      piece,
+      (((chance after (place plus 40)!) below 3) equals 0) match [$true {""}, $false {" "}]
+    ] separated by ""
+  }; separated by ""
+}.
+
+core {random code from Chance $chance} U8String {
+  ((NaturalNumber of 0) until 12) map {random line from (chance after (_ plus 100)!)}; separated by "\n"
+}.
+
+core {text of ColoredLine $line} U8String {((line $parts) map {_ $text}) separated by ""}.
+
+# Two parts of the same kind beside each other would be one, and an empty one none.
+core {ColoredLine $line has whole parts} Boolean {
+  line $parts → parts.
+  (parts all {not ((_ $text) equals "")}) and ((parts without last 1) paired with (parts without first 1); all {not (((_ $first) $kind) equals ((_ $second) $kind))})
+}.
+
+# What a person sees after a change in the first line: the lines are colored again until one leaves open the same as before.
+core {
+  (List of ColoredLine) $before after U8String $first in place of the first line of (List of U8String) $lines in CodeLanguage $language
+} (List of ColoredLine) {
+  Repair [$done [], $open (nothing open), $isOver false] → start.
+  (([first] followed by (lines without first 1)) paired with before) fold from start {
+    _ → step.
+    step $accumulated → repair.
+    (step $item) $second → old.
+    (repair $isOver) match [
+      $true {repair with [$done ((repair $done) followed by [old])]},
+      $false {
+        parts of line ((step $item) $first) in language after (repair $open) → new.
+        Repair [
+          $done ((repair $done) followed by [new]),
+          $open (new $open),
+          $isOver ((new $open) equals (old $open))
+        ]
+      }
+    ]
+  }; _ $done
+}.
+
+Struct [$done (List of ColoredLine), $open OpenCode, $isOver Boolean] → Repair.
+
+core {problem of CodeLanguage $language with Chance $chance} U8String? {
+  random code from chance → code.
+  code split by "\n" → lines.
+  parts of code in language → colored.
+  random line from (chance after 7) → first.
+  ([first] followed by (lines without first 1)) separated by "\n" → changed.
+  ((colored map {text of _}) equals lines) match [
+    $false {"has other letters"},
+    $true {
+      (colored all {_ has whole parts}) match [
+        $false {"has parts that are not whole"},
+        $true {
+          ((colored after first in place of the first line of lines in language) equals (parts of changed in language)) match [$true {nothing}, $false {"has other colors after a change"}]
+        }
+      ]
+    }
+  ] → (U8String?) problem.
+  problem match [
+    $none {nothing},
+    $some {[language $name, " ", _, " in:\n", code] separated by ""}
+  ]
+}.
+
+core {problems of random code} U8String {
+  flattened ((code languages with colors) map {
+    _ → language.
+    ((NaturalNumber of 1) through 60) map {problem of language with (chance _)}
+  }); keep {not (_ equals nothing)}; map {_!}; separated by "\n\n"
+}.
+
+core {cases of all texts} (List of Case) {
+  [
+    it should "keep every letter in whole parts, and color the same after a change as from the start" giving (problems of random code) as "",
+    it should "have the languages that a person can choose" giving (((code languages) keep {((code language _) $rules) equals "plain"}) separated by " ") as "",
+    it should "have the rules of every language" giving (((code languages with colors) keep {((code tables) at (_ $rules)) equals nothing}; map {_ $name}) separated by " ") as "",
+    it should "color nothing in an empty text" giving (U8String of (length of (parts of "" in (code language "C")))) as "1"
+  ]
+}.
+
+# --- Lines that somebody made to be slow ---
+
+core {letters of a long line} NaturalNumber {100000}.
+
+core {U8String $piece many times} U8String {
+  ((NaturalNumber of 0) until (((letters of a long line) divided by (length of piece)) plus 1)!) map {piece}; separated by ""
+}.
+
+core {long pieces} (List of U8String) {
+  [
+    "\"",
+    "'",
+    "`${",
+    "/*",
+    "(",
+    "{",
+    "<a ",
+    "<script>",
+    "$$ ",
+    "a",
+    "/ ",
+    "\\",
+    "<<A ",
+    "r#",
+    "[==",
+    "**a ",
+    "a (",
+    "a  :",
+    "<?php ?>",
+    "#{\"",
+    "1.e+",
+    "| "
+  ]
+}.
+
+core {parts in the long lines of CodeLanguage $language} NaturalNumber {
+  (long pieces) fold from (NaturalNumber of 0) {
+    _ → step.
+    parts of line ((step $item) many times) in language after (nothing open) → colored.
+    assert ((text of colored) equals ((step $item) many times)) because "A long line keeps its letters.".
+    ((step $accumulated) plus (length of (colored $parts)))!
+  }
+}.
+
+core {long languages} (List of CodeLanguage) {
+  (List of U8String) of [
+    "JavaScript",
+    "PHP",
+    "Bash",
+    "Markdown",
+    "Rust",
+    "Ruby",
+    "YAML",
+    "SQL",
+    "Haskell"
+  ]; map {code language _}
+}.
+
+core {parts in long lines} NaturalNumber {
+  (long languages) fold from (NaturalNumber of 0) {((_ $accumulated) plus (parts in the long lines of (_ $item)))!}
+}.
+
+# --- The guess of the language ---
+
+core {guess of U8String $code} U8String {(language of the code code) match [$none {"nothing"}, $some {_ $name}]}.
+
+core {the code U8String $code is in U8String $language} Case {
+  it should (["guess that this is ", language, ":\n", code] separated by "") giving (guess of code) as language
+}.
+
+core {cases of guesses} (List of Case) {
+  [
+    the code "const total = items.map((item) => item.price);\nconsole.log(total);" is in "JavaScript",
+    the code "export interface User {\n  name: string;\n  age?: number;\n}" is in "TypeScript",
+    the code "import os\n\ndef main():\n    for name in os.listdir('.'):\n        print(name)" is in "Python",
+    the code "public class Hello {\n  public static void main(String[] args) {\n    System.out.println(\"Hello\");\n  }\n}" is in "Java",
+    the code "#include <stdio.h>\n\nint main(void) {\n  printf(\"Hello\\n\");\n  return 0;\n}" is in "C",
+    the code "#include <iostream>\n\nint main() {\n  std::cout << \"Hello\";\n}" is in "C++",
+    the code "using System;\n\nnamespace App {\n  class Program {\n    static void Main() { Console.WriteLine(\"Hello\"); }\n  }\n}" is in "C#",
+    the code "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"Hello\")\n}" is in "Go",
+    the code "fn main() {\n    let mut total = 0;\n    println!(\"{}\", total);\n}" is in "Rust",
+    the code "data class User(val name: String)\n\nfun main() {\n    println(User(\"Ana\"))\n}" is in "Kotlin",
+    the code "import Foundation\n\nfunc greet(name: String) -> String {\n    return \"Hello \\(name)\"\n}" is in "Swift",
+    the code "import 'package:flutter/material.dart';\n\nvoid main() => runApp(const App());" is in "Dart",
+    the code "require 'json'\n\nclass User\n  attr_reader :name\n  def initialize(name)\n    @name = name\n  end\nend" is in "Ruby",
+    the code "<?php\n\nfunction greet($name) {\n  echo \"Hello $name\";\n}" is in "PHP",
+    the code "use strict;\nuse warnings;\n\nmy $name = shift;\nprint \"Hello $name\\n\";" is in "Perl",
+    the code "local function greet(name)\n  print(\"Hello \" .. name)\nend" is in "Lua",
+    the code "library(dplyr)\nmeans <- cars %>% group_by(cyl) %>% summarise(m = mean(mpg))" is in "R",
+    the code "module Main where\n\nmain :: IO ()\nmain = putStrLn \"Hello\"" is in "Haskell",
+    the code "defmodule Hello do\n  def greet(name) do\n    IO.puts(\"Hello #{name}\")\n  end\nend" is in "Elixir",
+    the code "(ns hello.core)\n\n(defn greet [name]\n  (println \"Hello\" name))" is in "Clojure",
+    the code "SELECT name, count(*)\nFROM users\nWHERE age > 18\nGROUP BY name;" is in "SQL",
+    the code "#!/bin/sh\nfor file in *.txt; do\n  echo \"$file\"\ndone" is in "Bash",
+    the code "npm install react\nnpm run build" is in "Bash",
+    the code "Get-ChildItem -Path . | Where-Object { $_.Length -gt 1kb }" is in "PowerShell",
+    the code "<!DOCTYPE html>\n<html>\n<body><h1>Hello</h1></body>\n</html>" is in "HTML",
+    the code "<div class=\"card\">\n  <a href=\"/\">Home</a>\n</div>" is in "HTML",
+    the code "<?xml version=\"1.0\"?>\n<note><to>Ana</to></note>" is in "XML",
+    the code ".card {\n  display: flex;\n  padding: 8px;\n}" is in "CSS",
+    the code "$gap: 8px;\n.card {\n  padding: $gap;\n  &:hover { color: red; }\n}" is in "SCSS",
+    the code "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\"\n}" is in "JSON",
+    the code "services:\n  web:\n    image: nginx\n    ports:\n      - \"80:80\"" is in "YAML",
+    the code "[package]\nname = \"app\"\nversion = \"0.1.0\"" is in "TOML",
+    the code "FROM node:20\nWORKDIR /app\nCOPY . .\nRUN npm ci" is in "Dockerfile",
+    the code ".PHONY: all\nall: main.o\n\tcc -o $@ $<" is in "Makefile",
+    the code "# Title\n\nSome **bold** text.\n\n- one\n- two" is in "Markdown",
+    the code "\\documentclass{article}\n\\begin{document}\nHello\n\\end{document}" is in "LaTeX",
+    the code "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-one\n+two" is in "Diff",
+    the code "type User {\n  id: ID!\n  name: String\n}" is in "GraphQL",
+    the code "syntax = \"proto3\";\n\nmessage User {\n  string name = 1;\n}" is in "Protobuf",
+    the code "pragma solidity ^0.8.0;\n\ncontract Token {\n  uint256 public total;\n}" is in "Solidity",
+    the code "const std = @import(\"std\");\n\npub fn main() !void {}" is in "Zig",
+    the code "core {double of Integer $number} Integer {(number times 2)!}.\nshell {main} Nothing {print (sample)}." is in "Espuki",
+    the code "" is in "nothing",
+    the code "total" is in "nothing",
+    the code "Dear Ana,\nthank you for the letter from last week. If you can, bring the book for me.\nIt is fine to return it later." is in "nothing",
+    the code "1 2 3\n4 5 6" is in "nothing"
+  ]
+}.
+
+# With a time that grows with the square of the length of a line, these lines would take many minutes, and the test would not end.
+core {cases of long lines} (List of Case) {
+  [
+    it should "read long lines" giving (((parts in long lines) greater than 0) match [$true {"parts"}, $false {"none"}]) as "parts"
+  ]
+}.
+
+shell {main} Nothing {
+  check (cases of web languages).
+  check (cases of languages with braces).
+  check (cases of scripts).
+  check (cases of languages of functions).
+  check (cases of data and texts).
+  check (cases of other languages).
+  check (cases of all texts).
+  check (cases of guesses).
+  check (cases of long lines)
+}.
