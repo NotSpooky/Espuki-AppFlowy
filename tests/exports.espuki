@@ -48,6 +48,7 @@ import "../backend/rich_text.espuki" only [
 ].
 
 import "../backend/blocks.espuki" only [
+  {_ with _ looking as _},
   ListNumber,
   Picture,
   {paragraph},
@@ -326,6 +327,26 @@ core {page in the own style} U8String {
   page of [paragraph around ("Own" styled as (own style)) and []] called "" named by (test namer)
 }.
 
+# A block and a cell with a background that the person made.
+core {blocks on an own color} (List of BlockTree) {
+  (usual look) with [$background (BackgroundColor [$own (color from "#102030")!])] → look.
+  [
+    new (BlockContent [$written ((paragraph) with (plain "Words") looking as look)]) around [],
+    new (BlockContent [
+      $table (TableShape [
+        $columns [(usual column) with [$look look]],
+        $hasHeaderRow false,
+        $hasHeaderColumn false,
+        $alignment nothing
+      ])
+    ]) around [
+      new (BlockContent [$row look]) around [
+        new (BlockContent [$cell nothing]) around [paragraph around (plain "Cell") and []]
+      ]
+    ]
+  ]
+}.
+
 # The outline of the page, after somebody changed it.
 core {page in the own style after U8String $new in the place of U8String $old} U8String {
   (blocks in the own page (parts of the html (((page in the own style) split by old) separated by new))) match [$none {"no page"}, $some {_ as an outline}]
@@ -335,6 +356,7 @@ core {round cases} (List of Case) {
   [
     it should "write own colors, letters and sizes for any browser" giving ((((page in the own style) split by " style=\"") at 1; split by "\"") at 0) as "color:#a34afd;background:#102030;font-family:Times New Roman;font-size:28px",
     it should "read own colors, letters and sizes again" giving (page in the own style after "" in the place of "nothing of it") as "p <#a34afd on #102030 font Times New Roman size 28:Own>",
+    it should "give the own color of a block, a row and a column again" giving (((blocks on an own color) come back from a page) match [$true {"the same"}, $false {"another"}]) as "the same",
     it should "leave out a color that is none" giving (page in the own style after "color-#a34afg" in the place of "color-#a34afd") as "p <on #102030 font Times New Roman size 28:Own>",
     it should "leave out a size that no letters have" giving (page in the own style after "pixels-97" in the place of "pixels-28") as "p <#a34afd on #102030 font Times New Roman:Own>",
     it should "give the same document after a page of HTML" giving (seeds that fail {_ come back from a page}) as "",
