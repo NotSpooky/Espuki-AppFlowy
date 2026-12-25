@@ -105,7 +105,7 @@ const tests = {
     buttons('Grid')[0].dispatch('click');
     await window.until(() => cells().length === 3, 'the grid');
     cells()[1].childNodes[0].dispatch('click');
-    await window.until(() => findAll(window.root, (node) => node.textContent === '☑').length > 0, 'the checked box');
+    await window.until(() => findAll(window.root, (node) => node.getAttribute?.('class') === 'box done').length > 0, 'the checked box');
     assert.equal(await window.close(), 0);
   },
 };

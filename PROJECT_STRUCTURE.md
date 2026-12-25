@@ -263,7 +263,8 @@ windows, processes or paths.
 | `index.html`, `main.js` | The page in the window |
 | `espuki.js` | The messages with the window, a copy from espuki-tauri |
 
-On a screen of less than 720 pixels the tree is a drawer, the dialogs are sheets at the bottom, and the rows of a grid
+A menu is a dialog beside the element that opened it, with the class `menu`, and a question or something large is one in the
+middle. On a screen of less than 720 pixels the tree is a drawer, the dialogs are sheets at the bottom, and the rows of a grid
 are cards. With a finger, the toolbar is above the keyboard and also has what other people do with keys: indent,
 outdent, undo, redo, the menu of `/` and the menu of the block. A page and a block also move with their menus. Only a
 drop inside a quote, a callout or a toggle has no menu: there, cut and paste do the same.
@@ -300,12 +301,14 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
 | `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `reminders.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `browser.mjs` | What only a real browser shows: where menus are, what a drag does, and what fits on a phone |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
 | `tests/tools/table_use.espuki` | A person who uses a database at one moment |
 | `tests/tools/page_use.espuki` | A person who writes in a page |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
+| `tests/tools/chromium.mjs` | A real Chromium that a test controls, a copy from espuki-html |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 
 ## tools

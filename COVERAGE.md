@@ -45,7 +45,7 @@ The paths in the column "Original" are short:
 | --- | --- | --- | --- |
 | Paragraph | `package/block_component/paragraph_block_component` | done | `editing.espuki`, `writing.mjs` |
 | Heading 1 to 6 | `package/block_component/heading_block_component` | done | `shortcuts.espuki`, `writing.mjs`. The menus offer 1 to 3, as in the original |
-| Bulleted, numbered and to-do list | `package/block_component/*_list_block_component` | done | `editing.espuki`, `shortcuts.espuki`, `writing.mjs`. The styles draw the numbers and letters of the lists, which nobody has seen |
+| Bulleted, numbered and to-do list | `package/block_component/*_list_block_component` | done | `editing.espuki`, `shortcuts.espuki`, `writing.mjs`. The styles draw the numbers and letters of the lists |
 | Toggle list and toggle heading | `editor/toggle` | done | `editing.espuki`, `shortcuts.espuki`, `writing.mjs` |
 | Quote | `editor/quote` | done | `editing.espuki`, `shortcuts.espuki` |
 | Callout with an icon | `editor/callout` | done | `editing.espuki`, `blocks.mjs` |
@@ -140,7 +140,7 @@ The paths in the column "Original" are short:
 
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
-| Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | part | `settings.mjs` checks that the choice stays. Nobody has seen the colors |
+| Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | part | `settings.mjs` checks that the choice stays |
 | Other color themes, own themes | `packages/flowy_infra/lib/colorscheme`, `lib/workspace/presentation/settings/widgets/theme_upload` | part | `settings.mjs`: the three of the original, with darker words where its yellow and violet are hard to read. No files with own themes |
 | Language of the app | `frontend/resources/translations` | part | `preferences.espuki`, `settings.mjs`: 34 languages, also from right to left. "Languages" has how much of the texts each one has |
 | Font, size and width of a document | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. No height of the lines |
@@ -157,17 +157,38 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 | --- | --- | --- | --- |
 | Tree of pages for a small screen | `home`, `page_item` | part | A drawer. No check looks at the styles |
 | Actions of a page in a sheet at the bottom | `bottom_sheet/bottom_sheet_view_item.dart` | part | `workspace.mjs` uses the actions. No check looks at the styles |
-| Toolbar above the keyboard | `editor/mobile_toolbar_v3` of the plugins | part | `writing.mjs` uses the buttons. No check looks at the styles, and nobody has tried a phone |
+| Toolbar above the keyboard | `editor/mobile_toolbar_v3` of the plugins | part | `writing.mjs` uses the buttons, and `browser.mjs` looks at their place. Nobody has tried a real phone |
 | Actions of a block without a pointer | `bottom_sheet/bottom_sheet_block_action_widget.dart` | done | `writing.mjs` |
-| Slash menu for a finger | `selection_menu` | part | `writing.mjs` uses it with a keyboard on a screen that sends no keys. Nobody has tried a phone |
+| Slash menu for a finger | `selection_menu` | part | `writing.mjs` uses it with a keyboard on a screen that sends no keys. Nobody has tried a real phone |
 | Bar at the bottom: home, search, new page, notifications | `mobile_bottom_navigation_bar.dart` | not yet | |
 | Home with recent pages, favorites and spaces in tabs | `home/tab`, `home/recent_folder` | not yet | |
 | Slide a page to see its actions | `page_item/mobile_slide_action_button.dart` | not yet | |
 | Style of a page: cover, icon, font, spacing | `editor/page_style` of the plugins | not yet | |
 | Search | `search` | part | `search.mjs`. No check looks at the styles |
-| Databases on a small screen: sheets for fields, cells and rows | `database` | part | `databases.mjs` uses the page of a row and the button for a new one with a keyboard on a screen. No check looks at the styles, and nobody has tried a phone |
+| Databases on a small screen: sheets for fields, cells and rows | `database` | part | `databases.mjs` uses the page of a row and the button for a new one with a keyboard on a screen, and `browser.mjs` looks at the cards. Nobody has tried a real phone |
 | Settings: appearance, language, font | `setting` | part | `settings.mjs`. No check looks at the styles |
 | Notifications | `notifications` | later | They need the server for what happens on other devices |
+
+## What a real browser showed
+
+Until 25 December 2026 all the checks of the page used a simulated one, without a layout. Chromium 156 showed these errors, which
+are corrected now. `tests/browser.mjs` checks most of them again when there is a browser.
+
+| What was wrong | Why no check found it |
+| --- | --- |
+| Nobody could drag a block by its button, because the page cancelled the press before the drag | The simulated page started the drag by itself |
+| A press below the last block did nothing | It has no sizes |
+| The text after `**bold**` stayed bold | The expected result was wrong: the original ends the style with the signs |
+| The menus of `/`, `@` and `:` were far below the caret, and the toolbar showed without a selection | The styles asked for a mouse in a way that some browsers do not answer |
+| Every menu was in the middle of the window over a dark page | It has no layout |
+| A table had two scroll bars, and its empty cells said "Type '/' to insert a block" | It has no layout |
+| Escape did not close the menu of a block, and the buttons went away from the block of the menu | No test asked for it |
+| A list of five kinds of page had a scroll bar | It has no layout |
+| Cards on a phone had only the borders of their sides, and a box without the name of its field | It has no layout |
+
+A finger can drag pages, rows and cards after a long press, in the browsers that do it themselves: Safari on an iPhone, and
+Chrome on Android. The original does the same with a long press. For the others there are the menus. A block has no button to
+drag on a phone, as in the original, and its menu moves it.
 
 ## Languages
 

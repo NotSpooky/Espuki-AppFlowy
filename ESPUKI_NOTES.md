@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `60fcf05`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `ff1b384`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -75,6 +75,12 @@ most expensive ones come first in each section. Each note says what the app need
 - **What a grid needs from the browser.** The first row in sight, the size of an element, and dragging with a pointer
   have no event in the library. `ui/grid.js` is a widget without content that listens to the element around it, which no
   document of the library describes as allowed.
+- **The helper for a real browser.** Chromium gives no `dragover` to a page before `Input.dispatchDragEvent` says `dragEnter`,
+  which `tests/tools/chromium.mjs` of the library does not do, so its drags end without a drop. The copy here does it.
+- **The icon of the window.** The browser asks for `/favicon.ico`, which the library does not have, and notes an error.
+- **Dragging in Firefox.** It only starts a drag when the page gives it some data, and the library gives none, so a person who
+  uses Firefox cannot drag the pages, the rows and the cards. The menus move them too. `ui/client.js` could call
+  `dataTransfer.setData` for each `$ondragstart`.
 - **Dragging inside the page.** `$ondrop` works for elements of the page, but nothing says which one was dragged. The app
   keeps it in the state from `$ondragstart`.
 

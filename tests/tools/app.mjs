@@ -157,7 +157,7 @@ function page(root, streams, options, show) {
   const all = (check) => (typeof check === 'string' ? root.querySelectorAll(check) : findAll(root, (node) => node.localName !== undefined && check(node)));
   // The words of a button without its icon.
   const words = (node) => node.childNodes.map((child) => (child.getAttribute?.('aria-hidden') === 'true' ? '' : child.textContent)).join('').trim();
-  const named = (name) => all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? words(node)) === name);
+  const named = (name) => all((node) => (node.localName === 'button' || node.getAttribute('role') === 'button') && (node.getAttribute('aria-label') ?? words(node)) === name);
   return {
     root,
     show,
@@ -216,7 +216,11 @@ function page(root, streams, options, show) {
     // The grid of a database: the names of its fields, and the texts of the rows that the page has.
     get grid() { return all((node) => node.getAttribute('class') === 'grid')[0]; },
     fields: () => all((node) => node.getAttribute('class') === 'grid-field').map((field) => field.querySelector('.field-text').textContent),
-    rows: () => all((node) => node.getAttribute('class') === 'grid-row').map((row) => row.querySelectorAll('.cell').map((cell) => cell.querySelector('.cell-input')?.value ?? cell.textContent).join('|')),
+    rows: () => all((node) => node.getAttribute('class') === 'grid-row').map((row) => row.querySelectorAll('.cell').map((cell) => {
+      const box = cell.querySelector('.box');
+      if (box) return box.getAttribute('class').includes('done') ? '☑' : '☐';
+      return cell.querySelector('.cell-input')?.value ?? cell.textContent;
+    }).join('|')),
     cell(row, name) {
       const cells = all((node) => node.getAttribute('class') === 'grid-row')[row].querySelectorAll('.cell');
       return cells[this.fields().indexOf(name)];

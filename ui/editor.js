@@ -44,9 +44,9 @@ const create = (tag, className, parts = []) => {
   return node;
 };
 
-const button = (className, label, sign) => {
-  const node = create('button', className, [document.createTextNode(sign)]);
-  node.setAttribute('type', 'button');
+const button = (className, label, sign, tag = 'button') => {
+  const node = create(tag, className, [document.createTextNode(sign)]);
+  if (tag === 'button') node.setAttribute('type', 'button');
   node.setAttribute('aria-label', label);
   node.setAttribute('title', label);
   // The caret stays in the text.
@@ -88,7 +88,7 @@ export default function draw(element, first, send, placePart) {
   const root = create('div', 'document');
   const tail = create('div', 'tail');
   const add = button('handle-add', labels.addBelow, '+');
-  const grip = button('handle-grip', `${labels.openBlockMenu}. ${labels.dragBlock}`, '⋮⋮');
+  const grip = button('handle-grip', `${labels.openBlockMenu}. ${labels.dragBlock}`, '⋮⋮', 'div');
   const handle = create('div', 'handle', [add, grip]);
   const mark = create('div', 'drop-mark');
   // The menu of the row and the column with the caret, and the buttons of a table, are parts of the page and no text.
@@ -98,6 +98,9 @@ export default function draw(element, first, send, placePart) {
   root.setAttribute('aria-multiline', 'true');
   root.setAttribute('aria-label', labels.document);
   root.setAttribute('spellcheck', 'true');
+  // Firefox does not drag a `button`.
+  grip.setAttribute('class', 'handle-grip as-button');
+  grip.setAttribute('role', 'button');
   grip.setAttribute('draggable', 'true');
   handle.setAttribute('data-keeps-caret', 'true');
   for (const node of [handle, root, tail, mark]) element.insertBefore(node, null);
@@ -122,6 +125,8 @@ export default function draw(element, first, send, placePart) {
   const touched = new Set();
   let active = null;
   let activeCell = null;
+  let caretBlock = null;
+  let lastCaret;
   let dragged = null;
   let isPlainPaste = false;
   let isSettling = false;
@@ -972,7 +977,10 @@ export default function draw(element, first, send, placePart) {
     const isKept = isAhead && !isCalled;
     if (isHere && !isKept && shown.selection && (isCalled || !isSelected(shown.selection))) select(shown.selection);
     if (shown.selection && !isKept) selected = shown.selection;
-    activate(blocks.get(selected?.focus.block) ?? active);
+    // The buttons go with the caret when it moves, and else stay beside the block of the pointer or of the open menu.
+    const caret = selected?.focus.block;
+    if (caret !== lastCaret || blocks.get(active?.id) !== active) activate(blocks.get(caret) ?? active);
+    lastCaret = caret;
     placeMenus();
     for (const block of databases) if (blocks.get(block.id) !== block || block.kind !== 'database') databases.delete(block);
     const now = [...databases].map(({ id }) => id);
@@ -1161,6 +1169,7 @@ export default function draw(element, first, send, placePart) {
       const action = { ArrowUp: 'menuUp', ArrowDown: 'menuDown', Enter: 'menuAccepted', Tab: 'menuAccepted', Escape: 'menuClosed' }[key];
       if (action) { stop(action); return; }
     }
+    if (shown.hasPanel && key === 'Escape') { stop('menuClosed'); return; }
     const combination = combinationOf(event);
     const bound = (shown.keys ?? []).find(({ keys }) => keys === combination);
     if (bound) {
@@ -1181,12 +1190,23 @@ export default function draw(element, first, send, placePart) {
   }
 
   // A person moved the caret. Drawing and giving the focus move it too, and then `settle` puts it where the program says.
+  // Marks the block with the caret, whose empty text says what a person can do there.
+  function markCaret() {
+    const node = document.getSelection()?.focusNode;
+    const block = node && root.contains(node) && !isInPart(node) ? blockAt(node) : null;
+    if (block === caretBlock) return;
+    caretBlock?.node.removeAttribute('data-caret');
+    block?.node.setAttribute('data-caret', '');
+    caretBlock = block;
+  }
+
   function selectionChange() {
+    markCaret();
     if (composing || waiting > 0 || isSettling || !hasFocus()) return;
     const now = selectionNow();
     if (now === null) return;
-    activate(blocks.get(now.focus.block));
     if (isSame(now, selected)) return;
+    activate(blocks.get(now.focus.block));
     selected = now;
     tell('looked');
   }
@@ -1369,8 +1389,8 @@ export default function draw(element, first, send, placePart) {
     dragEnd();
   }
 
-  // Tells the styles where the selection and the block with the buttons are, for the menus that the program draws, and how
-  // much of the page the keyboard on the screen covers (`ui/app.css`).
+  // Tells the styles where the selection and the block with the buttons are, for the menus that the program draws, whether the
+  // menus go over them, and how much of the page the keyboard on the screen covers (`ui/app.css`).
   function placeMenus() {
     const { style } = document.documentElement;
     const selection = document.getSelection();
@@ -1388,13 +1408,21 @@ export default function draw(element, first, send, placePart) {
       style.setProperty('--block-left', `${block.left}px`);
       style.setProperty('--block-top', `${block.top}px`);
     }
+    // A menu is at most 360 pixels high. It goes where there is more room when it does not fit below.
+    const isOver = (top, bottom) => globalThis.innerHeight - bottom < 374 && top > globalThis.innerHeight - bottom;
+    document.documentElement.setAttribute('data-menus', [
+      ...(spot && isOver(spot.top, spot.top + (spot.height ?? 0)) ? ['over-selection'] : []),
+      ...(block && isOver(block.top, block.top + 28) ? ['over-block'] : []),
+    ].join(' '));
     if (activeCell && blocks.has(activeCell.id)) placeGrips(activeCell);
     const view = globalThis.visualViewport;
     if (view) style.setProperty('--keyboard', `${Math.max(0, globalThis.innerHeight - view.height - view.offsetTop)}px`);
   }
 
-  // A press on a menu keeps the caret in the text.
+  // A press on a menu keeps the caret in the text. The button that a person drags needs its press, or the browser starts no drag,
+  // so it gives the focus back when the press or the drag ends.
   function keepCaret(event) {
+    if (grip.contains(event.target)) return;
     for (let node = event.target; node && node.getAttribute; node = node.parentNode) {
       if (node.getAttribute('data-keeps-caret') !== null) { event.preventDefault(); return; }
     }
@@ -1436,24 +1464,33 @@ export default function draw(element, first, send, placePart) {
   hear(element, 'dragover', dragOver);
   hear(element, 'drop', drop);
   hear(grip, 'dragstart', (event) => {
+    if (!active) { event.preventDefault(); return; }
     dragged = { block: active.id };
-    event.dataTransfer.setData('text/plain', '');
+    event.dataTransfer.setData('text/plain', active.letters ?? '');
+    event.dataTransfer.effectAllowed = 'move';
   });
-  hear(grip, 'dragend', dragEnd);
+  hear(grip, 'dragend', () => { dragEnd(); root.focus({ preventScroll: true }); });
   hear(add, 'click', () => {
     activate(active ?? blocks.get(selected?.focus.block));
     if (active) tell({ added: active.id });
   });
   hear(grip, 'click', () => {
     if (!active) return;
+    const block = active;
+    root.focus({ preventScroll: true });
+    activate(block);
     placeMenus();
-    tell({ opened: active.id });
+    tell({ opened: block.id });
   });
   hear(tail, 'click', () => tell('below', { withSelection: false }));
   hear(document, 'selectionchange', selectionChange);
   hear(document, 'mousedown', keepCaret);
   if (globalThis.visualViewport) hear(globalThis.visualViewport, 'resize', placeMenus);
   hear(globalThis, 'scroll', placeMenus, { capture: true, passive: true });
+
+  // An image or a database that arrives moves the blocks below it, and the buttons go with their block.
+  const heights = globalThis.ResizeObserver ? new ResizeObserver(() => { activate(active); placeMenus(); }) : null;
+  heights?.observe(root);
 
   settle();
   return {
@@ -1464,6 +1501,7 @@ export default function draw(element, first, send, placePart) {
     remove() {
       listening.abort();
       observer?.disconnect();
+      heights?.disconnect();
       release(() => false);
     },
   };

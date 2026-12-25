@@ -54,7 +54,7 @@ import "drafts.espuki" only [{kind of _ in _}, Selection, {_ is a caret}].
 
 import "editing.espuki" only [Mark, {_ has _}, {styles of the selection in _}].
 
-import "editor.espuki" only [{matches in _}, DayPlace, LinkPlace, Editor, Panel, PageStep, {draft of _}].
+import "editor.espuki" only [{matches in _}, DayPlace, LinkPlace, Editor, PageStep, {draft of _}].
 
 import "editor_commands.espuki" only [EditorCommand, {place _ in _}].
 
@@ -141,6 +141,8 @@ Struct [
   $calls NaturalNumber,
   # While a menu of the text is open, some keys are for it.
   $isMenuOpen Boolean,
+  # Escape closes any other panel.
+  $hasPanel Boolean,
   # The pages that the document names, so that no block shows without the name that it needs.
   $pages (List of NamedPage),
   # The first matches of a search, and which one the person is at.
@@ -241,6 +243,7 @@ core {shown Editor $editor in App $app} ShownEditor {
     $calls (editor $calls),
     # Without anything to choose, the keys go on writing.
     $isMenuOpen ((length of ((items of the menu in app) or none)) greater than 0),
+    $hasPanel (editor has a panel),
     $pages ((editor $named) map {_ as app names it}),
     $matches (first 2000 of matches),
     $match ((editor $search) match [$none {nothing}, $some {place of the match in _ among (length of matches)}]),
@@ -290,6 +293,38 @@ core {
 
 # The toolbar. On a wide page it is over the selected letters. On a small one, or with a finger, it is above the keyboard
 # all the time, with the actions that are keys in other places.
+# Whether something is open over the document that is no menu of a sign, which goes on with the letters.
+core {Editor $editor has a panel} Boolean {
+  (editor $panel) match [
+    [$nothing, $menu] {false},
+    [
+      $kinds,
+      $colors,
+      $link,
+      $linkMenu,
+      $day,
+      $block,
+      $blockKinds,
+      $look,
+      $looks,
+      $icon,
+      $languages,
+      $table,
+      $emojis,
+      $media,
+      $gallery
+    ] {true}
+  ]
+}.
+
+# The panels of a block are about all of it, so the selected letters have no toolbar then.
+core {Editor $editor has the panel of a block} Boolean {
+  (editor $panel) match [
+    [$block, $blockKinds, $look, $icon, $languages, $table, $media, $gallery] {true},
+    [$nothing, $menu, $kinds, $colors, $link, $linkMenu, $day, $looks, $emojis] {false}
+  ]
+}.
+
 core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
   styles of the selection in (draft of editor) → styles.
   (editor $selection) match [
@@ -297,7 +332,10 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
     $some {
       _ is a caret → isCaret.
       $div [
-        $class ["toolbar", "for-letters" when (not isCaret)],
+        $class [
+          "toolbar",
+          "for-letters" when (not (isCaret or (editor has the panel of a block)))
+        ],
         $role "toolbar",
         $ariaLabel (labels $toolbar),
         $dataKeepsCaret "true"
@@ -617,7 +655,7 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
   ] → panel.
   # A tap on the rest of the page closes what is open.
   group of [
-    ($div [$class "behind", $onclick (doing (EditorCommand [$close nothing]))] []) when (not ((($menu in (editor $panel)) is there) or ((editor $panel) equals (Panel [$nothing nothing])))),
-    panel
+    ($div [$class "behind", $onclick (doing (EditorCommand [$close nothing]))] []) when (editor has a panel),
+    $div [$onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")] [panel]
   ]
 }.

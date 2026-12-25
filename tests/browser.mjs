@@ -1,0 +1,225 @@
+// What only a real browser can show: where things are, what the browser does with a drag or a press, and what it cuts off.
+//
+//   CHROMIUM=<path of Chromium> node tests/browser.mjs <program built from backend/browser.espuki> [part of the name of a test]
+//
+// The other tests use a page that `tests/tools/dom.mjs` simulates, which has no layout and does what it is told.
+
+import assert from 'node:assert/strict';
+import { newFolder, start } from './tools/app.mjs';
+import { openBrowser } from './tools/chromium.mjs';
+
+const [program, chosen = ''] = process.argv.slice(2);
+assert(program, 'Write the path of the program.');
+
+// The functions of `chromium.mjs` with what these tests ask the page again and again.
+function helped(page) {
+  const box = (code) => page.run(`(() => { const box = (${code}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.left, top: box.top, right: box.right, bottom: box.bottom }; })()`);
+  const texts = (selector) => page.run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((node) => node.textContent)`);
+  return {
+    ...page,
+    box,
+    texts,
+    first: (selector, place = 0) => box(`document.querySelectorAll(${JSON.stringify(selector)})[${place}]`),
+    caret: () => box('getSelection().getRangeAt(0)'),
+    blocks: () => page.run("[...document.querySelectorAll('.document > .block')].map((node) => node.querySelector(':scope > .line > .text')?.textContent ?? node.getAttribute('data-kind'))"),
+    async add(place, title) {
+      await page.click('Add a new page');
+      await page.click(`css=dialog .actions li:nth-child(${place}) button`);
+      await page.until("document.querySelector('dialog') === null && document.activeElement?.matches('.title-text')", 'the new page');
+      await page.type(title);
+      await page.press('Enter');
+    },
+    async lines(...words) {
+      for (const [place, line] of words.entries()) {
+        if (place > 0) await page.press('Enter');
+        await page.type(line);
+      }
+    },
+    // Waits for the program to answer: what a check reads has to become true.
+    async becomes(read, expected, what) {
+      let given;
+      for (const end = Date.now() + 5000; Date.now() < end; await page.pause(30)) {
+        given = await read();
+        if (JSON.stringify(given) === JSON.stringify(expected)) return;
+      }
+      assert.deepEqual(given, expected, what);
+    },
+  };
+}
+
+const [DOCUMENT, GRID, BOARD] = [1, 2, 3];
+const PHONE = { width: 390, height: 844, isPhone: true };
+
+const tests = {
+  async 'should end the marks where their signs end'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Marks');
+    await page.type('Some **bold** and `code` text, *in* and ~~out~~ of it.');
+    await page.becomes(() => page.run("[...document.querySelectorAll('.block .run')].map((node) => `${node.className.slice(4)}:${node.textContent}`)"), [
+      ':Some ', 'bold:bold', ': and ', 'code:code', ': text, ', 'italic:in', ': and ', 'strikethrough:out', ': of it.',
+    ]);
+  },
+
+  async 'should open the menus of a text beside the caret, over it without room below'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Menus');
+    for (const sign of ['/', '@', ':r']) {
+      await page.type(sign);
+      await page.until("document.querySelector('.panel') !== null", `the menu of ${sign}`);
+      const [caret, menu] = [await page.caret(), await page.first('.panel')];
+      assert(menu.top >= caret.bottom && menu.top - caret.bottom < 12, `The menu of ${sign} is at ${menu.top}, and the caret ends at ${caret.bottom}.`);
+      assert(Math.abs(menu.left - caret.left) < 8 && menu.bottom <= 800);
+      await page.press('Escape');
+      for (const _ of sign) await page.press('Backspace');
+    }
+    await page.lines(...Array.from({ length: 18 }, (_, number) => `Line ${number}`), '/');
+    await page.until("document.querySelector('.panel') !== null", 'the menu at the end');
+    const [caret, menu] = [await page.caret(), await page.first('.panel')];
+    assert(menu.bottom <= caret.top && caret.top - menu.bottom < 12 && menu.top >= 0, `The menu ends at ${menu.bottom}, and the caret starts at ${caret.top}.`);
+  },
+
+  async 'should only show the toolbar with a selection, over it'(open) {
+    const page = await open();
+    const isShown = () => page.run("(document.querySelector('.toolbar')?.getBoundingClientRect().width ?? 0) > 0");
+    await page.add(DOCUMENT, 'Toolbar');
+    await page.lines('One', 'Two', 'Three');
+    assert.equal(await isShown(), false);
+    await page.press('Home');
+    for (const _ of 'Thr') await page.press('ArrowRight', { shift: true });
+    await page.becomes(isShown, true, 'The toolbar should be there.');
+    const [caret, toolbar] = [await page.caret(), await page.first('.toolbar')];
+    assert(toolbar.bottom <= caret.top && caret.top - toolbar.bottom < 14);
+    // The menu of a block takes its place, and Escape closes that.
+    await page.hover(await page.first('.block', 1));
+    const handle = await page.first('.handle');
+    await page.click('css=.handle-grip');
+    await page.until("document.querySelector('.panel') !== null", 'the menu of the block');
+    assert.equal(await isShown(), false);
+    assert(Math.abs((await page.first('.handle')).top - handle.top) < 2, 'The buttons should stay beside the block.');
+    await page.press('Escape');
+    await page.until("document.querySelector('.panel') === null", 'no menu');
+  },
+
+  async 'should go on writing after a press below the last block'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Below');
+    await page.type('/table');
+    await page.until("document.querySelector('.panel button.chosen, .panel .chosen') !== null", 'the menu');
+    await page.press('Enter');
+    await page.becomes(page.blocks, ['table']);
+    await page.click({ x: 700, y: 650 });
+    await page.type('After');
+    await page.becomes(page.blocks, ['table', 'After']);
+    await page.click({ x: 700, y: 700 });
+    await page.pause(200);
+    // An empty text at the end is the place, so there is never another one.
+    await page.click({ x: 700, y: 700 });
+    await page.type('Last');
+    await page.becomes(page.blocks, ['table', 'After', 'Last']);
+    assert.deepEqual(await page.run("[...document.querySelectorAll('.block[data-kind=\"table\"] > .inside')].map((node) => [node.scrollHeight - node.clientHeight, node.scrollWidth - node.clientWidth])"), [[0, 0]]);
+  },
+
+  async 'should open a menu beside what opened it, and a dialog in the middle'(open) {
+    const page = await open();
+    await page.click('Add a new page');
+    await page.until("document.querySelector('dialog') !== null", 'the kinds of page');
+    const [button, menu] = [await page.box("document.querySelector('[data-opener]')"), await page.first('dialog')];
+    assert(menu.top >= button.bottom - 1 && menu.top - button.bottom < 12 && Math.abs(menu.left - button.left) < 12, `The menu is at ${menu.left}, ${menu.top}.`);
+    assert.equal(await page.run("(() => { const node = document.querySelector('dialog'); return node.scrollHeight - node.clientHeight; })()"), 0);
+    // A press outside closes it.
+    await page.click({ x: 900, y: 700 });
+    await page.until("document.querySelector('dialog') === null", 'no menu');
+    await page.press('p', { control: true });
+    await page.until("document.querySelector('dialog') !== null", 'the search');
+    const search = await page.first('dialog');
+    assert(Math.abs(search.x - 640) < 10 && search.bottom < 800);
+  },
+
+  async 'should drag blocks, pages, rows, fields and cards'(open) {
+    const page = await open();
+    const above = ({ x, top }) => ({ x, y: top + 3 });
+    await page.add(DOCUMENT, 'Drag');
+    await page.lines('One', 'Two', 'Three');
+    await page.hover(await page.first('.block', 2));
+    await page.drag('css=.handle-grip', above(await page.first('.block', 0)));
+    await page.becomes(page.blocks, ['Three', 'One', 'Two']);
+    await page.drag(await page.first('.tree .page-text', 1), await page.first('.tree .page-text', 0));
+    await page.becomes(() => page.texts('.tree .page-text'), ['Drag'], 'The page should be inside the other one.');
+
+    await page.add(GRID, 'Rows');
+    for (const [place, name] of ['a', 'b', 'c'].entries()) {
+      await page.click(await page.box(`document.querySelectorAll('.grid-row')[${place}].querySelector('.cell-text')`));
+      await page.type(name);
+      await page.press('Enter');
+    }
+    const rows = () => page.run("[...document.querySelectorAll('.grid-row')].map((node) => node.querySelector('.cell-text')?.textContent)");
+    await page.becomes(rows, ['a', 'b', 'c']);
+    await page.hover(await page.first('.grid-row', 2));
+    await page.drag(await page.first('.row-menu', 2), await page.first('.grid-row', 0));
+    await page.becomes(rows, ['c', 'a', 'b']);
+    await page.drag(await page.first('.grid-field', 2), await page.first('.grid-field', 1));
+    await page.becomes(() => page.texts('.field-text'), ['Name', 'Done', 'Type']);
+
+    await page.add(BOARD, 'Cards');
+    const doing = () => page.run("[...document.querySelectorAll('.group')[2].querySelectorAll('.card-title')].map((node) => node.textContent)");
+    await page.becomes(doing, []);
+    await page.drag('css=.card', await page.first('.group', 2));
+    await page.becomes(doing, ['Card 1']);
+  },
+
+  async 'should have the toolbar at the bottom and rows as cards on a phone'(open) {
+    const desk = await open();
+    await desk.add(DOCUMENT, 'Words');
+    await desk.type('Some words');
+    await desk.add(GRID, 'Rows');
+    await desk.pause(300);
+    await desk.close();
+    const page = await open(PHONE);
+    await page.until("document.querySelectorAll('.grid-row').length === 3", 'the rows');
+    const card = await page.first('.grid-row');
+    assert(card.left >= 0 && card.right <= 390);
+    // A row without a name says so, and a box says which field it is.
+    const shown = (selector) => page.run(`getComputedStyle(document.querySelector(${JSON.stringify(selector)}), '::before').content`);
+    assert.equal(await shown('.grid-row .cell:nth-child(2)'), '"Untitled"');
+    assert.equal(await shown('.grid-row .cell:nth-child(4)'), '"Done"');
+    assert.equal(await page.run('document.documentElement.scrollWidth'), 390);
+    await page.click('css=button.only-small');
+    await page.until("document.querySelector('.tree.open')?.getBoundingClientRect().left === 0", 'the tree');
+    await page.click('css=.tree li:nth-child(2) .page-name');
+    await page.until("document.querySelector('.block .text') !== null && getComputedStyle(document.querySelector('.tree')).visibility === 'hidden'", 'the document');
+    await page.click('css=.block .text');
+    await page.until("(document.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? 0) === innerHeight", 'the toolbar at the bottom');
+    const small = await page.run("[...document.querySelectorAll('.toolbar button')].filter((node) => node.getBoundingClientRect().height < 44).length");
+    assert.equal(small, 0);
+  },
+};
+
+let hasFailed = false;
+const browser = await openBrowser();
+try {
+  for (const [name, test] of Object.entries(tests).filter(([each]) => each.includes(chosen))) {
+    const app = await start(program, await newFolder());
+    const pages = [];
+    const open = async (options) => {
+      const page = helped(await browser.page(app.line.replace('Open ', ''), options));
+      pages.push(page);
+      await page.until("document.querySelector('.app .document, .app .grid') !== null", 'the app', 10_000);
+      return page;
+    };
+    try {
+      await test(open);
+      // The library has no icon for the window of the browser yet.
+      const problems = pages.flatMap((page) => page.problems).filter((problem) => !problem.includes('favicon.ico'));
+      assert.deepEqual(problems, [], 'The browser found something wrong.');
+      console.log(`passed ${name}`);
+    } catch (problem) {
+      hasFailed = true;
+      console.log(`FAILED ${name}\n${problem.stack}`);
+    } finally {
+      await app.stop();
+    }
+  }
+} finally {
+  await browser.close();
+}
+process.exit(hasFailed ? 1 : 0);

@@ -8,7 +8,6 @@ import "named_days.espuki" only [{_ as _ in _}].
 
 import "reminders.espuki" only [
   {_ is unread},
-  {name of _},
   {_ shown in _},
   {page of _},
   ReminderState,
@@ -65,6 +64,10 @@ core {closing} AppEvent {AppEvent [$closedDialog nothing]}.
 core {
   sheet U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
 } (Html of AppEvent) {sheet title in labels closed by closing around parts}.
+
+core {
+  dialog U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
+} (Html of AppEvent) {dialog title in labels closed by closing around parts}.
 
 core {
   question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels
@@ -256,7 +259,7 @@ core {workspaces in App $app} (Html of AppEvent) {
 }.
 
 core {name U8String $name of the workspace in Labels $labels} (Html of AppEvent) {
-  sheet (labels $renameWorkspace) in labels around [
+  dialog (labels $renameWorkspace) in labels around [
     $form [$class "field", $onsubmit (AppEvent [$acceptedName nothing])] [
       $input [
         $value name,
@@ -273,7 +276,7 @@ core {name U8String $name of the workspace in Labels $labels} (Html of AppEvent)
 
 core {FolderQuestion $question in Labels $labels} (Html of AppEvent) {
   question $isMove → isMove.
-  sheet (isMove match [$true {labels $moveFolder}, $false {labels $openFolder}]) in labels around [
+  dialog (isMove match [$true {labels $moveFolder}, $false {labels $openFolder}]) in labels around [
     ($p [$class "quiet"] (labels $moveFolderHint)) when isMove,
     $form [$class "field", $onsubmit (AppEvent [$gaveFolder nothing])] [
       $input [
@@ -409,7 +412,7 @@ core {Reminder $reminder in ReminderList $list of App $app} (Item of AppEvent) {
   name of content in labels → page.
   ((reminder $text) is blank) match [$true {labels $untitled}, $false {reminder $text}] → text.
   $li [
-    $key (name of (reminder $key)),
+    $key ((json from (reminder $key)) $text),
     $class ["reminder", "unread" when (reminder is unread)]
   ] [
     $button [
@@ -541,7 +544,7 @@ core {search for Finding $finding in App $app} (Html of AppEvent) {
   words of (finding $words) → words.
   (length of words) equals 0 → isEmpty.
   length of items → count.
-  sheet (labels $search) in labels around [
+  dialog (labels $search) in labels around [
     # Each element hears one key, so the arrows need two around the field.
     $form [
       $onsubmit (AppEvent [$choseFound nothing]),

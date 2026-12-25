@@ -1,11 +1,12 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `60fcf05`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `ff1b384`
 of Espuki, or a newer one.
 
 ## Check
 
-- `tests/run.sh [espuki]`: every check, in about five minutes. It builds one program at a time, because each one takes a
+- `CHROMIUM=<path of Chromium> tests/run.sh [espuki]`: every check, in about eight minutes. Without the variable it skips the ones in a
+  real browser, and says so. It builds one program at a time, because each one takes a
   lot of memory. It needs Node.js 24 or newer.
 - `espuki check backend/browser.espuki`: the errors and warnings of the app.
 - `espuki test tests/editing.espuki`: the tests of the core functions that use the same files, and the proofs.
@@ -25,6 +26,7 @@ of Espuki, or a newer one.
 They need a program: `espuki build --without-proofs backend/browser.espuki /tmp/browser`. The last argument is a part of
 the name of a test, to run only some.
 
+- `CHROMIUM=<path of Chromium> node tests/browser.mjs /tmp/browser [name]`: places, drags and presses in a real browser.
 - `node tests/writing.mjs /tmp/browser [name]`: a person writes, copies, pastes and uses the menus.
 - `node tests/blocks.mjs /tmp/browser [name]`: tables, columns, the outline, callouts, code and the looks of blocks.
 - `node tests/mentions.mjs /tmp/browser [name]`: pages and days in a text, links, emojis, and pages inside a document.

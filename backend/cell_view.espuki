@@ -8,6 +8,7 @@ import "relations.espuki" only [
 ].
 
 import "sheets_view.espuki" only [
+  {drawn box checked _},
   {reminders with _ for a time _ as _ in _ sending _},
   {arrows for _ in _ sending _}
 ].
@@ -117,9 +118,7 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
     $checklist {
       ((_ $cells) at row) match [$none {no html}, $some {$span [$class "progress"] (progress of _)}]
     },
-    $checkbox {
-      ((_ $cells) at row) match [$none {text "☐"}, $some {_ match [$true {text "☑"}, $false {text "☐"}]}]
-    },
+    $checkbox {drawn box checked (((_ $cells) at row) match [$none {false}, $some {_}])},
     $media {
       group of ((files of row in column) map {
         $span [$class "chip"] ([(((_ $file) is an image) match [$true {"🖼"}, $false {"📎"}]), _ $name] separated by " ")
@@ -139,7 +138,7 @@ core {box at CellPlace $place checked Boolean $isChecked called U8String $name} 
     $ariaChecked isChecked,
     $ariaLabel name,
     $onclick (doing (TableAction [$switched place]))
-  ] (isChecked match [$true {"☑"}, $false {"☐"}])
+  ] [drawn box checked isChecked]
 }.
 
 # The address of a cell, if a click on it is safe.
@@ -388,7 +387,7 @@ core {task ChecklistItem $item of CellPlace $place in Labels $labels} (Item of T
       $ariaChecked (item $isDone),
       $ariaLabel (item $name),
       $onclick (changing place with (CellChange [$itemSwitched id]))
-    ] ((item $isDone) match [$true {"☑"}, $false {"☐"}]),
+    ] [drawn box checked (item $isDone)],
     $input [
       $value (item $name),
       $ariaLabel (labels $taskDescription),

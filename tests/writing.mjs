@@ -50,7 +50,7 @@ const tests = {
       writer.press('Enter');
       writer.press('Tab');
       writer.type('two **bold** x');
-      await page.shows('h1 Title\nb one\n  b two <b:bold x|>');
+      await page.shows('h1 Title\nb one\n  b two <b:bold> x|');
     });
   },
 

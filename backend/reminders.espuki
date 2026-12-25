@@ -35,22 +35,6 @@ Sum [$waiting Nothing, $unread Nothing, $read Nothing, $archived Nothing] → Re
 # @contract kept-files
 Struct [$place ReminderPlace, $due Integer] → ReminderKey.
 
-# The names of pages, blocks, rows and fields have no spaces.
-core {name of ReminderKey $key} U8String {
-  (key $place) match [
-    $text {
-      [
-        "text",
-        U8String of (_ $page),
-        (_ $row) match [$none {""}, $some {U8String of _}],
-        U8String of (_ $block)
-      ]
-    },
-    $cell {["cell", U8String of (_ $page), U8String of (_ $row), U8String of (_ $field)]}
-  ] → names.
-  (names followed by [U8String of (key $due)]) separated by " "
-}.
-
 # The day and the time that it is about, and the text beside it or the title of its row.
 # @contract kept-files
 Struct [
@@ -215,12 +199,12 @@ core {
   hasNone match [
     $true {known},
     $false {
-      (Map [$key U8String, $value ReminderState]) of (before map {[$key (name of (_ $key)), $value (_ $state)]}) → states.
+      (Map [$key ReminderKey, $value ReminderState]) of (before map {[$key (_ $key), $value (_ $state)]}) → states.
       # A text can name the same day two times.
-      (Map [$key U8String, $value Reminder]) of (found map {[$key (name of (_ $key)), $value _]}) → different.
+      (Map [$key ReminderKey, $value Reminder]) of (found map {[$key (_ $key), $value _]}) → different.
       (entries of different) map {
         _ $value → reminder.
-        reminder in ((states at (name of (reminder $key))) match [
+        reminder in ((states at (reminder $key)) match [
           $some {_},
           $none {
             (((reminder $key) $due) at most now) match [

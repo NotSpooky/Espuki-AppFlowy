@@ -98,11 +98,13 @@ body {
 
 .app { display: flex; height: 100dvh; overflow: hidden; }
 
-.app main { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; }
+.app main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+
+.app main > * { flex: none; }
 
 .notice { min-height: 100dvh; display: grid; place-content: center; justify-items: center; text-align: center; padding: 24px; gap: 8px; }
 
-button {
+button, .as-button {
   font: inherit;
   color: inherit;
   background: transparent;
@@ -113,11 +115,13 @@ button {
   cursor: pointer;
 }
 
-button:hover { background: var(--hover); }
+.as-button { display: inline-flex; align-items: center; justify-content: center; }
+
+button:hover, .as-button:hover { background: var(--hover); }
 
 button.main { background: var(--main); border-color: var(--main); color: var(--on-main); }
 
-button.icon { border: 0; min-width: 28px; min-height: 28px; padding: 0; flex: none; }
+button.icon, .as-button.icon { border: 0; min-width: 28px; min-height: 28px; padding: 0; flex: none; }
 
 button.wide { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; text-align: start; padding: 6px 12px; }
 
@@ -142,7 +146,7 @@ h2, h3 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 12px 0 
 
 .quiet { color: var(--quiet); }
 
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hidden { position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* --- The tree of pages --- */
 
@@ -248,7 +252,13 @@ h2, h3 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 12px 0 
 
 .excerpt { color: var(--quiet); overflow-wrap: anywhere; }
 
-.page { position: relative; max-width: var(--page-width, 800px); margin: 0 auto; padding: 24px 56px 40vh; }
+/* The document takes all the page, so a press below its last block goes to the editor. */
+.app main > .page { flex: 1 0 auto; display: flex; flex-direction: column; }
+
+.page { position: relative; width: 100%; max-width: var(--page-width, 800px); margin: 0 auto; padding: 24px 56px 0; }
+
+/* `ui/client.js` writes the display of a widget in the element. */
+.page > espuki-widget:has(> .document) { flex: 1; display: flex !important; flex-direction: column; }
 
 .title-icon { border: 0; font-size: 14px; color: var(--quiet); padding: 2px 6px; margin-inline-start: -6px; }
 
@@ -331,7 +341,7 @@ espuki-widget { position: relative; }
  * of its own first letter, so Arabic and English can be in one document. */
 .document { outline: none; counter-reset: item; font-family: var(--text-font, inherit); font-size: var(--text-size, 1em); }
 
-.tail { min-height: 120px; cursor: text; }
+.tail { flex: 1; min-height: 40vh; cursor: text; }
 
 .block { counter-set: item 0; }
 
@@ -344,7 +354,10 @@ espuki-widget { position: relative; }
 
 .block[data-kind="paragraph"] > .line > .text[data-empty]::before { content: none; }
 
-.document:focus-within .block[data-kind="paragraph"]:only-child > .line > .text[data-empty]::before { content: attr(data-hint); }
+/* A paragraph only says it while it has the caret, and never in a table, as in the original. */
+.document:focus-within .block[data-kind="paragraph"][data-caret] > .line > .text[data-empty]::before { content: attr(data-hint); }
+
+.block[data-kind="cell"] .block[data-kind="paragraph"][data-caret] > .line > .text[data-empty]::before { content: none; }
 
 .inside { padding-inline-start: 26px; counter-reset: item; }
 
@@ -381,9 +394,9 @@ espuki-widget { position: relative; }
 
 .block[data-kind="numbered"] .block[data-kind="numbered"] .block[data-kind="numbered"] > .line > .marker::before { content: counter(item, lower-roman) "."; }
 
-.box { width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 3px 1px; border: 1.5px solid var(--quiet); border-radius: 4px; line-height: 14px; font-size: 13px; }
+.box { flex: none; box-sizing: border-box; display: inline-block; text-align: center; width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 3px 1px; border: 1.5px solid var(--quiet); border-radius: 4px; line-height: 14px; font-size: 13px; }
 
-.block[data-done] > .line > .box { background: var(--main); border-color: var(--main); color: var(--on-main); }
+.block[data-done] > .line > .box, .box.done { background: var(--main); border-color: var(--main); color: var(--on-main); }
 
 .block[data-done] > .line > .text { color: var(--quiet); text-decoration: line-through; }
 
@@ -429,7 +442,7 @@ espuki-widget { position: relative; }
 
 .block[data-kind="table"] > .line { display: contents; }
 
-.block[data-kind="table"] > .inside { grid-area: cells; overflow-x: auto; padding: 0; border: 1px solid var(--edge); border-radius: 4px; }
+.block[data-kind="table"] > .inside { grid-area: cells; overflow: auto hidden; padding: 0; border: 1px solid var(--edge); border-radius: 4px; }
 
 .block[data-kind="row"] { display: grid; grid-template-columns: var(--columns); }
 
@@ -453,13 +466,16 @@ espuki-widget { position: relative; }
 
 .block[data-kind="cell"] > .inside { padding: 0; }
 
-.cell-menu { display: none; position: absolute; inset-inline-end: 6px; top: 2px; z-index: 1; border: 0; min-width: 24px; min-height: 20px; padding: 0; background: var(--raised); line-height: 1; }
+.cell-menu { display: none; position: absolute; inset-inline-end: 6px; top: 9px; z-index: 1; border: 0; min-width: 24px; min-height: 20px; padding: 0; background: var(--raised); line-height: 1; }
 
 .block[data-active] > .line > .cell-menu { display: block; }
 
 .edge { position: absolute; inset-block: 0; inset-inline-end: -4px; width: 8px; cursor: col-resize; z-index: 1; touch-action: none; user-select: none; }
 
 .edge:hover { background: var(--main); opacity: 0.5; }
+
+/* The last one stays inside, or the table would be wider than its cells and scroll. */
+.block[data-kind="cell"]:last-child > .line > .edge { inset-inline-end: 0; }
 
 .grow { border: 0; border-radius: 4px; min-width: 0; min-height: 0; padding: 0; color: var(--quiet); line-height: 1; opacity: 0; }
 
@@ -620,7 +636,7 @@ a.run { color: var(--link); text-decoration: underline; }
 /* The buttons beside a block. `ui/editor.js` moves them to the one with the pointer or the caret. */
 .handle { position: absolute; inset-inline-start: -48px; display: flex; gap: 2px; padding-top: 3px; user-select: none; }
 
-.handle button { border: 0; min-width: 22px; min-height: 24px; padding: 0; color: var(--quiet); line-height: 1; }
+.handle button, .handle-grip { border: 0; min-width: 22px; min-height: 24px; padding: 0; color: var(--quiet); line-height: 1; }
 
 .handle-grip { cursor: grab; }
 
@@ -642,6 +658,8 @@ a.run { color: var(--link); text-decoration: underline; }
   box-shadow: var(--shadow);
   padding: 2px;
 }
+
+.toolbar, .panel, .handle, .table-grip, .grow { user-select: none; }
 
 .tool { border: 0; min-width: 32px; padding: 0 6px; flex: none; }
 
@@ -669,6 +687,8 @@ a.run { color: var(--link); text-decoration: underline; }
 }
 
 .panel .quiet { margin: 4px 8px; font-size: 14px; }
+
+espuki-widget > button.wide.main { justify-content: center; margin-block: 8px; }
 
 .behind { position: fixed; inset: 0; z-index: 4; }
 
@@ -701,20 +721,40 @@ a.run { color: var(--link); text-decoration: underline; }
 
 .warning { flex-basis: 100%; margin: 0; color: var(--text-orange); font-size: 14px; }
 
-/* With a mouse and space, the toolbar is over the selected letters, and the menus are beside the text. */
-@media (min-width: 721px) and (pointer: fine) {
+/* On a wide page, unless its pointer is a finger, the toolbar is over the selected letters, and the menus are beside the text.
+ * `ui/editor.js` says with `data-menus` that a menu goes over its line, because there is more room there. */
+@media (min-width: 721px) and (not (pointer: coarse)) {
   .toolbar { left: clamp(8px, var(--selection-left), calc(100vw - 400px)); top: max(8px, calc(var(--selection-top) - 46px)); }
 
   .toolbar:not(.for-letters), .toolbar .only-touch { display: none; }
 
-  .panel { left: clamp(8px, var(--selection-left), calc(100vw - 300px)); top: min(calc(var(--selection-bottom) + 6px), calc(100dvh - 370px)); }
+  .panel { left: clamp(8px, var(--selection-left), calc(100vw - 300px)); top: calc(var(--selection-bottom) + 6px); max-height: min(360px, calc(100dvh - var(--selection-bottom) - 14px)); }
 
-  .panel.for-block { left: clamp(8px, var(--block-left), calc(100vw - 300px)); top: min(calc(var(--block-top) + 28px), calc(100dvh - 370px)); }
+  .panel.for-block { left: clamp(8px, var(--block-left), calc(100vw - 300px)); top: calc(var(--block-top) + 28px); max-height: min(360px, calc(100dvh - var(--block-top) - 36px)); }
+
+  [data-menus~="over-selection"] .panel:not(.for-block) { top: auto; bottom: calc(100dvh - var(--selection-top) + 6px); max-height: min(360px, calc(var(--selection-top) - 14px)); }
+
+  [data-menus~="over-block"] .panel.for-block { top: auto; bottom: calc(100dvh - var(--block-top) + 6px); max-height: min(360px, calc(var(--block-top) - 14px)); }
 
   /* The buttons of a row show with the pointer or the focus on it. The menu "⋯" of the bar has the same actions. */
   .row .row-buttons { opacity: 0; }
 
   .row:hover .row-buttons, .row:focus-within .row-buttons { opacity: 1; }
+}
+
+/* In a wide window a menu is beside what opened it, on the side with room, and in the middle when nothing did. */
+@media (min-width: 721px) {
+  [data-opener] { anchor-name: --opener; }
+
+  .sheet.menu {
+    position-anchor: --opener;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    width: min(320px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+  }
+
+  .sheet.menu::backdrop { background: none; }
 }
 
 /* On a small screen or with a finger, the toolbar is above the keyboard and the menus are over it. */
@@ -723,7 +763,7 @@ a.run { color: var(--link); text-decoration: underline; }
 
   .panel { left: 0; right: 0; bottom: calc(var(--keyboard) + 50px); width: auto; border-radius: 12px 12px 0 0; }
 
-  .page { padding-bottom: calc(60vh + 60px); }
+  .tail { min-height: calc(60vh + 60px); }
 
   .handle { display: none; }
 
@@ -738,7 +778,10 @@ a.run { color: var(--link); text-decoration: underline; }
 
   .cell-menu { min-width: 44px; }
 
-  button, button.icon, .tool, .swatch, a.button { min-width: 44px; min-height: 44px; }
+  /* They are small for a finger, and the menu of the cell moves rows and columns too. */
+  .block[data-has-active] > .line > .table-grip { display: none; }
+
+  button, button.icon, .as-button.icon, .tool, .swatch, a.button { min-width: 44px; min-height: 44px; }
 
   .row { min-height: 44px; }
 
@@ -766,6 +809,8 @@ a.run { color: var(--link); text-decoration: underline; }
 }
 
 .sheet::backdrop { background: rgb(0 0 0 / 35%); }
+
+button[data-opener], .as-button[data-opener] { background: var(--chosen); opacity: 1; }
 
 .sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 

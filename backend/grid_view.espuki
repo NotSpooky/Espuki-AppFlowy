@@ -154,6 +154,8 @@ core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labe
   $div [
     $class ["cell", name of kind kind, "selected" when isSelected],
     $role "gridcell",
+    # On a small screen, where the row is a card, the cell says what it is about.
+    $dataName ((id equals ((editor $database) $primary)) match [$true {labels $untitled}, $false {name}]),
     $ariaSelected isSelected
   ] [
     ((editor $writing) is at place) match [
@@ -173,9 +175,13 @@ core {
     $ondrop (doing (TableAction [$droppedOnRow row]))
   ] [
     $div [$class "row-tools"] [
-      $button [
-        $class ["icon", "row-menu"],
+      # Firefox does not drag a `button`.
+      $div [
+        $class ["icon", "row-menu", "as-button"],
+        $role "button",
+        $tabindex 0,
         $draggable true,
+        $onkeydown ((opening (TablePanel [$row row])) on key "Enter"),
         $ondragstart (doing (TableAction [$dragged (Dragged [$row row])])),
         $ariaLabel (labels $rowActions),
         $title (labels $rowActions),

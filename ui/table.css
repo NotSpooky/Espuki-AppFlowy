@@ -10,9 +10,9 @@
 }
 
 /* The database takes the whole page, and only the grid or the board scrolls. */
-.app main:has(> .database) { display: flex; flex-direction: column; overflow: hidden; }
+.app main:has(> .database) { overflow: hidden; }
 
-.page.database { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 8px 24px 0; }
+.app main > .page.database { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 8px 24px 0; }
 
 /* A database inside a document. It scrolls when it is taller than most of the page. */
 .inner-database { display: flex; flex-direction: column; min-width: 0; padding: 4px 0; }
@@ -97,7 +97,9 @@ textarea.title-text { display: block; field-sizing: content; }
 
 .cell .check { align-self: center; }
 
-.check { border: 0; min-width: 32px; min-height: 32px; padding: 0; font-size: 18px; line-height: 1; flex: none; }
+.check { display: inline-flex; align-items: center; justify-content: center; border: 0; min-width: 32px; min-height: 32px; padding: 0; flex: none; }
+
+.cell-text > .box, .card-field > .box { margin: 0; }
 
 .way-out { align-self: center; flex: none; padding: 4px 8px; color: var(--link); text-decoration: none; }
 
@@ -142,6 +144,10 @@ textarea.title-text { display: block; field-sizing: content; }
 .cards { display: flex; flex-direction: column; gap: 6px; }
 
 .card { display: flex; align-items: flex-start; background: var(--raised); border: 1px solid var(--edge); border-radius: 8px; }
+
+.card:hover, .event:hover { background: var(--hover); }
+
+.card-open, .card-open:hover, .event-open:hover { background: transparent; }
 
 .card-open { flex: 1; min-width: 0; border: 0; padding: 8px 10px; text-align: start; display: flex; flex-direction: column; gap: 4px; }
 
@@ -257,14 +263,14 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .event-time { color: var(--quiet); font-size: 12px; }
 
-@media (hover: hover) and (min-width: 721px) {
+@media (min-width: 721px) and (not (pointer: coarse)) {
   .new-event { opacity: 0; }
 
   .day:hover .new-event, .new-event:focus-visible { opacity: 1; }
 
-  .row-tools button { opacity: 0; }
+  .row-tools > * { opacity: 0; }
 
-  .grid-row:hover .row-tools button, .row-tools button:focus-visible { opacity: 1; }
+  .grid-row:hover .row-tools > *, .row-tools > :focus-visible, .row-tools > [data-opener] { opacity: 1; }
 }
 
 @media (max-width: 720px) {
@@ -291,7 +297,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 
   .chosen-day .event-open { min-height: 44px; padding: 10px 12px; }
 
-  .page.database { padding: 4px 12px 0; }
+  .app main > .page.database { padding: 4px 12px 0; }
 
   .database .title-text { font-size: 22px; }
 
@@ -313,12 +319,13 @@ button:disabled { opacity: 0.45; cursor: default; }
     min-width: 0;
     position: relative;
     overflow: hidden;
-    padding: 8px 44px 8px 12px;
-    border: 1px solid var(--edge);
-    border-block: 4px solid var(--surface);
-    border-radius: 14px;
-    background: var(--side);
+    padding: 12px 44px 12px 12px;
+    border: 0;
+    isolation: isolate;
   }
+
+  /* The card, with some space to the next one. All the rows have the same height for `ui/grid.js`. */
+  .grid-row::before { content: ""; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--side); }
 
   .grid-row .cell { flex: 0 1 auto; max-width: 100%; border: 0; box-shadow: none; font-size: 14px; height: 26px; }
 
@@ -326,11 +333,15 @@ button:disabled { opacity: 0.45; cursor: default; }
 
   .grid-row .cell-text { padding: 0; min-width: 0; min-height: 0; }
 
+  .grid-row .cell:nth-child(n + 3)::before { content: attr(data-name); flex: none; align-self: center; margin-inline-end: 6px; color: var(--quiet); font-size: 12px; }
+
   .grid-row .cell:has(> .cell-text:empty) { display: none; }
 
   .grid-row .cell:nth-child(2):has(> .cell-text:empty) { display: flex; }
 
-  .grid-row .cell:nth-child(2) > .cell-text:empty::before { content: "–"; color: var(--quiet); }
+  .grid-row .cell:nth-child(2) > .cell-text:empty { visibility: hidden; }
+
+  .grid-row .cell:nth-child(2):has(> .cell-text:empty)::before { content: attr(data-name); color: var(--quiet); }
 
   .grid-row .check, .grid-row .way-out { min-width: 0; min-height: 0; }
 

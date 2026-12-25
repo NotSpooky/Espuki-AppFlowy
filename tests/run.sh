@@ -1,6 +1,8 @@
 #!/bin/sh
 # Runs every check of the app and fails when one fails: tests/run.sh [path of espuki]
 #
+# With the path of Chromium in the variable CHROMIUM, it also checks what only a real browser shows.
+#
 # It needs Node.js 24 or newer. It does not build the window (`src-tauri`), which needs the libraries of Tauri.
 espuki=${1:-${ESPUKI:-espuki}}
 cd "$(dirname "$0")/.." || exit 1
@@ -49,6 +51,15 @@ check_window() {
   node tests/window.mjs "$results/window"
 }
 
+check_browser() {
+  if [ -z "$CHROMIUM" ]; then
+    echo 'skipped, because the variable CHROMIUM does not have the path of a browser'
+    return 0
+  fi
+  is_built browser || return 1
+  node tests/browser.mjs "$results/browser"
+}
+
 # The compiler needs a lot of memory for the whole app, so it does one thing after another.
 check_programs() {
   "$espuki" test backend/browser.espuki
@@ -68,11 +79,15 @@ check_programs > "$results/core.output" 2>&1
 start page check_page
 start window check_window
 wait
+# Alone, since it looks at what a page shows a moment after a press.
+start browser check_browser
+wait
 
 failed=0
-for name in core tools scripts format docs page window; do
+for name in core tools scripts format docs page window browser; do
   if [ "$(cat "$results/$name.status")" = 0 ]; then
     echo "passed $name"
+    grep '^skipped' "$results/$name.output"
   else
     cat "$results/$name.output"
     echo "FAILED $name"
