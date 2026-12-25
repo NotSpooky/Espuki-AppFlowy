@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `69b5506`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `2bffac7`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -85,6 +85,10 @@ most expensive ones come first in each section. Each note says what the app need
 - **Proofs about parts of a text.** `(address split by "/") at 0` stops a proof, because the tool does not know that
   splitting always gives a part. `link to _` looks at the start of the address in another way first, and then "no link
   runs code" has a proof.
+- **The end of the compiler process.** `espuki build` goes to the process of `espuki serve`, whose memory then grows by about
+  what a build takes. With a limit of 4 GB for one program, it ended with `memory allocation of 20054016 bytes failed`. The
+  build only said "gave an answer that cannot be read: The message is not a response", and not that the process was gone. A
+  build in a program of its own, as without `serve`, would keep the process small.
 - **Unused functions in imported files.** `espuki build` does not report them. `espuki search backend/browser.espuki
   is:unused` does, among the ones of the libraries.
 - **The proofs of a build.** `espuki build` takes 20 seconds for this app and 4 with `--without-proofs`, so the tests use

@@ -320,7 +320,11 @@ core {kinds} (List of FieldKind) {
     FieldKind [$checkbox nothing],
     FieldKind [$checklist nothing],
     FieldKind [$url nothing],
-    FieldKind [$duration nothing]
+    FieldKind [$duration nothing],
+    FieldKind [$relation (RelationShape [$page (new page 0 after (names from "00ff00ff"))])],
+    FieldKind [
+      $rollup (RollupShape [$relation nothing, $elsewhere nothing, $calculation nothing])
+    ]
   ]
 }.
 
@@ -355,12 +359,26 @@ core {random action Chance $chance for TableEditor $editor} TableAction {
     TableAction [$cardMoved [$row row, $from group, $to (GroupKey [$none nothing])]],
     TableAction [
       $fieldAdded [
-        $kind ((kinds) at (second below 9)),
+        $kind ((kinds) at (second below 11)),
         $name "More",
         $spot (FieldSpot [$after field])
       ]
     ],
-    TableAction [$fieldTurned [$field field, $kind ((kinds) at (second below 9))]],
+    TableAction [$fieldTurned [$field field, $kind ((kinds) at (second below 11))]],
+    # The database links to its own rows, and gathers what they have.
+    TableAction [$linked [$place place, $elsewhere (third row of editor)]],
+    TableAction [
+      $fieldSet [
+        $field field,
+        $change (KindChange [
+          $gathered (RollupShape [
+            $relation (second field of editor),
+            $elsewhere (chance field of editor),
+            $calculation (Calculation [$sum nothing])
+          ])
+        ])
+      ]
+    ],
     TableAction [$fieldCopied [$field field, $name "Copy"]],
     TableAction [$fieldCleared field],
     TableAction [$fieldRemoved field],

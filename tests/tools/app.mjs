@@ -175,7 +175,8 @@ function page(root, streams, options, show) {
     async add(kind = 'Document', around) {
       this.press(around ? `Quickly add a page inside: ${around}` : 'Add a new page');
       await this.until(() => all((node) => node.localName === 'dialog').length === 1, 'the kinds of page');
-      this.press(kind);
+      // The page under the dialog can have a button with the same name, such as the view of a grid.
+      this.press(kind, -1);
       await this.until(() => all((node) => node.localName === 'dialog').length === 0, 'the new page');
     },
     field: (label) => all((node) => ['input', 'textarea'].includes(node.localName) && node.getAttribute('aria-label') === label)[0],

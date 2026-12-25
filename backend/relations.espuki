@@ -1,0 +1,263 @@
+# Fields that link to the rows of another database, and fields that gather what those rows have (a rollup).
+#
+# A link in a cell is only the name of a row. Everything that a person sees, that a filter compares or that leaves the app
+# goes through `linked rows of _`, which only gives rows that are there now. So a link to a deleted row shows nowhere, and
+# comes back when somebody undoes the deletion. The next change of the cell leaves such a name out.
+#
+# `_ seen beside _` turns both kinds of field into columns of texts or numbers. Filters, sorts, calculations, cards and files
+# read that database, and nothing writes in it.
+import "amounts.espuki" only [AmountFormat, {amount in _ as _}].
+
+import "arranging.espuki" only [{result of _ for _ in _ of _}].
+
+import "columns.espuki".
+
+import "conversions.espuki" only [Field, {text of _ with _ in _}].
+
+import "database.espuki".
+
+import "identifiers.espuki" only [PageId, RowId].
+
+import "labels.espuki" only [{english labels}].
+
+import "lists.espuki" only [{_ is there}].
+
+import "types" only [{_ in _}].
+
+# The databases that the fields of one link to, by their pages. One that the app could not read has no value.
+Struct [$pages (Map [$key PageId, $value Database?])] → RelatedDatabases.
+
+# A database of the workspace that a field can link to.
+Struct [$page PageId, $name U8String] → NamedDatabase.
+
+core {no related databases} RelatedDatabases {RelatedDatabases [$pages []]}.
+
+core {RelatedDatabases $related with Database? $database of PageId $page} RelatedDatabases {related with [$pages ((related $pages) with page as database)]}.
+
+# Whether the app tried to read the database of a page.
+core {PageId $page is known in RelatedDatabases $related} Boolean {((related $pages) at page) match [$none {false}, $some {true}]}.
+
+core {database of PageId $page among RelatedDatabases $related} Database? {((related $pages) at page) match [$none {nothing}, $some {_}]}.
+
+core {page of the rows in Column $column} PageId? {($relation in column) match [$none {nothing}, $some {(_ $settings) $page}]}.
+
+# The pages of the databases that a database needs.
+core {pages related to Database $database} (List of PageId) {
+  (entries of (database $fields)) map {page of the rows in ((_ $value) $column)}; keep {_ is there}; map {_!}; fold from ((List of PageId) of []) {
+    _ → step.
+    ((step $accumulated) contains (step $item)) match [
+      $true {step $accumulated},
+      $false {(step $accumulated) followed by [step $item]}
+    ]
+  }
+}.
+
+# The database whose links to the rows of one page go to the ones of another page, for a copy that linked to itself.
+core {Database $database linking to PageId $next and not to PageId $before} Database {
+  (entries of (database $fields)) fold from database {
+    _ → step.
+    (step $item) $key → id.
+    kind of (((step $item) $value) $column) → kind.
+    (kind equals (FieldKind [$relation (RelationShape [$page before])])) match [
+      $false {step $accumulated},
+      $true {
+        ((step $accumulated) after (DatabaseOperation [
+          $fieldSet [
+            $field id,
+            $before kind,
+            $after (FieldKind [$relation (RelationShape [$page next])])
+          ]
+        ]))!
+      }
+    ]
+  }
+}.
+
+# --- Links ---
+
+# The rows that a cell links to and that are there, in the order in which the person chose them.
+core {linked rows of RowId $row in Column $column to Database $other} (List of RowId) {
+  ($relation in column) match [
+    $none {[]},
+    $some {
+      ((_ $cells) at row) match [$none {[]}, $some {_ keep {(row _ of other) is there}}]
+    }
+  ]
+}.
+
+core {title of RowId $row in Database $database} U8String {
+  (cell of row and (database $primary) in database) match [$none {""}, $some {($text in _) match [$none {""}, $some {_}]}]
+}.
+
+core {shown title of RowId $row in Database $database} U8String {
+  title of row in database → title.
+  (title equals "") match [$true {(english labels) $untitled}, $false {title}]
+}.
+
+# The cell after a press on a row of the other database, or the same one when that row is not there any more.
+core {
+  cell of RowId $row in Column $column after pressing RowId $pressed of Database $other
+} Cell? {
+  linked rows of row in column to other → before.
+  (before contains pressed) match [
+    $true {before keep {not (_ equals pressed)}},
+    $false {
+      ((row pressed of other) is there) match [$true {before followed by [pressed]}, $false {before}]
+    }
+  ] → after.
+  ((length of after) equals 0) match [$true {nothing}, $false {Cell [$relation after]}]
+}.
+
+# --- What a rollup gives ---
+
+# Whether a rollup can gather the cells of a field. The ones that need a third database are left out, so nothing goes around
+# in circles.
+core {FieldKind $kind can be gathered} Boolean {
+  kind match [
+    [$relation, $rollup] {false},
+    [
+      $text,
+      $number,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $url,
+      $media,
+      $duration,
+      $created,
+      $modified
+    ] {true}
+  ]
+}.
+
+core {Calculation $calculation counts} Boolean {
+  calculation match [
+    [$count, $countEmpty, $countNonEmpty] {true},
+    [$average, $max, $median, $min, $sum] {false}
+  ]
+}.
+
+core {texts of (List of RowId) $rows in Column $column of Database $database} U8String {
+  rows map {text of _ with ((row _ of database)! $times) in column}; keep {not (_ equals "")}; separated by ", "
+}.
+
+# The column of a rollup: the numbers of its calculation, or the texts of the cells when it has none.
+core {
+  column of RollupShape $shape for Database $database with RelatedDatabases $related
+} Column {
+  empty column for (FieldKind [$text nothing]) → none.
+  (shape $relation) match [$none {nothing}, $some {field _ of database}] → (Field?) link.
+  link match [$none {nothing}, $some {page of the rows in (_ $column)}] → (PageId?) page.
+  page match [$none {nothing}, $some {database of _ among related}] → (Database?) other.
+  ((other is there) and ((shape $elsewhere) is there)) match [$false {nothing}, $true {field (shape $elsewhere)! of other!}] → (Field?) target.
+  (target match [$none {false}, $some {(kind of (_ $column)) can be gathered}]) match [
+    $false {none},
+    $true {
+      target! $column → gathered.
+      link! $column → links.
+      (entries of (database $rows)) map {_ $key} → rows.
+      (shape $calculation) match [
+        $none {
+          rows fold from none {
+            _ → step.
+            step $item → row.
+            texts of (linked rows of row in links to other!) in gathered of other! → text.
+            (text equals "") match [
+              $true {step $accumulated},
+              $false {((step $accumulated) having (Cell [$text text]) for row)!}
+            ]
+          }
+        },
+        $some {
+          _ → calculation.
+          AmountFormat [$plain nothing] → plain.
+          (calculation counts) match [
+            $true {plain},
+            $false {($number in (kind of gathered)) match [$none {plain}, $some {_}]}
+          ] → format.
+          rows fold from (empty column for (FieldKind [$number format])) {
+            _ → step.
+            step $item → row.
+            result of calculation for (linked rows of row in links to other!) in gathered of other! → result.
+            (amount in result as plain) match [
+              $none {step $accumulated},
+              $some {((step $accumulated) having (Cell [$number _]) for row)!}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}.
+
+core {titles in Column $column to Database? $other} Column {
+  empty column for (FieldKind [$text nothing]) → none.
+  other match [
+    $none {none},
+    $some {
+      _ → there.
+      ($relation in column) match [
+        $none {none},
+        $some {
+          (entries of (_ $cells)) fold from none {
+            _ → step.
+            (step $item) $key → row.
+            (linked rows of row in column to there) map {shown title of _ in there}; separated by ", " → text.
+            (text equals "") match [
+              $true {step $accumulated},
+              $false {((step $accumulated) having (Cell [$text text]) for row)!}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}.
+
+# The column that a person sees for a field that needs other databases, or nothing for the other fields.
+core {Column $column of Database $database seen with RelatedDatabases $related} Column? {
+  column match [
+    $relation {
+      (page of the rows in column) match [$none {nothing}, $some {database of _ among related}] → (Database?) other.
+      titles in column to other
+    },
+    $rollup {column of (_ $settings) for database with related},
+    [
+      $text,
+      $number,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $url,
+      $media,
+      $duration,
+      $created,
+      $modified
+    ] {nothing}
+  ]
+}.
+
+# The database as a person sees it. Without such fields it is the same one.
+core {Database $database seen beside RelatedDatabases $related} Database {
+  (entries of (database $fields)) fold from database {
+    _ → step.
+    (step $item) $key → id.
+    (step $item) $value → field.
+    ((field $column) of database seen with related) match [
+      $none {step $accumulated},
+      $some {
+        ((step $accumulated) after (DatabaseOperation [
+          $fieldTurned [
+            $field id,
+            $before field,
+            $after (Field [$name (field $name), $column _, $earlier []])
+          ]
+        ]))!
+      }
+    ]
+  }
+}.

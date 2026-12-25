@@ -122,7 +122,8 @@ The paths in the column "Original" are short:
 | Another type for a field, which turns its cells | `rust/flowy-database2/tests/database/field_test` | done | `conversions.espuki`. The cells that do not fit come back with their type |
 | Files and images in a cell | `rust/flowy-database2/src/services/field/type_options/media_type_option` | done | `arranging.espuki`, `conversions.espuki`, `media.mjs` |
 | The time that something takes | `rust/flowy-database2/src/services/field/type_options/time_type_option` | done | `durations.espuki`, `arranging.espuki`, `databases.mjs`: written as `90` or `1h 30m`. The original has it in its code and does not offer it |
-| Relations, rollups | `rust/flowy-database2/src/services/field/type_options` | not yet | |
+| Relation: links to the rows of another database | `rust/flowy-database2/src/services/field/type_options/relation_type_option`, `lib/plugins/database/widgets/cell_editor/relation_cell_editor.dart` | done | `relations.espuki`, `tables.espuki`, `databases.mjs`, `inner.mjs`. Links go one way, as in the code of the original. Its filters and sorts do nothing for a relation, and here they use the titles of the rows |
+| Rollup: what the linked rows have, or a calculation of it | Only in `CHANGELOG.md` | done | `relations.espuki`, `databases.mjs`. It gathers any property but another relation or rollup |
 | Filters, with all or any of them | `rust/flowy-database2/src/services/filter` | done | `arranging.espuki`, `databases.mjs`: also groups of filters inside others, up to three deep. The original has the groups in its code, and its app shows one list |
 | Sorts by several fields | `rust/flowy-database2/src/services/sort` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs`: also their order |
 | Calculations below a column | `rust/flowy-database2/src/services/calculations` | done | `arranging.espuki`, `databases.mjs` |
@@ -170,7 +171,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 
 ## Languages
 
-The app has 485 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 499 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -178,38 +179,38 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| English (GB) (`en-GB`) | 339 | 70 % |
-| 繁體中文 (`zh-TW`) | 338 | 70 % |
-| 한국어 (`ko-KR`) | 337 | 69 % |
-| русский (`ru-RU`) | 337 | 69 % |
-| العربية (`ar-SA`) | 336 | 69 % |
-| 日本語 (`ja-JP`) | 327 | 67 % |
-| Türkçe (`tr-TR`) | 327 | 67 % |
-| Français (FR) (`fr-FR`) | 326 | 67 % |
-| ไทย (`th-TH`) | 324 | 67 % |
-| Tiếng Việt (`vi-VN`) | 308 | 64 % |
-| मराठी (`mr-IN`) | 304 | 63 % |
-| українська (`uk-UA`) | 304 | 63 % |
-| Deutsch (`de-DE`) | 303 | 62 % |
-| עברית (`he`) | 302 | 62 % |
-| 简体中文 (`zh-CN`) | 294 | 61 % |
-| Español (`es-VE`) | 269 | 55 % |
-| Italiano (`it-IT`) | 265 | 55 % |
-| Português (`pt-BR`) | 246 | 51 % |
-| Français (CA) (`fr-CA`) | 245 | 51 % |
-| Čeština (`cs-CZ`) | 239 | 49 % |
-| Polski (`pl-PL`) | 228 | 47 % |
-| Bahasa Indonesia (`id-ID`) | 211 | 44 % |
-| کوردی سۆرانی (`ckb-KU`) | 203 | 42 % |
-| አማርኛ (`am-ET`) | 195 | 40 % |
-| Português (PT) (`pt-PT`) | 194 | 40 % |
-| Català (`ca-ES`) | 184 | 38 % |
-| हिन्दी (`hin`) | 183 | 38 % |
-| اردو (`ur`) | 181 | 37 % |
-| فارسی (`fa`) | 171 | 35 % |
-| Euskera (`eu-ES`) | 156 | 32 % |
-| Svenska (`sv-SE`) | 154 | 32 % |
-| Magyar (`hu-HU`) | 153 | 32 % |
+| English (GB) (`en-GB`) | 348 | 70 % |
+| 繁體中文 (`zh-TW`) | 347 | 70 % |
+| 한국어 (`ko-KR`) | 346 | 69 % |
+| русский (`ru-RU`) | 346 | 69 % |
+| العربية (`ar-SA`) | 345 | 69 % |
+| 日本語 (`ja-JP`) | 336 | 67 % |
+| Türkçe (`tr-TR`) | 336 | 67 % |
+| Français (FR) (`fr-FR`) | 334 | 67 % |
+| ไทย (`th-TH`) | 333 | 67 % |
+| Tiếng Việt (`vi-VN`) | 317 | 64 % |
+| मराठी (`mr-IN`) | 313 | 63 % |
+| українська (`uk-UA`) | 312 | 63 % |
+| Deutsch (`de-DE`) | 311 | 62 % |
+| עברית (`he`) | 310 | 62 % |
+| 简体中文 (`zh-CN`) | 297 | 60 % |
+| Español (`es-VE`) | 277 | 56 % |
+| Italiano (`it-IT`) | 266 | 53 % |
+| Français (CA) (`fr-CA`) | 247 | 49 % |
+| Português (`pt-BR`) | 247 | 49 % |
+| Čeština (`cs-CZ`) | 240 | 48 % |
+| Polski (`pl-PL`) | 229 | 46 % |
+| Bahasa Indonesia (`id-ID`) | 212 | 42 % |
+| کوردی سۆرانی (`ckb-KU`) | 205 | 41 % |
+| አማርኛ (`am-ET`) | 196 | 39 % |
+| Português (PT) (`pt-PT`) | 195 | 39 % |
+| Català (`ca-ES`) | 185 | 37 % |
+| हिन्दी (`hin`) | 184 | 37 % |
+| اردو (`ur`) | 182 | 36 % |
+| فارسی (`fa`) | 172 | 34 % |
+| Euskera (`eu-ES`) | 157 | 31 % |
+| Svenska (`sv-SE`) | 155 | 31 % |
+| Magyar (`hu-HU`) | 154 | 31 % |
 | Ελληνικά (`el-GR`) | 94 | 19 % |
 
 ## What is different on purpose
@@ -226,6 +227,8 @@ original.
 | On a small screen the rows of a grid are cards that open the page of the row | They are rows that move sideways |
 | A text that a spreadsheet would run as a formula leaves the app with a `'` before it. A spreadsheet can show the sign, and this app takes it away when it reads the file | It leaves as it is |
 | Undo and redo work for every change of a database | Databases have no undo |
+| A link to a deleted row shows nowhere, comes back when somebody undoes the deletion, and goes with the next change of the cell | The cell keeps the link |
+| A CSV file has the titles of the linked rows | It has their identifiers |
 | What writes in a cell with options, dates or tasks opens in the middle of the page | It opens beside the cell |
 | An image of the internet shows its address and a button, and loads when the person presses it, because its server learns who opened the page | It loads at once |
 | In a calendar, a row with an end can go to another day, and its end moves as many days | Nothing happens |
@@ -275,5 +278,5 @@ AI: chat, writer, search with answers, prompts, transcripts, meeting notes, summ
 ## In the changelog, but not in the code of the original
 
 `CHANGELOG.md` also lists features whose code is not in the repository, so there is nothing to compare with: the views
-Feed, Gallery, List and Chart, groups in a grid, rollups, the fields for persons, the blocks for PDF, audio and Google
+Feed, Gallery, List and Chart, groups in a grid, relations that go both ways, the fields for persons, the blocks for PDF, audio and Google
 Drive, export as PDF, Mermaid diagrams, and widgets for phones.

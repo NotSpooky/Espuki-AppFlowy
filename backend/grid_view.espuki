@@ -49,11 +49,21 @@ core {rows drawn for RowWindow $window of NaturalNumber $count} RowWindow {
   RowWindow [$first first, $count drawn]
 }.
 
-# A field that shows, with its column, so that the cells do not look for it again.
-Struct [$id FieldId, $field Field, $shown ShownField] → GridField.
+# A field that shows, with the column that its cells show, so that they do not look for it again. The one of a link or a
+# rollup has what the app made of other databases.
+Struct [$id FieldId, $field Field, $seen Column, $shown ShownField] → GridField.
 
-core {fields of View $view in Database $database} (List of GridField) {
-  ((view $settings) $fields) keep {not (_ $isHidden)}; map {GridField [$id (_ $field), $field ((field (_ $field) of database)!), $shown _]}
+core {fields that show in TableEditor $editor} (List of GridField) {
+  ((open view of editor) $settings) $fields; keep {not (_ $isHidden)}; map {
+    _ → shown.
+    shown $field → id.
+    GridField [
+      $id id,
+      $field (field id of (editor $database))!,
+      $seen ((field id of (database seen in editor))! $column),
+      $shown shown
+    ]
+  }
 }.
 
 # The texts of a row on a card: its title, and the other fields that have something.
@@ -67,7 +77,7 @@ core {
     $strong [$class ["card-title", "quiet" when (title equals "")]] ((title equals "") match [$true {labels $untitled}, $false {title}]),
     group of (fields map {
       _ → given.
-      (given $field) $column → column.
+      given $seen → column.
       text of row with times in column → words.
       (((given $id) equals primary) or (words equals "")) match [
         $true {no html},
@@ -130,7 +140,7 @@ core {
 core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
   CellPlace [$row row, $field id] → place.
-  (given $field) $column → column.
+  given $seen → column.
   kind of column → kind.
   name of (given $field) in labels → name.
   (editor $selected) equals place → isSelected.
@@ -227,9 +237,8 @@ core {columns for (List of GridField) $fields} U8String {
 }.
 
 core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
-  editor $database → database.
   open view of editor → view.
-  fields of view in database → fields.
+  fields that show in editor → fields.
   (editor $arranged) $rows → rows.
   length of rows → count.
   rows drawn for (editor $window) of count → drawn.
@@ -241,7 +250,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
     $count count,
     $window (editor $window),
     $row chosen,
-    $text ((editor $selected) match [$none {""}, $some {text at _ in database}]),
+    $text ((editor $selected) match [$none {""}, $some {text at _ in (database seen in editor)}]),
     $isWriting ((editor $writing) is there)
   ] → shown.
   $div [

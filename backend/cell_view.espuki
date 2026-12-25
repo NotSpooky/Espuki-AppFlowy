@@ -1,5 +1,12 @@
 # The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
 # the pickers of the system for dates and times, because these are the fields of HTML.
+import "relations.espuki" only [
+  {linked rows of _ in _ to _},
+  {page of the rows in _},
+  NamedDatabase,
+  {title of _ in _}
+].
+
 import "sheets_view.espuki" only [{arrows for _ in _ sending _}].
 
 import "durations.espuki" only [{_ as a duration}].
@@ -24,7 +31,7 @@ import "database.espuki" only [Database, {field _ of _}, {row _ of _}].
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [PageId, RowId].
+import "identifiers.espuki" only [FieldId, PageId, RowId].
 
 import "texts.espuki" only [{_ has _}, {small letters of _}].
 
@@ -36,7 +43,7 @@ import "moments.espuki" only [ClockTime, Day, {day in _}, {time in _}, {_ as _},
 
 import "rich_text.espuki" only [LinkAddress, {link to _}].
 
-import "table_changes.espuki" only [CellChange].
+import "table_changes.espuki" only [KindChange, CellChange].
 
 import "table_editor.espuki".
 
@@ -59,6 +66,8 @@ core {name of kind FieldKind $kind in Labels $labels} U8String {
     $checklist {labels $kindChecklist},
     $media {labels $kindMedia},
     $duration {labels $kindDuration},
+    $relation {labels $kindRelation},
+    $rollup {labels $kindRollup},
     $url {labels $kindUrl},
     $created {labels $kindCreated},
     $modified {labels $kindModified}
@@ -76,6 +85,8 @@ core {sign of FieldKind $kind} U8String {
     $checklist {"✓"},
     $media {"📎"},
     $duration {"⏱"},
+    $relation {"⇄"},
+    $rollup {"Σ"},
     $url {"↗"},
     $created {"◔"},
     $modified {"◕"}
@@ -112,6 +123,8 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
       })
     },
     $duration {((_ $cells) at row) match [$none {no html}, $some {text (_ as a duration)}]},
+    # `relations.espuki` made texts or numbers of these.
+    [$relation, $rollup] {no html},
     [$text, $number, $date, $url, $created, $modified] {text words}
   ]
 }.
@@ -140,6 +153,8 @@ core {link in RowId $row of Column $column} LinkAddress? {
       $checklist,
       $media,
       $duration,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {nothing}
@@ -175,6 +190,8 @@ core {keyboard for FieldKind $kind} U8String {
       $checklist,
       $media,
       $duration,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {"text"}
@@ -446,8 +463,120 @@ core {
   ]
 }.
 
+# --- Links to the rows of another database ---
+
+core {changing FieldId $field with KindChange $change} TableEvent {doing (TableAction [$fieldSet [$field field, $change change]])}.
+
+# The databases that a field can link to.
+core {databases for FieldId $field among (List of NamedDatabase) $databases} (Html of TableEvent) {
+  $ul [$class "actions"] (databases map {
+    $li [$key (U8String of (_ $page))] [
+      $button [
+        $class "wide",
+        $onclick (changing field with (KindChange [$related (_ $page)]))
+      ] (_ $name)
+    ]
+  })
+}.
+
+# A row of the other database: a press makes or takes away the link, and the button beside it opens the row.
+core {
+  link to RowId $row of Database $other on PageId $page for CellPlace $place linked Boolean $isLinked in Labels $labels
+} (Item of TableEvent) {
+  title of row in other → title.
+  (title equals "") match [$true {labels $untitled}, $false {title}] → name.
+  $li [$key (U8String of row), $class "option-row"] [
+    $button [
+      $class ["wide", "chosen" when isLinked],
+      $ariaPressed isLinked,
+      $onclick (doing (TableAction [$linked [$place place, $elsewhere row]]))
+    ] name,
+    $button [
+      $class "icon",
+      $ariaLabel ([labels $openRow, name] separated by ": "),
+      $title (labels $openRow),
+      $onclick (TableEvent [$visited [$page page, $row row]])
+    ] "⤢"
+  ]
+}.
+
+# How many rows without a link the panel shows. The search finds the others.
+core {rows to link at once} NaturalNumber {100}.
+
+core {
+  links of CellPlace $place to Database $other on PageId $page called U8String $name with (List of RowId) $linked and U8String $typed in Labels $labels
+} (Html of TableEvent) {
+  small letters of typed → wanted.
+  linked fold from ((Map [$key RowId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → known.
+  ((main view of other) $rows) keep {
+    ((known at _) equals nothing) and ((small letters of (title of _ in other)) has wanted)
+  } → others.
+  linked keep {(small letters of (title of _ in other)) has wanted} → found.
+  group of [
+    $p [$class "quiet"] [
+      text ([labels $inDatabase, " "] separated by ""),
+      $button [
+        $class "link-like",
+        $onclick (TableEvent [$visited [$page page, $row nothing]])
+      ] name
+    ],
+    $input [
+      $type "search",
+      $class "search",
+      $value typed,
+      $ariaLabel (labels $searchRows),
+      $placeholder (labels $searchRows),
+      $autofocus true,
+      $autocomplete "off",
+      $oninput (with text {doing (TableAction [$typed _])})
+    ] [],
+    ((length of found) equals 0) match [
+      $true {no html},
+      $false {
+        group of [
+          $h3 [] ([labels $linkedRows, " (", U8String of (length of linked), ")"] separated by ""),
+          $ul [$class "actions"] (found map {link to _ of other on page for place linked true in labels})
+        ]
+      }
+    ],
+    ((length of others) equals 0) match [
+      $true {($p [$class "quiet"] (labels $noRows)) when ((length of found) equals 0)},
+      $false {
+        group of [
+          $h3 [] (labels $linkRow),
+          $ul [$class "actions"] ((first (rows to link at once) of others) map {link to _ of other on page for place linked false in labels})
+        ]
+      }
+    ]
+  ]
+}.
+
+core {
+  links of CellPlace $place in TableEditor $editor beside (List of NamedDatabase) $databases in Labels $labels
+} (Html of TableEvent) {
+  (field (place $field) of (editor $database))! $column → column.
+  (page of the rows in column) match [
+    $none {
+      group of [$p [] (labels $chooseDatabase), databases for (place $field) among databases]
+    },
+    $some {
+      _ → page.
+      (first of databases where {(_ $page) equals page}) match [$none {labels $deletedPage}, $some {_ $name}] → name.
+      (database that column links to in editor) match [
+        $none {$p [$role "alert"] (labels $relatedGone)},
+        $some {
+          _ → other.
+          links of place to other on page called name with (linked rows of (place $row) in column to other) and (editor $typed) in labels
+        }
+      ]
+    }
+  ]
+}.
+
 # What writes in a cell that is not only a text.
-core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+core {
+  writer of CellPlace $place in TableEditor $editor beside (List of NamedDatabase) $databases in Labels $labels
+} (Html of TableEvent) {
   editor $database → database.
   (field (place $field) of database) match [
     $none {no html},
@@ -468,6 +597,7 @@ core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html
             $checklist {
               tasks of place with (((_ $cells) at (place $row)) match [$none {[]}, $some {_}]) and (editor $typed) in labels
             },
+            $relation {links of place in editor beside databases in labels},
             [
               $text,
               $number,
@@ -476,6 +606,7 @@ core {writer of CellPlace $place in TableEditor $editor in Labels $labels} (Html
               $multiple,
               $checkbox,
               $url,
+              $rollup,
               $created,
               $modified
             ] {no html}

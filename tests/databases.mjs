@@ -313,6 +313,80 @@ const tests = {
     await app.stop();
   },
 
+  async 'should link the rows of two databases, and gather their numbers'() {
+    const now = await withNew('Grid');
+    let { page } = now;
+    const { folder } = now;
+    const title = () => page.dialog()?.getAttribute('aria-label');
+    const close = async () => {
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no panel');
+    };
+    const add = async (kind) => {
+      page.press('New property');
+      await page.until(() => page.has('Numbers'), 'the types');
+      page.press(kind);
+      await page.until(() => page.fields().includes(kind), `the field ${kind}`);
+    };
+    const openField = async (name) => {
+      page.press(name);
+      await page.until(() => title() === name, `the panel of ${name}`);
+    };
+    // The products and their prices.
+    page.fill('Page name', 'Products');
+    await write(page, 0, 'Name', 'Pen');
+    await write(page, 1, 'Name', 'Ink');
+    await add('Numbers');
+    await write(page, 0, 'Numbers', '2');
+    await write(page, 1, 'Numbers', '3.5');
+    // The orders, which link to them.
+    await page.add('Grid');
+    await page.until(() => page.tree()[0] === 'Untitled' && page.grid && page.rows().every((row) => row === '||☐'), 'the other grid');
+    page.fill('Page name', 'Orders');
+    await write(page, 0, 'Name', 'First');
+    await add('Relation');
+    page.cell(0, 'Relation').querySelector('button').dispatch('click');
+    await page.until(() => page.has('No database selected, please select one first from the list below:'), 'the databases');
+    page.dialog().querySelectorAll('button').find((node) => node.textContent === 'Products').dispatch('click');
+    await page.until(() => page.offers('Pen') && page.offers('Ink'), 'the rows of the other database');
+    page.press('Pen');
+    await page.until(() => page.cell(0, 'Relation').textContent === 'Pen', 'the first link');
+    page.fill('Search', 'in');
+    await page.until(() => !page.offers('Open as a page: Pen') && page.offers('Open as a page: Ink'), 'the rows with the words');
+    page.press('Ink');
+    await page.until(() => page.cell(0, 'Relation').textContent === 'Pen, Ink', 'both links');
+    await close();
+    await add('Rollup');
+    await openField('Rollup');
+    page.choose('Relation', 'Relation');
+    await page.until(() => page.has('Property') && page.all((node) => node.localName === 'select' && node.getAttribute('aria-label') === 'Property').length === 1, 'the properties of the products');
+    page.choose('Property', 'Numbers');
+    await page.until(() => page.cell(0, 'Rollup').textContent === '2, 3.5', 'the values');
+    page.choose('Calculate', 'Sum');
+    await page.until(() => page.cell(0, 'Rollup').textContent === '5.50', 'their sum');
+    await close();
+    // From the link to the page of the row, where somebody deletes it.
+    page.cell(0, 'Relation').querySelector('button').dispatch('click');
+    await page.until(() => page.offers('Open as a page: Pen'), 'the links');
+    page.press('Open as a page: Pen');
+    await page.until(() => page.field('Page name') === undefined && page.offers('← Back to Grid'), 'the page of the row');
+    page.press('← Back to Grid');
+    await page.until(() => page.grid && page.rows().length === 3, 'the products');
+    page.all('.row-menu')[0].dispatch('click');
+    await page.until(() => page.dialog(), 'the menu of the row');
+    page.press('Delete');
+    await page.until(() => page.has('Are you sure you want to delete this row?') || title() === 'Delete', 'the question');
+    page.press('Delete');
+    await page.until(() => page.rows().length === 2, 'the products without the pen');
+    const later = await again(now, folder);
+    page = later.page;
+    page.press('Orders');
+    await page.until(() => page.grid && page.rows()[0]?.startsWith('First'), 'the orders again');
+    assert.equal(page.cell(0, 'Relation').textContent, 'Ink');
+    assert.equal(page.cell(0, 'Rollup').textContent, '3.50');
+    await later.app.stop();
+  },
+
   async 'should start a board with the cards of the original, and move them with the menu and with a drag'() {
     const now = await withNew('Board');
     const { page, folder } = now;

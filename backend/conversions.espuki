@@ -65,6 +65,8 @@ core {options of Cell? $cell in Column $column} (List of SelectOption) {
           $media,
           $url,
           $duration,
+          $relation,
+          $rollup,
           $created,
           $modified
         ] {[]}
@@ -80,7 +82,17 @@ core {names of the parts of Cell $cell} U8String? {
   cell match [
     $checklist {(U8String?) of ((_ map {_ $name}) separated by ",")},
     $media {(U8String?) of ((_ map {_ $name}) separated by ", ")},
-    [$text, $number, $date, $single, $multiple, $checkbox, $url, $duration] {nothing}
+    [
+      $text,
+      $number,
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $url,
+      $duration,
+      $relation
+    ] {nothing}
   ]
 }.
 
@@ -108,6 +120,8 @@ core {text of RowId $row with RowTimes $times in Column $column} U8String {
     [$checklist, $media] {names of the parts of row in column},
     # Only the minutes, as in the files of the original.
     $duration {((_ $cells) at row) match [$none {""}, $some {U8String of _}]},
+    # `relations.espuki` turns these columns into others that have what a person sees.
+    [$relation, $rollup] {""},
     $created {(times $created) shown in (_ $settings)},
     $modified {(times $modified) shown in (_ $settings)}
   ]
@@ -221,17 +235,28 @@ core {FieldKind $before turns into FieldKind $after} Boolean {
     $text {
       after match [
         [$number, $date, $single, $multiple, $checkbox, $url] {true},
-        [$text, $checklist, $media, $duration, $created, $modified] {false}
+        [$text, $checklist, $media, $duration, $relation, $rollup, $created, $modified] {false}
       ]
     },
     [$number, $date, $checklist, $url, $media, $duration] {isText},
     [$single, $multiple, $checkbox] {
       after match [
         [$text, $single, $multiple, $checkbox] {true},
-        [$number, $date, $checklist, $url, $media, $duration, $created, $modified] {false}
+        [
+          $number,
+          $date,
+          $checklist,
+          $url,
+          $media,
+          $duration,
+          $relation,
+          $rollup,
+          $created,
+          $modified
+        ] {false}
       ]
     },
-    [$created, $modified] {false}
+    [$relation, $rollup, $created, $modified] {false}
   ]
 }.
 
@@ -255,7 +280,7 @@ core {cell in U8String $text for FieldKind $kind} Cell? {
           (names in text) map {option named _ in options}; keep {_ is there}; map {_! $id} → ids.
           ((length of ids) equals 0) match [$true {nothing}, $false {Cell [$multiple ids]}]
         },
-        [$checklist, $media, $duration, $created, $modified] {nothing}
+        [$checklist, $media, $duration, $relation, $rollup, $created, $modified] {nothing}
       ]
     }
   ]
@@ -274,9 +299,10 @@ core {rows in Column $column} (List of RowId) {
       $checklist,
       $media,
       $url,
-      $duration
+      $duration,
+      $relation
     ] {(entries of (_ $cells)) map {_ $key}},
-    [$created, $modified] {[]}
+    [$rollup, $created, $modified] {[]}
   ]
 }.
 
@@ -292,6 +318,8 @@ core {options of kind FieldKind $kind} (List of SelectOption)? {
       $media,
       $url,
       $duration,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {nothing}
@@ -311,6 +339,8 @@ core {FieldKind $kind with options (List of SelectOption) $options} FieldKind {
       $media,
       $url,
       $duration,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {kind}

@@ -69,6 +69,10 @@ the file of a page (`kept.espuki`) and the flush are the ones of documents.
 A day (`moments.espuki`) is a day of the calendar and not an instant, so a date stays the same in every time zone. The
 times of the app, such as when a row was created, are instants with the offset of the place where they happened.
 
+**A link to a row of another database** is the name of that row. The app reads the other databases when it opens one that links
+to them, and `relations.espuki` makes a second database where the links are titles and the rollups numbers or texts. Filters,
+sorts, calculations, cards and CSV files read that one, so only rows that exist can show. Nothing ever writes in it.
+
 **The page only has the rows near the ones in sight.** The program makes the rows around the ones in sight, and
 `ui/grid.js` says which ones those are. It also turns the arrows, Enter and Escape into messages. Everything else of a
 database is components in Espuki. On a small screen the same rows are cards, which open the page of the row.
@@ -155,6 +159,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `amounts.espuki`, `moments.espuki` | Numbers with their formats, and days, times and instants |
 | `durations.espuki` | The time that something takes, as `90` or `1h 30m` |
 | `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
+| `relations.espuki` | Links to the rows of other databases, rollups, and the database with what both show |
 | `known_workspaces.espuki` | The workspaces of a person with their folders, and which path can be one |
 | `kept_files.espuki` | Where each thing of a workspace is in its folder |
 | `moving_data.espuki` | Copies the files of a workspace to another folder, and compares them |
@@ -277,6 +282,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `trails.espuki` | Tabs, and the ways back and forward |
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
+| `relations.espuki` | Links, rows that are gone, and what a rollup makes of the linked rows |
 | `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
 | `kept.espuki`, `files.espuki`, `saving.espuki` | Files that are whole, cut or damaged, a full disk, and when lines are flushed |
 | `changes.espuki` | Undo, redo and saving after random actions |

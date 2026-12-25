@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "relations.espuki" only [{_ is known in _}, {pages related to _}].
+
 import "first_databases.espuki" only [
   {layout words in _ with weeks from _},
   {first database as _ in _ with weeks from _ and _ at _}
@@ -160,6 +162,7 @@ import "moments.espuki" only [DateFormat, {day of _}, Day, Moment].
 import "table_actions.espuki" only [{_ after _ with _ at _}].
 
 import "table_editor.espuki" only [
+  {_ with the related _ of _ at _},
   {editor of _ of the page _ with _ at _},
   {_ with _ done},
   GridMessage,
@@ -424,6 +427,8 @@ Sum [
   $readRow DocumentSpot,
   # The database of a block of the open document.
   $readDatabase PageId,
+  # The databases that the fields of the open ones link to.
+  $readRelated Nothing,
   $forget (List of PageId),
   $forgetRows (List of RowPage),
   # Waits until the disk has some files, or sends `$flushed` after a moment.
@@ -870,6 +875,59 @@ core {databases to read in App $app} (List of PageId) {
   ]
 }.
 
+# --- The databases that the open ones link to ---
+
+core {open databases in App $app} (List of OpenDatabase) {
+  (pages with open databases in app) map {database of _ in app}; keep {_ is there}; map {_!}
+}.
+
+# The pages that the fields of the open databases link to and that the app did not try to read. A database can link to
+# itself, and it has its own rows already.
+core {related pages to read in App $app} (List of PageId) {
+  flattened ((open databases in app) map {
+    _ $editor → editor.
+    (pages related to (editor $database)) keep {(not (_ equals (editor $page))) and (not (_ is known in (editor $related)))}
+  })
+}.
+
+# The open databases that link to a page, with what it has now, or without it when the app cannot read it.
+core {App $app with the related Database? $database of PageId $page at Moment $now} App {
+  (pages with open databases in app) fold from app {
+    _ → step.
+    step $accumulated → next.
+    step $item → holder.
+    (database of holder in next) match [
+      $none {next},
+      $some {
+        _ → open.
+        open $editor → editor.
+        ((not (holder equals page)) and ((pages related to (editor $database)) contains page)) match [
+          $true {
+            next with (open with [$editor (editor with the related database of page at now)]) of holder
+          },
+          $false {next}
+        ]
+      }
+    ]
+  }
+}.
+
+# The app after it read the file of a database that another one links to. The links of a file that nobody can read show
+# nothing, and stay as they are.
+core {
+  App $app with the related file of PageId $page having (Result of U8String or U8String) $read at Moment $now
+} App {
+  read match [
+    $failed {nothing},
+    $succeeded {(database in the file _) match [$damaged {nothing}, $kept {_ $value}]}
+  ] → (Database?) database.
+  app with the related database of page at now
+}.
+
+core {Step $step reading the related databases} Step {
+  ((length of (related pages to read in (step $app))) equals 0) match [$true {step}, $false {step and then (Task [$readRelated nothing])}]
+}.
+
 core {Step $step reading the databases of its document} Step {
   (databases to read in (step $app)) fold from step {(_ $accumulated) and then (Task [$readDatabase (_ $item)])}
 }.
@@ -1302,7 +1360,9 @@ core {
       ((hasChanged and (page is locked in app)) or ((not stays) and ((app $problem) is there))) match [
         $true {app alone},
         $false {
-          app with (database with [$editor next]) of page → changed.
+          app with (database with [$editor next]) of page → alone.
+          # Other databases of the document can link to the rows of this one.
+          hasChanged match [$true {alone with the related (next $database) of page at now}, $false {alone}] → changed.
           stays match [$true {changed alone}, $false {changed going to the row (next $row) of page}]
         }
       ]
@@ -1352,7 +1412,18 @@ core {
         $some {app doing (TableAction [$said _]) in the database of page at now}
       ]
     },
-    $leftTitle {(app changing its editor with {_ entered from the title}) alone}
+    $leftTitle {(app changing its editor with {_ entered from the title}) alone},
+    $visited {
+      _ → visited.
+      # The database can be gone since the page drew the link.
+      ((page of (app $workspace)) is there) and (((visited $page) of (app $workspace)) is there) → isThere.
+      isThere match [
+        $true {
+          app opening (PageSpot [$page (visited $page), $row (visited $row), $block nothing])
+        },
+        $false {app alone}
+      ]
+    }
   ]
 }.
 
@@ -1607,7 +1678,7 @@ core {App $after following its blocks since App $before} App {
 core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
-  (step with [$app (((step $app) unless the lock of ready) following its blocks since ready)]) reading the databases of its document
+  (step with [$app (((step $app) unless the lock of ready) following its blocks since ready)]) reading the databases of its document; _ reading the related databases
 }.
 
 core {App $app answering AppEvent $event at Moment $moment} Step {

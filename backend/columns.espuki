@@ -9,7 +9,7 @@ import "blocks.espuki" only [Attachment].
 
 import "amounts.espuki" only [Amount, AmountFormat, {_ as _}].
 
-import "identifiers.espuki" only [OptionId, RowId].
+import "identifiers.espuki" only [FieldId, PageId, OptionId, RowId].
 
 import "moments.espuki" only [ClockTime, DateFormat, Day, TimeFormat].
 
@@ -47,6 +47,25 @@ Struct [$date DateFormat, $time TimeFormat] → DateShape.
 
 Struct [$shape DateShape, $hasTime Boolean] → MomentShape.
 
+# What a view shows below a column, and what a rollup makes of the cells that it gathers.
+Sum [
+  $average Nothing,
+  $max Nothing,
+  $median Nothing,
+  $min Nothing,
+  $sum Nothing,
+  $count Nothing,
+  $countEmpty Nothing,
+  $countNonEmpty Nothing
+] → Calculation.
+
+# The page of the database whose rows a field links to, once the person chose it.
+Struct [$page PageId?] → RelationShape.
+
+# What a rollup gathers: the field of the same database with the links, a field of the rows there, and what it makes of
+# their cells, or their texts. A field of another database is always in `$elsewhere`.
+Struct [$relation FieldId?, $elsewhere FieldId?, $calculation Calculation?] → RollupShape.
+
 # A cell with something in it. An empty cell is not there.
 Sum [
   $text U8String,
@@ -59,7 +78,8 @@ Sum [
   $url U8String,
   $media (List of Attachment),
   # The time that something takes, in minutes.
-  $duration NaturalNumber
+  $duration NaturalNumber,
+  $relation (List of RowId)
 ] → Cell.
 
 # --- Columns ---
@@ -77,7 +97,9 @@ Sum [
   $url (ColumnOf Nothing and U8String),
   $media (ColumnOf Nothing and (List of Attachment)),
   $duration (ColumnOf Nothing and NaturalNumber),
-  # The rows know these times, so the columns have no cells: no value has the type Never.
+  $relation (ColumnOf RelationShape and (List of RowId)),
+  # These columns have no cells, since the app computes what they show: no value has the type Never.
+  $rollup (ColumnOf RollupShape and Never),
   $created (ColumnOf MomentShape and Never),
   $modified (ColumnOf MomentShape and Never)
 ] → Column.
@@ -94,6 +116,8 @@ Sum [
   $url Nothing,
   $media Nothing,
   $duration Nothing,
+  $relation RelationShape,
+  $rollup RollupShape,
   $created MomentShape,
   $modified MomentShape
 ] → FieldKind.
@@ -132,6 +156,8 @@ core {empty column for FieldKind $kind} Column {
     $url {Column [$url (empty column of U8String with nothing)]},
     $media {Column [$media (empty column of (List of Attachment) with nothing)]},
     $duration {Column [$duration (empty column of NaturalNumber with nothing)]},
+    $relation {Column [$relation (empty column of (List of RowId) with _)]},
+    $rollup {Column [$rollup (empty column of Never with _)]},
     $created {Column [$created (empty column of Never with _)]},
     $modified {Column [$modified (empty column of Never with _)]}
   ]
@@ -141,11 +167,11 @@ core {name of kind FieldKind $kind} U8String {kind match {U8String of (_ $name)}
 
 core {Column $column has the kind of FieldKind $kind} Boolean {(name of kind (kind of column)) equals (name of kind kind)}.
 
-# The cell of a row under the name of its kind. The kinds of the times that a row knows have no cells.
+# The cell of a row under the name of its kind. A rollup and the times that a row knows have no cells.
 core {
   cell under Symbol $name of RowId $row in (ColumnOf (Type $settings) and (Type $cell)) $column
 } Cell? {
-  (["created", "modified"] contains (U8String of name)) match [
+  (["created", "modified", "rollup"] contains (U8String of name)) match [
     $true {nothing},
     $false {((column $cells) at row) match [$none {nothing}, $some {Cell [name _]}]}
   ]

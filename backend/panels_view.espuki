@@ -1,5 +1,7 @@
 # What opens over a database: the menus of fields, rows, groups and views, the filters, the sorts and the calculations.
 # Everything that a person can do with a drag is also here.
+import "relations.espuki" only [{_ can be gathered}, NamedDatabase].
+
 import "named_days.espuki" only [{name _ of _}].
 
 import "types" only [{_ in _}].
@@ -14,7 +16,7 @@ import "cell_view.espuki".
 
 import "columns.espuki".
 
-import "conversions.espuki" only [{option _ in _}, {option colors}, {options of kind _}].
+import "conversions.espuki" only [Field, {option _ in _}, {option colors}, {options of kind _}].
 
 import "csv.espuki" only [{csv of _ in _}].
 
@@ -68,6 +70,10 @@ core {kinds to choose} (List of FieldKind) {
     FieldKind [$checklist nothing],
     FieldKind [$media nothing],
     FieldKind [$url nothing],
+    FieldKind [$relation (RelationShape [$page nothing])],
+    FieldKind [
+      $rollup (RollupShape [$relation nothing, $elsewhere nothing, $calculation nothing])
+    ],
     FieldKind [$created noted],
     FieldKind [$modified noted]
   ]
@@ -102,8 +108,6 @@ core {kinds for FieldId $field in Labels $labels} (Html of TableEvent) {
     })
   ]
 }.
-
-core {changing FieldId $field with KindChange $change} TableEvent {doing (TableAction [$fieldSet [$field field, $change change]])}.
 
 core {date formats in Labels $labels} (List of (Struct [$format DateFormat, $name U8String])) {
   [
@@ -183,10 +187,97 @@ core {
   ]
 }.
 
+# One of some fields, or none of them yet.
 core {
-  settings of FieldId $field as FieldKind $kind with U8String $typed in Labels $labels
+  choice of a field called U8String $name among (List of (Struct [$id FieldId, $field Field])) $fields chosen FieldId? $chosen giving (Block [$input FieldId?, $result TableEvent]) $give in Labels $labels
 } (Html of TableEvent) {
+  choice of name among ([
+    (Alternative of TableEvent) [
+      $name (labels $noDatabase),
+      $event (give of nothing),
+      $isChosen (chosen equals nothing)
+    ]
+  ] followed by (fields map {
+    _ → listed.
+    (Alternative of TableEvent) [
+      $name (name of (listed $field) in labels),
+      $event (give of (listed $id)),
+      $isChosen (chosen equals (listed $id))
+    ]
+  }))
+}.
+
+# What a rollup gathers: a relation of this database, a property of the rows there, and what it makes of them.
+core {
+  settings of the rollup FieldId $field with RollupShape $shape in TableEditor $editor in Labels $labels
+} (Html of TableEvent) {
+  editor $database → database.
+  {changing field with (KindChange [$gathered _])} → (Block [$input RollupShape, $result TableEvent]) giving.
+  (entries of (database $fields)) keep {($relation in ((_ $value) $column)) is there}; map {[$id (_ $key), $field (_ $value)]} → (List of (Struct [$id FieldId, $field Field])) relations.
+  (shape $relation) match [$none {nothing}, $some {field _ of database}] → (Field?) link.
+  link match [$none {nothing}, $some {database that (_ $column) links to in editor}] → (Database?) other.
+  group of [
+    $p [$class "quiet"] (labels $rollupHint),
+    choice of a field called (labels $kindRelation) among relations chosen (shape $relation) giving {
+      giving of (RollupShape [$relation _, $elsewhere nothing, $calculation (shape $calculation)])
+    } in labels,
+    other match [
+      $none {no html},
+      $some {
+        _ → there.
+        (entries of (there $fields)) keep {(kind of ((_ $value) $column)) can be gathered}; map {[$id (_ $key), $field (_ $value)]} → (List of (Struct [$id FieldId, $field Field])) able.
+        (shape $elsewhere) match [$none {nothing}, $some {field _ of there}] → (Field?) target.
+        group of [
+          choice of a field called (labels $rollupProperty) among able chosen (shape $elsewhere) giving {giving of (shape with [$elsewhere _, $calculation nothing])} in labels,
+          target match [
+            $none {no html},
+            $some {
+              kind of (_ $column) → kind.
+              choice of (labels $calculate) among ([
+                (Alternative of TableEvent) [
+                  $name (labels $rollupValues),
+                  $event (giving of (shape with [$calculation nothing])),
+                  $isChosen ((shape $calculation) equals nothing)
+                ]
+              ] followed by (((calculations) keep {_ is for kind}) map {
+                _ → calculation.
+                (Alternative of TableEvent) [
+                  $name (name of calculation in labels),
+                  $event (giving of (shape with [$calculation calculation])),
+                  $isChosen ((shape $calculation) equals calculation)
+                ]
+              }))
+            }
+          ]
+        ]
+      }
+    ]
+  ]
+}.
+
+core {
+  settings of FieldId $field as FieldKind $kind in TableEditor $editor beside (List of NamedDatabase) $databases in Labels $labels
+} (Html of TableEvent) {
+  editor $typed → typed.
   kind match [
+    $relation {
+      _ $page → page.
+      choice of (labels $relatedDatabase) among ([
+        (Alternative of TableEvent) [
+          $name (labels $noDatabase),
+          $event (changing field with (KindChange [$related nothing])),
+          $isChosen (page equals nothing)
+        ]
+      ] followed by (databases map {
+        _ → listed.
+        (Alternative of TableEvent) [
+          $name (listed $name),
+          $event (changing field with (KindChange [$related (listed $page)])),
+          $isChosen (page equals (listed $page))
+        ]
+      }))
+    },
+    $rollup {settings of the rollup field with _ in editor in labels},
     $number {
       _ → chosen.
       choice of (labels $numberFormat) among ((amount formats) map {
@@ -204,7 +295,9 @@ core {
   ]
 }.
 
-core {menu of field FieldId $id in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+core {
+  menu of field FieldId $id in TableEditor $editor beside (List of NamedDatabase) $databases in Labels $labels
+} (Html of TableEvent) {
   editor $database → database.
   id equals (database $primary) → isPrimary.
   (first of (((open view of editor) $settings) $fields) where {(_ $field) equals id}) → shown.
@@ -226,7 +319,7 @@ core {menu of field FieldId $id in TableEditor $editor in Labels $labels} (Html 
           text ([labels $propertyType, name of kind kind in labels] separated by ": ")
         ],
         ($p [$class "quiet"] (labels $primaryType)) when isPrimary,
-        settings of id as kind with (editor $typed) in labels,
+        settings of id as kind in editor beside databases in labels,
         shown match [
           $none {no html},
           $some {
@@ -341,7 +434,7 @@ core {Calculation $calculation is for FieldKind $kind} Boolean {
 }.
 
 core {calculations for FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
-  (field field of (editor $database)) match [
+  (field field of (database seen in editor)) match [
     $none {no html},
     $some {
       kind of (_ $column) → kind.
@@ -689,7 +782,7 @@ core {filter at FilterSpot $spot of TableEditor $editor in Labels $labels} (Html
     $none {no html},
     $some {
       _ → filter.
-      (field (filter $field) of (editor $database))! → given.
+      (field (filter $field) of (database seen in editor))! → given.
       (options of kind (kind of (given $column))) match [$none {[]}, $some {_}] → (List of SelectOption) options.
       panel ([labels $filter, name of given in labels] separated by ": ") in labels around [
         condition (filter $condition) at spot for options in labels,
@@ -704,7 +797,7 @@ core {filter at FilterSpot $spot of TableEditor $editor in Labels $labels} (Html
 core {
   new filter at (List of NaturalNumber) $path in TableEditor $editor in Labels $labels
 } (Html of TableEvent) {
-  editor $database → database.
+  database seen in editor → database.
   panel (labels $addFilter) in labels around [
     $ul [$class "actions"] ((all fields of editor) map {
       _ → id.
@@ -1025,7 +1118,7 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
 }.
 
 core {export of TableEditor $editor as U8String $title in Labels $labels} (Html of TableEvent) {
-  csv of (open view of editor) in (editor $database) → written.
+  csv of (open view of editor) in (database seen in editor) → written.
   panel (labels $exportCsv) in labels around [
     $p [$class "quiet"] (labels $exportHint),
     widget (url "files.js") showing (json from (FileWidget [
@@ -1041,7 +1134,9 @@ core {export of TableEditor $editor as U8String $title in Labels $labels} (Html 
 
 # --- The open panel ---
 
-core {panel of TableEditor $editor for page U8String $title in Labels $labels} (Html of TableEvent) {
+core {
+  panel of TableEditor $editor for page U8String $title beside (List of NamedDatabase) $databases in Labels $labels
+} (Html of TableEvent) {
   (editor $panel) match [
     $nothing {no html},
     $cell {
@@ -1049,7 +1144,7 @@ core {panel of TableEditor $editor for page U8String $title in Labels $labels} (
       (field (place $field) of (editor $database)) match [
         $none {no html},
         $some {
-          panel (name of _ in labels) in labels around [writer of place in editor in labels]
+          panel (name of _ in labels) in labels around [writer of place in editor beside databases in labels]
         }
       ]
     },
@@ -1061,7 +1156,7 @@ core {panel of TableEditor $editor for page U8String $title in Labels $labels} (
       (((open view of editor) $settings) $layout) match [$grid {labels $deleteRow}, [$board, $calendar] {labels $deleteCard}] → question.
       asking question answered by (labels $delete) sending (TableAction [$rowRemoved row]) in labels
     },
-    $field {menu of field _ in editor in labels},
+    $field {menu of field _ in editor beside databases in labels},
     $newField {new field at _ in labels},
     $kind {kinds for _ in labels},
     $deleteField {

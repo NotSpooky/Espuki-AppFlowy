@@ -195,6 +195,8 @@ core {
               $url,
               $media,
               $duration,
+              $relation,
+              $rollup,
               $created,
               $modified
             ] {false}
@@ -225,6 +227,10 @@ core {
       _ → shown.
       (shown $isShown) match [$true {time of now}, $false {nothing}] → (ClockTime?) time.
       editor doing (changing (shown $place) with (CellChange [$timeShown time]) in database at now) at now
+    },
+    $linked {
+      _ → pressed.
+      editor pressing the row (pressed $elsewhere) for (pressed $place) at now
     },
     $rowAdded {
       _ → added.
@@ -338,7 +344,9 @@ core {
           $numbers,
           $dates,
           $times,
-          $hasTime
+          $hasTime,
+          $related,
+          $gathered
         ] {editor $panel}
       ] → panel.
       (editor with [$panel panel]) doing (changing (set $field) with (set $change) in database) at now
@@ -413,7 +421,9 @@ core {subject of TableAction $action} Subject? {
           $numbers,
           $dates,
           $times,
-          $hasTime
+          $hasTime,
+          $related,
+          $gathered
         ] {nothing}
       ]
     },
@@ -479,6 +489,7 @@ core {subject of TableAction $action} Subject? {
       $optionMade,
       $itemMade,
       $timeShown,
+      $linked,
       $rowAdded,
       $rowDuplicated,
       $rowRemoved,
@@ -513,7 +524,8 @@ core {subject of TableAction $action} Subject? {
   ]
 }.
 
-# The names of a type inside a value, such as the fields that an action is about.
+# The names of a type inside a value, such as the fields that an action is about. What is in `$elsewhere` is of another
+# database.
 core {names of Type $wanted in (Type $given) $value} (List of wanted) {
   (given equals wanted) match [
     $true {[value]},
@@ -522,7 +534,7 @@ core {names of Type $wanted in (Type $given) $value} (List of wanted) {
         $struct {
           flattened (_ map {
             _ $name → name.
-            names of wanted in (value name)
+            (name equals $elsewhere) match [$true {(List of wanted) of []}, $false {names of wanted in (value name)}]
           })
         },
         $sum {

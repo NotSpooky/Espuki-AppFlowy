@@ -163,7 +163,9 @@ core {day of RowId $row in Column $column of Database $database} Day? {
       $checklist,
       $media,
       $url,
-      $duration
+      $duration,
+      $relation,
+      $rollup
     ] {nothing}
   ]
 }.
@@ -180,6 +182,8 @@ core {written RowId $row in Column $column} U8String {
       $checklist,
       $media,
       $duration,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {""}
@@ -201,6 +205,8 @@ core {amount of RowId $row in Column $column} Amount? {
       $checkbox,
       $checklist,
       $media,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {nothing}
@@ -220,6 +226,8 @@ core {RowId $row is checked in Column $column} Boolean {
       $checklist,
       $media,
       $duration,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {false}
@@ -239,6 +247,8 @@ core {items of RowId $row in Column $column} (List of ChecklistItem) {
       $multiple,
       $media,
       $duration,
+      $relation,
+      $rollup,
       $created,
       $modified
     ] {[]}
@@ -414,6 +424,8 @@ core {(List of RowId) $rows after Sort $sort in Database $database} (List of Row
         ((length of (files of _ in column)) greater than 0) match [$true {(Integer?) of 1}, $false {nothing}]
       } backwards isDescending
     },
+    # A view sorts the columns that `relations.espuki` makes of these.
+    [$relation, $rollup] {rows},
     $created {
       rows by {(Integer?) of (((times of _ in database) $created) $milliseconds)} backwards isDescending
     },
@@ -495,7 +507,7 @@ core {
         $some {[GroupKey [$day (start of the group of _ by dates at today)]]}
       ]
     },
-    [$text, $number, $checklist, $media, $duration] {[]}
+    [$text, $number, $checklist, $media, $duration, $relation, $rollup] {[]}
   ] → keys.
   ((length of keys) equals 0) match [$true {[none]}, $false {keys}]
 }.
@@ -513,7 +525,9 @@ core {FieldKind $kind is of a date} Boolean {
       $checklist,
       $url,
       $media,
-      $duration
+      $duration,
+      $relation,
+      $rollup
     ] {false}
   ]
 }.
@@ -522,7 +536,7 @@ core {FieldKind $kind is of a date} Boolean {
 core {FieldKind $kind can make groups} Boolean {
   kind match [
     [$single, $multiple, $checkbox, $url, $date, $created, $modified] {true},
-    [$text, $number, $checklist, $media, $duration] {false}
+    [$text, $number, $checklist, $media, $duration, $relation, $rollup] {false}
   ]
 }.
 
@@ -540,7 +554,9 @@ core {groups without rows in Column $column} (List of GroupKey) {
       $number,
       $checklist,
       $media,
-      $duration
+      $duration,
+      $relation,
+      $rollup
     ] {[none]}
   ]
 }.
@@ -610,7 +626,17 @@ core {options of Cell? $cell} (List of OptionId) {
       _ match [
         $multiple {_},
         $single {[_]},
-        [$text, $number, $date, $checkbox, $checklist, $media, $url, $duration] {[]}
+        [
+          $text,
+          $number,
+          $date,
+          $checkbox,
+          $checklist,
+          $media,
+          $url,
+          $duration,
+          $relation
+        ] {[]}
       ]
     }
   ]
@@ -809,7 +835,14 @@ core {filters for a new row in FilterGroup $group} (List of Filter) {
 core {cells that pass in View $view of Database $database} (List of FieldCell) {
   filters for a new row in (filters of (view $settings)); map {
     _ → filter.
-    (cell that passes filter in database) match [$none {nothing}, $some {FieldCell [$field (filter $field), $cell _]}]
+    (cell that passes filter in database) match [
+      $none {nothing},
+      $some {
+        _ → cell.
+        # A filter of a rollup compares a number or a text, and nobody writes in the rollup.
+        (((field (filter $field) of database)! $column) having cell for ((view $rows) at 0)) match [$none {nothing}, $some {FieldCell [$field (filter $field), $cell cell]}]
+      }
+    ]
   }; keep {_ is there}; map {_!} → cells.
   # Two filters of one field give one cell.
   cells fold from ((List of FieldCell) of []) {

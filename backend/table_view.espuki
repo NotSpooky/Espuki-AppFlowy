@@ -1,8 +1,10 @@
 # The page of a database: its views, what a person does with the open one, and the grid or the board.
 
+import "relations.espuki" only [NamedDatabase].
+
 import "calendar_view.espuki" only [{calendar of _ in _}].
 
-import "panels_view.espuki" only [{panel of _ for page _ in _}].
+import "panels_view.espuki" only [{panel of _ for page _ beside _ in _}].
 
 import "board_view.espuki" only [{board of _ in _}].
 
@@ -105,7 +107,9 @@ core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   ]
 }.
 
-core {table of TableEditor $editor for page U8String $title in Labels $labels} (Html of TableEvent) {
+core {
+  table of TableEditor $editor for page U8String $title beside (List of NamedDatabase) $databases in Labels $labels
+} (Html of TableEvent) {
   group of [
     tabs of editor in labels,
     tools of editor in labels,
@@ -114,6 +118,6 @@ core {table of TableEditor $editor for page U8String $title in Labels $labels} (
       $board {board of editor in labels},
       $calendar {calendar of editor in labels}
     ],
-    panel of editor for page title in labels
+    panel of editor for page title beside databases in labels
   ]
 }.

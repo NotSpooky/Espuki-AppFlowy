@@ -1,0 +1,177 @@
+# Links to the rows of another database, and what a rollup makes of them. `update_relation_cell_test` of the original
+# (`event_test.rs` of `event-integration-test`) adds and removes links. A link to a row that is not there is a mistake here,
+# on purpose, and the original keeps it. The code of the original has no rollups, so their results come from the
+# calculations below a column, which it has: with two decimals (`services/calculations/service.rs`).
+import "types" only [{_ in _}].
+
+import "../backend/amounts.espuki" only [AmountFormat].
+
+import "../backend/columns.espuki".
+
+import "../backend/csv.espuki" only [{csv of _ in _}].
+
+import "../backend/database.espuki".
+
+import "../backend/identifiers.espuki" only [FieldId, PageId, {names from _}, {new page _ after _}].
+
+import "../backend/moments.espuki" only [Moment].
+
+import "../backend/relations.espuki".
+
+import "../backend/table_changes.espuki" only [KindChange, SettingsChange].
+
+import "../backend/table_editor.espuki".
+
+import "tools/cases.espuki".
+
+import "tools/sheet.espuki".
+
+import "tools/table_use.espuki".
+
+core {products page} PageId {new page 1 after (names from "00ff00ff")}.
+
+core {copy page} PageId {new page 7 after (names from "00ff00ff")}.
+
+core {products} Database {
+  database with [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "Price", $kind (FieldKind [$number (AmountFormat [$usd nothing])])],
+    TestField [$name "Sold", $kind (FieldKind [$checkbox nothing])]
+  ] and rows ["Pen|2|true", "Ink|3.5|false", "Paper||false", "|10|true"]
+}.
+
+core {rollup of FieldId? $field by Calculation? $calculation} FieldKind {
+  FieldKind [
+    $rollup (RollupShape [$relation (field 1), $elsewhere field, $calculation calculation])
+  ]
+}.
+
+# Orders with a link to the products and a rollup.
+core {orders with FieldKind $kind} TableEditor {
+  (grid of (database with [
+    TestField [$name "Order", $kind (FieldKind [$text nothing])],
+    TestField [
+      $name "Products",
+      $kind (FieldKind [$relation (RelationShape [$page (products page)])])
+    ],
+    TestField [$name "Total", $kind kind]
+  ] and rows ["First||", "Second||", "Third||"])) with the related (products) of (products page) at (Moment [$milliseconds 0, $offset 0])
+}.
+
+core {orders} TableEditor {orders with (rollup of (field 1) by (Calculation [$sum nothing]))}.
+
+core {
+  (TableEditor) $editor pressing NaturalNumber $product for the order NaturalNumber $order
+} TableEditor {
+  editor then (TableAction [
+    $linked [
+      $place (CellPlace [$row (row order), $field (field 1)]),
+      $elsewhere (row product)
+    ]
+  ])
+}.
+
+# The first order with the pen and the ink, and the second one with the paper.
+core {(TableEditor) $editor with some links} TableEditor {
+  ((editor pressing 0 for the order 0) pressing 1 for the order 0) pressing 2 for the order 1
+}.
+
+# What the rows of a field show, in the order of the view.
+core {shown NaturalNumber $place in (TableEditor) $editor} U8String {((editor $arranged) $rows) in field place of (database seen in editor)}.
+
+core {(TableEditor) $editor after the products become Database? $database} TableEditor {
+  editor with the related database of (products page) at (Moment [$milliseconds 0, $offset 0])
+}.
+
+core {products without NaturalNumber $place} Database {
+  ((products) after (DatabaseOperation [$rowRemoved (row (row place) with its cells in (products))!]))!
+}.
+
+core {links of the order NaturalNumber $order in (TableEditor) $editor} U8String {
+  (cell of (row order) and (field 1) in (editor $database)) match [
+    $none {"0"},
+    $some {($relation in _) match [$none {"no links"}, $some {U8String of (length of _)}]}
+  ]
+}.
+
+core {rollup by Calculation? $calculation of NaturalNumber $place} U8String {
+  shown 2 in ((orders with (rollup of (field place) by calculation)) with some links)
+}.
+
+core {
+  (TableEditor) $editor with the filter Condition $condition of NaturalNumber $place
+} TableEditor {
+  editor then (TableAction [
+    $view (SettingsChange [
+      $filterAdded [$path [], $filter (Filter [$field (field place), $condition condition])]
+    ])
+  ])
+}.
+
+core {titles in (TableEditor) $editor} U8String {shown 0 in editor}.
+
+core {number of filters in (TableEditor) $editor} U8String {
+  U8String of (length of (all filters in (filters of ((open view of editor) $settings))))
+}.
+
+core {text condition U8String $value} Condition {Condition [$text [$how (TextCondition [$contains nothing]), $value value]]}.
+
+core {above U8String $value} Condition {Condition [$number [$how (NumberCondition [$greater nothing]), $value value]]}.
+
+core {(TableEditor) $editor with other products} TableEditor {
+  editor then (TableAction [
+    $fieldSet [
+      $field (field 1),
+      $change (KindChange [$related (new page 2 after (names from "00ff00ff"))])
+    ]
+  ])
+}.
+
+core {cases of links} (List of Case) {
+  (orders) with some links → linked.
+  [
+    it should "show the titles of the rows in the order of the presses" giving (shown 1 in linked) as "Pen, Ink,Paper,",
+    it should "take a link away with a second press" giving (shown 1 in (linked pressing 0 for the order 0)) as "Ink,Paper,",
+    it should "have an empty cell after the last link goes" giving (links of the order 1 in (linked pressing 2 for the order 1)) as "0",
+    it should "show a word for a row without a title" giving (shown 1 in ((orders) pressing 3 for the order 2)) as ",,Untitled",
+    it should "not link to a row that is not there" giving (shown 1 in ((linked after the products become (products without 0)) pressing 0 for the order 2)) as "Ink,Paper,",
+    it should "not show a row that somebody deleted" giving (shown 1 in (linked after the products become (products without 0))) as "Ink,Paper,",
+    it should "show it again when it comes back" giving (shown 1 in ((linked after the products become (products without 0)) after the products become (products))) as "Pen, Ink,Paper,",
+    it should "leave out a deleted row with the next change" giving (links of the order 0 in ((linked after the products become (products without 0)) pressing 2 for the order 0)) as "2",
+    it should "show nothing when nobody can read the other database" giving (shown 1 in (linked after the products become nothing)) as ",,",
+    it should "keep the links when nobody can read the other database" giving (links of the order 0 in (linked after the products become nothing)) as "2",
+    it should "take back a link with undo" giving (shown 1 in (linked then (TableAction [$undone nothing]))) as "Pen, Ink,,",
+    it should "have no links after another database takes the place" giving (links of the order 0 in (linked with other products)) as "0",
+    it should "have the links again after undo" giving (shown 1 in ((linked with other products) then (TableAction [$undone nothing]))) as "Pen, Ink,Paper,",
+    it should "find a row by the title of a link" giving (titles in (linked with the filter (text condition "ink") of 1)) as "First",
+    it should "write the titles in a CSV file" giving (csv of (open view of linked) in (database seen in linked)) as "Order,Products,Total\r\nFirst,\"Pen, Ink\",$5.50\r\nSecond,Paper,\r\nThird,,\r\n",
+    it should "link a copy to itself, and not to the first one" giving ((pages related to ((linked $database) linking to (copy page) and not to (products page))) map {U8String of _}; separated by ",") as (U8String of (copy page))
+  ]
+}.
+
+core {cases of rollups} (List of Case) {
+  (orders) with some links → linked.
+  [
+    it should "add the numbers of the rows" giving (shown 2 in linked) as "$5.50,,",
+    it should "give their mean" giving (rollup by (Calculation [$average nothing]) of 1) as "$2.75,,",
+    it should "give the largest one" giving (rollup by (Calculation [$max nothing]) of 1) as "$3.50,,",
+    it should "count the rows" giving (rollup by (Calculation [$count nothing]) of 1) as "2,1,0",
+    it should "count the empty cells" giving (rollup by (Calculation [$countEmpty nothing]) of 1) as "0,1,0",
+    it should "show the values without a calculation" giving (rollup by nothing of 1) as "$2, $3.5,,",
+    it should "show the values of a checkbox" giving (rollup by nothing of 2) as "Yes, No,No,",
+    it should "show nothing before a person chose a property" giving (shown 2 in ((orders with (rollup of nothing by nothing)) with some links)) as ",,",
+    it should "leave out a row that somebody deleted" giving (shown 2 in (linked after the products become (products without 0))) as "$3.50,,",
+    it should "compare its numbers in a filter" giving (titles in (linked with the filter (above "5") of 2)) as "First",
+    it should "take its filters away when it gathers something else" giving (number of filters in ((linked with the filter (above "5") of 2) then (TableAction [
+      $fieldSet [
+        $field (field 2),
+        $change (KindChange [
+          $gathered (RollupShape [$relation (field 1), $elsewhere (field 0), $calculation nothing])
+        ])
+      ]
+    ]))) as "0",
+    it should "keep a new row without a cell for a filter of a rollup" giving (U8String of (length of (entries of (((linked with the filter (above "5") of 2) then (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group nothing, $opens false]])) $database; _ $rows)))) as "4"
+  ]
+}.
+
+shell {main} Nothing {check ((cases of links) followed by (cases of rollups))}.

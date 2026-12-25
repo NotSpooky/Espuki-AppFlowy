@@ -3,6 +3,17 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "relations.espuki" only [
+  {database of _ among _},
+  {cell of _ in _ after pressing _ of _},
+  {no related databases},
+  {_ seen beside _},
+  {_ with _ of _},
+  {page of the rows in _},
+  {pages related to _},
+  RelatedDatabases
+].
+
 import "durations.espuki" only [{_ as a duration}].
 
 import "calendars.espuki" only [
@@ -138,6 +149,8 @@ Sum [
   $optionMade CellPlace,
   $itemMade CellPlace,
   $timeShown (Struct [$place CellPlace, $isShown Boolean]),
+  # A press on a row of the database that a cell links to.
+  $linked (Struct [$place CellPlace, $elsewhere RowId]),
   $rowAdded (Struct [$spot RowSpot, $group GroupKey?, $opens Boolean]),
   $rowDuplicated RowId,
   $rowRemoved RowId,
@@ -179,7 +192,13 @@ Sum [
 
 # An event of the views of a database: what a person does, a message of `ui/grid.js`, and Enter in the title of a row,
 # which goes to its document.
-Sum [$did TableAction, $message Json, $leftTitle Nothing] → TableEvent.
+Sum [
+  $did TableAction,
+  $message Json,
+  $leftTitle Nothing,
+  # The database that a field links to, or one of its rows.
+  $visited (Struct [$page PageId, $row RowId?])
+] → TableEvent.
 
 # --- The state ---
 
@@ -189,6 +208,8 @@ Struct [$place CellPlace, $text U8String, $hasChanged Boolean] → Writing.
 # What the open view shows, which only a change computes again.
 Struct [
   $today Day,
+  # The database with what its links and rollups show.
+  $seen Database,
   $rows (List of RowId),
   $groups (List of Group),
   $calendar CalendarRows,
@@ -210,6 +231,7 @@ Struct [
   # The page of the database.
   $page PageId,
   $database Database,
+  $related RelatedDatabases,
   $names Names,
   $view ViewId,
   $arranged Arrangement,
@@ -261,6 +283,8 @@ core {FieldId $field of Database $database has days} Boolean {
           $url,
           $media,
           $duration,
+          $relation,
+          $rollup,
           $created,
           $modified
         ] {false}
@@ -297,6 +321,7 @@ core {arrangement of View $view in Database $database at Day $today} Arrangement
   ] → calendar.
   Arrangement [
     $today today,
+    $seen database,
     $rows rows,
     $groups groups,
     $calendar calendar,
@@ -308,9 +333,30 @@ core {arrangement of View $view in Database $database at Day $today} Arrangement
   ]
 }.
 
+# The databases for the links of this one. It can link to its own rows, which are the ones of now.
+core {databases beside TableEditor $editor} RelatedDatabases {
+  ((pages related to (editor $database)) contains (editor $page)) match [
+    $true {(editor $related) with (editor $database) of (editor $page)},
+    $false {editor $related}
+  ]
+}.
+
+core {database seen in TableEditor $editor} Database {(editor $arranged) $seen}.
+
+# The database that a field links to, if the app has it.
+core {database that Column $column links to in TableEditor $editor} Database? {
+  (page of the rows in column) match [$none {nothing}, $some {database of _ among (databases beside editor)}]
+}.
+
+core {
+  TableEditor $editor with the related Database? $database of PageId $page at Moment $now
+} TableEditor {
+  (editor with [$related ((editor $related) with database of page)]) arranged at now
+}.
+
 core {TableEditor $editor arranged at Moment $now} TableEditor {
   editor with [
-    $arranged (arrangement of (open view of editor) in (editor $database) at (day of now))
+    $arranged (arrangement of (open view of editor) in ((editor $database) seen beside (databases beside editor)) at (day of now))
   ]
 }.
 
@@ -321,10 +367,12 @@ core {
   TableEditor [
     $page page,
     $database database,
+    $related (no related databases),
     $names names,
     $view (view $id),
     $arranged (Arrangement [
       $today (day of now),
+      $seen database,
       $rows [],
       $groups [],
       $calendar (no calendar rows),
@@ -515,15 +563,26 @@ core {
 core {FieldKind $kind is written as a text} Boolean {
   kind match [
     [$text, $number, $url, $duration] {true},
-    [$single, $multiple, $date, $checklist, $checkbox, $media, $created, $modified] {false}
+    [
+      $single,
+      $multiple,
+      $date,
+      $checklist,
+      $checkbox,
+      $media,
+      $relation,
+      $rollup,
+      $created,
+      $modified
+    ] {false}
   ]
 }.
 
 # Whether a cell opens a panel to write in it.
 core {FieldKind $kind is written in a panel} Boolean {
   kind match [
-    [$single, $multiple, $date, $checklist, $media] {true},
-    [$text, $number, $url, $duration, $checkbox, $created, $modified] {false}
+    [$single, $multiple, $date, $checklist, $media, $relation] {true},
+    [$text, $number, $url, $duration, $checkbox, $rollup, $created, $modified] {false}
   ]
 }.
 
@@ -536,7 +595,7 @@ core {text to write at CellPlace $place in Database $database} U8String {
         [$text, $url] {_},
         $number {plain text of _},
         $duration {_ as a duration},
-        [$date, $single, $multiple, $checkbox, $checklist, $media] {""}
+        [$date, $single, $multiple, $checkbox, $checklist, $media, $relation] {""}
       ]
     }
   ]
@@ -1015,7 +1074,47 @@ core {changing FieldId $field with KindChange $change in Database $database} (Li
       before after change → after.
       (before equals after) match [
         $true {[]},
-        $false {[DatabaseOperation [$fieldSet [$field field, $before before, $after after]]]}
+        $false {
+          DatabaseOperation [$fieldSet [$field field, $before before, $after after]] → set.
+          change match [
+            # The links are to rows of the other database, so they go before it changes.
+            $related {(clearing field in database) followed by [set]},
+            # A rollup can give texts and then numbers, which have other filters.
+            $gathered {
+              (operations for the views of database without the filters of field) followed by [set]
+            },
+            [
+              $optionAdded,
+              $optionNamed,
+              $optionColored,
+              $optionRemoved,
+              $optionShifted,
+              $numbers,
+              $dates,
+              $times,
+              $hasTime
+            ] {[set]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {
+  TableEditor $editor pressing the row RowId $pressed for CellPlace $place at Moment $now
+} TableEditor {
+  editor $database → database.
+  (field (place $field) of database) match [
+    $none {editor},
+    $some {
+      _ $column → column.
+      (database that column links to in editor) match [
+        $none {editor},
+        $some {
+          cell of (place $row) in column after pressing pressed of _ → cell.
+          editor doing (setting the cell at place to cell in database at now) at now
+        }
       ]
     }
   ]
@@ -1076,7 +1175,17 @@ core {ids in Cell? $cell} (List of OptionId) {
       _ match [
         $single {[_]},
         $multiple {_},
-        [$text, $number, $date, $checkbox, $checklist, $media, $url, $duration] {[]}
+        [
+          $text,
+          $number,
+          $date,
+          $checkbox,
+          $checklist,
+          $media,
+          $url,
+          $duration,
+          $relation
+        ] {[]}
       ]
     }
   ]

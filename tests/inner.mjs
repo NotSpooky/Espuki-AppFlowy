@@ -159,6 +159,67 @@ const tests = {
     });
   },
 
+  async 'should show at once what changes in another database that a field links to'() {
+    await inPage(async (page, writer) => {
+      await putGrid(page, writer);
+      const grids = () => page.all('.inner-database');
+      const cell = (grid, row, name) => {
+        const head = grid.querySelectorAll('.grid-field').findIndex((node) => node.querySelector('.field-text').textContent === name);
+        return grid.querySelectorAll('.grid-row')[row]?.querySelectorAll('.cell')[head];
+      };
+      // Writes in the title of a row of one of the grids.
+      const title = async (grid, row, text) => {
+        cell(grid, row, 'Name').querySelector('button').dispatch('click');
+        await page.until(() => cell(grid, row, 'Name').querySelector('.cell-input'), 'the field of the title');
+        const field = cell(grid, row, 'Name').querySelector('.cell-input');
+        field.value = text;
+        field.dispatch('input');
+        field.parentNode.dispatch('submit');
+        await page.until(() => cell(grid, row, 'Name').textContent === text, `the title ${text}`);
+      };
+      await title(grids()[0], 0, 'Pen');
+      // Another grid after the first one.
+      page.all('.tail')[0].dispatch('click');
+      await page.until(() => writer.texts.length === 1, 'a paragraph below');
+      writer.put(0, 0);
+      writer.type('/grid');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Grid'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => grids().length === 2 && grids().every((grid) => grid.querySelectorAll('.grid-row').length === 3), 'both grids');
+      const orders = () => grids().find((grid) => cell(grid, 0, 'Name').textContent === '');
+      const products = () => grids().find((grid) => cell(grid, 0, 'Name').textContent !== '');
+      orders().querySelector('.new-field').dispatch('click');
+      await page.until(() => page.has('Numbers'), 'the types');
+      page.press('Relation', -1);
+      await page.until(() => cell(orders(), 0, 'Relation'), 'the field with links');
+      cell(orders(), 0, 'Relation').querySelector('button').dispatch('click');
+      await page.until(() => page.has('No database selected'), 'the databases');
+      // Both have no name, and only one of them has the row.
+      const listed = () => page.dialog().querySelectorAll('.actions').at(-1).querySelectorAll('button').filter((node) => node.textContent === 'Untitled');
+      listed()[0].dispatch('click');
+      await page.until(() => page.has('Link another row'), 'the rows of a database');
+      if (!page.offers('Open as a page: Pen')) {
+        page.press('Close');
+        await page.until(() => !page.dialog(), 'no panel');
+        orders().querySelectorAll('.field-name').find((node) => node.textContent.includes('Relation')).dispatch('click');
+        await page.until(() => page.dialog(), 'the panel of the field');
+        const field = page.dialog().querySelectorAll('select')[0];
+        field.value = '2';
+        field.dispatch('change');
+        page.press('Close');
+        await page.until(() => !page.dialog(), 'no panel');
+        cell(orders(), 0, 'Relation').querySelector('button').dispatch('click');
+      }
+      await page.until(() => page.offers('Open as a page: Pen'), 'the rows of the other grid');
+      page.all('.option-row').find((node) => node.textContent.startsWith('Pen')).querySelector('button').dispatch('click');
+      await page.until(() => cell(orders(), 0, 'Relation').textContent === 'Pen', 'the link');
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no panel');
+      await title(products(), 0, 'Red pen');
+      await page.until(() => cell(orders(), 0, 'Relation').textContent === 'Red pen', 'the new title in the link');
+    });
+  },
+
   async 'should open a row on the page of its database'() {
     await inPage(async (page, writer) => {
       await putGrid(page, writer);
