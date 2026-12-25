@@ -108,7 +108,7 @@ core {NaturalNumber $code is in a word} Boolean {
 # Whether a letter has a place in a list with a place for each slot.
 core {(List of Boolean) $places have NaturalNumber $code} Boolean {
   slot of code → place.
-  ((code less than beyond) and (place less than (length of places))) match [$true {places at place}, $false {false}]
+  ((code less than beyond) and (place less than (length of places))) and (places at place)
 }.
 
 core {
@@ -273,6 +273,11 @@ core {
   ]
 }.
 
+# A space, or one of `( , ; [ {`.
+core {NaturalNumber $code is before a word} Boolean {
+  (code is a space) or (((List of NaturalNumber) of [40, 44, 59, 91, 123]) contains code)
+}.
+
 core {
   CodePlace $place is at the position of CodeReading $reading in (List of Char) $letters
 } Boolean {
@@ -283,14 +288,7 @@ core {
     $first {(reading $context) $isFirst},
     $value {not ((reading $context) $isAfterValue)},
     $apart {
-      (position equals 0) match [
-        $true {true},
-        $false {
-          code at (position minus 1)! in letters → before.
-          # A space, or one of `( , ; [ {`.
-          (before is a space) or (((List of NaturalNumber) of [40, 44, 59, 91, 123]) contains before)
-        }
-      ]
+      (position equals 0) or ((code at (position minus 1)! in letters) is before a word)
     }
   ]
 }.
@@ -301,13 +299,9 @@ core {
 } CodeFollower? {
   first of followers where {
     _ → follower.
+    follower $sign → sign.
     (follower $isApart) match [$true {after spaces from end in letters}, $false {end}] → place.
-    ((follower $sign) is at place in letters) match [
-      $true {
-        (follower $following) is from (place plus (length of (follower $sign)))! in letters
-      },
-      $false {false}
-    ]
+    (sign is at place in letters) and ((follower $following) is from (place plus (length of sign))! in letters)
   }
 }.
 
@@ -495,7 +489,7 @@ core {
         }
       ]
     },
-    $line {token until (length of letters) as _ before plain},
+    $line {token until ((reading $level) $limit) as _ before plain},
     $region {start of _ of rule after after for reading in letters}
   ]
 }.
@@ -531,21 +525,13 @@ core {
   (List of Char) $sign gives access at NaturalNumber $position in (List of Char) $letters
 } Boolean {
   length of sign → size.
-  (position less than size) match [
-    $true {false},
-    $false {
-      (position minus size)! → start.
-      (sign is at start in letters) match [
-        $false {false},
-        $true {
-          (start equals 0) match [
-            $true {true},
-            $false {not ((code at (start minus 1)! in letters) equals (code at 0 in sign))}
-          ]
-        }
-      ]
-    }
-  ]
+  (position at least size) and (sign is alone at (position minus size)! in letters)
+}.
+
+core {
+  (List of Char) $sign is alone at NaturalNumber $start in (List of Char) $letters
+} Boolean {
+  (sign is at start in letters) and ((start equals 0) or (not ((code at (start minus 1)! in letters) equals (code at 0 in sign))))
 }.
 
 core {small letters of (List of Char) $name} U8String {
@@ -664,14 +650,9 @@ core {
   after plain letters from NaturalNumber $position in CodeLevel $level of (List of Char) $letters
 } NaturalNumber {
   code at position in letters → code.
-  ((position less than (level $limit)) and (not (code can end level))) match [
-    $false {position},
-    $true {
-      ((class of code in level) equals (CodeClass [$nothing nothing])) match [
-        $true {after plain letters from (position plus 1)! in level of letters},
-        $false {position}
-      ]
-    }
+  (((position less than (level $limit)) and (not (code can end level))) and ((class of code in level) equals (CodeClass [$nothing nothing]))) match [
+    $true {after plain letters from (position plus 1)! in level of letters},
+    $false {position}
   ]
 }.
 
@@ -851,6 +832,11 @@ core {
   ]
 }.
 
+# A step, or only the letters until a limit when it would go past the end of a region around it.
+core {CodeStep $step until NaturalNumber $limit} CodeStep {
+  ((step $end) greater than limit) match [$true {letters until limit as (step $kind)}, $false {step}]
+}.
+
 core {CodeReading $reading until the end of (List of Char) $letters} CodeReading {
   (reading $marks) $position → position.
   (position less than (length of letters)) match [
@@ -858,7 +844,7 @@ core {CodeReading $reading until the end of (List of Char) $letters} CodeReading
     $true {
       (position less than ((reading $level) $limit)) match [
         $true {
-          next step of reading in letters → step.
+          (next step of reading in letters) until ((reading $level) $limit) → step.
           (reading after step from position in letters) until the end of letters
         },
         $false {(reading at its limit at position in letters) until the end of letters}
