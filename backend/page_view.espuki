@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "cell_view.espuki" only [{doing _}].
+
 import "row_view.espuki" only [{head of _ in _ with _ and focus _ in _}].
 
 import "cover_view.espuki" only [{cover _ in _}].
@@ -74,7 +76,7 @@ import "tree_view.espuki" only [{opening of dialog _}].
 
 import "workspace.espuki".
 
-import "table_editor.espuki" only [{no table panel}, TableEditor, TableEvent].
+import "table_editor.espuki" only [TableAction, {no table panel}, TableEditor, TableEvent].
 
 # The names in the attributes of the page, for `ui/app.css`.
 core {name of the theme of App $app} U8String {
@@ -446,24 +448,41 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
   app $labels → labels.
   (shown $database) $editor → editor.
   name of page in labels → name.
+  {
+    $article [$class ["page", "database"], $key (U8String of id)] [
+      title of page for id with focus ((page $name) equals "") in labels,
+      views of (_) called name in app
+    ]
+  } → (Block [$input TableEditor, $result (Html of AppEvent)]) views.
   (editor $row) match [
-    $none {
-      $article [$class ["page", "database"], $key (U8String of id)] [
-        title of page for id with focus ((page $name) equals "") in labels,
-        views of editor called name in app
-      ]
-    },
+    $none {views of editor},
     $some {
       _ → row.
       RowPage [$page id, $row row] → place.
       {AppEvent [$table [$page id, $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
-      $article [
-        $class "page",
-        $key ([U8String of id, key of the document row in app] separated by "/")
-      ] [
+      group of [
         head of place in editor with ((Dressed [$row place]) over its title with (look of ((row row of (editor $database))!)) when locked (id is locked in (app $workspace)) in labels) and focus (row of (editor $database) has no title) in labels,
-        (shown $row) in app,
+        $div [$key (key of the document row in app)] [(shown $row) in app],
         (panel of editor for page name beside (databases for the panel of editor in app) in labels) as inTable
+      ] → parts.
+      (editor $isRowWhole) match [
+        $true {
+          $article [$class "page", $key ([U8String of id, U8String of row] separated by "/")] [parts]
+        },
+        $false {
+          group of [
+            # What the person writes and opens is in the window, and not in the view behind it.
+            views of (editor with [$writing nothing, $selected nothing, $panel (no table panel)]),
+            $dialog [
+              $class "row-window",
+              $key ([U8String of id, U8String of row] separated by "/"),
+              $open true,
+              $closedby "any",
+              $ariaLabel (labels $rowPage),
+              $onclose (inTable of (doing (TableAction [$rowLeft nothing])))
+            ] [$article [$class "page"] [parts]]
+          ]
+        }
       ]
     }
   ]

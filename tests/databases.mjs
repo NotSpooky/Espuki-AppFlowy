@@ -329,6 +329,12 @@ const tests = {
     const tasks = () => page.all('.task-row').map((node) => node.querySelector('input').value).join();
     page.press('Move up: Two');
     await page.until(() => tasks() === 'Two,One', 'the task in its new place');
+    page.all('.task-row')[0].querySelector('.check').dispatch('click');
+    await page.until(() => page.has('50%'), 'a task that is done');
+    page.press('Hide completed tasks');
+    await page.until(() => tasks() === 'One', 'only the open task');
+    page.press('Show all tasks');
+    await page.until(() => tasks() === 'Two,One', 'all the tasks');
     page.press('Close');
     await page.until(() => !page.dialog(), 'no panel');
     page.press('New view');
@@ -400,9 +406,9 @@ const tests = {
     page.cell(0, 'Relation').querySelector('button').dispatch('click');
     await page.until(() => page.offers('Open as a page: Pen'), 'the links');
     page.press('Open as a page: Pen');
-    await page.until(() => page.field('Page name') === undefined && page.offers('Back to Grid'), 'the page of the row');
+    await page.until(() => page.offers('Back to Grid'), 'the page of the row');
     page.press('Back to Grid');
-    await page.until(() => page.grid && page.rows().length === 3, 'the products');
+    await page.until(() => page.rows().length === 3 && !page.offers('Back to Grid'), 'the products');
     page.all('.row-menu')[0].dispatch('click');
     await page.until(() => page.dialog(), 'the menu of the row');
     page.press('Delete');
@@ -503,14 +509,15 @@ const tests = {
     page.all('.card-open')[0].dispatch('click');
     await page.until(() => page.field('Description'), 'the page of the card');
     page.fill('Description', 'Trip');
-    page.press('Add icon');
+    // The page behind the window has the same buttons.
+    page.press('Add icon', -1);
     await page.until(() => page.all('.emoji').length > 0, 'the icons');
     page.fill('Search emoji', 'pin');
     const pin = () => page.all('.emoji').find((node) => node.textContent === '📌');
     await page.until(pin, 'the pin');
     pin().click();
     await page.until(() => page.all('.title-icon').some((node) => node.textContent === '📌'), 'the icon over the title');
-    page.press('Add Cover');
+    page.press('Add Cover', -1);
     await page.until(() => page.field('Choose an image'), 'the covers');
     const field = page.field('Choose an image');
     field.files = [new File([Buffer.from('GIF89a and more')], 'a.gif')];
@@ -525,12 +532,45 @@ const tests = {
     await page.until(() => card()?.querySelector('.card-cover')?.querySelector('img'), 'the card after a new start');
     card().querySelector('.card-open').dispatch('click');
     await page.until(() => page.offers('Change Cover'), 'the page of the card');
-    page.press('Change Cover');
+    page.press('Change Cover', -1);
     await page.until(() => page.offers('Remove cover'), 'the covers');
     page.press('Remove cover');
-    await page.until(() => page.offers('Add Cover'), 'no cover');
+    await page.until(() => !page.offers('Change Cover'), 'no cover');
     page.press('Back to Board');
     await page.until(() => card() && !card().querySelector('.card-cover'), 'the card without a cover');
+    page.close();
+    await app.stop();
+  },
+
+  async 'should show the page of a row in a window over the grid, or in the whole page'() {
+    const { page, app } = await withNew('Grid');
+    const inWindow = () => page.all('.row-window').length === 1;
+    page.press('Open as a page', 1);
+    await page.until(() => inWindow() && page.writer.editor && page.field('Name'), 'the window');
+    // The grid stays behind it, without a field for what the person writes in the window.
+    page.fill('Name', 'Second');
+    page.writer.put(0, 0);
+    page.writer.type('Notes');
+    await page.until(() => page.outline() === 'p Notes|', 'the letters');
+    assert.equal(page.all('.cell-input').length, 0);
+    page.field('Name').dispatch('focusout');
+    await page.until(() => page.rows().join() === '||☐,Second🗒||☐,||☐', 'the title in the grid');
+    page.press('Open as full page');
+    await page.until(() => !page.grid && !inWindow() && page.outline().startsWith('p Notes'), 'the whole page');
+    page.press('Back to Grid');
+    await page.until(() => page.grid && !page.offers('Back to Grid'), 'the grid');
+    // A press beside the window or Escape closes it, as the browser says.
+    page.press('Open as a page', 0);
+    await page.until(inWindow, 'the window of the first row');
+    page.all('.row-window')[0].dispatch('close');
+    await page.until(() => !inWindow() && page.grid, 'only the grid');
+    // A panel of the window is over it.
+    page.press('Open as a page', 1);
+    await page.until(() => inWindow() && page.outline().startsWith('p Notes'), 'the window again');
+    page.press('Row actions', 3);
+    await page.until(() => page.dialog(), 'the menu of the row');
+    page.press('Close');
+    await page.until(() => !page.dialog() && inWindow(), 'no menu');
     page.close();
     await app.stop();
   },
@@ -547,7 +587,7 @@ const tests = {
     page.writer.type('# Notes');
     await page.until(() => page.outline().startsWith('h1 Notes'), 'the heading');
     page.press('Back to Grid');
-    await page.until(() => page.grid, 'the grid');
+    await page.until(() => page.grid && !page.offers('Back to Grid'), 'the grid');
     assert.deepEqual(page.rows(), ['||☐', 'Second🗒||☐', '||☐']);
     assert.equal((await rowFiles(folder)).length, 1);
     // A copy of the page has its own documents.
@@ -560,7 +600,7 @@ const tests = {
     await page.until(() => page.grid, 'the copy again');
     page.press('Open as a page', 1);
     await page.until(() => page.outline().startsWith('h1 Notes'), 'the document of the copy');
-    page.press('Row actions');
+    page.press('Row actions', -1);
     await page.until(() => page.dialog(), 'the menu of the row');
     page.press('Delete');
     await page.until(() => page.has('Are you sure you want to delete this row?'), 'the question');

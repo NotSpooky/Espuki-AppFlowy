@@ -82,6 +82,44 @@ core {
   ]
 }.
 
+# The buttons over the page of a row. In a window they are at its corner, as in the original.
+core {
+  bar of RowId $row called U8String $view in the whole page Boolean $isWhole in Labels $labels
+} (Html of TableEvent) {
+  [labels $backToView, " ", view] separated by "" → back.
+  $button [
+    $class "icon",
+    $ariaLabel (labels $rowActions),
+    $title (labels $rowActions),
+    $onclick (opening (TablePanel [$row row]))
+  ] [drawing of "⋮"] → actions.
+  $div [$class ["row-bar", "in-window" when (not isWhole)]] (isWhole match [
+    $true {
+      [
+        $button [$class "wide", $onclick (doing (TableAction [$rowLeft nothing]))] [drawing of "←", text back],
+        actions
+      ]
+    },
+    $false {
+      [
+        $button [
+          $class ["icon", "not-small"],
+          $ariaLabel (labels $openAsFullPage),
+          $title (labels $openAsFullPage),
+          $onclick (doing (TableAction [$rowWidened nothing]))
+        ] [drawing of "⤢"],
+        actions,
+        $button [
+          $class "icon",
+          $ariaLabel back,
+          $title back,
+          $onclick (doing (TableAction [$rowLeft nothing]))
+        ] [drawing of "✕"]
+      ]
+    }
+  ])
+}.
+
 # What is over the document: the bar, the title with its icon and cover, and the fields.
 core {
   head of RowPage $place in TableEditor $editor with (Html of AppEvent) $dressing and focus Boolean $hasFocus in Labels $labels
@@ -93,18 +131,7 @@ core {
   fields keep {_ $isHidden} → hidden.
   {AppEvent [$table [$page (place $page), $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
   $section [$class "row-page", $key (U8String of row)] [
-    ($div [$class "row-bar"] [
-      $button [$class "wide", $onclick (doing (TableAction [$rowLeft nothing]))] [
-        drawing of "←",
-        text ([labels $backToView, " ", (view $settings) $name] separated by "")
-      ],
-      $button [
-        $class "icon",
-        $ariaLabel (labels $rowActions),
-        $title (labels $rowActions),
-        $onclick (opening (TablePanel [$row row]))
-      ] [drawing of "⋮"]
-    ]) as inTable,
+    (bar of row called ((view $settings) $name) in the whole page (editor $isRowWhole) in labels) as inTable,
     $div [$class "title"] [dressing, (title of row in editor with focus hasFocus in labels) as inTable],
     ($div [$class "properties"] ((fields keep {not (_ $isHidden)}) map {property _ of row in editor in labels})) as inTable,
     ((length of hidden) equals 0) match [

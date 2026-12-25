@@ -109,8 +109,19 @@ core {sorts after the second one moves up Boolean $isUp} U8String {
 core {tasks after the first one moves up Boolean $isUp} U8String {
   place 5 and 7 → place.
   (cell of (row 5) and (field 7) in (original grid)) match [$none {[]}, $some {($checklist in _)!}] → items.
-  CellChange [$itemShifted [$item ((items at 0) $id), $isUp isUp]] → change.
+  CellChange [$itemShifted [$item ((items at 0) $id), $isUp isUp, $isAmongOpen false]] → change.
   text of (row 5) and (field 7) in (((start) then (TableAction [$cell [$place place, $change change]])) $database)
+}.
+
+# The tasks after the last one moves up, while the one that is done, the second, does not show. At the start the others are done.
+core {tasks after the last one moves over the hidden ones} U8String {
+  place 5 and 7 → place.
+  (cell of (row 5) and (field 7) in (original grid)) match [$none {[]}, $some {($checklist in _)!}] → items.
+  items fold from (start) {
+    (_ $accumulated) then (TableAction [$cell [$place place, $change (CellChange [$itemSwitched ((_ $item) $id)])]])
+  } → ready.
+  CellChange [$itemShifted [$item ((items at 2) $id), $isUp true, $isAmongOpen true]] → change.
+  text of (row 5) and (field 7) in ((ready then (TableAction [$cell [$place place, $change change]])) $database)
 }.
 
 # What a cell of a field for times has after a person writes a text in it.
@@ -131,6 +142,7 @@ core {cases of orders} (List of Case) {
     it should "move a sort before the one above it" giving (sorts after the second one moves up true) as "Price,Name",
     it should "keep the last sort at the end" giving (sorts after the second one moves up false) as "Name,Price",
     it should "move a task down" giving (tasks after the first one moves up false) as "Sprint some more,Sprint,Rest",
+    it should "move a task over the hidden one before it" giving (tasks after the last one moves over the hidden ones) as "Rest,Sprint,Sprint some more",
     it should "keep the first task at the start" giving (tasks after the first one moves up true) as "Sprint,Sprint some more,Rest",
     it should "write a time in minutes" giving (time after "1h 30m") as "90",
     it should "leave a time empty when the text is none" giving (time after "soon") as ""
@@ -365,7 +377,9 @@ core {random path from NaturalNumber $length} (List of NaturalNumber) {(0 until 
 core {shift of the first item at CellPlace $place in TableEditor $editor} CellChange {
   (cell of (place $row) and (place $field) in (editor $database)) match [$none {nothing}, $some {$checklist in _}]; match [
     $none {CellChange [$cleared nothing]},
-    $some {CellChange [$itemShifted [$item ((_ at 0) $id), $isUp false]]}
+    $some {
+      CellChange [$itemShifted [$item ((_ at 0) $id), $isUp false, $isAmongOpen false]]
+    }
   ]
 }.
 

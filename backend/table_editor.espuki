@@ -158,6 +158,8 @@ Sum [
   # From the text of the panel: the option with that name, a new one, or a new item.
   $optionMade CellPlace,
   $itemMade CellPlace,
+  # Hides the tasks that are done, or shows them again.
+  $doneSwitched Nothing,
   $timeShown (Struct [$place CellPlace, $isShown Boolean]),
   # A press on a row of the database that a cell links to.
   $linked (Struct [$place CellPlace, $elsewhere RowId]),
@@ -168,6 +170,7 @@ Sum [
   $rowShifted (Struct [$row RowId, $isUp Boolean, $group GroupKey?]),
   $rowOpened RowId,
   $rowLeft Nothing,
+  $rowWidened Nothing,
   # Another icon or cover, or none.
   $rowDressed (Struct [$row RowId, $look Look]),
   $cardMoved (Struct [$row RowId, $from GroupKey, $to GroupKey]),
@@ -266,8 +269,11 @@ Struct [
   $day Day,
   # A group is here once for each time that the person asked for more of its cards.
   $loaded (List of GroupKey),
-  # The row whose page is open.
+  # Whether the checklists only show the tasks that are not done.
+  $hidesDone Boolean,
+  # The row whose page is open, in a window over the view until the person wants it in the whole page.
   $row RowId?,
+  $isRowWhole Boolean,
   $dragged Dragged?,
   # The removed rows that had a document, whose files go when the database closes.
   $gone (List of RowId)
@@ -407,7 +413,9 @@ core {
     $month (first day of the month of (day of now)),
     $day (day of now),
     $loaded [],
+    $hidesDone false,
     $row nothing,
+    $isRowWhole false,
     $dragged nothing,
     $gone []
   ]; _ arranged at now
@@ -804,7 +812,7 @@ core {
     adding id with cells looking as (no look) at spot of (view $id) in database at now
   ] at now → added.
   opens match [
-    $true {added with [$row id, $selected nothing]},
+    $true {added with [$row id, $isRowWhole false, $selected nothing]},
     $false {
       # The person can write the title at once.
       added choosing (CellPlace [$row id, $field (database $primary)]) at now

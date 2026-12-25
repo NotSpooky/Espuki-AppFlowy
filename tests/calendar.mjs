@@ -42,7 +42,7 @@ async function name(page, title) {
   page.fill('Title', title);
   await page.until(() => page.field('Title').value === title, 'the title');
   page.press('Back to Calendar');
-  await page.until(() => days(page).length > 0, 'the calendar again');
+  await page.until(() => days(page).length > 0 && !page.field('Title'), 'the calendar again');
 }
 
 const tests = {

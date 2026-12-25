@@ -57,7 +57,7 @@ async function pressing(seed) {
   }
   const views = () => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'view');
   for (let turn = 0; turn < 150; turn += 1) {
-    const found = parts(page.dialog() ?? page.all('.inner-database')[0] ?? page.all((node) => node.localName === 'article')[0]);
+    const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all('.inner-database')[0] ?? page.all((node) => node.localName === 'article')[0]);
     use(random, found[random(found.length)], [...found.filter((node) => node.getAttribute('draggable') === 'true'), ...page.all('.day')]);
     if (page.grid && random(6) === 0) page.grid.dispatch('keydown', { key: ['ArrowDown', 'ArrowRight', 'Enter', 'Tab', 'Delete', 'q', 'Escape'][random(7)] });
     const [undo, redo] = ['Undo', 'Redo'].map((name) => page.all((node) => node.getAttribute('aria-label') === name)[0]);
@@ -74,7 +74,7 @@ async function pressing(seed) {
   };
   await new Promise((resolve) => { setTimeout(resolve, 200); });
   await closed();
-  page.all((node) => node.localName === 'button' && node.textContent.startsWith('Back to'))[0]?.dispatch('click');
+  page.all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? node.textContent).startsWith('Back to'))[0]?.dispatch('click');
   await page.settled();
   // An undo of the document can take the block of the grid away, and then the document is what the page shows.
   const isDocument = kind === 'Document' && page.all('.inner-database').length === 0;

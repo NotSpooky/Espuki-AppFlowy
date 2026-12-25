@@ -83,7 +83,7 @@ async function madeWorkspace(seed) {
   await page.until(() => page.fields().includes('Due'), 'the database');
   await page.settled();
   for (let turn = 0; turn < 60; turn += 1) {
-    const found = parts(page.dialog() ?? page.all((node) => node.localName === 'article')[0]);
+    const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all((node) => node.localName === 'article')[0]);
     use(random, found[random(found.length)], found.filter((node) => node.getAttribute('draggable') === 'true'));
     await page.apart();
   }
@@ -168,7 +168,7 @@ async function lookAround(random, app, page, seed) {
     await page.settled();
     isAlive();
     for (let press = 0; press < 5; press += 1) {
-      const found = parts(page.dialog() ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
+      const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
       if (found.length > 0) use(random, found[random(found.length)], found);
       await page.apart();
       isAlive();
@@ -232,7 +232,7 @@ async function withChangedMessages(seeds, share) {
     await page.settled();
     for (let turn = 0; turn < 60; turn += 1) {
       const names = page.all('.page-name');
-      const found = parts(page.dialog() ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
+      const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
       const kind = random(12);
       if (kind === 0) names[random(names.length)]?.dispatch('click');
       else if (page.dialog() || kind < 6) { if (found.length > 0) use(random, found[random(found.length)], found); }

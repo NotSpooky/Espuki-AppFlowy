@@ -275,7 +275,8 @@ function page(root, streams, told, options, show) {
     board: () => all((node) => node.getAttribute('class') === 'group').map((group) => [
       group.querySelector('.group-name').textContent, ...group.querySelectorAll('.card-title').map((title) => title.textContent),
     ].join(': ')),
-    dialog: () => all((node) => node.localName === 'dialog')[0],
+    // What is open over the page. The window with a row is a page of its own.
+    dialog: () => all((node) => node.localName === 'dialog' && node.getAttribute('class') !== 'row-window')[0],
     // A menu of the document by its name.
     panel: (name) => all('.panel').find((node) => node.getAttribute('aria-label') === name),
     // The place of the text with the caret among all the texts of the document.

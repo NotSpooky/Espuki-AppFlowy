@@ -120,7 +120,7 @@ The paths in the column "Original" are short:
 | Text, number with 36 formats, checkbox, URL | `rust/flowy-database2/src/services/field/type_options` | done | `amounts.espuki`, `conversions.espuki`, `databases.mjs` |
 | Date and time, with an end | `rust/flowy-database2/src/services/field/type_options/date_type_option` | part | `moments.espuki`, `tables.espuki`. Six formats and the clock of 12 or 24 hours. The picker is the one of the browser |
 | Select and multiselect: options with colors, in an order | `rust/flowy-database2/src/services/field/type_options/selection_type_option` | done | `conversions.espuki`, `tables.espuki`, `databases.mjs` |
-| Checklist | `rust/flowy-database2/src/services/field/type_options/checklist_type_option` | part | `arranging.espuki`, `tables.espuki`, `databases.mjs`: also the order of its items. Nothing hides the ones that are done |
+| Checklist | `rust/flowy-database2/src/services/field/type_options/checklist_type_option` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs`: also the order of its items, and only the open ones |
 | Created and modified times | `rust/flowy-database2/src/services/field/type_options/timestamp_type_option` | done | `moments.espuki`, `tables.espuki` |
 | Another type for a field, which turns its cells | `rust/flowy-database2/tests/database/field_test` | done | `conversions.espuki`. The cells that do not fit come back with their type |
 | Files and images in a cell | `rust/flowy-database2/src/services/field/type_options/media_type_option` | done | `arranging.espuki`, `conversions.espuki`, `media.mjs` |
@@ -135,7 +135,7 @@ The paths in the column "Original" are short:
 | Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title |
 | Groups: add, rename, move, hide and show | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | part | `tables.espuki`, `databases.mjs`. Deleting an option takes its group away and keeps the cards |
 | Calendar: months, a new row on a day, dragging to another day, rows without a date, first day of the week | `lib/plugins/database/calendar` | done | `calendars.espuki`, `calendar.mjs`. Only months, as in the original. A press on a row opens its page and not a small window |
-| Page of a row: its fields and a document | `lib/plugins/database/widgets/row/row_detail.dart` | part | `databases.mjs`, `tables.espuki`: with an icon and a cover. It takes the place of the grid and is not a window over it |
+| Page of a row: its fields and a document | `lib/plugins/database/widgets/row/row_detail.dart` | done | `databases.mjs`, `tables.espuki`: with an icon and a cover, in a window over the grid or in the whole page. A row of a database inside a document opens over the page of its database |
 | Import a CSV file as a new page | `rust/flowy-database2/src/services/share/csv/import.rs` | done | `csv.espuki`, `databases.mjs`. At most 20 MB and 1,000 fields |
 | Export a view as CSV | `rust/flowy-database2/src/services/share/csv/export.rs` | part | `csv.espuki`, `databases.mjs`. Nobody has tried the download in the window |
 
@@ -258,7 +258,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 594 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 598 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -266,30 +266,30 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 407 | 69 % |
-| English (GB) (`en-GB`) | 406 | 68 % |
-| العربية (`ar-SA`) | 405 | 68 % |
-| русский (`ru-RU`) | 405 | 68 % |
-| 한국어 (`ko-KR`) | 404 | 68 % |
-| 日本語 (`ja-JP`) | 393 | 66 % |
-| Türkçe (`tr-TR`) | 393 | 66 % |
-| Français (FR) (`fr-FR`) | 391 | 66 % |
-| ไทย (`th-TH`) | 390 | 66 % |
-| Tiếng Việt (`vi-VN`) | 370 | 62 % |
-| українська (`uk-UA`) | 365 | 61 % |
-| Deutsch (`de-DE`) | 364 | 61 % |
-| मराठी (`mr-IN`) | 360 | 61 % |
-| עברית (`he`) | 351 | 59 % |
-| 简体中文 (`zh-CN`) | 337 | 57 % |
-| Español (`es-VE`) | 318 | 54 % |
-| Italiano (`it-IT`) | 305 | 51 % |
-| Français (CA) (`fr-CA`) | 285 | 48 % |
-| Português (`pt-BR`) | 276 | 46 % |
-| Čeština (`cs-CZ`) | 269 | 45 % |
-| Polski (`pl-PL`) | 258 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 234 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 218 | 37 % |
-| አማርኛ (`am-ET`) | 217 | 37 % |
+| 繁體中文 (`zh-TW`) | 410 | 69 % |
+| English (GB) (`en-GB`) | 409 | 68 % |
+| العربية (`ar-SA`) | 408 | 68 % |
+| русский (`ru-RU`) | 408 | 68 % |
+| 한국어 (`ko-KR`) | 407 | 68 % |
+| 日本語 (`ja-JP`) | 396 | 66 % |
+| Türkçe (`tr-TR`) | 396 | 66 % |
+| Français (FR) (`fr-FR`) | 394 | 66 % |
+| ไทย (`th-TH`) | 393 | 66 % |
+| Tiếng Việt (`vi-VN`) | 373 | 62 % |
+| українська (`uk-UA`) | 368 | 62 % |
+| Deutsch (`de-DE`) | 367 | 61 % |
+| मराठी (`mr-IN`) | 363 | 61 % |
+| עברית (`he`) | 353 | 59 % |
+| 简体中文 (`zh-CN`) | 339 | 57 % |
+| Español (`es-VE`) | 320 | 54 % |
+| Italiano (`it-IT`) | 307 | 51 % |
+| Français (CA) (`fr-CA`) | 287 | 48 % |
+| Português (`pt-BR`) | 278 | 46 % |
+| Čeština (`cs-CZ`) | 271 | 45 % |
+| Polski (`pl-PL`) | 260 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 236 | 39 % |
+| کوردی سۆرانی (`ckb-KU`) | 220 | 37 % |
+| አማርኛ (`am-ET`) | 217 | 36 % |
 | Português (PT) (`pt-PT`) | 214 | 36 % |
 | Català (`ca-ES`) | 197 | 33 % |
 | हिन्दी (`hin`) | 195 | 33 % |
@@ -298,7 +298,7 @@ original.
 | Euskera (`eu-ES`) | 166 | 28 % |
 | Magyar (`hu-HU`) | 163 | 27 % |
 | Svenska (`sv-SE`) | 163 | 27 % |
-| Ελληνικά (`el-GR`) | 97 | 16 % |
+| Ελληνικά (`el-GR`) | 99 | 17 % |
 
 ## What is different on purpose
 

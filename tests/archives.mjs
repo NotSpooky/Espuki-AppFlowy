@@ -85,7 +85,7 @@ async function checkNotion({ app, page }, folder) {
   assert.deepEqual(page.fields(), ['Name', 'Status', 'Due', 'Done', 'Files']);
   assert.deepEqual(page.rows(), ['Write🗒|Doing|Jun 22, 2024|☑|🖼view.png', 'Read|Done|Jun 23, 2024|☐|', 'Send|Doing||☐|']);
   page.press('Open as a page');
-  await page.until(() => page.has('Back to Grid'), 'the page of the row');
+  await page.until(() => page.offers('Back to Grid'), 'the page of the row');
   await page.until(() => page.outline() === 'p The first draft.', 'the document of the row');
   // Only what a text names comes to the folder.
   assert.equal((await readdir(join(folder, 'files'))).filter((name) => name.endsWith('.png')).length, 1);

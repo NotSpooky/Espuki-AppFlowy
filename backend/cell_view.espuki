@@ -398,7 +398,9 @@ core {
   ]
 }.
 
-core {task ChecklistItem $item of CellPlace $place in Labels $labels} (Item of TableEvent) {
+core {
+  task ChecklistItem $item of CellPlace $place among the open ones Boolean $isAmongOpen in Labels $labels
+} (Item of TableEvent) {
   item $id → id.
   $li [$key (U8String of id), $class "task-row"] [
     $button [
@@ -414,7 +416,9 @@ core {task ChecklistItem $item of CellPlace $place in Labels $labels} (Item of T
       $autocomplete "off",
       $oninput (with text {changing place with (CellChange [$itemNamed [$item id, $name _]])})
     ] [],
-    arrows for (item $name) in labels sending {changing place with (CellChange [$itemShifted [$item id, $isUp _]])},
+    arrows for (item $name) in labels sending {
+      changing place with (CellChange [$itemShifted [$item id, $isUp _, $isAmongOpen isAmongOpen]])
+    },
     $button [
       $class "icon",
       $ariaLabel ([labels $deleteTask, item $name] separated by ": "),
@@ -425,11 +429,20 @@ core {task ChecklistItem $item of CellPlace $place in Labels $labels} (Item of T
 }.
 
 core {
-  tasks of CellPlace $place with (List of ChecklistItem) $items and U8String $typed in Labels $labels
+  tasks of CellPlace $place with (List of ChecklistItem) $items and U8String $typed without the done ones Boolean $hidesDone in Labels $labels
 } (Html of TableEvent) {
+  hidesDone match [$true {labels $showAllTasks}, $false {labels $hideDoneTasks}] → action.
   group of [
-    ((length of items) equals 0) match [$true {no html}, $false {$p [$class "progress"] (progress of items)}],
-    $ul [$class "actions"] (items map {task _ of place in labels}),
+    ((length of items) equals 0) match [
+      $true {no html},
+      $false {
+        $div [$class "progress"] [
+          $span [] (progress of items),
+          $button [$onclick (doing (TableAction [$doneSwitched nothing]))] action
+        ]
+      }
+    ],
+    $ul [$class "actions"] ((items keep {not (hidesDone and (_ $isDone))}) map {task _ of place among the open ones hidesDone in labels}),
     $form [$class "field", $onsubmit (doing (TableAction [$itemMade place]))] [
       $input [
         $value typed,
@@ -618,7 +631,7 @@ core {
               files of place of (editor $page) with (files of (place $row) in column) in labels
             },
             $checklist {
-              tasks of place with (((_ $cells) at (place $row)) or []) and (editor $typed) in labels
+              tasks of place with (((_ $cells) at (place $row)) or []) and (editor $typed) without the done ones (editor $hidesDone) in labels
             },
             $relation {links of place in editor beside databases in labels},
             [

@@ -341,7 +341,8 @@ Sum [
   $itemSwitched OptionId,
   $itemNamed (Struct [$item OptionId, $name U8String]),
   $itemRemoved OptionId,
-  $itemShifted (Struct [$item OptionId, $isUp Boolean]),
+  # Among all the tasks, or among the open ones while the others are hidden.
+  $itemShifted (Struct [$item OptionId, $isUp Boolean, $isAmongOpen Boolean]),
   $fileAdded Attachment,
   $fileRemoved FileName,
   $cleared Nothing
@@ -491,7 +492,11 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
       items of cell → items.
       (first of items where {(_ $id) equals (shifted $item)}) match [
         $none {cell},
-        $some {checklist of (items with _ one place (shifted $isUp) among items)}
+        $some {
+          _ → moved.
+          items keep {not ((shifted $isAmongOpen) and (_ $isDone))} → shown.
+          checklist of (items with moved one place (shifted $isUp) among shown)
+        }
       ]
     },
     $fileAdded {Cell [$media ((files in cell) followed by [_])]},
