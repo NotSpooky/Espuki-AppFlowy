@@ -58,7 +58,15 @@ import "drafts.espuki" only [{kind of _ in _}, Selection, {_ is a caret}].
 
 import "editing.espuki" only [Mark, {_ has _}, {styles of the selection in _}].
 
-import "editor.espuki" only [{matches in _}, DayPlace, LinkPlace, Editor, PageStep, {draft of _}].
+import "editor.espuki" only [
+  {block of _},
+  {matches in _},
+  DayPlace,
+  LinkPlace,
+  Editor,
+  PageStep,
+  {draft of _}
+].
 
 import "editor_commands.espuki" only [EditorCommand, {place _ in _}].
 
@@ -247,7 +255,7 @@ core {shown Editor $editor in App $app} ShownEditor {
     # Without anything to choose, the keys go on writing.
     $isMenuOpen ((length of ((items of the menu in app) or none)) greater than 0),
     $hasPanel (editor has a panel),
-    $panelBlock (block of the panel of editor),
+    $panelBlock (block of (editor $panel)),
     $pages ((editor $named) map {_ as app names it}),
     $matches (first 2000 of matches),
     $match ((editor $search) match [$none {nothing}, $some {place of the match in _ among (length of matches)}]),
@@ -321,15 +329,6 @@ core {Editor $editor has a panel} Boolean {
   ]
 }.
 
-# The block that a panel is about. The selected letters have no toolbar then.
-core {block of the panel of Editor $editor} BlockId? {
-  (editor $panel) match [
-    [$block, $blockKinds, $look, $table, $gallery] {_},
-    [$icon, $languages, $media] {_ $block},
-    [$nothing, $menu, $kinds, $colors, $link, $linkMenu, $day, $looks, $emojis] {nothing}
-  ]
-}.
-
 core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
   styles of the selection in (draft of editor) → styles.
   (editor $selection) match [
@@ -339,7 +338,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
       $div [
         $class [
           "toolbar",
-          "for-letters" when (not (isCaret or ((block of the panel of editor) has a value)))
+          "for-letters" when (not (isCaret or ((block of (editor $panel)) has a value)))
         ],
         $role "toolbar",
         $ariaLabel (labels $toolbar),

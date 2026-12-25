@@ -1,5 +1,7 @@
 # Text in Markdown as blocks: what a person pastes from other programs, and the files that they import. A sign that has no
 # end stays as text, so any text gives a document with all of its letters. `written_markdown.espuki` writes what this reads.
+import "amounts.espuki" only [{number at the start of _}].
+
 import "optionals" only [{_ or _}].
 
 import "markdown_lines.espuki" only [
@@ -16,6 +18,9 @@ import "regions.espuki" only [{whole _}, {usual column}].
 import "emojis.espuki" only [{_ is an emoji}].
 
 import "blocks.espuki" only [
+  {byte count of _},
+  {list number in _},
+  ListNumber,
   TableShape,
   {paragraph},
   {usual look},
@@ -311,15 +316,7 @@ core {line starts} (List of LineStart) {
   }))
 }.
 
-core {number at the start of U8String $line} NaturalNumber? {
-  (line cut at ". ") match [
-    $none {nothing},
-    $some {
-      _ $before → digits.
-      (((List of Char) of digits) all {(_ at least "0") and (_ at most "9")}) match [$true {NaturalNumber from digits}, $false {nothing}]
-    }
-  ]
-}.
+core {number at the start of U8String $line} ListNumber? {(line cut at ". ") match [$none {nothing}, $some {list number in (_ $before)}]}.
 
 # A line that is only a sign, as an empty item, has no space after it.
 core {written content of the line U8String $given} BlockContent {
@@ -378,7 +375,7 @@ core {block alone in the line U8String $line} BlockContent? {
                         $file (Attachment [
                           $file _,
                           $name ((found $text) with its signs back in code false),
-                          $size (size in the title title)
+                          $size (byte count of (size in the title title))
                         ])
                       ]
                     }

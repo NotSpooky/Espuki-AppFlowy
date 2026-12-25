@@ -65,7 +65,7 @@ const jars = new Map();
 let connect;
 
 // Opens a page of a program that runs. With `delay`, what the page says takes so many milliseconds to reach the program, as on
-// a computer with much to do.
+// a computer with much to do. `change` changes an event before the program gets it.
 export async function openPage(address, options = {}) {
   const site = new URL(address);
   const cookies = jars.get(site.host) ?? new Map();
@@ -120,14 +120,25 @@ export async function openPage(address, options = {}) {
 
     close() { this.isClosed = true; this.request.destroy(); }
   };
-  globalThis.fetch = async (path, { method, body } = {}) => {
+  globalThis.fetch = async (path, { method, body: written } = {}) => {
     // A module asks for a file beside it, which here is on the disk, and in a browser on the server.
     const isFile = path instanceof URL && path.protocol === 'file:';
-    if (String(path).startsWith('/events/')) for (const line of body.split('\n')) told.sent = Math.max(told.sent, JSON.parse(line).event?.number ?? 0);
+    let body = written;
+    if (String(path).startsWith('/events/')) {
+      const messages = body.split('\n').map((line) => JSON.parse(line));
+      for (const { event } of messages) {
+        if (!event) continue;
+        told.sent = Math.max(told.sent, event.number);
+        options.change?.(event);
+      }
+      body = messages.map((message) => JSON.stringify(message)).join('\n');
+    }
     told.requests += 1;
     try {
       if (options.delay && !isFile) await new Promise((resolve) => { setTimeout(resolve, options.delay); });
       const answer = await ask(isFile ? path.href.slice(new URL('../../ui', import.meta.url).href.length) : path, { method, body });
+      // The page starts again after a message that the program refuses, and counts from the start.
+      if (answer.status >= 400) Object.assign(told, { sent: 0, answered: 0 });
       return { ...answer, ok: answer.status === 200, statusText: '', json: async () => JSON.parse(answer.text) };
     } finally {
       told.requests -= 1;

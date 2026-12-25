@@ -1,7 +1,17 @@
 # When the app reminds a person of a day or a time, with the choices of the original (`reminder_selector.dart`).
 import "optionals" only [{_ has a value}].
 
-import "moments.espuki" only [TimeFormat, {time in _}, {_ as _}, {day in _}, DateFormat, ClockTime, Day].
+import "moments.espuki" only [
+  {number of _},
+  ClockMinute,
+  TimeFormat,
+  {time in _},
+  {_ as _},
+  {day in _},
+  DateFormat,
+  ClockTime,
+  Day
+].
 
 # How long before. The ones without a time come at 9:00, so they also fit a day without a time.
 Sum [
@@ -66,24 +76,26 @@ core {ReminderChoice? $choice with a time Boolean $hasTime} ReminderChoice? {
   ]
 }.
 
+core {minute of ClockTime $time} (Bounded [$minimum 0, $maximum 1439]) {((Bounded [$minimum 0, $maximum 1439]) of (Integer of time))!}.
+
 # When a reminder comes, in minutes on the clock of the person, so another time zone does not move it.
-core {ReminderChoice $choice for Day $day and ClockTime? $time} Integer {
-  ((Integer of day) times (minutes of a day))! → start.
-  (start plus (time match [$none {0}, $some {Integer of _}]))! → event.
-  (start plus (Integer of (morning)))! → atMorning.
-  choice match [
+core {ReminderChoice $choice for Day $day and ClockTime? $time} ClockMinute {
+  (number of day) times 1440 → start.
+  start plus (time match [$none {0}, $some {minute of _}]) → event.
+  start plus (minute of (morning)) → atMorning.
+  ClockMinute of (choice match [
     $timeOfEvent {event},
-    $fiveMinutesBefore {(event minus 5)!},
-    $tenMinutesBefore {(event minus 10)!},
-    $fifteenMinutesBefore {(event minus 15)!},
-    $thirtyMinutesBefore {(event minus 30)!},
-    $oneHourBefore {(event minus 60)!},
-    $twoHoursBefore {(event minus 120)!},
+    $fiveMinutesBefore {event minus 5},
+    $tenMinutesBefore {event minus 10},
+    $fifteenMinutesBefore {event minus 15},
+    $thirtyMinutesBefore {event minus 30},
+    $oneHourBefore {event minus 60},
+    $twoHoursBefore {event minus 120},
     $onDayOfEvent {atMorning},
-    $oneDayBefore {(atMorning minus (minutes of a day))!},
-    $twoDaysBefore {(atMorning minus ((minutes of a day) times 2)!)!},
-    $oneWeekBefore {(atMorning minus ((minutes of a day) times 7)!)!}
-  ]
+    $oneDayBefore {atMorning minus 1440},
+    $twoDaysBefore {atMorning minus 2880},
+    $oneWeekBefore {atMorning minus 10080}
+  ])
 }.
 
 # --- A day in a text ---

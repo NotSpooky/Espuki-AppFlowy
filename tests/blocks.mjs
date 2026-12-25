@@ -70,6 +70,20 @@ const tests = {
     });
   },
 
+  async 'should close the menu of a cell when the row or the column of the cell goes away'() {
+    await inPage(async (page, writer) => {
+      await addTable(page, writer);
+      for (const [title, left] of [['Row', 2], ['Column', 1]]) {
+        cells(page)[0].querySelector('.cell-menu').click();
+        await page.until(() => page.panel('Rows and columns'), 'the menu of the cell');
+        const list = page.panel('Rows and columns').childNodes.findIndex((node) => node.textContent === title);
+        page.panel('Rows and columns').childNodes[list + 1].childNodes.find((node) => node.textContent.endsWith('Delete')).childNodes[0].click();
+        await page.until(() => cells(page).length === left, `a table without the ${title.toLowerCase()}`);
+        await page.until(() => !page.panel('Rows and columns'), 'no menu');
+      }
+    });
+  },
+
   async 'should move rows and columns of a table by dragging them'() {
     await inPage(async (page, writer) => {
       writer.type('/table');

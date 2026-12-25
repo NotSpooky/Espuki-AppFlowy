@@ -20,8 +20,6 @@ import "identifiers.espuki".
 
 import "json".
 
-import "moments.espuki" only [Day].
-
 import "rich_text.espuki" only [LinkAddress, RichText, TextRun, {link to _}, {rich text of _}].
 
 import "types" only [{fields of _}, {variants of _}].
@@ -89,12 +87,7 @@ core {json from (Type $given) $value} JsonText {
             $false {
               (is written as a text given) match [
                 $true {json of (U8String of value)},
-                $false {
-                  (given equals Day) match [
-                    $true {json of (Integer of value)},
-                    $false {(given equals Nothing) match [$true {json null}, $false {json of value}]}
-                  ]
-                }
+                $false {(given equals Nothing) match [$true {json null}, $false {json of value}]}
               ]
             }
           ]
@@ -399,27 +392,38 @@ core {value of Type $wanted at U8String $name in Json $object} wanted? {
   ]
 }.
 
+# The largest whole number that JavaScript has exactly. The page never sends a larger one and the app never keeps one, so a
+# file or a message with it comes from somebody else, and no sum of a few of them leaves the range of the numbers.
+core {largest number of a file} NaturalNumber {9007199254740991}.
+
 core {simple value of Type $wanted in Json $given} wanted? {
   (wanted equals U8String) match [
     $true {text of given},
     $false {
       (wanted equals NaturalNumber) match [
-        $true {natural number of given},
+        $true {
+          (natural number of given) match [
+            $none {nothing},
+            $some {(_ at most (largest number of a file)) match [$true {_}, $false {nothing}]}
+          ]
+        },
         $false {
           (wanted equals Integer) match [
-            $true {integer of given},
+            $true {
+              (integer of given) match [
+                $none {nothing},
+                $some {
+                  ((_ at most (Integer of (largest number of a file))!) and (_ at least -9007199254740991)) match [$true {_}, $false {nothing}]
+                }
+              ]
+            },
             $false {
               (wanted equals Float64) match [
                 $true {float of given},
                 $false {
                   (wanted equals LargeInteger) match [
                     $true {(text of given) match [$none {nothing}, $some {LargeInteger from _}]},
-                    $false {
-                      (wanted equals Day) match [
-                        $true {(integer of given) match [$none {nothing}, $some {Day of _}]},
-                        $false {empty value of wanted in given}
-                      ]
-                    }
+                    $false {empty value of wanted in given}
                   ]
                 }
               ]

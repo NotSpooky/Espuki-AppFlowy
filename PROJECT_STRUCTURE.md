@@ -309,10 +309,13 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `reminders.mjs`, `media.mjs`, `pages.mjs`, `archives.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `browser.mjs` | What only a real browser shows: where menus are, what a drag does, and what fits on a phone |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
+| `strangers.mjs` | Random changes in the files of a workspace and in the messages of the page, and random presses in documents: the program never ends |
+| `extremes.espuki` | Strange texts through every pair of kinds of field, and strange Markdown, pages and tables |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
 | `tests/tools/table_use.espuki` | A person who uses a database at one moment |
 | `tests/tools/page_use.espuki` | A person who writes in a page |
+| `tests/tools/presses.mjs` | A person who presses and writes anything in any order, which a seed repeats |
 | `tests/tools/zip.mjs` | Makes ZIP files, also ones that say something wrong about what they have |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/chromium.mjs` | A real Chromium that a test controls, a copy from espuki-html |

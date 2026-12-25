@@ -4,8 +4,14 @@
 # the same wherever the page opens. What the app notes by itself, such as when a row was created, is an instant with the
 # offset of the place where it happened.
 
-# A day, by its number: 0 is 1 January 1970, and the days before that are negative.
-Integer → Day.
+# A day, by its number: 0 is 1 January 1970, and the days before that are negative. People write years of four digits, and there
+# is room around them, so sums with days never leave the range of the numbers. A file cannot have a day outside of it.
+Bounded [$minimum -4000000, $maximum 4000000] → Day.
+
+# The day with a number, or the last one that there is in its direction.
+core {day number Integer $number} Day {
+  (Day of number) match [$value {_}, $overflow {Day of 4000000}, $underflow {Day of -4000000}]
+}.
 
 Struct [
   $year Integer,
@@ -16,10 +22,28 @@ Struct [
 # The minutes since midnight.
 Bounded [$minimum 0, $maximum 1439] → ClockTime.
 
-# When something happened: the milliseconds since 1970, and the minutes that the clocks there are ahead of UTC.
-Struct [$milliseconds Integer, $offset Integer] → Moment.
+# When something happened: the milliseconds since 1970, which stay inside the range of the days, and the minutes that the
+# clocks there are ahead of UTC.
+Struct [
+  $milliseconds (Bounded [$minimum -345000000000000, $maximum 345000000000000]),
+  $offset (Bounded [$minimum -1440, $maximum 1440])
+] → Moment.
+
+# The moment of some milliseconds that come from outside, or nothing for ones that no clock shows.
+core {moment of Integer $milliseconds} Moment? {
+  ((Bounded [$minimum -345000000000000, $maximum 345000000000000]) of milliseconds) match [
+    [$overflow, $underflow] {nothing},
+    $value {Moment [$milliseconds _, $offset 0]}
+  ]
+}.
+
+# The minutes on a clock since the start of 1970, which every day and every moment of this app have.
+Bounded [$minimum -6000000000, $maximum 6000000000] → ClockMinute.
 
 # --- Days ---
+
+# The number of a day with its range, so the compiler knows that no sum with it is too large.
+core {number of Day $day} (Bounded [$minimum -4000000, $maximum 4000000]) {((Bounded [$minimum -4000000, $maximum 4000000]) of (Integer of day))!}.
 
 # The quotient that is not more than the exact one, also for negative numbers.
 core {Integer $number shared by Integer $divisor} Integer {
@@ -38,7 +62,7 @@ core {day of CalendarDay $date} Day {
   (year minus (era times 400)!)! → inEra.
   ((((153 times sinceMarch)! plus 2)! divided by 5)! plus (Integer of (date $day)))! → inYear.
   (((inEra times 365)! plus (inEra divided by 4)!)! minus (inEra divided by 100)!)! → before.
-  Day of ((((era times 146097)! plus before)! plus inYear)! minus 719469)!
+  day number ((((era times 146097)! plus before)! plus inYear)! minus 719469)!
 }.
 
 core {date of Day $day} CalendarDay {
@@ -76,7 +100,9 @@ core {day Integer $day of month Integer $month of year Integer $year} Day? {
   ]
 }.
 
-core {Day $day moved by Integer $count} Day {Day of ((Integer of day) plus count)!}.
+core {Day $day moved by Integer $count} Day {
+  ((Integer of day) plus count) match [[$overflow, $underflow] {day}, $value {day number _}]
+}.
 
 core {days from Day $first to Day $second} Integer {((Integer of second) minus (Integer of first))!}.
 
@@ -93,7 +119,7 @@ core {first day of the week of Day $day} Day {day moved by (0 minus (weekday of 
 
 core {minutes on the clock of Moment $moment} Integer {((moment $milliseconds) shared by 60000) plus (moment $offset); _!}.
 
-core {day of Moment $moment} Day {Day of ((minutes on the clock of moment) shared by 1440)}.
+core {day of Moment $moment} Day {day number ((minutes on the clock of moment) shared by 1440)}.
 
 core {time of Moment $moment} ClockTime {
   (ClockTime of (what is left of (minutes on the clock of moment) shared by 1440))!

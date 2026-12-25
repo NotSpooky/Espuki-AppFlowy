@@ -1,8 +1,10 @@
 # The time now, with how far the clocks of this place are from UTC. The dates that the app notes and the word "today" need
 # both.
+import "optionals" only [{_ or _}].
+
 import "c".
 
-import "moments.espuki" only [Moment].
+import "moments.espuki" only [{moment of _}, Moment].
 
 import "results" only [{failed with _}].
 
@@ -35,22 +37,33 @@ input {clock distance at Integer $nanoseconds in CAddress $memory} (Result of U8
   ]
 }.
 
-# The minutes in a text as `-0330`, or 0 for one that says nothing, as in a system without time zones.
-core {minutes in U8String $distance} Integer {
-  (List of Char) of distance → letters.
-  (Integer from (U8String of (letters from 1 until 3))) → hours.
-  (Integer from (U8String of (letters from 3 until 5))) → minutes.
-  ((hours equals nothing) or (minutes equals nothing)) match [
-    $true {0},
-    $false {
-      ((hours! times 60)! plus minutes!)! → count.
-      ((first of letters) equals "-") match [$true {(0 minus count)!}, $false {count}]
+core {two digits in (List of Char) $letters} (Bounded [$minimum 0, $maximum 99])? {
+  (Integer from (U8String of letters)) match [
+    $none {nothing},
+    $some {
+      ((Bounded [$minimum 0, $maximum 99]) of _) match [$value {_}, [$overflow, $underflow] {nothing}]
     }
   ]
 }.
 
+# The minutes in a text as `-0330`, or 0 for one that says nothing, as in a system without time zones.
+core {minutes in U8String $distance} (Bounded [$minimum -1440, $maximum 1440]) {
+  (List of Char) of distance → letters.
+  two digits in (first 2 of (letters without first 1)) → hours.
+  two digits in (letters without first 3) → minutes.
+  ((hours equals nothing) or (minutes equals nothing)) match [
+    $true {0},
+    $false {
+      (hours! times 60) plus minutes! → count.
+      ((Bounded [$minimum -1440, $maximum 1440]) of (((first of letters) equals "-") match [$true {0 minus (Integer of count)}, $false {Integer of count}])) match [$value {_}, [$overflow, $underflow] {0}]
+    }
+  ]
+}.
+
+# A clock that no calendar has, thousands of years away, counts as the first moment of 1970.
 core {moment at Integer $nanoseconds with U8String $distance} Moment {
-  Moment [$milliseconds (nanoseconds divided by 1000000)!, $offset (minutes in distance)]
+  (moment of (nanoseconds divided by 1000000)!) or (Moment [$milliseconds 0, $offset 0]) → moment.
+  moment with [$offset (minutes in distance)]
 }.
 
 shell {moment now} Moment {

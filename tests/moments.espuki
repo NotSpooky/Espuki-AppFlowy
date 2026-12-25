@@ -27,10 +27,15 @@ core {times in (List of U8String) $texts} U8String {
   }; separated by " "
 }.
 
-# Every day of 1,000 years, whose number goes to a date and back.
+# Every day of 1,000 years and the ones at both ends, whose number goes to a date and back.
 core {days that change in a round trip} NaturalNumber {
-  count of ((0 until 365250) map {(_ minus 200000)!}) where {
-    Day of _ → day.
+  flattened [
+    (0 until 365250) map {(_ minus 200000)!},
+    (0 until 400) map {(_ minus 4000000)!},
+    (0 until 400) map {(4000000 minus _)!}
+  ] → numbers.
+  count of numbers where {
+    day number _ → day.
     not ((day of (date of day)) equals day)
   }
 }.

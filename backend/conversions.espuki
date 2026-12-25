@@ -12,7 +12,15 @@ import "columns.espuki".
 
 import "identifiers.espuki" only [Names, OptionId, RowId, {_ after giving _}, {new option _ after _}].
 
-import "moments.espuki" only [{_ as _}, Moment, {day in _}, {day of _}, {time in _}, {time of _}].
+import "moments.espuki" only [
+  {moment of _},
+  {_ as _},
+  Moment,
+  {day in _},
+  {day of _},
+  {time in _},
+  {time of _}
+].
 
 import "types" only [{_ in _}].
 
@@ -133,22 +141,22 @@ core {text of RowId $row with RowTimes $times in Column $column} U8String {
 
 core {truth in U8String $text} Boolean {["yes", "true", "1"] contains (lowercase of text)}.
 
-core {seconds in U8String $text} Integer? {
-  # A number of seconds since 1970, from 2001 on, as the original reads it.
-  (Integer from text) match [
+# The moment in a number of seconds since 1970, from 2001 on, as the original reads it. A longer number, such as the one of a
+# card, is no date.
+core {moment of the seconds in U8String $text} Moment? {
+  (length of text) at most 12 → isShort.
+  (isShort match [$true {Integer from text}, $false {nothing}]) match [
     $none {nothing},
     $some {
-      (_ greater than 1000000000) match [$true {Integer from text}, $false {nothing}]
+      _ → seconds.
+      (seconds greater than 1000000000) match [$true {moment of (seconds times 1000)!}, $false {nothing}]
     }
   ]
 }.
 
 core {date in U8String $text} DateCell? {
-  (seconds in text) match [
-    $some {
-      day of (Moment [$milliseconds (_ times 1000)!, $offset 0]) → day.
-      only (DateSpot [$day day, $time nothing])
-    },
+  (moment of the seconds in text) match [
+    $some {only (DateSpot [$day (day of _), $time nothing])},
     $none {
       (day in text) match [
         $some {only (DateSpot [$day _, $time nothing])},

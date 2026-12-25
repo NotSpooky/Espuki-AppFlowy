@@ -4,6 +4,8 @@
 import "optionals" only [{_ or _}].
 
 import "blocks.espuki" only [
+  {_ is a cell},
+  TableWidth,
   {new _ around _},
   BlockContent,
   BlockTree,
@@ -37,6 +39,10 @@ core {region of BlockId $block in Draft $draft} BlockId? {
       ((content of holder in draft) starts a region) match [$true {holder}, $false {region of holder in draft}]
     }
   ]
+}.
+
+core {BlockId $block is in a cell of Draft $draft} Boolean {
+  (region of block in draft) match [$none {false}, $some {(content of _ in draft) is a cell}]
 }.
 
 core {BlockId $first and BlockId $second are in one region of Draft $draft} Boolean {(region of first in draft) equals (region of second in draft)}.
@@ -151,7 +157,7 @@ core {whole BlockTree $tree} (List of BlockTree) {
 }.
 
 # A column that nobody changed, as in the original.
-core {usual column} TableColumn {TableColumn [$width 160, $look (usual look)]}.
+core {usual column} TableColumn {TableColumn [$width (TableWidth of 160), $look (usual look)]}.
 
 # Some trees in a form that fits inside a block or at the top. What cannot be there, such as a cell without its table,
 # leaves the blocks that it has.

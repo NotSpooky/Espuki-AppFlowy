@@ -45,6 +45,7 @@ import "../backend/rich_text.espuki" only [
 ].
 
 import "../backend/blocks.espuki" only [
+  ListNumber,
   Picture,
   {paragraph},
   HeadingLevel,
@@ -189,7 +190,11 @@ core {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
             ((size of text) equals 0) match [$true {inside}, $false {[kind around text and inside]}]
           },
           [$heading, $bulleted, $todo, $quote, $callout] {[kind around text and inside]},
-          $numbered {[(TextKind [$numbered (numbers at (place $index))]) around text and inside]},
+          $numbered {
+            [
+              (TextKind [$numbered (ListNumber of (numbers at (place $index)))!]) around text and inside
+            ]
+          },
           $toggle {
             (_ $level) match [
               $none {[(TextKind [$bulleted nothing]) around text and inside]},

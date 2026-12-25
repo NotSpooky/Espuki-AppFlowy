@@ -32,6 +32,25 @@ const tests = {
     });
   },
 
+  async 'should offer every page when some have the same name'() {
+    await inPage(async (page, writer) => {
+      for (const count of [1, 2]) {
+        await page.add();
+        await page.until(() => page.field('Page name')?.value === '', 'a new page');
+        page.fill('Page name', 'Notes');
+        await page.until(() => page.tree().filter((name) => name === 'Notes').length === count, 'its name');
+      }
+      page.press('Untitled');
+      await page.until(() => page.field('Page name')?.value === '', 'the first page');
+      writer.put(0, 0);
+      writer.type('@notes');
+      const offered = () => (page.panel('Link to page')?.querySelectorAll('button') ?? []).filter((node) => node.textContent.endsWith('Notes'));
+      await page.until(() => offered().length >= 2, 'both pages');
+      offered()[1].click();
+      await page.until(() => page.outline() === 'p [Notes]', 'the mention');
+    });
+  },
+
   async 'should name a day, and change it'() {
     await inPage(async (page, writer) => {
       writer.type('@2026-02-03');

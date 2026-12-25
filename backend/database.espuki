@@ -107,7 +107,14 @@ Struct [
   $hidden (List of GroupKey)
 ] → Grouping.
 
-Struct [$field FieldId, $width NaturalNumber, $isHidden Boolean] → ShownField.
+# The width of a column of a grid in points, from the narrowest one to the widest one.
+Bounded [$minimum 60, $maximum 1200] → FieldWidth.
+
+core {field width near NaturalNumber $width} FieldWidth {
+  (FieldWidth of width) match [$value {_}, $underflow {FieldWidth of 60}, $overflow {FieldWidth of 1200}]
+}.
+
+Struct [$field FieldId, $width FieldWidth, $isHidden Boolean] → ShownField.
 
 # The day that starts the weeks of a calendar.
 Sum [$sunday Nothing, $monday Nothing] → WeekStart.
@@ -669,7 +676,7 @@ core {
   ViewSettings [
     $name name,
     $layout layout,
-    $fields (fields map {ShownField [$field (_ $id), $width 150, $isHidden false]}),
+    $fields (fields map {ShownField [$field (_ $id), $width (FieldWidth of 150), $isHidden false]}),
     $filters [],
     $isAny false,
     $groups [],

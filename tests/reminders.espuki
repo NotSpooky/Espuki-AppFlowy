@@ -6,7 +6,7 @@ import "../backend/reminder_times.espuki".
 
 import "../backend/reminders.espuki".
 
-import "../backend/moments.espuki" only [{day in _}, {time in _}, Moment].
+import "../backend/moments.espuki" only [{moment of _}, {day in _}, {time in _}, Moment].
 
 import "../backend/editor.espuki" only [EditorAction].
 
@@ -24,7 +24,9 @@ core {event} DateSpot {DateSpot [$day (day in "2026-12-24")!, $time (time in "18
 # original reads.
 core {minutes before Boolean $isTimed} U8String {
   (isTimed match [$true {event}, $false {(event) with [$time nothing]}]) → spot.
-  (reminder choices with a time isTimed) map {U8String of ((minutes of spot) minus (_ for (spot $day) and (spot $time)))!}; separated by " "
+  (reminder choices with a time isTimed) map {
+    U8String of ((minutes of spot) minus (Integer of (_ for (spot $day) and (spot $time))))!
+  }; separated by " "
 }.
 
 core {name of ReminderChoice? $choice} U8String {choice match [$none {"none"}, $some {U8String of (_ match {_ $name})}]}.
@@ -69,10 +71,7 @@ core {text cases} (List of Case) {
 # --- In the app ---
 
 core {at U8String $day and U8String $time} Moment {
-  Moment [
-    $milliseconds ((minutes of (DateSpot [$day (day in day)!, $time (time in time)!])) times 60000)!,
-    $offset 0
-  ]
+  (moment of ((minutes of (DateSpot [$day (day in day)!, $time (time in time)!])) times 60000)!)!
 }.
 
 core {reminders of App $app} U8String {
@@ -160,7 +159,7 @@ core {app cases} (List of Case) {
     it should "not show a reminder whose page is in the trash" giving (U8String of (length of (reminders in gone))) as "0",
     it should "forget a reminder that undo took away" giving (reminders of ((saving undone at (today)) $app)) as "",
     it should "look again after half a minute at most" giving (waits of (((app with [$isWaiting false]) alone) waiting for its reminders at (at "2026-12-25" and "08:59"))) as "30000",
-    it should "wait for only what is left" giving (waits of (((app with [$isWaiting false]) alone) waiting for its reminders at ((at "2026-12-25" and "09:00") with [$milliseconds (((at "2026-12-25" and "09:00") $milliseconds) minus 1500)!]))) as "1500",
+    it should "wait for only what is left" giving (waits of (((app with [$isWaiting false]) alone) waiting for its reminders at (moment of ((Integer of ((at "2026-12-25" and "09:00") $milliseconds)) minus 1500)!)!)) as "1500",
     it should "wait only once" giving (waits of ((app alone) waiting for its reminders at (at "2026-12-25" and "08:59"))) as "",
     it should "wait for nothing when all of them came" giving (waits of ((came alone) waiting for its reminders at (at "2026-12-25" and "09:01"))) as ""
   ]

@@ -4,7 +4,7 @@ import "../backend/rich_text.espuki" only [{plain _}].
 
 import "../backend/json_values.espuki" only [{json from _}].
 
-import "../backend/blocks.espuki" only [ImageSource, Picture, BlockContent, Attachment].
+import "../backend/blocks.espuki" only [ByteCount, ImageSource, Picture, BlockContent, Attachment].
 
 import "../backend/identifiers.espuki" only [{page identifier from _}, {names from _}].
 
@@ -113,7 +113,11 @@ core {sending cases} (List of Case) {
 core {found in U8String $text} U8String {(files in the text text) map {U8String of _}; separated by " "}.
 
 core {finding cases} (List of Case) {
-  Attachment [$file (file name from "a-1.file")!, $name "\",\"file\":\"b.png\"", $size 3] → attachment.
+  Attachment [
+    $file (file name from "a-1.file")!,
+    $name "\",\"file\":\"b.png\"",
+    $size (ByteCount of 3)
+  ] → attachment.
   [
     it should "find the files of blocks" giving (found in ((json from (BlockContent [$file attachment])) $text)) as "a-1.file",
     it should "find an image" giving (found in ((json from (Picture [

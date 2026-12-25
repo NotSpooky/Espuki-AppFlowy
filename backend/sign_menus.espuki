@@ -1,6 +1,6 @@
 # The items of the menus that a sign opens: blocks for `/`, pages and days for `@`, and emojis for `:`. The limits and the
 # words are the ones of the original (`slash_menu_items`, `inline_actions/handlers`).
-import "optionals" only [{values in _}, {_ or _}].
+import "optionals" only [{_ has a value}, {values in _}, {_ or _}].
 
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
@@ -10,7 +10,7 @@ import "named_days.espuki" only [{_ as _ in _}].
 
 import "blocks.espuki" only [{new _ around _}, BlockContent, {_ can hold _}].
 
-import "regions.espuki" only [{around _ in _}].
+import "regions.espuki" only [{_ is in a cell of _}, {around _ in _}].
 
 import "forests.espuki" only [{around _ in _}].
 
@@ -22,7 +22,7 @@ import "types" only [{_ in _}].
 
 import "drafts.espuki" only [{after _ in _}, Draft].
 
-import "workspace.espuki" only [{page _ in _}, {order of _}, PageKind, Workspace].
+import "workspace.espuki" only [{_ is a database}, {page _ in _}, {order of _}, PageKind, Workspace].
 
 import "editor.espuki" only [{draft of _}, {letters for _ in _}, Editor, SignMenu].
 
@@ -185,15 +185,17 @@ core {emojis for the letters U8String $search} (List of KindChoice) {
   ]
 }.
 
-# Whether what a choice puts in can be where the caret is. A cell takes no table, for example.
+# Whether what a choice puts in can be where the caret is. A cell takes no table and no database, as in the original.
 core {Choice $choice fits around BlockId $block in Draft $draft} Boolean {
-  ($blocks in choice) match [
-    $none {true},
-    $some {
+  choice match [
+    $blocks {
       _ → trees.
       around (after block in draft) in draft → around.
-      trees all {around can hold (_ $content)}
-    }
+      trees any {($database in (_ $content)) has a value} → isDatabase.
+      (trees all {around can hold (_ $content)}) and (not (isDatabase and (block is in a cell of draft)))
+    },
+    $newPage {not (((_ $kind) is a database) and (block is in a cell of draft))},
+    [$kind, $mention, $emoji, $sign, $emojis, $file, $gallery] {true}
   ]
 }.
 

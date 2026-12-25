@@ -8,7 +8,7 @@ import "../../backend/conversions.espuki" only [RowTimes, {cell in _ for _}, {te
 
 import "../../backend/media.espuki" only [{new file _ as _ after _}, MediaType].
 
-import "../../backend/blocks.espuki" only [Attachment].
+import "../../backend/blocks.espuki" only [ByteCount, Attachment].
 
 import "../../backend/columns.espuki".
 
@@ -18,7 +18,7 @@ import "../../backend/amounts.espuki" only [AmountFormat].
 
 import "../../backend/identifiers.espuki".
 
-import "../../backend/moments.espuki" only [DateFormat, Moment, TimeFormat].
+import "../../backend/moments.espuki" only [{moment of _}, DateFormat, Moment, TimeFormat].
 
 import "../../backend/rich_text.espuki" only [{_ begins with _}].
 
@@ -90,7 +90,7 @@ core {files called U8String $text} Cell? {
     Attachment [
       $file (new file (name $index) as (MediaType [$file nothing]) after (test names)),
       $name (name $item),
-      $size 10
+      $size (ByteCount of 10)
     ]
   } → files.
   ((length of files) equals 0) match [$true {nothing}, $false {Cell [$media files]}]
@@ -117,13 +117,13 @@ core {cell U8String $text of FieldKind $kind} Cell? {
   ]
 }.
 
-core {time NaturalNumber $minute} Moment {Moment [$milliseconds ((Integer of minute)! times 60000)!, $offset 0]}.
+core {time NaturalNumber $minute} Moment {(moment of ((Integer of minute)! times 60000)!)!}.
 
 core {plain settings for (List of FieldId) $fields} ViewSettings {
   ViewSettings [
     $name "Grid",
     $layout (Layout [$grid nothing]),
-    $fields (fields map {ShownField [$field _, $width 150, $isHidden false]}),
+    $fields (fields map {ShownField [$field _, $width (FieldWidth of 150), $isHidden false]}),
     $filters [],
     $isAny false,
     $groups [],

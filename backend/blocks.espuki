@@ -1,6 +1,4 @@
 # The blocks of a document: what each kind has, and which ones can be inside others.
-import "optionals" only [{_ has a value}].
-
 import "identifiers.espuki" only [{block identifier from _}, BlockId, PageId].
 
 import "media.espuki" only [FileName].
@@ -21,13 +19,25 @@ Bounded [$minimum 1, $maximum 6] → HeadingLevel.
 # A list that opens and closes. With a level, its text looks like a heading.
 Struct [$isClosed Boolean, $level HeadingLevel?] → Toggle.
 
+# The number that a list starts with. It has at most nine digits, as in CommonMark.
+Bounded [$minimum 0, $maximum 999999999] → ListNumber.
+
+core {list number in U8String $digits} ListNumber? {
+  (List of Char) of digits → letters.
+  (((length of letters) at least 1) and ((length of letters) at most 9)) and (letters all {(_ at least "0") and (_ at most "9")}) → isNumber.
+  (isNumber match [$true {NaturalNumber from digits}, $false {nothing}]) match [
+    $none {nothing},
+    $some {(ListNumber of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
+  ]
+}.
+
 # The kinds of block that have a text.
 Sum [
   $paragraph Nothing,
   $heading HeadingLevel,
   $bulleted Nothing,
   # The number of the first item, when the person wrote another one than 1.
-  $numbered NaturalNumber?,
+  $numbered ListNumber?,
   # Whether it is done.
   $todo Boolean,
   $toggle Toggle,
@@ -82,11 +92,34 @@ Struct [$source ImageSource, $width PictureWidth?, $alignment Alignment?] → Pi
 # Several images in one block: all of them in a grid, or a large one with the others below it.
 Struct [$images (List of ImageSource), $isGrid Boolean] → Gallery.
 
-# A file of the person, with the name that it had and how many bytes it has.
-Struct [$file FileName, $name U8String, $size NaturalNumber] → Attachment.
+# The number of an item of a list, some places after another one.
+core {number NaturalNumber $count after ListNumber $number} ListNumber {
+  (ListNumber of ((NaturalNumber of number) plus count)!) match [$value {_}, [$overflow, $underflow] {number}]
+}.
+
+# How many bytes a file has, up to the largest number that the page and a file in JSON have exactly.
+Bounded [$minimum 0, $maximum 9007199254740991] → ByteCount.
+
+core {byte count of NaturalNumber $count} ByteCount {
+  (ByteCount of count) match [
+    $value {_},
+    $underflow {ByteCount of 0},
+    $overflow {ByteCount of 9007199254740991}
+  ]
+}.
+
+# A file of the person, with the name that it had.
+Struct [$file FileName, $name U8String, $size ByteCount] → Attachment.
 
 # How wide a column of a table is, in pixels, and how its cells look.
-Struct [$width NaturalNumber, $look BlockStyle] → TableColumn.
+# The width of a column of a table in points: from the narrowest one of the original to one that still fits a screen.
+Bounded [$minimum 36, $maximum 2000] → TableWidth.
+
+core {table width near NaturalNumber $width} TableWidth {
+  (TableWidth of width) match [$value {_}, $underflow {TableWidth of 36}, $overflow {TableWidth of 2000}]
+}.
+
+Struct [$width TableWidth, $look BlockStyle] → TableColumn.
 
 # How wide a column of the page is beside the other ones, in hundredths of all of them.
 Bounded [$minimum 1, $maximum 100] → ColumnWidth.
@@ -167,7 +200,7 @@ core {BlockContent? $around can hold BlockContent $content} Boolean {
         $holder {isFree},
         $table {inner equals (BlockRole [$row nothing])},
         $row {inner equals (BlockRole [$cell nothing])},
-        $cell {isFree and (not (($database in content) has a value))},
+        $cell {isFree},
         $columns {inner equals (BlockRole [$column nothing])},
         $column {isFree or (inner equals (BlockRole [$table nothing]))}
       ]

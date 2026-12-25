@@ -157,7 +157,15 @@ import "sign_menus.espuki" only [{chosen item of _ in _}, {items in _ from _}, M
 
 import "block_actions.espuki" only [{_ choosing _ at _}, {copies of _ with _}].
 
-import "blocks.espuki" only [{new _ around _}, ImageSource, Picture, Attachment, BlockContent, BlockTree].
+import "blocks.espuki" only [
+  {byte count of _},
+  {new _ around _},
+  ImageSource,
+  Picture,
+  Attachment,
+  BlockContent,
+  BlockTree
+].
 
 import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
 
@@ -166,6 +174,7 @@ import "database.espuki" only [WeekStart, Database, DatabaseOperation, {row _ of
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
 import "editor.espuki" only [
+  {_ opening _},
   {_ going to _},
   {_ entered from the title},
   {_ if _ is there after _ at _},
@@ -177,7 +186,7 @@ import "editor.espuki" only [
   EditorMessage
 ].
 
-import "editor_commands.espuki" only [{_ opening _}, {_ after _ at _}, EditorCommand].
+import "editor_commands.espuki" only [{_ after _ at _}, EditorCommand].
 
 import "identifiers.espuki" only [
   {new workspace _ after _},
@@ -2349,7 +2358,7 @@ core {Step $step waiting for its reminders at Moment $now} Step {
       (minimum of dues) match [
         $none {step},
         $some {
-          ((_ times 60000)! minus ((now $milliseconds) plus ((now $offset) times 60000)!)!)! → left.
+          (((Integer of _) times 60000)! minus ((now $milliseconds) plus ((now $offset) times 60000)))! → left.
           (left at most 1) match [$true {1}, $false {left}] → atLeast.
           (atLeast at most (longest wait for a reminder)) match [$true {atLeast}, $false {longest wait for a reminder}] → wait.
           (step with [$app (app with [$isWaiting true])]) and then (Task [$wait (NaturalNumber of wait)!])
@@ -2361,7 +2370,7 @@ core {Step $step waiting for its reminders at Moment $now} Step {
 
 core {App $app with the reminders that came at Moment $now} App {
   minutes on the clock of now → minute.
-  (reminders in app) keep {(_ waits) and (((_ $key) $due) at most minute)}; map {_ $key} → came.
+  (reminders in app) keep {(_ waits) and ((Integer of ((_ $key) $due)) at most minute)}; map {_ $key} → came.
   app with [$isWaiting false] → next.
   ((length of came) equals 0) match [
     $true {next},
@@ -2734,7 +2743,7 @@ core {App $app receiving UploadPart $part at Moment $now} Step {
         $false {(app with [$upload upload]) alone; _ after first keeping},
         $true {
           new file 0 as (media type of (upload $start)) after (app $names) → file.
-          Attachment [$file file, $name (part $name), $size (upload $size)] → attachment.
+          Attachment [$file file, $name (part $name), $size (byte count of (upload $size))] → attachment.
           ((part $target) wants an image) and (not (file is an image)) → isWrong.
           isWrong match [
             $true {(without telling (labels $noImage)) alone},

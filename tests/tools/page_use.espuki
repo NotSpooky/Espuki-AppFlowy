@@ -15,7 +15,7 @@ import "../../backend/editor.espuki" only [EditorMessage, EditorAction].
 
 import "../../backend/workspace.espuki" only [{renaming _ to _ in _}, PageKind].
 
-import "../../backend/moments.espuki" only [Moment].
+import "../../backend/moments.espuki" only [{moment of _}, Moment].
 
 import "../../backend/identifiers.espuki" only [{names from _}].
 
@@ -43,10 +43,7 @@ core {app with the pages (List of U8String) $titles} App {
 core {App $app hearing EditorAction $action with Selection? $selection} App {
   (editor in app)! $answered → before.
   EditorMessage [$number (before plus 1)!, $seen 1, $selection selection, $action action] → message.
-  Moment [
-    $milliseconds (((today) $milliseconds) plus ((Integer of before)! times 1000)!)!,
-    $offset 0
-  ] → time.
+  (moment of ((Integer of ((today) $milliseconds)) plus ((Integer of before)! times 1000)!)!)! → time.
   (json value of ((json from message) $text)) match [$failed {app}, $succeeded {(app after (AppEvent [$said _]) at time) $app}]
 }.
 

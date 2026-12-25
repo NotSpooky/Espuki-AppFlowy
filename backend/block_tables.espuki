@@ -2,6 +2,7 @@
 import "optionals" only [{_ has a value}].
 
 import "blocks.espuki" only [
+  {table width near _},
   {new _ around _},
   {_ is a cell},
   Alignment,
@@ -176,9 +177,6 @@ core {Draft $draft without the text of (List of BlockId) $cells} Draft {
   }
 }.
 
-# The narrowest column of the original, and one that still fits a screen.
-core {width near NaturalNumber $width} NaturalNumber {(width less than 36) match [$true {36}, $false {(minimum of [width, 2000])!}]}.
-
 core {
   Draft $draft with the column at CellSpot $spot after (Block [$input TableColumn, $result TableColumn]) $change
 } Draft {
@@ -290,13 +288,13 @@ core {Draft $draft changing the table at CellSpot $spot with TableChange $change
       ]
     },
     $widened {
-      width near _ → width.
+      table width near _ → width.
       draft with the column at spot after {_ with [$width width]}
     },
     $evened {
       shape $columns → columns.
-      ((sum of (columns map {_ $width}))! divided by (length of columns)) → width.
-      draft shaping table as (shape with [$columns (columns map {_ with [$width (width near width)]})])
+      ((sum of (columns map {NaturalNumber of (_ $width)}))! divided by (length of columns)) → width.
+      draft shaping table as (shape with [$columns (columns map {_ with [$width (table width near width)]})])
     },
     $headerRow {draft shaping table as (shape with [$hasHeaderRow _])},
     $headerColumn {draft shaping table as (shape with [$hasHeaderColumn _])},

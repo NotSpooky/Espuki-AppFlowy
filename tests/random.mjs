@@ -7,42 +7,12 @@
 
 import assert from 'node:assert/strict';
 import { newFolder, openPage, runTests, start } from './tools/app.mjs';
-import { Clipboard } from './tools/dom.mjs';
+import { parts, randomFrom, use, write } from './tools/presses.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
 
-const words = ['a', 'Some words ', '- ', '# ', '> ', '[] ', '1. ', '**b** ', '`c` ', '/', '--', 'é😀', '" ', ' ', '```'];
-
-function randomFrom(seed) {
-  let now = seed;
-  return (limit) => {
-    now = (now * 1103515245 + 12345) % 2147483648;
-    return Math.floor(now / 65536) % limit;
-  };
-}
-
 const withoutCaret = (outline) => outline.replaceAll('|', '').replace(/ $/gm, '');
-
-function act(random, page, writer) {
-  const { texts } = writer;
-  const kind = random(20);
-  if (kind < 9) writer.type(words[random(words.length)]);
-  else if (kind < 11) writer.press('Enter', { shiftKey: random(5) === 0 });
-  else if (kind === 11) writer.press('Backspace');
-  else if (kind === 12) writer.press('Delete');
-  else if (kind === 13) writer.press('Tab', { shiftKey: random(3) === 0 });
-  else if (kind === 14) writer.press('z', { ctrlKey: true, shiftKey: random(3) === 0 });
-  else if (kind === 15) writer.compose(['x', 'xy', 'z']);
-  else if (kind === 16) writer.press('b', { ctrlKey: true });
-  else if (texts.length > 0) {
-    const place = random(texts.length);
-    const other = kind === 19 ? random(texts.length) : place;
-    // A caret is never inside a character.
-    const spot = (text) => [...text].slice(0, random([...text].length + 1)).join('').length;
-    writer.put(place, spot(texts[place].textContent), other, spot(texts[other].textContent));
-  }
-}
 
 async function round(seed) {
   const random = randomFrom(seed);
@@ -53,7 +23,7 @@ async function round(seed) {
   const { writer } = page;
   writer.put(0, 0);
   for (let turn = 0; turn < 150; turn += 1) {
-    act(random, page, writer);
+    write(random, writer);
     // The caret of a mouse needs an answer to be in the right place, and sometimes a person waits.
     if (random(4) === 0) await new Promise((resolve) => { setTimeout(resolve, random(12)); });
   }
@@ -68,39 +38,6 @@ async function round(seed) {
   reopened.close();
   await next.stop();
   assert.equal(shown, kept, `The page and the disk differ with the seed ${seed}.`);
-}
-
-// Everything in a part of the page that a person can press, write in or drag.
-function parts(node, found = []) {
-  for (const child of node.childNodes) {
-    if (['button', 'input', 'select', 'textarea'].includes(child.localName) || child.getAttribute?.('draggable') === 'true') found.push(child);
-    if (child.localName !== undefined) parts(child, found);
-  }
-  return found;
-}
-
-const formOf = (node) => (node === null || node.localName === 'form' ? node : formOf(node.parentNode));
-
-function use(random, node, others) {
-  if (node.localName === 'button') {
-    node.dispatch('click');
-    if (node.getAttribute('type') === 'submit') formOf(node).dispatch('submit');
-  } else if (node.localName === 'select') {
-    node.value = node.childNodes[random(node.childNodes.length)].getAttribute('value');
-    node.dispatch('change');
-  } else if (['input', 'textarea'].includes(node.localName)) {
-    const texts = { date: ['2026-02-11', '2027-01-01', ''], time: ['10:35', ''] };
-    const type = node.getAttribute('type');
-    const choices = texts[type] ?? ['a', '12.5', 'Done', '', 'x, y', '-3'];
-    node.value = choices[random(choices.length)];
-    node.dispatch('input');
-    if (type in texts || type === 'number') node.dispatch('change');
-    if (random(2) === 0) node.dispatch('focusout');
-    if (random(3) === 0) formOf(node)?.dispatch('submit');
-  } else {
-    node.dispatch('dragstart', { dataTransfer: new Clipboard() });
-    others[random(others.length)].dispatch('drop');
-  }
 }
 
 async function pressing(seed) {

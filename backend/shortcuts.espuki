@@ -2,11 +2,18 @@
 # keys, so they work the same with a keyboard on the screen. The rules are the ones of the original.
 #
 # The letter is already in the text, in a change of its own, so undo gives back what the person wrote.
+import "types" only [{_ in _}].
+
+import "lists.espuki" only [{position in _ of _}].
+
 import "optionals" only [{_ has a value}, {_ or _}].
 
 import "block_actions.espuki" only [{_ making _ _}, {level of kind _}].
 
 import "blocks.espuki" only [
+  {number _ after _},
+  {list number in _},
+  ListNumber,
   HeadingLevel,
   TextKind,
   Toggle,
@@ -20,7 +27,7 @@ import "document.espuki" only [{place of _ in _}, {around _ in _}].
 
 import "drafts.espuki".
 
-import "editing.espuki" only [Mark, StyleChange, {_ has _}, {_ after _}].
+import "editing.espuki" only [{siblings of _ in _}, Mark, StyleChange, {_ has _}, {_ after _}].
 
 import "identifiers.espuki" only [BlockId].
 
@@ -49,32 +56,35 @@ core {U8String $symbol is only signs} Boolean {
 }.
 
 # The number of the items of a list before a block: the one that the next item would have, if there is a list there.
-core {next number after BlockId? $before in Draft $draft} NaturalNumber? {
+core {next number after BlockId? $before in Draft $draft} ListNumber? {
   before match [
     $none {nothing},
     $some {
       _ → block.
-      (kind of block in draft) match [
-        $none {nothing},
-        $some {
-          _ match [
-            $numbered {
-              _ → first.
-              (next number after ((around block in (draft $document)) $before) in draft) match [$some {(_ plus 1)!}, $none {((first or 1) plus 1)!}]
-            },
-            [$paragraph, $heading, $bulleted, $todo, $toggle, $quote, $callout, $code] {nothing}
-          ]
-        }
-      ]
+      siblings of block in draft → siblings.
+      first ((position in siblings of block)! plus 1)! of siblings → until.
+      until map {
+        (kind of _ in draft) match [
+          $none {nothing},
+          $some {
+            _ match [
+              $numbered {(ListNumber?) [$some (_ or (ListNumber of 1))]},
+              [$paragraph, $heading, $bulleted, $todo, $toggle, $quote, $callout, $code] {nothing}
+            ]
+          }
+        ]
+      } → numbers.
+      (last of ((numbers numbered) keep {not ((_ $item) has a value)})) match [$none {0}, $some {((_ $index) plus 1)!}] → start.
+      numbers without first start → items.
+      (first of items) match [$none {nothing}, $some {number (length of items) after _!}]
     }
   ]
 }.
 
-core {number in U8String $symbol} NaturalNumber? {
+core {number in U8String $symbol} ListNumber? {
   (List of Char) of symbol → letters.
-  ((last of letters) equals (".")) and ((letters without last 1) all {(_ at least "0") and (_ at most "9")}) → hasForm.
-  hasForm match [
-    $true {NaturalNumber from (U8String of (letters without last 1))},
+  ((last of letters) equals (".")) match [
+    $true {list number in (U8String of (letters without last 1))},
     $false {nothing}
   ]
 }.

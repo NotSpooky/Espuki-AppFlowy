@@ -294,6 +294,41 @@ Struct [
 
 core {no panel} Panel {Panel [$nothing nothing]}.
 
+# The block that a panel is about.
+core {block of Panel $panel} BlockId? {
+  panel match [
+    [$block, $blockKinds, $look, $table, $gallery] {_},
+    [$icon, $languages, $media, $linkMenu, $day] {_ $block},
+    [$nothing, $menu, $kinds, $colors, $link, $looks, $emojis] {nothing}
+  ]
+}.
+
+core {Panel $panel has its block in Document $document} Boolean {(block of panel) match [$none {true}, $some {(_ of document) has a value}]}.
+
+# What stays open after a change of the document. The letters of a link and the place of a day may be others now.
+core {Panel $panel after a change to Document $document} Panel {
+  panel match [
+    [$linkMenu, $day] {no panel},
+    [
+      $nothing,
+      $menu,
+      $kinds,
+      $colors,
+      $link,
+      $block,
+      $blockKinds,
+      $look,
+      $looks,
+      $icon,
+      $languages,
+      $table,
+      $emojis,
+      $media,
+      $gallery
+    ] {(panel has its block in document) match [$true {panel}, $false {no panel}]}
+  ]
+}.
+
 # --- The pages that a document names ---
 
 core {pages named in RichText $text} (List of PageId) {
@@ -419,7 +454,8 @@ core {Editor $editor showing Draft $draft with unseen (List of Operation) $unsee
         $revision number,
         $news ((editor $news) followed by [Revision [$number number, $steps steps, $unseen unseen]]),
         $named ((editor $named) with the ones of steps),
-        $unsaved ((editor $unsaved) followed by operations)
+        $unsaved ((editor $unsaved) followed by operations),
+        $panel ((editor $panel) after a change to document)
       ]
     }
   ]
@@ -1065,14 +1101,12 @@ core {
     $some {
       _ $text → text.
       (link at at of text in block) match [
-        $some {editor with [$panel (Panel [$linkMenu _])]},
+        $some {editor opening (Panel [$linkMenu _])},
         $none {
           (first of ((part of text from at until (at plus 1)!) $runs)) match [$none {nothing}, $some {(_ $style) $mention}] → (Mention?) mention.
           (mention match [$none {nothing}, $some {moment that _ names}]) match [
             $none {editor},
-            $some {
-              editor with [$panel (Panel [$day (DayPlace [$block block, $at at, $named _])])]
-            }
+            $some {editor opening (Panel [$day (DayPlace [$block block, $at at, $named _])])}
           ]
         }
       ]
@@ -1080,8 +1114,9 @@ core {
   ]
 }.
 
-core {Editor $editor opening Panel $panel for BlockId $block} Editor {
-  ((block of (editor $document)) has a value) match [$true {editor with [$panel panel]}, $false {editor}]
+# A page that is behind can ask for the panel of a block that is gone.
+core {Editor $editor opening Panel $panel} Editor {
+  (panel has its block in (editor $document)) match [$true {editor with [$panel panel]}, $false {editor}]
 }.
 
 core {
@@ -1161,7 +1196,7 @@ core {
     },
     $opened {
       _ → block.
-      editor opening (Panel [$block block]) for block
+      editor opening (Panel [$block block])
     },
     $openedLink {
       _ → place.
@@ -1169,22 +1204,22 @@ core {
     },
     # The app opens it (`state.espuki`).
     $openedPage {editor},
-    $placed {editor with [$placed _]},
+    $placed {editor with [$placed (_ once each)]},
     $openedIcon {
       _ → block.
-      editor opening (Panel [$icon (BlockSearch [$block block, $search ""])]) for block
+      editor opening (Panel [$icon (BlockSearch [$block block, $search ""])])
     },
     $openedGallery {
       _ → block.
-      editor opening (Panel [$gallery block]) for block
+      editor opening (Panel [$gallery block])
     },
     $openedLanguages {
       _ → block.
-      editor opening (Panel [$languages (BlockSearch [$block block, $search ""])]) for block
+      editor opening (Panel [$languages (BlockSearch [$block block, $search ""])])
     },
     $openedTable {
       _ → cell.
-      editor opening (Panel [$table cell]) for cell
+      editor opening (Panel [$table cell])
     },
     $tableMoved {
       _ → moved.

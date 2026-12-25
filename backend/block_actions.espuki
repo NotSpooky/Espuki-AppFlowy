@@ -2,6 +2,7 @@
 import "optionals" only [{_ has a value}].
 
 import "blocks.espuki" only [
+  {_ with _},
   BlockContent,
   BlockTree,
   ColumnWidth,
@@ -44,6 +45,7 @@ import "identifiers.espuki" only [BlockId, Names, {_ after giving _}, {new block
 import "lists.espuki" only [{position in _ of _}].
 
 import "rich_text.espuki" only [
+  {rich text of _},
   RichText,
   {_ and _},
   {_ from _},
@@ -70,12 +72,20 @@ core {level of kind TextKind? $kind} HeadingLevel? {
   ]
 }.
 
-# The blocks after a heading that belong to it: the ones up to the next heading of its level or of a larger one.
+# The blocks after a heading that belong to it: the ones up to the next heading of its level or of a larger one, or up to
+# one that a toggle cannot hold, such as a table.
 core {section of BlockId $block with HeadingLevel $level in Draft $draft} (List of BlockId) {
   siblings of block in draft → siblings.
   siblings without first ((position in siblings of block)! plus 1)! → next.
+  (BlockContent?) [
+    $some (BlockContent [
+      $written ((TextKind [$toggle (Toggle [$isClosed false, $level level])]) with (rich text of []))
+    ])
+  ] → toggle.
   first of ((next numbered) keep {
-    (level of kind (kind of (_ $item) in draft)) match [$none {false}, $some {(Integer of _) at most (Integer of level)}]
+    _ $item → item.
+    (level of kind (kind of item in draft)) match [$none {false}, $some {(Integer of _) at most (Integer of level)}] → isNext.
+    isNext or (not (toggle can hold (content of item in draft)))
   }) → end.
   end match [$none {next}, $some {first (_ $index) of next}]
 }.

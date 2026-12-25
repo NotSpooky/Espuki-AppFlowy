@@ -12,7 +12,7 @@ import "blocks.espuki" only [{_ written with _}, {paragraph}, {written part of _
 
 import "reminder_times.espuki".
 
-import "moments.espuki" only [ClockTime, Day].
+import "moments.espuki" only [ClockMinute, ClockTime, Day].
 
 import "identifiers.espuki" only [BlockId, FieldId, PageId, RowId].
 
@@ -35,7 +35,7 @@ Sum [$waiting Nothing, $unread Nothing, $read Nothing, $archived Nothing] → Re
 
 # What makes a reminder the same one after the app finds it again. At another time it is a new one.
 # @contract kept-files
-Struct [$place ReminderPlace, $due Integer] → ReminderKey.
+Struct [$place ReminderPlace, $due ClockMinute] → ReminderKey.
 
 # The day and the time that it is about, and the text beside it or the title of its row.
 # @contract kept-files
@@ -209,7 +209,7 @@ core {
         reminder in ((states at (reminder $key)) match [
           $some {_},
           $none {
-            (((reminder $key) $due) at most now) match [
+            ((Integer of ((reminder $key) $due)) at most now) match [
               $true {ReminderState [$unread nothing]},
               $false {ReminderState [$waiting nothing]}
             ]

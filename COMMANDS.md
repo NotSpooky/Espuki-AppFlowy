@@ -43,6 +43,8 @@ the name of a test, to run only some.
 - `node tests/search.mjs /tmp/browser [name]`: the search over all the pages, tabs, back and forward.
 - `node tests/settings.mjs /tmp/browser [name]`: colors, letters, languages, dates and shortcuts.
 - `node tests/random.mjs /tmp/browser [name]`: random writing at full speed, and random presses in databases.
+- `node tests/strangers.mjs /tmp/browser [name]`: files and messages with other values in them, and random presses in documents.
+  With `SEEDS=7`, it does it with other random numbers.
 - `node tests/window.mjs /tmp/window`: the same page in the window, with a program built from `backend/window.espuki`.
 
 ## Measure

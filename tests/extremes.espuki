@@ -1,0 +1,218 @@
+# Texts that nobody writes, in the cells of a database: from a file of a stranger, or after a mistake. The app ends when a
+# number leaves its range, so this only checks that every text goes through every kind of field, with sorts, groups,
+# calculations and files, to the end.
+import "../backend/written_markdown.espuki" only [PageNamer].
+
+import "../backend/exchange.espuki" only [{_ called _ as _ named by _}, {blocks in the html parts _}, ExportFormat].
+
+import "../backend/markdown.espuki" only [{blocks in the markdown _}].
+
+import "../backend/blocks.espuki" only [BlockTree].
+
+import "../backend/panels_view.espuki" only [{calculations}].
+
+import "../backend/amounts.espuki" only [AmountFormat].
+
+import "../backend/database.espuki" only [Sort].
+
+import "../backend/columns.espuki" only [FieldKind].
+
+import "../backend/archives.espuki" only [
+  {empty archive},
+  {table _ with _ of the file _ among _ named _ with _ at _},
+  {targets among _ and _}
+].
+
+import "../backend/csv.espuki" only [{csv of _ in _}, {quoted _}].
+
+import "../backend/table_changes.espuki" only [CellChange, SettingsChange].
+
+import "../backend/table_editor.espuki" only [CellPlace, TableAction, TableEditor, {open view of _}].
+
+import "tools/cases.espuki".
+
+import "tools/sheet.espuki".
+
+import "tools/table_use.espuki".
+
+core {U8String $text times NaturalNumber $count} U8String {((0 until count) map {text}) separated by ""}.
+
+core {strange texts} (List of U8String) {
+  [
+    "",
+    " ",
+    "0",
+    "-0",
+    "007",
+    # The ends of the ranges of numbers, and one more.
+    "9223372036854775807",
+    "9223372036854775808",
+    "-9223372036854775809",
+    "18446744073709551615",
+    "18446744073709551616",
+    # Seconds and milliseconds since 1970, and the number of a card.
+    "1000000001",
+    "999999999999",
+    "9999999999999999",
+    "4111111111111111",
+    "1e308",
+    "1e-308",
+    "1e999999999999",
+    "-1e-99999",
+    "9" times 2000,
+    ["0.", "0" times 2000, "1"] separated by "",
+    "NaN",
+    "Infinity",
+    "9999-12-31",
+    "0000-01-01",
+    "9999-12-31 23:59",
+    "99999-01-01",
+    "2024-02-30",
+    "24:00",
+    "999999999h 59m",
+    "999999999",
+    "9999999999h",
+    "-5m",
+    ",",
+    ",,x,,",
+    "yes,no,1",
+    "=1+1",
+    "https://",
+    "javascript:alert(1)",
+    "\"",
+    "a\nb",
+    "İ😀\u{0}﻿",
+    "١٢٣"
+  ]
+}.
+
+core {kinds} (List of FieldKind) {
+  [
+    FieldKind [$text nothing],
+    FieldKind [$number (AmountFormat [$usd nothing])],
+    FieldKind [$date (test dates)],
+    FieldKind [$single []],
+    FieldKind [$multiple []],
+    FieldKind [$checkbox nothing],
+    FieldKind [$checklist nothing],
+    FieldKind [$url nothing],
+    FieldKind [$media nothing],
+    FieldKind [$duration nothing]
+  ]
+}.
+
+core {TableEditor $editor used with its second field} TableEditor {
+  [
+    SettingsChange [$sortAdded (Sort [$field (field 1), $isDescending true])],
+    SettingsChange [$grouped (field 1)],
+    SettingsChange [$daysFrom (field 1)]
+  ] fold from editor {(_ $accumulated) then (TableAction [$view (_ $item)])} → arranged.
+  (calculations) fold from arranged {
+    (_ $accumulated) then (TableAction [
+      $view (SettingsChange [$calculated [$field (field 1), $calculation (_ $item)]])
+    ])
+  }
+}.
+
+# The length of the files that a text gives as each kind and then as each other one.
+core {letters written after U8String $text} NaturalNumber {
+  database with [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "A", $kind (FieldKind [$text nothing])]
+  ] and rows ["a|", "b|1"] → start.
+  (grid of start) then (TableAction [
+    $cell [
+      $place (CellPlace [$row (row 0), $field (field 1)]),
+      $change (CellChange [$text text])
+    ]
+  ]) → written.
+  flattened ((kinds) map {
+    _ → first.
+    ((written then (TableAction [$fieldTurned [$field (field 1), $kind first]])) used with its second field) → turned.
+    (kinds) map {
+      (turned then (TableAction [$fieldTurned [$field (field 1), $kind _]])) → again.
+      length of (csv of (open view of again) in (again $database))
+    }
+  }); fold from 0 {((_ $accumulated) plus (_ $item))!}
+}.
+
+# The same text as a file, whose type of column the import guesses.
+core {rows imported with U8String $text} NaturalNumber {
+  ["Name,A\n", quoted text, ",", quoted text, "\nb,", quoted text, "\n"] separated by "" → file.
+  (table file with [] of the file "a.csv" among (targets among [] and (empty archive)) named "Grid" with (test names) at (time 0)) match [$none {0}, $some {length of ((((_ $database) $views) at 0) $rows)}]
+}.
+
+# --- Documents ---
+
+core {strange lines} (List of U8String) {
+  [
+    "18446744073709551615. a\n18446744073709551616. b",
+    "999999999. a\n1. b\n1. c",
+    "0. a",
+    "####### a",
+    "[a](files/1-1.file \"99999999999999999999 bytes\")",
+    "[a](files/1-1.file \"18446744073709551615 bytes\")",
+    "|a|b\n|-|-\n|c",
+    "|\n|-|",
+    "> > > ```\n> - |",
+    "- [ ] - [x] 1. # a",
+    "date [@Day](date:99999-01-01) [@Day](date:9999-12-31T23:59~oneWeekBefore) [@Day](date:0000-01-01~oneWeekBefore)",
+    "[a](page:) [a](page:../..) ![](files/../x.png)"
+  ]
+}.
+
+# The parts of a page with the names that this app gives, and numbers that it does not.
+core {strange pages} (List of U8String) {
+  [
+    "18446744073709551615",
+    "18446744073709551616",
+    "-1",
+    "0",
+    "9007199254740993",
+    "1e9",
+    "x",
+    ""
+  ] map {
+    _ → number.
+    [
+      "[{\"element\":{\"tag\":\"table\",\"marks\":[\"table\"],\"parts\":[{\"element\":{\"tag\":\"col\",\"marks\":[\"tablecolumn\",\"wide-",
+      number,
+      "\"],\"parts\":[]}},{\"element\":{\"tag\":\"col\",\"marks\":[\"tablecolumn\",\"wide-",
+      number,
+      "\"],\"parts\":[]}},{\"element\":{\"tag\":\"tr\",\"marks\":[\"row\"],\"parts\":[{\"element\":{\"tag\":\"td\",\"marks\":[\"cell\"],\"parts\":[]}}]}}]}},",
+      "{\"element\":{\"tag\":\"li\",\"marks\":[\"numbered\",\"",
+      number,
+      "\"],\"parts\":[{\"text\":\"a\"}]}},{\"element\":{\"tag\":\"a\",\"marks\":[\"file\",\"source-files/1-1.file\",\"size-",
+      number,
+      "\"],\"parts\":[]}},{\"element\":{\"tag\":\"h",
+      number,
+      "\",\"parts\":[{\"text\":\"b\"}]}},{\"element\":{\"tag\":\"img\",\"marks\":[\"image\",\"width-",
+      number,
+      "\",\"source-files/1-1.png\"],\"parts\":[]}}]"
+    ] separated by ""
+  }
+}.
+
+core {namer} PageNamer {{["Page ", U8String of _] separated by ""}}.
+
+# The letters of a document in all the forms that leave the app, and again after another program gave them back.
+core {letters after (List of BlockTree) $trees} NaturalNumber {
+  [
+    ExportFormat [$markdown nothing],
+    ExportFormat [$html nothing],
+    ExportFormat [$text nothing]
+  ] map {length of ((trees called "A" as _ named by (namer)) $text)}; fold from 0 {((_ $accumulated) plus (_ $item))!}
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "take every strange text as every kind of field" giving (U8String of (length of ((strange texts) keep {(letters written after _) greater than 0}))) as (U8String of (length of (strange texts))),
+    it should "read and write strange Markdown" giving (U8String of (length of ((strange lines) keep {(letters after (blocks in the markdown _)) greater than 0}))) as (U8String of (length of (strange lines))),
+    it should "read and write the parts of strange pages" giving (U8String of (length of ((strange pages) keep {
+      (blocks in the html parts _) match [$none {false}, $some {(letters after _) greater than 0}]
+    }))) as (U8String of (length of (strange pages))),
+    it should "import a table with every strange text" giving (U8String of (length of ((strange texts) keep {(rows imported with _) equals 2}))) as (U8String of (length of (strange texts)))
+  ]
+}.
+
+shell {main} Nothing {check cases}.

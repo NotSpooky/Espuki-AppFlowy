@@ -107,6 +107,21 @@ const tests = {
     await app.stop();
   },
 
+  async 'should offer to open an address of the internet, but not one of a page of the app'() {
+    const { app, page } = await withNew('Grid');
+    page.press('New property');
+    await page.until(() => page.has('Numbers'), 'the types');
+    page.press('URL');
+    await page.until(() => page.fields().length === 4, 'a new field');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no panel');
+    await write(page, 0, 'URL', 'https://example.org/a');
+    await write(page, 1, 'URL', 'page:0123456789abcdef-1');
+    await page.until(() => page.rows()[1].includes('page:0123456789abcdef-1'), 'both addresses');
+    assert.deepEqual(page.all('.way-out').map((link) => link.getAttribute('href')), ['https://example.org/a']);
+    await app.stop();
+  },
+
   async 'should move, write, copy and undo with the keys'() {
     const { page, app } = await withNew('Grid');
     page.grid.focus();
