@@ -5,7 +5,12 @@ import "icons.espuki" only [{_ as an emoji}].
 
 import "optionals" only [{_ or _}, {values in _}].
 
-import "markdown_lines.espuki" only [{_ is a part of a word}, {_ is blank}].
+import "markdown_lines.espuki" only [
+  {_ with its escapes hidden},
+  {_ with its signs back in code _},
+  {_ is a part of a word},
+  {_ is blank}
+].
 
 import "reminder_times.espuki" only [{text of the moment _}, {_ in words}].
 
@@ -14,6 +19,8 @@ import "moments.espuki" only [{_ as _}].
 import "markdown.espuki" only [{trimmed _}, {number at the start of _}].
 
 import "rich_text.espuki" only [
+  {rich text of _},
+  {formula in _},
   {moment that _ names},
   {letters of _},
   RichText,
@@ -33,7 +40,7 @@ Block [$input PageId, $result U8String] → PageNamer.
 # --- Letters ---
 
 core {Char $letter needs an escape} Boolean {
-  ((List of Char) of ["\\", "`", "*", "_", "~", "[", "]", "<", "|", "&"]) contains letter
+  ((List of Char) of ["\\", "`", "*", "_", "~", "[", "]", "<", "|", "&", "$"]) contains letter
 }.
 
 core {escaped U8String $text} U8String {
@@ -112,8 +119,38 @@ core {address U8String $address in a link} U8String {
   [["(", "%28"], [")", "%29"], [" ", "%20"]] fold from address {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
 }.
 
-core {Mention $mention named by PageNamer $name} U8String {
+# A formula between its signs: a `$` in it gets a `\`, and a `\` at its end a space, or it would belong to the sign after it.
+core {U8String $tex between signs U8String $sign} U8String {
+  ((tex with its escapes hidden) split by "$") separated by "\\$" → hidden.
+  (last of ((List of Char) of hidden)) equals ("\\") → isOpen.
+  [
+    sign,
+    hidden with its signs back in code true,
+    isOpen match [$true {" "}, $false {""}],
+    sign
+  ] separated by ""
+}.
+
+# A formula inside a line, as Notion and others write it. A line has no new line, and spaces at the ends of a formula mean nothing. An
+# empty one is nothing. Before a digit it needs two signs, because `$5` is an amount of money.
+core {formula U8String $tex before Char? $next} U8String {
+  trimmed ((tex split by "\n") separated by " ") → letters.
+  (next match [$none {false}, $some {(_ at least "0") and (_ at most "9")}]) match [$true {"$$"}, $false {"$"}] → sign.
+  (letters equals "") match [$true {""}, $false {letters between signs sign}]
+}.
+
+# A formula alone in its lines.
+core {lines of the formula U8String $tex} (List of U8String) {
+  tex split by "\n" → lines.
+  ((length of lines) equals 1) match [
+    $true {[tex between signs "$$"]},
+    $false {(["$$"] followed by lines) followed by ["$$"]}
+  ]
+}.
+
+core {Mention $mention before Char? $next named by PageNamer $name} U8String {
   mention match [
+    $formula {formula _ before next},
     $page {["[@", escaped (name of _), "](page:", U8String of _, ")"] separated by ""},
     [$day, $moment] {
       (moment that mention names)! → named.
@@ -167,8 +204,8 @@ core {
   last of ((List of Char) of before) → last.
   (style $mention) match [
     $some {
-      _ named by name → mention.
-      ((List of Char) of (run $text)) map {mention}; separated by ""
+      _ → mention.
+      ((List of Char) of (run $text)) map {mention before next named by name}; separated by ""
     },
     $none {
       (style $link) match [$none {"["}, $some {"["}] → open.
@@ -300,6 +337,7 @@ core {
   (tree $content) match [
     $written {markdown lines of _ with number number around inside named by name},
     $divider {["---"]},
+    $formula {lines of the formula _},
     $image {[markdown image from (_ $source)]},
     # An image after another one, as in the original.
     $gallery {(_ $images) map {markdown image from _}},
@@ -377,14 +415,34 @@ core {heading signs of HeadingLevel $level before U8String $line} U8String {
   [((1 through (Integer of level)) map {"#"}) separated by "", " ", line] separated by ""
 }.
 
+# A formula in a cell, where a `|` would end the cell. TeX has names for the lines that it draws.
+core {formula U8String $tex in a cell} U8String {
+  [["\\|", "\\Vert "], ["|", "\\vert "], ["\n", " "]] fold from tex {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+}.
+
+core {RichText $text with its formulas in a cell} RichText {
+  rich text of ((text $runs) map {
+    _ → run.
+    (formula in run) match [
+      $none {run},
+      $some {
+        run with [
+          $style ((run $style) with [$mention (Mention [$formula (formula _ in a cell)])])
+        ]
+      }
+    ]
+  })
+}.
+
 # All the text of a cell in one line, or its image.
 core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
   flattened (inside map {
     _ → tree.
     (tree $content) match [
       $written {
-        [(_ $text) in markdown named by name] followed by [(tree $inside) in a cell named by name]
+        [((_ $text) with its formulas in a cell) in markdown named by name] followed by [(tree $inside) in a cell named by name]
       },
+      $formula {[(formula _ in a cell) between signs "$$"]},
       # Something without a text only has a place alone in the cell.
       [$image, $gallery, $file, $page, $database] {
         ((length of inside) equals 1) match [
@@ -426,6 +484,7 @@ core {RichText $text in plain letters named by PageNamer $name} U8String {
       $some {
         _ match [
           $page {["@", name of _] separated by ""},
+          $formula {_},
           [$day, $moment] {["@", (moment that ((run $style) $mention)! names)! in words] separated by ""}
         ]
       }
@@ -439,6 +498,7 @@ core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List 
     (tree $content) match [
       $written {[(_ $text) in plain letters named by name]},
       $file {[_ $name]},
+      $formula {[_]},
       [$page, $database] {[name of _]},
       [$divider, $image, $gallery, $outline, $columns, $column, $table, $row, $cell] {[]}
     ] → own.

@@ -3,7 +3,7 @@
 # somebody made to be slow is not.
 import "optionals" only [{_ has a value}].
 
-import "algorithms" only [{boundary in _ where _}].
+import "algorithms" only [{_ plus _}, {boundary in _ where _}].
 
 import "reminder_times.espuki" only [{moment in _}].
 
@@ -196,6 +196,7 @@ Struct [
   # Each link by the place of its `[`.
   $links (Map [$key NaturalNumber, $value LinkPlace]),
   $backquotes (List of Backquotes),
+  $dollars (List of NaturalNumber),
   # The places of each sign that ends a style.
   $ends (Map [$key U8String, $value (List of NaturalNumber)])
 ] → MarkedLine.
@@ -272,7 +273,7 @@ core {Pairing $pairing with Char $letter at NaturalNumber $place} Pairing {
   ]
 }.
 
-core {signs of a style} (List of Char) {(List of Char) of "`*_~[<"}.
+core {signs of a style} (List of Char) {(List of Char) of "`*_~[<$"}.
 
 core {
   places of Char $letter in (List of (Struct [$index NaturalNumber, $item Char])) $signs
@@ -292,7 +293,7 @@ core {
 
 core {marks of U8String $text} MarkedLine {
   (List of Char) of text → letters.
-  (letters numbered) keep {((List of Char) of "`*_~[]()<") contains (_ $item)} → signs.
+  (letters numbered) keep {((List of Char) of "`*_~[]()<$") contains (_ $item)} → signs.
   places of "`" in signs → quotes.
   MarkedLine [
     $letters letters,
@@ -306,6 +307,7 @@ core {marks of U8String $text} MarkedLine {
       ((quote $index) plus 1)! → next.
       (next at least (length of quotes)) or (not ((quotes at next) equals ((quote $item) plus 1)!))
     }); map {Backquotes [$first ((_ $first) $item), $last ((_ $second) $item)]}),
+    $dollars (places of "$" in signs),
     $ends ((Map [$key U8String, $value (List of NaturalNumber)]) of ((wrappings) map {
       _ $close → sign.
       [
@@ -473,6 +475,51 @@ core {code of MarkedLine $line at NaturalNumber $place in Segment $segment} Styl
   ]
 }.
 
+# A formula goes from `$` to the next one, or from `$$` to the next two. With one sign it is only a formula when no space is
+# inside of the signs and no digit comes after them, so amounts of money stay as they are.
+core {formula of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+  line $letters → letters.
+  (line $dollars) without first (boundary in (line $dollars) where {_ at most place}) → later.
+  (first of later) equals ((place plus 1)!) → isDouble.
+  isDouble match [$true {later without first 1}, $false {later}] → closing.
+  isDouble match [$true {2}, $false {1}] → NaturalNumber size.
+  (first of closing) match [
+    $none {nothing},
+    $some {
+      _ → end.
+      (end plus size)! → next.
+      letters from (place plus size)! until end → inside.
+      (isDouble match [
+        $true {(closing without first 1; first of _) equals ((end plus 1)!)},
+        $false {true}
+      ]) and (next at most (segment $stop)) → isClosed.
+      ((first of inside) match [$none {true}, $some {_ is a space}]) or ((last of inside) match [$none {true}, $some {_ is a space}]) → isLoose.
+      ((next less than (length of letters)) match [
+        $true {
+          letters at next → after.
+          (after at least "0") and (after at most "9")
+        },
+        $false {false}
+      ]) → isAmount.
+      (isClosed and (((length of inside) greater than 0) and (isDouble or (not (isLoose or isAmount))))) match [
+        $false {nothing},
+        $true {
+          (U8String of inside) with its signs back in code true → tex.
+          StyledPart [
+            $runs [
+              TextRun [
+                $text (mention sign),
+                $style ((segment $style) with [$mention (Mention [$formula tex])])
+              ]
+            ],
+            $next next
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
 # The place of the sign that ends a style, when it starts at a place.
 core {
   end of Wrapping $wrapping at NaturalNumber $place in Segment $segment of MarkedLine $line
@@ -534,7 +581,12 @@ core {styled part of MarkedLine $line at NaturalNumber $place in Segment $segmen
     $false {
       (sign equals "`") match [
         $true {code of line at place in segment},
-        $false {wrapped part of line at place in segment}
+        $false {
+          (sign equals "$") match [
+            $true {formula of line at place in segment},
+            $false {wrapped part of line at place in segment}
+          ]
+        }
       ]
     }
   ]

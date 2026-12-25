@@ -57,6 +57,7 @@ const notion = [
   { path: `Plans ${PLANS}.md`, data: [
     '# Plans', `See [Trip](Plans%20${PLANS}/Trip%20${TRIP}.md) and [the web](https://example.org).`, `[Trip](Plans%20${PLANS}/Trip%20${TRIP}.md)`,
     `![A view](Plans%20${PLANS}/view.png)`, `[Tasks](Plans%20${PLANS}/Tasks%20${TASKS}.csv)`, '[Lost](Lost%20page.md)',
+    'The area is $A = \\pi r^2$, for $5.', '$$\nE = mc^2\n$$',
   ].join('\n\n') },
   { path: `Plans ${PLANS}/Trip ${TRIP}.md`, data: `# Trip\n\nInside [Plans](../Plans%20${PLANS}.md).` },
   { path: `Plans ${PLANS}/view.png`, data: pixel },
@@ -75,7 +76,7 @@ async function checkNotion({ app, page }, folder) {
   assert.deepEqual(await wholeTree(page), ['Plans', ' Tasks', ' Trip', 'Getting started']);
   await opened(page, 'Plans');
   assert.equal(page.outline(), [
-    'p See [Trip] and <l https://example.org:the web>.', 'page Trip', 'image blob', 'database', 'p Lost',
+    'p See [Trip] and <l https://example.org:the web>.', 'page Trip', 'image blob', 'database', 'p Lost', 'p The area is $A = \\pi r^2$, for $5.', 'formula E = mc^2',
   ].join('\n'));
   await opened(page, 'Trip');
   assert.equal(page.outline(), 'p Inside [Plans].');
@@ -203,10 +204,10 @@ const tests = {
 
   // Each one took minutes when the reader looked at the rest of the line again for each sign, or filled the memory.
   async 'should not need long for lines that somebody made to be slow'() {
-    const lines = ['['.repeat(200_000), '[a]('.repeat(100_000), `${'['.repeat(50_000)}a${'](x)'.repeat(50_000)}`, '**a '.repeat(50_000), '>'.repeat(200_000)];
+    const lines = ['['.repeat(200_000), '[a]('.repeat(100_000), `${'['.repeat(50_000)}a${'](x)'.repeat(50_000)}`, '**a '.repeat(50_000), '>'.repeat(200_000), '$a'.repeat(100_000), '$$a\n'.repeat(50_000)];
     const before = Date.now();
     const { app, page, said } = await imported(await newFolder(), 'Slow.zip', zip([...lines.map((data, place) => ({ path: `Slow ${place}.md`, data })), good]));
-    assert.equal(said, 'Imported pages: 6');
+    assert.equal(said, 'Imported pages: 8');
     assert(Date.now() - before < 30_000);
     assert.equal(app.errors(), '');
     await opened(page, 'Good');

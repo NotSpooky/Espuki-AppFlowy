@@ -59,6 +59,7 @@ The paths in the column "Original" are short:
 | Image | `editor/image` | done | `media.espuki`, `media.mjs`: chosen, pasted, dropped or with an address, with its width and alignment. An image of the internet loads when the person asks for it |
 | Gallery of photos | `editor/image/multi_image_block_component` | part | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, their order, a large one with the others below it or a grid. Nothing shows one over the whole screen, and an image of the internet cannot go in |
 | File | `editor/file` | done | `media.espuki`, `media.mjs`. At most 20 MB |
+| Math equation | `editor/math_equation` | done | `formulas.espuki`, `exports.espuki`, `blocks.mjs`, `browser.mjs`: written in TeX and drawn as MathML with a font of the app. A formula that is wrong shows what is wrong, in the language of the app |
 | Outline (table of contents) | `editor/outline` | done | `blocks.espuki`, `blocks.mjs` |
 | Page inside a document | `editor/sub_page` | part | `mentions.espuki`, `mentions.mjs`. A copy of the block names the same page, and the original copies the page |
 | Database inside a document | `editor/database` | part | `inner.mjs`, `random.mjs`: a new one, or one of another page. It has the views of that page, and the original makes a view of its own for the document |
@@ -72,6 +73,7 @@ The paths in the column "Original" are short:
 | Links | `editor/desktop_toolbar/link` | done | `shortcuts.espuki`, `mentions.espuki`, `mentions.mjs`, `safety.espuki`: to addresses and to pages, with a menu to open, copy, change or remove one |
 | Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`: a font of the device, and not the ones of Google, which need its site. The original has no size for a part of a text |
 | Mention of a page or a date | `editor/mention`, `lib/plugins/inline_actions` | part | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. No `[[` or `+` to open the menu, and no mention of a block |
+| Math equation in a text | `editor/inline_math_equation` | done | `editing.espuki`, `mentions.mjs`, `browser.mjs`: from the selected letters and back, with a button and Ctrl+Shift+E |
 | Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The 201 emojis of the icons |
 
 ## Documents: writing
@@ -256,7 +258,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 569 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 589 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -264,39 +266,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 398 | 70 % |
-| English (GB) (`en-GB`) | 397 | 70 % |
-| العربية (`ar-SA`) | 396 | 70 % |
-| русский (`ru-RU`) | 396 | 70 % |
-| 한국어 (`ko-KR`) | 395 | 69 % |
-| 日本語 (`ja-JP`) | 384 | 67 % |
-| Türkçe (`tr-TR`) | 384 | 67 % |
-| Français (FR) (`fr-FR`) | 382 | 67 % |
-| ไทย (`th-TH`) | 381 | 67 % |
-| Tiếng Việt (`vi-VN`) | 365 | 64 % |
-| українська (`uk-UA`) | 360 | 63 % |
-| Deutsch (`de-DE`) | 357 | 63 % |
-| मराठी (`mr-IN`) | 351 | 62 % |
-| עברית (`he`) | 346 | 61 % |
-| 简体中文 (`zh-CN`) | 331 | 58 % |
-| Español (`es-VE`) | 313 | 55 % |
-| Italiano (`it-IT`) | 300 | 53 % |
-| Français (CA) (`fr-CA`) | 280 | 49 % |
-| Português (`pt-BR`) | 271 | 48 % |
-| Čeština (`cs-CZ`) | 264 | 46 % |
-| Polski (`pl-PL`) | 253 | 44 % |
-| Bahasa Indonesia (`id-ID`) | 230 | 40 % |
-| کوردی سۆرانی (`ckb-KU`) | 214 | 38 % |
-| አማርኛ (`am-ET`) | 213 | 37 % |
-| Português (PT) (`pt-PT`) | 210 | 37 % |
-| Català (`ca-ES`) | 192 | 34 % |
-| हिन्दी (`hin`) | 191 | 34 % |
-| اردو (`ur`) | 189 | 33 % |
-| فارسی (`fa`) | 179 | 31 % |
-| Euskera (`eu-ES`) | 162 | 28 % |
-| Magyar (`hu-HU`) | 159 | 28 % |
-| Svenska (`sv-SE`) | 159 | 28 % |
-| Ελληνικά (`el-GR`) | 97 | 17 % |
+| 繁體中文 (`zh-TW`) | 403 | 68 % |
+| English (GB) (`en-GB`) | 402 | 68 % |
+| العربية (`ar-SA`) | 401 | 68 % |
+| русский (`ru-RU`) | 401 | 68 % |
+| 한국어 (`ko-KR`) | 400 | 68 % |
+| 日本語 (`ja-JP`) | 389 | 66 % |
+| Türkçe (`tr-TR`) | 389 | 66 % |
+| Français (FR) (`fr-FR`) | 387 | 66 % |
+| ไทย (`th-TH`) | 386 | 66 % |
+| Tiếng Việt (`vi-VN`) | 370 | 63 % |
+| українська (`uk-UA`) | 365 | 62 % |
+| Deutsch (`de-DE`) | 362 | 61 % |
+| मराठी (`mr-IN`) | 356 | 60 % |
+| עברית (`he`) | 351 | 60 % |
+| 简体中文 (`zh-CN`) | 336 | 57 % |
+| Español (`es-VE`) | 318 | 54 % |
+| Italiano (`it-IT`) | 305 | 52 % |
+| Français (CA) (`fr-CA`) | 285 | 48 % |
+| Português (`pt-BR`) | 276 | 47 % |
+| Čeština (`cs-CZ`) | 269 | 46 % |
+| Polski (`pl-PL`) | 258 | 44 % |
+| Bahasa Indonesia (`id-ID`) | 234 | 40 % |
+| کوردی سۆرانی (`ckb-KU`) | 218 | 37 % |
+| አማርኛ (`am-ET`) | 217 | 37 % |
+| Português (PT) (`pt-PT`) | 214 | 36 % |
+| Català (`ca-ES`) | 197 | 33 % |
+| हिन्दी (`hin`) | 195 | 33 % |
+| اردو (`ur`) | 193 | 33 % |
+| فارسی (`fa`) | 183 | 31 % |
+| Euskera (`eu-ES`) | 166 | 28 % |
+| Magyar (`hu-HU`) | 163 | 28 % |
+| Svenska (`sv-SE`) | 163 | 28 % |
+| Ελληνικά (`el-GR`) | 97 | 16 % |
 
 ## What is different on purpose
 
@@ -321,7 +323,7 @@ original.
 
 `exports.espuki` writes and reads 60 random documents and one with every kind of block in both forms.
 
-- **HTML** gives the same document again. Only the bytes of images and files are not in it: it has their names in the
+- **HTML** gives the same document again. Other programs see the letters of a formula. Only the bytes of images and files are not in it: it has their names in the
   folder of the workspace, so the same workspace shows them again.
 - **Markdown** has no place for colors, fonts and sizes, alignment, direction, the width of an image or of a column, empty paragraphs,
   header rows and columns, the images of a gallery together, or the depth of an outline. A toggle becomes an item of a list, a toggle heading a heading, and columns the blocks one below the other. The blocks of
@@ -337,7 +339,6 @@ These parts are left out. Each one needs something that this repository does not
 
 | Feature | Original | What it would need |
 | --- | --- | --- |
-| Math equation, block and inline | `editor/math_equation`, `editor/inline_math_equation` | A package that draws TeX, such as KaTeX with its fonts |
 | Video | `editor/video` | A player for the addresses of other sites, which learn who opened the page. For files of the person, larger parts and reading from the middle of a file |
 | Preview of a link, embedded link | `editor/link_preview`, `editor/link_embed` | A request to the site of each link, which learns who wrote it, and a way to refuse addresses of the own network |
 

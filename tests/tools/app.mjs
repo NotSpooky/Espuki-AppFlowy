@@ -178,6 +178,8 @@ export async function inNewPage(program, act, options) {
     const again = await start(program, folder);
     const reopened = await openPage(again.line.replace('Open ', ''));
     await reopened.until(() => reopened.outline() !== '', 'the page after the app started again');
+    // The program draws the parts of the document in a second answer.
+    await reopened.settled();
     assert.equal(withoutCaret(reopened.outline()), before);
     reopened.close();
     await again.stop();
@@ -324,6 +326,9 @@ function page(root, streams, told, options, show) {
   };
 }
 
+// The text of a formula that has a drawing, or what the page shows in its place.
+const formulaIn = (node) => (node.querySelector('annotation') ?? node).textContent;
+
 const words = { paragraph: 'p', heading: 'h', bulleted: 'b', numbered: 'n', todo: 't', toggle: 'g', quote: 'q', callout: 'c', code: 'code' };
 // The kinds without a text, as `tests/tools/block_words.espuki` writes them.
 const others = {
@@ -338,6 +343,7 @@ const others = {
   image: (block) => ['image', block.querySelector('img')?.getAttribute('src').split(':')[0] ?? block.querySelector('.picture').textContent, block.querySelector('.picture').style.width, block.getAttribute('data-align')].filter(Boolean).join(' '),
   gallery: (block) => ['gallery', block.querySelector('.grid') && 'grid', `${block.querySelectorAll('.gallery-choice').length || block.querySelectorAll('.picture').length} images`].filter(Boolean).join(' '),
   file: (block) => `file ${block.querySelector('.file-name').textContent}`,
+  formula: (block) => `formula ${formulaIn(block)}`,
   outline: (block) => ['outline', ...block.querySelectorAll('.outline-item').map((item) => item.textContent)].join(' / '),
 };
 const signs = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's', code: 'm' };
@@ -352,7 +358,7 @@ export function outline(node, margin = '') {
     const kind = block.getAttribute('data-kind');
     if (others[kind]) {
       lines.push(`${margin}${others[kind](block)}`);
-      const parts = ['outline', 'divider', 'page', 'database', 'image', 'gallery', 'file'].includes(kind) ? '' : outline(inside, `${margin}  `);
+      const parts = ['outline', 'divider', 'page', 'database', 'image', 'gallery', 'file', 'formula'].includes(kind) ? '' : outline(inside, `${margin}  `);
       if (parts) lines.push(parts);
       continue;
     }
@@ -360,7 +366,8 @@ export function outline(node, margin = '') {
     const letters = (text?.childNodes ?? []).map((run) => {
       const classes = (run.getAttribute?.('class') ?? '').split(' ').slice(1);
       const caret = selection.focusNode !== null && run.contains(selection.focusNode) ? selection.focusOffset : null;
-      const data = run.getAttribute?.('data-mention') === 'page' ? `[${run.querySelector('.page-text').textContent}]` : textOf(run);
+      const mention = run.getAttribute?.('data-mention');
+      const data = mention === 'page' ? `[${run.querySelector('.page-text').textContent}]` : mention === 'formula' ? `$${formulaIn(run)}$` : textOf(run);
       // The browser leaves an empty element where it took the letters away.
       if (data === '' && caret === null) return '';
       const shown = caret === null || caret > data.length ? data : `${data.slice(0, caret)}|${data.slice(caret)}`;

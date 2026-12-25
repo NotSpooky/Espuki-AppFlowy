@@ -1,7 +1,15 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "blocks.espuki" only [{written part of _}].
+
+import "types" only [{_ in _}].
+
+import "document.espuki" only [{_ of _}].
+
+import "formula_panels.espuki" only [{drawing of the formula _ as a block _ in _}].
+
 import "fonts.espuki" only [FontName].
 
-import "rich_text.espuki" only [{css of _}].
+import "rich_text.espuki" only [{formulas in _}, {css of _}].
 
 import "icons.espuki" only [{new icon picker}].
 
@@ -172,7 +180,17 @@ core {event of ShortcutName $name in App $app} AppEvent? {
     $back {AppEvent [$wentBack nothing]},
     $forward {AppEvent [$wentForward nothing]},
     $switchTheme {AppEvent [$switchedTheme nothing]},
-    [$bold, $italic, $underline, $strikethrough, $code, $undo, $redo, $find] {nothing}
+    [
+      $bold,
+      $italic,
+      $underline,
+      $strikethrough,
+      $code,
+      $formula,
+      $undo,
+      $redo,
+      $find
+    ] {nothing}
   ]
 }.
 
@@ -341,15 +359,43 @@ core {database of PageId $page inside a document of App $app} (Html of AppEvent)
   ]
 }.
 
-# The databases of the blocks that the page shows, by the names of the blocks.
-core {databases of Editor $editor in App $app} (List of (Struct [$name U8String, $part (Html of AppEvent)])) {
+# The part of the page for a formula, which the document puts in its place.
+core {
+  formula U8String $tex as a block Boolean $isBlock named U8String $name in App $app
+} (Struct [$name U8String, $part (Html of AppEvent)]) {
+  (Struct [$name U8String, $part (Html of AppEvent)]) [
+    $name name,
+    $part (group of [drawing of the formula tex as a block isBlock in (app $labels)])
+  ]
+}.
+
+# The parts of the page for the databases and the formulas of the blocks that the document shows. The name of each one says where
+# it goes (`ui/editor.js`): the block, and for a formula in a text also its number among the ones of that text.
+# @contract database-parts
+core {parts of Editor $editor in App $app} (List of (Struct [$name U8String, $part (Html of AppEvent)])) {
   flattened ((editor $placed) map {
     _ → block.
-    (database of the block block in (editor $document)) match [
+    U8String of block → name.
+    (block of (editor $document)) match [
       $none {[]},
       $some {
-        [
-          (Struct [$name U8String, $part (Html of AppEvent)]) [$name (U8String of block), $part (database of _ inside a document of app)]
+        _ $content → content.
+        ($database in content) match [
+          $some {
+            [
+              (Struct [$name U8String, $part (Html of AppEvent)]) [$name name, $part (database of _ inside a document of app)]
+            ]
+          },
+          $none {
+            ($formula in content) match [
+              $some {[formula _ as a block true named name in app]},
+              $none {
+                (written part of content) match [$none {[]}, $some {formulas in (_ $text)}]; _ numbered; map {
+                  formula (_ $item) as a block false named ([name, U8String of (_ $index)] separated by "/") in app
+                }
+              }
+            ]
+          }
         ]
       }
     ]
@@ -361,7 +407,7 @@ core {writing Editor $editor in App $app} (Html of AppEvent) {
   (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}] → isLocked.
   group of [
     search bar of editor in (app $labels),
-    document editor in app holding (databases of editor in app),
+    document editor in app holding (parts of editor in app),
     (toolbar of editor in (app $labels)) when (not isLocked),
     (menus of editor in app) when (not isLocked)
   ]

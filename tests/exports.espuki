@@ -1,6 +1,8 @@
 # What the app exports and reads again. The first results are the ones of the original (`simple_table_markdown_test.dart`,
 # `markdown_parser_test.dart` and its writers in `editor_plugins/parsers`). The others are promises about all documents, on
 # some of them: a page of HTML gives the same document, and Markdown gives what `held in markdown` says that it can hold.
+import "types" only [{_ in _}].
+
 import "../backend/fonts.espuki" only [TextSize, {font named _}].
 
 import "../backend/colors.espuki" only [{color from _}].
@@ -21,7 +23,7 @@ import "../backend/drafts.espuki" only [{draft of _ with _ and _}].
 
 import "../backend/block_actions.espuki" only [{copies of _ with _}].
 
-import "../backend/markdown.espuki" only [{_ with numbers that go on}, {blocks in the markdown _}].
+import "../backend/markdown.espuki" only [{trimmed _}, {_ with numbers that go on}, {blocks in the markdown _}].
 
 import "../backend/rich_text.espuki" only [
   TextStyle,
@@ -99,6 +101,13 @@ core {writing cases} (List of Case) {
     it should "write the images of a gallery one below the other" giving (markdown "gallery grid a-1.png https://appflowy.com/a.png") as "![](files/a-1.png)\n![](https://appflowy.com/a.png)\n",
     # bulleted_list_node_parser.dart, todo_list_node_parser.dart, toggle_list_node_parser.dart
     it should "write lists with the blocks inside" giving (markdown "b One\n  t Two\n    x Three\nn3 Four\nn Five\ng Six\n  p Seven") as "* One\n\t- [ ] Two\n\t\t- [x] Three\n3. Four\n4. Five\n- Six\n\tSeven\n",
+    # math_equation_node_parser.dart
+    it should "write a formula" giving (markdown "formula E = mc^2") as "$$E = mc^2$$\n",
+    # As Notion writes one, since the original gives other programs the sign that stands for the formula.
+    it should "write a formula in a line" giving (markdown of [
+      paragraph around ((plain "Area ") and (mention of (Mention [$formula "\\pi r^2"]))) and []
+    ] named by (test namer)) as "Area $\\pi r^2$\n",
+    it should "write an amount of money that is no formula" giving (markdown "p From $5 to $10") as "From \\$5 to \\$10\n",
     it should "write headings, quotes, code and lines" giving (markdown "h2 Title\nq Words\n  p Inside\ncode a/  b\n---\np End") as "## Title\n\n> Words\n> Inside\n\n```\na\n  b\n```\n\n---\n\nEnd\n",
     it should "write signs that are only letters with an escape" giving (markdown "p # a * b_c [d] 1. x\np 1. a\np - b") as "\\# a \\* b\\_c \\[d\\] 1. x\n\n1\\. a\n\n\\- b\n",
     it should "write only letters" giving (plain text of (blocks "h1 Title\nb One\n  x Two\n---\nfile a-1.file 5 notes.pdf\npage b2") named by (test namer)) as "Title\nOne\nTwo\nnotes.pdf\nPage b2\n"
@@ -114,6 +123,19 @@ core {reading cases} (List of Case) {
     it should "read escapes" giving (outline of the markdown "\\# a \\*b\\* \\\\ `c\\*`") as "p # a *b* \\ <m:c\\*>",
     it should "read code with backquotes inside" giving (outline of the markdown "`` a`b ``\n````\n```\nx\n````") as "p <m:a`b>\ncode ```/x",
     it should "read a callout" giving (outline of the markdown "> 📌\n> Words\n> - One") as "c Words\n  b One",
+    # The examples of Notion and Pandoc ("tex_math_dollars").
+    it should "read a formula in its own lines" giving (outline of the markdown "Before\n$$\nE = mc^2\n$$\nAfter") as "p Before\nformula E = mc^2\np After",
+    it should "read the lines of a formula as they are" giving (outline of the markdown "$$\n\\begin{matrix}\n  a & b \\\\\n\n  c_1 & *d*\n\\end{matrix}\n$$") as "formula \\begin{matrix}/  a & b \\\\//  c_1 & *d*/\\end{matrix}",
+    it should "read formulas in a line" giving (outline of the markdown "Of $\\frac{a}{b_1 * 2}$ and *$x$*, or $$ y $$.") as "p Of <$\\frac{a}{b_1 * 2}:￼> and <i $x:￼>, or <$ y :￼>.",
+    it should "leave amounts of money as they are" giving (outline of the markdown "It costs $5, or $6 with $ and US$7 to US$8.") as "p It costs $5, or $6 with $ and US$7 to US$8.",
+    it should "leave signs without their pair as they are" giving (outline of the markdown "$$\na\n\nb $c\n\\$d$ `$e$`") as "p $$\np a\np b $c\np $d$ <m:$e$>",
+    it should "read a formula inside of a quote and an item" giving (outline of the markdown "> Words\n> $$\n> x\n> $$\n- One\n  $$y$$") as "q Words\n  formula x\nb One\n  formula y",
+    it should "keep the lines of a formula in a cell" giving (formula "|a| + \\|b\\|" in a cell) as "\\vert a\\vert  + \\Vert b\\Vert ",
+    it should "read a formula in a cell" giving (outline of the markdown "|$$\\vert a$$|b $c$|\n|---|---|") as "table 160 160\n  row\n    cell\n      formula \\vert a\n    cell\n      p b <$c:￼>",
+    it should "keep the end of a formula with the signs of Markdown in it" giving (outline of the markdown (markdown of [
+      new (BlockContent [$formula "$a$ \\$ \\"]) around [],
+      paragraph around ((mention of (Mention [$formula "b$\\"])) and (plain "1")) and []
+    ] named by (test namer))) as "formula \\$a\\$ \\$ \\ \np <$b\\$\\ :￼>1",
     it should "read code inside an item" giving (outline of the markdown "- One\n  ```rust\n  a\n    b\n  ```") as "b One\n  code a/  b",
     it should "only give a number to the first item" giving (outline of the markdown "3. a\n4. b\n\n5. c") as "n3 a\nn b\nn c"
   ]
@@ -122,13 +144,22 @@ core {reading cases} (List of Case) {
 # --- What Markdown can hold ---
 
 # The spaces at the ends of some letters with a style go outside of its signs, and a new line has no style. A link keeps both.
+# A formula in a line has no spaces at its ends and no new line, and an empty one is nothing.
+core {mention Mention $mention held in markdown} (List of TextRun) {
+  ($formula in mention) match [
+    $none {(mention of mention) $runs},
+    $some {
+      trimmed ((_ split by "\n") separated by " ") → tex.
+      (tex equals "") match [$true {[]}, $false {(mention of (Mention [$formula tex])) $runs}]
+    }
+  ]
+}.
+
 core {TextRun $run held in markdown} (List of TextRun) {
   (run $style) with [$color nothing, $background nothing, $font nothing, $size nothing] → style.
   ((style $mention) has a value) match [
     $true {
-      [
-        TextRun [$text (run $text), $style ((plain style) with [$mention (style $mention)])]
-      ]
+      flattened (((List of Char) of (run $text)) map {mention (style $mention)! held in markdown})
     },
     $false {
       (plain style) with [$link (style $link)] → loose.
@@ -223,7 +254,7 @@ core {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
           new (BlockContent [$outline (Outline [$depth (HeadingLevel of 6), $background nothing])]) around []
         ]
       },
-      [$divider, $file, $page, $database] {[tree]},
+      [$divider, $formula, $file, $page, $database] {[tree]},
       [$columns, $column, $row, $cell] {inside},
       $table {[_ and (tree $inside) as a table of markdown]}
     ]
@@ -291,7 +322,7 @@ core {(List of BlockTree) $trees come back from markdown} Boolean {
 
 # A document with everything that the random ones do not have.
 core {full document} (List of BlockTree) {
-  blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\ngallery grid a-1.png https://appflowy.com/a.png\ngallery a-1.png\nfile a-1.file 5 my <notes>.pdf\npage b2\ndatabase c3\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
+  blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\ngallery grid a-1.png https://appflowy.com/a.png\ngallery a-1.png\nfile a-1.file 5 my <notes>.pdf\npage b2\ndatabase c3\nformula \\int_0^1 x\\,dx\nformula a \\\\/  b & c\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
   # Letters with every style.
   (plain style) with [
     $bold true,
@@ -308,6 +339,10 @@ core {full document} (List of BlockTree) {
     plain "\n",
     "link" styled as ((plain style) with [$link ((link to "https://a.b/c_d")!), $italic true]),
     mention of (Mention [$page (page identifier from "b2")!]),
+    # Signs of Markdown and TeX, and a digit after a formula.
+    mention of (Mention [$formula "\\{ x_1 | x_2 \\} \\\\ *y*"]),
+    plain "2 for $5 ",
+    mention of (Mention [$formula " a\n+ `b` "]),
     mention of (Mention [$day (day in "2026-12-24")!])
   ]; fold from (no text) {(_ $accumulated) and (_ $item)} → text.
   trees followed by [paragraph around text and []]

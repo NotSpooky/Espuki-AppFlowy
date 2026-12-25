@@ -59,9 +59,9 @@ core {css of BackgroundColor $color} U8String {
   ]
 }.
 
-# What a text can name: a page of the workspace, which shows with the name that it has now, a day, or a day with a time or a
-# reminder.
-Sum [$page PageId, $day Day, $moment NamedMoment] → Mention.
+# What a text can have in the place of a letter: the name of a page of the workspace, as it is now, a day, a day with a time or a
+# reminder, or a formula in TeX.
+Sum [$page PageId, $day Day, $moment NamedMoment, $formula U8String] → Mention.
 
 # The character that stands for a mention in a text. A person cannot write it.
 core {mention sign} U8String {"￼"}.
@@ -220,7 +220,7 @@ core {naming NamedMoment $named} Mention {
 
 core {moment that Mention $mention names} NamedMoment? {
   mention match [
-    $page {nothing},
+    [$page, $formula] {nothing},
     $day {NamedMoment [$day _, $time nothing, $reminder nothing]},
     $moment {_}
   ]
@@ -228,7 +228,32 @@ core {moment that Mention $mention names} NamedMoment? {
 
 core {mention of Mention $mention} RichText {(mention sign) styled as ((plain style) with [$mention mention])}.
 
+# The formula that some letters are, when they are nothing else.
+core {formula in TextRun $run} U8String? {((run $style) $mention) match [$none {nothing}, $some {$formula in _}]}.
+
+# The formulas in a text, one for each sign.
+core {formulas in RichText $text} (List of U8String) {
+  flattened ((text $runs) map {
+    _ → run.
+    (formula in run) match [
+      $none {[]},
+      $some {
+        _ → tex.
+        ((List of Char) of (run $text)) map {tex}
+      }
+    ]
+  })
+}.
+
 core {letters of RichText $text} U8String {((text $runs) map {_ $text}) separated by ""}.
+
+# The letters with each formula in the place of its sign, as a person would write them.
+core {letters with the formulas of RichText $text} U8String {
+  (text $runs) map {
+    _ → run.
+    (formula in run) match [$none {run $text}, $some {formulas in (rich text of [run]); separated by ""}]
+  }; separated by ""
+}.
 
 core {size of RichText $text} NaturalNumber {
   (text $runs) fold from 0 {((_ $accumulated) plus (length of ((_ $item) $text)))!}

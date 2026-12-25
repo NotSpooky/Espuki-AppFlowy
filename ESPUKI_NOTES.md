@@ -76,7 +76,12 @@ most expensive ones come first in each section. Each note says what the app need
 - **Files of a person.** `$onchange (with files …)` gives a whole file in one event, which has a limit of size, and no
   type of the program can show an image that is not in a file of the page. The app sends parts through its own widgets
   (`ui/media.js`) in both directions, and the page makes the address of each image itself.
-- **The icon of the window.** The browser asks for `/favicon.ico`, which the library does not have, and notes an error.
+- **Keys with others.** `event on key "Enter"` also answers to Shift+Enter, and takes the new line of a `$textarea` away. The
+  field of a formula needs both, so it takes every key with `with key`, and the program gets an event for each letter twice.
+- **A field with its text selected.** A field with `$autofocus` has the focus before it has its `$value`, and nothing says
+  that its text should be selected. `ui/editor.js` selects it a moment after the focus.
+- **A formula in a line.** Each part of a widget is a box. A formula that is a part of a text needs a style with `!important` to
+  be in the line.
 - **Dragging inside the page.** `$ondrop` works for elements of the page, but nothing says which one was dragged. The app
   keeps it in the state from `$ondragstart`.
 

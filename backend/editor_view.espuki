@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "formula_panels.espuki" only [{formula panel for _ in _}].
+
 import "code_sheets.espuki" only [{colors of _}, ColoredCode].
 
 import "fonts.espuki" only [{text sizes}, {known fonts}, {font named _}].
@@ -58,7 +60,7 @@ import "types" only [{_ in _}].
 
 import "drafts.espuki" only [{kind of _ in _}, Selection, {_ is a caret}].
 
-import "editing.espuki" only [Mark, {_ has _}, {styles of the selection in _}].
+import "editing.espuki" only [{_ has letters for a formula}, Mark, {_ has _}, {styles of the selection in _}].
 
 import "editor.espuki" only [
   {block of _},
@@ -125,6 +127,7 @@ Struct [
   $editGallery U8String,
   $emptyGallery U8String,
   $imageNumber U8String,
+  $editFormula U8String,
   $dragRow U8String,
   $dragColumn U8String,
   $monthNames U8String,
@@ -175,7 +178,17 @@ Struct [
 # The shortcuts that need the text.
 core {ShortcutName $name is of the text} Boolean {
   name match [
-    [$bold, $italic, $underline, $strikethrough, $code, $undo, $redo, $find] {true},
+    [
+      $bold,
+      $italic,
+      $underline,
+      $strikethrough,
+      $code,
+      $formula,
+      $undo,
+      $redo,
+      $find
+    ] {true},
     [$search, $settings, $newPage, $back, $forward, $switchTheme] {false}
   ]
 }.
@@ -217,6 +230,7 @@ core {labels for the editor in Labels $labels} EditorLabels {
     $editGallery (labels $editGallery),
     $emptyGallery (labels $emptyGallery),
     $imageNumber (labels $imageNumber),
+    $editFormula (labels $editFormula),
     $dragRow (labels $dragRow),
     $dragColumn (labels $dragColumn),
     $monthNames (labels $monthNames),
@@ -330,13 +344,17 @@ core {Editor $editor has a panel} Boolean {
       $table,
       $emojis,
       $media,
-      $gallery
+      $gallery,
+      $formula
     ] {true}
   ]
 }.
 
+core {TextStyle $style is a formula} Boolean {(style $mention) match [$none {false}, $some {($formula in _) has a value}]}.
+
 core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
-  styles of the selection in (draft of editor) → styles.
+  draft of editor → draft.
+  styles of the selection in draft → styles.
   (editor $selection) match [
     $none {no html},
     $some {
@@ -360,6 +378,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
         tool (labels $color) shown as "A" as "color" doing (EditorCommand [$showColors nothing]),
         tool (labels $letters) shown as "Aa" as "letters" doing (EditorCommand [$showLetters nothing]),
         (tool (labels $link) shown as "🔗" as "link" doing (EditorCommand [$showLink nothing])) when (not isCaret),
+        (tool (labels $createFormula) shown as "Σ" when on (styles all {_ is a formula}) as "formula" doing (EditorCommand [$formula nothing])) when (draft has letters for a formula),
         tool (labels $look) shown as "≡" as "look" doing (EditorCommand [$showLook nothing]),
         tool (labels $outdent) shown as "⇤" as "only-touch" doing (EditorCommand [$outdent nothing]),
         tool (labels $indent) shown as "⇥" as "only-touch" doing (EditorCommand [$indent nothing]),
@@ -716,7 +735,8 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     },
     $table {table panel for _ in draft and labels},
     $media {media panel for _ in labels},
-    $gallery {gallery panel for _ in draft and labels}
+    $gallery {gallery panel for _ in draft and labels},
+    $formula {formula panel for _ in labels}
   ] → panel.
   # A tap on the rest of the page closes what is open.
   group of [

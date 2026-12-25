@@ -47,6 +47,47 @@ const tests = {
     });
   },
 
+  async 'should write a formula in its dialog, and show what is wrong with one'() {
+    await inPage(async (page, writer) => {
+      writer.type('/formula');
+      await page.until(() => page.has('Math Equation'), 'the menu');
+      writer.press('Enter');
+      const field = () => page.dialog()?.querySelector('textarea');
+      const write = (text) => { field().value = text; field().dispatch('input'); };
+      const key = (name, details) => field().dispatch('keydown', { key: name, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...details });
+      await page.until(field, 'the dialog');
+      await page.until(() => page.has('Add a TeX equation'), 'the place for the formula');
+      write('\\frac{a}');
+      // Shift+Enter is a new line of the formula, and Enter saves it.
+      key('Enter', { shiftKey: true });
+      await page.settled();
+      assert(field());
+      key('Enter');
+      await page.until(() => !page.dialog(), 'no dialog');
+      await page.until(() => page.outline().startsWith('formula Something is missing after `\\frac`.'), 'what is wrong');
+      await page.apart();
+      page.all('.formula-place')[0].click();
+      await page.until(field, 'the dialog again');
+      assert.equal(field().value, '\\frac{a}');
+      write('\\frac{a}{b}');
+      page.press('Done');
+      await page.until(() => page.outline().startsWith('formula \\frac{a}{b}'), 'the drawing');
+      assert.equal(page.all((node) => node.localName === 'mfrac').length, 1);
+      // Cancel changes nothing.
+      page.all('.formula-place')[0].click();
+      await page.until(field, 'the dialog again');
+      write('nothing');
+      page.press('Cancel');
+      await page.until(() => !page.dialog(), 'no dialog');
+      assert(page.outline().startsWith('formula \\frac{a}{b}'));
+      await page.apart();
+      page.press('Undo');
+      await page.until(() => page.outline().includes('Something is missing'), 'the formula before');
+      page.press('Redo');
+      await page.until(() => page.outline().startsWith('formula \\frac{a}{b}'), 'the formula again');
+    });
+  },
+
   async 'should change rows and columns with the menu of a cell'() {
     await inPage(async (page, writer) => {
       await addTable(page, writer);

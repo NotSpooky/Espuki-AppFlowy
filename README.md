@@ -5,6 +5,8 @@ migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with
 The license is the one of the original, AGPL-3.0 (`LICENSE`). The icons in `ui/icons.svg` are the free set "Core Solid" of
 [Streamline](https://www.streamlinehq.com), as in the original, with the license
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tools/icons.mjs` made them smaller and took their color away.
+The font of the formulas, `ui/fonts/STIXTwoMath-Regular.woff2`, is [STIX Two Math](https://github.com/stipub/stixfonts) with the
+SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
 
 This is a first version, with the workspace, the documents and the databases. [COVERAGE.md](COVERAGE.md) lists the
 features of the original and their state here, what is different on purpose, and which browsers it needs.

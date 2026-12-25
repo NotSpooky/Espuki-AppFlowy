@@ -42,7 +42,13 @@ code
 ---
 | a | b |
 | - | - |
-| 1 | 2 |
+| 1 | $x^2$ |
+
+$$
+\\frac{a}{b}
+$$
+
+Of $\\pi r^2$ and $\\wrong$
 
 ![view](view.png)
 
@@ -205,11 +211,14 @@ async function withChangedMessages(seeds, share) {
     const folder = await copyOf(made);
     const app = await start(program, folder);
     // The place of the element, what happened there and what the page tells about it. The number and the version stay.
+    let messages = 0;
     const change = (event) => {
       const { path, name, detail } = event;
       const told = { path, name, detail };
-      // The page sends its messages when the program answered others, so what a message becomes only depends on its number.
-      const twist = randomFrom(`${seed} ${event.number}`);
+      // The page sends its messages when the program answered others, so what a message becomes only depends on how many there were.
+      // A page that starts again counts its messages from the start, and would send the same wrong one for ever.
+      const twist = randomFrom(`${seed} ${messages}`);
+      messages += 1;
       if (twist(100) < share) changed(twist, twist(4) > 0 && typeof detail === 'object' ? detail : told);
       Object.assign(event, told);
     };

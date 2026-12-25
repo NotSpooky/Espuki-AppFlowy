@@ -1,7 +1,7 @@
 # The blocks without a text in the notation of `outline.espuki`: `---`; a table with the width and the look of its columns,
 # as `table 160 200:red head-row head-column`, with `row` and `cell` inside; `columns` with `column 50` inside; an image
 # with where it is, its width and its alignment, as `image https://appflowy.com/a.png 50 center`; a file with its name in
-# the folder, its size and the name that it had; and `outline`, `page a1` and `database a1`.
+# the folder, its size and the name that it had; `formula x^2`; and `outline`, `page a1` and `database a1`.
 import "optionals" only [{_ has a value}].
 
 import "../../backend/blocks.espuki".
@@ -74,6 +74,7 @@ Struct [
 core {makers for the look BlockStyle $look} (List of Maker) {
   [
     Maker [$word "---", $makes {divider}],
+    Maker [$word "formula", $makes {BlockContent [$formula (_ separated by " ")]}],
     Maker [$word "table", $makes {BlockContent [$table (shape in _)]}],
     Maker [$word "row", $makes {BlockContent [$row look]}],
     Maker [$word "cell", $makes {BlockContent [$cell nothing]}],
@@ -146,6 +147,7 @@ core {words for BlockContent $content} U8String {
   content match [
     $written {""},
     $divider {"---"},
+    $formula {["formula ", (_ split by "\n") separated by "/"] separated by ""},
     $image {
       _ → picture.
       [

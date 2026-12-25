@@ -1,0 +1,138 @@
+# The formulas of a document on the page: how each one shows, what is wrong with one, and the panels where a person writes it.
+# As in the original, a formula with a problem shows the problem in its place, and a person can keep it.
+import "rich_text.espuki" only [{_ is a space}].
+
+import "html/html.espuki".
+
+import "formulas.espuki" only [
+  {_ in quotes},
+  {deepest formula},
+  {formula in _},
+  {longest formula},
+  {most columns},
+  FormulaProblem
+].
+
+import "formula_view.espuki" only [{block with _}, {line with _}].
+
+import "labels.espuki" only [Labels].
+
+import "editor_commands.espuki" only [EditorCommand].
+
+import "editor.espuki" only [OpenFormula].
+
+import "menu_parts.espuki" only [{doing _}].
+
+import "sheets_view.espuki" only [{dialog _ in _ closed by _ around _}].
+
+import "signs.espuki" only [{drawing of _}].
+
+import "state.espuki" only [AppEvent].
+
+# --- What is wrong ---
+
+# A text of the app with some words in its places `{0}`, `{1}` and so on, which another language can have in another order.
+core {U8String $text with (List of U8String) $words in its places} U8String {
+  (words numbered) fold from text {
+    _ → step.
+    ((step $accumulated) split by (["{", U8String of ((step $item) $index), "}"] separated by "")) separated by ((step $item) $item)
+  }
+}.
+
+# What a person reads about a problem, in their language.
+core {message of FormulaProblem $problem in Labels $labels} U8String {
+  (problem $mistake) match [
+    $unknownCommand {(labels $unknownCommand) with [_ in quotes] in its places},
+    $unknownTable {(labels $unknownTable) with [_ in quotes] in its places},
+    $unpaired {
+      (labels $unpaired) with [(_ $sign) in quotes, (_ $partner) in quotes] in its places
+    },
+    $incomplete {(labels $incomplete) with [_ in quotes] in its places},
+    $noFence {(labels $noFence) with [_ in quotes] in its places},
+    $noLength {(labels $noLength) with [_ in quotes] in its places},
+    $noColor {(labels $noColor) with [_ in quotes] in its places},
+    $noColumns {(labels $noColumns) with [_ in quotes] in its places},
+    $repeated {(labels $repeatedScript) with [_ in quotes] in its places},
+    $misplaced {(labels $misplaced) with [_ in quotes] in its places},
+    $dollar {labels $dollarInFormula},
+    $hiddenCharacter {labels $hiddenCharacter},
+    $long {(labels $longFormula) with [U8String of (longest formula)] in its places},
+    $deep {(labels $deepFormula) with [U8String of (deepest formula)] in its places},
+    $wide {(labels $wideFormula) with [U8String of (most columns)] in its places}
+  ]
+}.
+
+# --- On the page ---
+
+# A formula as a block or in a line. An empty one offers to write it.
+core {
+  drawing of the formula U8String $tex as a block Boolean $isBlock in Labels $labels
+} (Html of Never) {
+  (((List of Char) of tex) all {_ is a space}) match [
+    $true {$span [$class "formula-empty"] [drawing of "Σ", $span [] (labels $addFormula)]},
+    $false {
+      (formula in tex) match [
+        $failed {$span [$class "formula-problem", $title tex] (message of _ in labels)},
+        $succeeded {isBlock match [$true {block with _}, $false {line with _}]}
+      ]
+    }
+  ]
+}.
+
+# --- Writing one ---
+
+# The formula of a block has a dialog, where Enter saves and Shift+Enter is a new line, and the one of a text a small field
+# with everything selected (`ui/editor.js`).
+core {formula panel for OpenFormula $open in Labels $labels} (Html of AppEvent) {
+  open $tex → tex.
+  doing (EditorCommand [$savedFormula nothing]) → save.
+  doing (EditorCommand [$close nothing]) → close.
+  with text {doing (EditorCommand [$typedFormula _])} → type.
+  (open $at) match [
+    $none {
+      dialog (labels $editFormula) in labels closed by close around [
+        $textarea [
+          $class "formula-text",
+          $value tex,
+          $ariaLabel (labels $formula),
+          $placeholder "E = MC^2",
+          $rows 3,
+          $autofocus true,
+          $autocapitalize "none",
+          $autocomplete "off",
+          $spellcheck "false",
+          $enterkeyhint "done",
+          $oninput type,
+          $onkeydown (with key {doing (EditorCommand [$pressedInFormula _])})
+        ] [],
+        $div [$class "answers"] [
+          $button [$onclick close] (labels $cancel),
+          $button [$class "main", $onclick save] (labels $done)
+        ]
+      ]
+    },
+    $some {
+      $div [
+        $class ["panel", "for-selection"],
+        $role "group",
+        $ariaLabel (labels $editFormula)
+      ] [
+        $form [$class "field", $onsubmit save] [
+          $input [
+            $value tex,
+            $ariaLabel (labels $formula),
+            $autofocus true,
+            $dataSelectsAll "true",
+            $autocapitalize "none",
+            $autocomplete "off",
+            $spellcheck "false",
+            $enterkeyhint "done",
+            $oninput type,
+            $onkeydown (close on key "Escape")
+          ] [],
+          $button [$type "submit", $class "main"] (labels $done)
+        ]
+      ]
+    }
+  ]
+}.

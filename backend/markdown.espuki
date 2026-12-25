@@ -142,7 +142,9 @@ core {
             $false {
               ((text begins with "|") and ((next less than end) and ((lines at next) is between a header and its rows))) match [
                 $true {table of lines at start until end},
-                $false {item of lines at start until end}
+                $false {
+                  ((text begins with "$$") match [$true {formula of lines at start until end}, $false {nothing}]) match [$some {_}, $none {item of lines at start until end}]
+                }
               ]
             }
           ]
@@ -173,6 +175,51 @@ core {
       FoundBlocks [
         $blocks [new ((TextKind [$code named]) written with (plain code)) around []],
         $next (last plus 1)!
+      ]
+    }
+  ]
+}.
+
+# --- Formulas ---
+
+# A formula between two `$$`, alone in its lines, or nothing when they are around something else.
+core {
+  formula of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
+} FoundBlocks? {
+  lines at start → line.
+  line $margin → margin.
+  trimmed ((line $raw) without its margin margin) → text.
+  (((List of Char) of text) without first 2; U8String of _) split by "$$" → parts.
+  (start plus 1)! → next.
+  ((length of parts) greater than 1) match [
+    $true {
+      (parts without first 1) equals [""]; match [
+        $true {
+          FoundBlocks [$blocks [new (BlockContent [$formula (parts at 0)]) around []], $next next]
+        },
+        $false {nothing}
+      ]
+    },
+    $false {
+      end of lines from next until end while {((length of ((_ $raw) split by "$$")) equals 1)} → last.
+      (last equals end) match [
+        $true {nothing},
+        $false {
+          (trimmed ((lines at last) $raw)) split by "$$" → ending.
+          (ending without first 1) equals [""]; match [
+            $false {nothing},
+            $true {
+              (lines from next until last) map {(_ $raw) without its margin margin} → middle.
+              # What is beside the signs belongs to the formula too.
+              [[parts at 0], middle, [ending at 0]] → pieces.
+              ((pieces at 0) keep {not (_ equals "")}) followed by (pieces at 1); _ followed by ((pieces at 2) keep {not (_ equals "")}) → all.
+              FoundBlocks [
+                $blocks [new (BlockContent [$formula (all separated by "\n")]) around []],
+                $next (last plus 1)!
+              ]
+            }
+          ]
+        }
       ]
     }
   ]
@@ -284,7 +331,7 @@ core {
   [lines at start] followed by (lines from (start plus 2)! until last); map {
     cells in _; map {
       _ → text.
-      (block alone in the line text) match [$some {_}, $none {paragraph written with (letters of the line text)}] → content.
+      (formula alone in the line text) match [$some {(BlockContent?) [$some _]}, $none {block alone in the line text}]; match [$some {_}, $none {paragraph written with (letters of the line text)}] → content.
       new (BlockContent [$cell nothing]) around [new content around []]
     } → cells.
     new (BlockContent [$row (usual look)]) around (first count of cells)
@@ -337,6 +384,15 @@ core {written content of the line U8String $given} BlockContent {
         $none {paragraph written with (letters of the line (trimmed given))}
       ]
     }
+  ]
+}.
+
+# A formula alone in a cell. The signs of the line are hidden.
+core {formula alone in the line U8String $line} BlockContent? {
+  line split by "$$" → parts.
+  (((length of parts) equals 3) and (((parts at 0) equals "") and ((parts at 2) equals ""))) match [
+    $true {BlockContent [$formula ((parts at 1) with its signs back in code true)]},
+    $false {nothing}
   ]
 }.
 

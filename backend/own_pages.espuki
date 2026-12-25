@@ -138,6 +138,7 @@ core {marks of TextStyle $style} (List of U8String) {
       $some {
         _ match [
           $page {["page-", U8String of _] separated by ""},
+          $formula {["formula-", _] separated by ""},
           [$day, $moment] {
             ["day-", text of the moment (moment that (style $mention)! names)!] separated by ""
           }
@@ -160,6 +161,7 @@ core {TextRun $run as html named by PageNamer $name} U8String {
     $some {
       _ match [
         $page {html (["@", name of _] separated by "")},
+        $formula {html _},
         [$day, $moment] {["@", (moment that (style $mention)! names)! in words] separated by ""}
       ] → shown.
       ((List of Char) of (run $text)) map {shown}; separated by ""
@@ -279,6 +281,8 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
   (tree $content) match [
     $written {_ around inside as html named by name},
     $divider {["<hr", class of ["divider"], ">"] separated by ""},
+    # Other programs get the letters of the formula, as the original writes them.
+    $formula {"p" with ["formula", ["tex-", _] separated by ""] around [html _]},
     $image {
       _ → picture.
       address of (picture $source) → address.
@@ -457,7 +461,9 @@ core {mention in (List of U8String) $marks} Mention? {
     $some {(page identifier from _) match [$none {nothing}, $some {Mention [$page _]}]},
     $none {
       (value after "day-" in marks) match [
-        $none {nothing},
+        $none {
+          (value after "formula-" in marks) match [$none {nothing}, $some {Mention [$formula _]}]
+        },
         $some {(moment in _) match [$none {nothing}, $some {naming _}]}
       ]
     }
@@ -568,6 +574,12 @@ core {page readers} (List of PageReader) {
       }
     ],
     PageReader [$word "divider", $makes {divider}],
+    PageReader [
+      $word "formula",
+      $makes {
+        (value after "tex-" in (_ $marks)) match [$none {nothing}, $some {BlockContent [$formula _]}]
+      }
+    ],
     PageReader [
       $word "image",
       $makes {

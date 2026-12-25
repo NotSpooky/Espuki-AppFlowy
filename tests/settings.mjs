@@ -143,7 +143,7 @@ const tests = {
       now.page.press('Settings');
       await now.page.until(() => now.page.has('Appearance'), 'the settings');
       now.page.press('Shortcuts');
-      await now.page.until(() => now.page.all('.shortcut-keys').length === 14, 'the shortcuts');
+      await now.page.until(() => now.page.all('.shortcut-keys').length === 15, 'the shortcuts');
     };
     await openShortcuts();
     assert.equal(keysOf(now.page, 'Bold'), 'Ctrl+B');

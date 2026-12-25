@@ -85,6 +85,9 @@ const runsOf = (text = []) => text.map(({ text: letters, style }) => [styleKey(s
 // letter that is there whole.
 const wellFormed = (value) => JSON.parse(JSON.stringify(value, (_, each) => (typeof each === 'string' ? each.toWellFormed() : each)));
 
+// What comes near the window counts as in sight, also inside of the part of the page that scrolls.
+const NEAR = { rootMargin: '600px', scrollMargin: '600px' };
+
 const isSame = (first, second) => JSON.stringify(first) === JSON.stringify(second);
 
 export default function draw(element, first, send, placePart) {
@@ -143,8 +146,9 @@ export default function draw(element, first, send, placePart) {
   let shownMatch;
   // The names of the pages in the document, which come with the blocks that need them.
   let names = new Map();
-  // The blocks with a database, and the ones that the program knows about. It draws a part of the page for each one.
-  const databases = new Set();
+  // The blocks with a database, or with formulas near the window, and the ones that the program knows about. It draws a part of
+  // the page for each database and each formula.
+  const withParts = new Set();
   let placed = [];
   // The blocks with code, and the lines of them that the program knows a person sees.
   const codes = new Set();
@@ -156,7 +160,21 @@ export default function draw(element, first, send, placePart) {
   const inSight = new Map();
   const observer = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => {
     for (const { isIntersecting, target } of entries) if (isIntersecting) seeNow(target);
-  }, { rootMargin: '600px' }) : null;
+  }, NEAR) : null;
+  // The drawings of formulas cost time with each change of the document, so only the blocks near the window have them. One that
+  // leaves keeps its height, and nothing moves.
+  const formulasNear = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) {
+      const block = blockAt(target);
+      if (isIntersecting && block) {
+        withParts.add(block);
+      } else if (block && withParts.has(block)) {
+        target.style.setProperty('min-height', `${target.getBoundingClientRect().height}px`);
+        withParts.delete(block);
+      }
+    }
+    placeParts();
+  }, NEAR) : null;
   // The edge of a column while a person drags it.
   let edge = null;
 
@@ -178,7 +196,7 @@ export default function draw(element, first, send, placePart) {
     else node.removeAttribute('data-gone');
   }
 
-  // A mention is one letter of the text, which shows as the name of a page or a day.
+  // A mention is one letter of the text, which shows as the name of a page, a day or a formula.
   function mention(style) {
     const [kind, value] = partsOf(style.mention);
     const node = still(create('span', 'mention'));
@@ -186,6 +204,11 @@ export default function draw(element, first, send, placePart) {
     if (kind === 'page') {
       node.setAttribute('data-page', value);
       drawPageName(node, value);
+    } else if (kind === 'formula') {
+      // The program draws it. For another program it is its text.
+      dress(node, style);
+      known.set(node, { style: styleKey(style), sign: MENTION, copied: `$${value}$` });
+      return node;
     } else {
       const { day, time, reminder } = kind === 'day' ? { day: value } : value;
       const words = [`@${written(day)}`, ...(time === undefined ? [] : [writtenTime(time)])];
@@ -196,17 +219,22 @@ export default function draw(element, first, send, placePart) {
     return node;
   }
 
-  function run({ text, style = {} }) {
-    if (style.mention) return [...text].map(() => mention(style));
-    const classes = ['run'];
-    for (const name of ['bold', 'italic', 'underline', 'strikethrough', 'code']) if (style[name]) classes.push(name);
-    // The colors with a name have a class, and the ones of the person are in the element.
-    for (const name of ['color', 'background']) if (typeof style[name] === 'string') classes.push(`${name}-${style[name]}`);
-    const node = create(style.link ? 'a' : 'span', classes.join(' '), [document.createTextNode(text)]);
+  // Puts the colors, the letters and the size of a style on an element. The colors with a name have a class, and the ones of the
+  // person are in the element.
+  function dress(node, style) {
+    const classes = ['color', 'background'].filter((name) => typeof style[name] === 'string').map((name) => `${name}-${style[name]}`);
+    if (classes.length > 0) node.setAttribute('class', [node.getAttribute('class'), ...classes].join(' '));
     if (style.color?.own) node.style.setProperty('color', style.color.own);
     if (style.background?.own) node.style.setProperty('background', style.background.own);
     if (style.font) node.style.setProperty('font-family', familyOf(style.font));
     if (style.size) node.style.setProperty('font-size', `${style.size}px`);
+  }
+
+  function run({ text, style = {} }) {
+    if (style.mention) return [...text].map(() => mention(style));
+    const classes = ['run', ...['bold', 'italic', 'underline', 'strikethrough', 'code'].filter((name) => style[name])];
+    const node = create(style.link ? 'a' : 'span', classes.join(' '), [document.createTextNode(text)]);
+    dress(node, style);
     // The program only has addresses that are safe (`LinkAddress`).
     if (style.link) {
       // A page of the workspace has no address for the browser.
@@ -410,9 +438,15 @@ export default function draw(element, first, send, placePart) {
     // The program draws the database in a part of the page with the name of the block. Nobody writes in it as in a text.
     // @contract database-parts
     database: (block) => {
-      databases.add(block);
+      withParts.add(block);
       const box = create('div', 'database-place');
       box.setAttribute('contenteditable', 'false');
+      return [box];
+    },
+    formula: () => {
+      const box = still(create('div', 'formula-place'));
+      box.setAttribute('role', 'button');
+      box.setAttribute('aria-label', labels.editFormula);
       return [box];
     },
     row: () => [],
@@ -508,6 +542,7 @@ export default function draw(element, first, send, placePart) {
     if (written) drawLook(node, line, written.style);
     else if (kind === 'outline' || kind === 'table' || kind === 'image') drawLook(node, line, value);
     if (written && (!hasKind || !isSame(shownRuns(block), runsOf(written.text)))) drawText(block, written.text);
+    awaitFormulas(block);
   }
 
   // --- Tables and columns ---
@@ -831,6 +866,44 @@ export default function draw(element, first, send, placePart) {
 
   const lettersOf = (block) => (block.text === null ? '' : lettersIn(block.text));
 
+  // --- The parts that the program draws ---
+
+  // The places in a block for the parts of the program, with the names of these (`parts of _ in _` in `backend/page_view.espuki`).
+  // @contract database-parts
+  function placesIn({ id, kind, line, text }) {
+    if (kind === 'database') return [[id, line.querySelector('.database-place')]];
+    if (kind === 'formula') return [[id, line.querySelector('.formula-place')]];
+    if (text === null) return [];
+    return [...text.childNodes].filter((node) => node.getAttribute?.('data-mention') === 'formula').map((node, place) => [`${id}/${place}`, node]);
+  }
+
+  // Tells the program which blocks need parts, when they are others than before, and puts the parts that are there in their places.
+  function placeParts() {
+    const gone = [...withParts].filter((block) => blocks.get(block.id) !== block || placesIn(block).length === 0);
+    for (const block of gone) withParts.delete(block);
+    const now = [...withParts].map(({ id }) => id);
+    if (!isSame(now, placed)) {
+      placed = now;
+      tell({ placed }, { withSelection: false });
+    }
+    for (const block of withParts) {
+      const areThere = placesIn(block).map(([name, node]) => placePart(name, node));
+      if (areThere.every(Boolean)) block.line.style.removeProperty('min-height');
+    }
+  }
+
+  function awaitFormulas(block) {
+    if (block.kind === 'database') return;
+    if (placesIn(block).length === 0) {
+      formulasNear?.unobserve(block.line);
+    } else if (formulasNear) {
+      formulasNear.observe(block.line);
+    } else if (!withParts.has(block)) {
+      withParts.add(block);
+      queueMicrotask(placeParts);
+    }
+  }
+
   // What the page shows of a text. The browser writes inside the elements that are there, and sometimes beside them.
   function shownRuns(block) {
     const runs = [];
@@ -844,10 +917,9 @@ export default function draw(element, first, send, placePart) {
     return runs;
   }
 
-  // Whether something is in a part of the program inside the document, such as a database. The keys, the pastes and the
-  // selections there are not for the text.
+  // Whether something is in a database inside the document. The keys, the pastes and the selections there are not for the text.
   function isInPart(node) {
-    for (let at = node; at && at !== root; at = at.parentNode) if (at.localName === 'espuki-part') return true;
+    for (let at = node; at && at !== root; at = at.parentNode) if (at.getAttribute?.('class') === 'database-place') return true;
     return false;
   }
 
@@ -1033,13 +1105,7 @@ export default function draw(element, first, send, placePart) {
     if (caret !== lastCaret || blocks.get(active?.id) !== active) activate(blocks.get(caret) ?? active);
     lastCaret = caret;
     placeMenus();
-    for (const block of databases) if (blocks.get(block.id) !== block || block.kind !== 'database') databases.delete(block);
-    const now = [...databases].map(({ id }) => id);
-    if (!isSame(now, placed)) {
-      placed = now;
-      tell({ placed }, { withSelection: false });
-    }
-    for (const { id, line } of databases) placePart(id, line.querySelector('.database-place'));
+    placeParts();
     seeCode();
     // A long list of revisions goes with every answer until the program knows that they are here.
     if (news.some(({ steps: next = [] }) => next.some((step) => step.put)) || news.length > 20) tell('looked');
@@ -1147,7 +1213,7 @@ export default function draw(element, first, send, placePart) {
   // --- Keys ---
 
   // What the shortcuts of the person do. The names are the ones of `backend/preferences.espuki`.
-  const actions = { undo: 'undo', redo: 'redo', find: 'soughtText', bold: { marked: 'bold' }, italic: { marked: 'italic' }, underline: { marked: 'underline' }, strikethrough: { marked: 'strikethrough' }, code: { marked: 'code' } };
+  const actions = { undo: 'undo', redo: 'redo', find: 'soughtText', bold: { marked: 'bold' }, italic: { marked: 'italic' }, underline: { marked: 'underline' }, strikethrough: { marked: 'strikethrough' }, code: { marked: 'code' }, formula: 'turnedFormula' };
   // What the browser itself does with some keys, also when they are the shortcut of nothing.
   const OF_THE_BROWSER = new Set(['Ctrl+B', 'Ctrl+I', 'Ctrl+U', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y']);
 
@@ -1279,10 +1345,11 @@ export default function draw(element, first, send, placePart) {
 
   // The letters of a text for another program, which gets the name of a page or a day for each mention.
   function lettersToCopy(block) {
+    if (block.kind === 'formula') return [`$$${block.value}$$`];
     if (block.text === null) return [];
     const lettersOfNode = (node) => {
       if (node.data !== undefined) return [...node.data];
-      if (known.get(node)?.sign) return [node.textContent];
+      if (known.get(node)?.sign) return [known.get(node).copied ?? node.textContent];
       return [...node.childNodes].flatMap(lettersOfNode);
     };
     return lettersOfNode(block.text);
@@ -1343,6 +1410,10 @@ export default function draw(element, first, send, placePart) {
       activate(block);
       placeMenus();
       tell({ openedIcon: block.id });
+    } else if (block?.kind === 'formula') {
+      activate(block);
+      placeMenus();
+      tell({ openedFormula: block.id });
     } else if (block && block.text === null && !HOLDERS.has(block.kind) && !isInButton(event.target, block.line)) {
       selected = { anchor: { block: block.id, offset: 0 }, focus: { block: block.id, offset: 0 } };
       tell('looked');
@@ -1537,6 +1608,9 @@ export default function draw(element, first, send, placePart) {
   hear(tail, 'click', () => tell('below', { withSelection: false }));
   hear(document, 'selectionchange', selectionChange);
   hear(document, 'mousedown', keepCaret);
+  // A person who opens a formula of a text writes over it, or goes to a place in it with a press. The field gets its text right
+  // after the focus.
+  hear(document, 'focusin', ({ target }) => { if (target.getAttribute?.('data-selects-all')) queueMicrotask(() => target.select()); });
   if (globalThis.visualViewport) hear(globalThis.visualViewport, 'resize', placeMenus);
   hear(globalThis, 'scroll', placeMenus, { capture: true, passive: true });
   hear(globalThis, 'scroll', seeCodeSoon, { capture: true, passive: true });
@@ -1555,6 +1629,7 @@ export default function draw(element, first, send, placePart) {
     remove() {
       listening.abort();
       observer?.disconnect();
+      formulasNear?.disconnect();
       heights?.disconnect();
       painter?.remove();
       release(() => false);

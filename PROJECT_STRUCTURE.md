@@ -142,8 +142,9 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
   the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
   read something, all of them stay for another start.
-- The version of the form is 5. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
-  version 3 no groups of filters, and version 4 only emojis as icons and no fonts, sizes or own colors of texts.
+- The version of the form is 6. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
+  version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, and version 5
+  no formulas.
   Their files open as they are, and the next save writes them in the new form.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.
@@ -208,6 +209,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `formulas.espuki` | A formula from its text in TeX, or what is wrong in the text and where |
 | `formula_parts.espuki` | What a formula is made of, and the table with what each command of TeX makes |
 | `formula_view.espuki` | A formula as MathML, as a block or in a line, with the spaces of TeX |
+| `formula_panels.espuki` | How the formulas of a document show, the words for their problems, and where a person writes them |
 | `archives.espuki` | The pages, tables and links in a ZIP file of Notion |
 | `own_pages.espuki` | Documents as pages of HTML, and back |
 | `exchange.espuki` | Which form a file has, for what a person exports and imports |
@@ -371,7 +373,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `shortcut-recorder` | What `settings_view.espuki` gives to `ui/shortcut.js` |
 | `language-words` | What `page_view.espuki` gives to `ui/preferences.js`, and the texts of a language that it sends back |
 | `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |
-| `database-parts` | The parts with the names of blocks that `editor_view.espuki` gives and `ui/editor.js` puts in the blocks of databases |
+| `database-parts` | The parts with the names of places that `page_view.espuki` gives, for databases and formulas, and `ui/editor.js` puts there |
 | `signs` | The signs of `signs.espuki` and `ui/editor.js` that `ui/signs.css` draws |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
 | `code-kinds` | The kinds of the parts of code, which `code_languages.espuki` names, `ui/code.js` paints and `ui/code.css` colors |

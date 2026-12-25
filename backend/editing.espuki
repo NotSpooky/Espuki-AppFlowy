@@ -31,6 +31,10 @@ import "regions.espuki" only [{_ and _ are in one region of _}, {_ with somethin
 import "types" only [{_ in _}].
 
 import "rich_text.espuki" only [
+  {mention of _},
+  {formula in _},
+  Mention,
+  {letters with the formulas of _},
   BackgroundColor,
   LinkAddress,
   RichText,
@@ -815,6 +819,67 @@ core {Draft $draft writing RichText $added} Draft {
     $some {
       _ $focus → focus.
       draft writing added in (focus $block) at (focus $offset) in the place of 0; _ with the caret at ((focus $offset) plus (size of added))! of (focus $block)
+    }
+  ]
+}.
+
+# --- Formulas ---
+
+# Whether a text is only formulas.
+core {RichText $text is only formulas} Boolean {(not (text is empty)) and ((text $runs) all {(formula in _) has a value})}.
+
+# Whether some letters of one text are selected. Code has no formulas.
+core {Draft $draft has letters for a formula} Boolean {
+  (range in draft) match [
+    $none {false},
+    $some {
+      _ $blocks → blocks.
+      (((draft $selection)! is a caret) or ((length of blocks) greater than 1)) match [
+        $true {false},
+        $false {
+          (kind of (blocks at 0) in draft) match [$none {false}, $some {not (_ is code)}]
+        }
+      ]
+    }
+  ]
+}.
+
+# The selected letters as a formula, or the letters of the formulas that are selected. The new letters are selected then, so
+# doing it again takes it back.
+core {Draft $draft turning the selection into a formula} Draft {
+  (draft has letters for a formula) match [
+    $false {draft},
+    $true {
+      (pieces of (range in draft)! in draft) at 0 → piece.
+      piece $text → text.
+      letters with the formulas of text → tex.
+      (text is only formulas) match [$true {plain tex}, $false {mention of (Mention [$formula tex])}] → added.
+      (piece $from) → from.
+      (draft writing added in (piece $block) at from in the place of (size of text)) with [
+        $selection (Selection [
+          $anchor (Position [$block (piece $block), $offset from]),
+          $focus (Position [$block (piece $block), $offset (from plus (size of added))!])
+        ])
+      ]
+    }
+  ]
+}.
+
+# Another formula in a block, or in the place of the letter `at` of a text. It keeps the style of the one before.
+core {
+  Draft $draft with the formula U8String $tex at NaturalNumber? $at of BlockId $block
+} Draft {
+  at match [
+    $none {draft with the content (BlockContent [$formula tex]) in block},
+    $some {
+      _ → place.
+      (written block in draft) match [
+        $none {draft},
+        $some {
+          part of (_ $text) from place until (place plus 1)!; with each style after {_ with [$mention (Mention [$formula tex])]} → changed.
+          draft writing changed in block at place in the place of (size of changed)
+        }
+      ]
     }
   ]
 }.

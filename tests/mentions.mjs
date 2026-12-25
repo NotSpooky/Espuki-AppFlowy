@@ -67,6 +67,33 @@ const tests = {
     });
   },
 
+  async 'should make a formula of the selected letters, change it and take it back'() {
+    await inPage(async (page, writer) => {
+      writer.type('Of x^2 and more');
+      writer.put(0, 3, 0, 6);
+      await page.until(() => page.offers('Create equation'), 'the toolbar');
+      page.press('Create equation');
+      await page.until(() => page.plain() === 'p Of $x^2$ and more', 'the formula');
+      writer.put(0, 0, 0, 13);
+      writer.copy();
+      assert.equal(writer.clipboard.getData('text/plain'), 'Of $x^2$ and more');
+      page.all('.mention')[0].click();
+      await page.until(() => page.field('Math Equation'), 'the field');
+      page.fill('Math Equation', '\\sqrt{x}').parentNode.dispatch('submit');
+      await page.until(() => page.plain() === 'p Of $\\sqrt{x}$ and more', 'the other formula');
+      // The second formula of a text has a place of its own.
+      writer.put(0, 9, 0, 13);
+      await page.settled();
+      page.key('e', { ctrlKey: true, shiftKey: true });
+      await page.until(() => page.plain() === 'p Of $\\sqrt{x}$ and $more$', 'two formulas');
+      writer.put(0, 3, 0, 4);
+      await page.settled();
+      assert.equal(page.button('Create equation').getAttribute('aria-pressed'), 'true');
+      page.press('Create equation');
+      await page.until(() => page.plain() === 'p Of \\sqrt{x} and $more$', 'the letters');
+    });
+  },
+
   async 'should not bother people who write a sign for something else'() {
     await inPage(async (page, writer) => {
       writer.type('Note: a :) and me@');

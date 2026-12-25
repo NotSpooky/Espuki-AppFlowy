@@ -80,6 +80,7 @@ import "document.espuki" only [
 import "drafts.espuki".
 
 import "editing.espuki" only [
+  {_ turning the selection into a formula},
   {_ writing _},
   {first written in _ of _},
   Mark,
@@ -183,10 +184,13 @@ Sum [
   # The buttons beside a block.
   $added BlockId,
   $opened BlockId,
-  # A press on a link or on the mention of a day, by the place of its letter, and on a page.
+  # A press on a link, on the mention of a day or on a formula, by the place of its letter, and on a page.
   $openedLink (Struct [$block BlockId, $at NaturalNumber]),
+  # A press on a formula that is a block, and the shortcut that makes one of the selection.
+  $openedFormula BlockId,
+  $turnedFormula Nothing,
   $openedPage PageId,
-  # The blocks with a database that the page shows. The app draws a part of the page for each one.
+  # The blocks with a database, or with formulas near the window. The app draws a part of the page for each one.
   $placed (List of BlockId),
   # The code that a person sees, or nearly.
   $sawCode (List of CodeSight),
@@ -242,6 +246,9 @@ Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber, $link LinkAdd
 
 Struct [$block BlockId, $at NaturalNumber, $named NamedMoment] → DayPlace.
 
+# A formula while a person writes it: a whole block, or the letter `at` of a text.
+Struct [$block BlockId, $at NaturalNumber?, $tex U8String] → OpenFormula.
+
 # What is open over the document. Only one thing can be.
 Sum [
   $nothing Nothing,
@@ -270,7 +277,8 @@ Sum [
   # The emojis for the place of the caret, with what the person writes to find one.
   $emojis U8String,
   $media MediaPanel,
-  $gallery BlockId
+  $gallery BlockId,
+  $formula OpenFormula
 ] → Panel.
 
 Struct [
@@ -309,17 +317,17 @@ core {no panel} Panel {Panel [$nothing nothing]}.
 core {block of Panel $panel} BlockId? {
   panel match [
     [$block, $blockKinds, $look, $table, $gallery] {_},
-    [$icon, $languages, $media, $linkMenu, $day] {_ $block},
+    [$icon, $languages, $media, $linkMenu, $day, $formula] {_ $block},
     [$nothing, $menu, $kinds, $colors, $letters, $link, $looks, $emojis] {nothing}
   ]
 }.
 
 core {Panel $panel has its block in Document $document} Boolean {(block of panel) match [$none {true}, $some {(_ of document) has a value}]}.
 
-# What stays open after a change of the document. The letters of a link and the place of a day may be others now.
+# What stays open after a change of the document. The letters of a link and the places of a day and a formula may be others now.
 core {Panel $panel after a change to Document $document} Panel {
   panel match [
-    [$linkMenu, $day] {no panel},
+    [$linkMenu, $day, $formula] {no panel},
     [
       $nothing,
       $menu,
@@ -345,7 +353,7 @@ core {Panel $panel after a change to Document $document} Panel {
 
 core {pages named in RichText $text} (List of PageId) {
   flattened ((text $runs) map {
-    ((_ $style) $mention) match [$none {[]}, $some {_ match [$page {[_]}, [$day, $moment] {[]}]}]
+    ((_ $style) $mention) match [$none {[]}, $some {_ match [$page {[_]}, [$day, $moment, $formula] {[]}]}]
   })
 }.
 
@@ -654,10 +662,20 @@ core {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor 
   ]
 }.
 
-# The last gallery that a draft put in.
-core {gallery put in by Draft $draft} BlockId? {
+# The last block with a content that a draft put in.
+core {block with BlockContent $content put in by Draft $draft} BlockId? {
   flattened ((draft $operations) map {_ match [$inserted {(_ $blocks)}, [$removed, $moved, $turned, $edited] {[]}]}) → added.
-  (last of (added keep {($gallery in (_ $content)) has a value})) match [$none {nothing}, $some {_ $id}]
+  (last of (added keep {(_ $content) equals content})) match [$none {nothing}, $some {_ $id}]
+}.
+
+# Puts in a block that needs something from the person, whose panel opens at once.
+core {
+  Editor $editor putting BlockContent $content in Draft $draft at BlockId $block and opening (Block [$input BlockId, $result Panel]) $panel at Integer $now
+} Editor {
+  draft choosing [new content around []] at block → placed.
+  (editor doing placed at now) with [
+    $panel ((block with content put in by placed) match [$none {no panel}, $some {panel of _}])
+  ]
 }.
 
 # Takes away the sign and the letters after it, and puts in what the person chose.
@@ -680,12 +698,11 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
         $file {
           (closed doing cut at now) with [$panel (Panel [$media (MediaPanel [$block block, $isImage _, $address ""])])]
         },
-        # The panel for its images opens at once.
         $gallery {
-          cut choosing [new (BlockContent [$gallery (Gallery [$images [], $isGrid false])]) around []] at block → placed.
-          (closed doing placed at now) with [
-            $panel ((gallery put in by placed) match [$none {no panel}, $some {Panel [$gallery _]}])
-          ]
+          closed putting (BlockContent [$gallery (Gallery [$images [], $isGrid false])]) in cut at block and opening {Panel [$gallery _]} at now
+        },
+        $formula {
+          closed putting (BlockContent [$formula ""]) in cut at block and opening {Panel [$formula (OpenFormula [$block _, $at nothing, $tex ""])]} at now
         },
         # The app makes the page first, and then puts in the blocks or the mention.
         $newPage {closed}
@@ -1135,12 +1152,30 @@ core {
         $some {editor opening (Panel [$linkMenu _])},
         $none {
           (first of ((part of text from at until (at plus 1)!) $runs)) match [$none {nothing}, $some {(_ $style) $mention}] → (Mention?) mention.
-          (mention match [$none {nothing}, $some {moment that _ names}]) match [
+          mention match [
             $none {editor},
-            $some {editor opening (Panel [$day (DayPlace [$block block, $at at, $named _])])}
+            $some {
+              _ match [
+                $page {editor},
+                $formula {editor opening (Panel [$formula (OpenFormula [$block block, $at at, $tex _])])},
+                [$day, $moment] {
+                  editor opening (Panel [$day (DayPlace [$block block, $at at, $named (moment that mention! names)!])])
+                }
+              ]
+            }
           ]
         }
       ]
+    }
+  ]
+}.
+
+# The panel for the formula of a block.
+core {Editor $editor opening the formula of BlockId $block} Editor {
+  ((block of (editor $document)) match [$none {nothing}, $some {$formula in (_ $content)}]) match [
+    $none {editor},
+    $some {
+      editor opening (Panel [$formula (OpenFormula [$block block, $at nothing, $tex _])])
     }
   ]
 }.
@@ -1233,6 +1268,8 @@ core {
       _ → place.
       editor opening the menu of the letter ((place $at) of (place $block) rebased from seen in editor) of (place $block)
     },
+    $openedFormula {editor opening the formula of _},
+    $turnedFormula {editor turning a draft with {_ turning the selection into a formula} at now},
     # The app opens it (`state.espuki`).
     $openedPage {editor},
     $placed {editor with [$placed (_ once each)]},

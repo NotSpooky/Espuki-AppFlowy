@@ -182,6 +182,40 @@ const tests = {
     }
   },
 
+  async 'should draw formulas with their font, and let a wide one move inside the page of a phone'(open) {
+    const desk = await open();
+    await desk.add(DOCUMENT, 'Formulas');
+    await desk.type('Of x^2');
+    for (const _ of 'x^2') await desk.press('ArrowLeft', { shift: true });
+    await desk.press('E', { control: true, shift: true });
+    await desk.until("document.querySelector('.mention msup') !== null", 'the formula');
+    // The small field has its text selected, so what a person writes takes its place.
+    await desk.click('css=.mention');
+    await desk.until("document.activeElement.getAttribute('aria-label') === 'Math Equation'", 'the field');
+    await desk.type('y_1');
+    await desk.press('Enter');
+    await desk.until("document.querySelector('.mention msub') !== null && document.activeElement.classList.contains('document')", 'the other formula');
+    assert.deepEqual(await desk.texts('.mention annotation'), ['y_1']);
+    await desk.press('End');
+    await desk.press('Enter');
+    await desk.type('/formula');
+    await desk.until("document.querySelector('.panel .chosen') !== null", 'the menu');
+    await desk.press('Enter');
+    await desk.until("document.activeElement.localName === 'textarea'", 'the dialog');
+    await desk.type(Array.from({ length: 30 }, (_, place) => `x_{${place}}`).join('+'));
+    await desk.press('Enter');
+    await desk.until("document.querySelector('.formula-block') !== null && document.querySelector('dialog') === null", 'the wide formula');
+    assert.deepEqual(await desk.run("[...document.fonts].map(({ family, status }) => [family.replaceAll('\"', ''), status])"), [['STIX Two Math', 'loaded']]);
+    await desk.pause(300);
+    await desk.close();
+    const page = await open(PHONE);
+    await page.until("document.querySelector('.formula-block math') !== null", 'the formula on the phone');
+    const box = await page.first('.formula-block');
+    assert(box.left >= 0 && box.right <= 390, `The formula goes from ${box.left} to ${box.right}.`);
+    assert(await page.run("document.querySelector('.formula-block').scrollWidth > document.querySelector('.formula-block').clientWidth"));
+    assert.equal(await page.run('document.documentElement.scrollWidth'), 390);
+  },
+
   async 'should color code while a person writes it'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Code');

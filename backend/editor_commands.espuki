@@ -1,11 +1,11 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
+import "html/html.espuki" only [Key].
+
 import "fonts.espuki" only [TextSize, FontName].
 
 import "icons.espuki" only [{new icon picker}].
-
-import "optionals" only [{_ has a value}].
 
 import "reminder_times.espuki" only [NamedMoment].
 
@@ -50,6 +50,8 @@ import "document.espuki" only [{around _ in _}, {_ of _}].
 import "drafts.espuki".
 
 import "editing.espuki" only [
+  {_ turning the selection into a formula},
+  {_ with the formula _ at _ of _},
   Mark,
   StyleChange,
   {_ styling the selection after _},
@@ -140,6 +142,12 @@ Sum [
   # Another day for a mention, or none.
   # Another day, time or reminder for the mention of a day, or none of it.
   $dated NamedMoment?,
+  # The selection as a formula, and the panel where a person writes one.
+  $formula Nothing,
+  $showFormula BlockId,
+  $typedFormula U8String,
+  $pressedInFormula Key,
+  $savedFormula Nothing,
   $showLanguages BlockId,
   $language (Struct [$block BlockId, $language U8String?]),
   # What a person writes to find an icon or a language.
@@ -154,6 +162,17 @@ core {Editor $editor and back to the text} Editor {(editor opening (no panel)) c
 core {
   Editor $editor changing BlockId $block with (Block [$input Draft, $result Draft]) $change at Integer $now
 } Editor {(editor if block is there after change at now) and back to the text}.
+
+# Puts the formula of the panel in the document. One that is like before changes nothing.
+core {Editor $editor saving its formula at Integer $now} Editor {
+  ($formula in (editor $panel)) match [
+    $none {editor},
+    $some {
+      _ → open.
+      editor changing (open $block) with {_ with the formula (open $tex) at (open $at) of (open $block)} at now
+    }
+  ]
+}.
 
 # The address of the link that the caret or the selection is on.
 core {address in Editor $editor} U8String {
@@ -224,7 +243,26 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $chose {
       editor choosing _ at now → next.
       # Some choices open a panel with a field, which has the caret then.
-      ((($emojis in (next $panel)) has a value) or ((($media in (next $panel)) has a value) or (($gallery in (next $panel)) has a value))) match [$true {next}, $false {next calling the caret}]
+      (next $panel) match [
+        [$emojis, $media, $gallery, $formula] {next},
+        [
+          $nothing,
+          $menu,
+          $kinds,
+          $colors,
+          $letters,
+          $link,
+          $linkMenu,
+          $day,
+          $block,
+          $blockKinds,
+          $look,
+          $looks,
+          $icon,
+          $languages,
+          $table
+        ] {next calling the caret}
+      ]
     },
     $blockMenu {
       (editor $selection) match [$none {editor}, $some {editor opening (Panel [$block ((_ $focus) $block)])}]
@@ -389,6 +427,19 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
         }
       ]
     },
+    $formula {
+      editor turning a draft with {_ turning the selection into a formula} at now; _ calling the caret
+    },
+    $showFormula {editor opening the formula of _},
+    $typedFormula {
+      _ → tex.
+      ($formula in (editor $panel)) match [$none {editor}, $some {editor opening (Panel [$formula (_ with [$tex tex])])}]
+    },
+    # With Shift, Enter is a new line of the formula.
+    $pressedInFormula {
+      ((_ $name) equals "Enter") and (not (_ $shift)); match [$true {editor saving its formula at now}, $false {editor}]
+    },
+    $savedFormula {editor saving its formula at now},
     $showLanguages {editor opening (Panel [$languages (BlockSearch [$block _, $search ""])])},
     $language {
       _ → chosen.
@@ -416,7 +467,8 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           $icon,
           $table,
           $media,
-          $gallery
+          $gallery,
+          $formula
         ] {editor}
       ]
     },
