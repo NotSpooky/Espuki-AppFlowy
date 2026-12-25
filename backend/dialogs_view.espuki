@@ -1,5 +1,7 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "known_workspaces.espuki" only [{open one of _}, {all of _}, KnownWorkspace].
+
 import "searching.espuki" only [Excerpt, {words of _}].
 
 import "block_panels.espuki" only [{picker of an image _ called _ for _ in _}].
@@ -181,6 +183,101 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
           ]
         ]
       })
+    ]
+  ]
+}.
+
+# --- Workspaces ---
+
+core {name of KnownWorkspace $known in Labels $labels} U8String {
+  ((known $name) equals "") match [$true {labels $workspace}, $false {known $name}]
+}.
+
+core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
+  app $labels → labels.
+  app $known → all.
+  known $id → id.
+  id equals (all $open) → isOpen.
+  name of known in labels → name.
+  $li [$key (U8String of id), $class "option-row"] [
+    $button [
+      $class ["wide", "chosen" when isOpen],
+      $ariaPressed isOpen,
+      $onclick (AppEvent [$openedWorkspace id])
+    ] [
+      $span [$class "found-words"] [
+        $span [$class "page-text"] name,
+        $span [$class "quiet"] (U8String of (known $folder))
+      ]
+    ],
+    ($button [
+      $class "icon",
+      $ariaLabel ([labels $forgetWorkspace, name] separated by ": "),
+      $title ([labels $forgetWorkspace, labels $forgetWorkspaceHint] separated by ". "),
+      $onclick (AppEvent [$forgotWorkspace id])
+    ] "✕") when (not (isOpen or (id equals ((all $first) $id))))
+  ]
+}.
+
+core {question about a folder that moves Boolean $isMove} AppEvent {
+  opening of dialog (Dialog [$folder (FolderQuestion [$path "", $isMove isMove, $problem nothing])])
+}.
+
+core {workspaces in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  app $known → known.
+  sheet (labels $workspaces) in labels around [
+    $ul [$class "actions"] ((all of known) map {item of _ in app}),
+    $ul [$class "actions"] [
+      action (labels $createWorkspace) shown as "+" sending (AppEvent [$addedWorkspace nothing]),
+      action (labels $renameWorkspace) shown as "✏️" sending (opening of dialog (Dialog [$workspaceName ((open one of known) $name)])),
+      action (labels $openFolder) shown as "📂" sending (question about a folder that moves false),
+      action (labels $moveFolder) shown as "→" sending (question about a folder that moves true)
+    ]
+  ]
+}.
+
+core {name U8String $name of the workspace in Labels $labels} (Html of AppEvent) {
+  sheet (labels $renameWorkspace) in labels around [
+    $form [$class "field", $onsubmit (AppEvent [$acceptedName nothing])] [
+      $input [
+        $value name,
+        $ariaLabel (labels $renameWorkspace),
+        $placeholder (labels $workspace),
+        $autofocus true,
+        $autocomplete "off",
+        $oninput (with text {AppEvent [$typedName _]})
+      ] [],
+      $button [$type "submit", $class "main"] (labels $save)
+    ]
+  ]
+}.
+
+core {FolderQuestion $question in Labels $labels} (Html of AppEvent) {
+  question $isMove → isMove.
+  sheet (isMove match [$true {labels $moveFolder}, $false {labels $openFolder}]) in labels around [
+    ($p [$class "quiet"] (labels $moveFolderHint)) when isMove,
+    $form [$class "field", $onsubmit (AppEvent [$gaveFolder nothing])] [
+      $input [
+        $value (question $path),
+        $ariaLabel (labels $folderPath),
+        $placeholder (labels $folderPath),
+        $autofocus true,
+        $autocomplete "off",
+        $spellcheck "false",
+        $oninput (with text {AppEvent [$typedName _]})
+      ] [],
+      $button [$type "submit", $class "main"] (isMove match [$true {labels $move}, $false {labels $open}])
+    ],
+    (question $problem) match [
+      $none {no html},
+      $some {
+        $p [$role "alert"] (_ match [
+          $notWhole {labels $folderNotWhole},
+          $unclear {labels $folderUnclear},
+          $inside {labels $folderInside}
+        ])
+      }
     ]
   ]
 }.
@@ -432,7 +529,10 @@ core {dialog of App $app} (Html of AppEvent) {
     $deleteSpace {
       question (labels $deleteSpaceQuestion) with (labels $deleteSpaceHint) answered by (labels $deleteSpace) sending (AppEvent [$trashed _]) in labels
     },
-    $favorites {order of the favorites in app}
+    $favorites {order of the favorites in app},
+    $workspaces {workspaces in app},
+    $workspaceName {name _ of the workspace in labels},
+    $folder {_ in labels}
   ]
 }.
 

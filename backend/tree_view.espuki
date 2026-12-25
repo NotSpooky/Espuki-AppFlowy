@@ -1,5 +1,7 @@
 # The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
 # a pointer that hovers, a right click or a drag.
+import "known_workspaces.espuki" only [{open one of _}].
+
 import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
 import "types" only [{_ in _}].
@@ -148,11 +150,19 @@ core {tree of App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
   workspace $favorites → favorites.
+  (open one of (app $known)) $name → name.
   chosen space in app → space.
   (pages inside space of workspace) keep {not (_ is a space of workspace)} → top.
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
     $header [] [
-      $strong [] (labels $appName),
+      $button [
+        $class "space-name",
+        $title (labels $switchWorkspace),
+        $onclick (opening of dialog (Dialog [$workspaces nothing]))
+      ] [
+        $strong [$class "workspace-name"] ((name equals "") match [$true {labels $appName}, $false {name}]),
+        $span [$ariaHidden true] "▾"
+      ],
       $button [
         $class ["icon", "only-small"],
         $ariaLabel (labels $closeTree),

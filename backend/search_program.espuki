@@ -1,7 +1,9 @@
 # The program that searches, as the app uses it: this same program with other arguments (`finder.espuki`). It reads the
 # files by itself, so a large one never holds up what a person writes. It ends when its input closes, also when the app
 # stops all at once.
-import "files.espuki" only [DataFolder, {tell the terminal _}].
+import "known_workspaces.espuki" only [DataFolder].
+
+import "files.espuki" only [{tell the terminal _}].
 
 import "html/pages.espuki" only [{Page of _}, {send _ to _}].
 
@@ -23,9 +25,15 @@ import "streams".
 Struct [$messages (Queue of FinderMessage), $number NaturalNumber] → Finder.
 
 # The folder of a workspace, the session that has it, and the program that searches there, once it runs.
-Struct [$folder DataFolder, $number NaturalNumber, $finder (Queue of (Finder?))] → Home.
+# The base is the folder of the app, which has the list of the workspaces.
+Struct [
+  $base DataFolder,
+  $folder DataFolder,
+  $number NaturalNumber,
+  $finder (Queue of (Finder?))
+] → Home.
 
-core {home in DataFolder $folder with (Queue of (Finder?)) $finder} Home {Home [$folder folder, $number 0, $finder finder]}.
+core {home in DataFolder $folder with (Queue of (Finder?)) $finder} Home {Home [$base folder, $folder folder, $number 0, $finder finder]}.
 
 core {arguments for the search in Home $home} (List of U8String) {["find", U8String of (home $folder)]}.
 

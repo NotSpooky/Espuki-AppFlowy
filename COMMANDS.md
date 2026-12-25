@@ -30,6 +30,7 @@ the name of a test, to run only some.
 - `node tests/media.mjs /tmp/browser [name]`: images and files, in a document and in a database.
 - `node tests/pages.mjs /tmp/browser [name]`: export and import, cover, lock, find and replace.
 - `node tests/workspace.mjs /tmp/browser [name]`: pages, crashes, damaged files and full disks.
+- `node tests/workspaces.mjs /tmp/browser [name]`: several workspaces, and the data in another folder.
 - `node tests/databases.mjs /tmp/browser [name]`: grids, boards, rows with documents, and CSV files.
 - `node tests/calendar.mjs /tmp/browser [name]`: the months of a calendar and the rows of each day.
 - `node tests/inner.mjs /tmp/browser [name]`: databases inside a document.

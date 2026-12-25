@@ -4,6 +4,28 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "moving_data.espuki" only [{move the data of _ from _ to _}].
+
+import "kept_files.espuki" only [
+  {arriving file in _},
+  {file for _ in _},
+  {file for media _ in _},
+  {list of files in _},
+  {file for page _ in _},
+  {file for row _ in _},
+  {rows with documents in _}
+].
+
+import "known_workspaces.espuki" only [
+  {workspace of _ in _},
+  {only the workspace in _},
+  {_ opening _},
+  {open one of _},
+  KnownWorkspace,
+  KnownWorkspaces,
+  DataFolder
+].
+
 import "search_program.espuki" only [
   {tell the searching program of _ that _ changed},
   {tell the searching program of _ about _ for _},
@@ -24,8 +46,6 @@ import "document.espuki" only [{document of _}, {trees of _}].
 import "block_actions.espuki" only [{copies of _ with _}].
 
 import "clock.espuki" only [{moment now}].
-
-import "database.espuki" only [Database].
 
 import "encodings" only [{hexadecimal text of _}].
 
@@ -57,28 +77,6 @@ import "state.espuki".
 import "streams" only [{byte list}, {message of _}, {random list of _ bytes}].
 
 import "workspace.espuki" only [{files in the workspace _}, {order of _}, {names in _}, CopiedPage, Workspace].
-
-core {file for SavedFile $file in DataFolder $folder} KeptFile {
-  file match [
-    $workspace {KeptFile [$folder folder, $name "workspace.txt"]},
-    $settings {KeptFile [$folder folder, $name "settings.txt"]},
-    $page {file for page _ in folder},
-    $row {file for row _ in folder}
-  ]
-}.
-
-# A `.` is in no name, so two rows never have the same file.
-core {file for row RowPage $row in DataFolder $folder} KeptFile {
-  KeptFile [
-    $folder folder,
-    $name (["rows/", U8String of (row $page), ".", U8String of (row $row), ".txt"] separated by "")
-  ]
-}.
-
-# The name of a page is only letters, digits and `-`, so it is always a file of this folder.
-core {file for page PageId $page in DataFolder $folder} KeptFile {
-  KeptFile [$folder folder, $name (["pages/", U8String of page, ".txt"] separated by "")]
-}.
 
 core {workspace file} SavedFile {SavedFile [$workspace nothing]}.
 
@@ -139,8 +137,6 @@ core {
 
 # The text for the copy of a file, the rows whose documents it needs too, and the names that are left.
 Struct [$text U8String, $rows (List of RowId), $names Names] → CopiedFile.
-
-core {rows with documents in Database $database} (List of RowId) {(entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key}}.
 
 # The copy of a file, or why there is none. Blocks get names of their own, and rows keep theirs, which only their database
 # uses.
@@ -310,6 +306,17 @@ shell {
       _ → file.
       done (app with the media file having (bytes of (read bytes of (file for media file in folder))))
     },
+    $moveData {
+      _ → wanted.
+      (move the data of (app $workspace) from folder to wanted) match [
+        $failed {done (app with its data where it was because _)},
+        $saved {done (app with its data in wanted)}
+      ]
+    },
+    $findWorkspace {
+      _ → wanted.
+      done (app with a workspace found (exists (file for (workspace file) in wanted)) in wanted)
+    },
     $search {
       tell the searching program of home about _ for browser.
       done app
@@ -326,16 +333,6 @@ core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$no
 core {bytes of (Result of (byte list)) $read} (byte list)? {read match [$failed {nothing}, $succeeded {_}]}.
 
 # --- Images and files ---
-
-core {file for media FileName $name in DataFolder $folder} KeptFile {
-  KeptFile [$folder folder, $name (["files", U8String of name] separated by "/")]
-}.
-
-# The file that is arriving from the page. Only one can, and another one takes its place.
-core {arriving file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/arriving"]}.
-
-# The names of the files that a saved line has. At the next start, the app looks whether something still needs each one.
-core {list of files in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/changed.txt"]}.
 
 core {lines of (List of FileName) $files} U8String {(files map {[U8String of _, "\n"] separated by ""}) separated by ""}.
 
@@ -576,21 +573,25 @@ shell {
   ]
 }.
 
+core {folder of SavedFile $file in Home $home} DataFolder {
+  (file equals (SavedFile [$workspaces nothing])) match [$true {home $base}, $false {home $folder}]
+}.
+
 # Puts some texts on the disk, one after another, until one fails.
-shell {keep (List of Save) $saves in DataFolder $folder} SaveResult {
+shell {keep (List of Save) $saves in Home $home} SaveResult {
   (first of saves) match [
     $none {saved},
     $some {
       _ → next.
-      file for (next $file) in folder → file.
-      ((next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]) match [$failed {failure _}, $saved {keep (rest of saves) in folder}]
+      file for (next $file) in (folder of (next $file) in home) → file.
+      ((next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]) match [$failed {failure _}, $saved {keep (rest of saves) in home}]
     }
   ]
 }.
 
 # Notes the files that the saves name before it does them, so that none gets lost.
-shell {keep all of (List of Save) $saves in DataFolder $folder} SaveResult {
-  (note the files (files in the saves saves) in folder) match [$failed {failure _}, $saved {keep saves in folder}]
+shell {keep all of (List of Save) $saves in Home $home} SaveResult {
+  (note the files (files in the saves saves) in (home $folder)) match [$failed {failure _}, $saved {keep saves in home}]
 }.
 
 # --- Events ---
@@ -615,7 +616,7 @@ core {files with texts in (List of Save) $saves} (List of SearchedFile) {
     (_ $file) match [
       $page {[SearchedFile [$page _, $row nothing]]},
       $row {[SearchedFile [$page (_ $page), $row (_ $row)]]},
-      [$workspace, $settings] {[]}
+      [$workspace, $settings, $workspaces] {[]}
     ]
   })
 }.
@@ -630,7 +631,7 @@ shell {
     $done {
       _ → changed.
       saving changed → saving.
-      (keep all of (saving $saves) in (home $folder)) match [
+      (keep all of (saving $saves) in home) match [
         $failed {changed waiting to save because _ on page},
         $saved {
           saving kept at (now $milliseconds) → kept.
@@ -648,7 +649,7 @@ shell {
   ]
 }.
 
-core {step for a first app of Names $names} Step {first app with names in (english labels)}.
+core {step for a first app of Names $names of KnownWorkspaces $known} Step {first app with names of known in (english labels)}.
 
 # The settings of the folder, or why the app cannot read them.
 core {settings in (Result of FileContent) $read} (Result of Settings or U8String) {
@@ -682,7 +683,9 @@ core {folder with the workspace (Result of FileContent) $read} FolderContent {
   ]
 }.
 
-core {step for (Kept of Workspace) $kept and Settings $settings with Names $names} Step {app with kept and settings and names in (english labels)}.
+core {
+  step for (Kept of Workspace) $kept and Settings $settings with Names $names of KnownWorkspaces $known
+} Step {app with kept and settings and names of known in (english labels)}.
 
 core {name for damaged settings at Moment $now} U8String {["settings-damaged-", U8String of (now $milliseconds), ".txt"] separated by ""}.
 
@@ -697,47 +700,197 @@ core {workspace of (Kept of Workspace) $kept} Workspace {kept $value}.
 # The step that opens a workspace. Settings that the app cannot read stay in the folder with another name, and the person
 # learns it.
 shell {
-  opening (Kept of Workspace) $kept in DataFolder $folder with Names $names at Moment $now
+  opening (Kept of Workspace) $kept in DataFolder $folder with Names $names of KnownWorkspaces $known at Moment $now
 } (Result of Step or U8String) {
   clean the files of (workspace of kept) in folder.
   file for (settings file) in folder → file.
   (settings in (read file)) match [
-    $succeeded {succeeded with (step for kept and _ with names)},
+    $succeeded {succeeded with (step for kept and _ with names of known)},
     $failed {
       _ → problem.
       name for damaged settings at now → name.
       (rename file to (file for damaged settings name in folder)) match [
         $failed {failed with _},
         $saved {
-          succeeded with ((step for kept and (first settings) with names) telling (notice about settings because problem now in name))
+          succeeded with ((step for kept and (first settings) with names of known) telling (notice about settings because problem now in name))
         }
       ]
     }
   ]
 }.
 
-# Opens the workspace of the folder, or makes the first one.
-shell {session opening Home $home on (Page of AppEvent) $page at Moment $now} Session {
-  home $number → number.
-  home $folder → folder.
+core {Home $home for KnownWorkspace $wanted} Home {home with [$folder (wanted $folder)]}.
+
+core {(Result of Step or U8String) $opened telling U8String? $notice} (Result of Step or U8String) {
+  opened match [
+    $failed {[$failed _]},
+    $succeeded {
+      _ → step.
+      notice match [$none {[$succeeded step]}, $some {[$succeeded (step telling _)]}]
+    }
+  ]
+}.
+
+# The first step of an app in a folder, or why there is none. A workspace that had files and has none now is on a disk that
+# went away, and the app never starts another one there.
+shell {first step in DataFolder $folder of KnownWorkspaces $known at Moment $now} (Result of Step or U8String) {
   random list of 8 bytes; match [
-    $failed {session number refused because (message of _)},
+    $failed {failed with (message of _)},
     $succeeded {
       names from the bytes _ → names.
       folder with the workspace (read (file for (workspace file) in folder)); match [
+        $refused {failed with _},
+        $new {succeeded with (step for a first app of names of known)},
+        $old {opening _ in folder with names of known at now}
+      ]
+    }
+  ]
+}.
+
+core {files of KnownWorkspace $wanted are gone Boolean $isThere} Boolean {(wanted $hasStarted) and (not isThere)}.
+
+core {problem of gone files in DataFolder $folder} U8String {[(english labels) $workspaceGone, U8String of folder] separated by ""}.
+
+core {folder of KnownWorkspace $wanted} DataFolder {wanted $folder}.
+
+core {(List of DataFolder) $claimed has DataFolder $folder} Boolean {claimed contains folder}.
+
+# Claims a folder, unless this program has it already.
+shell {claim DataFolder $folder after (List of DataFolder) $claimed} Claim {
+  (claimed has folder) match [$true {our claim}, $false {claim the folder folder}]
+}.
+
+# Opens the workspace that the list says, or makes it when it is a new one.
+shell {
+  session with KnownWorkspaces $known in Home $home after (List of DataFolder) $claimed telling U8String? $notice on (Page of AppEvent) $page at Moment $now
+} Session {
+  home for (open one of known) → place.
+  home $number → number.
+  folder of (open one of known) → folder.
+  (files of (open one of known) are gone (exists (file for (workspace file) in folder))) match [
+    $true {session number refused because (problem of gone files in folder)},
+    $false {
+      (claim folder after claimed) match [
+        $taken {session number refused because (folder of another program)},
         $refused {session number refused because _},
-        $new {
-          step for a first app of names → step.
-          ((step $app) then step in home on page at now) shown for number number
-        },
-        $old {
-          opening _ in folder with names at now; match [
+        $ours {
+          (first step in folder of known at now) telling notice; match [
             $failed {session number refused because _},
             $succeeded {
               _ → step.
-              ((step $app) then step in home on page at now) shown for number number
+              ((step $app) then step in place on page at now) shown for number number in folder
             }
           ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {problem of Session $session} U8String? {
+  (session $screen) match [$refused {_}, [$starting, $ready, $elsewhere, $held] {nothing}]
+}.
+
+core {KnownWorkspaces $known has its first one open} Boolean {(known $open) equals ((known $first) $id)}.
+
+core {KnownWorkspaces $known opening its first one} KnownWorkspaces {known opening ((known $first) $id)}.
+
+core {notice about another workspace because U8String $problem} U8String {[(english labels) $cannotOpenOther, problem] separated by ""}.
+
+# Opens the workspace of the last time. When that one cannot open, it opens the first one and says why.
+shell {
+  session with the last of KnownWorkspaces $known in Home $home after (List of DataFolder) $claimed telling U8String? $notice on (Page of AppEvent) $page at Moment $now
+} Session {
+  session with known in home after claimed telling notice on page at now → opened.
+  (problem of opened) match [
+    $none {opened},
+    $some {
+      (known has its first one open) match [
+        $true {opened},
+        $false {
+          session with (known opening its first one) in home after claimed telling (notice about another workspace because _) on page at now
+        }
+      ]
+    }
+  ]
+}.
+
+# The list of the workspaces, and what the person should know about it.
+Struct [$known KnownWorkspaces, $notice U8String?] → ReadWorkspaces.
+
+core {workspaces in (Result of FileContent) $read of DataFolder $base} (Result of KnownWorkspaces or U8String) {
+  read match [
+    $failed {[$failed (_ $message)]},
+    $succeeded {
+      _ match [
+        $missing {[$succeeded (only the workspace in base)]},
+        $problem {[$failed _]},
+        $text {known workspaces in the file _}
+      ]
+    }
+  ]
+}.
+
+core {list of the workspaces in DataFolder $base} KeptFile {file for (SavedFile [$workspaces nothing]) in base}.
+
+core {read KnownWorkspaces $known} ReadWorkspaces {ReadWorkspaces [$known known, $notice nothing]}.
+
+core {name for a damaged list at Moment $now} U8String {
+  ["workspaces-damaged-", U8String of (now $milliseconds), ".txt"] separated by ""
+}.
+
+core {read again in DataFolder $base after U8String $problem now in U8String $name} ReadWorkspaces {
+  ReadWorkspaces [
+    $known (only the workspace in base),
+    $notice ([(english labels) $damagedWorkspaces, name, ". ", problem] separated by "")
+  ]
+}.
+
+core {file U8String $name beside the list in DataFolder $base} KeptFile {KeptFile [$folder base, $name name]}.
+
+# A list that the app cannot read stays in the folder with another name.
+shell {workspaces of Home $home at Moment $now} ReadWorkspaces {
+  home $base → base.
+  list of the workspaces in base → file.
+  (workspaces in (read file) of base) match [
+    $succeeded {read _},
+    $failed {
+      _ → problem.
+      name for a damaged list at now → name.
+      (rename file to (file name beside the list in base)) match [$failed {throw _}, $saved {read again in base after problem now in name}]
+    }
+  ]
+}.
+
+core {App $app wants another folder than DataFolder $folder} Boolean {
+  ((app $problem) equals nothing) and (not (((open one of (app $known)) $folder) equals folder))
+}.
+
+core {App $app back in DataFolder $folder because U8String $problem} App {
+  (workspace of (app $savedKnown) in folder) match [$none {app}, $some {app back in the workspace (_ $id) because problem}]
+}.
+
+core {step of App $app} Step {app alone}.
+
+core {known workspaces of App $app} KnownWorkspaces {app $known}.
+
+core {notice of App $app} U8String? {app $notice}.
+
+# Goes to another workspace once everything of this one is on the disk. When the other one cannot open, this one stays.
+shell {
+  Session $session going to the workspace that App $app wants in Home $home after (List of DataFolder) $claimed on (Page of AppEvent) $page at Moment $now
+} Session {
+  app then (step with the last lines of app) in home on page at now → left.
+  (left wants another folder than (home $folder)) match [
+    $false {session showing left after (flushing)},
+    $true {
+      end the searching program of home.
+      session with (known workspaces of left) in home after claimed telling (notice of left) on page at now → opened.
+      (problem of opened) match [
+        $none {opened},
+        $some {
+          left back in (home $folder) because _ → stayed.
+          session showing (stayed then (step of stayed) in home on page at now) after (trying again)
         }
       ]
     }
@@ -748,11 +901,6 @@ shell {session opening Home $home on (Page of AppEvent) $page at Moment $now} Se
 core {Home $home after Owner $last} Home {home with [$number ((last $number) plus 1)!]}.
 
 core {folder of another program} U8String {(english labels) $folderTaken}.
-
-# Whether this program has the folder: it claims it for its first page, and the number of the queue grows after that.
-core {NaturalNumber $first is NaturalNumber $second} Boolean {first equals second}.
-
-shell {claim DataFolder $folder after number NaturalNumber $number} Claim {(number is 0) match [$true {claim the folder folder}, $false {our claim}]}.
 
 core {our claim} Claim {Claim [$ours nothing]}.
 
@@ -776,11 +924,8 @@ shell {
   (last gives it for event) match [
     $false {session held},
     $true {
-      (claim (home $folder) after number (last $number)) match [
-        $ours {session opening (home after last) on page at now},
-        $taken {session (last $number) refused because (folder of another program)},
-        $refused {session (last $number) refused because _}
-      ]
+      workspaces of home at now → known.
+      session with the last of (known $known) in (home after last) after (last $claimed) telling (known $notice) on page at now
     }
   ]
 }.
@@ -790,7 +935,7 @@ core {Session $session has what Owner $owner says} Boolean {(session $number) eq
 core {Session $after or the owner Owner $before} Owner {
   # A page that did not get the workspace leaves it to the one that has it.
   ((after $number) at least (before $number)) and (not (after is held)) → isOwner.
-  isOwner match [$true {after as the owner}, $false {before}]
+  isOwner match [$true {after as the owner after before}, $false {before}]
 }.
 
 core {step with the last lines of App $app} Step {(app alone) flushing first}.
@@ -819,7 +964,13 @@ shell {
             },
             $true {
               (event ends the page) match [$true {end the searching program of home}, $false {nothing}].
-              session showing (app then (app after event at now) in home on page at now) after event
+              app then (app after event at now) in home on page at now → next.
+              (next wants another folder than (home $folder)) match [
+                $true {
+                  session going to the workspace that next wants in home after (last $claimed) on page at now
+                },
+                $false {session showing next after event}
+              ]
             }
           ]
         }
@@ -829,7 +980,12 @@ shell {
 }.
 
 # The searching program is of the session that has the workspace.
-core {Home $home of the session Session $session} Home {home with [$number (session $number)]}.
+core {Home $home of the session Session $session} Home {
+  home with [
+    $number (session $number),
+    $folder ((session $folder) match [$none {home $base}, $some {_}])
+  ]
+}.
 
 # What the page shows after an event.
 shell {

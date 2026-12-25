@@ -1,0 +1,47 @@
+# Where each thing of a workspace is in its folder.
+import "database.espuki" only [Database].
+
+import "files.espuki" only [KeptFile].
+
+import "identifiers.espuki" only [PageId, RowId].
+
+import "known_workspaces.espuki" only [DataFolder].
+
+import "media.espuki" only [FileName].
+
+import "state.espuki" only [RowPage, SavedFile].
+
+core {file for SavedFile $file in DataFolder $folder} KeptFile {
+  file match [
+    $workspace {KeptFile [$folder folder, $name "workspace.txt"]},
+    $settings {KeptFile [$folder folder, $name "settings.txt"]},
+    $workspaces {KeptFile [$folder folder, $name "workspaces.txt"]},
+    $page {file for page _ in folder},
+    $row {file for row _ in folder}
+  ]
+}.
+
+# A `.` is in no name, so two rows never have the same file.
+core {file for row RowPage $row in DataFolder $folder} KeptFile {
+  KeptFile [
+    $folder folder,
+    $name (["rows/", U8String of (row $page), ".", U8String of (row $row), ".txt"] separated by "")
+  ]
+}.
+
+# The name of a page is only letters, digits and `-`, so it is always a file of this folder.
+core {file for page PageId $page in DataFolder $folder} KeptFile {
+  KeptFile [$folder folder, $name (["pages/", U8String of page, ".txt"] separated by "")]
+}.
+
+core {file for media FileName $name in DataFolder $folder} KeptFile {
+  KeptFile [$folder folder, $name (["files", U8String of name] separated by "/")]
+}.
+
+# The file that is arriving from the page. Only one can, and another one takes its place.
+core {arriving file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/arriving"]}.
+
+# The names of the files that a saved line has. At the next start, the app looks whether something still needs each one.
+core {list of files in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/changed.txt"]}.
+
+core {rows with documents in Database $database} (List of RowId) {(entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key}}.

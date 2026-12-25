@@ -1,0 +1,65 @@
+# The list of the workspaces of a person, and the folders that a person writes. The original has the workspaces of an account and
+# one folder for all of its data (`lib/workspace/application/settings/settings_location_cubit.dart`), so the results come
+# from the rules: the first workspace and the open one stay, and only a clear path is a folder.
+import "../backend/identifiers.espuki" only [WorkspaceId, {workspace identifier from _}].
+
+import "../backend/known_workspaces.espuki".
+
+import "tools/cases.espuki".
+
+core {workspace U8String $name} WorkspaceId {(workspace identifier from name)!}.
+
+core {start} KnownWorkspaces {only the workspace in (DataFolder of "/home/me/app")}.
+
+core {two} KnownWorkspaces {(start) and (workspace "b") in (DataFolder of "/disk/b")}.
+
+core {written KnownWorkspaces $known} U8String {
+  (all of known) map {
+    _ → listed.
+    [
+      ((listed $id) equals (known $open)) match [$true {"*"}, $false {""}],
+      U8String of (listed $id),
+      " ",
+      listed $name,
+      " ",
+      U8String of (listed $folder),
+      (listed $hasStarted) match [$true {" started"}, $false {""}]
+    ] separated by ""
+  }; separated by ", "
+}.
+
+core {folder U8String $text} U8String {
+  (folder written as text) match [
+    $succeeded {U8String of _},
+    $failed {_ match [$notWhole {"not whole"}, $unclear {"unclear"}, $inside {"inside"}]}
+  ]
+}.
+
+core {U8String $folder in U8String $other} U8String {
+  ((DataFolder of folder) is inside (DataFolder of other)) match [$true {"inside"}, $false {"outside"}]
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "start with the workspace of the folder of the app" giving (written (start)) as "*first  /home/me/app",
+    it should "open a new workspace" giving (written (two)) as "first  /home/me/app, *b  /disk/b",
+    it should "go back to another one" giving (written ((two) opening (workspace "first"))) as "*first  /home/me/app, b  /disk/b",
+    it should "stay where it is for one that is not there" giving (written ((two) opening (workspace "c"))) as "first  /home/me/app, *b  /disk/b",
+    it should "name a workspace" giving (written ((two) renaming (workspace "b") to "Work")) as "first  /home/me/app, *b Work /disk/b",
+    it should "note the folder of the open one" giving (written ((two) with its open one in (DataFolder of "/new"))) as "first  /home/me/app, *b  /new started",
+    it should "take another one out of the list" giving (written (((two) opening (workspace "first")) without (workspace "b"))) as "*first  /home/me/app",
+    it should "keep the open one in the list" giving (written ((two) without (workspace "b"))) as "first  /home/me/app, *b  /disk/b",
+    it should "keep the first one in the list" giving (written ((two) without (workspace "first"))) as "first  /home/me/app, *b  /disk/b",
+    it should "take a whole path" giving (folder "/home/me/My notes/") as "/home/me/My notes",
+    it should "refuse a path from where the app runs" giving (folder "notes") as "not whole",
+    it should "refuse the root" giving (folder "/") as "not whole",
+    it should "refuse nothing" giving (folder "") as "not whole",
+    it should "refuse a path that goes up" giving (folder "/home/me/../you") as "unclear",
+    it should "refuse a path with an empty name" giving (folder "/home//me") as "unclear",
+    it should "refuse a path with a control sign" giving (folder "/home/me\n/x") as "unclear",
+    it should "know a folder inside another one" giving ("/home/me/app/new" in "/home/me/app") as "inside",
+    it should "know a folder that only starts with the same letters" giving ("/home/me/app2" in "/home/me/app") as "outside"
+  ]
+}.
+
+shell {main} Nothing {check cases}.

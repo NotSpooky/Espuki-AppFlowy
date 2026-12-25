@@ -1,5 +1,20 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "known_workspaces.espuki" only [
+  {_ renaming _ to _},
+  {workspace of _ in _},
+  {_ without _},
+  {_ is inside _},
+  {_ and _ in _},
+  {_ with its open one in _},
+  {folder written as _},
+  {_ opening _},
+  {open one of _},
+  KnownWorkspaces,
+  DataFolder,
+  FolderProblem
+].
+
 import "texts.espuki" only [{small letters of _}].
 
 import "trails.espuki" only [
@@ -98,6 +113,8 @@ import "editor.espuki" only [
 import "editor_commands.espuki" only [{_ opening _}, {_ after _ at _}, EditorCommand].
 
 import "identifiers.espuki" only [
+  {new workspace _ after _},
+  WorkspaceId,
   BlockId,
   Names,
   PageId,
@@ -230,8 +247,15 @@ Sum [
   $spaceColor PageId,
   $deleteSpace PageId,
   # The order of the favorites, for a person who cannot drag them.
-  $favorites Nothing
+  $favorites Nothing,
+  # The list of the workspaces, the name of the open one, and the path of a folder.
+  $workspaces Nothing,
+  $workspaceName U8String,
+  $folder FolderQuestion
 ] → Dialog.
+
+# A path that a person writes: where the open workspace goes, or where another one is.
+Struct [$path U8String, $isMove Boolean, $problem FolderProblem?] → FolderQuestion.
 
 # A search over all the pages: its words, the chosen item, and the texts that the last answer gave. The program that reads
 # the files can end, for example when the computer has no memory left for it.
@@ -245,6 +269,10 @@ Struct [
 Struct [
   $labels Labels,
   $names Names,
+  # The workspaces of the person, as they are and as the disk has them. When another one of them is the open one, the app
+  # goes there after everything is on the disk.
+  $known KnownWorkspaces,
+  $savedKnown KnownWorkspaces,
   $workspace Workspace,
   $file FileState,
   # What the file of the workspace does not have.
@@ -347,6 +375,10 @@ Sum [
   $droppedOnFavorite PageId,
   $shiftedFavorite (Struct [$page PageId, $isUp Boolean]),
   $themed Theme,
+  $openedWorkspace WorkspaceId,
+  $addedWorkspace Nothing,
+  $forgotWorkspace WorkspaceId,
+  $gaveFolder Nothing,
   $triedAgain Nothing,
   # The time to flush the files came, or the window closes.
   $flushed Nothing,
@@ -383,7 +415,10 @@ Sum [
   $keep FileName,
   # Reads a file for the page.
   $load FileName,
-  $search FinderMessage
+  $search FinderMessage,
+  # Puts the files of the open workspace in another folder, and looks for a workspace in one.
+  $moveData DataFolder,
+  $findWorkspace DataFolder
 ] → Task.
 
 # A row of the database of a page, whose document has a file.
@@ -418,11 +453,13 @@ core {names for a page after Names $names} Names {names from (U8String of (new p
 core {text of a new page with (List of BlockTree) $trees} U8String {(whole file of (document of trees)!) $text}.
 
 # The app for a person who never used it: a workspace with a page that shows what a page can have, as in the original.
-core {first app with Names $names in Labels $labels} Step {
+core {first app with Names $names of KnownWorkspaces $known in Labels $labels} Step {
   new page 1 after names → page.
   App [
     $labels labels,
     $names (names after giving 2),
+    $known (known with its open one in ((open one of known) $folder)),
+    $savedKnown known,
     $workspace (empty workspace),
     $file (new file),
     $unsaved [],
@@ -452,11 +489,13 @@ core {first app with Names $names in Labels $labels} Step {
 
 # The app with a workspace that was on the disk, which opens the last page again.
 core {
-  app with (Kept of Workspace) $kept and Settings $settings and Names $names in Labels $labels
+  app with (Kept of Workspace) $kept and Settings $settings and Names $names of KnownWorkspaces $known in Labels $labels
 } Step {
   App [
     $labels labels,
     $names names,
+    $known (known with its open one in ((open one of known) $folder)),
+    $savedKnown known,
     $workspace (kept $value),
     $file (file after kept),
     $unsaved [],
@@ -1088,6 +1127,11 @@ core {App $app renaming PageId $page to U8String $name} App {
 core {App $app accepting its dialog} App {
   (app $dialog) match [
     $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
+    $workspaceName {
+      _ → name.
+      app $known → known.
+      (app with [$known (known renaming (known $open) to name)]) without a dialog
+    },
     [
       $nothing,
       $create,
@@ -1105,7 +1149,9 @@ core {App $app accepting its dialog} App {
       $space,
       $spaceColor,
       $deleteSpace,
-      $favorites
+      $favorites,
+      $workspaces,
+      $folder
     ] {app}
   ]
 }.
@@ -1116,6 +1162,8 @@ core {App $app searching U8String $text} App {
     $find {app with [$dialog (Dialog [$find (_ with [$words text, $chosen 0])])]},
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
+    $workspaceName {app with [$dialog (Dialog [$workspaceName text])]},
+    $folder {app with [$dialog (Dialog [$folder (_ with [$path text, $problem nothing])])]},
     [
       $nothing,
       $create,
@@ -1130,7 +1178,8 @@ core {App $app searching U8String $text} App {
       $space,
       $spaceColor,
       $deleteSpace,
-      $favorites
+      $favorites,
+      $workspaces
     ] {app}
   ]
 }.
@@ -1163,7 +1212,10 @@ core {App $app giving its page the icon U8String? $icon} App {
       $space,
       $spaceColor,
       $deleteSpace,
-      $favorites
+      $favorites,
+      $workspaces,
+      $workspaceName,
+      $folder
     ] {app}
   ]
 }.
@@ -1188,7 +1240,10 @@ core {page to move in App $app} PageId? {
       $space,
       $spaceColor,
       $deleteSpace,
-      $favorites
+      $favorites,
+      $workspaces,
+      $workspaceName,
+      $folder
     ] {nothing}
   ]
 }.
@@ -1752,11 +1807,112 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       _ → theme.
       ((app remembering ((app $settings) with [$theme theme])) without a dialog) alone
     },
+    $openedWorkspace {(app going to the workspace _) alone},
+    $addedWorkspace {
+      (app $problem) match [
+        $some {app alone},
+        $none {
+          new workspace 0 after (app $names) → id.
+          (app with [
+            $names ((app $names) after giving 1),
+            $known ((app $known) and id in (folder for a new workspace id beside (app $known)))
+          ]) without a dialog; _ alone
+        }
+      ]
+    },
+    $forgotWorkspace {(app with [$known ((app $known) without _)]) alone},
+    $gaveFolder {app using the folder of its dialog},
     $triedAgain {(app with [$problem nothing]) alone},
     $flushed {app flushing at now},
     $ended {(app alone) leaving the rows of app; _ flushing first},
     $closedNotice {(app with [$notice nothing]) alone}
   ]
+}.
+
+# --- Workspaces and their folders ---
+
+# While a save fails, the app stays in the workspace that has the changes.
+core {App $app going to the workspace WorkspaceId $id} App {
+  ((app $problem) is there) match [
+    $true {app},
+    $false {(app with [$known ((app $known) opening id)]) without a dialog}
+  ]
+}.
+
+# The folder that the app gives to a new workspace, inside the one of the first workspace of the device.
+core {folder for a new workspace WorkspaceId $id beside KnownWorkspaces $known} DataFolder {
+  DataFolder of ([U8String of (known $base), "workspaces", U8String of id] separated by "/")
+}.
+
+core {App $app asking for the folder again because FolderProblem $problem} App {
+  ($folder in (app $dialog)) match [
+    $none {app},
+    $some {app with [$dialog (Dialog [$folder (_ with [$problem problem])])]}
+  ]
+}.
+
+core {App $app using the folder of its dialog} Step {
+  ($folder in (app $dialog)) match [
+    $none {app alone},
+    $some {
+      _ → question.
+      (folder written as (question $path)) match [
+        $failed {(app asking for the folder again because _) alone},
+        $succeeded {
+          _ → folder.
+          (open one of (app $known)) $folder → now.
+          ((question $isMove) and (folder is inside now)) → isInside.
+          (isInside or ((app $problem) is there)) match [
+            $true {
+              (app asking for the folder again because (FolderProblem [$inside nothing])) alone
+            },
+            $false {
+              (question $isMove) match [
+                $true {(app alone) and then (Task [$moveData folder])},
+                $false {
+                  (workspace of (app $known) in folder) match [
+                    $some {(app going to the workspace (_ $id)) alone},
+                    $none {(app alone) and then (Task [$findWorkspace folder])}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The app after its files are in another folder, which it then opens, or why they are not there.
+core {App $app with its data in DataFolder $folder} App {
+  app $known → known.
+  (open one of known) $folder → before.
+  ((app with [$known (known with its open one in folder)]) without a dialog) telling ([(app $labels) $folderMoved, U8String of before] separated by "")
+}.
+
+core {App $app with its data where it was because U8String $problem} App {
+  (app without a dialog) telling ([(app $labels) $folderNotMoved, problem] separated by "")
+}.
+
+core {App $app with a workspace found Boolean $isFound in DataFolder $folder} App {
+  isFound match [
+    $false {
+      (app without a dialog) telling ([(app $labels) $noWorkspaceThere, U8String of folder] separated by "")
+    },
+    $true {
+      new workspace 0 after (app $names) → id.
+      (app with [
+        $names ((app $names) after giving 1),
+        $known (((app $known) and id in folder) with its open one in folder)
+      ]) without a dialog
+    }
+  ]
+}.
+
+# The app that stays in its workspace, because the other one cannot open.
+core {App $app back in the workspace WorkspaceId $id because U8String $problem} App {
+  (app with [$known ((app $known) opening id)]) telling ([(app $labels) $cannotOpenOther, problem] separated by "")
 }.
 
 # --- The search over all the pages ---
@@ -2054,7 +2210,14 @@ core {App $app flushing at Integer $now} Step {
 }.
 
 # A text for a file: the whole of it, or a line at its end.
-Sum [$workspace Nothing, $settings Nothing, $page PageId, $row RowPage] → SavedFile.
+# The list of the workspaces is beside the first one of them, and the other files are in the folder of the open one.
+Sum [
+  $workspace Nothing,
+  $settings Nothing,
+  $workspaces Nothing,
+  $page PageId,
+  $row RowPage
+] → SavedFile.
 
 Struct [$file SavedFile, $isWhole Boolean, $text U8String] → Save.
 
@@ -2185,6 +2348,38 @@ core {Saving $saving with the settings} Saving {
   ]
 }.
 
+core {Saving $saving with the list of workspaces} Saving {
+  saving $app → app.
+  ((app $known) equals (app $savedKnown)) match [
+    $true {saving},
+    $false {
+      Saving [
+        $app (app with [$savedKnown (app $known)]),
+        $saves ((saving $saves) followed by [
+          Save [
+            $file (SavedFile [$workspaces nothing]),
+            $isWhole true,
+            $text ((start of a file with (json from (app $known)) holding "workspaces") $text)
+          ]
+        ])
+      ]
+    }
+  ]
+}.
+
+core {known workspaces in the file U8String $text} (Result of KnownWorkspaces or U8String) {
+  lines of the file text holding "workspaces" → checked.
+  (checked $problem) match [
+    $some {[$failed _]},
+    $none {
+      (value of KnownWorkspaces in ((checked $lines) at 0)) match [
+        $none {[$failed "Line 2 does not have the list of workspaces."]},
+        $some {[$succeeded _]}
+      ]
+    }
+  ]
+}.
+
 # What has to go to the disk after an event. After a save that failed, nothing goes there until the person or a timer
 # tries again, and everything stays in the state.
 core {saving App $app} Saving {
@@ -2193,7 +2388,7 @@ core {saving App $app} Saving {
     $true {start},
     # The document of a row goes before its database, which never names one that is not on the disk.
     $false {
-      start with the open document; _ with the open databases; _ with the workspace; _ with the settings
+      start with the open document; _ with the open databases; _ with the workspace; _ with the settings; _ with the list of workspaces
     }
   ]
 }.

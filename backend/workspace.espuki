@@ -261,6 +261,12 @@ core {order of Workspace $workspace} (List of PageId) {
   (((workspace $pages) $top) in order after [] in (workspace $pages)) keep {not (_ is a space of workspace)}
 }.
 
+# Every page that has a file, also the ones in the trash.
+core {all pages of Workspace $workspace} (List of PageId) {
+  flattened ((workspace $trash) map {names in (_ $tree)}) → trashed.
+  (order of workspace) followed by (trashed keep {(page _ in workspace) match [$none {false}, $some {not (_ is a space)}]})
+}.
+
 core {PageId $page is a space of Workspace $workspace} Boolean {(page of workspace) match [$none {false}, $some {(_ $content) is a space}]}.
 
 core {spaces of Workspace $workspace} (List of PageId) {((workspace $pages) $top) keep {_ is a space of workspace}}.

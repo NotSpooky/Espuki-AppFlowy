@@ -36,7 +36,7 @@ The paths in the column "Original" are short:
 | Tabs, back and forward | `lib/workspace/application/tabs` | part | `trails.espuki`, `search.mjs`. Nobody can pin a tab or drag one, and the tabs do not come back after a new start |
 | Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | part | `searching.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. It does not look in the trash, and it forgives no wrong letters |
 | Icons from the icon set or an image | `lib/shared/icon_emoji_picker` | not yet | |
-| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | not yet | |
+| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | part | `known_workspaces.espuki`, `workspaces.mjs`: add, open, rename and take out of the list. A workspace has no icon, and the app deletes none: its files stay in their folder |
 | Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`: by dragging or with the arrows |
 
 ## Documents: blocks
@@ -143,7 +143,7 @@ The paths in the column "Original" are short:
 | Language of the app | `frontend/resources/translations` | not yet | |
 | Font, size and width of a document | `lib/plugins/document/presentation/editor_style.dart` | not yet | |
 | Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | not yet | |
-| Folder of the data | `lib/workspace/presentation/settings/widgets/files` | not yet | |
+| Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person writes the path, because a page of a browser cannot choose a folder of the computer |
 | Reminders and notifications | `lib/user/application/reminder` | not yet | |
 
 ## Mobile

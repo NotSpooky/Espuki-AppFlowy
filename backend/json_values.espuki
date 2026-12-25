@@ -8,6 +8,8 @@
 # their own functions can make, such as an identifier or a link, go through those functions, so a text from outside never
 # becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
 # how a type is written changes both.
+import "known_workspaces.espuki" only [DataFolder].
+
 import "blocks.espuki" only [BlockStyle, TextKind, WrittenBlock, {_ with _ looking as _}, {usual look}].
 
 import "media.espuki" only [FileName, {file name from _}].
@@ -116,7 +118,19 @@ core {json from (Type $given) $value} JsonText {
   ]
 }.
 
-core {identifiers} (List of Type) {[BlockId, PageId, RowId, FieldId, ViewId, OptionId, FileName]}.
+core {identifiers} (List of Type) {
+  [
+    BlockId,
+    PageId,
+    RowId,
+    FieldId,
+    ViewId,
+    OptionId,
+    FileName,
+    WorkspaceId,
+    DataFolder
+  ]
+}.
 
 core {is written as a text Type $given} Boolean {(identifiers contains given) or ([LinkAddress, LargeInteger] contains given)}.
 
@@ -176,7 +190,17 @@ core {Type $wanted named U8String $text} wanted? {
                   (wanted equals ViewId) match [
                     $true {view identifier from text},
                     $false {
-                      (wanted equals OptionId) match [$true {option identifier from text}, $false {file name from text}]
+                      (wanted equals OptionId) match [
+                        $true {option identifier from text},
+                        $false {
+                          (wanted equals WorkspaceId) match [
+                            $true {workspace identifier from text},
+                            $false {
+                              (wanted equals DataFolder) match [$true {(DataFolder?) of (DataFolder of text)}, $false {file name from text}]
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }

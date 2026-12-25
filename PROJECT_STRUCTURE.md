@@ -103,6 +103,12 @@ The folder has `workspace.txt`, `settings.txt`, `lock`, a file in `pages` for ea
 row of a database with a document, and the images and files of the person in `files`. `kept.espuki` has the form of the
 pages and rows, and `files.espuki` is the only code that touches the disk.
 
+- `workspaces.txt` has the list of the workspaces and is beside the first one. The app opens one of them at a time and keeps
+  the lock of each folder that it opened until it ends. A new workspace gets a folder inside `workspaces`.
+- When a workspace had files and they are gone, for example with a disk, the app never starts an empty one there. It opens
+  the first one and says why.
+- The data can go to another folder. The app copies each file to a new one, reads the copy again and compares it, and
+  overwrites nothing. The list names the new folder after the last file, and the old folder stays as it was.
 - A file has a line with its version, a line with everything, and a line for each change after that.
 - Saving a change adds a line. A whole file is written beside the old one, flushed to the disk, and takes its place in one
   step.
@@ -144,6 +150,9 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `conversions.espuki` | Cells as texts and back, and what a field keeps when its type changes |
 | `amounts.espuki`, `moments.espuki` | Numbers with their formats, and days, times and instants |
 | `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
+| `known_workspaces.espuki` | The workspaces of a person with their folders, and which path can be one |
+| `kept_files.espuki` | Where each thing of a workspace is in its folder |
+| `moving_data.espuki` | Copies the files of a workspace to another folder, and compares them |
 | `trails.espuki` | The tabs, and the places before and after the open one in each of them |
 | `searching.espuki` | The index of the texts of the pages, and what a query finds there |
 | `finder.espuki` | The program that reads the files and answers the queries, which is the app itself with other arguments |
@@ -249,6 +258,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `moments.espuki`, `amounts.espuki` | The formats of dates and numbers of the original |
 | `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
 | `conversions.espuki` | Another type for a field, with the results of the original |
+| `known_workspaces.espuki` | The list of workspaces, and paths that are no folder |
 | `trails.espuki` | Tabs, and the ways back and forward |
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
@@ -257,7 +267,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |

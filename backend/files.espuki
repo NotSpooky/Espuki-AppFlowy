@@ -5,7 +5,11 @@
 # A whole file goes to a new one first, which then takes the place of the old one in one step, after the disk has it. So
 # a crash or a full disk leaves the old file or the new one. A change is a line at the end of a file. When only a part of
 # the line gets there, the reader leaves it out (`kept.espuki`), and the next save writes the whole file.
+import "results" only [{failed with _}, {succeeded with _}].
+
 import "c".
+
+import "known_workspaces.espuki" only [DataFolder].
 
 import "streams" only [
   {all bytes of _},
@@ -22,9 +26,6 @@ core {file system} CLibrary {
     $headers ["stdio.h", "stdlib.h", "unistd.h", "fcntl.h", "sys/stat.h", "sys/file.h"]
   ]
 }.
-
-# The folder where a person has a workspace.
-U8String → DataFolder.
 
 # The name of a file inside the folder, which only code of the app makes.
 Struct [$folder DataFolder, $name U8String] → KeptFile.
@@ -182,6 +183,31 @@ shell {add U8String $line to KeptFile $file} SaveResult {
 
 core {new version of KeptFile $file} KeptFile {file with [$name ((file $name) joined with ".new")]}.
 
+# Makes an empty file, and never takes the place of one that is there (`x`).
+shell {create KeptFile $file} SaveResult {
+  file handle of (path of file) as "wxe"; match [
+    $failed {refusal to "create" file},
+    $succeeded {
+      ended handle _ → closing.
+      (closing is success) match [$true {saved}, $false {refusal to "close" file}]
+    }
+  ]
+}.
+
+core {can be opened (Result of CAddress) $opened} Boolean {opened match [$failed {false}, $succeeded {true}]}.
+
+# Whether a file is there.
+input {existence of KeptFile $file} (Result of Boolean) {
+  file handle of (path of file) as "re"; match [
+    $failed {succeeded with false},
+    $succeeded {
+      ended handle _; match [$failed {failed with _}, $succeeded {succeeded with true}]
+    }
+  ]
+}.
+
+shell {exists KeptFile $file} Boolean {existence of file; match [$failed {throw (_ $message)}, $succeeded {_}]}.
+
 # Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
 shell {flush KeptFile $file} SaveResult {
   file handle of (path of file) as "r"; match [
@@ -267,11 +293,16 @@ core {claim (Result of integer32) $result} Claim {
 
 core {refused claim U8String $problem} Claim {Claim [$refused problem]}.
 
-# Gets the folder ready and claims it.
-shell {claim the folder DataFolder $folder} Claim {
+# Makes the folders of a workspace, where they are not there yet.
+shell {get DataFolder $folder ready} Nothing {
   make the folders (folders down to ("pages" inside folder)).
   make the folders (folders down to ("rows" inside folder)).
   make the folders (folders down to ("files" inside folder)).
+}.
+
+# Gets the folder ready and claims it.
+shell {claim the folder DataFolder $folder} Claim {
+  get folder ready.
   # A program that this one starts does not keep the lock (`e`).
   file handle of ("lock" inside folder) as "ae"; match [
     $failed {refused claim (_ $message)},
