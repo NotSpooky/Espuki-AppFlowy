@@ -82,7 +82,7 @@ const tests = {
     await option(page, 1, 'Type', 'Tool');
     page.cell(2, 'Done').querySelector('button').dispatch('click');
     await page.until(() => page.rows()[2] === '||☑', 'the checked box');
-    page.press('+ New row', -1);
+    page.press('New row', -1);
     await page.until(() => page.rows().length === 4 && page.cell(3, 'Name').querySelector('.cell-input'), 'a new row with the field of its title');
     const { app, page: other } = await again(now, folder);
     await other.until(() => other.grid, 'the grid again');
@@ -185,7 +185,7 @@ const tests = {
     for (const [row, name] of ['banana', 'Cherry', 'apple'].entries()) await write(page, row, 'Name', name);
     const first = () => page.dialog().querySelector('li').querySelector('button').dispatch('click');
     await page.inPanel('Sort', async () => {
-      page.press('+ Add sort');
+      page.press('Add sort');
       await page.until(() => page.dialog().getAttribute('aria-label') === 'Add sort', 'the fields');
       first();
       // As in the original, uppercase letters go before the others.
@@ -194,7 +194,7 @@ const tests = {
       await page.until(() => page.rows()[0].startsWith('banana'), 'the rows backwards');
     });
     await page.inPanel('Filter', async () => {
-      page.press('+ Add filter');
+      page.press('Add filter');
       await page.until(() => page.dialog().getAttribute('aria-label') === 'Add filter', 'the fields');
       first();
       await page.until(() => page.field('Type a value...'), 'the filter');
@@ -229,7 +229,7 @@ const tests = {
     const title = () => page.dialog()?.getAttribute('aria-label');
     // A filter for the text of a name, from the panel of its group.
     const contains = async (group, text) => {
-      page.press('+ Add filter');
+      page.press('Add filter');
       await page.until(() => title() === 'Add filter', 'the fields');
       page.dialog().querySelector('li').querySelector('button').dispatch('click');
       await page.until(() => page.field('Type a value...'), 'the filter');
@@ -244,11 +244,11 @@ const tests = {
     await page.until(() => title() === 'Filter', 'the filters');
     await contains(1, 'an');
     await page.until(() => page.rows().join() === 'banana||☐', 'the row with "an"');
-    page.press('+ Add filter group');
+    page.press('Add filter group');
     await page.until(() => title() === 'Filter group' && page.has('This group has no filters, so every row passes.'), 'the new group');
     // An empty group asks nothing.
     assert.equal(page.rows().join(), 'banana||☐');
-    page.press('+ Add filter');
+    page.press('Add filter');
     await page.until(() => title() === 'Add filter', 'the fields');
     page.dialog().querySelectorAll('button').find((node) => node.textContent.includes('Done')).dispatch('click');
     await page.until(() => title() === 'Filter: Done', 'the filter of the box');
@@ -266,8 +266,8 @@ const tests = {
     const group = () => later.page.dialog()?.querySelectorAll('button').find((node) => node.textContent.endsWith('Done'));
     await later.page.until(group, 'the group with the name of its field');
     group().dispatch('click');
-    await later.page.until(() => later.page.offers('🗑️ Delete filter group'), 'the group');
-    later.page.press('🗑️ Delete filter group');
+    await later.page.until(() => later.page.offers('Delete filter group'), 'the group');
+    later.page.press('Delete filter group');
     await later.page.until(() => later.page.rows().join() === 'banana||☐', 'the rows without the group');
     await later.app.stop();
   },
@@ -369,8 +369,8 @@ const tests = {
     page.cell(0, 'Relation').querySelector('button').dispatch('click');
     await page.until(() => page.offers('Open as a page: Pen'), 'the links');
     page.press('Open as a page: Pen');
-    await page.until(() => page.field('Page name') === undefined && page.offers('← Back to Grid'), 'the page of the row');
-    page.press('← Back to Grid');
+    await page.until(() => page.field('Page name') === undefined && page.offers('Back to Grid'), 'the page of the row');
+    page.press('Back to Grid');
     await page.until(() => page.grid && page.rows().length === 3, 'the products');
     page.all('.row-menu')[0].dispatch('click');
     await page.until(() => page.dialog(), 'the menu of the row');
@@ -476,7 +476,7 @@ const tests = {
     page.writer.put(0, 0);
     page.writer.type('# Notes');
     await page.until(() => page.outline().startsWith('h1 Notes'), 'the heading');
-    page.press('← Back to Grid');
+    page.press('Back to Grid');
     await page.until(() => page.grid, 'the grid');
     assert.deepEqual(page.rows(), ['||☐', 'Second🗒||☐', '||☐']);
     assert.equal((await rowFiles(folder)).length, 1);
@@ -584,7 +584,7 @@ const tests = {
     const heights = page.all((node) => node.getAttribute('class') === 'grid-space').map((space) => Number(/\* (\d+)\)/.exec(space.style.height)[1]));
     assert.equal(heights[0] + page.rows().length + heights[1], 5000);
     // A new row at the end comes into sight.
-    page.press('+ New row', -1);
+    page.press('New row', -1);
     await page.until(() => page.all((node) => node.getAttribute('class') === 'cell-input').length === 1, 'the field of the new row');
     assert(page.grid.scrollTop > 36 * 4900);
     await app.stop();
@@ -600,7 +600,7 @@ const tests = {
     page.writer.put(0, 0);
     page.writer.type('hi');
     await page.until(() => page.outline().startsWith('p hi'), 'the document');
-    page.press('← Back to Grid');
+    page.press('Back to Grid');
     await page.until(() => page.rows().at(-1) === 'From a phone🗒||☐', 'the row in the grid');
     await app.stop();
   },

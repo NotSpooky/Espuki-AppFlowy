@@ -1,5 +1,7 @@
 # The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
 # the pickers of the system for dates and times, because these are the fields of HTML.
+import "signs.espuki" only [{drawing of _}].
+
 import "relations.espuki" only [
   {linked rows of _ in _ to _},
   {page of the rows in _},
@@ -121,7 +123,10 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
     $checkbox {drawn box checked (((_ $cells) at row) match [$none {false}, $some {_}])},
     $media {
       group of ((files of row in column) map {
-        $span [$class "chip"] ([(((_ $file) is an image) match [$true {"🖼"}, $false {"📎"}]), _ $name] separated by " ")
+        $span [$class ["chip", "of-file"]] [
+          drawing of (((_ $file) is an image) match [$true {"🖼"}, $false {"📎"}]),
+          $span [] (_ $name)
+        ]
       })
     },
     $duration {((_ $cells) at row) match [$none {no html}, $some {text (_ as a duration)}]},
@@ -174,7 +179,7 @@ core {way out to LinkAddress? $address in Labels $labels} (Html of TableEvent) {
         $rel ["noopener", "noreferrer"],
         $ariaLabel (labels $openLink),
         $title (labels $openLink)
-      ] "↗"
+      ] [drawing of "↗"]
     }
   ]
 }.
@@ -264,7 +269,7 @@ core {
       $ariaLabel ([labels $editOption, option $name] separated by ": "),
       $title (labels $editOption),
       $onclick (opening (TablePanel [$option [$field (place $field), $option (option $id)]]))
-    ] "⋯"
+    ] [drawing of "⋯"]
   ]
 }.
 
@@ -400,7 +405,7 @@ core {task ChecklistItem $item of CellPlace $place in Labels $labels} (Item of T
       $ariaLabel ([labels $deleteTask, item $name] separated by ": "),
       $title (labels $deleteTask),
       $onclick (changing place with (CellChange [$itemRemoved id]))
-    ] "✕"
+    ] [drawing of "✕"]
   ]
 }.
 
@@ -432,7 +437,7 @@ core {file Attachment $file of CellPlace $place in Labels $labels} (Item of Tabl
       $true {
         widget (url "picture.js") showing (json from (PictureWidget [$file (file $file), $missing (labels $noImageShown)]))
       },
-      $false {$span [$class "action-icon", $ariaHidden true] "📎"}
+      $false {$span [$class "action-icon"] [drawing of "📎"]}
     ],
     $span [$class "file-name"] (file $name),
     widget (url "save_file.js") showing (json from (SaveWidget [
@@ -446,7 +451,7 @@ core {file Attachment $file of CellPlace $place in Labels $labels} (Item of Tabl
       $ariaLabel ([labels $delete, file $name] separated by ": "),
       $title (labels $delete),
       $onclick (changing place with (CellChange [$fileRemoved (file $file)]))
-    ] "✕"
+    ] [drawing of "✕"]
   ]
 }.
 
@@ -501,7 +506,7 @@ core {
       $ariaLabel ([labels $openRow, name] separated by ": "),
       $title (labels $openRow),
       $onclick (TableEvent [$visited [$page page, $row row]])
-    ] "⤢"
+    ] [drawing of "⤢"]
   ]
 }.
 

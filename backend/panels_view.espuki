@@ -1,5 +1,7 @@
 # What opens over a database: the menus of fields, rows, groups and views, the filters, the sorts and the calculations.
 # Everything that a person can do with a drag is also here.
+import "signs.espuki" only [{drawing of _}].
+
 import "relations.espuki" only [{_ can be gathered}, NamedDatabase].
 
 import "named_days.espuki" only [{name _ of _}].
@@ -315,7 +317,7 @@ core {
           $oninput (with text {doing (TableAction [$fieldNamed [$field id, $name _]])})
         ] [],
         $button [$class "wide", $disabled isPrimary, $onclick (opening (TablePanel [$kind id]))] [
-          $span [$class "action-icon", $ariaHidden true] (sign of kind),
+          $span [$class "action-icon"] [drawing of (sign of kind)],
           text ([labels $propertyType, name of kind kind in labels] separated by ": ")
         ],
         ($p [$class "quiet"] (labels $primaryType)) when isPrimary,
@@ -354,7 +356,7 @@ core {
           action (labels $clearCells) shown as "⌫" sending (opening (TablePanel [$clearField id])),
           (group of [
             action (labels $hideProperty) shown as "◌" sending (setting (SettingsChange [$hidden [$field id, $isHidden true]])),
-            action (labels $delete) shown as "🗑️" sending (opening (TablePanel [$deleteField id]))
+            action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteField id]))
           ]) when (not isPrimary)
         ]
       ]
@@ -391,7 +393,7 @@ core {
         $ul [$class "actions"] [
           action (labels $moveUp) shown as "↑" sending (changing field with (KindChange [$optionShifted [$option id, $isUp true]])),
           action (labels $moveDown) shown as "↓" sending (changing field with (KindChange [$optionShifted [$option id, $isUp false]])),
-          action (labels $deleteOption) shown as "🗑️" sending (changing field with (KindChange [$optionRemoved id]))
+          action (labels $deleteOption) shown as "🗑" sending (changing field with (KindChange [$optionRemoved id]))
         ]
       ]
     }
@@ -460,7 +462,7 @@ core {properties of TableEditor $editor in Labels $labels} (Html of TableEvent) 
       name of given in labels → name.
       $li [$key (U8String of id), $class "option-row"] [
         $button [$class "wide", $onclick (opening (TablePanel [$field id]))] [
-          $span [$class "action-icon", $ariaHidden true] (sign of (kind of (given $column))),
+          $span [$class "action-icon"] [drawing of (sign of (kind of (given $column)))],
           text name
         ],
         ($button [
@@ -471,13 +473,13 @@ core {properties of TableEditor $editor in Labels $labels} (Html of TableEvent) 
             name
           ] separated by ": "),
           $onclick (setting (SettingsChange [$hidden [$field id, $isHidden (not (shown $isHidden))]]))
-        ] ((shown $isHidden) match [$true {"◌"}, $false {"●"}])) when (not (id equals (database $primary)))
+        ] [drawing of ((shown $isHidden) match [$true {"◌"}, $false {"●"}])]) when (not (id equals (database $primary)))
       ]
     }),
     $button [
       $class "wide",
       $onclick (opening (TablePanel [$newField (FieldSpot [$atEnd nothing])]))
-    ] (["+ ", labels $newProperty] separated by "")
+    ] [drawing of "+", $span [] (labels $newProperty)]
   ]
 }.
 
@@ -735,7 +737,7 @@ core {
         ($button [
           $class "wide",
           $onclick (opening (TablePanel [$filters (path without last 1)]))
-        ] (["‹ ", labels $filter] separated by "")) when (not isWhole),
+        ] [drawing of "‹", $span [] (labels $filter)]) when (not isWhole),
         (count equals 0) match [
           $true {
             $p [$class "quiet"] (isWhole match [$true {labels $noFilters}, $false {labels $emptyFilterGroup}])
@@ -769,9 +771,9 @@ core {
             ]
           }
         ],
-        $button [$class "wide", $onclick (opening (TablePanel [$newFilter path]))] (["+ ", labels $addFilter] separated by ""),
-        ($button [$class "wide", $onclick (setting (SettingsChange [$filterGroupAdded path]))] (["+ ", labels $addFilterGroup] separated by "")) when (((length of path) plus 1)! less than (most groups in each other)),
-        ($button [$class "wide", $onclick (setting (SettingsChange [$filterGroupRemoved path]))] (["🗑️ ", labels $deleteFilterGroup] separated by "")) when (not isWhole)
+        $button [$class "wide", $onclick (opening (TablePanel [$newFilter path]))] [drawing of "+", $span [] (labels $addFilter)],
+        ($button [$class "wide", $onclick (setting (SettingsChange [$filterGroupAdded path]))] [drawing of "+", $span [] (labels $addFilterGroup)]) when (((length of path) plus 1)! less than (most groups in each other)),
+        ($button [$class "wide", $onclick (setting (SettingsChange [$filterGroupRemoved path]))] [drawing of "🗑", $span [] (labels $deleteFilterGroup)]) when (not isWhole)
       ]
     }
   ]
@@ -787,7 +789,7 @@ core {filter at FilterSpot $spot of TableEditor $editor in Labels $labels} (Html
       panel ([labels $filter, name of given in labels] separated by ": ") in labels around [
         condition (filter $condition) at spot for options in labels,
         $ul [$class "actions"] [
-          action (labels $deleteFilter) shown as "🗑️" sending (setting (SettingsChange [$filterRemoved spot]))
+          action (labels $deleteFilter) shown as "🗑" sending (setting (SettingsChange [$filterRemoved spot]))
         ]
       ]
     }
@@ -839,12 +841,12 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of TableEvent) {
               $ariaLabel ([labels $deleteSort, name] separated by ": "),
               $title (labels $deleteSort),
               $onclick (setting (SettingsChange [$sortRemoved (sort $field)]))
-            ] "✕"
+            ] [drawing of "✕"]
           ]
         })
       }
     ],
-    $button [$class "wide", $onclick (opening (TablePanel [$newSort nothing]))] (["+ ", labels $addSort] separated by ""),
+    $button [$class "wide", $onclick (opening (TablePanel [$newSort nothing]))] [drawing of "+", $span [] (labels $addSort)],
     ($button [$class "wide", $onclick (setting (SettingsChange [$sortsRemoved nothing]))] (labels $deleteAllSorts)) when ((length of sorts) greater than 0)
   ]
 }.
@@ -882,7 +884,7 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of TableEvent) {
           $ariaPressed (chosen equals id),
           $onclick (setting (SettingsChange [$grouped id]))
         ] [
-          $span [$class "action-icon", $ariaHidden true] (sign of (kind of (given $column))),
+          $span [$class "action-icon"] [drawing of (sign of (kind of (given $column)))],
           text (name of given in labels)
         ]
       ]
@@ -929,7 +931,7 @@ core {settings of the calendar of TableEditor $editor in Labels $labels} (Html o
           $ariaPressed (chosen equals id),
           $onclick (setting (SettingsChange [$daysFrom id]))
         ] [
-          $span [$class "action-icon", $ariaHidden true] (sign of (kind of (given $column))),
+          $span [$class "action-icon"] [drawing of (sign of (kind of (given $column)))],
           text (name of given in labels)
         ]
       ]
@@ -992,7 +994,7 @@ core {menu of group GroupKey $key in TableEditor $editor in Labels $labels} (Htm
       panel (labels $group) in labels around [
         $p [] [title of key in editor in labels],
         $ul [$class "actions"] [
-          group of (editing map {action (labels $editOption) shown as "✏️" sending _}),
+          group of (editing map {action (labels $editOption) shown as "✎" sending _}),
           action (labels $moveLeft) shown as "←" sending (doing (TableAction [$groupShifted [$key key, $isLeft true]])),
           action (labels $moveRight) shown as "→" sending (doing (TableAction [$groupShifted [$key key, $isLeft false]])),
           action switching shown as "◌" sending (setting (SettingsChange [$groupHidden [$key key, $isHidden (not (group $isHidden))]]))
@@ -1029,7 +1031,7 @@ core {menu of row RowId $row in TableEditor $editor in Labels $labels} (Html of 
       action (labels $insertBelow) shown as "⤓" sending (adding a row at (RowSpot [$below row]) in nothing),
       action (labels $duplicate) shown as "⧉" sending (doing (TableAction [$rowDuplicated row])),
       moves of row in nothing of editor in labels,
-      action (labels $delete) shown as "🗑️" sending (opening (TablePanel [$deleteRow row]))
+      action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteRow row]))
     ]
   ]
 }.
@@ -1045,7 +1047,7 @@ core {
       action (labels $insertBelow) shown as "⤓" sending (adding a row at (RowSpot [$below row]) in group),
       action (labels $duplicate) shown as "⧉" sending (doing (TableAction [$rowDuplicated row])),
       moves of row in group of editor in labels,
-      action (labels $delete) shown as "🗑️" sending (opening (TablePanel [$deleteRow row]))
+      action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteRow row]))
     ],
     $h3 [] (labels $moveToGroup),
     $ul [$class "actions"] (others map {
@@ -1112,7 +1114,7 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
         action (labels $moveRight) shown as "→" sending (doing (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft false]]))
       ]) when ((length of ((editor $database) $views)) greater than 1),
       action (labels $exportCsv) shown as "⭳" sending (opening (TablePanel [$export nothing])),
-      (action (labels $deleteView) shown as "🗑️" sending (opening (TablePanel [$deleteView nothing]))) when ((length of ((editor $database) $views)) greater than 1)
+      (action (labels $deleteView) shown as "🗑" sending (opening (TablePanel [$deleteView nothing]))) when ((length of ((editor $database) $views)) greater than 1)
     ]
   ]
 }.

@@ -184,6 +184,9 @@ are corrected now. `tests/browser.mjs` checks most of them again when there is a
 | A table had two scroll bars, and its empty cells said "Type '/' to insert a block" | It has no layout |
 | Escape did not close the menu of a block, and the buttons went away from the block of the menu | No test asked for it |
 | A list of five kinds of page had a scroll bar | It has no layout |
+| The menus of `/` and of the search did not follow the arrows when they were longer than their space | It has no layout |
+| The panel of a gallery was far from it, with its images as large as the panel | It has no layout |
+| The signs of the buttons were letters and emojis of each computer. The app draws them now (`ui/signs.css`) | It draws nothing |
 | Cards on a phone had only the borders of their sides, and a box without the name of its field | It has no layout |
 
 A finger can drag pages, rows and cards after a long press, in the browsers that do it themselves: Safari on an iPhone, and

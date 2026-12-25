@@ -1,5 +1,7 @@
 # The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
 # callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "signs.espuki" only [{drawing of _}].
+
 import "sheets_view.espuki" only [{arrows for _ in _ sending _}].
 
 import "cell_view.espuki" only [PictureWidget].
@@ -102,7 +104,7 @@ core {block menu for ChosenBlock $chosen in Labels $labels} (Html of AppEvent) {
   (written part of content) match [$none {nothing}, $some {(_ $kind)}] → (TextKind?) kind.
   panel called (labels $blockActions) as "for-block" around [
     $ul [] [
-      block action (labels $delete) shown as "🗑️" doing (EditorCommand [$remove block]),
+      block action (labels $delete) shown as "🗑" doing (EditorCommand [$remove block]),
       block action (labels $duplicate) shown as "⧉" doing (EditorCommand [$duplicate block]),
       (block action (labels $turnInto) shown as "↻" doing (EditorCommand [$showBlockKinds block])) when (kind is there),
       (block action (labels $look) shown as "🎨" doing (EditorCommand [$showLook block])) when ((looks $hasColor) or (looks $hasAlignment)),
@@ -128,7 +130,7 @@ core {
     $title name,
     $ariaPressed isChosen,
     $onclick (doing command)
-  ] sign
+  ] [drawing of sign]
 }.
 
 core {alignment of BlockContent? $content} Alignment? {
@@ -322,7 +324,7 @@ core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of
           table action (labels $moveDown) shown as "↓" at cell doing (TableChange [$rowMoved [$isUp false]]),
           table action (labels $duplicate) shown as "⧉" at cell doing (TableChange [$rowCopied nothing]),
           table action (labels $clearContents) shown as "⌫" at cell doing (TableChange [$rowCleared nothing]),
-          table action (labels $delete) shown as "🗑️" at cell doing (TableChange [$rowRemoved nothing])
+          table action (labels $delete) shown as "🗑" at cell doing (TableChange [$rowRemoved nothing])
         ],
         alignments panel (row $alignment) for {EditorCommand [$table [$cell cell, $change (TableChange [$rowAligned _])]]} in labels,
         backgrounds called ([labels $rowTitle, labels $backgroundColor] separated by ". ") for {EditorCommand [$table [$cell cell, $change (TableChange [$rowColored _])]]} in labels,
@@ -335,9 +337,9 @@ core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of
           table action (labels $moveRight) shown as "→" at cell doing (TableChange [$columnMoved [$isLeft false]]),
           table action (labels $duplicate) shown as "⧉" at cell doing (TableChange [$columnCopied nothing]),
           table action (labels $clearContents) shown as "⌫" at cell doing (TableChange [$columnCleared nothing]),
-          table action (labels $delete) shown as "🗑️" at cell doing (TableChange [$columnRemoved nothing]),
-          table action (labels $wider) shown as "＋" at cell doing (TableChange [$widened ((column $width) plus 40)!]),
-          table action (labels $narrower) shown as "－" at cell doing (TableChange [$widened (column narrower)]),
+          table action (labels $delete) shown as "🗑" at cell doing (TableChange [$columnRemoved nothing]),
+          table action (labels $wider) shown as "+" at cell doing (TableChange [$widened ((column $width) plus 40)!]),
+          table action (labels $narrower) shown as "—" at cell doing (TableChange [$widened (column narrower)]),
           table action (labels $distributeColumns) shown as "⇹" at cell doing (TableChange [$evened nothing])
         ],
         alignments panel ((column $look) $alignment) for {EditorCommand [$table [$cell cell, $change (TableChange [$columnAligned _])]]} in labels,
@@ -422,7 +424,7 @@ core {
       $file {
         widget (url "picture.js") showing (json from (PictureWidget [$file _, $missing (labels $noImageShown)]))
       },
-      $address {$span [$class "action-icon", $ariaHidden true] "🌐"}
+      $address {$span [$class "action-icon"] [drawing of "🌐"]}
     ],
     $span [$class "choice"] name,
     arrows for name in labels sending {
@@ -435,7 +437,7 @@ core {
       $ariaLabel ([labels $removeImage, name] separated by ": "),
       $title (labels $removeImage),
       $onclick (doing (EditorCommand [$gallery [$block block, $change (GalleryChange [$removed place])]]))
-    ] "✕"
+    ] [drawing of "✕"]
   ]
 }.
 

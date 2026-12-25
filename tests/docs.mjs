@@ -1,5 +1,5 @@
 // Checks that the documents still describe the repository: the files that they name exist, every file of the code is in
-// PROJECT_STRUCTURE.md, each contract has a row there and at least two files, and COVERAGE.md says how much each language has.
+// PROJECT_STRUCTURE.md, each contract has a row there and at least two files, COVERAGE.md says how much each language has, and each sign of the app has a drawing.
 //
 //   node tests/docs.mjs
 
@@ -42,6 +42,19 @@ for (const file of readdirSync(join(root, 'ui/translations'))) {
   for (const name of texts) if (!names.includes(name)) problems.push(`ui/translations/${file} has ${name}, which is no label.`);
   const row = `(\`${file.slice(0, -5)}\`) | ${texts.length} | ${Math.round((texts.length * 100) / names.length)} % |`;
   if (!read('COVERAGE.md').includes(row)) problems.push(`COVERAGE.md does not have the row ... ${row}`);
+}
+
+// Each sign that the app draws has a drawing, and the code only names those.
+const drawn = [.../core \{drawn signs\}.*?\n\}\./s.exec(read('backend/signs.espuki'))[0].matchAll(/"([^"]+)"/g)].map(([, sign]) => sign);
+const drawings = [...read('ui/signs.css').matchAll(/^\[data-sign="([^"]+)"\] \{/gm)].map(([, sign]) => sign);
+for (const sign of drawn) if (!drawings.includes(sign)) problems.push(`ui/signs.css has no drawing for ${sign}.`);
+for (const sign of drawings) if (!drawn.includes(sign)) problems.push(`backend/signs.espuki does not name ${sign}, which ui/signs.css draws.`);
+for (const file of files.filter((name) => /^backend|editor\.js$/.test(name))) {
+  for (const [, inEspuki, inScript] of read(file).matchAll(/(?:drawing of|shown as) "([^"]+)"|sign\('([^']+)'\)/g)) {
+    const sign = inEspuki ?? inScript;
+    // Letters and numbers, as `H1`, are texts.
+    if (/[^\w ./▸▾]/.test(sign) && !drawn.includes(sign)) problems.push(`${file} shows ${sign}, which has no drawing.`);
+  }
 }
 
 const tagged = new Map();

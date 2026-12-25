@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "signs.espuki" only [{drawn icon of _}, {drawing of _}].
+
 import "reminders.espuki" only [ReminderList].
 
 import "relations.espuki" only [NamedDatabase].
@@ -87,21 +89,21 @@ core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $en
       $ariaLabel (labels $openTree),
       $title (labels $openTree),
       $onclick (AppEvent [$switchedTree true])
-    ] "☰",
+    ] [drawing of "☰"],
     $button [
       $class "icon",
       $ariaLabel (labels $goBack),
       $title (labels $goBack),
       $disabled ((length of (((app $tabs) $trail) $back)) equals 0),
       $onclick (AppEvent [$wentBack nothing])
-    ] "‹",
+    ] [drawing of "‹"],
     $button [
       $class "icon",
       $ariaLabel (labels $goForward),
       $title (labels $goForward),
       $disabled ((length of (((app $tabs) $trail) $forward)) equals 0),
       $onclick (AppEvent [$wentForward nothing])
-    ] "›",
+    ] [drawing of "›"],
     middle,
     $span [$class "space"] [],
     end
@@ -138,7 +140,7 @@ core {tab RestingTab $tab in App $app} (Html of AppEvent) {
       $ariaLabel ([labels $closeTab, name] separated by ": "),
       $title (labels $closeTab),
       $onclick (AppEvent [$closedTab number])
-    ] "✕"
+    ] [drawing of "✕"]
   ]
 }.
 
@@ -204,20 +206,20 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   page is a favorite in (app $workspace) → isFavorite.
   group of [
-    ($button [$class "locked", $title (labels $lockHint), $onclick (AppEvent [$locked page])] (["🔒", labels $locked] separated by " ")) when (page is locked in (app $workspace)),
+    ($button [$class "locked", $title (labels $lockHint), $onclick (AppEvent [$locked page])] [drawing of "🔒", $span [] (labels $locked)]) when (page is locked in (app $workspace)),
     $button [
       $class ["icon", "star"],
       $ariaPressed isFavorite,
       $ariaLabel (labels $favorites),
       $title (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]),
       $onclick (AppEvent [$marked page])
-    ] (isFavorite match [$true {"★"}, $false {"☆"}]),
+    ] [drawing of (isFavorite match [$true {"★"}, $false {"☆"}])],
     $button [
       $class "icon",
       $ariaLabel (labels $moreActions),
       $title (labels $moreActions),
       $onclick (opening of dialog (Dialog [$menu page]))
-    ] "⋯"
+    ] [drawing of "⋯"]
   ]
 }.
 
@@ -324,7 +326,7 @@ core {database of PageId $page inside a document of App $app} (Html of AppEvent)
           $class "inner-title",
           $title (labels $openPage),
           $onclick (AppEvent [$opened page])
-        ] [$span [$ariaHidden true] (icon of (_ $content)), $strong [] name]
+        ] [drawn icon of (_ $content), $strong [] name]
       }
     ],
     (database of the block page page in app) match [
@@ -467,7 +469,7 @@ core {trashed page Trashed $trashed in Labels $labels} (Item of AppEvent) {
   trashed $tree → tree.
   tree $content → content.
   $li [$key (U8String of (tree $id)), $class "trashed"] [
-    $span [$class "page-icon", $ariaHidden true] (icon of content),
+    $span [$class "page-icon"] [drawn icon of content],
     $span [$class "page-text"] (name of content in labels),
     $button [$onclick (AppEvent [$restored (tree $id)])] (labels $restore),
     $button [$onclick (opening of dialog (Dialog [$delete (tree $id)]))] (labels $deletePermanently)
@@ -542,8 +544,8 @@ core {message about the reminders of App $app} (Html of AppEvent) {
     $false {
       (length of shown) equals 1 → isOne.
       $div [$class ["banner", "reminders"], $role "alert"] [
+        drawing of "⏰",
         $span [] ([
-          "⏰ ",
           isOne match [
             $true {[labels $reminder, (shown at 0) $text] separated by ": "},
             $false {[labels $notifications, U8String of (length of shown)] separated by ": "}

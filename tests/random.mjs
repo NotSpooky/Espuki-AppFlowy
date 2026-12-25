@@ -134,7 +134,7 @@ async function pressing(seed) {
   };
   await new Promise((resolve) => { setTimeout(resolve, 200); });
   await closed();
-  page.all((node) => node.localName === 'button' && node.textContent.startsWith('← Back to'))[0]?.dispatch('click');
+  page.all((node) => node.localName === 'button' && node.textContent.startsWith('Back to'))[0]?.dispatch('click');
   await page.until(() => views().length > 0, 'the view');
   views()[0].dispatch('click');
   await new Promise((resolve) => { setTimeout(resolve, 100); });

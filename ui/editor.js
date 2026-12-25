@@ -44,8 +44,18 @@ const create = (tag, className, parts = []) => {
   return node;
 };
 
-const button = (className, label, sign, tag = 'button') => {
-  const node = create(tag, className, [document.createTextNode(sign)]);
+// A sign of the app, which `ui/signs.css` draws.
+// @contract signs
+const sign = (name) => {
+  const node = create('span', 'sign');
+  node.setAttribute('data-sign', name);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+};
+
+// A button with a sign or a text.
+const button = (className, label, content, tag = 'button') => {
+  const node = create(tag, className, [typeof content === 'string' ? document.createTextNode(content) : content]);
   if (tag === 'button') node.setAttribute('type', 'button');
   node.setAttribute('aria-label', label);
   node.setAttribute('title', label);
@@ -87,8 +97,8 @@ export default function draw(element, first, send, placePart) {
   const writtenTime = timeWriter(first.times);
   const root = create('div', 'document');
   const tail = create('div', 'tail');
-  const add = button('handle-add', labels.addBelow, '+');
-  const grip = button('handle-grip', `${labels.openBlockMenu}. ${labels.dragBlock}`, '⋮⋮', 'div');
+  const add = button('handle-add', labels.addBelow, sign('+'));
+  const grip = button('handle-grip', `${labels.openBlockMenu}. ${labels.dragBlock}`, sign('⋮⋮'), 'div');
   const handle = create('div', 'handle', [add, grip]);
   const mark = create('div', 'drop-mark');
   // The menu of the row and the column with the caret, and the buttons of a table, are parts of the page and no text.
@@ -160,11 +170,10 @@ export default function draw(element, first, send, placePart) {
   const isGone = ({ state }) => state === 'trashed' || state === 'gone';
 
   function drawPageName(node, page) {
-    const { name, icon, state } = nameOf(page);
+    const { name, icon, isDrawn, state } = nameOf(page);
     node.replaceChildren();
-    for (const [className, text] of [['page-icon', icon], ['page-text', state === 'trashed' ? `${name} (${labels.trashHint})` : name]]) {
-      node.insertBefore(create('span', className, [document.createTextNode(text)]), null);
-    }
+    node.insertBefore(create('span', 'page-icon', [isDrawn ? sign(icon) : document.createTextNode(icon)]), null);
+    node.insertBefore(create('span', 'page-text', [document.createTextNode(state === 'trashed' ? `${name} (${labels.trashHint})` : name)]), null);
     if (isGone({ state })) node.setAttribute('data-gone', '');
     else node.removeAttribute('data-gone');
   }
@@ -179,8 +188,9 @@ export default function draw(element, first, send, placePart) {
       drawPageName(node, value);
     } else {
       const { day, time, reminder } = kind === 'day' ? { day: value } : value;
-      const words = [`@${written(day)}`, ...(time === undefined ? [] : [writtenTime(time)]), ...(reminder ? ['⏰'] : [])];
+      const words = [`@${written(day)}`, ...(time === undefined ? [] : [writtenTime(time)])];
       node.insertBefore(document.createTextNode(words.join(' ')), null);
+      if (reminder) node.insertBefore(sign('⏰'), null);
     }
     known.set(node, { style: styleKey(style), sign: MENTION });
     return node;
@@ -216,13 +226,13 @@ export default function draw(element, first, send, placePart) {
 
   function markerFor(kind, value) {
     if (kind === 'todo') {
-      const box = button('marker box', labels.task, value ? '✓' : '');
+      const box = button('marker box', labels.task, value ? sign('✓') : '');
       box.setAttribute('role', 'checkbox');
       box.setAttribute('aria-checked', String(value));
       return box;
     }
     if (kind === 'toggle') {
-      const arrow = button('marker arrow', labels.openToggle, value.isClosed ? '▸' : '▾');
+      const arrow = button('marker arrow', labels.openToggle, sign(value.isClosed ? '▸' : '▾'));
       arrow.setAttribute('aria-expanded', String(!value.isClosed));
       return arrow;
     }
@@ -305,7 +315,7 @@ export default function draw(element, first, send, placePart) {
   // there, since a phone has no pointer over it.
   function drawGallery(block, { images = [], isGrid = false }) {
     const frame = create('div', isGrid ? 'gallery grid' : 'gallery');
-    const edit = button('gallery-edit', labels.editGallery, '🎞');
+    const edit = button('gallery-edit', labels.editGallery, sign('🎞'));
     edit.addEventListener('click', () => { activate(block); placeMenus(); tell({ openedGallery: block.id }); });
     if (images.length === 0) {
       frame.insertBefore(say(labels.emptyGallery), null);
@@ -352,13 +362,13 @@ export default function draw(element, first, send, placePart) {
   const sizes = [[1024 * 1024, 'MB'], [1024, 'KB'], [1, 'B']];
 
   function drawFile(block, { file, name, size }) {
-    const [unit, sign] = sizes.find(([least]) => size >= least) ?? sizes.at(-1);
+    const [unit, unitName] = sizes.find(([least]) => size >= least) ?? sizes.at(-1);
     const keep = button('save-file', labels.saveFile, labels.saveFile);
     keep.addEventListener('click', async () => { if (!(await save(file, name))) keep.childNodes[0].data = labels.noFile; });
     return create('div', 'attachment', [
-      create('span', 'page-icon', [document.createTextNode('📎')]),
+      create('span', 'page-icon', [sign('📎')]),
       create('span', 'file-name', [document.createTextNode(name)]),
-      create('span', 'quiet', [document.createTextNode(`${Math.round((size / unit) * 10) / 10} ${sign}`)]),
+      create('span', 'quiet', [document.createTextNode(`${Math.round((size / unit) * 10) / 10} ${unitName}`)]),
       keep,
     ]);
   }
@@ -377,8 +387,8 @@ export default function draw(element, first, send, placePart) {
       return [list];
     },
     table: (block) => {
-      const row = button('grow grow-row', labels.addTableRow, '+');
-      const column = button('grow grow-column', labels.addTableColumn, '+');
+      const row = button('grow grow-row', labels.addTableRow, sign('+'));
+      const column = button('grow grow-column', labels.addTableColumn, sign('+'));
       row.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: true } }));
       column.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: false } }));
       return [row, column, tableGrip(block, true), tableGrip(block, false)];
@@ -403,7 +413,7 @@ export default function draw(element, first, send, placePart) {
     },
     row: () => [],
     cell: (block) => {
-      const menu = button('cell-menu', labels.cellMenu, '⋯');
+      const menu = button('cell-menu', labels.cellMenu, sign('⋯'));
       menu.addEventListener('click', () => { activate(block); placeMenus(); tell({ openedTable: block.id }); });
       return [menu, columnEdge(block)];
     },
@@ -451,13 +461,13 @@ export default function draw(element, first, send, placePart) {
   // The language of some code, and a button that copies it.
   function codeTools(block, value) {
     const language = button('code-language', `${labels.language}: ${value ?? labels.autoLanguage}`, value ?? labels.autoLanguage);
-    const copy = button('code-copy', labels.copyCode, '⧉');
+    const copy = button('code-copy', labels.copyCode, sign('⧉'));
     language.addEventListener('click', () => { activate(block); placeMenus(); tell({ openedLanguages: block.id }); });
     copy.addEventListener('click', async () => {
       await globalThis.navigator.clipboard.writeText(lettersOf(block));
-      copy.childNodes[0].data = '✓';
+      copy.childNodes[0].setAttribute('data-sign', '✓');
       copy.setAttribute('aria-label', labels.copiedCode);
-      setTimeout(() => { copy.childNodes[0].data = '⧉'; copy.setAttribute('aria-label', labels.copyCode); }, 2000);
+      setTimeout(() => { copy.childNodes[0].setAttribute('data-sign', '⧉'); copy.setAttribute('aria-label', labels.copyCode); }, 2000);
     });
     return still(create('div', 'code-tools', [language, copy]));
   }
@@ -541,7 +551,7 @@ export default function draw(element, first, send, placePart) {
   // The button beside the row or above the column with the caret. A person drags it to another place, and a press opens the menu
   // of the cell, which moves them too.
   function tableGrip(block, isRow) {
-    const grip = button(isRow ? 'table-grip row' : 'table-grip column', isRow ? labels.dragRow : labels.dragColumn, isRow ? '⋮' : '⋯');
+    const grip = button(isRow ? 'table-grip row' : 'table-grip column', isRow ? labels.dragRow : labels.dragColumn, sign(isRow ? '⋮' : '⋯'));
     grip.setAttribute('data-keeps-caret', 'true');
     let drag = null;
     grip.addEventListener('pointerdown', (event) => {
@@ -1403,7 +1413,7 @@ export default function draw(element, first, send, placePart) {
       style.setProperty('--selection-top', `${spot.top}px`);
       style.setProperty('--selection-bottom', `${spot.top + (spot.height ?? 0)}px`);
     }
-    const block = active?.line.getBoundingClientRect();
+    const block = (blocks.get(shown.panelBlock) ?? active)?.line.getBoundingClientRect();
     if (block) {
       style.setProperty('--block-left', `${block.left}px`);
       style.setProperty('--block-top', `${block.top}px`);

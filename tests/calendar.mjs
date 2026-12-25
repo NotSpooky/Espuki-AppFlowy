@@ -41,7 +41,7 @@ async function name(page, title) {
   await page.until(() => page.field('Title'), 'the page of the row');
   page.fill('Title', title);
   await page.until(() => page.field('Title').value === title, 'the title');
-  page.press('← Back to Calendar');
+  page.press('Back to Calendar');
   await page.until(() => days(page).length > 0, 'the calendar again');
 }
 
@@ -84,7 +84,7 @@ const tests = {
       await page.until(() => !page.dialog() || page.offers('Close'), 'the date gone');
       if (page.dialog()) page.press('Close');
       await page.until(() => !page.dialog(), 'no panel');
-      page.press('← Back to Calendar');
+      page.press('Back to Calendar');
       await page.until(() => page.offers('No Date (1)'), 'the row without a day');
       assert.deepEqual(all(page), []);
       page.press('No Date (1)');
@@ -128,7 +128,7 @@ const tests = {
       day(page, 3).querySelector('.day-number').dispatch('click');
       await page.until(() => day(page, 3).getAttribute('class').includes('chosen'), 'the chosen day');
       assert(list().textContent.includes('No events yet'));
-      list().querySelectorAll('button').find((button) => button.textContent === '+').dispatch('click');
+      list().querySelectorAll('button').find((button) => button.querySelector('.sign')?.getAttribute('data-sign') === '+').dispatch('click');
       await name(page, 'Call');
       assert(list().textContent.includes('Call'));
       assert.deepEqual(titles(day(page, 3)), ['Call']);

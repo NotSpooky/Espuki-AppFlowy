@@ -1,5 +1,7 @@
 # The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
 # a pointer that hovers, a right click or a drag.
+import "signs.espuki" only [{drawn icon of _}, {drawing of _}].
+
 import "reminders.espuki" only [ReminderList].
 
 import "preferences.espuki" only [PreferenceChange, {usual width of the tree}].
@@ -32,13 +34,13 @@ core {buttons of PageId $page called U8String $name in Labels $labels} (Html of 
       $ariaLabel ([labels $moreActions, name] separated by ": "),
       $title (labels $moreActions),
       $onclick (opening of dialog (Dialog [$menu page]))
-    ] "⋯",
+    ] [drawing of "⋯"],
     $button [
       $class "icon",
       $ariaLabel ([labels $newPageInside, name] separated by ": "),
       $title (labels $newPageInside),
       $onclick (opening of dialog (Dialog [$create page]))
-    ] "+"
+    ] [drawing of "+"]
   ]
 }.
 
@@ -50,7 +52,7 @@ core {
     $ariaCurrent (isChosen match [$true {"page"}, $false {nothing}]),
     $onclick (AppEvent [$opened page])
   ] [
-    $span [$class "page-icon", $ariaHidden true] (icon of content),
+    $span [$class "page-icon"] [drawn icon of content],
     $span [$class "page-text"] (name of content in labels)
   ]
 }.
@@ -85,7 +87,7 @@ core {page item PageId $page in App $app} (Item of AppEvent) {
         $ariaLabel ([action, name] separated by ": "),
         $title action,
         $onclick (AppEvent [$expanded page])
-      ] (isOpen match [$true {"▾"}, $false {"▸"}]),
+      ] [drawing of (isOpen match [$true {"▾"}, $false {"▸"}])],
       row of page as content chosen isChosen in labels,
       buttons of page called name in labels
     ],
@@ -113,10 +115,7 @@ core {favorite PageId $page in App $app} (Item of AppEvent) {
 # The icon of a space on its color.
 core {sign of the space Page $space} (Html of Never) {
   ($space in (space $kind)) match [$none {"gray"}, $some {_ match {U8String of (_ $name)}}] → color.
-  $span [
-    $class ["space-sign", ["background", color] separated by "-"],
-    $ariaHidden true
-  ] (icon of space)
+  $span [$class ["space-sign", ["background", color] separated by "-"]] [drawn icon of space]
 }.
 
 # The name of the space whose pages the tree shows, which opens the list of all of them.
@@ -125,14 +124,14 @@ core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
   opening of dialog (Dialog [$spaces nothing]) → choosing.
   space match [
     $none {
-      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [$h2 [] (labels $workspace), $span [$ariaHidden true] "▾"]
+      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [$h2 [] (labels $workspace), $span [$ariaHidden true] [drawing of "▾"]]
     },
     $some {
       (_ of (app $workspace))! $content → content.
       $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [
         sign of the space content,
         $h2 [] (name of content in labels),
-        $span [$ariaHidden true] "▾"
+        $span [$ariaHidden true] [drawing of "▾"]
       ]
     }
   ]
@@ -156,7 +155,7 @@ core {notifications of App $app} (Html of AppEvent) {
     $class "wide",
     $onclick (opening of dialog (Dialog [$notifications (ReminderList [$inbox nothing])]))
   ] [
-    $span [$ariaHidden true] "🔔 ",
+    drawing of "🔔",
     text ((app $labels) $notifications),
     ($span [$class "count"] (U8String of count)) when (count greater than 0)
   ]
@@ -177,20 +176,20 @@ core {tree of App $app} (Html of AppEvent) {
         $onclick (opening of dialog (Dialog [$workspaces nothing]))
       ] [
         $strong [$class "workspace-name"] ((name equals "") match [$true {labels $appName}, $false {name}]),
-        $span [$ariaHidden true] "▾"
+        $span [$ariaHidden true] [drawing of "▾"]
       ],
       $button [
         $class ["icon", "only-small"],
         $ariaLabel (labels $closeTree),
         $title (labels $closeTree),
         $onclick (AppEvent [$switchedTree false])
-      ] "✕"
+      ] [drawing of "✕"]
     ],
     $button [
       $class "wide",
       $title (labels $searchHint),
       $onclick (AppEvent [$openedSearch nothing])
-    ] [$span [$ariaHidden true] "🔍 ", text (labels $search)],
+    ] [drawing of "🔍", text (labels $search)],
     ((length of favorites) greater than 0) match [
       $false {no html},
       $true {
@@ -202,7 +201,7 @@ core {tree of App $app} (Html of AppEvent) {
               $ariaLabel (labels $sortFavorites),
               $title (labels $sortFavorites),
               $onclick (opening of dialog (Dialog [$favorites nothing]))
-            ] "⋯") when ((length of favorites) greater than 1)
+            ] [drawing of "⋯"]) when ((length of favorites) greater than 1)
           ],
           $ul [] (favorites map {favorite _ in app})
         ]
@@ -219,7 +218,7 @@ core {tree of App $app} (Html of AppEvent) {
               $ariaLabel (labels $manageSpace),
               $title (labels $manageSpace),
               $onclick (opening of dialog (Dialog [$space _]))
-            ] "⋯"
+            ] [drawing of "⋯"]
           }
         ],
         $button [
@@ -227,7 +226,7 @@ core {tree of App $app} (Html of AppEvent) {
           $ariaLabel (labels $newPage),
           $title (labels $newPage),
           $onclick (opening of dialog (Dialog [$create space]))
-        ] "+"
+        ] [drawing of "+"]
       ],
       ((length of top) equals 0) match [
         $true {$p [$class "quiet"] (labels $noPages)},
@@ -240,8 +239,8 @@ core {tree of App $app} (Html of AppEvent) {
     ],
     $footer [] [
       notifications of app,
-      $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [$span [$ariaHidden true] "🗑️ ", text (labels $trash)],
-      $button [$class "wide", $onclick (opening of dialog (Dialog [$settings nothing]))] [$span [$ariaHidden true] "⚙️ ", text (labels $settings)]
+      $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [drawing of "🗑", text (labels $trash)],
+      $button [$class "wide", $onclick (opening of dialog (Dialog [$settings nothing]))] [drawing of "⚙", text (labels $settings)]
     ],
     edge of the tree in app
   ]

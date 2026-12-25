@@ -80,7 +80,7 @@ const tests = {
     await nameDay(page, page.writer, day);
     page.choose('Reminder', '2 days before (09:00)');
     await page.until(() => count(page) === '1', 'the unread reminder');
-    assert.equal(page.plain(), `p Call @${friendly(day)} ⏰`);
+    assert.equal(page.plain(), `p Call @${friendly(day)}⏰`);
     // It was over when the person wrote it, so no message tells about it.
     assert(!page.has('Remember to check this'));
     page.press('Getting started');
@@ -130,14 +130,14 @@ const tests = {
       await write(page, 'Start time', time);
       await page.until(() => page.plain() === `p @${friendly(day)} ${time}`, 'the time in the text');
       page.choose('Reminder', '5 mins before');
-      await page.until(() => page.plain() === `p @${friendly(day)} ${time} ⏰`, 'the reminder');
+      await page.until(() => page.plain() === `p @${friendly(day)} ${time}⏰`, 'the reminder');
       page.press('Getting started');
       await page.until(() => page.outline().startsWith('h1 Welcome'), 'another page');
       assert(!page.has('Remember to check this'));
       for (let turn = 0; turn < 20 && !page.has('Remember to check this'); turn += 1) await page.until(() => page.has('Remember to check this'), 'the reminder').catch(() => {});
       assert.equal(count(page), '1');
       page.press('Open');
-      await page.until(() => page.plain() === `p @${friendly(day)} ${time} ⏰`, 'the text of the reminder');
+      await page.until(() => page.plain() === `p @${friendly(day)} ${time}⏰`, 'the text of the reminder');
       await page.until(() => !page.has('Remember to check this'), 'no message');
       assert.equal(count(page), '');
     });

@@ -151,12 +151,16 @@ export async function inNewPage(program, act, options) {
   }
 }
 
+// The text of an element, with the signs that the styles draw.
+const textOf = (node) => node.data ?? node.getAttribute?.('data-sign') ?? node.childNodes.map(textOf).join('');
+
 // What a test does in a page. `show` puts it in front again after the test opened another one.
 function page(root, streams, options, show) {
   // The elements for which a check gives true, or that have a class, as `.block`.
   const all = (check) => (typeof check === 'string' ? root.querySelectorAll(check) : findAll(root, (node) => node.localName !== undefined && check(node)));
-  // The words of a button without its icon.
-  const words = (node) => node.childNodes.map((child) => (child.getAttribute?.('aria-hidden') === 'true' ? '' : child.textContent)).join('').trim();
+  // The words of a button without its signs.
+  const said = (node) => node.data ?? (node.getAttribute?.('aria-hidden') === 'true' ? '' : node.childNodes.map(said).join(''));
+  const words = (node) => said(node).trim();
   const named = (name) => all((node) => (node.localName === 'button' || node.getAttribute('role') === 'button') && (node.getAttribute('aria-label') ?? words(node)) === name);
   return {
     root,
@@ -219,7 +223,7 @@ function page(root, streams, options, show) {
     rows: () => all((node) => node.getAttribute('class') === 'grid-row').map((row) => row.querySelectorAll('.cell').map((cell) => {
       const box = cell.querySelector('.box');
       if (box) return box.getAttribute('class').includes('done') ? '☑' : '☐';
-      return cell.querySelector('.cell-input')?.value ?? cell.textContent;
+      return cell.querySelector('.cell-input')?.value ?? textOf(cell);
     }).join('|')),
     cell(row, name) {
       const cells = all((node) => node.getAttribute('class') === 'grid-row')[row].querySelectorAll('.cell');
@@ -304,7 +308,7 @@ export function outline(node, margin = '') {
     const letters = (text?.childNodes ?? []).map((run) => {
       const classes = (run.getAttribute?.('class') ?? '').split(' ').slice(1);
       const caret = selection.focusNode !== null && run.contains(selection.focusNode) ? selection.focusOffset : null;
-      const data = run.getAttribute?.('data-mention') === 'page' ? `[${run.querySelector('.page-text').textContent}]` : run.textContent;
+      const data = run.getAttribute?.('data-mention') === 'page' ? `[${run.querySelector('.page-text').textContent}]` : textOf(run);
       // The browser leaves an empty element where it took the letters away.
       if (data === '' && caret === null) return '';
       const shown = caret === null || caret > data.length ? data : `${data.slice(0, caret)}|${data.slice(caret)}`;

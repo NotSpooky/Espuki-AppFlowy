@@ -1,6 +1,8 @@
 # The month of a calendar with the rows of each day. On a wide screen the days have their rows, which a person drags from
 # one to another. On a small one a day only shows that it has some, and the rows of the chosen day are in a list below, as
 # in the original. The day of a row is also a property on its page, for a person who cannot drag.
+import "signs.espuki" only [{drawing of _}].
+
 import "named_days.espuki" only [
   {month name of _ in _},
   {month and year of _ in _},
@@ -95,13 +97,13 @@ core {day Day $day of FieldId $field in TableEditor $editor in Labels $labels} (
       ($span [$class "not-small"] ([month name of day in (labels $shortMonthNames), " "] separated by "")) when ((Integer of (date $day)) equals 1),
       text (U8String of (Integer of (date $day)))
     ],
-    ($span [$class "day-mark", $ariaHidden true] "•") when ((length of rows) greater than 0),
+    ($span [$class "day-mark", $ariaHidden true] [drawing of "•"]) when ((length of rows) greater than 0),
     $button [
       $class ["icon", "new-event"],
       $ariaLabel ([labels $newEvent, name] separated by ": "),
       $title (labels $newEvent),
       $onclick (doing (TableAction [$rowAddedOn day]))
-    ] "+",
+    ] [drawing of "+"],
     $div [$class "events"] (rows map {event _ of field in editor in labels})
   ]
 }.
@@ -119,7 +121,7 @@ core {chosen day of FieldId $field in TableEditor $editor in Labels $labels} (Ht
         $ariaLabel (labels $newEvent),
         $title (labels $newEvent),
         $onclick (doing (TableAction [$rowAddedOn day]))
-      ] "+"
+      ] [drawing of "+"]
     ],
     ((length of rows) equals 0) match [
       $true {
@@ -141,7 +143,7 @@ core {way of TableEditor $editor through the months in Labels $labels} (Html of 
       $ariaLabel (labels $previousMonth),
       $title (labels $previousMonth),
       $onclick (doing (TableAction [$monthShown (month before the one of month)]))
-    ] "‹",
+    ] [drawing of "‹"],
     $button [
       $class "tool-button",
       $title (labels $jumpToday),
@@ -152,7 +154,7 @@ core {way of TableEditor $editor through the months in Labels $labels} (Html of 
       $ariaLabel (labels $nextMonth),
       $title (labels $nextMonth),
       $onclick (doing (TableAction [$monthShown (first day after the month of month)]))
-    ] "›",
+    ] [drawing of "›"],
     $button [$class "tool-button", $onclick (opening (TablePanel [$noDay nothing]))] ([labels $noDate, " (", U8String of count, ")"] separated by "")
   ]
 }.

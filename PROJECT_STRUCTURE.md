@@ -222,6 +222,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `page_view.espuki` | The whole page, the bar, the title, the trash and the notices |
 | `tree_view.espuki` | The tree of pages |
 | `dialogs_view.espuki` | The menu of a page, its icon, where it goes, and the questions |
+| `signs.espuki` | The signs of the buttons and menus, which the app draws itself |
 | `sheets_view.espuki` | What a menu, a question or a panel is made of |
 | `editor_view.espuki` | The document, its toolbar and its menus |
 | `block_panels.espuki`, `menu_parts.espuki` | The menus of a block and of a cell, and the parts that all the menus share |
@@ -259,6 +260,7 @@ windows, processes or paths.
 | `files.js` | Reads a CSV file of the person, and gives them one |
 | `app.css` | The themes, and the page for wide and small screens |
 | `table.css` | Grids, boards, the page of a row and the panels |
+| `signs.css` | The drawings of the signs, in the color of the text |
 | `client.js` | The page of espuki-html, a copy |
 | `index.html`, `main.js` | The page in the window |
 | `espuki.js` | The messages with the window, a copy from espuki-tauri |
@@ -334,6 +336,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `language-words` | What `page_view.espuki` gives to `ui/preferences.js`, and the texts of a language that it sends back |
 | `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |
 | `database-parts` | The parts with the names of blocks that `editor_view.espuki` gives and `ui/editor.js` puts in the blocks of databases |
+| `signs` | The signs of `signs.espuki` and `ui/editor.js` that `ui/signs.css` draws |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
 | `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

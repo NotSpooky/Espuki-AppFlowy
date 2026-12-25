@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "signs.espuki" only [{drawing of _}].
+
 import "sheets_view.espuki" only [{reminders with _ for a time _ as _ in _ sending _}].
 
 import "own_pages.espuki" only [{_ in _}].
@@ -22,7 +24,7 @@ import "workspace.espuki" only [{_ is locked in _}, {_ of _}, Page, {page _ in _
 
 import "sign_menus.espuki" only [{_ or none}, {pages for _ from _}].
 
-import "identifiers.espuki" only [PageId].
+import "identifiers.espuki" only [BlockId, PageId].
 
 import "block_looks.espuki" only [LookChoices, {look choices of _}].
 
@@ -125,9 +127,15 @@ Struct [$number NaturalNumber, $steps (List of PageStep)] → ShownRevision.
 # Whether a page is in the tree, in the trash or nowhere.
 Sum [$there Nothing, $trashed Nothing, $gone Nothing] → PageState.
 
-# A page that the document names, as it is now.
+# A page that the document names, as it is now. Its icon is an emoji of the person, or a sign that the app draws.
 # @contract editor-messages
-Struct [$page PageId, $name U8String, $icon U8String, $state PageState] → NamedPage.
+Struct [
+  $page PageId,
+  $name U8String,
+  $icon U8String,
+  $isDrawn Boolean,
+  $state PageState
+] → NamedPage.
 
 # What the editor of the page gets each time.
 # @contract editor-messages
@@ -141,8 +149,9 @@ Struct [
   $calls NaturalNumber,
   # While a menu of the text is open, some keys are for it.
   $isMenuOpen Boolean,
-  # Escape closes any other panel.
+  # Escape closes any other panel. One about a block is beside that block.
   $hasPanel Boolean,
+  $panelBlock BlockId?,
   # The pages that the document names, so that no block shows without the name that it needs.
   $pages (List of NamedPage),
   # The first matches of a search, and which one the person is at.
@@ -218,6 +227,7 @@ core {PageId $page as App $app names it} NamedPage {
         $page page,
         $name (labels $deletedPage),
         $icon "⚠",
+        $isDrawn true,
         $state (PageState [$gone nothing])
       ]
     },
@@ -227,6 +237,7 @@ core {PageId $page as App $app names it} NamedPage {
         $page page,
         $name (name of content in labels),
         $icon (icon of content),
+        $isDrawn ((content $icon) equals nothing),
         $state ((page of workspace) match [$none {PageState [$trashed nothing]}, $some {PageState [$there nothing]}])
       ]
     }
@@ -244,6 +255,7 @@ core {shown Editor $editor in App $app} ShownEditor {
     # Without anything to choose, the keys go on writing.
     $isMenuOpen ((length of ((items of the menu in app) or none)) greater than 0),
     $hasPanel (editor has a panel),
+    $panelBlock (block of the panel of editor),
     $pages ((editor $named) map {_ as app names it}),
     $matches (first 2000 of matches),
     $match ((editor $search) match [$none {nothing}, $some {place of the match in _ among (length of matches)}]),
@@ -275,13 +287,13 @@ core {
     $title name,
     $ariaPressed isOn,
     $onclick (doing command)
-  ] sign
+  ] [drawing of sign]
 }.
 
 core {
   tool U8String $name shown as U8String $sign as U8String $class doing EditorCommand $command
 } (Html of AppEvent) {
-  $button [$class ["tool", class], $ariaLabel name, $title name, $onclick (doing command)] sign
+  $button [$class ["tool", class], $ariaLabel name, $title name, $onclick (doing command)] [drawing of sign]
 }.
 
 core {
@@ -317,11 +329,12 @@ core {Editor $editor has a panel} Boolean {
   ]
 }.
 
-# The panels of a block are about all of it, so the selected letters have no toolbar then.
-core {Editor $editor has the panel of a block} Boolean {
+# The block that a panel is about. The selected letters have no toolbar then.
+core {block of the panel of Editor $editor} BlockId? {
   (editor $panel) match [
-    [$block, $blockKinds, $look, $icon, $languages, $table, $media, $gallery] {true},
-    [$nothing, $menu, $kinds, $colors, $link, $linkMenu, $day, $looks, $emojis] {false}
+    [$block, $blockKinds, $look, $table, $gallery] {_},
+    [$icon, $languages, $media] {_ $block},
+    [$nothing, $menu, $kinds, $colors, $link, $linkMenu, $day, $looks, $emojis] {nothing}
   ]
 }.
 
@@ -334,7 +347,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
       $div [
         $class [
           "toolbar",
-          "for-letters" when (not (isCaret or (editor has the panel of a block)))
+          "for-letters" when (not (isCaret or ((block of the panel of editor) is there)))
         ],
         $role "toolbar",
         $ariaLabel (labels $toolbar),
@@ -451,7 +464,7 @@ core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
     $p [$class ["quiet", "address"]] (content match [$none {address}, $some {name of _ in labels}]),
     page match [
       $some {
-        $button [$class "wide", $onclick (AppEvent [$opened _])] [$span [$class "action-icon", $ariaHidden true] "↗", text (labels $openLink)]
+        $button [$class "wide", $onclick (AppEvent [$opened _])] [$span [$class "action-icon"] [drawing of "↗"], text (labels $openLink)]
       },
       $none {
         $a [
@@ -459,12 +472,12 @@ core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
           $href (url address),
           $target "_blank",
           $rel "noopener noreferrer"
-        ] [$span [$class "action-icon", $ariaHidden true] "↗", text (labels $openLink)]
+        ] [$span [$class "action-icon"] [drawing of "↗"], text (labels $openLink)]
       }
     ],
     (widget (url "copy.js") showing (CopyWidget [$text address, $name (labels $copyLink), $done (labels $copiedCode)])) when (page equals nothing),
-    $button [$class "wide", $onclick (doing (EditorCommand [$editedLink nothing]))] [$span [$class "action-icon", $ariaHidden true] "✎", text (labels $editLink)],
-    $button [$class "wide", $onclick (doing (EditorCommand [$unlinked nothing]))] [$span [$class "action-icon", $ariaHidden true] "⌫", text (labels $removeLink)]
+    $button [$class "wide", $onclick (doing (EditorCommand [$editedLink nothing]))] [$span [$class "action-icon"] [drawing of "✎"], text (labels $editLink)],
+    $button [$class "wide", $onclick (doing (EditorCommand [$unlinked nothing]))] [$span [$class "action-icon"] [drawing of "⌫"], text (labels $removeLink)]
   ]
 }.
 
@@ -573,7 +586,7 @@ core {search bar of Editor $editor in Labels $labels} (Html of AppEvent) {
           $title (labels $previousMatch),
           $disabled isNone,
           $onclick (doing (EditorCommand [$previousMatch nothing]))
-        ] "↑",
+        ] [drawing of "↑"],
         $button [
           $type "button",
           $class "icon",
@@ -581,14 +594,14 @@ core {search bar of Editor $editor in Labels $labels} (Html of AppEvent) {
           $title (labels $nextMatch),
           $disabled isNone,
           $onclick (doing (EditorCommand [$nextMatch nothing]))
-        ] "↓",
+        ] [drawing of "↓"],
         $button [
           $type "button",
           $class "icon",
           $ariaLabel (labels $close),
           $title (labels $close),
           $onclick (doing (EditorCommand [$closedFind nothing]))
-        ] "✕",
+        ] [drawing of "✕"],
         $input [
           $value (search $replacement),
           $ariaLabel (labels $replace),

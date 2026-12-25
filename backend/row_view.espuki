@@ -1,5 +1,7 @@
 # The page of a row: its title, its fields and what writes in them. `page_view.espuki` adds the document. The fields with a
 # text are always fields of HTML here, so on a phone one press opens the keyboard.
+import "signs.espuki" only [{drawing of _}].
+
 import "cell_view.espuki".
 
 import "columns.espuki".
@@ -32,7 +34,7 @@ core {
   CellPlace [$row row, $field id] → place.
   $div [$class "property", $key (U8String of id)] [
     $button [$class "field-name", $title name, $onclick (opening (TablePanel [$field id]))] [
-      $span [$class "sign", $ariaHidden true] (sign of kind),
+      $span [$class "field-sign"] [drawing of (sign of kind)],
       $span [$class "field-text"] name
     ],
     $div [$class ["value", name of kind kind]] [
@@ -84,13 +86,16 @@ core {
   fields keep {_ $isHidden} → hidden.
   $section [$class "row-page", $key (U8String of row)] [
     $div [$class "row-bar"] [
-      $button [$class "wide", $onclick (doing (TableAction [$rowLeft nothing]))] (["← ", labels $backToView, " ", (view $settings) $name] separated by ""),
+      $button [$class "wide", $onclick (doing (TableAction [$rowLeft nothing]))] [
+        drawing of "←",
+        text ([labels $backToView, " ", (view $settings) $name] separated by "")
+      ],
       $button [
         $class "icon",
         $ariaLabel (labels $rowActions),
         $title (labels $rowActions),
         $onclick (opening (TablePanel [$row row]))
-      ] "⋮"
+      ] [drawing of "⋮"]
     ],
     title of row in editor with focus hasFocus in labels,
     $div [$class "properties"] ((fields keep {not (_ $isHidden)}) map {property _ of row in editor in labels}),
@@ -106,6 +111,6 @@ core {
     $button [
       $class "wide",
       $onclick (opening (TablePanel [$newField (FieldSpot [$atEnd nothing])]))
-    ] (["+ ", labels $addProperty] separated by "")
+    ] [drawing of "+", $span [] (labels $addProperty)]
   ]
 }.

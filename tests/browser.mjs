@@ -69,6 +69,11 @@ const tests = {
       const [caret, menu] = [await page.caret(), await page.first('.panel')];
       assert(menu.top >= caret.bottom && menu.top - caret.bottom < 12, `The menu of ${sign} is at ${menu.top}, and the caret ends at ${caret.bottom}.`);
       assert(Math.abs(menu.left - caret.left) < 8 && menu.bottom <= 800);
+      if (sign === '/') {
+        for (let count = 0; count < 14; count += 1) await page.press('ArrowDown');
+        const [list, item] = [await page.first('.panel'), await page.first('.panel .chosen')];
+        assert(item.top >= list.top && item.bottom <= list.bottom, 'The menu should follow the arrows.');
+      }
       await page.press('Escape');
       for (const _ of sign) await page.press('Backspace');
     }
@@ -129,6 +134,8 @@ const tests = {
     // A press outside closes it.
     await page.click({ x: 900, y: 700 });
     await page.until("document.querySelector('dialog') === null", 'no menu');
+    // Each sign has a drawing.
+    assert.deepEqual(await page.run("[...document.querySelectorAll('.sign')].filter((node) => !getComputedStyle(node, '::before').maskImage.startsWith('url')).map((node) => node.dataset.sign)"), []);
     await page.press('p', { control: true });
     await page.until("document.querySelector('dialog') !== null", 'the search');
     const search = await page.first('dialog');

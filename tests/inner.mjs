@@ -224,9 +224,9 @@ const tests = {
     await inPage(async (page, writer) => {
       await putGrid(page, writer);
       await write(page, 0, 'Name', 'Shoes');
-      page.all('.grid-row')[0].querySelectorAll('button').find((button) => button.textContent === '⤢').dispatch('click');
+      page.all('.grid-row')[0].querySelectorAll('button').find((button) => button.querySelector('.sign')?.getAttribute('data-sign') === '⤢').dispatch('click');
       await page.until(() => page.field('Name')?.value === 'Shoes', 'the page of the row');
-      page.press('← Back to Grid');
+      page.press('Back to Grid');
       await page.until(() => page.grid && page.rows()[0].startsWith('Shoes'), 'the page of the database');
       assert.deepEqual(shownPlaces(page), []);
       page.press('Untitled');
@@ -268,11 +268,11 @@ const tests = {
       await page.until(() => page.offers('Lock page'), 'the menu of the page');
       page.press('Lock page');
       await page.until(() => page.has('Locked'), 'the lock');
-      page.press('+ New row');
-      page.press('+ New row');
+      page.press('New row');
+      page.press('New row');
       page.all('.locked')[0].dispatch('click');
       await page.until(() => !page.has('Locked'), 'no lock');
-      page.press('+ New row', 1);
+      page.press('New row', 1);
       await page.until(() => page.rows().length === 4, 'one more row, and not three');
     });
   },

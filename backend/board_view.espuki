@@ -1,4 +1,6 @@
 # The board of a database: a column for each group with its cards. A card moves with a drag or with its menu.
+import "signs.espuki" only [{drawing of _}].
+
 import "named_days.espuki" only [{_ as _ in _}, {month and year of _ in _}].
 
 import "arranging.espuki" only [Group].
@@ -123,7 +125,7 @@ core {
       $ariaLabel ([labels $moreActions, title] separated by ": "),
       $title (labels $moreActions),
       $onclick (opening (TablePanel [$card [$row row, $group (group $key)]]))
-    ] "⋯"
+    ] [drawing of "⋯"]
   ]
 }.
 
@@ -148,20 +150,20 @@ core {
         $ariaLabel (labels $newCard),
         $title (labels $newCard),
         $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atStart nothing]), $group key, $opens true]]))
-      ] "+",
+      ] [drawing of "+"],
       $button [
         $class "icon",
         $ariaLabel (labels $group),
         $title (labels $group),
         $onclick (opening (TablePanel [$group key]))
-      ] "⋯"
+      ] [drawing of "⋯"]
     ],
     $div [$class "cards"] ((first limit of rows) map {card _ of group in editor with fields in labels}),
     ($button [$class "wide", $onclick (doing (TableAction [$loadedMore key]))] (labels $loadMore)) when (count greater than limit),
     $button [
       $class ["wide", "new-card"],
       $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group key, $opens true]]))
-    ] (["+ ", labels $newCard] separated by "")
+    ] [drawing of "+", $span [] (labels $newCard)]
   ]
 }.
 

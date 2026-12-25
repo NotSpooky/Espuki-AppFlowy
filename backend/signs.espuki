@@ -1,0 +1,106 @@
+# The signs of the buttons and menus. The app draws them itself, so they do not depend on the letters of each computer.
+# `ui/signs.css` has a drawing for each one.
+import "html/html.espuki".
+
+import "page_names.espuki" only [{icon of _}].
+
+import "workspace.espuki" only [Page].
+
+# @contract signs
+core {drawn signs} (List of U8String) {
+  [
+    "⋯",
+    "⋮",
+    "⋮⋮",
+    "+",
+    "✕",
+    "✓",
+    "←",
+    "→",
+    "↑",
+    "↓",
+    "⤒",
+    "⤓",
+    "⇥",
+    "⇤",
+    "↔",
+    "⇹",
+    "↗",
+    "⤢",
+    "⇄",
+    "‹",
+    "›",
+    "▸",
+    "▾",
+    "↶",
+    "↷",
+    "↺",
+    "↻",
+    "≡",
+    "☰",
+    "•",
+    "—",
+    "◉",
+    "☑",
+    "☐",
+    "◷",
+    "⏰",
+    "⏱",
+    "◔",
+    "◕",
+    "Σ",
+    "#",
+    "📎",
+    "▦",
+    "▥",
+    "▤",
+    "◫",
+    "|||",
+    "||||",
+    "▭",
+    "◌",
+    "●",
+    "☆",
+    "★",
+    "✎",
+    "⧉",
+    "⌫",
+    "⭳",
+    "⌂",
+    "🌐",
+    "🎨",
+    "🗂",
+    "📄",
+    "📌",
+    "🔍",
+    "🔒",
+    "🔗",
+    "🖼",
+    "🎞",
+    "🗑",
+    "⚙",
+    "🔔",
+    "🙂",
+    "⚠",
+    "❝",
+    "</>",
+    "A→",
+    "←A",
+    "M↓",
+    "( )",
+    "🗒"
+  ]
+}.
+
+# A sign, or a short text such as `H1` that has no drawing.
+core {drawing of U8String $sign} (Html of Never) {
+  ((drawn signs) contains sign) match [
+    $true {$span [$class "sign", $dataSign sign, $ariaHidden true] []},
+    $false {$span [$ariaHidden true] sign}
+  ]
+}.
+
+# The emoji that the person gave to a page, or the sign of its kind.
+core {drawn icon of Page $page} (Html of Never) {
+  (page $icon) match [$some {$span [$ariaHidden true] _}, $none {drawing of (icon of page)}]
+}.

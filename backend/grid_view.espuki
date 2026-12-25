@@ -1,5 +1,7 @@
 # The grid of a database. The page only has the rows around the ones in sight, with empty space for the others, and
 # `ui/grid.js` says which ones are in sight. On a small screen each row is a card that opens its page (`ui/app.css`).
+import "signs.espuki" only [{drawing of _}].
+
 import "cell_view.espuki".
 
 import "columns.espuki".
@@ -108,7 +110,7 @@ core {head GridField $given in Labels $labels} (Html of TableEvent) {
       $onclick (opening (TablePanel [$field id])),
       $oncontextmenu (opening (TablePanel [$field id]))
     ] [
-      $span [$class "sign", $ariaHidden true] (sign of (kind of ((given $field) $column))),
+      $span [$class "field-sign"] [drawing of (sign of (kind of ((given $field) $column)))],
       $span [$class "field-text"] name
     ],
     # A person drags the edge, or writes the width in the panel of the field.
@@ -136,7 +138,7 @@ core {
         ] [
           shown cell of row in column of database,
           # A row with a document, whose title says so.
-          ($span [$class "notes", $title (labels $hasNotes)] "🗒") when (((place $field) equals (database $primary)) and ((row row of database)! $hasDocument))
+          ($span [$class "notes", $title (labels $hasNotes)] [drawing of "🗒"]) when (((place $field) equals (database $primary)) and ((row row of database)! $hasDocument))
         ],
         way out to (link in row of column) in labels
       ]
@@ -186,13 +188,13 @@ core {
         $ariaLabel (labels $rowActions),
         $title (labels $rowActions),
         $onclick (opening (TablePanel [$row row]))
-      ] "⋮",
+      ] [drawing of "⋮"],
       $button [
         $class ["icon", "open-row"],
         $ariaLabel (labels $openRow),
         $title (labels $openRow),
         $onclick (doing (TableAction [$rowOpened row]))
-      ] "⤢"
+      ] [drawing of "⤢"]
     ],
     group of (fields map {cell _ in row of editor in labels})
   ]
@@ -282,7 +284,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
         $ariaLabel (labels $newProperty),
         $title (labels $newProperty),
         $onclick (opening (TablePanel [$newField (FieldSpot [$atEnd nothing])]))
-      ] "+"
+      ] [drawing of "+"]
     ],
     space of (drawn $first) rows,
     group of ((rows from (drawn $first) until end) map {row _ of editor with fields in labels}),
@@ -290,7 +292,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
     $button [
       $class "new-row",
       $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group nothing, $opens false]]))
-    ] (["+ ", labels $newRow] separated by ""),
+    ] [drawing of "+", $span [] (labels $newRow)],
     $div [$class "grid-feet"] [
       $div [$class "row-tools"] [],
       group of (fields map {foot of _ in editor in labels})
