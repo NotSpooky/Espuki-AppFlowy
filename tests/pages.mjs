@@ -124,6 +124,24 @@ const tests = {
     });
   },
 
+  async 'should keep a document and its undo when the person opens the open page again'() {
+    await inPage(async (page, writer) => {
+      writer.type('One');
+      writer.press('Enter');
+      writer.type('Two');
+      await page.shows('p One\np Two|');
+      page.press('Untitled');
+      await page.settled();
+      writer.press('Enter');
+      writer.type('Three');
+      await page.shows('p One\np Two\np Three|');
+      // Changes that follow each other at once are one for undo.
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      page.press('Undo');
+      await page.until(() => !page.plain().includes('Three'), 'the text without the last words');
+    });
+  },
+
   async 'should change nothing in a locked page until somebody unlocks it'() {
     await inPage(async (page, writer) => {
       writer.type('Words');

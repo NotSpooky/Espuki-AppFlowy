@@ -80,6 +80,7 @@ import "spoken_languages.espuki" only [
 import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
 
 import "known_workspaces.espuki" only [
+  {data folder at _},
   {only the workspace in _},
   {_ renaming _ to _},
   {workspace of _ in _},
@@ -703,7 +704,17 @@ core {place of Shown $shown} Spot? {
   ]
 }.
 
+# Whether the page that a person sees is a document, and this one.
+core {PageId $page is the open document in App $app} Boolean {
+  ((page in (app $shown)) equals page) and (((editor in app) has a value) and ((database in app) equals nothing))
+}.
+
+core {App $app remembering that PageId $page is open} App {
+  app remembering (((app $settings) after opening page) with [$space (space of page in (app $workspace))])
+}.
+
 # Opens a page in the open tab, or goes to the tab that has it already. A page whose changes are not on the disk stays open.
+# A document that is open already stays as it is, with everything that undo can take back.
 core {App $app opening PageSpot $wanted} Step {
   Spot [$page (wanted $page)] → spot.
   place of (app $shown) → left.
@@ -715,7 +726,13 @@ core {App $app opening PageSpot $wanted} Step {
         $some {(tabs opening _ at left) match [$none {tabs}, $some {_ $tabs}]},
         $none {(left equals spot) match [$true {tabs}, $false {tabs going from left}]}
       ] → next.
-      (app with [$tabs next]) loading wanted
+      app with [$tabs next] → ready.
+      (((wanted $row) equals nothing) and ((wanted $page) is the open document in app)) match [
+        $true {
+          (((ready remembering that (wanted $page) is open) without a dialog) with [$isTreeOpen false]) at wanted; _ alone
+        },
+        $false {ready loading wanted}
+      ]
     }
   ]
 }.
@@ -825,8 +842,7 @@ core {
 
 # The app after it read the file of a page, which has a document or a database.
 core {App $app with the file of PageId $page having U8String $text at Moment $now} App {
-  ((app $settings) after opening page) with [$space (space of page in (app $workspace))] → settings.
-  (app remembering settings) → next.
+  app remembering that page is open → next.
   names for a page after (next $names) → names.
   next with [$names ((next $names) after giving 1)] → named.
   page page in (next $workspace) → content.
@@ -2500,7 +2516,7 @@ core {App $app going to the workspace WorkspaceId $id} App {
 
 # The folder that the app gives to a new workspace, inside the one of the first workspace of the device.
 core {folder for a new workspace WorkspaceId $id beside KnownWorkspaces $known} DataFolder {
-  DataFolder of ([U8String of (known $base), "workspaces", U8String of id] separated by "/")
+  (data folder at ([U8String of (known $base), "workspaces", U8String of id] separated by "/"))!
 }.
 
 core {App $app asking for the folder again because FolderProblem $problem} App {

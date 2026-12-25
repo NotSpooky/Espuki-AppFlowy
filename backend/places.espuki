@@ -1,5 +1,7 @@
 # Where the app keeps its files on this computer. Only the programs that start the app use this.
-import "known_workspaces.espuki" only [DataFolder].
+import "optionals" only [{values in _}].
+
+import "known_workspaces.espuki" only [{data folder at _}, DataFolder].
 
 input {folder of the app} (Result of DataFolder) {
   data folder chosen as (environment variable "ESPUKI_APPFLOWY_FOLDER") or in (environment variable "XDG_DATA_HOME") or in the home (environment variable "HOME")
@@ -9,17 +11,37 @@ input {folder of the app} (Result of DataFolder) {
 core {
   data folder chosen as U8String? $chosen or in U8String? $data or in the home U8String? $home
 } (Result of DataFolder) {
-  [
-    chosen,
-    data match [$none {nothing}, $some {[_, "/espuki-appflowy"] separated by ""}],
-    home match [$none {nothing}, $some {[_, "/.local/share/espuki-appflowy"] separated by ""}]
-  ] → folders.
-  (first of folders where {not (_ equals ((U8String?) of nothing))}) match [
-    $none {
-      [
-        $failed (ValidationError [$message "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER."])
+  chosen match [
+    $some {
+      (data folder at _) match [
+        $some {[$succeeded _]},
+        $none {
+          [
+            $failed (ValidationError [$message "ESPUKI_APPFLOWY_FOLDER needs a whole path, which starts with `/`."])
+          ]
+        }
       ]
     },
-    $some {[$succeeded (DataFolder of _!)]}
+    $none {
+      [
+        data match [
+          $none {nothing},
+          $some {data folder at ([_, "/espuki-appflowy"] separated by "")}
+        ],
+        home match [
+          $none {nothing},
+          $some {data folder at ([_, "/.local/share/espuki-appflowy"] separated by "")}
+        ]
+      ] → folders.
+      (values in folders) → known.
+      (first of known) match [
+        $some {[$succeeded _]},
+        $none {
+          [
+            $failed (ValidationError [$message "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER."])
+          ]
+        }
+      ]
+    }
   ]
 }.

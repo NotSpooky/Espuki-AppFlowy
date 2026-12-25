@@ -1,5 +1,7 @@
 # A document: blocks with other blocks inside them, and the operations that change it. The state of the page, undo and the
 # file of a document all use these operations.
+import "types" only [{_ in _}].
+
 import "blocks.espuki" only [
   {_ as _ has it},
   BlockContent,
@@ -187,4 +189,21 @@ core {place of BlockId $block in Document $document} Place {
     $parent ((block of document)! $parent),
     $after ((around block in document) $before)
   ]
+}.
+
+# --- Tables ---
+
+# Whether each row of each table has a cell for each column. While a change makes several steps it can be different.
+core {Document $document has whole tables} Boolean {
+  (Blocks of document) $placed → placed.
+  (entries of placed) all {
+    _ $value → block.
+    ($table in (block $content)) match [
+      $none {true},
+      $some {
+        length of (_ $columns) → width.
+        (block $inside) all {(length of ((placed at _)! $inside)) equals width}
+      }
+    ]
+  }
 }.

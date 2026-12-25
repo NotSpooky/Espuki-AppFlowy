@@ -1,9 +1,11 @@
 // Presses of a person who does anything in any order, which a seed repeats.
 
+import { createHash } from 'node:crypto';
 import { Clipboard } from './dom.mjs';
 
 export function randomFrom(seed) {
-  let now = seed;
+  // Seeds that follow each other start far from each other.
+  let now = Number.parseInt(createHash('sha256').update(`${seed}`).digest('hex').slice(0, 7), 16);
   return (limit) => {
     now = (now * 1103515245 + 12345) % 2147483648;
     return Math.floor(now / 65536) % limit;

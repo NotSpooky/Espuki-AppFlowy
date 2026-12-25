@@ -1,7 +1,7 @@
 # Saving and reading files on a real disk. `/dev/full` is a disk of Linux without space.
 import "optionals" only [{_ or _}].
 
-import "../backend/known_workspaces.espuki" only [DataFolder].
+import "../backend/known_workspaces.espuki" only [{data folder at _}, DataFolder].
 
 import "../backend/files.espuki".
 
@@ -10,7 +10,7 @@ import "tools/cases.espuki".
 # The folder for the files of the test, inside the one of the system for temporary files.
 core {test folder in U8String? $given} (Result of DataFolder) {
   [
-    $succeeded (DataFolder of ([given or "/tmp", "espuki-appflowy-files-test"] separated by "/"))
+    $succeeded (data folder at ([given or "/tmp", "espuki-appflowy-files-test"] separated by "/"))!
   ]
 }.
 
@@ -18,7 +18,7 @@ input {test folder} (Result of DataFolder) {test folder in (environment variable
 
 core {file U8String $name in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name name]}.
 
-core {file on a full disk} KeptFile {KeptFile [$folder (DataFolder of "/dev"), $name "full"]}.
+core {file on a full disk} KeptFile {KeptFile [$folder (data folder at "/dev")!, $name "full"]}.
 
 core {said SaveResult $result} U8String {result match [$saved {"saved"}, $failed {"failed"}]}.
 

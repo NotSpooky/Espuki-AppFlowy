@@ -1,11 +1,22 @@
 # The workspaces of a person on this device: the name of each one and the folder with its files. The app opens one of them at a
 # time. The list is a file of its own, beside the first workspace.
+import "algorithms" only [{_ starts with _}].
+
 import "optionals" only [{_ has a value}, {_ or _}].
 
 import "identifiers.espuki" only [{first workspace}, WorkspaceId].
 
-# The folder where a person has a workspace. For the core it is only a text that the system understands.
-U8String → DataFolder.
+core {Char $letter is a control sign} Boolean {
+  ((NaturalNumber of letter) less than 32) or ((NaturalNumber of letter) equals 127)
+}.
+
+# The folder where a person has a workspace, from the root of the system, so it is the same wherever the app starts. No path
+# has a control sign, such as the letter 0.
+U8String made by [
+  core {data folder at U8String $path} DataFolder? {
+    ((path starts with "/") and (not (((List of Char) of path) any {_ is a control sign}))) match [$true {DataFolder of path}, $false {nothing}]
+  }
+] → DataFolder.
 
 # A workspace that has not started has no files yet. When the files of another one are missing, its folder went away, for
 # example with a disk, and the app must not start an empty workspace there.
@@ -71,23 +82,19 @@ core {workspace of KnownWorkspaces $known in DataFolder $folder} KnownWorkspace?
 # inside the folder that the files leave.
 Sum [$notWhole Nothing, $unclear Nothing, $inside Nothing] → FolderProblem.
 
-core {Char $letter is a control sign} Boolean {
-  ((NaturalNumber of letter) less than 32) or ((NaturalNumber of letter) equals 127)
-}.
-
 core {folder written as U8String $text} (Result of DataFolder or FolderProblem) {
   text split by "/" → names.
   # A `/` at the end means nothing.
   ((names at ((length of names) minus 1)!) equals "") match [$true {names without last 1}, $false {names}] → steps.
   steps without first 1 → inside.
   ((names at 0) equals "") and ((length of inside) greater than 0) → isWhole.
-  (inside any {["", ".", ".."] contains _}) or (((List of Char) of text) any {_ is a control sign}) → isUnclear.
+  (inside any {["", ".", ".."] contains _}) or ((data folder at text) equals nothing) → isUnclear.
   isWhole match [
     $false {[$failed (FolderProblem [$notWhole nothing])]},
     $true {
       isUnclear match [
         $true {[$failed (FolderProblem [$unclear nothing])]},
-        $false {[$succeeded (DataFolder of (steps separated by "/"))]}
+        $false {[$succeeded (data folder at (steps separated by "/"))!]}
       ]
     }
   ]

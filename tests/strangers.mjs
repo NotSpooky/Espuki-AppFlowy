@@ -6,11 +6,11 @@
 // A failure gives its seed, and the same seed does the same again.
 
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { newFolder, openPage, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
+import { changeKeptFile } from './tools/kept_files.mjs';
 import { parts, randomFrom, use, write } from './tools/presses.mjs';
 import { zip } from './tools/zip.mjs';
 
@@ -84,9 +84,23 @@ async function madeWorkspace(seed) {
   return folder;
 }
 
+// Another folder with the same workspace. The list of workspaces has the path of the folder.
+async function copyOf(made) {
+  const folder = await newFolder();
+  await cp(made, folder, { recursive: true });
+  await changeKeptFile(join(folder, 'workspaces.txt'), (values) => {
+    for (const [place, value] of values.entries()) values[place] = JSON.parse(JSON.stringify(value).replaceAll(made, folder));
+  });
+  return folder;
+}
+
 const numbers = [0, 1, -1, 2, 99, 1e9, 2 ** 53 - 1, 2 ** 53, -(2 ** 53), 1.8446744073709552e19, 1e300, 1.5];
 
-// Another value in the place of one of a JSON value, which may be an object, a list or a name of the same file.
+const texts = ['', 'x', '1-1', '\u{0}', 'a'.repeat(3000), '\uFFFC'];
+const isName = (value) => /^[0-9a-f]{16}(-\d+)+$/.test(value);
+
+// Another value in the place of one of a JSON value, which may be an object, a list or a name of the same file. Most of them
+// have the type of the one before, because the reader refuses the others at once.
 function changed(random, value) {
   const spots = [];
   const look = (holder) => {
@@ -98,40 +112,45 @@ function changed(random, value) {
   look(value);
   if (spots.length === 0) return;
   const [holder, key] = spots[random(spots.length)];
-  const [other, otherKey] = spots[random(spots.length)];
   const old = holder[key];
-  const way = random(6);
-  if (way === 0) { if (Array.isArray(holder)) holder.splice(Number(key), 1); else delete holder[key]; }
-  else if (way === 1 && Array.isArray(holder)) holder.splice(Number(key), 0, structuredClone(old));
-  else if (way === 2) holder[key] = structuredClone(other[otherKey]);
-  else if (typeof old === 'number') holder[key] = numbers[random(numbers.length)];
-  else if (typeof old === 'string') holder[key] = ['', 'x', '1-1', '\u{0}', 'a'.repeat(3000), String(other[otherKey]), '￼'][random(7)];
+  const kindOf = (each) => (Array.isArray(each) ? 'list' : isName(each) ? 'name' : typeof each);
+  const isWild = random(5) === 0;
+  const others = spots.map(([each, name]) => each[name]).filter((each) => isWild || kindOf(each) === kindOf(old));
+  const way = random(5);
+  if (way === 0 && (Array.isArray(holder) || isWild)) { if (Array.isArray(holder)) holder.splice(Number(key), 1); else delete holder[key]; }
+  else if (way === 1 && Array.isArray(holder)) holder.splice(random(holder.length + 1), 0, structuredClone(old));
+  else if (typeof old === 'number' && way < 4) holder[key] = numbers[random(numbers.length)];
   else if (typeof old === 'boolean') holder[key] = !old;
-  else holder[key] = [null, [], {}, [old], { x: old }][random(5)];
+  else if (kindOf(old) === 'string' && way < 4) holder[key] = texts[random(texts.length)];
+  else holder[key] = structuredClone(others[random(others.length)]);
 }
 
-const codeOf = (content, before) => createHash('sha256').update(before + content).digest('hex').slice(0, 16);
-
-// Changes a file of the app as somebody who knows its form: the codes of the lines are right again.
+// Changes a file of the app at random.
 async function changeFile(random, folder) {
   const names = (await readdir(folder, { recursive: true })).filter((name) => name.endsWith('.txt') && !name.startsWith('files')).sort();
   const file = join(folder, names[random(names.length)]);
-  const lines = (await readFile(file, 'utf8')).split('\n').slice(0, -1);
-  const values = lines.map((line, place) => JSON.parse(place === 0 ? line : line.slice(17)));
-  for (let turn = 0; turn <= random(3); turn += 1) changed(random, values[lines.length === 1 ? 0 : 1 + random(lines.length - 1)]);
-  let code = '';
-  await writeFile(file, values.map((value, place) => {
-    const content = JSON.stringify(value);
-    const next = codeOf(content, code);
-    code = next;
-    return `${place === 0 ? '' : `${next} `}${content}\n`;
-  }).join(''));
+  await changeKeptFile(file, (values) => {
+    for (let turn = 0; turn <= random(2); turn += 1) changed(random, values[values.length === 1 ? 0 : 1 + random(values.length - 1)]);
+  });
   return file;
 }
 
-// Opens every page and presses here and there.
+// What a widget of the page says when it fails. The page goes on without it, so nobody would see it here.
+const failures = [];
+const { error } = console;
+console.error = (...words) => { if (/^The widget/.test(words[0])) failures.push(words.map((word) => word.stack ?? word).join(' ')); else error(...words); };
+
+// Whether the app says somewhere that a file is not one of its own.
+const refuses = (page) => /could not (be )?read|cannot be (read|opened)|cannot read/i.test(page.root.textContent);
+
+// Opens every page and presses here and there. It gives whether the app refused a file.
 async function lookAround(random, app, page, seed) {
-  const isAlive = () => assert.equal(app.errors(), '', `The program failed with the seed ${seed}.`);
+  let hasRefused = false;
+  const isAlive = () => {
+    assert.equal(app.errors(), '', `The program failed with the seed ${seed}.`);
+    assert.deepEqual(failures, [], `The page failed with the seed ${seed}.`);
+    hasRefused ||= refuses(page);
+  };
   await page.until(() => page.root.textContent !== '' && !page.has('Opening...') || app.errors() !== '', 'the app');
   isAlive();
   const rows = () => page.all('.page-name');
@@ -149,21 +168,25 @@ async function lookAround(random, app, page, seed) {
     await page.settled();
     isAlive();
   }
+  return hasRefused;
 }
 
 async function withChangedFiles(seeds) {
   const made = await madeWorkspace(seeds[0]);
+  let refused = 0;
   for (const seed of seeds) {
     const random = randomFrom(seed);
-    const folder = await newFolder();
-    await cp(made, folder, { recursive: true });
+    const folder = await copyOf(made);
     const file = await changeFile(random, folder);
     const app = await start(program, folder).catch((problem) => assert.fail(`The program did not start with the seed ${seed} and another ${file}. ${problem.message}`));
     const page = await openPage(app.line.replace('Open ', ''));
-    try { await lookAround(random, app, page, seed); } catch (problem) { throw new Error(`Seed ${seed}, with another ${file}. ${problem.message}`); }
+    try { if (await lookAround(random, app, page, seed)) refused += 1; } catch (problem) { throw new Error(`Seed ${seed}, with another ${file}. ${problem.message}`); }
     page.close();
     await app.stop();
   }
+  // This says nothing when the app takes the files for damaged ones.
+  if (process.env.SEEDS) console.error(`refused ${refused}`);
+  assert(refused < seeds.length, `The app refused ${refused} of ${seeds.length} files.`);
 }
 
 // A page of the app, with every class that has a number or a name in it (`backend/own_pages.espuki`).
@@ -176,8 +199,7 @@ async function withChangedMessages(seeds, share) {
   const made = await madeWorkspace(seeds[0]);
   for (const seed of seeds) {
     const random = randomFrom(seed);
-    const folder = await newFolder();
-    await cp(made, folder, { recursive: true });
+    const folder = await copyOf(made);
     const app = await start(program, folder);
     // The place of the element, what happened there and what the page tells about it. The number and the version stay.
     const change = (event) => {
@@ -187,7 +209,11 @@ async function withChangedMessages(seeds, share) {
       Object.assign(event, told);
     };
     const page = await openPage(app.line.replace('Open ', ''), { change });
-    const isAlive = () => assert.equal(app.errors(), '', `The program failed with the seed ${seed}.`);
+    const isAlive = () => {
+      assert.equal(app.errors(), '', `The program failed with the seed ${seed}.`);
+      // A page that says other things than what happened there gets answers that do not fit.
+      if (share === 0) assert.deepEqual(failures, [], `The page failed with the seed ${seed}.`);
+    };
     await page.until(() => page.all('.page-name').length > 0, 'the app');
     for (let turn = 0; turn < 60; turn += 1) {
       const names = page.all('.page-name');

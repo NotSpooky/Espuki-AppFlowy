@@ -4,7 +4,7 @@
 # for each change after that. So saving a change only adds a line. Each line after the first one starts with a code that
 # comes from the line and from the code before it, so a line that is missing, repeated or damaged shows.
 #
-#   {"app":"espuki-appflowy","holds":"document","version":4}
+#   {"app":"espuki-appflowy","holds":"document","version":5}
 #   1f0e3dad99908345 [{"content":…,"id":"…"}]
 #   6b86b273ff34fce1 [{"edited":…}]
 #
@@ -17,7 +17,14 @@ import "optionals" only [{_ has a value}].
 
 import "blocks.espuki" only [BlockTree].
 
-import "document.espuki" only [Document, Operation, {_ after all of _}, {document of _}, {trees of _}].
+import "document.espuki" only [
+  {_ has whole tables},
+  Document,
+  Operation,
+  {_ after all of _},
+  {document of _},
+  {trees of _}
+].
 
 import "columns.espuki".
 
@@ -49,10 +56,10 @@ import "workspace.espuki" only [
   {workspace with _ and favorites _ and trash _}
 ].
 
-# The first version only had documents, the second one no tables, columns, images or looks of blocks, and the third one no
-# groups of filters. Their files are read as they are, since what they do not have means none, and the next save writes them
-# whole.
-core {form version} NaturalNumber {4}.
+# The first version only had documents, the second one no tables, columns, images or looks of blocks, the third one no
+# groups of filters, and the fourth one only emojis as icons and no fonts, sizes or own colors of texts. Their files are read as
+# they are, since what they do not have means none, and the next save writes them whole.
+core {form version} NaturalNumber {5}.
 
 # A whole workspace in a file.
 Struct [
@@ -344,6 +351,23 @@ core {
 }.
 
 core {document in the file U8String $text} (FileReading of Document) {
+  document kept in the file text → reading.
+  reading match [
+    $damaged {reading},
+    $kept {
+      ((_ $value) has whole tables) match [
+        $true {reading},
+        $false {
+          (FileReading of Document) [
+            $damaged "A table has a row with another number of cells than the table has columns."
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {document kept in the file U8String $text} (FileReading of Document) {
   Document kept in text holding "document" starting with {
     (value of (List of BlockTree) in _) match [$none {nothing}, $some {document of _}]
   } and changing with {
