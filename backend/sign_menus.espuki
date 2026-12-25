@@ -36,7 +36,7 @@ import "labels.espuki" only [Labels].
 
 import "kinds.espuki".
 
-import "page_names.espuki" only [{icon of _}, {name of _ in _}].
+import "page_names.espuki" only [Icon, {icon of _}, {name of _ in _}].
 
 # Where the items come from, besides the document.
 Struct [
@@ -49,7 +49,7 @@ Struct [
   $dates DateFormat
 ] → MenuSource.
 
-core {mention choice U8String $name shown as U8String $icon of Mention $mention} KindChoice {
+core {mention choice U8String $name shown as Icon $icon of Mention $mention} KindChoice {
   KindChoice [$name name, $icon icon, $words [], $gives (Choice [$mention mention])]
 }.
 
@@ -109,9 +109,9 @@ core {days for U8String $search from MenuSource $source} (List of KindChoice) {
   source $today → today.
   small letters of search → wanted.
   [
-    mention choice (labels $today) shown as "▤" of (Mention [$day today]),
-    mention choice (labels $tomorrow) shown as "▤" of (Mention [$day (today moved by 1)]),
-    mention choice (labels $yesterday) shown as "▤" of (Mention [$day (today moved by -1)])
+    mention choice (labels $today) shown as (Icon [$sign "▤"]) of (Mention [$day today]),
+    mention choice (labels $tomorrow) shown as (Icon [$sign "▤"]) of (Mention [$day (today moved by 1)]),
+    mention choice (labels $yesterday) shown as (Icon [$sign "▤"]) of (Mention [$day (today moved by -1)])
   ] → near.
   near keep {(small letters of (_ $name)) has wanted} → found.
   # The word for all of them, as in the original.
@@ -120,7 +120,7 @@ core {days for U8String $search from MenuSource $source} (List of KindChoice) {
     $none {shown},
     $some {
       [
-        mention choice (_ as (source $dates) in labels) shown as "▤" of (Mention [$day _])
+        mention choice (_ as (source $dates) in labels) shown as (Icon [$sign "▤"]) of (Mention [$day _])
       ] followed by shown
     }
   ]
@@ -143,7 +143,7 @@ core {reminders for U8String $search from MenuSource $source} (List of KindChoic
   (((length of found) equals 0) and isWord) match [$true {near}, $false {found}] → shown.
   (written followed by shown) map {
     _ → offered.
-    mention choice ([labels $reminder, offered $name] separated by ": ") shown as "⏰" of (naming (NamedMoment [
+    mention choice ([labels $reminder, offered $name] separated by ": ") shown as (Icon [$sign "⏰"]) of (naming (NamedMoment [
       $day (offered $day),
       $time nothing,
       $reminder (ReminderChoice [$onDayOfEvent nothing])
@@ -158,7 +158,7 @@ core {new page for U8String $search from MenuSource $source} (List of KindChoice
       [
         KindChoice [
           $name ([(source $labels) $create, ": ", search] separated by ""),
-          $icon "+",
+          $icon (Icon [$sign "+"]),
           $words [],
           $gives (Choice [
             $newPage (NewPage [$kind (PageKind [$document nothing]), $name search, $isBlock false])
@@ -176,7 +176,7 @@ core {emojis for the letters U8String $search} (List of KindChoice) {
       first 20 of (emojis for search); map {
         KindChoice [
           $name (_ $words),
-          $icon (_ $emoji),
+          $icon (Icon [$emoji (_ $emoji)]),
           $words [],
           $gives (Choice [$emoji (_ $emoji)])
         ]

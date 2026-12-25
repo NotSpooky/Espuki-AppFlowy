@@ -830,7 +830,7 @@ core {filters for a new row in FilterGroup $group} (List of Filter) {
 }.
 
 # The cells of a new row that a view with filters shows.
-core {cells that pass in View $view of Database $database} (List of FieldCell) {
+core {cells that pass in View $view of Database $database for a new RowId $row} (List of FieldCell) {
   filters for a new row in (filters of (view $settings)); map {
     _ → filter.
     (cell that passes filter in database) match [
@@ -838,7 +838,7 @@ core {cells that pass in View $view of Database $database} (List of FieldCell) {
       $some {
         _ → cell.
         # A filter of a rollup compares a number or a text, and nobody writes in the rollup.
-        (((field (filter $field) of database)! $column) having cell for ((view $rows) at 0)) match [$none {nothing}, $some {FieldCell [$field (filter $field), $cell cell]}]
+        (((field (filter $field) of database)! $column) having cell for row) match [$none {nothing}, $some {FieldCell [$field (filter $field), $cell cell]}]
       }
     ]
   }; keep {_ is there}; map {_!} → cells.

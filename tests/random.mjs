@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { Clipboard } from './tools/dom.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -97,7 +98,7 @@ function use(random, node, others) {
     if (random(2) === 0) node.dispatch('focusout');
     if (random(3) === 0) formOf(node)?.dispatch('submit');
   } else {
-    node.dispatch('dragstart');
+    node.dispatch('dragstart', { dataTransfer: new Clipboard() });
     others[random(others.length)].dispatch('drop');
   }
 }
@@ -127,31 +128,36 @@ async function pressing(seed) {
     await new Promise((resolve) => { setTimeout(resolve, random(4)); });
     assert.equal(app.errors(), '', `The program failed with the seed ${seed}.`);
   }
-  // The first view, without anything open over it or a cell that the person writes in.
+  // The first view, without anything open over it or a cell that the person writes in. The answer to an earlier press can
+  // still open a panel, so nothing is on its way when this presses Close.
   const closed = async () => {
+    await page.settled();
     if (page.dialog()) page.press('Close');
     await page.until(() => !page.dialog(), 'no panel');
   };
   await new Promise((resolve) => { setTimeout(resolve, 200); });
   await closed();
   page.all((node) => node.localName === 'button' && node.textContent.startsWith('Back to'))[0]?.dispatch('click');
-  await page.until(() => views().length > 0, 'the view');
-  views()[0].dispatch('click');
-  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  await page.settled();
+  // An undo of the document can take the block of the grid away, and then the document is what the page shows.
+  const isDocument = kind === 'Document' && page.all('.inner-database').length === 0;
+  if (!isDocument) {
+    await page.until(() => views().length > 0, 'the view');
+    views()[0].dispatch('click');
+  }
   await closed();
   page.grid?.querySelector('.cell-input')?.dispatch('focusout');
   // A calendar starts with the month of today.
   if (page.all('.month').length > 0) page.press('Today');
-  await new Promise((resolve) => { setTimeout(resolve, 100); });
-  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  await page.settled();
   const days = (shown) => shown.all((node) => node.getAttribute('class')?.split(' ')[0] === 'day').map((day) => day.querySelectorAll('.event').map((event) => event.textContent).join('|'));
-  const seen = (shown) => (shown.grid ? shown.rows() : [...shown.board(), ...days(shown)]).join('\n');
+  const seen = (shown) => (isDocument ? [withoutCaret(shown.outline())] : shown.grid ? shown.rows() : [...shown.board(), ...days(shown)]).join('\n');
   const shown = seen(page);
   await page.leave();
   await app.stop();
   const next = await start(program, folder);
   const reopened = await openPage(next.line.replace('Open ', ''));
-  await reopened.until(() => reopened.grid || reopened.board().length > 0 || days(reopened).length > 0 || reopened.has('No group by property') || reopened.has('Hidden Groups') || reopened.has('The calendar needs a property with dates'), 'the page again');
+  await reopened.until(() => (isDocument && reopened.outline() !== '') || reopened.grid || reopened.board().length > 0 || days(reopened).length > 0 || reopened.has('No group by property') || reopened.has('Hidden Groups') || reopened.has('The calendar needs a property with dates'), 'the page again');
   assert.equal(seen(reopened), shown, `The page and the disk differ with the seed ${seed}.`);
   reopened.close();
   await next.stop();

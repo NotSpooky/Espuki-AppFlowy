@@ -71,6 +71,8 @@ export async function openPage(address, options = {}) {
   await ask(site.pathname + site.search);
   await ask('/');
   const streams = [];
+  // The last event that the page told, the last one that the program answered, and the requests on their way.
+  const told = { sent: 0, answered: 0, requests: 0 };
   const root = openDocument();
   globalThis.EventSource = class {
     #heard = {};
@@ -89,6 +91,7 @@ export async function openPage(address, options = {}) {
           for (const event of events) {
             if (event.startsWith(':')) continue;
             const fields = Object.fromEntries(event.split('\n').map((line) => /^(\w+): (.*)$/s.exec(line).slice(1)));
+            if (fields.event === undefined) told.answered = Math.max(told.answered, JSON.parse(fields.data).answered ?? 0);
             this.#heard[fields.event ?? 'message']({ data: fields.data });
           }
         });
@@ -104,9 +107,15 @@ export async function openPage(address, options = {}) {
   globalThis.fetch = async (path, { method, body } = {}) => {
     // A module asks for a file beside it, which here is on the disk, and in a browser on the server.
     const isFile = path instanceof URL && path.protocol === 'file:';
-    if (options.delay && !isFile) await new Promise((resolve) => { setTimeout(resolve, options.delay); });
-    const answer = await ask(isFile ? path.href.slice(new URL('../../ui', import.meta.url).href.length) : path, { method, body });
-    return { ...answer, ok: answer.status === 200, statusText: '', json: async () => JSON.parse(answer.text) };
+    if (String(path).startsWith('/events/')) for (const line of body.split('\n')) told.sent = Math.max(told.sent, JSON.parse(line).number ?? 0);
+    told.requests += 1;
+    try {
+      if (options.delay && !isFile) await new Promise((resolve) => { setTimeout(resolve, options.delay); });
+      const answer = await ask(isFile ? path.href.slice(new URL('../../ui', import.meta.url).href.length) : path, { method, body });
+      return { ...answer, ok: answer.status === 200, statusText: '', json: async () => JSON.parse(answer.text) };
+    } finally {
+      told.requests -= 1;
+    }
   };
   globalThis.addEventListener = () => {};
   globalThis.scrollTo = () => {};
@@ -115,7 +124,7 @@ export async function openPage(address, options = {}) {
   ({ connect } = connect ? { connect } : await import('../../ui/client.js'));
   connect(root);
   const { document, EventSource, fetch, location } = globalThis;
-  return page(root, streams, options, () => Object.assign(globalThis, { document, EventSource, fetch, location }));
+  return page(root, streams, told, options, () => Object.assign(globalThis, { document, EventSource, fetch, location }));
 }
 
 // What a page gives to the clipboard outside of a copy event.
@@ -155,7 +164,7 @@ export async function inNewPage(program, act, options) {
 const textOf = (node) => node.data ?? node.getAttribute?.('data-sign') ?? node.childNodes.map(textOf).join('');
 
 // What a test does in a page. `show` puts it in front again after the test opened another one.
-function page(root, streams, options, show) {
+function page(root, streams, told, options, show) {
   // The elements for which a check gives true, or that have a class, as `.block`.
   const all = (check) => (typeof check === 'string' ? root.querySelectorAll(check) : findAll(root, (node) => node.localName !== undefined && check(node)));
   // The words of a button without its signs.
@@ -263,8 +272,18 @@ function page(root, streams, options, show) {
       field.value = option.getAttribute('value');
       field.dispatch('change');
     },
+    // Waits until the program answered everything that the person did, and the page told nothing more because of an answer.
+    async settled() {
+      for (let quiet = 0; quiet < 3;) {
+        await this.until(() => told.requests === 0 && told.answered >= told.sent, 'the answer of the program to everything');
+        quiet += 1;
+        await new Promise((resolve) => { setTimeout(resolve, 5); });
+        if (told.requests > 0 || told.answered < told.sent) quiet = 0;
+      }
+    },
     // The last messages reach the program before the person leaves.
     async leave() {
+      await this.settled();
       await new Promise((resolve) => { setTimeout(resolve, 100); });
       this.close();
     },

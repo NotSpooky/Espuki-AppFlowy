@@ -3,11 +3,17 @@ import "labels.espuki" only [Labels].
 
 import "workspace.espuki" only [Page].
 
-core {icon of Page $page} U8String {
+# A sign that the app draws, or an emoji that the person chose, which shows as it is even when a sign has the same letter.
+# @contract editor-messages
+Sum [$sign U8String, $emoji U8String] → Icon.
+
+core {icon of Page $page} Icon {
   (page $icon) match [
-    $some {_},
+    $some {Icon [$emoji _]},
     $none {
-      (page $kind) match [$document {"📄"}, $grid {"▦"}, $board {"▥"}, $calendar {"▤"}, $space {"🗂"}]
+      Icon [
+        $sign ((page $kind) match [$document {"📄"}, $grid {"▦"}, $board {"▥"}, $calendar {"▤"}, $space {"🗂"}])
+      ]
     }
   ]
 }.

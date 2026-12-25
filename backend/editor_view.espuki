@@ -16,7 +16,7 @@ import "preferences.espuki" only [{bound keys in _}, ShortcutName, BoundKeys].
 
 import "finding.espuki" only [{place of the match in _ among _}, Match].
 
-import "page_names.espuki" only [{icon of _}, {name of _ in _}].
+import "page_names.espuki" only [Icon, {icon of _}, {name of _ in _}].
 
 import "moments.espuki" only [{time in _}, ClockTime, TimeFormat, {day in _}, {_ as _}, DateFormat].
 
@@ -127,15 +127,9 @@ Struct [$number NaturalNumber, $steps (List of PageStep)] → ShownRevision.
 # Whether a page is in the tree, in the trash or nowhere.
 Sum [$there Nothing, $trashed Nothing, $gone Nothing] → PageState.
 
-# A page that the document names, as it is now. Its icon is an emoji of the person, or a sign that the app draws.
+# A page that the document names, as it is now.
 # @contract editor-messages
-Struct [
-  $page PageId,
-  $name U8String,
-  $icon U8String,
-  $isDrawn Boolean,
-  $state PageState
-] → NamedPage.
+Struct [$page PageId, $name U8String, $icon Icon, $state PageState] → NamedPage.
 
 # What the editor of the page gets each time.
 # @contract editor-messages
@@ -226,8 +220,7 @@ core {PageId $page as App $app names it} NamedPage {
       NamedPage [
         $page page,
         $name (labels $deletedPage),
-        $icon "⚠",
-        $isDrawn true,
+        $icon (Icon [$sign "⚠"]),
         $state (PageState [$gone nothing])
       ]
     },
@@ -237,7 +230,6 @@ core {PageId $page as App $app names it} NamedPage {
         $page page,
         $name (name of content in labels),
         $icon (icon of content),
-        $isDrawn ((content $icon) equals nothing),
         $state ((page of workspace) match [$none {PageState [$trashed nothing]}, $some {PageState [$there nothing]}])
       ]
     }

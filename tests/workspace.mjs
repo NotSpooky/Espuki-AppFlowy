@@ -85,7 +85,6 @@ const tests = {
     await page.until(() => page.has('Move page to'), 'the places');
     page.press('Two', -1);
     await page.until(() => !page.has('Move page to'), 'no places');
-    page.press('Show the pages inside: Two');
     await page.until(() => page.tree().join() === 'First,Two, First,Getting started', 'the page inside the other one');
     now = await again(now, folder);
     assert.deepEqual(now.page.tree(), ['First', 'Two', ' First', 'Getting started']);
@@ -102,8 +101,7 @@ const tests = {
     row('Two').dispatch('dragstart');
     await page.until(() => page.all((node) => node.getAttribute('class') === 'gap').length === 3, 'the places between pages');
     row('Getting started').dispatch('drop', { dataTransfer: { files: [] } });
-    page.press('Show the pages inside: Getting started');
-    await page.until(() => page.tree().join() === 'One,Getting started, Two', 'the page inside');
+    await page.until(() => page.tree().join() === 'One,Getting started, Two', 'the page inside the one that opens');
     row('Two').dispatch('dragstart');
     await page.until(() => page.all((node) => node.getAttribute('class') === 'gap').length === 3, 'the places between pages');
     page.all((node) => node.getAttribute('class') === 'gap')[0].dispatch('drop');

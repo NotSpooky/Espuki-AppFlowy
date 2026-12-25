@@ -6,7 +6,7 @@
 //   await page.click('New page'); await page.type('Hello'); await page.press('Enter');
 //   await page.picture('page.png'); console.log(page.problems); await browser.close();
 //
-// It is a copy of the one of espuki-html, where a drag also needs `dragEnter`. `isPhone` gives a page with touch and without scroll bars that take space, and `isDark` one with the dark theme.
+// `isPhone` gives a page with touch and without scroll bars that take space, and `isDark` one with the dark theme.
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -77,18 +77,23 @@ export async function openBrowser() {
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       return result.value;
     };
-    // The middle of what a person would press: an element with this name, label or text, or a CSS selector after `css=`.
+    // The middle of what a person would press: an element with this name, label or text, or a CSS selector after `css=`. One
+    // that something else covers is only for when there is no other.
     const find = (what) => run(`(() => {
       const what = ${JSON.stringify(what)};
       const isSeen = (node) => { const box = node.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility !== 'hidden'; };
       const nodes = what.startsWith('css=') ? [...document.querySelectorAll(what.slice(4))]
         : [...document.querySelectorAll('button, a, input, textarea, select, summary, label, [role], [contenteditable], li, option')].filter((node) => [node.getAttribute('aria-label'), node.title, node.placeholder, node.textContent?.trim()].includes(what));
-      const node = nodes.filter(isSeen).at(what.startsWith('css=') ? 0 : -1);
-      if (!node) return null;
-      node.scrollIntoViewIfNeeded?.();
-      const box = node.getBoundingClientRect();
-      const over = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.x, top: box.y, width: box.width, height: box.height, isCovered: !(over && (node.contains(over) || over.contains(node))) };
+      const placeOf = (node) => {
+        node.scrollIntoViewIfNeeded?.();
+        const box = node.getBoundingClientRect();
+        const over = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.x, top: box.y, width: box.width, height: box.height, isCovered: !(over && (node.contains(over) || over.contains(node))) };
+      };
+      const seen = nodes.filter(isSeen);
+      if (!what.startsWith('css=')) seen.reverse();
+      const node = seen.find((node) => !placeOf(node).isCovered) ?? seen[0];
+      return node ? placeOf(node) : null;
     })()`);
     const until = async (code, what = code, time = 5000) => {
       for (const end = Date.now() + time; Date.now() < end; await pause(30)) if (await run(code)) return;
@@ -119,10 +124,10 @@ export async function openBrowser() {
         const [start, end] = [typeof from === 'string' ? await where(from) : from, typeof to === 'string' ? await where(to) : to];
         const drop = (type, x, y) => send('Input.dispatchDragEvent', { type, x, y, data: dragged });
         dragged = null;
-        let hasEntered = false;
         await send('Input.setInterceptDrags', { enabled: true });
         await mouse('mouseMoved', start.x, start.y);
         await mouse('mousePressed', start.x, start.y);
+        let hasEntered = false;
         for (let step = 1; step <= steps; step += 1) {
           const [x, y] = [start.x + (end.x - start.x) * step / steps, start.y + (end.y - start.y) * step / steps];
           if (dragged) {

@@ -61,6 +61,37 @@ const tests = {
     });
   },
 
+  // Some emojis are the same letters as signs that the app draws.
+  async 'should show an emoji of the person as it is, and not as a sign'() {
+    const isPlain = (node) => node.querySelector('.sign') === null;
+    await inNewPage(program, async (page, writer) => {
+      writer.type(':slight smile');
+      await page.until(() => page.panel('Emoji')?.textContent.includes('🙂'), 'the emoji in the menu');
+      assert(isPlain(page.panel('Emoji')));
+      writer.press('Enter');
+      await page.shows('p 🙂|');
+      // An icon of the other page, in the tree, in the menu of `@` and in the text.
+      page.press('Remove, rename, and more...: Getting started');
+      await page.until(() => page.dialog(), 'the menu');
+      page.press('Change icon', -1);
+      await page.until(() => page.field('Search emoji'), 'the icons');
+      page.fill('Search emoji', 'pin');
+      const pin = () => page.all('.emoji').find((node) => node.textContent === '📌');
+      await page.until(pin, 'the pin');
+      pin().click();
+      const inTree = () => page.all('.page-icon').find((node) => node.textContent === '📌');
+      await page.until(inTree, 'the icon in the tree');
+      assert(isPlain(inTree()));
+      writer.type(' @getting');
+      const inPages = () => page.panel('Link to page')?.querySelectorAll('button').find((node) => node.textContent.includes('📌'));
+      await page.until(inPages, 'the page in the menu');
+      assert(isPlain(inPages()));
+      writer.press('Enter');
+      await page.until(() => page.all('.mention').length === 1, 'the mention');
+      assert(page.all('.mention')[0].textContent.includes('📌') && isPlain(page.all('.mention')[0]));
+    });
+  },
+
   async 'should put an emoji in with its name'() {
     await inPage(async (page, writer) => {
       writer.type('Go :rock');

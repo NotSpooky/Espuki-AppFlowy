@@ -170,9 +170,9 @@ export default function draw(element, first, send, placePart) {
   const isGone = ({ state }) => state === 'trashed' || state === 'gone';
 
   function drawPageName(node, page) {
-    const { name, icon, isDrawn, state } = nameOf(page);
+    const { name, icon, state } = nameOf(page);
     node.replaceChildren();
-    node.insertBefore(create('span', 'page-icon', [isDrawn ? sign(icon) : document.createTextNode(icon)]), null);
+    node.insertBefore(create('span', 'page-icon', [icon.sign ? sign(icon.sign) : document.createTextNode(icon.emoji)]), null);
     node.insertBefore(create('span', 'page-text', [document.createTextNode(state === 'trashed' ? `${name} (${labels.trashHint})` : name)]), null);
     if (isGone({ state })) node.setAttribute('data-gone', '');
     else node.removeAttribute('data-gone');

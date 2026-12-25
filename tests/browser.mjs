@@ -151,7 +151,8 @@ const tests = {
     await page.drag('css=.handle-grip', above(await page.first('.block', 0)));
     await page.becomes(page.blocks, ['Three', 'One', 'Two']);
     await page.drag(await page.first('.tree .page-text', 1), await page.first('.tree .page-text', 0));
-    await page.becomes(() => page.texts('.tree .page-text'), ['Drag'], 'The page should be inside the other one.');
+    await page.becomes(() => page.texts('.tree .page-text'), ['Drag', 'Getting started'], 'The page should be inside the other one, which opens.');
+    assert((await page.first('.tree .page-text', 1)).left > (await page.first('.tree .page-text', 0)).left);
 
     await page.add(GRID, 'Rows');
     for (const [place, name] of ['a', 'b', 'c'].entries()) {

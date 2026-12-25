@@ -1,5 +1,7 @@
 # The kinds of block that the menus offer, with their names and the words that find them. The words are the ones of the
 # original (`slash_menu_items` in `editor_plugins/slash_menu`).
+import "page_names.espuki" only [Icon].
+
 import "types" only [{_ in _}].
 
 import "workspace.espuki" only [PageKind].
@@ -47,12 +49,17 @@ Sum [
 # A page that goes inside the open one. It shows as a block, or as a mention in the text.
 Struct [$kind PageKind, $name U8String, $isBlock Boolean] → NewPage.
 
-Struct [$name U8String, $icon U8String, $words (List of U8String), $gives Choice] → KindChoice.
+Struct [$name U8String, $icon Icon, $words (List of U8String), $gives Choice] → KindChoice.
 
 core {
   choice U8String $name shown as U8String $icon found by U8String $words giving Choice $gives
 } KindChoice {
-  KindChoice [$name name, $icon icon, $words (words split by ", "), $gives gives]
+  KindChoice [
+    $name name,
+    $icon (Icon [$sign icon]),
+    $words (words split by ", "),
+    $gives gives
+  ]
 }.
 
 core {heading Integer $level} TextKind {TextKind [$heading (HeadingLevel of level)!]}.

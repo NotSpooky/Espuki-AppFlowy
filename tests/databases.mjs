@@ -71,6 +71,22 @@ async function importFile(page, file) {
 }
 
 const tests = {
+  // On a slow computer the page can hear a second press before it shows what the first one opened.
+  async 'should have only the last thing that two quick presses open'() {
+    const { app, page } = await withNew('Grid', { delay: 30 });
+    for (const [first, last, title] of [['Filter', 'Change icon', 'Change icon'], ['Change icon', 'Filter', 'Filter']]) {
+      page.press(first);
+      page.press(last);
+      await page.settled();
+      assert.equal(page.all((node) => node.localName === 'dialog').length, 1);
+      assert(page.dialog().textContent.startsWith(title), page.dialog().textContent.slice(0, 40));
+      page.press('Close');
+      await page.settled();
+      assert(!page.dialog());
+    }
+    await app.stop();
+  },
+
   async 'should start a grid with the fields and the rows of the original, and keep what a person writes'() {
     const now = await withNew('Grid');
     const { page, folder } = now;

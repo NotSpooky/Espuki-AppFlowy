@@ -188,6 +188,10 @@ are corrected now. `tests/browser.mjs` checks most of them again when there is a
 | The panel of a gallery was far from it, with its images as large as the panel | It has no layout |
 | The signs of the buttons were letters and emojis of each computer. The app draws them now (`ui/signs.css`) | It draws nothing |
 | Cards on a phone had only the borders of their sides, and a box without the name of its field | It has no layout |
+| A grid with a chosen cell had a blue line around its whole area, in pieces | It has no layout |
+| A page that went inside a closed one seemed to disappear. The other one opens now | The test opened it before it looked |
+| The emoji 🙂 showed as the sign of "Change icon", and so did the icon 📌 of a page | The tests read a sign and an emoji as the same letter |
+| On a phone, "No Date" of a calendar was cut and the name of the month took two lines | It has no layout |
 
 A finger can drag pages, rows and cards after a long press, in the browsers that do it themselves: Safari on an iPhone, and
 Chrome on Android. The original does the same with a long press. For the others there are the menus. A block has no button to

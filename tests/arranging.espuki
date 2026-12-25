@@ -75,7 +75,8 @@ core {empty group} FilterGroup {FilterGroup [$isAny false, $filters [], $groups 
 # The cells that a new row gets under a filter with others inside.
 core {cells of a new row under FilterGroup $group} U8String {
   (original grid) with settings {_ with the filters group} → database.
-  (cells that pass in (main view of database) of database) map {U8String of ((_ $cell) match {_ $name})}; separated by ","
+  # No row of the view passes, so the new one is the first.
+  (cells that pass in ((main view of database) with [$rows []]) of database for a new (row 9)) map {U8String of ((_ $cell) match {_ $name})}; separated by ","
 }.
 
 # How many of seven rows a filter lets pass, when one of them has 75 minutes (`time_filter_test.rs`).
@@ -246,7 +247,7 @@ core {calculation cases} (List of Case) {
 
 core {new cells under NaturalNumber $place where Condition $condition} U8String {
   (original grid) with settings {_ with [$filters [Filter [$field (field place), $condition condition]]]} → database.
-  (cells that pass in (main view of database) of database) map {
+  (cells that pass in (main view of database) of database for a new (row 9)) map {
     _ → cell.
     (((field (cell $field) of database)! $column) having (cell $cell) for (row 0))! → column.
     text of (row 0) with ((row (row 0) of database)! $times) in column

@@ -184,6 +184,7 @@ import "moments.espuki" only [{minutes on the clock of _}, TimeFormat, DateForma
 import "table_actions.espuki" only [{_ after _ with _ at _}].
 
 import "table_editor.espuki" only [
+  {no table panel},
   {_ with the related _ of _ at _},
   {editor of _ of the page _ with _ at _},
   {_ with _ done},
@@ -1232,24 +1233,30 @@ core {App $app deleting (List of Trashed) $pages} Step {
   (known alone) and then (Task [$forget gone])
 }.
 
-core {App $app dropping PageId $page at DropPlace $place} WorkspaceChange? {
+# A page moved to the end of another one, which opens so that the person sees where the page went.
+core {App $app putting PageId $page inside PageId $holder} App {
+  app $workspace → workspace.
+  (((page of workspace) is there) and ((holder of workspace) is there)) match [
+    $true {moving page to (end of holder in workspace) in workspace},
+    $false {nothing}
+  ] → (WorkspaceChange?) change.
+  change match [$none {app}, $some {(app changing [_]) with holder expanded}]
+}.
+
+core {App $app dropping PageId $page at DropPlace $place} App {
   app $workspace → workspace.
   place match [
     $before {
       _ → next.
       ((next of workspace) is there) match [
-        $true {moving page to (place before next in workspace) in workspace},
-        $false {nothing}
+        $true {app trying (moving page to (place before next in workspace) in workspace)},
+        $false {app}
       ]
     },
-    $inside {
-      _ → holder.
-      ((holder of workspace) is there) match [
-        $true {moving page to (end of holder in workspace) in workspace},
-        $false {nothing}
-      ]
-    },
-    $atEnd {moving page to (end of (chosen space in app) in workspace) in workspace}
+    $inside {app putting page inside _},
+    $atEnd {
+      app trying (moving page to (end of (chosen space in app) in workspace) in workspace)
+    }
   ]
 }.
 
@@ -1737,10 +1744,37 @@ core {App $after following its blocks since App $before} App {
   ]
 }.
 
+core {PageId $page has a panel in App $app} Boolean {
+  (database of page in app) match [$none {false}, $some {not (((_ $editor) $panel) equals (no table panel))}]
+}.
+
+# Two quick presses can each open something before the page shows the first answer. Only one thing is over the page at a time,
+# so the one that was there before goes away, as after a press beside it.
+core {App $after with one thing over it since App $before} App {
+  (pages with open databases in after) keep {_ has a panel in after} → pages.
+  not ((after $dialog) equals (no dialog)) → hasDialog.
+  (((length of pages) equals 0) or (((length of pages) equals 1) and (not hasDialog))) match [
+    $true {after},
+    $false {
+      (hasDialog and ((before $dialog) equals (no dialog))) match [
+        $true {nothing},
+        $false {first of ((pages keep {not (_ has a panel in before)}) followed by pages)}
+      ] → (PageId?) kept.
+      (pages keep {not (kept equals _)}) fold from (kept match [$none {after}, $some {after without a dialog}]) {
+        _ → step.
+        step $accumulated → now.
+        (database of (step $item) in now)! → open.
+        now with (open with [$editor ((open $editor) with [$panel (no table panel)])]) of (step $item)
+      }
+    }
+  ]
+}.
+
 core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
-  (step with [$app (((step $app) unless the lock of ready) following its blocks since ready)]) reading the databases of its document; _ reading the related databases
+  (((step $app) unless the lock of ready) following its blocks since ready) with one thing over it since ready → next.
+  (step with [$app next]) reading the databases of its document; _ reading the related databases
 }.
 
 core {App $app answering AppEvent $event at Moment $moment} Step {
@@ -1913,7 +1947,10 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $none {app},
         $some {
           _ → page.
-          app if page is there after {moving page to (end of parent in _) in _}
+          parent match [
+            $none {app if page is there after {moving page to (end of nothing in _) in _}},
+            $some {(app putting page inside _) without a dialog}
+          ]
         }
       ]; _ alone
     },
@@ -1932,9 +1969,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $none {app alone},
         $some {
           ((_ of (app $workspace)) is there) match [
-            $true {
-              ((app trying (app dropping (app $dragged)! at place)) with [$dragged nothing]) alone
-            },
+            $true {((app dropping (app $dragged)! at place) with [$dragged nothing]) alone},
             $false {(app with [$dragged nothing]) alone}
           ]
         }
