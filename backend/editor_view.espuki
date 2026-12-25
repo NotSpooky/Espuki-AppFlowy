@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "optionals" only [{_ has a value}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "sheets_view.espuki" only [{reminders with _ for a time _ as _ in _ sending _}].
@@ -71,8 +73,6 @@ import "json_values.espuki" only [{json from _}].
 import "kinds.espuki".
 
 import "labels.espuki" only [Labels].
-
-import "lists.espuki" only [{_ is there}].
 
 import "rich_text.espuki" only [{page of _}, TextStyle].
 
@@ -339,7 +339,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
       $div [
         $class [
           "toolbar",
-          "for-letters" when (not (isCaret or ((block of the panel of editor) is there)))
+          "for-letters" when (not (isCaret or ((block of the panel of editor) has a value)))
         ],
         $role "toolbar",
         $ariaLabel (labels $toolbar),
@@ -499,7 +499,7 @@ core {
     $button [
       $class "wide",
       $role "switch",
-      $ariaChecked (clock is there),
+      $ariaChecked (clock has a value),
       $onclick (doing (EditorCommand [
         $dated (named with the time (clock match [$none {(ClockTime?) of (morning)}, $some {nothing}]))
       ]))
@@ -521,7 +521,7 @@ core {
         ] []
       }
     ],
-    reminders with (named $reminder) for a time (clock is there) as times in labels sending {doing (EditorCommand [$dated (named with [$reminder _])])},
+    reminders with (named $reminder) for a time (clock has a value) as times in labels sending {doing (EditorCommand [$dated (named with [$reminder _])])},
     $button [$class "wide", $onclick (doing (EditorCommand [$dated nothing]))] (labels $removeMention)
   ]
 }.

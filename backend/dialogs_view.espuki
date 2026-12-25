@@ -1,5 +1,9 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "texts" only [{_ has the text _}, {lowercase of _}].
+
+import "optionals" only [{_ has a value}].
+
 import "markdown_lines.espuki" only [{_ is blank}].
 
 import "signs.espuki" only [{drawing of _}].
@@ -31,8 +35,6 @@ import "menu_parts.espuki" only [{backgrounds in _}].
 
 import "editor_commands.espuki" only [EditorCommand].
 
-import "lists.espuki" only [{_ is there}].
-
 import "emojis.espuki".
 
 import "html/html.espuki".
@@ -44,8 +46,6 @@ import "identifiers.espuki" only [PageId].
 import "json" only [Json].
 
 import "json_values.espuki" only [{json from _}].
-
-import "texts.espuki" only [{_ has _}, {small letters of _}].
 
 import "labels.espuki" only [Labels].
 
@@ -77,7 +77,7 @@ core {
 
 # Whether the page that a person sees is a document, and this one.
 core {PageId $page is the open document in App $app} Boolean {
-  ((page in (app $shown)) equals page) and ((editor in app) is there); _ and ((database in app) equals nothing)
+  ((page in (app $shown)) equals page) and ((editor in app) has a value); _ and ((database in app) equals nothing)
 }.
 
 core {menu of PageId $page in App $app} (Html of AppEvent) {
@@ -188,9 +188,9 @@ core {icon picker with U8String $search in Labels $labels} (Html of AppEvent) {
 core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
-  small letters of search → wanted.
+  lowercase of search → wanted.
   ((spaces of workspace) followed by (order of workspace)) keep {
-    (page can go inside (_) in workspace) and ((small letters of (name of ((_ of workspace)! $content) in labels)) has wanted)
+    (page can go inside (_) in workspace) and ((lowercase of (name of ((_ of workspace)! $content) in labels)) has the text wanted)
   } → places.
   sheet (labels $movePageTo) in labels around [
     search field search called (labels $searchPages),
@@ -577,7 +577,7 @@ core {search for Finding $finding in App $app} (Html of AppEvent) {
     $p [$class "quiet", $role "status"] ((finding $isBroken) match [
       $true {labels $searchBroken},
       $false {
-        ((app $query) is there) match [
+        ((app $query) has a value) match [
           $true {isEmpty match [$true {""}, $false {labels $lookingFor}]},
           $false {
             ((count equals 0) and (not isEmpty)) match [$true {labels $noSearchResult}, $false {""}]

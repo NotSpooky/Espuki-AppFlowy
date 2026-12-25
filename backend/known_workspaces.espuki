@@ -1,8 +1,8 @@
 # The workspaces of a person on this device: the name of each one and the folder with its files. The app opens one of them at a
 # time. The list is a file of its own, beside the first workspace.
-import "identifiers.espuki" only [{first workspace}, WorkspaceId].
+import "optionals" only [{_ has a value}, {_ or _}].
 
-import "lists.espuki" only [{_ is there}].
+import "identifiers.espuki" only [{first workspace}, WorkspaceId].
 
 # The folder where a person has a workspace. For the core it is only a text that the system understands.
 U8String → DataFolder.
@@ -31,7 +31,7 @@ core {all of KnownWorkspaces $known} (List of KnownWorkspace) {[known $first] fo
 core {WorkspaceId $id of KnownWorkspaces $known} KnownWorkspace? {first of (all of known) where {(_ $id) equals id}}.
 
 # The open one, or the first one when a file names one that is not there.
-core {open one of KnownWorkspaces $known} KnownWorkspace {((known $open) of known) match [$none {known $first}, $some {_}]}.
+core {open one of KnownWorkspaces $known} KnownWorkspace {((known $open) of known) or (known $first)}.
 
 core {KnownWorkspaces $known with KnownWorkspace $changed} KnownWorkspaces {
   {((_ $id) equals (changed $id)) match [$true {changed}, $false {_}]} → (Block [$input KnownWorkspace, $result KnownWorkspace]) replacing.
@@ -41,7 +41,9 @@ core {KnownWorkspaces $known with KnownWorkspace $changed} KnownWorkspaces {
   ]
 }.
 
-core {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {((id of known) is there) match [$true {known with [$open id]}, $false {known}]}.
+core {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {
+  ((id of known) has a value) match [$true {known with [$open id]}, $false {known}]
+}.
 
 core {KnownWorkspaces $known and WorkspaceId $id in DataFolder $folder} KnownWorkspaces {
   KnownWorkspace [$id id, $name "", $folder folder, $hasStarted false] → added.

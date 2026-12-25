@@ -1,19 +1,15 @@
 # Operations on lists that the language does not have, for items of any type.
 
-# The list with other items in the place of `count` of its items, from a position on. Every change of a text or of the
-# order of blocks and pages is one of these, and `tests/proofs/lists.espuki` proves that another one takes it back.
-core {
-  (List of (Type $item)) $items with (List of item) $added in the place of NaturalNumber $count at NaturalNumber $start
-} (List of item) {
-  (first start of items) followed by added; followed by (items without first (start plus count)!)
-}.
-
 # The items that a splice of `count` items at a position takes out.
+import "optionals" only [{_ or _}].
+
+import "algorithms" only [{_ with _ in the place of _ at _}].
+
 core {
   NaturalNumber $count items at NaturalNumber $start of (List of (Type $item)) $items
 } (List of item) {first count of (items without first start)}.
 
-core {((Type $item)?) $value is there} Boolean {not (value equals ((item?) of nothing))}.
+core {((Type $item)?) $value has a value} Boolean {not (value equals ((item?) of nothing))}.
 
 # The position of an item that a list has once, if it is there.
 core {position in (List of (Type $item)) $items of (item) $wanted} NaturalNumber? {
@@ -63,16 +59,14 @@ core {
           (place equals 0) match [
             $true {items},
             $false {
-              (left with moved after (item before (shown at (place minus 1)!) in left)) match [$none {items}, $some {_}]
+              (left with moved after (item before (shown at (place minus 1)!) in left)) or items
             }
           ]
         },
         $false {
           ((place plus 1)! at least (length of shown)) match [
             $true {items},
-            $false {
-              (left with moved after ((item?) [$some (shown at (place plus 1)!)])) match [$none {items}, $some {_}]
-            }
+            $false {(left with moved after ((item?) [$some (shown at (place plus 1)!)])) or items}
           ]
         }
       ]

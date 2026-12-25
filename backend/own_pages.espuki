@@ -1,6 +1,8 @@
 # Documents as pages of HTML, for the files that a person exports, and back. Any browser shows such a page, and the names of
 # its classes, which start with `af-`, say everything that the app needs to make the same document again. `ui/clipboard.js`
 # gives those names without their start as `$marks`. A page of another program has none, and `pasted_pages.espuki` reads it.
+import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
+
 import "reminder_times.espuki" only [{_ in words}, {text of the moment _}, {moment in _}].
 
 import "media.espuki" only [FileName].
@@ -14,8 +16,6 @@ import "markdown.espuki" only [{file in the address _}, {image source in _}].
 import "regions.espuki" only [{_ for _}, {usual column}].
 
 import "types" only [{variants of _}].
-
-import "lists.espuki" only [{_ is there}].
 
 import "pasted_pages.espuki" only [{raw letters of _}, PageElement, PagePart].
 
@@ -128,7 +128,7 @@ core {TextRun $run as html named by PageNamer $name} U8String {
       # The usual elements are for other programs.
       text in the tag "code" when (style $code); _ in the tag "s" when (style $strikethrough); _ in the tag "u" when (style $underline); _ in the tag "em" when (style $italic); _ in the tag "strong" when (style $bold) → styled.
       (style $link) match [$none {""}, $some {[" href=\"", html (U8String of _), "\""] separated by ""}] → address.
-      ((style $link) is there) match [$true {"a"}, $false {"span"}] → tag.
+      ((style $link) has a value) match [$true {"a"}, $false {"span"}] → tag.
       tag with (marks of style) around [styled] with the attributes address
     }
   ]
@@ -196,7 +196,7 @@ core {
       "aside" with (["callout", ["icon-", icon] separated by ""] followed by look) around (["<span>", html icon, "</span> ", "span" with ["text"] around [text]] followed by inside)
     },
     $code {
-      _ match [$none {""}, $some {_}] → language.
+      _ or "" → language.
       (language equals "") match [$true {""}, $false {["language-", language] separated by ""}] → mark.
       # Other programs look for the class of the language without a start.
       [
@@ -340,7 +340,7 @@ core {value after U8String $start in (List of U8String) $marks} U8String? {
 }.
 
 core {number in (List of U8String) $marks} Integer? {
-  (first of ((marks map {Integer from _}) keep {_ is there})) match [$none {nothing}, $some {_}]
+  (first of ((marks map {Integer from _}) keep {_ has a value})) match [$none {nothing}, $some {_}]
 }.
 
 core {variant of Type $sum named U8String? $name} sum? {
@@ -515,7 +515,7 @@ core {page readers} (List of PageReader) {
       $word "gallery",
       $makes {
         _ $marks → marks.
-        (marks keep {_ begins with "source-"}) map {source in [_]}; keep {_ is there}; map {_!} → images.
+        (marks keep {_ begins with "source-"}) map {source in [_]}; values in _ → images.
         BlockContent [$gallery (Gallery [$images images, $isGrid (marks have "grid")])]
       }
     ],

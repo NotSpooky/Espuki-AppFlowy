@@ -1,5 +1,7 @@
 # The grid of a database. The page only has the rows around the ones in sight, with empty space for the others, and
 # `ui/grid.js` says which ones are in sight. On a small screen each row is a card that opens its page (`ui/app.css`).
+import "optionals" only [{_ has a value}, {_ or _}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "cell_view.espuki".
@@ -22,7 +24,7 @@ import "json_values.espuki" only [{json from _}].
 
 import "labels.espuki" only [Labels].
 
-import "lists.espuki" only [{_ is there}, {position in _ of _}].
+import "lists.espuki" only [{position in _ of _}].
 
 import "table_editor.espuki".
 
@@ -230,7 +232,7 @@ core {foot of GridField $given in TableEditor $editor in Labels $labels} (Html o
             $span [$class "foot-name"] ([name of (given $field) in labels, " "] separated by ""),
             $span [$class "quiet"] (name of (_ $calculation) in labels),
             text " ",
-            $strong [] (result match [$none {""}, $some {_}])
+            $strong [] (result or "")
           ]
         }
       ]
@@ -266,7 +268,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
     $window (editor $window),
     $row chosen,
     $text ((editor $selected) match [$none {""}, $some {text at _ in (database seen in editor)}]),
-    $isWriting ((editor $writing) is there)
+    $isWriting ((editor $writing) has a value)
   ] → shown.
   $div [
     $class "grid",

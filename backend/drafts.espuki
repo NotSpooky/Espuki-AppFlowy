@@ -1,6 +1,8 @@
 # A change of a document while the app makes it: the steps that the commands of `editing.espuki` and
 # `shortcuts.espuki` share. A draft keeps every operation, so undo can take the change back and the disk gets only what
 # changed.
+import "optionals" only [{_ has a value}].
+
 import "blocks.espuki" only [
   {_ as _ has it},
   BlockContent,
@@ -24,8 +26,6 @@ import "document.espuki" only [
 ].
 
 import "identifiers.espuki" only [BlockId, Names, {_ after giving _}, {new block _ after _}].
-
-import "lists.espuki" only [{_ is there}].
 
 import "rich_text.espuki" only [RichText, TextStyle, {_ within _}, {no text}, {part of _ from _ until _}].
 
@@ -63,7 +63,7 @@ core {draft of Document $document with Selection? $selection and Names $names} D
 
 core {Draft $draft doing Operation $operation} Draft {
   (draft $document) after operation → next.
-  assert (next is there) because "The operations that the app makes fit the document that it has.".
+  assert (next has a value) because "The operations that the app makes fit the document that it has.".
   draft with [$document next!, $operations ((draft $operations) followed by [operation])]
 }.
 

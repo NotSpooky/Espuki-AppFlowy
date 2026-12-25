@@ -1,5 +1,7 @@
 # The languages of the app, with the names that the original gives them (`packages/flowy_infra/lib/language.dart`), and the texts
 # of one of them. `tools/translations.mjs` takes these texts from the original. What a language does not have stays in English.
+import "optionals" only [{_ or _}].
+
 import "types" only [{fields of _}].
 
 import "labels.espuki" only [Labels, {english labels}].
@@ -49,9 +51,7 @@ core {languages} (List of Language) {
   ]
 }.
 
-core {language with the code U8String $code} Language {
-  (first of (languages) where {(_ $code) equals code}) match [$none {english}, $some {_}]
-}.
+core {language with the code U8String $code} Language {(first of (languages) where {(_ $code) equals code}) or english}.
 
 # The texts of a language, which `ui/language.js` brings, with the names of its months and days, which the browser knows. They
 # stay on the disk, so the next start has them at once.
@@ -66,7 +66,7 @@ core {labels with (Map [$key U8String, $value U8String]) $words} Labels {
   english labels → usual.
   Labels ((fields of Labels)! map {
     _ $name → name.
-    name ((words at (U8String of name)) match [$none {usual name}, $some {_}])
+    name ((words at (U8String of name)) or (usual name))
   })
 }.
 

@@ -1,25 +1,8 @@
-# Letters without a difference between large and small ones, for searches.
+# Letters without a difference between large and small ones, for searches that count places.
+import "texts" only [{lowercase of _}].
 
-# The number between a large letter and its small one: the alphabets of Latin, Greek and Cyrillic have them in this order.
-core {way from NaturalNumber $code to its small letter} NaturalNumber {
-  ((code at least 65) and (code at most 90)) or (((code at least 192) and (code at most 222)) and (not (code equals 215))) → isLatin.
-  ((code at least 913) and (code at most 937)) or ((code at least 1040) and (code at most 1071)) → isOther.
-  (isLatin or isOther) match [
-    $true {32},
-    $false {((code at least 1024) and (code at most 1039)) match [$true {80}, $false {0}]}
-  ]
-}.
-
-# A text with small letters, for searches.
+# A text with small letters, and one for each of its letters, so a place in it is the same place in the text. The library
+# gives two letters for the one with a point of Turkish (`İ`).
 core {small letters of U8String $text} U8String {
-  U8String of (((List of Char) of text) map {
-    _ → letter.
-    NaturalNumber of letter → code.
-    (way from code to its small letter) → way.
-    (way equals 0) match [$true {letter}, $false {(Char of (code plus way)!)!}]
-  })
-}.
-
-core {U8String $text has U8String $part} Boolean {
-  (part equals "") match [$true {true}, $false {(length of (text split by part)) greater than 1}]
+  U8String of (((List of Char) of text) map {((List of Char) of (lowercase of _)) at 0})
 }.

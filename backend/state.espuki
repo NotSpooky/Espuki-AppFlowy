@@ -1,5 +1,11 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "texts.espuki" only [{small letters of _}].
+
+import "html/requests.espuki" only [{trimmed _}].
+
+import "optionals" only [{_ or _}, {values in _}, {_ has a value}].
+
 import "markdown_lines.espuki" only [{_ is blank}].
 
 import "drafts.espuki" only [{empty _}].
@@ -80,8 +86,6 @@ import "known_workspaces.espuki" only [
   FolderProblem
 ].
 
-import "texts.espuki" only [{small letters of _}].
-
 import "trails.espuki" only [
   {_ going forward from _},
   {_ going back from _},
@@ -155,8 +159,6 @@ import "block_actions.espuki" only [{_ choosing _ at _}, {copies of _ with _}].
 
 import "blocks.espuki" only [{new _ around _}, ImageSource, Picture, Attachment, BlockContent, BlockTree].
 
-import "conversions.espuki" only [{trimmed _}].
-
 import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
 
 import "database.espuki" only [WeekStart, Database, DatabaseOperation, {row _ of _}].
@@ -197,7 +199,7 @@ import "kept.espuki".
 
 import "labels.espuki" only [Labels].
 
-import "lists.espuki" only [{_ without the _}, {_ is there}].
+import "lists.espuki" only [{_ without the _}].
 
 import "markdown.espuki" only [{blocks in the markdown _}].
 
@@ -481,7 +483,7 @@ Sum [
 
 # Whether an event only has to do with what is in a page, so the tree of pages stays as it is.
 core {AppEvent $event is only about the text} Boolean {
-  (($said in event) is there) or (($command in event) is there); _ or (($table in event) is there); _ or (($media in event) is there)
+  (($said in event) has a value) or (($command in event) has a value); _ or (($table in event) has a value); _ or (($media in event) has a value)
 }.
 
 # --- Tasks ---
@@ -682,7 +684,7 @@ core {App $app opening PageSpot $wanted} Step {
   Spot [$page (wanted $page)] → spot.
   place of (app $shown) → left.
   app $tabs → tabs.
-  ((app $problem) is there) match [
+  ((app $problem) has a value) match [
     $true {app alone},
     $false {
       (tab at spot beside the open one of tabs) match [
@@ -713,7 +715,7 @@ core {App $app showing the trash} Step {
 
 # The app after a step of its tabs, which can show a page, the trash or nothing.
 core {App $app after TabsStep? $step} Step {
-  (((app $problem) is there) or (step equals nothing)) match [
+  (((app $problem) has a value) or (step equals nothing)) match [
     $true {app alone},
     $false {
       app with [$tabs (step! $tabs)] → next.
@@ -728,7 +730,7 @@ core {App $app after TabsStep? $step} Step {
 }.
 
 core {App $app opening PageId $page in a new tab} Step {
-  (((app $problem) is there) or (not ((page page in (app $workspace)) is there))) match [
+  (((app $problem) has a value) or (not ((page page in (app $workspace)) has a value))) match [
     $true {app alone},
     $false {
       (app with [$tabs ((app $tabs) with a new one at (place of (app $shown)))]) loading (whole page page)
@@ -740,7 +742,7 @@ core {App $app opening PageId $page in a new tab} Step {
 core {App $app with tabs of its pages} App {
   app $workspace → workspace.
   app with [
-    $tabs ((app $tabs) among {_ match [$page {(page _ in workspace) is there}, $trash {true}]})
+    $tabs ((app $tabs) among {_ match [$page {(page _ in workspace) has a value}, $trash {true}]})
   ]
 }.
 
@@ -842,7 +844,7 @@ core {App $app at PageSpot $spot} App {
         $none {app},
         $some {
           _ → database.
-          ((row row of ((database $editor) $database)) is there) match [
+          ((row row of ((database $editor) $database)) has a value) match [
             $false {app},
             $true {
               app with (database with [$editor ((database $editor) with [$row row])]) of (spot $page)
@@ -935,7 +937,7 @@ core {pages with open databases in App $app} (List of PageId) {
   (document in app) match [
     $none {own},
     $some {
-      (_ $databases) keep {(database in _) is there}; map {_ $page} → inner.
+      (_ $databases) keep {(database in _) has a value}; map {_ $page} → inner.
       own followed by inner
     }
   ]
@@ -959,7 +961,7 @@ core {databases to read in App $app} (List of PageId) {
           $some {
             _ → page.
             (page of (app $workspace)) match [$none {false}, $some {((_ $content) $kind) is a database}] → isThere.
-            ((pages contains page) or ((database of the block page page in app) is there)) or ((page in (app $shown)) equals page) → isKnown.
+            ((pages contains page) or ((database of the block page page in app) has a value)) or ((page in (app $shown)) equals page) → isKnown.
             (isThere and (not isKnown)) match [$true {pages followed by [page]}, $false {pages}]
           }
         ]
@@ -970,9 +972,7 @@ core {databases to read in App $app} (List of PageId) {
 
 # --- The databases that the open ones link to ---
 
-core {open databases in App $app} (List of OpenDatabase) {
-  (pages with open databases in app) map {database of _ in app}; keep {_ is there}; map {_!}
-}.
+core {open databases in App $app} (List of OpenDatabase) {(pages with open databases in app) map {database of _ in app}; values in _}.
 
 # The pages that the fields of the open databases link to and that the app did not try to read. A database can link to
 # itself, and it has its own rows already.
@@ -1109,7 +1109,7 @@ core {App $app changing (List of WorkspaceChange) $changes} App {
     step $accumulated → now.
     step $item → change.
     ((now $workspace) after change) → next.
-    assert (next is there) because "The changes that the app makes fit the workspace that it has.".
+    assert (next has a value) because "The changes that the app makes fit the workspace that it has.".
     now with [$workspace next!, $unsaved ((now $unsaved) followed by [change])]
   }
 }.
@@ -1149,8 +1149,8 @@ core {
 }.
 
 core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment $now} Step {
-  (parent match [$none {true}, $some {(_ of (app $workspace)) is there}]) → hasPlace.
-  (((app $problem) is there) or (not hasPlace)) match [
+  (parent match [$none {true}, $some {(_ of (app $workspace)) has a value}]) → hasPlace.
+  (((app $problem) has a value) or (not hasPlace)) match [
     $true {app alone},
     $false {
       names for a page after ((app $names) after giving 1) → names.
@@ -1220,7 +1220,7 @@ core {App $app after the archive message ArchiveMessage $message at Moment $now}
 }.
 
 core {text of the blocks in the markdown U8String $text with Names $names} U8String {
-  (blocks in the file text as (ImportFormat [$markdown nothing])) match [$none {[]}, $some {_}] → trees.
+  (blocks in the file text as (ImportFormat [$markdown nothing])) or [] → trees.
   text of a new page with ((copies of trees with names) $trees)
 }.
 
@@ -1235,9 +1235,9 @@ core {
   (app with [$incoming [], $archive (empty archive)]) without a dialog → ready.
   pages of archive called (trimmed (title of the file file)) → pages.
   number of pages in pages → count.
-  (((app $problem) is there) or ((archive is too large) or (count equals 0))) match [
+  (((app $problem) has a value) or ((archive is too large) or (count equals 0))) match [
     $true {
-      (((app $problem) is there) match [
+      (((app $problem) has a value) match [
         $true {ready},
         $false {
           ready telling ((archive is too large) match [$true {labels $largeArchive}, $false {labels $noArchive}])
@@ -1363,7 +1363,7 @@ core {App $app after FileMessage $message at Moment $now} Step {
     $part {
       _ → part.
       (app $incoming) followed by [part $text] → parts.
-      ((app $problem) is there) match [
+      ((app $problem) has a value) match [
         $true {(app with [$incoming []]) alone},
         $false {
           ((length of parts) greater than (largest number of parts)) match [
@@ -1386,7 +1386,7 @@ core {name shown for U8String $name in App $app} U8String {(name is blank) match
 # A copy of a page with the ones inside it, right after it. It opens, as in the original.
 core {App $app duplicating PageId $page} Step {
   app $workspace → workspace.
-  ((page of workspace) is there) and (not ((app $problem) is there)) → canCopy.
+  ((page of workspace) has a value) and (not ((app $problem) has a value)) → canCopy.
   canCopy match [
     $false {app alone},
     $true {
@@ -1405,7 +1405,7 @@ core {App $app duplicating PageId $page} Step {
 }.
 
 core {App $app throwing away PageId $page} Step {
-  ((page of (app $workspace)) is there) match [
+  ((page of (app $workspace)) has a value) match [
     $false {(app without a dialog) alone},
     $true {
       names in (tree of page in (app $workspace)) → gone.
@@ -1437,7 +1437,7 @@ core {App $app deleting (List of Trashed) $pages} Step {
 # A page moved to the end of another one, which opens so that the person sees where the page went.
 core {App $app putting PageId $page inside PageId $holder} App {
   app $workspace → workspace.
-  (((page of workspace) is there) and ((holder of workspace) is there)) match [
+  (((page of workspace) has a value) and ((holder of workspace) has a value)) match [
     $true {moving page to (end of holder in workspace) in workspace},
     $false {nothing}
   ] → (WorkspaceChange?) change.
@@ -1449,7 +1449,7 @@ core {App $app dropping PageId $page at DropPlace $place} App {
   place match [
     $before {
       _ → next.
-      ((next of workspace) is there) match [
+      ((next of workspace) has a value) match [
         $true {app trying (moving page to (place before next in workspace) in workspace)},
         $false {app}
       ]
@@ -1540,7 +1540,7 @@ core {App $app giving its page the icon U8String? $icon} App {
   (app $dialog) match [
     $icon {
       _ $page → page.
-      ((page of (app $workspace)) is there) match [
+      ((page of (app $workspace)) has a value) match [
         $true {
           (app changing [giving page the icon icon in (app $workspace)]) without a dialog
         },
@@ -1626,7 +1626,7 @@ core {
       before after action with (layout words in (app $labels) with weeks from (first day of the week in app)) at now → next.
       (length of (next $unsaved)) greater than (length of (before $unsaved)) → hasChanged.
       ((next $row) equals (before $row)) → stays.
-      ((hasChanged and (page is locked in app)) or ((not stays) and ((app $problem) is there))) match [
+      ((hasChanged and (page is locked in app)) or ((not stays) and ((app $problem) has a value))) match [
         $true {app alone},
         $false {
           app with (database with [$editor next]) of page → alone.
@@ -1685,7 +1685,7 @@ core {
     $visited {
       _ → visited.
       # The database can be gone since the page drew the link.
-      ((page of (app $workspace)) is there) and (((visited $page) of (app $workspace)) is there) → isThere.
+      ((page of (app $workspace)) has a value) and (((visited $page) of (app $workspace)) has a value) → isThere.
       isThere match [
         $true {
           app opening (PageSpot [$page (visited $page), $row (visited $row), $block nothing])
@@ -1748,7 +1748,7 @@ core {App $app without the document of RowPage $row because U8String $problem} A
 core {
   App $app if PageId $page is there after (Block [$input Workspace, $result WorkspaceChange?]) $change
 } App {
-  ((page of (app $workspace)) is there) match [
+  ((page of (app $workspace)) has a value) match [
     $true {(app trying (change of (app $workspace))) without a dialog},
     $false {app without a dialog}
   ]
@@ -1766,7 +1766,7 @@ core {names in App $app} PageNamer {{_ by its name in app}}.
 
 # The dialog with the document of the open page as a file.
 core {App $app exporting its document as ExportFormat $format} App {
-  ((($export in (app $dialog)) is there) and ((editor in app) is there)) match [
+  ((($export in (app $dialog)) has a value) and ((editor in app) has a value)) match [
     $false {app},
     $true {
       ($export in (app $dialog))! → dialog.
@@ -1992,7 +1992,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
           (message $action) match [
             $menuAccepted {changed taking the chosen item at moment},
             $openedPage {
-              ((_ of (app $workspace)) is there) match [$true {changed opening _}, $false {changed alone}]
+              ((_ of (app $workspace)) has a value) match [$true {changed opening _}, $false {changed alone}]
             },
             [
               $looked,
@@ -2057,7 +2057,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $openedSpot {
       _ → spot.
       # What a search found can be gone since then.
-      ((page (spot $page) in (app $workspace)) is there) match [$true {app opening spot}, $false {app alone}]
+      ((page (spot $page) in (app $workspace)) has a value) match [$true {app opening spot}, $false {app alone}]
     },
     $openedInTab {app opening _ in a new tab},
     $choseTab {app after ((app $tabs) opening _ at (place of (app $shown)))},
@@ -2091,7 +2091,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $collapsedAll {
       _ → page.
-      ((page of (app $workspace)) is there) match [
+      ((page of (app $workspace)) has a value) match [
         $true {
           (app with (names in (tree of page in (app $workspace))) collapsed) without a dialog
         },
@@ -2169,7 +2169,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       (app $dragged) match [
         $none {app alone},
         $some {
-          ((_ of (app $workspace)) is there) match [
+          ((_ of (app $workspace)) has a value) match [
             $true {((app dropping (app $dragged)! at place) with [$dragged nothing]) alone},
             $false {(app with [$dragged nothing]) alone}
           ]
@@ -2318,12 +2318,12 @@ core {reminders in App $app} (List of Reminder) {
   (app $reminders) keep {
     _ → reminder.
     page of reminder → page.
-    (page of (app $workspace)) is there → isInTree.
+    (page of (app $workspace)) has a value → isInTree.
     (((reminder $key) $place) match [$text {_ $row}, $cell {(RowId?) of (_ $row)}]) → (RowId?) row.
     (row equals nothing) match [
       $true {true},
       $false {
-        (database of page in app) match [$none {true}, $some {(row row! of ((_ $editor) $database)) is there}]
+        (database of page in app) match [$none {true}, $some {(row row! of ((_ $editor) $database)) has a value}]
       }
     ] → hasRow.
     isInTree and hasRow
@@ -2432,7 +2432,7 @@ core {App $app with the workspaces KnownWorkspaces $known} App {app with [$devic
 
 # While a save fails, the app stays in the workspace that has the changes.
 core {App $app going to the workspace WorkspaceId $id} App {
-  ((app $problem) is there) match [
+  ((app $problem) has a value) match [
     $true {app},
     $false {(app with the workspaces (((app $device) $known) opening id)) without a dialog}
   ]
@@ -2461,7 +2461,7 @@ core {App $app using the folder of its dialog} Step {
           _ → folder.
           (open one of ((app $device) $known)) $folder → now.
           ((question $isMove) and (folder is inside now)) → isInside.
-          (isInside or ((app $problem) is there)) match [
+          (isInside or ((app $problem) has a value)) match [
             $true {
               (app asking for the folder again because (FolderProblem [$inside nothing])) alone
             },
@@ -2529,7 +2529,7 @@ core {App $app asking for texts} Step {
     $none {app alone},
     $some {
       _ → finding.
-      ((app $query) is there) match [
+      ((app $query) has a value) match [
         $true {app alone},
         $false {
           Query [
@@ -2597,7 +2597,7 @@ core {items of Finding $finding in App $app} (List of FoundItem) {
   app $workspace → workspace.
   ((length of words) equals 0) match [
     $true {
-      ((app $settings) $recent) keep {(_ of workspace) is there}; map {FoundItem [$spot (whole page _), $row nothing, $excerpt nothing]}
+      ((app $settings) $recent) keep {(_ of workspace) has a value}; map {FoundItem [$spot (whole page _), $row nothing, $excerpt nothing]}
     },
     $false {
       first (most pages by name) of (pages named with words in app); map {FoundItem [$spot (whole page _), $row nothing, $excerpt nothing]} → names.
@@ -2683,7 +2683,7 @@ core {App $app moving files after MediaMessage $message at Moment $now} Step {
       ready with [$next ((ready $next) followed by more)] → longer.
       app with [$media longer] → next.
       # Without a file on its way, the first one starts. A task of one that was read before does no harm.
-      ((longer $sending) is there) match [$true {next alone}, $false {next loading the next file}]
+      ((longer $sending) has a value) match [$true {next alone}, $false {next loading the next file}]
     },
     $got {
       _ → got.
@@ -3001,7 +3001,7 @@ core {value of Type $wanted in the file U8String $text holding U8String $what} (
 # What has to go to the disk after an event. After a save that failed, nothing goes there until the person or a timer
 # tries again, and everything stays in the state.
 core {saving App $app at Moment $now} Saving {
-  ((app $problem) is there) match [
+  ((app $problem) has a value) match [
     $true {Saving [$app app, $saves []]},
     # The document of a row goes before its database, which never names one that is not on the disk.
     $false {

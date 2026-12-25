@@ -1,5 +1,7 @@
 # What the keys of a writer do to a document, with the rules of the original: Enter, Backspace, Delete, Tab, typing over a
 # selection and the styles. Each function gives the draft after it.
+import "optionals" only [{_ or _}, {_ has a value}].
+
 import "blocks.espuki" only [
   BlockContent,
   {_ with _ looking as _},
@@ -18,7 +20,7 @@ import "drafts.espuki".
 
 import "identifiers.espuki" only [BlockId].
 
-import "lists.espuki" only [{_ is there}, {position in _ of _}].
+import "lists.espuki" only [{position in _ of _}].
 
 import "regions.espuki" only [{_ and _ are in one region of _}, {_ with something in _}, {region of _ in _}].
 
@@ -84,7 +86,7 @@ core {range of Selection $selection in Document $document} Range? {
       order of document → order.
       position in order of (anchor $block) → first.
       position in order of (focus $block) → second.
-      ((first is there) and (second is there)) match [
+      ((first has a value) and (second has a value)) match [
         $false {nothing},
         $true {
           (first! less than second!) match [
@@ -184,11 +186,11 @@ core {Draft $draft without the blocks of Range $range} Draft {
       start writing rest in kept at offset in the place of ((size of text) minus offset)! → joined.
       (range $blocks) without first 1 → removed.
       removed fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → gone.
-      flattened ((reversed removed) map {(inside of _ in joined) keep {not ((gone at _) is there)}}) → orphans.
+      flattened ((reversed removed) map {(inside of _ in joined) keep {not ((gone at _) has a value)}}) → orphans.
       ((kind of kept in joined) is indentable) match [$true {first place in kept}, $false {after kept in joined}] → place.
       joined gathering orphans at place → gathered.
       removed keep {
-        (parent of _ in gathered) match [$none {true}, $some {not ((gone at _) is there)}]
+        (parent of _ in gathered) match [$none {true}, $some {not ((gone at _) has a value)}]
       } → outermost.
       (groups of outermost in gathered) fold from gathered {(_ $accumulated) removing (_ $item)}; _ with the caret at offset of kept
     }
@@ -228,7 +230,7 @@ core {last written in (List of BlockId) $blocks of Draft $draft} BlockId? {
       deeper match [
         $some {deeper},
         $none {
-          ((written block in draft) is there) match [$true {block}, $false {last written in (blocks without last 1) of draft}]
+          ((written block in draft) has a value) match [$true {block}, $false {last written in (blocks without last 1) of draft}]
         }
       ]
     }
@@ -240,7 +242,7 @@ core {first written in (List of BlockId) $blocks of Draft $draft} BlockId? {
     $none {nothing},
     $some {
       _ → block.
-      ((written block in draft) is there) match [
+      ((written block in draft) has a value) match [
         $true {block},
         $false {
           (first written in (inside of block in draft) of draft) match [$some {_}, $none {first written in (blocks without first 1) of draft}]
@@ -264,7 +266,7 @@ core {written before BlockId $block in Draft $draft} BlockId? {
         $none {nothing},
         $some {
           _ → holder.
-          ((written holder in draft) is there) match [$true {holder}, $false {written before holder in draft}]
+          ((written holder in draft) has a value) match [$true {holder}, $false {written before holder in draft}]
         }
       ]
     }
@@ -327,7 +329,7 @@ core {kind before TextKind $kind at the start} TextKind? {
     [$bulleted, $numbered, $todo, $quote, $heading] {paragraph},
     $toggle {
       _ → toggle.
-      ((toggle $level) is there) match [$true {TextKind [$toggle (toggle with [$level nothing])]}, $false {nothing}]
+      ((toggle $level) has a value) match [$true {TextKind [$toggle (toggle with [$level nothing])]}, $false {nothing}]
     },
     [$paragraph, $callout, $code] {nothing}
   ]
@@ -348,7 +350,7 @@ core {Draft $draft joining BlockId $block to the one before} Draft {
 core {Draft $draft leaving BlockId $block for BlockId $before} Draft {
   size of ((written before in draft)! $text) → offset.
   siblings of block in draft → siblings.
-  (region of block in draft) is there → isInside.
+  (region of block in draft) has a value → isInside.
   # The first line of a cell or a column stays, and so does its caret.
   (isInside and ((first of siblings) equals block)) match [
     $true {draft},
@@ -369,7 +371,7 @@ core {BlockId $block is the last one inside a written block in Draft $draft} Boo
     $none {false},
     $some {
       _ → holder.
-      ((last of (inside of holder in draft)) equals block) and ((written holder in draft) is there)
+      ((last of (inside of holder in draft)) equals block) and ((written holder in draft) has a value)
     }
   ]
 }.
@@ -396,7 +398,7 @@ core {Draft $draft with backspace} Draft {
       selection $focus → focus.
       (written (focus $block) in draft) match [
         $none {
-          (((focus $block) of (draft $document)) is there) and (selection is a caret) → isDivider.
+          (((focus $block) of (draft $document)) has a value) and (selection is a caret) → isDivider.
           isDivider match [
             $true {draft without the block (focus $block)},
             $false {draft without the selection}
@@ -628,14 +630,12 @@ core {Draft $draft with a new line} Draft {
 core {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
   blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → chosen.
   blocks keep {
-    (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]
+    (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) has a value)}]
   }
 }.
 
 # The first group of blocks inside the same one: the ones that Tab moves together, as in the original.
-core {level of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
-  (first of (groups of (outermost of blocks in draft) in draft)) match [$none {[]}, $some {_}]
-}.
+core {level of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {(first of (groups of (outermost of blocks in draft) in draft)) or []}.
 
 core {Draft $draft indenting (List of BlockId) $blocks} Draft {
   level of blocks in draft → moved.
@@ -871,7 +871,7 @@ core {TextStyle $style after StyleChange $change} TextStyle {
 Struct [$block BlockId, $from NaturalNumber, $text RichText] → Piece.
 
 core {pieces of Range $range in Draft $draft} (List of Piece) {
-  (range $blocks) keep {(written _ in draft) is there}; map {
+  (range $blocks) keep {(written _ in draft) has a value}; map {
     _ → block.
     (written block in draft)! $text → text.
     (block equals (first block of range)) match [$true {(range $from) within text}, $false {0}] → from.

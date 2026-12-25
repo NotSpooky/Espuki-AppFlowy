@@ -1,14 +1,14 @@
 # Cells as text and back, and what happens to a column when its field gets another type. The rules are the ones of the
 # original (`src/services/field/type_options` of `rust-lib/flowy-database2`).
+import "texts" only [{trimmed _}, {lowercase of _}].
+
+import "optionals" only [{_ has a value}, {_ or _}, {values in _}].
+
 import "amounts.espuki" only [{_ as _} as {_ shown as _}, {amount in _ as _}].
 
 import "columns.espuki".
 
 import "identifiers.espuki" only [Names, OptionId, RowId, {_ after giving _}, {new option _ after _}].
-
-import "texts.espuki" only [{small letters of _}].
-
-import "lists.espuki" only [{_ is there}].
 
 import "moments.espuki" only [{_ as _}, Moment, {day in _}, {day of _}, {time in _}, {time of _}].
 
@@ -40,7 +40,7 @@ core {Moment $moment shown in MomentShape $shape} U8String {
 core {option OptionId $id in (List of SelectOption) $options} SelectOption? {first of options where {(_ $id) equals id}}.
 
 # The options of a cell that still exist, in the order in which the person chose them.
-core {options (List of OptionId) $ids in (List of SelectOption) $options} (List of SelectOption) {ids map {option _ in options}; keep {_ is there}; map {_!}}.
+core {options (List of OptionId) $ids in (List of SelectOption) $options} (List of SelectOption) {ids map {option _ in options}; values in _}.
 
 core {options of Cell? $cell in Column $column} (List of SelectOption) {
   cell match [
@@ -97,14 +97,14 @@ core {names of the parts of Cell $cell} U8String? {
 }.
 
 core {names of the parts of RowId $row in Column $column} U8String {
-  (cell of row in column) match [$none {""}, $some {(names of the parts of _) match [$none {""}, $some {_}]}]
+  (cell of row in column) match [$none {""}, $some {(names of the parts of _) or ""}]
 }.
 
 # What a person reads in a cell, as a file and a search have it.
 core {text of RowId $row with RowTimes $times in Column $column} U8String {
   cell of row in column → cell.
   column match [
-    [$text, $url] {((_ $cells) at row) match [$none {""}, $some {_}]},
+    [$text, $url] {((_ $cells) at row) or ""},
     $number {
       _ → numbers.
       ((numbers $cells) at row) match [$none {""}, $some {_ shown as (numbers $settings)}]
@@ -129,7 +129,7 @@ core {text of RowId $row with RowTimes $times in Column $column} U8String {
 
 # --- From text ---
 
-core {truth in U8String $text} Boolean {["yes", "true", "1"] contains (small letters of text)}.
+core {truth in U8String $text} Boolean {["yes", "true", "1"] contains (lowercase of text)}.
 
 core {seconds in U8String $text} Integer? {
   # A number of seconds since 1970, from 2001 on, as the original reads it.
@@ -164,15 +164,6 @@ core {date in U8String $text} DateCell? {
 
 core {names in U8String $text} (List of U8String) {(text split by ",") map {trimmed _}; keep {not (_ equals "")}}.
 
-core {trimmed U8String $text} U8String {
-  (List of Char) of text → letters.
-  (letters numbered) keep {not ([" ", "\t"] contains (U8String of ((List of Char) of [_ $item])))}; map {_ $index} → kept.
-  (first of kept) match [
-    $none {""},
-    $some {U8String of (letters from _ until ((last of kept)! plus 1)!)}
-  ]
-}.
-
 core {option colors} (List of OptionColor) {
   [
     OptionColor [$purple nothing],
@@ -200,7 +191,7 @@ core {
     step $accumulated → growing.
     growing $grown → grown.
     step $item → name.
-    (((growing $known) at name) is there) match [
+    (((growing $known) at name) has a value) match [
       $true {growing},
       $false {
         (option colors) at (remainder of (length of (grown $options)) divided by 8) → color.
@@ -270,11 +261,11 @@ core {cell in U8String $text for FieldKind $kind} Cell? {
         $checkbox {Cell [$checkbox (truth in text)]},
         $single {
           _ → options.
-          (names in text) map {option named _ in options}; keep {_ is there}; first of _; match [$none {nothing}, $some {Cell [$single (_! $id)]}]
+          (names in text) map {option named _ in options}; keep {_ has a value}; first of _; match [$none {nothing}, $some {Cell [$single (_! $id)]}]
         },
         $multiple {
           _ → options.
-          (names in text) map {option named _ in options}; keep {_ is there}; map {_! $id} → ids.
+          (names in text) map {option named _ in options}; keep {_ has a value}; map {_! $id} → ids.
           ((length of ids) equals 0) match [$true {nothing}, $false {Cell [$multiple ids]}]
         },
         [$checklist, $media, $duration, $relation, $rollup, $created, $modified] {nothing}
@@ -409,7 +400,7 @@ core {Field $field turned into FieldKind $wanted after Names $names} RetypedFiel
     _ → step.
     step $accumulated → column.
     step $item → pair.
-    (column having (cell in (pair $second) for kind) for (pair $first)) match [$none {column}, $some {_}]
+    (column having (cell in (pair $second) for kind) for (pair $first)) or column
   } → filled.
   rows fold from (field $earlier) {
     _ → step.
@@ -421,7 +412,7 @@ core {Field $field turned into FieldKind $wanted after Names $names} RetypedFiel
       $none {cells},
       $some {
         _ → cell.
-        ((kept is there) and (kept equals (text of row with (no times) in before))) match [$true {cells}, $false {cells with row as cell}]
+        ((kept has a value) and (kept equals (text of row with (no times) in before))) match [$true {cells}, $false {cells with row as cell}]
       }
     ]
   } → known.
@@ -431,16 +422,14 @@ core {Field $field turned into FieldKind $wanted after Names $names} RetypedFiel
     step $accumulated → column.
     step $item → entry.
     ((cell of (entry $key) in column) equals nothing) match [
-      $true {
-        (column having (entry $value) for (entry $key)) match [$none {column}, $some {_}]
-      },
+      $true {(column having (entry $value) for (entry $key)) or column},
       $false {column}
     ]
   } → column.
   (entries of known) keep {
     _ → entry.
     cell of (entry $key) in column → cell.
-    (cell equals nothing) or (((names of the parts of (entry $value)) is there) and (not (cell equals (entry $value))))
+    (cell equals nothing) or (((names of the parts of (entry $value)) has a value) and (not (cell equals (entry $value))))
   } → left.
   RetypedField [
     $field (Field [

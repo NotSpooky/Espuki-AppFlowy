@@ -13,7 +13,7 @@ most expensive ones come first in each section. Each note says what the app need
   true]})` stops the program when a name is there twice. A set of names, or the first place of each name, still needs a
   fold with `_ with _ as _`, as in `lists.espuki` and `arranging.espuki`. A form that keeps the last value would be
   enough.
-- **Asking for a variant.** `$link in value` gives an optional, so `is there` answers whether a value has that variant, but
+- **Asking for a variant.** `$link in value` gives an optional, so `has a value` answers whether a value has that variant, but
   not for a variant with `Nothing`, where both answers look the same. `kind equals (FieldKind [$text nothing])` answers it
   there, and the compiler checks the name. This app found that late and asked for the name of a kind in lists of texts,
   and the new kind for files was missing in one of these lists, which no check could see.
@@ -42,6 +42,11 @@ most expensive ones come first in each section. Each note says what the app need
   through them again. In the profile, `_ at _ is one of _` alone takes 13% of the time.
 - **`sha256 of _`.** 8 MB take 0.3 seconds, and the C library behind Python takes 0.004. The app needs it for each line of its
   files, so it is a third of the time to open a large one: `sha256 of (utf8 bytes of text)`.
+
+- **The first item of a slice in a loop.** `markdown_lines.espuki` looked for the next place of a sign with `first of (places
+  without first (boundary in places where {_ less than start}))`, for a list inside a map of a struct. A line with 100,000 of
+  `**a ` took 8 seconds, and 0.3 seconds with `places at found` in its place, so the slice seems to copy the rest of the list
+  each time. A small program with the same words is only a little slower, so the reason is not clear.
 
 - **Checking the whole app without `espuki serve`.** `espuki check backend/browser.espuki` takes 13 to 35 seconds, and with
   the process of `serve` 1 to 8 after a change. The app has about 29,000 lines of Espuki.

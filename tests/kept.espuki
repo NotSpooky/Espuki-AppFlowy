@@ -1,5 +1,7 @@
 # What the app reads from files that are whole, cut or damaged. Losing what a person wrote is worse than an error, so a
 # file with something wrong in it never gives a document with less.
+import "optionals" only [{_ or _}].
+
 import "types" only [{_ in _}].
 
 import "../backend/database.espuki" only [{all filters in _}, {filters of _}, {cell of _ and _ in _}].
@@ -119,7 +121,7 @@ core {what the old database has} U8String {
       (database $views) at 0 → view.
       (view $rows) at 0 → row.
       [
-        (cell of row and (database $primary) in database) match [$none {"empty"}, $some {($text in _) match [$none {"no text"}, $some {_}]}],
+        (cell of row and (database $primary) in database) match [$none {"empty"}, $some {($text in _) or "no text"}],
         [
           U8String of (length of (all filters in (filters of (view $settings)))),
           " filter"

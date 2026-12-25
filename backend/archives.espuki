@@ -1,6 +1,10 @@
 # The pages in a ZIP file that a person imports: what Notion exports, or any folders with Markdown and CSV files. The page
 # unpacks the file (`ui/archive.js`), so the paths here are only names, and no path of a stranger reaches the disk. The rules
 # are the ones of the original (`collab-importer` and `collab-database/src/template/csv.rs` of AppFlowy-Collab).
+import "texts" only [{lowercase of _}, {trimmed _}].
+
+import "optionals" only [{_ has a value}, {_ or _}].
+
 import "emojis.espuki" only [{_ is an emoji}].
 
 import "markdown_lines.espuki" only [{_ without first _}, {link at the start of _}, FoundLink, {_ is blank}].
@@ -27,15 +31,13 @@ import "html/addresses.espuki" only [{text of address part _}].
 
 import "identifiers.espuki" only [{new page _ after _}, Names, PageId, RowId].
 
-import "lists.espuki" only [{_ are different}, {_ is there}].
+import "lists.espuki" only [{_ are different}].
 
 import "media.espuki" only [{_ is an image}].
 
 import "moments.espuki" only [Moment].
 
 import "rich_text.espuki" only [{_ begins with _}].
-
-import "texts.espuki" only [{small letters of _}].
 
 # A file with text, by its path in the ZIP file, such as `Plans/Trip 0123.md`.
 Struct [$path U8String, $text U8String] → ArchiveText.
@@ -90,7 +92,7 @@ core {folder U8String $name with (List of FoldedText) $texts} Folder {
     step $accumulated → known.
     step $item → folded.
     (folded $way) at 0 → first.
-    (known at first) match [$none {[]}, $some {_}] → (List of FoldedText) others.
+    (known at first) or [] → (List of FoldedText) others.
     known with first as (others followed by [folded with [$way ((folded $way) without first 1)]])
   } → inside.
   Folder [
@@ -215,7 +217,7 @@ core {
   ]
 }.
 
-core {free lines called U8String $title in FreeLines $free} (List of NaturalNumber) {(free at title) match [$none {[]}, $some {_}]}.
+core {free lines called U8String $title in FreeLines $free} (List of NaturalNumber) {(free at title) or []}.
 
 # The rows of a table with their documents: the ones whose title is the title of the row. Another one goes to a row whose
 # title starts its name, as in the original, and the longest title comes first. A row without a title starts every name.
@@ -293,7 +295,7 @@ core {
           # What was inside the document of a row goes inside the table.
           flattened (inside map {
             _ → page.
-            ((ofRows at (page $path)) is there) match [$true {page $inside}, $false {[page]}]
+            ((ofRows at (page $path)) has a value) match [$true {page $inside}, $false {[page]}]
           }) → others.
           [
             ArchivePage [
@@ -305,7 +307,7 @@ core {
           ]
         }
       ],
-      ((within is there) and ((document equals nothing) and (table equals nothing))) match [
+      ((within has a value) and ((document equals nothing) and (table equals nothing))) match [
         $false {[]},
         $true {
           ((length of inside) equals 0) match [
@@ -456,7 +458,7 @@ core {
         $some {
           _ → target.
           U8String of (target $id) → id.
-          (($table in ((target $page) $content)) is there) → isTable.
+          (($table in ((target $page) $content)) has a value) → isTable.
           (isAlone and (isTable or ((target $parent) equals (placed $id)))) match [
             $true {
               [
@@ -516,7 +518,7 @@ core {
     ]
   } → links.
   # A `!` right before a link makes it an image, and belongs to it.
-  (pieces paired with ((links without first 1) followed by [(FoundLink?) of nothing])) map {((_ $first) ends with "!") and ((_ $second) is there)} → signs.
+  (pieces paired with ((links without first 1) followed by [(FoundLink?) of nothing])) map {((_ $first) ends with "!") and ((_ $second) has a value)} → signs.
   (pieces numbered) map {
     _ → numbered.
     numbered $index → place.
@@ -609,7 +611,7 @@ core {
 # --- Tables ---
 
 # What a cell says, since Notion writes the names of files as parts of an address.
-core {plain cell U8String $text} U8String {(text of address part text) match [$none {text}, $some {_}]}.
+core {plain cell U8String $text} U8String {(text of address part text) or text}.
 
 # The files of a cell, or nothing when one of its names is none of them.
 core {
@@ -629,8 +631,8 @@ core {
   first 10 of (texts keep {not (_ equals "")}) → cells.
   length of cells → count.
   # Half of them are enough for a file and for a date.
-  ((count divided by 2) at most (length of (cells keep {(files in the cell _ of the file path among targets) is there}))) and (cells any {(files in the cell _ of the file path among targets) is there}) → areFiles.
-  length of (cells keep {(date in _) is there}) → dates.
+  ((count divided by 2) at most (length of (cells keep {(files in the cell _ of the file path among targets) has a value}))) and (cells any {(files in the cell _ of the file path among targets) has a value}) → areFiles.
+  length of (cells keep {(date in _) has a value}) → dates.
   cells map {trimmed _} → words.
   flattened (cells map {(_ split by ",") map {trimmed _}}) → parts.
   first of ((List of (Struct [$isIt Boolean, $kind FieldKind])) of [
@@ -645,7 +647,7 @@ core {
       $kind (FieldKind [$url nothing])
     ],
     [
-      $isIt (words all {["yes", "no", "1", "0", "true", "false"] contains (small letters of _)}),
+      $isIt (words all {["yes", "no", "1", "0", "true", "false"] contains (lowercase of _)}),
       $kind (FieldKind [$checkbox nothing])
     ],
     [
@@ -672,9 +674,7 @@ Struct [
 core {
   Field $field typed by its cells of the file U8String $path among LinkTargets $targets for (List of RowId) $rows after Names $names
 } RetypedField {
-  rows map {
-    (cell of _ in (field $column)) match [$none {""}, $some {($text in _) match [$none {""}, $some {_}]}]
-  } → texts.
+  rows map {(cell of _ in (field $column)) match [$none {""}, $some {($text in _) or ""}]} → texts.
   kind for the cells texts of the file path among targets → kind.
   (kind equals (FieldKind [$media nothing])) match [
     $false {field as kind after names},

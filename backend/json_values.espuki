@@ -8,6 +8,8 @@
 # their own functions can make, such as an identifier or a link, go through those functions, so a text from outside never
 # becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
 # how a type is written changes both.
+import "optionals" only [{_ has a value}].
+
 import "known_workspaces.espuki" only [DataFolder].
 
 import "blocks.espuki" only [BlockStyle, TextKind, WrittenBlock, {_ with _ looking as _}, {usual look}].
@@ -17,8 +19,6 @@ import "media.espuki" only [FileName, {file name from _}].
 import "identifiers.espuki".
 
 import "json".
-
-import "lists.espuki" only [{_ is there}].
 
 import "moments.espuki" only [Day].
 
@@ -33,7 +33,7 @@ import "workspace.espuki" only [PageKind].
 Struct [$name U8String, $value JsonText?] → Member.
 
 core {object with (List of Member) $members} JsonText {
-  json of ((members keep {(_ $value) is there}) fold from ((Map [$key U8String, $value JsonText]) of []) {
+  json of ((members keep {(_ $value) has a value}) fold from ((Map [$key U8String, $value JsonText]) of []) {
     _ → step.
     (step $accumulated) with ((step $item) $name) as ((step $item) $value)!
   })
@@ -272,7 +272,7 @@ core {plain value of Type $wanted in Json $given} wanted? {
       }) → parts.
       (members map {
         _ $name → name.
-        (parts name) is there
+        (parts name) has a value
       }) → found.
       (((kind of given) equals (JsonKind [$object nothing])) and (found all {_})) match [
         $false {nothing},
@@ -290,7 +290,7 @@ core {plain value of Type $wanted in Json $given} wanted? {
         $none {nothing},
         $some {
           _ map {value of item in _} → found.
-          (found all {_ is there}) match [$true {found map {_!}}, $false {nothing}]
+          (found all {_ has a value}) match [$true {found map {_!}}, $false {nothing}]
         }
       ]
     },

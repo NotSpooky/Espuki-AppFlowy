@@ -2,11 +2,11 @@
 # as `table 160 200:red head-row head-column`, with `row` and `cell` inside; `columns` with `column 50` inside; an image
 # with where it is, its width and its alignment, as `image https://appflowy.com/a.png 50 center`; a file with its name in
 # the folder, its size and the name that it had; and `outline`, `page a1` and `database a1`.
+import "optionals" only [{_ has a value}].
+
 import "../../backend/blocks.espuki".
 
 import "../../backend/identifiers.espuki" only [{page identifier from _}].
-
-import "../../backend/lists.espuki" only [{_ is there}].
 
 import "../../backend/media.espuki" only [{file name from _}].
 
@@ -48,7 +48,7 @@ core {words for the look BlockStyle $look} U8String {
   [
     (look $background) match [$none {""}, $some {word of _}],
     (look $alignment) match [$none {""}, $some {word of _}],
-    ((look $direction) is there) match [$true {"rtl"}, $false {""}]
+    ((look $direction) has a value) match [$true {"rtl"}, $false {""}]
   ] keep {not (_ equals "")} → words.
   ((length of words) equals 0) match [$true {""}, $false {":" joined with (words separated by ",")}]
 }.
@@ -57,7 +57,7 @@ core {number in (List of U8String) $words} Integer? {
   (first of (words where the word is a number)) match [$none {nothing}, $some {Integer from _}]
 }.
 
-core {(List of U8String) $words where the word is a number} (List of U8String) {words keep {(Integer from _) is there}}.
+core {(List of U8String) $words where the word is a number} (List of U8String) {words keep {(Integer from _) has a value}}.
 
 core {picture in (List of U8String) $words} Picture {
   words at 0 → place.
@@ -141,7 +141,7 @@ core {
   (first of ((makers for the look look) keep {(_ $word) equals word})) match [$none {nothing}, $some {(_ $makes) of (text split by " ")}]
 }.
 
-core {(List of U8String) $words where the width is a number} (List of U8String) {words keep {(NaturalNumber from ((_ split by ":") at 0)) is there}}.
+core {(List of U8String) $words where the width is a number} (List of U8String) {words keep {(NaturalNumber from ((_ split by ":") at 0)) has a value}}.
 
 # The words of a block without a text.
 core {words for BlockContent $content} U8String {

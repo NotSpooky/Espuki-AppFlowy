@@ -1,12 +1,12 @@
 # The search in the files of the pages. The original gives this work to a package (`rust-lib/flowy-search`), so what it finds
 # comes here from the rule: a text has every word of the query, in small or capital letters.
+import "optionals" only [{_ has a value}].
+
 import "../backend/identifiers.espuki" only [PageId, {names from _}, {new page _ after _}].
 
 import "../backend/kept.espuki" only [{whole file of _}].
 
 import "../backend/searching.espuki".
-
-import "../backend/lists.espuki" only [{_ is there}].
 
 import "algorithms" only [{_ repeated _}].
 
@@ -63,6 +63,11 @@ core {cases} (List of Case) {
     it should "find a word in small and capital letters" giving (texts with "SHOES" in (document)) as "Green <Shoes>\nSocks and <shoes>",
     it should "need every word in the same text" giving (texts with "shoes socks" in (document)) as "Socks and <shoes>",
     it should "find letters with signs" giving (texts with "ärger" in (document)) as "Inside: <ÄRGER>",
+    # The small form of `İ` is two letters.
+    it should "keep the places after a letter whose small form is longer" giving (texts with "shoes" in (IndexedFile [
+      $texts [indexed "İİ Shoes" at (TextPlace [$row (FoundRow [$row (row 0), $title "A"])])],
+      $documents []
+    ])) as "A: İİ <Shoes>",
     it should "find a part of a word" giving (texts with "ock" in (document)) as "S<ock>s and shoes",
     it should "find nothing without the words" giving (texts with "boots" in (document)) as "",
     it should "find the words of a row in its different cells" giving (texts with "facebook appflowy yes" in (grid)) as "A: A · $1 · 2022/03/14 · Google,<Facebook> · Yes · AppFlowy website - https://www.appflowy.io · First thing",
@@ -75,7 +80,7 @@ core {cases} (List of Case) {
     ])) as "Long: … words many words many words many words <shoes> and more and more and more and more and more and more and more and more and more and more and more and more and more an…",
     it should "look in the documents of rows, with the title of the row" giving (written ((found with "socks") $found)) as "<Socks> and shoes\nA: <Socks> and shoes",
     it should "make an index without looking for anything" giving (written ((found with " ") $found)) as "",
-    it should "keep the texts of a file" giving (((index of (found with "socks") for (SearchedFile [$page (page 0), $row nothing])) is there) match [$true {"kept"}, $false {"gone"}]) as "kept",
+    it should "keep the texts of a file" giving (((index of (found with "socks") for (SearchedFile [$page (page 0), $row nothing])) has a value) match [$true {"kept"}, $false {"gone"}]) as "kept",
     it should "forget the files that changed" giving ((((found with "socks") with [
       $index (((found with "socks") $index) without [SearchedFile [$page (page 0), $row nothing]])
     ]) lacks (page 0)) match [$true {"gone"}, $false {"kept"}]) as "gone"

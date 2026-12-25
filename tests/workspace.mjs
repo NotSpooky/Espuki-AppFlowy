@@ -460,6 +460,8 @@ const tests = {
     const folder = await newFolder();
     const { app, page } = await open(folder);
     const other = await start(program, folder);
+    // The pages of a test share one `fetch`, so nothing of a page is on its way when another one takes it.
+    await page.settled();
     const stopped = await openPage(other.line.replace('Open ', ''));
     await stopped.until(() => stopped.has('Another program of AppFlowy has this workspace.'), 'the message of the second program');
     // A page without its program would look for another one.
@@ -467,9 +469,11 @@ const tests = {
     await other.stop();
     page.show();
     await add(page, 'One');
+    await page.settled();
     const second = await openPage(app.line.replace('Open ', ''));
     await second.until(() => second.tree().join() === 'One,Getting started', 'the workspace in the second page');
     await add(second, 'Two');
+    await second.settled();
     page.show();
     page.press('Add a new page');
     await page.until(() => page.has('This workspace is open in another window.'), 'the message in the first page');

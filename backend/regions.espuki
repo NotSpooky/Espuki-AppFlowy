@@ -1,6 +1,8 @@
 # The parts of a document that writing does not cross: each cell of a table, each column, and everything outside of them.
 # Blocks move freely inside one, and a text never joins one of another part. A cell and a column always have a block, so
 # there is always a place to write.
+import "optionals" only [{_ or _}].
+
 import "blocks.espuki" only [
   {new _ around _},
   BlockContent,
@@ -118,13 +120,13 @@ core {whole BlockTree $tree} (List of BlockTree) {
   (tree $content) match [
     $table {
       _ → shape.
-      (maximum of ((tree $inside) map {cells in _})) match [$none {0}, $some {_}] → count.
+      (maximum of ((tree $inside) map {cells in _})) or 0 → count.
       (count equals 0) match [
         $true {[]},
         $false {
           (0 until (Integer of count)!) map {
             _ → place.
-            (first of ((shape $columns) without first (NaturalNumber of place)!)) match [$none {usual column}, $some {_}]
+            (first of ((shape $columns) without first (NaturalNumber of place)!)) or (usual column)
           } → columns.
           [
             tree with [

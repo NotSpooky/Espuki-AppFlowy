@@ -1,6 +1,10 @@
 # What a view of a database shows: the rows that its filters let pass, in the order of its sorts, in their groups, and the
 # calculations below its columns. The rules are the ones of the original (`services/filter`, `services/sort`,
 # `services/group` and `services/calculations` of `rust-lib/flowy-database2`).
+import "optionals" only [{values in _}, {_ has a value}, {_ or _}].
+
+import "texts" only [{_ has the text _}, {lowercase of _}].
+
 import "durations.espuki" only [{duration in _}].
 
 import "types" only [{_ in _}].
@@ -24,10 +28,6 @@ import "database.espuki".
 
 import "identifiers.espuki" only [OptionId, RowId].
 
-import "texts.espuki" only [{_ has _}, {small letters of _}].
-
-import "lists.espuki" only [{_ is there}].
-
 import "moments.espuki" only [
   Day,
   {_ moved by _},
@@ -48,14 +48,14 @@ core {U8String $text ends with U8String $end} Boolean {
 }.
 
 core {U8String $text passes TextCondition $how with U8String $value} Boolean {
-  small letters of text → given.
-  small letters of value → wanted.
+  lowercase of text → given.
+  lowercase of value → wanted.
   wanted equals "" → isOpen.
   how match [
     $is {isOpen or (given equals wanted)},
     $isNot {isOpen or (not (given equals wanted))},
-    $contains {isOpen or (given has wanted)},
-    $doesNotContain {isOpen or (not (given has wanted))},
+    $contains {isOpen or (given has the text wanted)},
+    $doesNotContain {isOpen or (not (given has the text wanted))},
     $startsWith {isOpen or (given begins with wanted)},
     $endsWith {isOpen or (given ends with wanted)},
     $isEmpty {given equals ""},
@@ -73,7 +73,7 @@ core {Amount? $amount passes NumberCondition $how with U8String $value} Boolean 
   decimal in value → wanted.
   how match [
     $isEmpty {amount equals nothing},
-    $isNotEmpty {amount is there},
+    $isNotEmpty {amount has a value},
     $equal {amount being {_ equals 0} beside wanted},
     $notEqual {amount being {not (_ equals 0)} beside wanted},
     $greater {amount being {_ greater than 0} beside wanted},
@@ -117,7 +117,7 @@ core {
 core {Day? $day passes DateCondition $how with Day? $value and Day? $end} Boolean {
   how match [
     $isEmpty {day equals nothing},
-    $isNotEmpty {day is there},
+    $isNotEmpty {day has a value},
     $on {day being {_ equals 0} from value},
     $before {day being {_ less than 0} from value},
     $after {day being {_ greater than 0} from value},
@@ -172,7 +172,7 @@ core {day of RowId $row in Column $column of Database $database} Day? {
 
 core {written RowId $row in Column $column} U8String {
   column match [
-    [$text, $url] {((_ $cells) at row) match [$none {""}, $some {_}]},
+    [$text, $url] {((_ $cells) at row) or ""},
     [
       $number,
       $date,
@@ -236,7 +236,7 @@ core {RowId $row is checked in Column $column} Boolean {
 
 core {items of RowId $row in Column $column} (List of ChecklistItem) {
   column match [
-    $checklist {((_ $cells) at row) match [$none {[]}, $some {_}]},
+    $checklist {((_ $cells) at row) or []},
     [
       $checkbox,
       $number,
@@ -649,7 +649,7 @@ core {option of GroupKey $key} OptionId? {key match [$option {_}, [$none, $check
 core {
   cell for GroupKey $to after GroupKey $from with Cell? $before in Column $column
 } Cell? {
-  ($multiple in column) is there → isMultiple.
+  ($multiple in column) has a value → isMultiple.
   isMultiple match [
     $true {
       option of from → old.
@@ -667,7 +667,7 @@ core {
         $day {
           _ → day.
           # Nobody can set when a row was created or changed.
-          (($date in column) is there) match [$true {date cell on day}, $false {nothing}]
+          (($date in column) has a value) match [$true {date cell on day}, $false {nothing}]
         }
       ]
     }
@@ -687,7 +687,7 @@ core {LargeInteger $digits with NaturalNumber $places places as a result} U8Stri
 core {
   result of Calculation $calculation for (List of RowId) $rows in Column $column of Database $database
 } U8String {
-  rows map {amount of _ in column}; keep {_ is there}; map {_!} → amounts.
+  rows map {amount of _ in column}; values in _ → amounts.
   largest places of amounts → places.
   amounts map {digits of _ with places places} → numbers.
   length of numbers → count.
@@ -794,13 +794,13 @@ core {cell that passes Filter $filter in Database $database} Cell? {
       option match [
         $none {nothing},
         $some {
-          (($multiple in column) is there) match [$true {Cell [$multiple [_]]}, $false {Cell [$single _]}]
+          (($multiple in column) has a value) match [$true {Cell [$multiple [_]]}, $false {Cell [$single _]}]
         }
       ]
     },
     $date {
       _ → condition.
-      ((($date in column) is there) and ((condition $value) is there)) match [
+      ((($date in column) has a value) and ((condition $value) has a value)) match [
         $false {nothing},
         $true {
           (condition $value)! → day.
@@ -841,7 +841,7 @@ core {cells that pass in View $view of Database $database for a new RowId $row} 
         (((field (filter $field) of database)! $column) having cell for row) match [$none {nothing}, $some {FieldCell [$field (filter $field), $cell cell]}]
       }
     ]
-  }; keep {_ is there}; map {_!} → cells.
+  }; values in _ → cells.
   # Two filters of one field give one cell.
   cells fold from ((List of FieldCell) of []) {
     _ → step.

@@ -1,5 +1,9 @@
 # The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
 # callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "texts" only [{lowercase of _}].
+
+import "optionals" only [{_ or _}, {_ has a value}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "sheets_view.espuki" only [{arrows for _ in _ sending _}].
@@ -11,10 +15,6 @@ import "json_values.espuki" only [{json from _}].
 import "html/widgets.espuki" only [{widget _ showing _}].
 
 import "transfers.espuki" only [MediaTarget].
-
-import "lists.espuki" only [{_ is there}].
-
-import "texts.espuki" only [{small letters of _}].
 
 import "menu_parts.espuki" only [
   {choice _ chosen _ sending _},
@@ -106,12 +106,12 @@ core {block menu for ChosenBlock $chosen in Labels $labels} (Html of AppEvent) {
     $ul [] [
       block action (labels $delete) shown as "🗑" doing (EditorCommand [$remove block]),
       block action (labels $duplicate) shown as "⧉" doing (EditorCommand [$duplicate block]),
-      (block action (labels $turnInto) shown as "↻" doing (EditorCommand [$showBlockKinds block])) when (kind is there),
+      (block action (labels $turnInto) shown as "↻" doing (EditorCommand [$showBlockKinds block])) when (kind has a value),
       (block action (labels $look) shown as "🎨" doing (EditorCommand [$showLook block])) when ((looks $hasColor) or (looks $hasAlignment)),
-      (block action (labels $editGallery) shown as "🎞" doing (EditorCommand [$showGallery block])) when (($gallery in content) is there),
+      (block action (labels $editGallery) shown as "🎞" doing (EditorCommand [$showGallery block])) when (($gallery in content) has a value),
       (block action (labels $changeIcon) shown as "🙂" doing (EditorCommand [$showIcon block])) when (kind match [$none {false}, $some {_ is a callout}]),
       (block action (labels $language) shown as "</>" doing (EditorCommand [$showLanguages block])) when (kind match [$none {false}, $some {_ is code}]),
-      (block action (labels $tableMenu) shown as "▦" doing (EditorCommand [$showTable ((chosen $cell) match [$none {block}, $some {_}])])) when ((chosen $cell) is there),
+      (block action (labels $tableMenu) shown as "▦" doing (EditorCommand [$showTable ((chosen $cell) or block)])) when ((chosen $cell) has a value),
       (block action (labels $besideAbove) shown as "◫" doing (EditorCommand [$beside block])) when (not (chosen $isFirst)),
       block action (labels $moveUp) shown as "↑" doing (EditorCommand [$up block]),
       block action (labels $moveDown) shown as "↓" doing (EditorCommand [$down block])
@@ -279,7 +279,7 @@ core {
       (language (labels $autoLanguage) chosen (now equals nothing) giving nothing for block) when ((panel $search) equals ""),
       group of (found map {
         _ → name.
-        language name chosen (now match [$none {false}, $some {(small letters of _) equals (small letters of name)}]) giving name for block
+        language name chosen (now match [$none {false}, $some {(lowercase of _) equals (lowercase of name)}]) giving name for block
       })
     ]
   ]

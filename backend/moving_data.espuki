@@ -1,6 +1,8 @@
 # Takes the files of a workspace to another folder, for example on another disk. Every file is a copy that is read again and
 # compared, no file of the new folder is ever overwritten, and the old folder keeps everything. The list of the workspaces
 # names the new folder only after the last file is there.
+import "optionals" only [{_ or _}].
+
 import "database.espuki" only [Database].
 
 import "files.espuki".
@@ -52,7 +54,7 @@ core {files that DataFile $copied names in (byte list) $bytes} (Result of (List 
     $row {[$succeeded (names of files in bytes)]},
     $page {
       _ → page.
-      (text from bytes) match [$none {""}, $some {_}] → text.
+      (text from bytes) or "" → text.
       (the file text holds a database) match [
         $false {[$succeeded (names of files in bytes)]},
         $true {

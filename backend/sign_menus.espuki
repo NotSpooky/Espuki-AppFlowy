@@ -1,14 +1,14 @@
 # The items of the menus that a sign opens: blocks for `/`, pages and days for `@`, and emojis for `:`. The limits and the
 # words are the ones of the original (`slash_menu_items`, `inline_actions/handlers`).
+import "optionals" only [{values in _}, {_ or _}].
+
+import "texts" only [{_ has the text _}, {lowercase of _}].
+
 import "reminder_times.espuki" only [ReminderChoice, NamedMoment].
 
 import "named_days.espuki" only [{_ as _ in _}].
 
-import "lists.espuki" only [{_ is there}].
-
 import "blocks.espuki" only [{new _ around _}, BlockContent, {_ can hold _}].
-
-import "texts.espuki" only [{_ has _}, {small letters of _}].
 
 import "regions.espuki" only [{around _ in _}].
 
@@ -55,12 +55,12 @@ core {mention choice U8String $name shown as Icon $icon of Mention $mention} Kin
 
 # Five pages, as in the original. Without letters, the first ones of the tree.
 core {pages for U8String $search from MenuSource $source} (List of KindChoice) {
-  small letters of search → wanted.
+  lowercase of search → wanted.
   source $workspace → workspace.
   source $labels → labels.
   (order of workspace) keep {
     _ → page.
-    (not ((source $page) equals page)) and ((small letters of (name of (page page in workspace)! in labels)) has wanted)
+    (not ((source $page) equals page)) and ((lowercase of (name of (page page in workspace)! in labels)) has the text wanted)
   }; first 5 of _; map {
     _ → page.
     (page page in workspace)! → content.
@@ -70,7 +70,7 @@ core {pages for U8String $search from MenuSource $source} (List of KindChoice) {
 
 # The databases of other pages that a block can show. They only come with letters, after the blocks of the menu.
 core {databases for U8String $search from MenuSource $source} (List of KindChoice) {
-  small letters of search → wanted.
+  lowercase of search → wanted.
   source $workspace → workspace.
   source $labels → labels.
   (search equals "") match [
@@ -98,7 +98,7 @@ core {databases for U8String $search from MenuSource $source} (List of KindChoic
           }
         ]
       } → choices.
-      choices keep {_ is there}; map {_!}; keep {(small letters of (_ $name)) has wanted}; first 5 of _
+      choices; values in _; keep {(lowercase of (_ $name)) has the text wanted}; first 5 of _
     }
   ]
 }.
@@ -107,15 +107,15 @@ core {databases for U8String $search from MenuSource $source} (List of KindChoic
 core {days for U8String $search from MenuSource $source} (List of KindChoice) {
   source $labels → labels.
   source $today → today.
-  small letters of search → wanted.
+  lowercase of search → wanted.
   [
     mention choice (labels $today) shown as (Icon [$sign "▤"]) of (Mention [$day today]),
     mention choice (labels $tomorrow) shown as (Icon [$sign "▤"]) of (Mention [$day (today moved by 1)]),
     mention choice (labels $yesterday) shown as (Icon [$sign "▤"]) of (Mention [$day (today moved by -1)])
   ] → near.
-  near keep {(small letters of (_ $name)) has wanted} → found.
+  near keep {(lowercase of (_ $name)) has the text wanted} → found.
   # The word for all of them, as in the original.
-  (((length of found) equals 0) and (wanted equals (small letters of (labels $dateOrReminder)))) match [$true {near}, $false {found}] → shown.
+  (((length of found) equals 0) and (wanted equals (lowercase of (labels $dateOrReminder)))) match [$true {near}, $false {found}] → shown.
   (day in search) match [
     $none {shown},
     $some {
@@ -135,11 +135,11 @@ core {reminders for U8String $search from MenuSource $source} (List of KindChoic
     [$name (labels $tomorrow), $day (today moved by 1)],
     [$name (labels $oneWeek), $day (today moved by 7)]
   ] → (List of (Struct [$name U8String, $day Day])) near.
-  small letters of search → wanted.
-  near keep {(small letters of (_ $name)) has wanted} → found.
-  small letters of (labels $reminder) → word.
+  lowercase of search → wanted.
+  near keep {(lowercase of (_ $name)) has the text wanted} → found.
+  lowercase of (labels $reminder) → word.
   # The word for reminders, or the start of it, with anything after it.
-  ([small letters of (labels $remind), word] any {wanted begins with _}) or (word begins with wanted) → isWord.
+  ([lowercase of (labels $remind), word] any {wanted begins with _}) or (word begins with wanted) → isWord.
   (((length of found) equals 0) and isWord) match [$true {near}, $false {found}] → shown.
   (written followed by shown) map {
     _ → offered.
@@ -240,4 +240,4 @@ core {chosen item of (List of KindChoice)? $items in Editor $editor} Choice? {
   ]
 }.
 
-core {(List of KindChoice)? $items or none} (List of KindChoice) {items match [$none {[]}, $some {_}]}.
+core {(List of KindChoice)? $items or none} (List of KindChoice) {items or []}.

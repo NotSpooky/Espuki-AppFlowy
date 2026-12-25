@@ -1,15 +1,17 @@
 # What each action of a person does to an open database. `table_editor.espuki` has the parts of the changes.
+import "texts" only [{trimmed _}].
+
+import "optionals" only [{_ has a value}].
+
 import "columns.espuki".
 
 import "database.espuki".
 
 import "identifiers.espuki".
 
-import "lists.espuki" only [{_ with _ one place _ among _}, {_ is there}].
+import "lists.espuki" only [{_ with _ one place _ among _}].
 
 import "arranging.espuki" only [Group].
-
-import "conversions.espuki" only [{trimmed _}].
 
 import "moments.espuki" only [ClockTime, Moment, {time of _}].
 
@@ -23,7 +25,7 @@ core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor
     $moved {editor moving _ at now},
     $entered {
       # Enter opens the chosen cell, and ends what the person writes in it.
-      (((editor $writing) is there) or ((editor $selected) equals nothing)) match [
+      (((editor $writing) has a value) or ((editor $selected) equals nothing)) match [
         $true {editor without what it was writing at now},
         $false {
           (editor $selected)! → place.
@@ -36,7 +38,7 @@ core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor
       ]
     },
     $escaped {
-      (((editor $writing) is there) or (not ((editor $panel) equals (no table panel)))) match [
+      (((editor $writing) has a value) or (not ((editor $panel) equals (no table panel)))) match [
         $true {(editor without what it was writing at now) with [$panel (no table panel)]},
         $false {editor with [$selected nothing]}
       ]
@@ -264,7 +266,7 @@ core {
     $rowOpened {
       _ → row.
       (editor without what it was writing at now) without a panel; _ with [
-        $row (((row row of database) is there) match [$true {row}, $false {nothing}]),
+        $row (((row row of database) has a value) match [$true {row}, $false {nothing}]),
         $selected nothing
       ]
     },
@@ -388,14 +390,14 @@ core {
         $true {editor without what it was writing at now},
         $false {editor acting on (TableAction [$viewOpened id]) with words at now}
       ] → opened.
-      ((view id of database) is there) match [
+      ((view id of database) has a value) match [
         $true {opened with [$panel (TablePanel [$view nothing]), $typed ""]},
         $false {editor}
       ]
     },
     $viewOpened {
       _ → id.
-      ((view id of database) is there) match [
+      ((view id of database) has a value) match [
         $false {editor},
         $true {
           (editor without what it was writing at now) without a panel; _ with [
@@ -567,8 +569,8 @@ core {names of Type $wanted in (Type $given) $value} (List of wanted) {
 # Whether what an action is about is still there. The page can say something about a row or a field that went away right
 # before, for example with undo.
 core {TableAction $action is about what Database $database has} Boolean {
-  (names of RowId in action) all {(row _ of database) is there} → hasRows.
-  (names of FieldId in action) all {(field _ of database) is there} → hasFields.
+  (names of RowId in action) all {(row _ of database) has a value} → hasRows.
+  (names of FieldId in action) all {(field _ of database) has a value} → hasFields.
   hasRows and hasFields
 }.
 
@@ -579,7 +581,7 @@ core {
     $false {editor},
     $true {
       subject of action → subject.
-      (subject is there) and (subject equals (editor $subject)) → goesOn.
+      (subject has a value) and (subject equals (editor $subject)) → goesOn.
       (editor with [$goesOn goesOn]) acting on action with words at now → next.
       # An action that changed nothing has no change that the next one could go on with.
       goesOn or ((length of (next $unsaved)) greater than (length of (editor $unsaved))) → hasChanged.

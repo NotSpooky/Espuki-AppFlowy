@@ -1,6 +1,8 @@
 # The program that searches, as the app uses it: this same program with other arguments (`finder.espuki`). It reads the
 # files by itself, so a large one never holds up what a person writes. It ends when its input closes, also when the app
 # stops all at once.
+import "optionals" only [{_ or _}].
+
 import "known_workspaces.espuki" only [DataFolder].
 
 import "files.espuki" only [{tell the terminal _}].
@@ -89,9 +91,7 @@ shell {
 }.
 
 # What the program says about a problem, for the terminal.
-core {problem in (Result of (byte list) or SystemError) $read} U8String {
-  read match [$failed {""}, $succeeded {(text from _) match [$none {""}, $some {_}]}]
-}.
+core {problem in (Result of (byte list) or SystemError) $read} U8String {read match [$failed {""}, $succeeded {(text from _) or ""}]}.
 
 core {Finder? $finder is of the session of Home $home} Boolean {finder match [$none {false}, $some {(_ $number) equals (home $number)}]}.
 

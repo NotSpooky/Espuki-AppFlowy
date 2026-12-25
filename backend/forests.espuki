@@ -4,12 +4,11 @@
 # `Forest` is only the data while a change is on its way. `Document` and `Workspace` are the types whose functions promise
 # that nothing is in two places or inside itself: all of them go through the functions here, which give nothing when a
 # change does not fit.
-import "lists.espuki" only [
-  {_ is there},
-  {_ with _ in the place of _ at _},
-  {position in _ of _},
-  {_ items at _ of _}
-].
+import "algorithms" only [{_ with _ in the place of _ at _}].
+
+import "optionals" only [{_ has a value}].
+
+import "lists.espuki" only [{position in _ of _}, {_ items at _ of _}].
 
 # Something in its place: what it has inside, in order, and what it is inside of, if anything.
 core {Placed of Type $content named by Type $name} Type {Struct [$content content, $parent name?, $inside (List of name)]}.
@@ -146,7 +145,7 @@ core {
         _ → forest.
         added $id → id.
         rule of [$around (around those inside parent in forest), $content (added $content)] → fits.
-        (((forest $placed) at id) is there) or (not fits) → isWrong.
+        (((forest $placed) at id) has a value) or (not fits) → isWrong.
         isWrong match [
           $true {nothing},
           $false {

@@ -1,5 +1,9 @@
 # The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
 # the pickers of the system for dates and times, because these are the fields of HTML.
+import "optionals" only [{_ or _}, {_ has a value}].
+
+import "texts" only [{_ has the text _}, {lowercase of _}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "relations.espuki" only [
@@ -39,11 +43,7 @@ import "html/html.espuki".
 
 import "identifiers.espuki" only [FieldId, PageId, RowId].
 
-import "texts.espuki" only [{_ has _}, {small letters of _}].
-
 import "labels.espuki" only [Labels].
-
-import "lists.espuki" only [{_ is there}].
 
 import "moments.espuki" only [ClockTime, Day, {day in _}, {time in _}, {_ as _}, DateFormat, TimeFormat].
 
@@ -276,8 +276,8 @@ core {
 core {
   options for CellPlace $place among (List of SelectOption) $options chosen (List of SelectOption) $chosen with U8String $typed in Labels $labels
 } (Html of TableEvent) {
-  small letters of typed → wanted.
-  options keep {(small letters of (_ $name)) has wanted} → found.
+  lowercase of typed → wanted.
+  options keep {(lowercase of (_ $name)) has the text wanted} → found.
   (not (typed equals "")) and (not (options any {(_ $name) equals typed})) → isNew.
   group of [
     $form [$onsubmit (doing (TableAction [$optionMade place]))] [
@@ -363,19 +363,19 @@ core {
   (start match [$none {nothing}, $some {(_ $time)}]) → (ClockTime?) time.
   group of [
     fields for start at the end false of place called (end match [$none {labels $kindDate}, $some {labels $startDate}]) and (labels $startTime),
-    (end is there) match [
+    (end has a value) match [
       $true {
         fields for end at the end true of place called (labels $endDate) and (labels $endTime)
       },
       $false {no html}
     ],
-    (date is there) match [
+    (date has a value) match [
       $false {no html},
       $true {
         group of [
-          switch (labels $endDate) on (end is there) sending (changing place with (CellChange [$endShown (not (end is there))])),
-          switch (labels $includeTime) on (time is there) sending (doing (TableAction [$timeShown [$place place, $isShown (not (time is there))]])),
-          reminders with (date! $reminder) for a time (time is there) as times in labels sending {changing place with (CellChange [$reminder _])},
+          switch (labels $endDate) on (end has a value) sending (changing place with (CellChange [$endShown (not (end has a value))])),
+          switch (labels $includeTime) on (time has a value) sending (doing (TableAction [$timeShown [$place place, $isShown (not (time has a value))]])),
+          reminders with (date! $reminder) for a time (time has a value) as times in labels sending {changing place with (CellChange [$reminder _])},
           $button [$class "wide", $onclick (changing place with (CellChange [$cleared nothing]))] (labels $clearDate)
         ]
       }
@@ -516,12 +516,12 @@ core {rows to link at once} NaturalNumber {100}.
 core {
   links of CellPlace $place to Database $other on PageId $page called U8String $name with (List of RowId) $linked and U8String $typed in Labels $labels
 } (Html of TableEvent) {
-  small letters of typed → wanted.
+  lowercase of typed → wanted.
   linked fold from ((Map [$key RowId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → known.
   ((main view of other) $rows) keep {
-    ((known at _) equals nothing) and ((small letters of (title of _ in other)) has wanted)
+    ((known at _) equals nothing) and ((lowercase of (title of _ in other)) has the text wanted)
   } → others.
-  linked keep {(small letters of (title of _ in other)) has wanted} → found.
+  linked keep {(lowercase of (title of _ in other)) has the text wanted} → found.
   group of [
     $p [$class "quiet"] [
       text ([labels $inDatabase, " "] separated by ""),
@@ -607,7 +607,7 @@ core {
               files of place of (editor $page) with (files of (place $row) in column) in labels
             },
             $checklist {
-              tasks of place with (((_ $cells) at (place $row)) match [$none {[]}, $some {_}]) and (editor $typed) in labels
+              tasks of place with (((_ $cells) at (place $row)) or []) and (editor $typed) in labels
             },
             $relation {links of place in editor beside databases in labels},
             [

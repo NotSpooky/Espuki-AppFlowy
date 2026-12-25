@@ -1,9 +1,13 @@
 # Images and files of a person. The app keeps a copy of each one in the folder `files` of the workspace, with a name that it
 # makes. What a file is comes from its first bytes and never from its name, and the app never opens or runs one: an image
 # shows as an image, also when it is an SVG, and any other file can only be saved again.
-import "identifiers.espuki" only [Names, {_ is an identifier}, {name _ after _}].
+import "editing.espuki" only [{_ has _}].
 
-import "texts.espuki" only [{_ has _}, {small letters of _}].
+import "app.espuki" only [{_ has _}].
+
+import "texts" only [{_ has the text _}, {lowercase of _}].
+
+import "identifiers.espuki" only [Names, {_ is an identifier}, {name _ after _}].
 
 import "rich_text.espuki" only [{_ begins with _}].
 
@@ -121,9 +125,9 @@ core {(byte list) $bytes have SignPart $part} Boolean {
 
 # Whether a text starts as an SVG: its element `svg`, or the signs that can come before it.
 core {U8String $text is a drawing} Boolean {
-  ((small letters of text) split by " ") separated by "" → words.
+  ((lowercase of text) split by " ") separated by "" → words.
   ((words split by "\n") separated by "") split by "\r"; separated by "" → line.
-  (["<svg", "<?xml", "<!--", "<!doctypesvg"] any {line begins with _}) and (line has "<svg")
+  (["<svg", "<?xml", "<!--", "<!doctypesvg"] any {line begins with _}) and (line has the text "<svg")
 }.
 
 core {media type of (byte list) $start} MediaType {

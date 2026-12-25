@@ -3,6 +3,12 @@
 
 # A number as its digits and how many of them are after the point: 12.50 is 1250 with 2. The zeros at the end stay, as the
 # person wrote them.
+import "numbers" only [{_ to the power _}].
+
+import "math" only [{_ to the power _}].
+
+import "optionals" only [{_ or _}].
+
 Struct [$digits LargeInteger, $places NaturalNumber] → Amount.
 
 # How a column shows its amounts.
@@ -293,9 +299,7 @@ core {U8String $text without plus} U8String {
   ((first of letters) equals "+") match [$true {U8String of (letters without first 1)}, $false {text}]
 }.
 
-core {ten to the NaturalNumber $power} LargeInteger {
-  ((NaturalNumber of 0) until power) fold from (LargeInteger of 1) {(_ $accumulated) times 10}
-}.
+core {ten} LargeInteger {LargeInteger of 10}.
 
 # The amount times ten to a power.
 core {Amount $amount moved by Integer $power places} Amount {
@@ -303,7 +307,7 @@ core {Amount $amount moved by Integer $power places} Amount {
   (places less than 0) match [
     $true {
       (NaturalNumber of (0 minus places)!)! → more.
-      Amount [$digits ((amount $digits) times (ten to the more)), $places 0]
+      Amount [$digits ((amount $digits) times ((ten) to the power more)), $places 0]
     },
     $false {Amount [$digits (amount $digits), $places (NaturalNumber of places)!]}
   ]
@@ -410,10 +414,10 @@ core {Amount $amount as AmountFormat $format} U8String {
 
 # --- Computing ---
 
-core {largest places of (List of Amount) $amounts} NaturalNumber {(maximum of (amounts map {_ $places})) match [$none {0}, $some {_}]}.
+core {largest places of (List of Amount) $amounts} NaturalNumber {(maximum of (amounts map {_ $places})) or 0}.
 
 # The digits of an amount when it has more places after the point, so that amounts can be compared and added.
-core {digits of Amount $amount with NaturalNumber $places places} LargeInteger {(amount $digits) times (ten to the (places minus (amount $places))!)}.
+core {digits of Amount $amount with NaturalNumber $places places} LargeInteger {(amount $digits) times ((ten) to the power (places minus (amount $places))!)}.
 
 # Whether an amount is less than another one, the same or more: -1, 0 or 1.
 core {order of Amount $first and Amount $second} Integer {
@@ -428,7 +432,7 @@ core {
   LargeInteger $digits with NaturalNumber $places places shared by NaturalNumber $count
 } Amount {
   digits times 100 → scaled.
-  (ten to the places) times (LargeInteger of count) → divisor.
+  ((ten) to the power places) times (LargeInteger of count) → divisor.
   absolute value of scaled → size.
   ((size times 2) plus divisor) divided by (divisor times 2) → rounded.
   (scaled less than 0) match [$true {(LargeInteger of 0) minus rounded}, $false {rounded}] → signed.

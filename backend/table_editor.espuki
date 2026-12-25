@@ -3,6 +3,10 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "texts" only [{trimmed _}].
+
+import "optionals" only [{values in _}, {_ has a value}].
+
 import "relations.espuki" only [
   {database of _ among _},
   {cell of _ in _ after pressing _ of _},
@@ -25,14 +29,7 @@ import "calendars.espuki" only [
 
 import "json" only [Json].
 
-import "conversions.espuki" only [
-  {trimmed _},
-  {options of kind _},
-  {_ as _ after _},
-  RowTimes,
-  {option colors},
-  Field
-].
+import "conversions.espuki" only [{options of kind _}, {_ as _ after _}, RowTimes, {option colors}, Field].
 
 import "arranging.espuki" only [
   {result of _ for _ in _ of _},
@@ -54,12 +51,7 @@ import "history.espuki".
 
 import "identifiers.espuki".
 
-import "lists.espuki" only [
-  {_ with _ one place _ among _},
-  {_ is there},
-  {item before _ in _},
-  {position in _ of _}
-].
+import "lists.espuki" only [{_ with _ one place _ among _}, {item before _ in _}, {position in _ of _}].
 
 import "moments.espuki" only [{first day of the month of _}, Day, Moment, {day of _}].
 
@@ -436,7 +428,7 @@ core {TableEditor $editor with (List of DatabaseOperation) $operations done} Tab
   (editor $database) after all of operations → next.
   # The report of a failure shows the names.
   names of operations → changes.
-  assert ((next is there) or (changes equals "")) because "The changes that the app makes fit the database that it has.".
+  assert ((next has a value) or (changes equals "")) because "The changes that the app makes fit the database that it has.".
   flattened (operations map {removed documents of _}) → gone.
   editor with [
     $database next!,
@@ -451,13 +443,15 @@ core {TableEditor $editor checked} TableEditor {
   (editor $selected) match [
     $none {nothing},
     $some {
-      ((row (_ $row) of database) is there) and ((field (_ $field) of database) is there) → isThere.
+      ((row (_ $row) of database) has a value) and ((field (_ $field) of database) has a value) → isThere.
       isThere match [$true {editor $selected}, $false {nothing}]
     }
   ] → (CellPlace?) selected.
   (editor $row) match [
     $none {nothing},
-    $some {((row _ of database) is there) match [$true {editor $row}, $false {nothing}]}
+    $some {
+      ((row _ of database) has a value) match [$true {editor $row}, $false {nothing}]
+    }
   ] → (RowId?) row.
   editor with [$selected selected, $row row, $view ((open view of editor) $id)]
 }.
@@ -646,7 +640,7 @@ core {TableEditor $editor writing U8String $text at CellPlace $place at Moment $
     $none {nothing},
     $some {((_ $place) equals place) match [$true {editor $writing}, $false {nothing}]}
   ] → (Writing?) going.
-  (going is there) match [
+  (going has a value) match [
     $true {editor},
     $false {(editor without what it was writing at now) with [$selected place]}
   ] → ready.
@@ -738,7 +732,7 @@ core {(List of FieldCell) $cells as Database $database has them} (List of FieldC
     _ → entry.
     kind of ((entry $value) $column) → kind.
     first of cells where {((_ $field) equals (entry $key)) and (((Cell?) [$some (_ $cell)]) fits kind)}
-  }; keep {_ is there}; map {_!}
+  }; values in _
 }.
 
 core {RowSpot $spot in (List of RowId) $rows} RowId? {
@@ -1030,7 +1024,7 @@ core {field for groups in Database $database without FieldId? $gone} FieldId? {
   (entries of (database $fields)) keep {
     ((kind of ((_ $value) $column)) can make groups) and (not (gone equals (_ $key)))
   } → able.
-  (first of able where {(options of kind (kind of ((_ $value) $column))) is there}) match [
+  (first of able where {(options of kind (kind of ((_ $value) $column))) has a value}) match [
     $some {_ $key},
     $none {(first of able) match [$none {nothing}, $some {_ $key}]}
   ]
@@ -1161,7 +1155,7 @@ core {
         $some {
           _ → chosen.
           (cell of (chosen $row) and field in database) → before.
-          ((options of kind (kind at chosen in database)!) is there) and (not ((ids in before) contains option)) → isNew.
+          ((options of kind (kind at chosen in database)!) has a value) and (not ((ids in before) contains option)) → isNew.
           isNew match [
             $true {
               changing chosen with (CellChange [$option option]) in ((database after all of added)!) at now
@@ -1272,10 +1266,10 @@ core {
       layout match [
         $grid {laid},
         $board {
-          ((laid $grouping) is there) match [$true {laid}, $false {laid with [$grouping (grouping by wanted)]}]
+          ((laid $grouping) has a value) match [$true {laid}, $false {laid with [$grouping (grouping by wanted)]}]
         },
         $calendar {
-          ((field with the days of laid in database) is there) match [
+          ((field with the days of laid in database) has a value) match [
             $true {laid},
             $false {laid with [$calendar ((calendar of wanted) with [$start start])]}
           ]

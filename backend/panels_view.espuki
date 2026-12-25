@@ -1,5 +1,7 @@
 # What opens over a database: the menus of fields, rows, groups and views, the filters, the sorts and the calculations.
 # Everything that a person can do with a drag is also here.
+import "optionals" only [{_ or _}, {_ has a value}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "relations.espuki" only [{_ can be gathered}, NamedDatabase].
@@ -36,7 +38,7 @@ import "json_values.espuki" only [{json from _}].
 
 import "labels.espuki" only [{names of amounts}, Labels].
 
-import "lists.espuki" only [{_ is there}, {_ without the _}].
+import "lists.espuki" only [{_ without the _}].
 
 import "moments.espuki" only [DateFormat, Day, TimeFormat, {day in _}].
 
@@ -215,7 +217,7 @@ core {
 } (Html of TableEvent) {
   editor $database → database.
   {changing field with (KindChange [$gathered _])} → (Block [$input RollupShape, $result TableEvent]) giving.
-  (entries of (database $fields)) keep {($relation in ((_ $value) $column)) is there}; map {[$id (_ $key), $field (_ $value)]} → (List of (Struct [$id FieldId, $field Field])) relations.
+  (entries of (database $fields)) keep {($relation in ((_ $value) $column)) has a value}; map {[$id (_ $key), $field (_ $value)]} → (List of (Struct [$id FieldId, $field Field])) relations.
   (shape $relation) match [$none {nothing}, $some {field _ of database}] → (Field?) link.
   link match [$none {nothing}, $some {database that (_ $column) links to in editor}] → (Database?) other.
   group of [
@@ -431,7 +433,7 @@ core {calculations} (List of Calculation) {
 core {Calculation $calculation is for FieldKind $kind} Boolean {
   calculation match [
     [$count, $countEmpty, $countNonEmpty] {true},
-    [$average, $max, $median, $min, $sum] {($number in kind) is there}
+    [$average, $max, $median, $min, $sum] {($number in kind) has a value}
   ]
 }.
 
@@ -785,7 +787,7 @@ core {filter at FilterSpot $spot of TableEditor $editor in Labels $labels} (Html
     $some {
       _ → filter.
       (field (filter $field) of (database seen in editor))! → given.
-      (options of kind (kind of (given $column))) match [$none {[]}, $some {_}] → (List of SelectOption) options.
+      (options of kind (kind of (given $column))) or [] → (List of SelectOption) options.
       panel ([labels $filter, name of given in labels] separated by ": ") in labels around [
         condition (filter $condition) at spot for options in labels,
         $ul [$class "actions"] [

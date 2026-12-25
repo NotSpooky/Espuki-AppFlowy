@@ -1,4 +1,6 @@
 # What a person does with whole blocks: turn them into another kind, move them, copy them and put others in.
+import "optionals" only [{_ has a value}].
+
 import "blocks.espuki" only [
   BlockContent,
   BlockTree,
@@ -39,7 +41,7 @@ import "editing.espuki" only [
 
 import "identifiers.espuki" only [BlockId, Names, {_ after giving _}, {new block _ after _}].
 
-import "lists.espuki" only [{_ is there}, {position in _ of _}].
+import "lists.espuki" only [{position in _ of _}].
 
 import "rich_text.espuki" only [
   RichText,
@@ -114,7 +116,7 @@ core {Draft $draft making the selection TextKind $kind} Draft {
   (range in draft) match [
     $none {draft},
     $some {
-      level of (_ $blocks) in draft; keep {(kind of _ in draft) is there} → turned.
+      level of (_ $blocks) in draft; keep {(kind of _ in draft) has a value} → turned.
       ((length of turned) equals 1) match [
         $true {draft making (turned at 0) kind},
         $false {turned fold from draft {(_ $accumulated) turning (_ $item) into kind}}
@@ -181,7 +183,7 @@ core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
 
 core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Draft {
   draft $document → document.
-  ((block of document) is there) and ((target of document) is there) → areThere.
+  ((block of document) has a value) and ((target of document) has a value) → areThere.
   (areThere match [$true {target is block or inside it in draft}, $false {true}]) match [
     $true {draft},
     $false {
@@ -215,7 +217,7 @@ core {column around BlockId $block in Draft $draft} BlockId? {
   (region of block in draft) match [
     $none {nothing},
     $some {
-      (($column in (content of _ in draft)) is there) match [$true {region of block in draft}, $false {nothing}]
+      (($column in (content of _ in draft)) has a value) match [$true {region of block in draft}, $false {nothing}]
     }
   ]
 }.
@@ -363,7 +365,7 @@ core {Draft $given pasting (List of BlockTree) $trees} Draft {
               ((written $kind) equals paragraph) and (text is empty) → isFree.
               ((length of pasted) equals 1) match [
                 $true {
-                  (isFree or (not ((written part of (tree $content)) is there))) match [
+                  (isFree or (not ((written part of (tree $content)) has a value))) match [
                     $true {draft with pasted in the place of block and (no text) after it},
                     $false {
                       draft writing (text of tree) in block at offset in the place of 0; _ with the caret at (offset plus (size of (text of tree)))! of block → joined.
@@ -393,7 +395,7 @@ core {
   size of (text of end) → offset.
   draft inserting trees at (place of block in (draft $document)) → placed.
   placed moving (inside of block in placed) to (after block in placed); _ removing [block] → left.
-  ((written part of (end $content)) is there) match [
+  ((written part of (end $content)) has a value) match [
     $true {
       left writing rest in (end $id) at offset in the place of 0; _ with the caret at offset of (end $id)
     },

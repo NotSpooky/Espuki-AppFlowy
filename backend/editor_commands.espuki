@@ -1,6 +1,8 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
+import "optionals" only [{_ has a value}].
+
 import "reminder_times.espuki" only [NamedMoment].
 
 import "block_looks.espuki" only [
@@ -59,8 +61,6 @@ import "editor.espuki".
 import "identifiers.espuki" only [PageId, BlockId].
 
 import "kinds.espuki" only [Sign, Choice].
-
-import "lists.espuki" only [{_ is there}].
 
 import "rich_text.espuki" only [
   {naming _},
@@ -212,7 +212,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $chose {
       editor choosing _ at now → next.
       # Some choices open a panel with a field, which has the caret then.
-      ((($emojis in (next $panel)) is there) or ((($media in (next $panel)) is there) or (($gallery in (next $panel)) is there))) match [$true {next}, $false {next calling the caret}]
+      ((($emojis in (next $panel)) has a value) or ((($media in (next $panel)) has a value) or (($gallery in (next $panel)) has a value))) match [$true {next}, $false {next calling the caret}]
     },
     $blockMenu {
       (editor $selection) match [$none {editor}, $some {editor opening (Panel [$block ((_ $focus) $block)])}]

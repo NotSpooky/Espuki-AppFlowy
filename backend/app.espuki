@@ -4,6 +4,8 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "optionals" only [{_ or _}, {values in _}].
+
 import "reminders.espuki" only [ReminderSource, Reminder].
 
 import "relations.espuki" only [{_ linking to _ and not to _}].
@@ -42,8 +44,6 @@ import "search_program.espuki" only [
 ].
 
 import "searching.espuki" only [SearchedFile].
-
-import "lists.espuki" only [{_ is there}].
 
 import "transfers.espuki" only [{files in the database _}, {files in _}, {files in the text _}].
 
@@ -423,7 +423,7 @@ core {files in the list (Result of FileContent) $read} (List of FileName) {
       _ match [
         [$missing, $problem] {[]},
         $text {
-          (_ split by "\n") map {file name from _}; keep {_ is there}; map {_!} → names.
+          (_ split by "\n") map {file name from _}; values in _ → names.
           names fold from ((List of FileName) of []) {
             ((_ $accumulated) contains (_ $item)) match [$true {_ $accumulated}, $false {(_ $accumulated) followed by [_ $item]}]
           }
@@ -769,7 +769,7 @@ core {device file SavedFile $file of Home $home} KeptFile {file for file in (hom
 core {
   device of (Found of KnownWorkspaces) $known and (Found of Preferences) $preferences and (Found of (LanguageWords?)) $words
 } (Found of Device) {
-  [known $notice, preferences $notice, words $notice] keep {_ is there}; map {_!} → notices.
+  [known $notice, preferences $notice, words $notice]; values in _ → notices.
   (Found of Device) [
     $value (Device [
       $known (known $value),
@@ -1061,10 +1061,7 @@ shell {
 
 # The searching program is of the session that has the workspace.
 core {Home $home of the session Session $session} Home {
-  home with [
-    $number (session $number),
-    $folder ((session $folder) match [$none {home $base}, $some {_}])
-  ]
+  home with [$number (session $number), $folder ((session $folder) or (home $base))]
 }.
 
 # What the page shows after an event.

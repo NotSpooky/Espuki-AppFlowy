@@ -1,5 +1,9 @@
 # What a person changes in a database, as functions from what is there to what comes next: the settings of a view, a cell
 # and the type of a field. `table_editor.espuki` turns the results into operations.
+import "optionals" only [{_ or _}, {_ has a value}].
+
+import "algorithms" only [{_ with _ in the place of _ at _}].
+
 import "reminder_times.espuki" only [{_ with a time _}, ReminderChoice].
 
 import "durations.espuki" only [{duration in _}].
@@ -20,9 +24,7 @@ import "identifiers.espuki" only [PageId, FieldId, OptionId].
 
 import "lists.espuki" only [
   {_ with _ one place _ among _},
-  {_ is there},
   {_ with _ after _},
-  {_ with _ in the place of _ at _},
   {_ without the _},
   {item before _ in _}
 ].
@@ -158,7 +160,7 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
       _ → dropped.
       first of fields where {(_ $field) equals (dropped $field)} → moved.
       first of fields where {(_ $field) equals (dropped $before)} → next.
-      (((moved is there) and (next is there)) and (not (moved equals next))) match [
+      (((moved has a value) and (next has a value)) and (not (moved equals next))) match [
         $false {settings},
         $true {
           fields without the moved! → left.
@@ -392,11 +394,9 @@ core {
 
 core {dates of Cell? $cell} DateCell? {cell match [$none {nothing}, $some {$date in _}]}.
 
-core {items of Cell? $cell} (List of ChecklistItem) {
-  cell match [$none {[]}, $some {($checklist in _) match [$none {[]}, $some {_}]}]
-}.
+core {items of Cell? $cell} (List of ChecklistItem) {cell match [$none {[]}, $some {($checklist in _) or []}]}.
 
-core {files in Cell? $cell} (List of Attachment) {cell match [$none {[]}, $some {($media in _) match [$none {[]}, $some {_}]}]}.
+core {files in Cell? $cell} (List of Attachment) {cell match [$none {[]}, $some {($media in _) or []}]}.
 
 core {checklist of (List of ChecklistItem) $items} Cell? {
   ((length of items) equals 0) match [$true {nothing}, $false {Cell [$checklist items]}]
@@ -420,13 +420,13 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
     $checked {Cell [$checkbox _]},
     $option {
       _ → option.
-      (($multiple in kind) is there) match [
+      (($multiple in kind) has a value) match [
         $false {
           Cell [$single option] → chosen.
           (cell equals chosen) match [$true {nothing}, $false {chosen}]
         },
         $true {
-          cell match [$none {[]}, $some {($multiple in _) match [$none {[]}, $some {_}]}] → (List of OptionId) before.
+          cell match [$none {[]}, $some {($multiple in _) or []}] → (List of OptionId) before.
           (before contains option) match [$true {before without the option}, $false {before followed by [option]}] → after.
           ((length of after) equals 0) match [$true {nothing}, $false {Cell [$multiple after]}]
         }
@@ -457,7 +457,7 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
           date of ((dates with [
             $start ((dates $start) with [$time time]),
             $end end,
-            $reminder ((dates $reminder) with a time (time is there))
+            $reminder ((dates $reminder) with a time (time has a value))
           ]) in order)
         }
       ]
@@ -588,7 +588,7 @@ core {FieldKind $kind after KindChange $change} FieldKind {
     },
     $numbers {
       _ → format.
-      (($number in kind) is there) match [$true {FieldKind [$number format]}, $false {kind}]
+      (($number in kind) has a value) match [$true {FieldKind [$number format]}, $false {kind}]
     },
     $dates {
       _ → format.
@@ -600,11 +600,11 @@ core {FieldKind $kind after KindChange $change} FieldKind {
     },
     $related {
       _ → page.
-      (($relation in kind) is there) match [$true {FieldKind [$relation (RelationShape [$page page])]}, $false {kind}]
+      (($relation in kind) has a value) match [$true {FieldKind [$relation (RelationShape [$page page])]}, $false {kind}]
     },
     $gathered {
       _ → shape.
-      (($rollup in kind) is there) match [$true {FieldKind [$rollup shape]}, $false {kind}]
+      (($rollup in kind) has a value) match [$true {FieldKind [$rollup shape]}, $false {kind}]
     },
     $hasTime {
       _ → hasTime.

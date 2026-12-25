@@ -1,5 +1,7 @@
 # Text in Markdown as blocks: what a person pastes from other programs, and the files that they import. A sign that has no
 # end stays as text, so any text gives a document with all of its letters. `written_markdown.espuki` writes what this reads.
+import "optionals" only [{_ or _}].
+
 import "markdown_lines.espuki" only [
   {link at the start of _},
   {_ without first _},
@@ -169,6 +171,8 @@ core {
   ]
 }.
 
+# For Markdown only a space, a tab and the end of a line are around a text. The library also takes away the other spaces, such
+# as the one that keeps two words in a line, and here they are letters that the person wrote.
 core {trimmed U8String $text} U8String {
   (List of Char) of text → letters.
   letters numbered; keep {not ((_ $item) is a space)} → kept.
@@ -389,7 +393,7 @@ core {block alone in the line U8String $line} BlockContent? {
   ]
 }.
 
-core {size in the title U8String $title} NaturalNumber {(NaturalNumber from ((title split by " ") at 0)) match [$none {0}, $some {_}]}.
+core {size in the title U8String $title} NaturalNumber {(NaturalNumber from ((title split by " ") at 0)) or 0}.
 
 core {file in the address U8String $address} FileName? {
   (address begins with "files/") match [$true {file name from (address without first "files/")}, $false {nothing}]

@@ -2,6 +2,8 @@
 # keys, so they work the same with a keyboard on the screen. The rules are the ones of the original.
 #
 # The letter is already in the text, in a change of its own, so undo gives back what the person wrote.
+import "optionals" only [{_ has a value}, {_ or _}].
+
 import "block_actions.espuki" only [{_ making _ _}, {level of kind _}].
 
 import "blocks.espuki" only [
@@ -21,8 +23,6 @@ import "drafts.espuki".
 import "editing.espuki" only [Mark, StyleChange, {_ has _}, {_ after _}].
 
 import "identifiers.espuki" only [BlockId].
-
-import "lists.espuki" only [{_ is there}].
 
 import "rich_text.espuki" only [
   RichText,
@@ -60,7 +60,7 @@ core {next number after BlockId? $before in Draft $draft} NaturalNumber? {
           _ match [
             $numbered {
               _ → first.
-              (next number after ((around block in (draft $document)) $before) in draft) match [$some {(_ plus 1)!}, $none {((first match [$none {1}, $some {_}]) plus 1)!}]
+              (next number after ((around block in (draft $document)) $before) in draft) match [$some {(_ plus 1)!}, $none {((first or 1) plus 1)!}]
             },
             [$paragraph, $heading, $bulleted, $todo, $toggle, $quote, $callout, $code] {nothing}
           ]
@@ -115,7 +115,7 @@ core {kind for U8String $symbol in BlockId $block of Draft $draft} TextKind? {
         $some {
           _ → number.
           (next number after ((around block in (draft $document)) $before) in draft) match [$none {true}, $some {_ equals number}] → goesOn.
-          (goesOn and (not (level is there))) match [$true {TextKind [$numbered number]}, $false {nothing}]
+          (goesOn and (not (level has a value))) match [$true {TextKind [$numbered number]}, $false {nothing}]
         },
         $none {
           first of [

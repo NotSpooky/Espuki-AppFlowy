@@ -1,5 +1,7 @@
 # The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
 # the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
+import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
+
 import "database.espuki" only [Layout].
 
 import "types" only [{_ in _}].
@@ -24,7 +26,7 @@ import "forests.espuki" only [
 
 import "identifiers.espuki" only [PageId].
 
-import "lists.espuki" only [{item before _ in _}, {_ are different}, {_ is there}].
+import "lists.espuki" only [{item before _ in _}, {_ are different}].
 
 # What the file of a page has. The two last ones are databases, with the view that they started with.
 # A space has no file: it only holds pages, and its color is behind its icon.
@@ -71,9 +73,9 @@ core {layout of PageKind $kind} Layout? {
   ]
 }.
 
-core {PageKind $kind is a database} Boolean {(layout of kind) is there}.
+core {PageKind $kind is a database} Boolean {(layout of kind) has a value}.
 
-core {Page $page is a space} Boolean {($space in (page $kind)) is there}.
+core {Page $page is a space} Boolean {($space in (page $kind)) has a value}.
 
 # A page with the ones inside it.
 Struct [$id PageId, $content Page, $inside (List of PageTree)] → PageTree.
@@ -172,7 +174,7 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
       favored $after → after.
       (after numbered) all {
         _ → place.
-        (((pages $placed) at (place $item)) is there) and (not ((first (place $index) of after) contains (place $item)))
+        (((pages $placed) at (place $item)) has a value) and (not ((first (place $index) of after) contains (place $item)))
       } → areFine.
       (areFine and ((favored $before) equals (parts $favorites))) match [
         $true {(WorkspaceParts?) [$some (parts with [$favorites after])]},
@@ -254,7 +256,7 @@ core {tree of PageId $page in Workspace $workspace} PageTree {PageTree of page i
 
 core {trees of Workspace $workspace} (List of PageTree) {((workspace $pages) $top) map {tree of _ in workspace}}.
 
-core {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {(names inside parent in (workspace $pages)) match [$none {[]}, $some {_}]}.
+core {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {(names inside parent in (workspace $pages)) or []}.
 
 # The pages in the order of the tree, without the spaces that hold them.
 core {order of Workspace $workspace} (List of PageId) {
@@ -294,7 +296,7 @@ core {content of PageId $page in (List of PageTree) $trees} Page? {
   trees fold from ((Page?) of nothing) {
     _ → step.
     step $item → tree.
-    ((step $accumulated) is there) match [
+    ((step $accumulated) has a value) match [
       $true {step $accumulated},
       $false {
         ((tree $id) equals page) match [$true {(tree $content)}, $false {content of page in (tree $inside)}]
@@ -438,7 +440,7 @@ core {PageId $page is locked in Workspace $workspace} Boolean {(page of workspac
 
 # The images of the covers, also of the pages in the trash.
 core {files in the workspace Workspace $workspace} (List of FileName) {
-  ((entries of ((workspace $pages) $placed)) map {(_ $value) $content}) followed by (flattened ((workspace $trash) map {contents in (_ $tree)})); map {(_ $cover) match [$none {nothing}, $some {$file in _}]}; keep {_ is there}; map {_!}
+  ((entries of ((workspace $pages) $placed)) map {(_ $value) $content}) followed by (flattened ((workspace $trash) map {contents in (_ $tree)})); map {(_ $cover) match [$none {nothing}, $some {$file in _}]}; values in _
 }.
 
 core {contents in PageTree $tree} (List of Page) {[tree $content] followed by (flattened ((tree $inside) map {contents in _}))}.
@@ -459,7 +461,7 @@ core {trashing PageId $page in Workspace $workspace} WorkspaceChange {
 # that it was inside of, or at the end of the workspace when that one is gone.
 core {place for Trashed $trashed in Workspace $workspace} PagePlace {
   trashed $place → before.
-  (before $parent) match [$none {true}, $some {(_ of workspace) is there}] → hasParent.
+  (before $parent) match [$none {true}, $some {(_ of workspace) has a value}] → hasParent.
   (before $after) match [
     $none {true},
     $some {

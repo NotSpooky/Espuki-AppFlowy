@@ -1,11 +1,11 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "optionals" only [{_ or _}, {_ has a value}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "reminders.espuki" only [ReminderList].
 
 import "relations.espuki" only [NamedDatabase].
-
-import "lists.espuki" only [{_ is there}].
 
 import "preferences.espuki" only [{usual page width}, {usual text size}, {bound keys in _}, ShortcutName].
 
@@ -174,7 +174,7 @@ core {event of ShortcutName $name in App $app} AppEvent? {
 
 # @contract app-keys
 core {keys of App $app} (Html of AppEvent) {
-  (bound keys in ((app $device) $preferences)) keep {(event of (_ $name) in app) is there} → bound.
+  (bound keys in ((app $device) $preferences)) keep {(event of (_ $name) in app) has a value} → bound.
   $div [$class "hidden", $ariaHidden true] (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
     (first of (bound without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {(event of (_ $name) in app)!}]
   })
@@ -196,8 +196,8 @@ core {preferences of App $app} (Html of AppEvent) {
     # English needs no texts from a file.
     $language ((language equals (english)) match [$true {nothing}, $false {language $code}]),
     $font (preferences $font),
-    $textSize ((preferences $textSize) match [$none {usual text size}, $some {_}]),
-    $pageWidth ((preferences $pageWidth) match [$none {usual page width}, $some {_}])
+    $textSize ((preferences $textSize) or (usual text size)),
+    $pageWidth ((preferences $pageWidth) or (usual page width))
   ] → wanted.
   $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.
@@ -261,7 +261,7 @@ core {
       $ariaLabel (labels $changeIcon),
       $title (labels $changeIcon),
       $onclick (opening of dialog (Dialog [$icon [$page page, $search ""]]))
-    ] ((content $icon) match [$none {labels $addIcon}, $some {_}]),
+    ] ((content $icon) or (labels $addIcon)),
     $h1 [$class "hidden"] (name of content in labels),
     $form [$onsubmit (AppEvent [$leftTitle nothing])] [
       $input [

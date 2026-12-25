@@ -1,6 +1,8 @@
 # What a person pastes from a page of another program, as blocks. `ui/editor.js` gives the parts of the page as plain
 # values: the names of its elements, their letters and what their styles mean. Nothing of the page becomes HTML again, and
 # an address only becomes a link when it is safe.
+import "optionals" only [{_ has a value}].
+
 import "regions.espuki" only [{whole _}, {_ or an empty line}].
 
 import "blocks.espuki" only [
@@ -18,8 +20,6 @@ import "blocks.espuki" only [
   {paragraph},
   {written part of _}
 ].
-
-import "lists.espuki" only [{_ is there}].
 
 import "rich_text.espuki" only [
   LinkAddress,
@@ -108,7 +108,7 @@ core {line without a space at its end (List of TextRun) $line} RichText {
 core {Reading $reading at the end of a line} Reading {
   line without a space at its end (reading $line) → text.
   (reading $isDone) match [$none {paragraph}, $some {TextKind [$todo _]}] → kind.
-  ((text is empty) and (not ((reading $isDone) is there))) match [
+  ((text is empty) and (not ((reading $isDone) has a value))) match [
     $true {reading with [$line []]},
     $false {
       Reading [
@@ -185,7 +185,7 @@ core {raw letters of (List of PagePart) $parts} U8String {
 core {first language in (List of PagePart) $parts} U8String? {
   parts fold from ((U8String?) of nothing) {
     _ → step.
-    ((step $accumulated) is there) match [
+    ((step $accumulated) has a value) match [
       $true {step $accumulated},
       $false {(step $item) match [$text {nothing}, $element {_ $language}]}
     ]

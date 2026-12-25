@@ -1,6 +1,6 @@
 # The reminders of a workspace: every day in a text and every date in a cell that has one. The app finds them again in what a
 # person changes and in what it opens, and keeps the list in a file, so it knows them without reading all the pages.
-import "lists.espuki" only [{_ is there}].
+import "optionals" only [{_ has a value}, {values in _}].
 
 import "types" only [{_ in _}].
 
@@ -78,7 +78,7 @@ core {moments with reminders in BlockContent $content} (List of NamedMoment) {
   (written part of content) match [
     $none {[]},
     $some {
-      ((_ $text) $runs) map {((_ $style) $mention) match [$some {$moment in _}, $none {nothing}]}; keep {_ is there}; map {_!}; keep {(_ $reminder) is there}
+      ((_ $text) $runs) map {((_ $style) $mention) match [$some {$moment in _}, $none {nothing}]}; values in _; keep {(_ $reminder) has a value}
     }
   ]
 }.
@@ -126,14 +126,14 @@ core {Operation $operation changes the reminders of Document $document} Boolean 
 core {Column $column has a reminder} Boolean {
   ($date in column) match [
     $none {false},
-    $some {(entries of (_ $cells)) any {((_ $value) $reminder) is there}}
+    $some {(entries of (_ $cells)) any {((_ $value) $reminder) has a value}}
   ]
 }.
 
 core {Cell? $cell has a reminder} Boolean {
   cell match [
     $none {false},
-    $some {($date in _) match [$none {false}, $some {(_ $reminder) is there}]}
+    $some {($date in _) match [$none {false}, $some {(_ $reminder) has a value}]}
   ]
 }.
 
@@ -143,7 +143,7 @@ core {reminders of Database $database on PageId $page} (List of Reminder) {
     ($date in ((field $value) $column)) match [
       $none {[]},
       $some {
-        (entries of (_ $cells)) keep {((_ $value) $reminder) is there}; map {
+        (entries of (_ $cells)) keep {((_ $value) $reminder) has a value}; map {
           _ → entry.
           (entry $value) $start → start.
           ReminderPlace [$cell [$page page, $row (entry $key), $field (field $key)]] → place.

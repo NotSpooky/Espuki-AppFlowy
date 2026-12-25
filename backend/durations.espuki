@@ -1,8 +1,8 @@
 # The time that something takes, in whole minutes, as the original writes it (`lib/util/time.dart` of `appflowy_flutter`):
 # `90` or `1h 30m`.
-import "lists.espuki" only [{_ is there}].
-
 # A number of at most nine digits, so that it fits also as hours.
+import "optionals" only [{_ has a value}].
+
 core {short number in U8String $text} NaturalNumber? {
   (List of Char) of text → letters.
   ((length of letters) at least 1) and ((length of letters) at most 9) → isShort.
@@ -24,13 +24,13 @@ core {duration in U8String $text} NaturalNumber? {
   (short number in text) match [
     $some {_},
     $none {
-      (isOne and (minutes is there)) match [
+      (isOne and (minutes has a value)) match [
         $true {minutes},
         $false {
-          (isOne and (hours is there)) match [
+          (isOne and (hours has a value)) match [
             $true {(hours! times 60)!},
             $false {
-              (((length of parts) equals 2) and ((hours is there) and (minutes is there))) match [$true {((hours! times 60)! plus minutes!)!}, $false {nothing}]
+              (((length of parts) equals 2) and ((hours has a value) and (minutes has a value))) match [$true {((hours! times 60)! plus minutes!)!}, $false {nothing}]
             }
           ]
         }

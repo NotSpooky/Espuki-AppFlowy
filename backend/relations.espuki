@@ -6,6 +6,8 @@
 #
 # `_ seen beside _` turns both kinds of field into columns of texts or numbers. Filters, sorts, calculations, cards and files
 # read that database, and nothing writes in it.
+import "optionals" only [{_ or _}, {values in _}, {_ has a value}].
+
 import "amounts.espuki" only [AmountFormat, {amount in _ as _}].
 
 import "arranging.espuki" only [{result of _ for _ in _ of _}].
@@ -20,8 +22,6 @@ import "identifiers.espuki" only [PageId, RowId].
 
 import "labels.espuki" only [{english labels}].
 
-import "lists.espuki" only [{_ is there}].
-
 import "types" only [{_ in _}].
 
 # The databases that the fields of one link to, by their pages. One that the app could not read has no value.
@@ -35,7 +35,7 @@ core {no related databases} RelatedDatabases {RelatedDatabases [$pages []]}.
 core {RelatedDatabases $related with Database? $database of PageId $page} RelatedDatabases {related with [$pages ((related $pages) with page as database)]}.
 
 # Whether the app tried to read the database of a page.
-core {PageId $page is known in RelatedDatabases $related} Boolean {((related $pages) at page) match [$none {false}, $some {true}]}.
+core {PageId $page is known in RelatedDatabases $related} Boolean {((related $pages) at page) has a value}.
 
 core {database of PageId $page among RelatedDatabases $related} Database? {((related $pages) at page) match [$none {nothing}, $some {_}]}.
 
@@ -43,7 +43,7 @@ core {page of the rows in Column $column} PageId? {($relation in column) match [
 
 # The pages of the databases that a database needs.
 core {pages related to Database $database} (List of PageId) {
-  (entries of (database $fields)) map {page of the rows in ((_ $value) $column)}; keep {_ is there}; map {_!}; fold from ((List of PageId) of []) {
+  (entries of (database $fields)) map {page of the rows in ((_ $value) $column)}; values in _; fold from ((List of PageId) of []) {
     _ → step.
     ((step $accumulated) contains (step $item)) match [
       $true {step $accumulated},
@@ -80,13 +80,13 @@ core {linked rows of RowId $row in Column $column to Database $other} (List of R
   ($relation in column) match [
     $none {[]},
     $some {
-      ((_ $cells) at row) match [$none {[]}, $some {_ keep {(row _ of other) is there}}]
+      ((_ $cells) at row) match [$none {[]}, $some {_ keep {(row _ of other) has a value}}]
     }
   ]
 }.
 
 core {title of RowId $row in Database $database} U8String {
-  (cell of row and (database $primary) in database) match [$none {""}, $some {($text in _) match [$none {""}, $some {_}]}]
+  (cell of row and (database $primary) in database) match [$none {""}, $some {($text in _) or ""}]
 }.
 
 core {shown title of RowId $row in Database $database} U8String {
@@ -102,7 +102,7 @@ core {
   (before contains pressed) match [
     $true {before keep {not (_ equals pressed)}},
     $false {
-      ((row pressed of other) is there) match [$true {before followed by [pressed]}, $false {before}]
+      ((row pressed of other) has a value) match [$true {before followed by [pressed]}, $false {before}]
     }
   ] → after.
   ((length of after) equals 0) match [$true {nothing}, $false {Cell [$relation after]}]
@@ -151,7 +151,7 @@ core {
   (shape $relation) match [$none {nothing}, $some {field _ of database}] → (Field?) link.
   link match [$none {nothing}, $some {page of the rows in (_ $column)}] → (PageId?) page.
   page match [$none {nothing}, $some {database of _ among related}] → (Database?) other.
-  ((other is there) and ((shape $elsewhere) is there)) match [$false {nothing}, $true {field (shape $elsewhere)! of other!}] → (Field?) target.
+  ((other has a value) and ((shape $elsewhere) has a value)) match [$false {nothing}, $true {field (shape $elsewhere)! of other!}] → (Field?) target.
   (target match [$none {false}, $some {(kind of (_ $column)) can be gathered}]) match [
     $false {none},
     $true {
@@ -173,10 +173,7 @@ core {
         $some {
           _ → calculation.
           AmountFormat [$plain nothing] → plain.
-          (calculation counts) match [
-            $true {plain},
-            $false {($number in (kind of gathered)) match [$none {plain}, $some {_}]}
-          ] → format.
+          (calculation counts) match [$true {plain}, $false {($number in (kind of gathered)) or plain}] → format.
           rows fold from (empty column for (FieldKind [$number format])) {
             _ → step.
             step $item → row.

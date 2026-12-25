@@ -1,4 +1,6 @@
 # What a person does with the tables of a document. The rules are the ones of the original (`editor_plugins/simple_table`).
+import "optionals" only [{_ has a value}].
+
 import "blocks.espuki" only [
   {new _ around _},
   {_ is a cell},
@@ -21,7 +23,7 @@ import "editing.espuki" only [{_ with tab}, {_ with shift and tab}].
 
 import "identifiers.espuki" only [BlockId].
 
-import "lists.espuki" only [{_ is there}, {_ with _ in the place of _ at _}, {position in _ of _}].
+import "lists.espuki" only [{position in _ of _}].
 
 import "regions.espuki" only [
   {_ copies of _},
@@ -33,7 +35,7 @@ import "regions.espuki" only [
 
 import "rich_text.espuki" only [BackgroundColor, {size of _}].
 
-import "algorithms" only [{sum of _}].
+import "algorithms" only [{_ with _ in the place of _ at _}, {sum of _}].
 
 import "types" only [{_ in _}].
 
@@ -74,7 +76,7 @@ core {Draft $draft shaping BlockId $table as TableShape $shape} Draft {draft wit
 
 # --- The caret ---
 
-core {texts in BlockId $cell of Draft $draft} (List of BlockId) {(inside of cell in draft) keep {(written _ in draft) is there}}.
+core {texts in BlockId $cell of Draft $draft} (List of BlockId) {(inside of cell in draft) keep {(written _ in draft) has a value}}.
 
 # The caret after the last letter of a cell.
 core {Draft $draft at the end of the cell BlockId $cell} Draft {
@@ -319,7 +321,7 @@ core {Draft $draft changing the table at CellSpot $spot with TableChange $change
 
 # A row or a column at the end of a table.
 core {Draft $draft growing the table BlockId $table by a row Boolean $isRow} Draft {
-  (($table in (content of table in draft)) is there) match [
+  (($table in (content of table in draft)) has a value) match [
     $false {draft},
     $true {
       (last of (flattened (cells of table in draft)))! → cell.

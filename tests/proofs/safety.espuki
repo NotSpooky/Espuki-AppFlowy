@@ -1,35 +1,35 @@
 # What the types with constructors promise about texts from outside, and what the operations promise about undo.
+import "optionals" only [{_ has a value}].
+
 import "../../backend/database.espuki" only [DatabaseOperation, {inverse of _} as {inverse in a database of _}].
 
 import "../../backend/document.espuki" only [Operation, {inverse of _}].
 
 import "../../backend/identifiers.espuki" only [{page identifier from _}, {row identifier from _}].
 
-import "../../backend/lists.espuki" only [{_ is there}].
-
 import "../../backend/rich_text.espuki" only [{link to _}].
 
 import "proofs".
 
 # The name of a page is the name of its file.
-core {no page leaves its folder with U8String $text} Property {always (not ((page identifier from ("../" joined with text)) is there))}.
+core {no page leaves its folder with U8String $text} Property {always (not ((page identifier from ("../" joined with text)) has a value))}.
 
 core {no page is in another folder with U8String $first and U8String $second} Property {
-  always (not ((page identifier from ([first, "/", second] separated by "")) is there))
+  always (not ((page identifier from ([first, "/", second] separated by "")) has a value))
 }.
 
 # The document of a row has the name of its page, a point and the name of the row.
 core {no row leaves its folder with U8String $first and U8String $second} Property {
-  always (not ((row identifier from ([first, "/", second] separated by "")) is there))
+  always (not ((row identifier from ([first, "/", second] separated by "")) has a value))
 }.
 
 core {
   no row is taken for the one of another page with U8String $first and U8String $second
 } Property {
-  always (not ((row identifier from ([first, ".", second] separated by "")) is there))
+  always (not ((row identifier from ([first, ".", second] separated by "")) has a value))
 }.
 
-core {no link runs code with U8String $text} Property {always (not ((link to ("javascript:" joined with text)) is there))}.
+core {no link runs code with U8String $text} Property {always (not ((link to ("javascript:" joined with text)) has a value))}.
 
 core {the inverse of the inverse of Operation $operation} Property {always ((inverse of (inverse of operation)) equals operation)}.
 

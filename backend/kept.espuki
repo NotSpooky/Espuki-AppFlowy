@@ -11,6 +11,8 @@
 # A change of these types or of the ones inside them changes the form. Then `form version` grows, and the reader has to
 # understand the versions before it too.
 # @contract kept-files
+import "optionals" only [{_ has a value}].
+
 import "blocks.espuki" only [BlockTree].
 
 import "document.espuki" only [Document, Operation, {_ after all of _}, {document of _}, {trees of _}].
@@ -31,7 +33,7 @@ import "json" only [Json, JsonText, {json value of _}, {text of _}].
 
 import "json_values.espuki" only [{json from _}, {value of _ in _}].
 
-import "lists.espuki" only [{_ are different}, {_ is there}].
+import "lists.espuki" only [{_ are different}].
 
 import "streams" only [{utf8 bytes of _}].
 
@@ -139,7 +141,7 @@ core {database from KeptDatabase $kept} Database? {
     $false {nothing},
     $true {
       (fields numbered) map {column of (_ $item) at (_ $index) in rows} → columns.
-      (columns all {_ is there}) match [
+      (columns all {_ has a value}) match [
         $false {nothing},
         $true {
           database of (DatabaseParts [
@@ -299,7 +301,7 @@ core {lines of the file U8String $text holding U8String $what} CheckedLines {
     $none {
       # What is after the last end of a line is a line that has no end.
       ((lines without first 1) without last 1) fold from start {(_ $accumulated) and then (_ $item)} → checked.
-      (((checked $problem) is there) or ((length of (checked $lines)) greater than 0)) match [
+      (((checked $problem) has a value) or ((length of (checked $lines)) greater than 0)) match [
         $true {checked},
         $false {checked with [$problem "The file ends before what it holds."]}
       ]

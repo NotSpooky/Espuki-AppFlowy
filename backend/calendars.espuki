@@ -1,6 +1,8 @@
 # A calendar: the weeks of a month, the rows of each day, and the cell of a row that goes to another day. The settings are
 # the ones of the original (`rust-lib/flowy-database2/src/services/setting/entities.rs`), whose weeks start on Sunday until
 # a person changes it.
+import "optionals" only [{_ or _}].
+
 import "algorithms" only [{runs of _ where _}].
 
 import "columns.espuki" only [{only _}, {minutes of _}, {cell of _ in _}, Cell, DateSpot].
@@ -90,7 +92,7 @@ core {(List of RowId) $rows by the days of FieldId $field in Database $database}
   ]
 }.
 
-core {rows of Day $day in CalendarRows $calendar} (List of RowId) {((calendar $days) at day) match [$none {[]}, $some {_}]}.
+core {rows of Day $day in CalendarRows $calendar} (List of RowId) {((calendar $days) at day) or []}.
 
 # The cell of a row that goes to a day. It keeps its time, and an end goes as many days forward or back as the start.
 core {cell on Day $day after Cell? $cell} Cell {

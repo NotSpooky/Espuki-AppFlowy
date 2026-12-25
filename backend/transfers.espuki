@@ -1,5 +1,7 @@
 # Images and files of a person on their way between the page and the disk. They go in parts through the same messages as
 # everything else, so the browser and the window work in the same way (`ui/media.js`), and no address gives a file away.
+import "optionals" only [{values in _}].
+
 import "table_changes.espuki" only [{files in _}].
 
 import "types" only [{_ in _}].
@@ -11,8 +13,6 @@ import "table_editor.espuki" only [CellPlace].
 import "document.espuki" only [Document].
 
 import "blocks.espuki" only [ImageSource, Attachment, BlockContent].
-
-import "lists.espuki" only [{_ is there}].
 
 import "streams" only [{byte list}].
 
@@ -151,7 +151,7 @@ core {no media} MediaQueue {MediaQueue [$sending nothing, $next []]}.
 # The names of files in what the disk gets. They are always the value of a member `file` (`json_values.espuki`), and a text
 # of a person cannot look like one, because its quotes have a `\` before them.
 core {files in the text U8String $text} (List of FileName) {
-  (text split by "\"file\":\"") without first 1; map {file name from ((_ split by "\"") at 0)}; keep {_ is there}; map {_!}
+  (text split by "\"file\":\"") without first 1; map {file name from ((_ split by "\"") at 0)}; values in _
 }.
 
 core {files in ImageSource $source} (List of FileName) {source match [$file {[_]}, $address {[]}]}.

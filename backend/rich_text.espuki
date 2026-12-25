@@ -1,12 +1,12 @@
 # The text of a block: letters with their style. A position in a text counts characters (code points), and a run is a part
 # whose letters have the same style.
+import "optionals" only [{_ has a value}].
+
 import "reminder_times.espuki" only [NamedMoment].
 
 import "moments.espuki" only [Day].
 
 import "identifiers.espuki" only [{page identifier from _}, PageId].
-
-import "lists.espuki" only [{_ is there}].
 
 Sum [
   $gray Nothing,
@@ -61,7 +61,7 @@ U8String made by [
   # The address that a person wrote or that a document from outside has. One without its kind, such as `appflowy.com`, is
   # one of the web, as in the original.
   core {link to U8String $address} LinkAddress? {
-    ((address is safe for a link) or ((page in the address address) is there)) match [
+    ((address is safe for a link) or ((page in the address address) has a value)) match [
       $true {LinkAddress of address},
       $false {
         (address says its kind) match [
@@ -295,7 +295,7 @@ core {style for writing in RichText $text at NaturalNumber $position} TextStyle 
         $none {plain style},
         $some {
           _ → first.
-          ((first $link) is there) match [$true {plain style}, $false {first with [$mention nothing]}]
+          ((first $link) has a value) match [$true {plain style}, $false {first with [$mention nothing]}]
         }
       ]
     },
@@ -304,7 +304,7 @@ core {style for writing in RichText $text at NaturalNumber $position} TextStyle 
         $none {plain style},
         $some {
           _ → before.
-          next match [$none {false}, $some {(_ $code) or ((_ $link) is there)}] → goesOn.
+          next match [$none {false}, $some {(_ $code) or ((_ $link) has a value)}] → goesOn.
           goesOn match [
             $true {before with [$mention nothing]},
             $false {before with [$code false, $link nothing, $mention nothing]}

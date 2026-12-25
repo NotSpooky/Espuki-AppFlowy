@@ -1,4 +1,6 @@
 # The settings of a person: the look of the app, its language, the letters of the documents, the dates and the shortcuts.
+import "optionals" only [{_ or _}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "database.espuki" only [WeekStart].
@@ -79,9 +81,7 @@ core {
       $max (U8String of most),
       $step (U8String of step),
       $value (U8String of value),
-      $onchange (with text {
-        preferring (change of ((NaturalNumber from _) match [$none {value}, $some {_}]))
-      })
+      $onchange (with text {preferring (change of ((NaturalNumber from _) or value))})
     ] [],
     $output [] (U8String of value)
   ]
@@ -106,7 +106,7 @@ core {documents with Preferences $preferences in Labels $labels} (Html of AppEve
     $label [$class "choice"] [
       $span [] (labels $fontFamily),
       $input [
-        $value ((preferences $font) match [$none {""}, $some {_}]),
+        $value ((preferences $font) or ""),
         $list "known-fonts",
         $ariaLabel (labels $fontFamily),
         $placeholder (labels $usualFont),
@@ -116,8 +116,8 @@ core {documents with Preferences $preferences in Labels $labels} (Html of AppEve
       ] []
     ],
     $datalist [$id "known-fonts"] ((known fonts) map {$option [$value _] _}),
-    slider (labels $textSize) at ((preferences $textSize) match [$none {usual text size}, $some {_}]) from 8 to 24 by 1 sending {PreferenceChange [$textSize _]},
-    slider (labels $pageWidth) at ((preferences $pageWidth) match [$none {usual page width}, $some {_}]) from 480 to 1920 by 40 sending {PreferenceChange [$pageWidth _]},
+    slider (labels $textSize) at ((preferences $textSize) or (usual text size)) from 8 to 24 by 1 sending {PreferenceChange [$textSize _]},
+    slider (labels $pageWidth) at ((preferences $pageWidth) or (usual page width)) from 480 to 1920 by 40 sending {PreferenceChange [$pageWidth _]},
     $button [
       $class "wide",
       $onclick (preferring (PreferenceChange [$usualDocuments nothing]))

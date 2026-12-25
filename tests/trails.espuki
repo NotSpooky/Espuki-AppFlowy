@@ -1,5 +1,7 @@
 # The tabs and the way back and forward. The original keeps one list of the places before and one of the places after, as a
 # browser does, and goes to the tab that has a page already (`tabs_bloc.dart`).
+import "optionals" only [{_ or _}].
+
 import "../backend/identifiers.espuki" only [{names from _}, {new page _ after _}].
 
 import "../backend/trails.espuki".
@@ -41,19 +43,15 @@ core {written TabsStep $step} U8String {
 
 core {(TabsStep) $step to Spot $spot} TabsStep {TabsStep [$tabs ((step $tabs) going from (step $spot)), $spot spot]}.
 
-core {(TabsStep) $step back} TabsStep {((step $tabs) going back from (step $spot)) match [$none {step}, $some {_}]}.
+core {(TabsStep) $step back} TabsStep {((step $tabs) going back from (step $spot)) or step}.
 
-core {(TabsStep) $step forward} TabsStep {((step $tabs) going forward from (step $spot)) match [$none {step}, $some {_}]}.
+core {(TabsStep) $step forward} TabsStep {((step $tabs) going forward from (step $spot)) or step}.
 
 core {(TabsStep) $step with a tab for Spot $spot} TabsStep {TabsStep [$tabs ((step $tabs) with a new one at (step $spot)), $spot spot]}.
 
-core {(TabsStep) $step opening tab NaturalNumber $number} TabsStep {
-  ((step $tabs) opening (TabNumber of number) at (step $spot)) match [$none {step}, $some {_}]
-}.
+core {(TabsStep) $step opening tab NaturalNumber $number} TabsStep {((step $tabs) opening (TabNumber of number) at (step $spot)) or step}.
 
-core {(TabsStep) $step closing tab NaturalNumber $number} TabsStep {
-  ((step $tabs) closing (TabNumber of number) at (step $spot)) match [$none {step}, $some {_}]
-}.
+core {(TabsStep) $step closing tab NaturalNumber $number} TabsStep {((step $tabs) closing (TabNumber of number) at (step $spot)) or step}.
 
 core {start} TabsStep {TabsStep [$tabs (one tab), $spot (page 1)]}.
 

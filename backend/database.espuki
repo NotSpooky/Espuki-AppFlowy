@@ -1,5 +1,7 @@
 # A database: fields with their cells, rows, and the views that show them, with the operations that change it. The state of
 # the page, undo and the file of a database all use these operations, as the ones of a document (`document.espuki`).
+import "optionals" only [{values in _}, {_ has a value}].
+
 import "types" only [{_ in _}].
 
 import "conversions.espuki" only [{rows in _}, Field, RowTimes].
@@ -19,7 +21,6 @@ import "identifiers.espuki" only [FieldId, OptionId, RowId, ViewId].
 import "lists.espuki" only [
   {_ are different},
   {_ are the ones of _},
-  {_ is there},
   {_ with _ after _},
   {_ without the _},
   {item before _ in _}
@@ -286,7 +287,7 @@ core {ViewSettings $settings fit (Map [$key FieldId, $value Field]) $fields} Boo
     (settings $grouping) match [$none {(List of FieldId) of []}, $some {[_ $field]}],
     (settings $calendar) match [$none {(List of FieldId) of []}, $some {[_ $field]}]
   ] → used.
-  hasAll and (used all {(fields at _) is there})
+  hasAll and (used all {(fields at _) has a value})
 }.
 
 # The view with a row at its place, or without it.
@@ -303,7 +304,7 @@ core {(List of View) $views with RowId $row at (List of RowPlace) $places} (List
         (first of places where {(_ $view) equals (view $id)})! → place.
         view with row after (place $after)
       } → placed.
-      (placed all {_ is there}) match [$true {placed map {_!}}, $false {nothing}]
+      (placed all {_ has a value}) match [$true {placed map {_!}}, $false {nothing}]
     }
   ]
 }.
@@ -333,7 +334,7 @@ core {DatabaseParts $parts with the cells (List of FieldCell) $cells of RowId $r
 
 core {DatabaseParts $parts adding PlacedRow $placed} DatabaseParts? {
   placed $id → id.
-  (((parts $rows) at id) is there) match [
+  (((parts $rows) at id) has a value) match [
     $true {nothing},
     $false {
       ((parts $views) with id at (placed $places)) match [
@@ -351,7 +352,7 @@ core {cells of RowId $row in DatabaseParts $parts} (List of FieldCell) {
   (entries of (parts $fields)) map {
     _ → entry.
     (cell of row in ((entry $value) $column)) match [$none {nothing}, $some {FieldCell [$field (entry $key), $cell _]}]
-  }; keep {_ is there}; map {_!}
+  }; values in _
 }.
 
 core {places of RowId $row in DatabaseParts $parts} (List of RowPlace) {
@@ -405,7 +406,7 @@ core {(List of ShownField) $fields with ShownField $shown after FieldId? $before
 
 core {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
   placed $id → id.
-  (rows in ((placed $field) $column)) all {((parts $rows) at _) is there} → fits.
+  (rows in ((placed $field) $column)) all {((parts $rows) at _) has a value} → fits.
   ((placed $places) map {_ $view}) are the ones of ((parts $views) map {_ $id}) → hasPlaces.
   ((fits and hasPlaces) and (((parts $fields) at id) equals nothing)) match [
     $false {nothing},
@@ -416,7 +417,7 @@ core {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
         view $settings → settings.
         ((settings $fields) with (place $shown) after (place $after)) match [$none {nothing}, $some {view with [$settings (settings with [$fields _])]}]
       } → views.
-      (views all {_ is there}) match [
+      (views all {_ has a value}) match [
         $true {
           parts with [$fields ((parts $fields) with id as (placed $field)), $views (views map {_!})]
         },
@@ -475,7 +476,7 @@ core {DatabaseParts $parts with View? $view} DatabaseParts? {
 core {
   DatabaseParts $parts turning FieldId $field from Field $before into Field $after
 } DatabaseParts? {
-  (((parts $fields) at field) equals before) and ((rows in (after $column)) all {((parts $rows) at _) is there}) → fits.
+  (((parts $fields) at field) equals before) and ((rows in (after $column)) all {((parts $rows) at _) has a value}) → fits.
   # The title of the rows is always a text.
   (not (field equals (parts $primary))) or ((kind of (after $column)) equals (FieldKind [$text nothing])) → isRight.
   (fits and isRight) match [$true {parts with after named field}, $false {nothing}]
@@ -519,7 +520,7 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
     $cellSet {
       _ → set.
       set $row → row.
-      (((parts $rows) at row) is there) and (((parts $fields) at (set $field)) is there) → areThere.
+      (((parts $rows) at row) has a value) and (((parts $fields) at (set $field)) has a value) → areThere.
       areThere match [
         $false {nothing},
         $true {
@@ -578,7 +579,7 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
         $false {nothing},
         $true {
           (added $after) match [$none {(View?) of nothing}, $some {view _ in (parts $views)}] → before.
-          (((added $after) is there) and (before equals nothing)) match [
+          (((added $after) has a value) and (before equals nothing)) match [
             $true {nothing},
             $false {
               ((parts $views) with view after before) match [$none {nothing}, $some {parts with [$views _]}]
@@ -607,7 +608,7 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
           ((item before view in views) match [$none {nothing}, $some {_ $id}]) → (ViewId?) before.
           views without the view → left.
           (moved $to) match [$none {(View?) of nothing}, $some {view _ in left}] → target.
-          ((before equals (moved $from)) and ((target is there) equals ((moved $to) is there))) match [
+          ((before equals (moved $from)) and ((target has a value) equals ((moved $to) has a value))) match [
             $false {nothing},
             $true {
               (left with view after target) match [$none {nothing}, $some {parts with [$views _]}]
@@ -639,7 +640,7 @@ core {DatabaseParts $parts fit together} Boolean {
   parts $views → views.
   (views map {_ $id}) are different → hasNames.
   views all {((_ $rows) are the ones of names) and ((_ $settings) fit (parts $fields))} → areRight.
-  (entries of (parts $fields)) all {(rows in ((_ $value) $column)) all {(rows at _) is there}} → haveRows.
+  (entries of (parts $fields)) all {(rows in ((_ $value) $column)) all {(rows at _) has a value}} → haveRows.
   ((parts $fields) at (parts $primary)) match [
     $none {false},
     $some {(kind of (_ $column)) equals (FieldKind [$text nothing])}

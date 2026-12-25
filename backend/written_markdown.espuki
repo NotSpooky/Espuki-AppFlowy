@@ -1,11 +1,11 @@
 # Documents as Markdown and as plain text, for the files that a person exports. The signs are the ones of the original
 # (`editor_plugins/parsers` and the encoder of `appflowy-editor`), and `markdown.espuki` reads them again. What Markdown has no
 # words for is lost: colors, alignment, widths, columns, toggles and empty paragraphs (`COVERAGE.md` has the list).
+import "optionals" only [{_ or _}, {values in _}].
+
 import "markdown_lines.espuki" only [{_ is a part of a word}, {_ is blank}].
 
 import "reminder_times.espuki" only [{text of the moment _}, {_ in words}].
-
-import "lists.espuki" only [{_ is there}].
 
 import "moments.espuki" only [{_ as _}].
 
@@ -102,7 +102,7 @@ core {signs of TextStyle $style after Char? $last before Char? $next} (List of S
       }
     ],
     (style $underline) match [$false {nothing}, $true {Signs [$open "<u>", $close "</u>"]}]
-  ] keep {_ is there}; map {_!}
+  ]; values in _
 }.
 
 # An address without the signs that end it.
@@ -251,10 +251,8 @@ core {numbers of (List of BlockTree) $trees} (List of NaturalNumber) {
         (_ $kind) match [
           $numbered {
             _ → own.
-            (last of numbers) match [$none {0}, $some {_}] → before.
-            numbers followed by [
-              (before equals 0) match [$true {own match [$none {1}, $some {_}]}, $false {(before plus 1)!}]
-            ]
+            (last of numbers) or 0 → before.
+            numbers followed by [(before equals 0) match [$true {own or 1}, $false {(before plus 1)!}]]
           },
           [$paragraph, $heading, $bulleted, $todo, $toggle, $quote, $callout, $code] {numbers followed by [0]}
         ]
@@ -363,7 +361,7 @@ core {
       letters of (written $text) → code.
       ((backquotes in code) plus 1)! → least.
       ((least less than 3) match [$true {3}, $false {least}]) backquotes → sign.
-      ([[sign, language match [$none {""}, $some {_}]] separated by ""] followed by (code split by "\n")) followed by [sign]
+      ([[sign, language or ""] separated by ""] followed by (code split by "\n")) followed by [sign]
     }
   ]
 }.

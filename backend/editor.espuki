@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "optionals" only [{_ or _}, {_ has a value}].
+
 import "reminder_times.espuki" only [NamedMoment].
 
 import "editor_commands.espuki" only [{_ changing _ with _ at _}].
@@ -92,8 +94,6 @@ import "history.espuki".
 import "identifiers.espuki" only [PageId, BlockId, Names].
 
 import "kinds.espuki" only [{letter of _}, Sign, Choice].
-
-import "lists.espuki" only [{_ is there}].
 
 import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain text _}].
 
@@ -519,7 +519,7 @@ core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} S
   draft of editor → draft.
   place for the caret near ((selection $anchor) rebased from seen in editor) in draft → anchor.
   place for the caret near ((selection $focus) rebased from seen in editor) in draft → focus.
-  ((anchor is there) and (focus is there)) match [$true {Selection [$anchor anchor!, $focus focus!]}, $false {nothing}]
+  ((anchor has a value) and (focus has a value)) match [$true {Selection [$anchor anchor!, $focus focus!]}, $false {nothing}]
 }.
 
 # --- The menus of the signs ---
@@ -584,7 +584,7 @@ core {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor 
 # The last gallery that a draft put in.
 core {gallery put in by Draft $draft} BlockId? {
   flattened ((draft $operations) map {_ match [$inserted {(_ $blocks)}, [$removed, $moved, $turned, $edited] {[]}]}) → added.
-  (last of (added keep {($gallery in (_ $content)) is there})) match [$none {nothing}, $some {_ $id}]
+  (last of (added keep {($gallery in (_ $content)) has a value})) match [$none {nothing}, $some {_ $id}]
 }.
 
 # Takes away the sign and the letters after it, and puts in what the person chose.
@@ -734,7 +734,7 @@ core {
 } (List of BlockTree) {
   blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → chosen.
   blocks keep {
-    (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) is there)}]
+    (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) has a value)}]
   } → outermost.
   outermost map {tree of _ among chosen in draft with texts}
 }.
@@ -747,10 +747,10 @@ core {
     $none {content},
     $some {
       _ → written.
-      written saying ((texts at block) match [$none {written $text}, $some {_}])
+      written saying ((texts at block) or (written $text))
     }
   ] → part.
-  new part around (((inside of block in draft) keep {(chosen at _) is there}) map {tree of _ among chosen in draft with texts})
+  new part around (((inside of block in draft) keep {(chosen at _) has a value}) map {tree of _ among chosen in draft with texts})
 }.
 
 core {Editor $editor copying as U8String $name} Editor {
@@ -907,7 +907,7 @@ core {Editor $editor entered from the title} Editor {
 
 # The caret at the start of a block, for example of one that a search found.
 core {Editor $editor going to BlockId $block} Editor {
-  ((block of (editor $document)) is there) match [
+  ((block of (editor $document)) has a value) match [
     $true {
       (editor with [$selection (caret at 0 of block), $leaves false]) calling the caret
     },
@@ -968,7 +968,7 @@ core {Editor $editor after backspace at Integer $now} Editor {
 core {
   Editor $editor if BlockId $block is there after (Block [$input Draft, $result Draft]) $change at Integer $now
 } Editor {
-  ((block of (editor $document)) is there) match [$true {editor turning a draft with change at now}, $false {editor}]
+  ((block of (editor $document)) has a value) match [$true {editor turning a draft with change at now}, $false {editor}]
 }.
 
 # A new paragraph for the button beside a block, with the menu of `/` open. An empty paragraph takes the menu itself.
@@ -1080,7 +1080,7 @@ core {
 }.
 
 core {Editor $editor opening Panel $panel for BlockId $block} Editor {
-  ((block of (editor $document)) is there) match [$true {editor with [$panel panel]}, $false {editor}]
+  ((block of (editor $document)) has a value) match [$true {editor with [$panel panel]}, $false {editor}]
 }.
 
 core {
@@ -1095,7 +1095,7 @@ core {
 # The width of some columns of the page beside each other, for the ones that are still there.
 core {Draft $draft sharing the page as (List of SharedWidth) $widths} Draft {
   (widths keep {
-    ((_ $column) of (draft $document)) match [$none {false}, $some {($column in (_ $content)) is there}]
+    ((_ $column) of (draft $document)) match [$none {false}, $some {($column in (_ $content)) has a value}]
   }) fold from draft {
     (_ $accumulated) with the content (BlockContent [$column ((_ $item) $width)]) in ((_ $item) $column)
   }
@@ -1156,7 +1156,7 @@ core {
     $menuClosed {editor with [$panel (no panel)]},
     $added {
       _ → block.
-      ((block of (editor $document)) is there) match [$true {editor adding a block after block at now}, $false {editor}]
+      ((block of (editor $document)) has a value) match [$true {editor adding a block after block at now}, $false {editor}]
     },
     $opened {
       _ → block.
