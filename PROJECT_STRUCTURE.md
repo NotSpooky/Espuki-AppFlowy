@@ -205,6 +205,9 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `editor_commands.espuki` | What the buttons and menus do to the editor |
 | `markdown.espuki`, `written_markdown.espuki` | Markdown as blocks, and blocks as Markdown and plain text |
 | `markdown_lines.espuki` | The links, code and styles of one line of Markdown |
+| `formulas.espuki` | A formula from its text in TeX, or what is wrong in the text and where |
+| `formula_parts.espuki` | What a formula is made of, and the table with what each command of TeX makes |
+| `formula_view.espuki` | A formula as MathML, as a block or in a line, with the spaces of TeX |
 | `archives.espuki` | The pages, tables and links in a ZIP file of Notion |
 | `own_pages.espuki` | Documents as pages of HTML, and back |
 | `exchange.espuki` | Which form a file has, for what a person exports and imports |
@@ -279,6 +282,7 @@ windows, processes or paths.
 | `table.css` | Grids, boards, the page of a row and the panels |
 | `code.css` | The colors of the parts of code, for the light and dark themes |
 | `signs.css` | The drawings of the signs, in the color of the text |
+| `formulas.css` | How formulas look. Its font is `ui/fonts/STIXTwoMath-Regular.woff2`, STIX Two Math v2.13b171 of https://github.com/stipub/stixfonts, not changed. Its license, the SIL Open Font License 1.1, is `ui/fonts/OFL.txt` |
 | `client.js` | The page of espuki-html, a copy |
 | `index.html`, `main.js` | The page in the window |
 | `favicon.ico` | The icon of the window, for the tab of a browser |
@@ -316,6 +320,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
 | `icons.espuki` | What files and exported pages keep of an icon, the skin of an emoji, and the last icons |
+| `formulas.espuki` | Formulas with the spaces of TeX and the elements of MathML Core, what is wrong in a text, the limits, and 3,000 random texts |
+| `formulas.espuki` in `tests/proofs` | Proofs for all values: which signs have spaces, and that a color adds no other styles |
 | `relations.espuki` | Links, rows that are gone, and what a rollup makes of the linked rows |
 | `reminders.espuki` | The choices and the times of the original, and what the app does when a reminder comes |
 | `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
@@ -370,4 +376,5 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
 | `code-kinds` | The kinds of the parts of code, which `code_languages.espuki` names, `ui/code.js` paints and `ui/code.css` colors |
 | `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
+| `formula-classes` | The classes that `formula_view.espuki` gives to the parts of a formula and `ui/formulas.css` styles |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

@@ -1,0 +1,25 @@
+# What holds for every formula: colors that add no other styles, and the spaces around signs.
+import "optionals" only [{_ has a value}].
+
+import "proofs".
+
+import "../../backend/formula_parts.espuki".
+
+import "../../backend/formula_view.espuki" only [{_ after _ before _}, {space between _ and _ in _}, Setting].
+
+# A sign with nothing before it or nothing after it has one side, so it is not binary.
+core {a sign at the start is not binary before PartClass? $right} Property {always (not (((binary) after nothing before right) equals (binary)))}.
+
+core {a sign at the end is not binary after PartClass? $left} Property {always (not (((binary) after left before nothing) equals (binary)))}.
+
+# Only binary signs change.
+core {
+  another class stays PartClass $class after PartClass? $left before PartClass? $right
+} Property {
+  when (not (class equals (binary))) then {always ((class after left before right) equals class)}
+}.
+
+core {the start has no space before PartClass $right in Setting $setting} Property {always ((space between nothing and right in setting) equals 0)}.
+
+# A color has no sign that ends a style, whatever a person writes.
+core {no color adds styles with U8String $start and U8String $end} Property {always (not ((color named ([start, ";", end] separated by "")) has a value))}.
