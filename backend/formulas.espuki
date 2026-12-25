@@ -564,10 +564,6 @@ core {
   part shape in (around in the style (look $style))
 }.
 
-core {tall sign U8String $text of the class PartClass $class} PartShape {
-  PartShape [$sign (Sign [$text text, $class class, $growth (SignGrowth [$tall nothing])])]
-}.
-
 # The surroundings with another style, if there is one.
 core {Surroundings $around in the style MathStyle? $style} Surroundings {
   style match [$none {around}, $some {around with [$look ((around $look) with [$style _])]}]
@@ -990,8 +986,12 @@ core {
       _ → between.
       (argument after rest for token in around); then {
         _ → read.
-        [(between $before) map {plain _}, read $value, (between $after) map {plain _}] → parts.
-        succeeded with ([(group of (flattened parts) as (between $class) in around)] before (read $rest))
+        flattened [
+          (between $before) map {plain _},
+          (read $value) with the first bar as ((between $bar) map {plain _}),
+          (between $after) map {plain _}
+        ] → parts.
+        succeeded with ([group of parts as (between $class) in around] before (read $rest))
       }
     },
     $functionName {
@@ -1134,6 +1134,19 @@ core {PartLook $look or else PartLook $other} PartLook {
 }.
 
 core {((Type $value)?) $first or else (value?) $second} (value?) {(first has a value) match [$true {first}, $false {second}]}.
+
+# The parts with others in the place of the first `|`.
+core {
+  (List of FormulaPart) $parts with the first bar as (List of FormulaPart) $drawn
+} (List of FormulaPart) {
+  (first of (parts numbered) where {((_ $item) $shape) equals (bar)}) match [
+    $none {parts},
+    $some {
+      _ $index → place.
+      ((first place of parts) followed by drawn) followed by ((parts without first place) without first 1)
+    }
+  ]
+}.
 
 core {class of the first part of Meaning $meaning} PartClass {
   meaning match [
@@ -1528,7 +1541,8 @@ core {DescribedColumns $before with the column Side $side after Length $gap} Des
 
 core {columns in U8String $written every Length $gap} DescribedColumns? {
   ((List of Char) of written) keep {not (_ is a blank)} → characters.
-  ((length of characters) greater than 0) and (characters all {((List of Char) of "lcr|:") contains _}); match [
+  # There is a column, and nothing else than columns and lines.
+  (characters any {((List of Char) of "lcr") contains _}) and (characters all {((List of Char) of "lcr|:") contains _}); match [
     $false {nothing},
     $true {
       characters fold from (DescribedColumns [$columns [], $line nothing]) {

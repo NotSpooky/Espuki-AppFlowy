@@ -205,9 +205,10 @@ Struct [$part FormulaPart, [$before, $after, $space] Integer] → SpacedPart.
 
 core {(List of FormulaPart) $parts with spaces in Setting $setting} (List of SpacedPart) {
   parts after spaces in setting → all.
-  # The end is as a sign with no space before it.
-  ((all without first 1) map {((_ $isSign) or (not (_ $followsSign))) match [$true {0}, $false {_ $space}]}) followed by [0] → afters.
-  (all paired with afters) map {
+  (all without first 1) map {((_ $isSign) or (not (_ $followsSign))) match [$true {0}, $false {_ $space}]} → afters.
+  # Nothing is after the last part.
+  first (length of all) of (afters followed by [0]) → known.
+  (all paired with known) map {
     _ → pair.
     pair $first → own.
     (own $isSign) match [
@@ -330,7 +331,8 @@ core {
       row of (marked $parts) in setting → base.
       # These signs are too wide for a letter.
       (["→", "…", "...."] contains (mark $sign)) and (not (mark $isWide)) → isSmaller.
-      $mo [$stretchy (mark $isWide), $class ["formula-mark" when isSmaller]] (mark $sign) → sign.
+      isSmaller match [$true {"formula-mark"}, $false {nothing}] → (U8String?) class.
+      $mo [$stretchy (mark $isWide), $class class] (mark $sign) → sign.
       not (mark $takesLabel) → isAccent.
       (mark $isBelow) match [
         $true {$munder [$accentunder isAccent] [base, sign]},
@@ -378,14 +380,14 @@ core {words Words $words} (Formula of Never) {
   words $font → font.
   (font $family) match [$roman {""}, $sans {"formula-sans"}, $mono {"formula-mono"}] → family.
   ((font $isBold) or (font $isItalic)) and (family equals "") → isSerif.
-  $mtext [
-    $class [
-      family,
-      "formula-serif" when isSerif,
-      "formula-bold" when (font $isBold),
-      "formula-italic" when (font $isItalic)
-    ]
-  ] (words $text)
+  [
+    family,
+    "formula-serif" when isSerif,
+    "formula-bold" when (font $isBold),
+    "formula-italic" when (font $isItalic)
+  ] keep {not (_ equals "")} → classes.
+  ((length of classes) equals 0) match [$true {nothing}, $false {classes}] → ((List of U8String)?) shown.
+  $mtext [$class shown] (words $text)
 }.
 
 # The base of scripts, which keeps the spaces of a sign.
@@ -454,12 +456,15 @@ core {stroke Stroke $stroke} U8String {
 
 core {room Room $room for (List of (Formula of Never)) $drawings} (Formula of Never) {
   (room $isVisible) match [$true {$mrow [] drawings}, $false {$mphantom [] drawings}] → shown.
-  (room $overlap) match [
+  (room $overlap) → side.
+  side match [
     $none {nothing},
-    $some {_ match [$left {""}, $center {"formula-centered"}, $right {"formula-before"}]}
-  ] → (U8String?) side.
+    $some {
+      _ match [$left {nothing}, $center {"formula-centered"}, $right {"formula-before"}]
+    }
+  ] → (U8String?) class.
   $mpadded [
-    $class side,
+    $class class,
     $width (side match [$none {nothing}, $some {"0"}]),
     $height ((room $hasHeight) match [$true {nothing}, $false {"0"}]),
     $depth ((room $hasDepth) match [$true {nothing}, $false {"0"}])
@@ -489,7 +494,8 @@ Struct [$side Side, [$before, $after] Integer, [$line, $lastLine] TableLine?] �
 
 core {drawn columns of FormulaTable $table} (List of DrawnColumn) {
   table $columns → columns.
-  ((columns numbered) paired with (((columns without first 1) map {half of (_ $gap)}) followed by [Integer of (table $edge)])) map {
+  ((columns without first 1) map {half of (_ $gap)}) followed by [Integer of (table $edge)] → afters.
+  ((columns numbered) paired with (first (length of columns) of afters)) map {
     _ → pair.
     (pair $first) $item → column.
     (pair $first) $index → index.
@@ -510,7 +516,7 @@ Struct [[$above, $below] TableLine?] → RowLines.
 core {
   cell of (List of (Formula of Never)) $content at Side $side spaced U8String $padding over NaturalNumber $count with (List of (TableLine?)) $lines
 } (FormulaCell of Never) {
-  side match [$left {"formula-left"}, $center {""}, $right {"formula-right"}] → class.
+  side match [$left {"formula-left"}, $center {nothing}, $right {"formula-right"}] → (U8String?) class.
   (count equals 1) match [$true {nothing}, $false {count}] → (NaturalNumber?) columns.
   (lines all {_ equals nothing}) match [
     $true {$mtd [$class class, $columnspan columns, $style [$padding padding]] content},
@@ -534,7 +540,7 @@ core {
 } (FormulaRow of Never) {
   half of (table $gap) → above.
   (above plus (Integer of (row $gap)))! → under.
-  ((columns paired with (row $cells)) map {
+  (((first (length of (row $cells)) of columns) paired with (row $cells)) map {
     _ → pair.
     pair $first → column.
     [css of above, css of (column $after), css of under, css of (column $before)] separated by " " → padding.

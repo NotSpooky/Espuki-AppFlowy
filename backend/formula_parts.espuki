@@ -269,7 +269,8 @@ Sum [
   $alphabet Alphabet,
   $class PartClass,
   $room Room,
-  $between (Struct [[$before, $after] (List of PartShape), $class PartClass]),
+  # `$bar` takes the place of the first `|`, if there is one.
+  $between (Struct [[$before, $bar, $after] (List of PartShape), $class PartClass]),
   $functionName ScriptPlace,
   $negation Nothing,
   # With a text, a color or a length.
@@ -540,7 +541,7 @@ core {commands for letters} (List of (entry of Meaning)) {
   flattened [
     commands "alpha α beta β gamma γ delta δ epsilon ϵ varepsilon ε zeta ζ eta η theta θ vartheta ϑ thetasym ϑ iota ι kappa κ varkappa ϰ lambda λ mu μ nu ν xi ξ omicron ο pi π varpi ϖ rho ρ varrho ϱ sigma σ varsigma ς tau τ upsilon υ phi ϕ varphi φ chi χ psi ψ omega ω digamma ϝ varGamma Γ varDelta Δ varTheta Θ varLambda Λ varXi Ξ varPi Π varSigma Σ varUpsilon Υ varPhi Φ varPsi Ψ varOmega Ω partial ∂ imath ı jmath ȷ" show {letter _ upright false},
     commands "Alpha Α Beta Β Gamma Γ Delta Δ Epsilon Ε Zeta Ζ Eta Η Theta Θ Iota Ι Kappa Κ Lambda Λ Mu Μ Nu Ν Xi Ξ Omicron Ο Pi Π Rho Ρ Sigma Σ Tau Τ Upsilon Υ Phi Φ Chi Χ Psi Ψ Omega Ω" show {letter _ upright true},
-    commands "infty ∞ infin ∞ nabla ∇ ell ℓ hbar ℏ hslash ℏ Re ℜ real ℜ Im ℑ image ℑ wp ℘ weierp ℘ aleph ℵ alef ℵ alefsym ℵ beth ℶ gimel ℷ daleth ℸ eth ð mho ℧ Finv Ⅎ Game ⅁ complement ∁ forall ∀ exists ∃ exist ∃ nexists ∄ emptyset ∅ empty ∅ varnothing ∅ neg ¬ lnot ¬ top ⊤ bot ⊥ angle ∠ measuredangle ∡ sphericalangle ∢ triangle △ triangledown ▽ blacktriangle ▲ blacktriangledown ▼ square □ Box □ blacksquare ■ lozenge ◊ blacklozenge ⧫ Diamond ◊ bigstar ★ diagup ╱ diagdown ╲ surd √ flat ♭ natural ♮ sharp ♯ clubsuit ♣ clubs ♣ diamondsuit ♢ diamonds ♢ heartsuit ♡ hearts ♡ spadesuit ♠ spades ♠ checkmark ✓ maltese ✠ circledS Ⓢ circledR ® copyright © degree ° backprime ‵ prime ′ yen ¥ pounds £ mathsterling £ dag † ddag ‡ S § sect § P ¶ lq ‘ rq ’ # # % % & & _ _ $ $" show {letter _ upright true},
+    commands "infty ∞ infin ∞ nabla ∇ ell ℓ hbar ℏ hslash ℏ Re ℜ real ℜ Im ℑ image ℑ wp ℘ weierp ℘ aleph ℵ alef ℵ alefsym ℵ beth ℶ gimel ℷ daleth ℸ eth ð mho ℧ Finv Ⅎ Game ⅁ complement ∁ forall ∀ exists ∃ exist ∃ nexists ∄ emptyset ∅ empty ∅ varnothing ∅ neg ¬ lnot ¬ top ⊤ bot ⊥ angle ∠ measuredangle ∡ sphericalangle ∢ triangle △ triangledown ▽ blacktriangle ▲ blacktriangledown ▼ square □ Box □ blacksquare ■ lozenge ◊ blacklozenge ⧫ Diamond ◊ bigstar ★ diagup ╱ diagdown ╲ surd √ flat ♭ natural ♮ sharp ♯ clubsuit ♣ clubs ♣ diamondsuit ♢ diamonds ♢ heartsuit ♡ hearts ♡ spadesuit ♠ spades ♠ checkmark ✓ maltese ✠ circledS Ⓢ circledR ® copyright © degree ° backprime ‵ prime ′ yen ¥ pounds £ mathsterling £ dag † ddag ‡ S § sect § P ¶ lq ‘ # # % % & & _ _ $ $" show {letter _ upright true},
     commands "R ℝ Reals ℝ reals ℝ N ℕ natnums ℕ Z ℤ Complex ℂ cnums ℂ Bbbk 𝕜" show {letter _ upright true},
     commands "textdollar $ textunderscore _ textbackslash \\ textasciitilde ~ textasciicircum ^ textbraceleft { textbraceright } textless < textgreater > textbar | textbardbl ‖ textdegree ° textregistered ® textdagger † textdaggerdbl ‡ textsterling £ textellipsis … textemdash — textendash – textquoteleft ‘ textquoteright ’ textquotedblleft “ textquotedblright ” TeX TeX LaTeX LaTeX KaTeX KaTeX" show {words _},
     letters with accents,
@@ -625,6 +626,7 @@ core {commands for functions} (List of (entry of Meaning)) {
           function "mod" with scripts (beside),
           space (Length of 333)
         ],
+        $bar [bar],
         $after [sign ")" of the class (closing)],
         $class (ordinary)
       ]
@@ -632,6 +634,7 @@ core {commands for functions} (List of (entry of Meaning)) {
     commands "pod" make (PartMeaning [
       $between [
         $before [space (Length of 444), sign "(" of the class (opening)],
+        $bar [bar],
         $after [sign ")" of the class (closing)],
         $class (ordinary)
       ]
@@ -799,19 +802,35 @@ core {commands for groups} (List of (entry of Meaning)) {
     commands "mathrlap rlap" make (room visible true at (Side [$left nothing]) high true),
     commands "mathllap llap" make (room visible true at (Side [$right nothing]) high true),
     commands "mathclap clap" make (room visible true at (Side [$center nothing]) high true),
-    commands "bra" make (between "⟨" and "|" growing false),
-    commands "ket" make (between "|" and "⟩" growing false),
-    commands "braket" make (between "⟨" and "⟩" growing false),
-    commands "set" make (between "{" and "}" growing false),
-    commands "Bra" make (between "⟨" and "|" growing true),
-    commands "Ket" make (between "|" and "⟩" growing true),
-    commands "Braket" make (between "⟨" and "⟩" growing true),
-    commands "Set" make (between "{" and "}" growing true),
+    commands "bra" make (small signs "⟨" and "|"),
+    commands "ket" make (small signs "|" and "⟩"),
+    commands "braket" make (small signs "⟨" and "⟩"),
+    commands "set" make (between (sign "{" of the class (opening)) and (sign "}" of the class (closing)) spaced (Length of 167) with the bar [sign "∣" of the class (relation)]),
+    commands "Bra" make (tall signs "⟨" and "|" spaced (Length of 0) with (Length of 167) beside the bar),
+    commands "Ket" make (tall signs "|" and "⟩" spaced (Length of 0) with (Length of 167) beside the bar),
+    commands "Braket" make (tall signs "⟨" and "⟩" spaced (Length of 0) with (Length of 167) beside the bar),
+    commands "Set" make (tall signs "{" and "}" spaced (Length of 222) with (Length of 278) beside the bar),
     commands "not" make (PartMeaning [$negation nothing]),
     commands "dots" make (PartMeaning [$dots nothing]),
     commands "iff" make (between spaces (sign "⟺" of the class (relation))),
     commands "implies" make (between spaces (sign "⟹" of the class (relation))),
     commands "impliedby" make (between spaces (sign "⟸" of the class (relation))),
+    commands "rq" change (LineChange [$prime nothing]),
+    # As tall as a parenthesis, without a width.
+    commands "mathstrut" make (PartMeaning [
+      $shapes [
+        PartShape [
+          $room [
+            $room (Room [
+              $isVisible false,
+              $overlap (Side [$left nothing]),
+              [$hasHeight, $hasDepth] true
+            ]),
+            $parts [plain (sign "(" of the class (ordinary))]
+          ]
+        ]
+      ]
+    ]),
     commands "limits" change (LineChange [$place (over and under)]),
     commands "nolimits" change (LineChange [$place (beside)]),
     commands "displaylimits" change (LineChange [$place (below in blocks)])
@@ -820,16 +839,38 @@ core {commands for groups} (List of (entry of Meaning)) {
 
 core {between spaces PartShape $shape} PartMeaning {PartMeaning [$shapes [space (Length of 278), shape, space (Length of 278)]]}.
 
-# Some parts between two signs, which are as tall as the parts when they grow.
-core {between U8String $open and U8String $close growing Boolean $isGrowing} PartMeaning {
-  isGrowing match [$true {SignGrowth [$tall nothing]}, $false {SignGrowth [$usual nothing]}] → growth.
+core {bar} PartShape {sign "|" of the class (ordinary)}.
+
+# A sign that is as tall as what is beside it.
+core {tall sign U8String $text of the class PartClass $class} PartShape {
+  PartShape [$sign (Sign [$text text, $class class, $growth (SignGrowth [$tall nothing])])]
+}.
+
+# Some parts between two signs, with a space beside the signs and the bar that a `|` stands for.
+core {
+  between PartShape $before and PartShape $after spaced Length $edge with the bar (List of PartShape) $bar
+} PartMeaning {
+  (edge equals (Length of 0)) match [$true {[]}, $false {[space edge]}] → (List of PartShape) spaces.
   PartMeaning [
     $between [
-      $before [PartShape [$sign (Sign [$text open, $class (opening), $growth growth])]],
-      $after [PartShape [$sign (Sign [$text close, $class (closing), $growth growth])]],
+      $before ([before] followed by spaces),
+      $bar bar,
+      $after (spaces followed by [after]),
       $class (inner)
     ]
   ]
+}.
+
+core {small signs U8String $open and U8String $close} PartMeaning {
+  between (sign open of the class (opening)) and (sign close of the class (closing)) spaced (Length of 0) with the bar [bar]
+}.
+
+# The same with signs as tall as the parts.
+core {
+  tall signs U8String $open and U8String $close spaced Length $edge with Length $room beside the bar
+} PartMeaning {
+  [space room, tall sign "|" of the class (ordinary), space room] → tallBar.
+  between (tall sign open of the class (opening)) and (tall sign close of the class (closing)) spaced edge with the bar tallBar
 }.
 
 core {commands for lines and tables} (List of (entry of Meaning)) {
