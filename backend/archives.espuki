@@ -1,0 +1,746 @@
+# The pages in a ZIP file that a person imports: what Notion exports, or any folders with Markdown and CSV files. The page
+# unpacks the file (`ui/archive.js`), so the paths here are only names, and no path of a stranger reaches the disk. The rules
+# are the ones of the original (`collab-importer` and `collab-database/src/template/csv.rs` of AppFlowy-Collab).
+import "emojis.espuki" only [{_ is an emoji}].
+
+import "markdown_lines.espuki" only [{_ without first _}, {link at the start of _}, FoundLink, {_ is blank}].
+
+import "arranging.espuki" only [{_ ends with _}].
+
+import "algorithms" only [{_ once each}].
+
+import "amounts.espuki" only [AmountFormat].
+
+import "types" only [{_ in _}].
+
+import "blocks.espuki" only [Attachment].
+
+import "columns.espuki".
+
+import "conversions.espuki".
+
+import "csv.espuki".
+
+import "database.espuki".
+
+import "html/addresses.espuki" only [{text of address part _}].
+
+import "identifiers.espuki" only [{new page _ after _}, Names, PageId, RowId].
+
+import "lists.espuki" only [{_ are different}, {_ is there}].
+
+import "media.espuki" only [{_ is an image}].
+
+import "moments.espuki" only [Moment].
+
+import "rich_text.espuki" only [{_ begins with _}].
+
+import "texts.espuki" only [{small letters of _}].
+
+# A file with text, by its path in the ZIP file, such as `Plans/Trip 0123.md`.
+Struct [$path U8String, $text U8String] → ArchiveText.
+
+# What arrived of a ZIP file: its texts with the number of their letters, and the images and other files that the app keeps
+# already, by their paths.
+Struct [
+  $texts (List of ArchiveText),
+  $letters NaturalNumber,
+  $files (Map [$key U8String, $value Attachment])
+] → Archive.
+
+core {empty archive} Archive {Archive [$texts [], $letters 0, $files []]}.
+
+# How many letters all the texts of a ZIP file can have.
+core {most letters of an archive} NaturalNumber {100000000}.
+
+core {Archive $archive is too large} Boolean {(archive $letters) greater than (most letters of an archive)}.
+
+# An archive that is too large keeps no text, so a hostile file does not fill the memory.
+core {Archive $archive having ArchiveText $text} Archive {
+  ((archive $letters) plus (length of (text $text)))! → letters.
+  (letters at most (most letters of an archive)) match [
+    $true {archive with [$texts ((archive $texts) followed by [text]), $letters letters]},
+    $false {archive with [$texts [], $letters letters]}
+  ]
+}.
+
+# --- The folders ---
+
+# A text with what is left of its path inside a folder.
+Struct [$way (List of U8String), $text ArchiveText] → FoldedText.
+
+Struct [$name U8String, $texts (List of ArchiveText), $folders (List of Folder)] → Folder.
+
+core {last part of U8String $path} U8String {(last of (path split by "/"))!}.
+
+# The names of a few files, and how many more there are.
+core {some names of (List of U8String) $paths} U8String {
+  (first 5 of paths) map {U8String of (first 60 of ((List of Char) of (last part of _)))} → names.
+  ((length of paths) greater than 5) match [
+    $true {
+      names followed by [["+", U8String of ((length of paths) minus 5)!] separated by ""]
+    },
+    $false {names}
+  ]; _ separated by ", "
+}.
+
+core {folder U8String $name with (List of FoldedText) $texts} Folder {
+  (texts keep {(length of (_ $way)) greater than 1}) fold from ((Map [$key U8String, $value (List of FoldedText)]) of []) {
+    _ → step.
+    step $accumulated → known.
+    step $item → folded.
+    (folded $way) at 0 → first.
+    (known at first) match [$none {[]}, $some {_}] → (List of FoldedText) others.
+    known with first as (others followed by [folded with [$way ((folded $way) without first 1)]])
+  } → inside.
+  Folder [
+    $name name,
+    $texts (texts keep {(length of (_ $way)) equals 1}; map {_ $text}),
+    $folders ((entries of inside) map {folder (_ $key) with (_ $value)})
+  ]
+}.
+
+core {folder of (List of ArchiveText) $texts} Folder {
+  folder "" with (texts map {FoldedText [$way ((_ $path) split by "/"), $text _]})
+}.
+
+# Some programs put everything in one folder with the name of the file, which says nothing.
+core {Folder $folder without the one called U8String $title} Folder {
+  (((length of (folder $texts)) equals 0) and ((length of (folder $folders)) equals 1)) match [
+    $false {folder},
+    $true {
+      (folder $folders) at 0 → only.
+      ((only $name) equals title) or ((first 7 of ((List of Char) of (only $name))) equals ((List of Char) of "Export-")) → isWrap.
+      isWrap match [$true {only}, $false {folder}]
+    }
+  ]
+}.
+
+# --- Names ---
+
+core {U8String $word is an identifier in the name} Boolean {
+  (List of Char) of word → letters.
+  ((length of letters) equals 32) and (letters all {((List of Char) of "0123456789abcdef") contains _})
+}.
+
+# The name of a page without the identifier that Notion writes after it.
+core {name in U8String $stem} U8String {
+  (trimmed stem) split by " " → words.
+  ((last of words)! is an identifier in the name) match [
+    $true {trimmed ((words without last 1) separated by " ")},
+    $false {trimmed stem}
+  ]
+}.
+
+core {U8String $text without its end U8String $end} U8String {U8String of (((List of Char) of text) without last (length of end))}.
+
+# --- Pages ---
+
+# The document of a row, by the line of its table.
+Struct [$line NaturalNumber, $text ArchiveText] → RowText.
+
+# What a page has. A document without a text is a folder.
+Sum [
+  $document U8String?,
+  $table (Struct [$text U8String, $rows (List of RowText)]),
+  $space Nothing
+] → ArchiveContent.
+
+core {ArchiveContent $content is a space} Boolean {content equals (ArchiveContent [$space nothing])}.
+
+# A page of the file. Its path is the one of its text, and links find it by that.
+Struct [
+  $path U8String,
+  $name U8String,
+  $content ArchiveContent,
+  $inside (List of ArchivePage)
+] → ArchivePage.
+
+# The title of a Markdown file: the heading of its first line.
+core {title of U8String $markdown} U8String? {
+  trimmed ((markdown split by "\n") at 0) → line.
+  ((first 2 of ((List of Char) of line)) equals ((List of Char) of "# ")) match [
+    $true {trimmed (U8String of (((List of Char) of line) without first 2))},
+    $false {nothing}
+  ]
+}.
+
+core {U8String $markdown without its title} U8String {
+  (title of markdown) match [
+    $none {markdown},
+    $some {((markdown split by "\n") without first 1) separated by "\n"}
+  ]
+}.
+
+# Notion writes the cells of a row at the start of its document, after the title and until the second empty line.
+core {U8String $markdown without the cells of its row} U8String {
+  (title of markdown) match [
+    $none {markdown},
+    $some {
+      markdown split by "\n" → lines.
+      (lines numbered) keep {(_ $item) is blank}; map {_ $index} → blanks.
+      ((length of blanks) less than 2) match [
+        $true {""},
+        $false {(lines without first ((blanks at 1) plus 1)!) separated by "\n"}
+      ]
+    }
+  ]
+}.
+
+# The lines of a table that have no document yet, by the title of their row.
+Map [$key U8String, $value (List of NaturalNumber)] → FreeLines.
+
+Struct [$free FreeLines, $rows (List of RowText), $left (List of ArchiveText)] → RowSearch.
+
+# The title that a document asks for: its heading, or its name when it has none.
+core {title for ArchiveText $text} U8String {
+  (title of (text $text)) match [$none {name in ((last part of (text $path)) without its end ".md")}, $some {_}]
+}.
+
+# A document with the first free line of one of the titles, if there is one.
+core {
+  RowSearch $search giving ArchiveText $text a line of (List of U8String) $titles
+} RowSearch {
+  search $free → free.
+  (first of titles where {(length of (free lines called _ in free)) greater than 0}) match [
+    $none {search with [$left ((search $left) followed by [text])]},
+    $some {
+      _ → title.
+      free lines called title in free → lines.
+      search with [
+        $free (free with title as (lines without first 1)),
+        $rows ((search $rows) followed by [RowText [$line (lines at 0), $text text]])
+      ]
+    }
+  ]
+}.
+
+core {free lines called U8String $title in FreeLines $free} (List of NaturalNumber) {(free at title) match [$none {[]}, $some {_}]}.
+
+# The rows of a table with their documents: the ones whose title is the title of the row. Another one goes to a row whose
+# title starts its name, as in the original, and the longest title comes first. A row without a title starts every name.
+core {rows with (List of ArchiveText) $texts in U8String $csv} (List of RowText) {
+  (cells in csv) match [
+    $none {[]},
+    $some {
+      ((_ without first 1) numbered) fold from (FreeLines of []) {
+        _ → step.
+        step $accumulated → known.
+        trimmed (((step $item) $item) at place 0 or nothing) → title.
+        known with title as ((free lines called title in known) followed by [(step $item) $index])
+      } → free.
+      texts fold from (RowSearch [$free free, $rows [], $left []]) {(_ $accumulated) giving (_ $item) a line of [title for (_ $item)]} → matched.
+      (matched $left) fold from (matched with [$left []]) {
+        _ → step.
+        first 200 of ((List of Char) of (name in ((last part of ((step $item) $path)) without its end ".md"))) → letters.
+        (step $accumulated) giving (step $item) a line of ((0 until ((Integer of (length of letters)) plus 1)!) map {U8String of (letters without last (NaturalNumber of _)!)})
+      }; _ $rows
+    }
+  ]
+}.
+
+# The pages of a folder, in the order of their names. A table of Notion has a file with all of its rows, and others with
+# the rows of each view, which are no pages.
+core {
+  pages in Folder $folder at the top Boolean $isTop with whole tables Boolean $hasWhole
+} (List of ArchivePage) {
+  # A strange file can have the same path twice, and then the last one counts.
+  (folder $texts) fold from ((Map [$key U8String, $value ArchiveText]) of []) {(_ $accumulated) with (last part of ((_ $item) $path)) as (_ $item)} → texts.
+  (Map [$key U8String, $value Folder]) of ((folder $folders) map {[$key (_ $name), $value _]}) → folders.
+  ((entries of texts) map {
+    _ $key → name.
+    (name ends with ".md") match [
+      $true {name without its end ".md"},
+      $false {
+        (name ends with "_all.csv") match [$true {name without its end "_all.csv"}, $false {name without its end ".csv"}]
+      }
+    ]
+  }) followed by ((folder $folders) map {_ $name}); once each; sorted by {_} → stems.
+  flattened (stems map {
+    _ → stem.
+    name in stem → name.
+    folders at stem → within.
+    (within match [$none {[]}, $some {pages in _ at the top false with whole tables hasWhole}]) → (List of ArchivePage) inside.
+    texts at (stem joined with ".md") → document.
+    texts at (stem joined with "_all.csv") → whole.
+    texts at (stem joined with ".csv") → part.
+    (whole match [
+      $some {(ArchiveText?) of _},
+      $none {hasWhole match [$true {nothing}, $false {part}]}
+    ]) → (ArchiveText?) table.
+    flattened [
+      document match [
+        $none {[]},
+        $some {
+          _ → text.
+          [
+            ArchivePage [
+              $path (text $path),
+              $name name,
+              $content (ArchiveContent [$document (text $text)]),
+              $inside (table match [$none {inside}, $some {[]}])
+            ]
+          ]
+        }
+      ],
+      table match [
+        $none {[]},
+        $some {
+          _ → text.
+          (within match [$none {[]}, $some {(_ $texts) keep {(_ $path) ends with ".md"}}]) → (List of ArchiveText) documents.
+          rows with documents in (text $text) → rows.
+          rows fold from ((Map [$key U8String, $value Nothing]) of []) {(_ $accumulated) with (((_ $item) $text) $path) as nothing} → ofRows.
+          # What was inside the document of a row goes inside the table.
+          flattened (inside map {
+            _ → page.
+            ((ofRows at (page $path)) is there) match [$true {page $inside}, $false {[page]}]
+          }) → others.
+          [
+            ArchivePage [
+              $path (text $path),
+              $name name,
+              $content (ArchiveContent [$table [$text (text $text), $rows rows]]),
+              $inside others
+            ]
+          ]
+        }
+      ],
+      ((within is there) and ((document equals nothing) and (table equals nothing))) match [
+        $false {[]},
+        $true {
+          ((length of inside) equals 0) match [
+            $true {[]},
+            $false {
+              [
+                ArchivePage [
+                  $path stem,
+                  $name name,
+                  $content (isTop match [
+                    $true {ArchiveContent [$space nothing]},
+                    $false {ArchiveContent [$document nothing]}
+                  ]),
+                  $inside inside
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  })
+}.
+
+core {pages of Archive $archive called U8String $title} (List of ArchivePage) {
+  (archive $texts) any {(_ $path) ends with "_all.csv"} → hasWhole.
+  pages in ((folder of (archive $texts)) without the one called title) at the top true with whole tables hasWhole
+}.
+
+# --- Places in the workspace ---
+
+# A page with its name in the workspace and the one that it is inside.
+Struct [$id PageId, $parent PageId?, $page ArchivePage] → PlacedPage.
+
+core {number of pages in (List of ArchivePage) $pages} NaturalNumber {
+  pages fold from 0 {((_ $accumulated) plus (1 plus (number of pages in ((_ $item) $inside)))!)!}
+}.
+
+core {
+  (List of ArchivePage) $pages placed inside PageId? $parent with names from NaturalNumber $start after Names $names
+} (List of PlacedPage) {
+  pages fold from ((List of PlacedPage) of []) {
+    _ → step.
+    step $accumulated → before.
+    step $item → page.
+    new page (start plus (length of before))! after names → id.
+    flattened [
+      before,
+      [PlacedPage [$id id, $parent parent, $page page]],
+      (page $inside) placed inside id with names from ((start plus (length of before))! plus 1)! after names
+    ]
+  }
+}.
+
+# --- Links ---
+
+# What the paths of a file stand for.
+Struct [
+  $pages (Map [$key U8String, $value PlacedPage]),
+  # The first table with each name.
+  $tables (Map [$key U8String, $value PlacedPage]),
+  $files (Map [$key U8String, $value Attachment])
+] → LinkTargets.
+
+core {targets among (List of PlacedPage) $pages and Archive $archive} LinkTargets {
+  LinkTargets [
+    # A strange file can have the same path twice. Notion links to `Tasks.csv` for the table in `Tasks_all.csv`.
+    $pages (pages fold from ((Map [$key U8String, $value PlacedPage]) of []) {
+      _ → step.
+      step $item → placed.
+      (placed $page) $path → path.
+      (step $accumulated) with path as placed → known.
+      (path ends with "_all.csv") match [
+        $true {known with ((path without its end "_all.csv") joined with ".csv") as placed},
+        $false {known}
+      ]
+    }),
+    $tables ((reversed pages) fold from ((Map [$key U8String, $value PlacedPage]) of []) {
+      _ → step.
+      step $item → placed.
+      ($table in ((placed $page) $content)) match [
+        $none {step $accumulated},
+        $some {(step $accumulated) with ((placed $page) $name) as placed}
+      ]
+    }),
+    $files (archive $files)
+  ]
+}.
+
+# The page of a path. The table of a view has another name than the one with all the rows, which has the same title.
+core {page at U8String $path among LinkTargets $targets} PlacedPage? {
+  ((targets $pages) at path) match [
+    $some {_},
+    $none {
+      (path ends with ".csv") match [
+        $false {nothing},
+        $true {(targets $tables) at (name in ((last part of path) without its end ".csv"))}
+      ]
+    }
+  ]
+}.
+
+# The path that an address of a file means, from the folder of that file, or nothing for one of the web. An address that goes
+# out of the file has a `..` left, and no file has such a path.
+core {path of U8String $address from the file U8String $path} U8String? {
+  (["http://", "https://", "#", "mailto:"] any {address begins with _}) match [
+    $true {nothing},
+    $false {
+      (text of address part address) match [
+        $none {nothing},
+        $some {
+          (((path split by "/") without last 1) followed by (_ split by "/")) fold from ((List of U8String) of []) {
+            _ → step.
+            step $accumulated → way.
+            step $item → part.
+            (["", "."] contains part) match [
+              $true {way},
+              $false {
+                ((part equals "..") and (not ((length of way) equals 0))) match [$true {way without last 1}, $false {way followed by [part]}]
+              }
+            ]
+          }; _ separated by "/"
+        }
+      ]
+    }
+  ]
+}.
+
+# What a link of a file becomes: a page, a file that the app keeps, or only its words when it leads to nothing.
+core {
+  link FoundLink $found as an image Boolean $isImage alone Boolean $isAlone in PlacedPage $placed from the file U8String $path with LinkTargets $targets
+} U8String {
+  isImage match [$true {"!"}, $false {""}] → sign.
+  [
+    sign,
+    "[",
+    found $text,
+    "](",
+    found $address,
+    ((found $title) equals "") match [$true {""}, $false {[" \"", found $title, "\""] separated by ""}],
+    ")"
+  ] separated by "" → same.
+  (path of (found $address) from the file path) match [
+    $none {same},
+    $some {
+      _ → wanted.
+      (page at wanted among targets) match [
+        $some {
+          _ → target.
+          U8String of (target $id) → id.
+          (($table in ((target $page) $content)) is there) → isTable.
+          (isAlone and (isTable or ((target $parent) equals (placed $id)))) match [
+            $true {
+              [
+                "[",
+                found $text,
+                "](page:",
+                id,
+                isTable match [$true {" \"database\")"}, $false {" \"page\")"}]
+              ] separated by ""
+            },
+            $false {["[@", found $text, "](page:", id, ")"] separated by ""}
+          ]
+        },
+        $none {
+          ((targets $files) at wanted) match [
+            $none {isImage match [$true {""}, $false {found $text}]},
+            $some {
+              _ → attachment.
+              attachment $file → file.
+              (isImage and (file is an image)) match [
+                $true {["![](files/", U8String of file, ")"] separated by ""},
+                $false {
+                  isAlone match [
+                    $true {
+                      [
+                        "[",
+                        found $text,
+                        "](files/",
+                        U8String of file,
+                        " \"",
+                        U8String of (attachment $size),
+                        " bytes\")"
+                      ] separated by ""
+                    },
+                    $false {found $text}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# A line with its links changed. Every link is in one of the pieces that start with `[`, so each piece is read once, and a
+# line that is made to be slow is not.
+core {
+  line U8String $line in PlacedPage $placed from the file U8String $path with LinkTargets $targets
+} U8String {
+  line split by "[" → pieces.
+  (pieces numbered) map {
+    ((_ $index) equals 0) match [
+      $true {(FoundLink?) of nothing},
+      $false {link at the start of ("[" joined with (_ $item))}
+    ]
+  } → links.
+  # A `!` right before a link makes it an image, and belongs to it.
+  (pieces paired with ((links without first 1) followed by [(FoundLink?) of nothing])) map {((_ $first) ends with "!") and ((_ $second) is there)} → signs.
+  (pieces numbered) map {
+    _ → numbered.
+    numbered $index → place.
+    links at place → link.
+    link match [
+      $none {
+        (place equals 0) match [$true {numbered $item}, $false {"[" joined with (numbered $item)}]
+      },
+      $some {_ $after}
+    ] → rest.
+    ((signs at place) match [$true {rest without its end "!"}, $false {rest}]) → words.
+    link match [
+      $none {words},
+      $some {
+        _ → found.
+        signs at (place minus 1)! → isImage.
+        (((length of pieces) equals 2) and ((found $after) is blank)) and (["", "!"] contains (trimmed (pieces at 0))) → isAlone.
+        (link found as an image isImage alone isAlone in placed from the file path with targets) joined with words
+      }
+    ]
+  }; separated by ""
+}.
+
+# --- Callouts ---
+
+# Whether a line is in a callout, and whether it is the first one there.
+Sum [$outside Nothing, $first Nothing, $inside Nothing] → CalloutPlace.
+
+core {first line of a callout U8String $line} U8String {
+  trimmed line → words.
+  (words split by " ") at 0 → icon.
+  (icon is an emoji) match [
+    $true {["> ", icon, "\n> ", trimmed (words without first icon)] separated by ""},
+    $false {["> 📌\n> ", words] separated by ""}
+  ]
+}.
+
+# Notion writes a callout as `<aside>`, its icon and its words, and `</aside>`. Here it is a quote that starts with the icon.
+# One without an end stays as it is.
+core {U8String $markdown with its callouts as quotes} U8String {
+  markdown split by "\n"; fold from [$lines ((List of U8String) of []), $place (CalloutPlace [$outside nothing])] {
+    _ → step.
+    step $accumulated → read.
+    step $item → line.
+    (read $place) match [
+      $outside {
+        ((trimmed line) equals "<aside>") match [
+          $true {[$added ((List of U8String) of []), $place (CalloutPlace [$first nothing])]},
+          $false {[$added [line], $place (CalloutPlace [$outside nothing])]}
+        ]
+      },
+      $first {
+        (line is blank) match [
+          $true {[$added [], $place (CalloutPlace [$first nothing])]},
+          $false {
+            [$added [first line of a callout line], $place (CalloutPlace [$inside nothing])]
+          }
+        ]
+      },
+      $inside {
+        ((trimmed line) equals "</aside>") match [
+          $true {[$added [""], $place (CalloutPlace [$outside nothing])]},
+          $false {[$added ["> " joined with line], $place (CalloutPlace [$inside nothing])]}
+        ]
+      }
+    ] → (Struct [$added (List of U8String), $place CalloutPlace]) next.
+    [$lines ((read $lines) followed by (next $added)), $place (next $place)]
+  } → end.
+  ((end $place) equals (CalloutPlace [$outside nothing])) match [$true {(end $lines) separated by "\n"}, $false {markdown}]
+}.
+
+# The Markdown of a file with the links of the workspace. The lines of a block of code stay as they are.
+core {
+  U8String $markdown in PlacedPage $placed from the file U8String $path with LinkTargets $targets
+} U8String {
+  (markdown with its callouts as quotes) split by "\n"; fold from [$lines ((List of U8String) of []), $isCode false] {
+    _ → step.
+    step $accumulated → now.
+    step $item → line.
+    ((trimmed line) begins with "```") → isFence.
+    ((now $isCode) or isFence) match [$true {line}, $false {line line in placed from the file path with targets}] → written.
+    [
+      $lines ((now $lines) followed by [written]),
+      $isCode (isFence match [$true {not (now $isCode)}, $false {now $isCode}])
+    ]
+  } → read.
+  (read $lines) separated by "\n"
+}.
+
+# --- Tables ---
+
+# What a cell says, since Notion writes the names of files as parts of an address.
+core {plain cell U8String $text} U8String {(text of address part text) match [$none {text}, $some {_}]}.
+
+# The files of a cell, or nothing when one of its names is none of them.
+core {
+  files in the cell U8String $text of the file U8String $path among LinkTargets $targets
+} (List of Attachment)? {
+  (names in text) map {
+    (path of _ from the file path) match [$none {(Attachment?) of nothing}, $some {(targets $files) at _}]
+  } → found.
+  (((length of found) equals 0) or (found any {_ equals nothing})) match [$true {nothing}, $false {found map {_!}}]
+}.
+
+# The type of a column by its first ten cells with something, with the rules of the original in the same order. A column
+# without anything stays a text.
+core {
+  kind for the cells (List of U8String) $texts of the file U8String $path among LinkTargets $targets
+} FieldKind {
+  first 10 of (texts keep {not (_ equals "")}) → cells.
+  length of cells → count.
+  # Half of them are enough for a file and for a date.
+  ((count divided by 2) at most (length of (cells keep {(files in the cell _ of the file path among targets) is there}))) and (cells any {(files in the cell _ of the file path among targets) is there}) → areFiles.
+  length of (cells keep {(date in _) is there}) → dates.
+  cells map {trimmed _} → words.
+  flattened (cells map {(_ split by ",") map {trimmed _}}) → parts.
+  first of ((List of (Struct [$isIt Boolean, $kind FieldKind])) of [
+    [$isIt (count equals 0), $kind (FieldKind [$text nothing])],
+    [
+      $isIt (cells all {_ is a plain number}),
+      $kind (FieldKind [$number (AmountFormat [$plain nothing])])
+    ],
+    [$isIt areFiles, $kind (FieldKind [$media nothing])],
+    [
+      $isIt (cells all {(_ begins with "http://") or (_ begins with "https://")}),
+      $kind (FieldKind [$url nothing])
+    ],
+    [
+      $isIt (words all {["yes", "no", "1", "0", "true", "false"] contains (small letters of _)}),
+      $kind (FieldKind [$checkbox nothing])
+    ],
+    [
+      $isIt ((dates greater than 0) and (dates at least (count divided by 2))),
+      $kind (FieldKind [$date (first shape of dates)])
+    ],
+    [
+      $isIt ((not (cells any {((List of Char) of _) contains ","})) and (not (words are different))),
+      $kind (FieldKind [$single []])
+    ],
+    [$isIt (not (parts are different)), $kind (FieldKind [$multiple []])],
+    [$isIt true, $kind (FieldKind [$text nothing])]
+  ]) where {_ $isIt}; match [$none {FieldKind [$text nothing]}, $some {_ $kind}]
+}.
+
+# A table with its rows, and the documents of some of them as Markdown.
+Struct [
+  $database Database,
+  $documents (List of (Struct [$row RowId, $text ArchiveText])),
+  $names Names
+] → ArchiveTable.
+
+# A field of texts as the type that its cells ask for.
+core {
+  Field $field typed by its cells of the file U8String $path among LinkTargets $targets for (List of RowId) $rows after Names $names
+} RetypedField {
+  rows map {
+    (cell of _ in (field $column)) match [$none {""}, $some {($text in _) match [$none {""}, $some {_}]}]
+  } → texts.
+  kind for the cells texts of the file path among targets → kind.
+  (kind equals (FieldKind [$media nothing])) match [
+    $false {field as kind after names},
+    $true {
+      (rows paired with texts) fold from (empty column for kind) {
+        _ → step.
+        (files in the cell ((step $item) $second) of the file path among targets) match [$none {nothing}, $some {Cell [$media _]}] → (Cell?) cell.
+        ((step $accumulated) having cell for ((step $item) $first))!
+      } → column.
+      RetypedField [$field (field with [$column column]), $names names]
+    }
+  ]
+}.
+
+core {
+  table U8String $csv with (List of RowText) $documents of the file U8String $path among LinkTargets $targets named U8String $viewName with Names $names at Moment $now
+} ArchiveTable? {
+  (cells in csv) match [
+    $none {nothing},
+    $some {
+      _ map {_ map {plain cell _}} → all.
+      ((length of all) equals 0) match [
+        $true {nothing},
+        $false {
+          (database in the csv ((all map {(_ map {quoted _}) separated by ","}) separated by "\n") named viewName with names at now) match [
+            $none {nothing},
+            $some {
+              _ → imported.
+              imported $database → start.
+              ((start $views) at 0) $rows → rows.
+              (entries of (start $fields)) fold from [$database start, $names (imported $names)] {
+                _ → step.
+                step $accumulated → read.
+                (step $item) $key → id.
+                (step $item) $value → field.
+                (id equals (start $primary)) match [
+                  $true {read},
+                  $false {
+                    field typed by its cells of the file path among targets for rows after (read $names) → typed.
+                    ((typed $field) equals field) match [
+                      $true {read},
+                      $false {
+                        [
+                          $database ((read $database) after all of [
+                            DatabaseOperation [$fieldTurned [$field id, $before field, $after (typed $field)]]
+                          ])!,
+                          $names (typed $names)
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              } → read.
+              (documents keep {
+                _ → document.
+                ((document $line) less than (length of rows)) and (not ((((document $text) $text) without the cells of its row) is blank))
+              }) map {[$row (rows at (_ $line)), $text (_ $text)]} → (List of (Struct [$row RowId, $text ArchiveText])) noted.
+              ArchiveTable [
+                $database ((read $database) after all of (noted map {DatabaseOperation [$rowNoted [$row (_ $row), $hasDocument true]]}))!,
+                $documents noted,
+                $names (read $names)
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.

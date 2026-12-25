@@ -1,0 +1,581 @@
+# The text of one line in Markdown: its links, code, styles and mentions. A sign without its pair stays as text. The reader
+# finds the places of all the signs and the pairs of the brackets first, and then goes through the line once, so a line that
+# somebody made to be slow is not.
+import "algorithms" only [{boundary in _ where _}].
+
+import "reminder_times.espuki" only [{moment in _}].
+
+import "lists.espuki" only [{_ is there}, {position in _ of _}].
+
+import "rich_text.espuki".
+
+# --- Escapes ---
+
+# The signs that a `\` before them turns into letters. While the reader looks for signs, a character that no text has stands
+# for each of them.
+core {signs with an escape} (List of Char) {(List of Char) of "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"}.
+
+core {first hidden sign} NaturalNumber {64976}.
+
+# The letters so far, and whether the last one is a `\` that still waits for its sign.
+Struct [$letters (List of Char), $isOpen Boolean] → Hiding.
+
+core {U8String $text with its escapes hidden} U8String {
+  ((length of (text split by "\\")) equals 1) match [
+    $true {text},
+    $false {
+      ((List of Char) of text) fold from (Hiding [$letters [], $isOpen false]) {
+        _ → step.
+        step $accumulated → before.
+        step $item → letter.
+        (before $isOpen) match [
+          $false {
+            (letter equals "\\") match [
+              $true {before with [$isOpen true]},
+              $false {before with [$letters ((before $letters) followed by [letter])]}
+            ]
+          },
+          $true {
+            (position in (signs with an escape) of letter) match [
+              $none {(List of Char) of ["\\", letter]},
+              $some {[(Char of ((first hidden sign) plus _)!)!]}
+            ] → more.
+            Hiding [$letters ((before $letters) followed by more), $isOpen false]
+          }
+        ]
+      } → end.
+      (end $isOpen) match [$true {(List of Char) of ["\\"]}, $false {[]}] → left.
+      U8String of ((end $letters) followed by left)
+    }
+  ]
+}.
+
+core {sign behind Char $letter} Char? {
+  NaturalNumber of letter → code.
+  ((code at least (first hidden sign)) and (code less than ((first hidden sign) plus 32)!)) match [
+    $true {(signs with an escape) at (code minus (first hidden sign))!},
+    $false {nothing}
+  ]
+}.
+
+# The letters that a person sees. In code, a `\` is a letter too.
+core {U8String $text with its signs back in code Boolean $isCode} U8String {
+  U8String of (flattened (((List of Char) of text) map {
+    _ → letter.
+    (sign behind letter) match [
+      $none {[letter]},
+      $some {isCode match [$true {(List of Char) of ["\\", _]}, $false {[_]}]}
+    ]
+  }))
+}.
+
+# --- The places of the signs ---
+
+# The part before a sign and the part after it, or nothing when the sign is not there.
+Struct [$before U8String, $after U8String] → Cut.
+
+core {U8String $text cut at U8String $sign} Cut? {
+  text split by sign → parts.
+  ((length of parts) greater than 1) match [
+    $true {Cut [$before (parts at 0), $after ((parts without first 1) separated by sign)]},
+    $false {nothing}
+  ]
+}.
+
+Sum [$bold Nothing, $italic Nothing, $strikethrough Nothing, $underline Nothing] → Emphasis.
+
+core {TextStyle $style with the emphasis Emphasis $emphasis} TextStyle {
+  emphasis match [
+    $bold {style with [$bold true]},
+    $italic {style with [$italic true]},
+    $strikethrough {style with [$strikethrough true]},
+    $underline {style with [$underline true]}
+  ]
+}.
+
+# Signs around some letters, and their style. `_` only counts at the edges of words, so `snake_case_names` stay as they are.
+Struct [
+  $open (List of Char),
+  $close U8String,
+  $size NaturalNumber,
+  $emphasis Emphasis,
+  $isAtEdges Boolean
+] → Wrapping.
+
+core {
+  U8String $open to U8String $close as Emphasis $emphasis at edges Boolean $isAtEdges
+} Wrapping {
+  Wrapping [
+    $open ((List of Char) of open),
+    $close close,
+    $size (length of ((List of Char) of close)),
+    $emphasis emphasis,
+    $isAtEdges isAtEdges
+  ]
+}.
+
+core {wrappings of stars} (List of Wrapping) {
+  [
+    "**" to "**" as (Emphasis [$bold nothing]) at edges false,
+    "*" to "*" as (Emphasis [$italic nothing]) at edges false
+  ]
+}.
+
+core {wrappings of underscores} (List of Wrapping) {
+  [
+    "__" to "__" as (Emphasis [$bold nothing]) at edges true,
+    "_" to "_" as (Emphasis [$italic nothing]) at edges true
+  ]
+}.
+
+core {wrappings of tildes} (List of Wrapping) {["~~" to "~~" as (Emphasis [$strikethrough nothing]) at edges false]}.
+
+core {wrappings of tags} (List of Wrapping) {
+  [
+    "<b>" to "</b>" as (Emphasis [$bold nothing]) at edges false,
+    "<strong>" to "</strong>" as (Emphasis [$bold nothing]) at edges false,
+    "<i>" to "</i>" as (Emphasis [$italic nothing]) at edges false,
+    "<em>" to "</em>" as (Emphasis [$italic nothing]) at edges false,
+    "<s>" to "</s>" as (Emphasis [$strikethrough nothing]) at edges false,
+    "<del>" to "</del>" as (Emphasis [$strikethrough nothing]) at edges false,
+    "<u>" to "</u>" as (Emphasis [$underline nothing]) at edges false
+  ]
+}.
+
+# The styles that a sign can start.
+core {wrappings from Char $sign} (List of Wrapping) {
+  (sign equals "*") match [
+    $true {wrappings of stars},
+    $false {
+      (sign equals "_") match [
+        $true {wrappings of underscores},
+        $false {
+          (sign equals "~") match [$true {wrappings of tildes}, $false {wrappings of tags}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {wrappings} (List of Wrapping) {
+  flattened [
+    wrappings of stars,
+    wrappings of underscores,
+    wrappings of tildes,
+    wrappings of tags
+  ]
+}.
+
+core {U8String $text without first U8String $start} U8String {U8String of (((List of Char) of text) without first (length of start))}.
+
+core {U8String $text is blank} Boolean {((List of Char) of text) all {_ is a space}}.
+
+core {Char? $letter is a part of a word} Boolean {
+  letter match [
+    $none {false},
+    $some {
+      _ → sign.
+      ((sign at least "a") and (sign at most "z")) or ((sign at least "A") and (sign at most "Z")) → isLetter.
+      isLetter or ((sign at least "0") and (sign at most "9"))
+    }
+  ]
+}.
+
+# The brackets of a link, `[text](address)`: the place of its `]`, and the one of its `)`.
+Struct [$middle NaturalNumber, $end NaturalNumber] → LinkPlace.
+
+# Backquotes that follow each other, from the first one to the last one.
+Struct [$first NaturalNumber, $last NaturalNumber] → Backquotes.
+
+Struct [
+  $letters (List of Char),
+  # The places where a link, code or a style could start.
+  $starts (List of NaturalNumber),
+  # Each link by the place of its `[`.
+  $links (Map [$key NaturalNumber, $value LinkPlace]),
+  $backquotes (List of Backquotes),
+  # The places of each sign that ends a style.
+  $ends (Map [$key U8String, $value (List of NaturalNumber)])
+] → MarkedLine.
+
+# The two brackets around the text of a link whose address starts.
+Struct [$start NaturalNumber, $middle NaturalNumber] → LinkText.
+
+# The pairs of brackets so far: the `[` and `(` that are open, with the text of the link before a `(` that starts an address,
+# and the last one of these texts.
+Struct [
+  $squares (List of NaturalNumber),
+  $rounds (List of (LinkText?)),
+  $closed LinkText?,
+  $latest LinkText?,
+  $links (Map [$key NaturalNumber, $value LinkPlace])
+] → Pairing.
+
+core {Pairing $pairing with Char $letter at NaturalNumber $place} Pairing {
+  (letter equals "[") match [
+    $true {pairing with [$squares ((pairing $squares) followed by [place])]},
+    $false {
+      (letter equals "]") match [
+        $true {
+          pairing with [
+            $squares ((pairing $squares) without last 1),
+            $closed ((last of (pairing $squares)) match [
+              $none {(LinkText?) of nothing},
+              $some {(LinkText?) of (LinkText [$start _, $middle place])}
+            ])
+          ]
+        },
+        $false {
+          (letter equals "(") match [
+            $true {
+              (pairing $closed) match [
+                $none {(LinkText?) of nothing},
+                $some {
+                  _ → closed.
+                  ((closed $middle) plus 1)! equals place; match [$true {(LinkText?) of closed}, $false {(LinkText?) of nothing}]
+                }
+              ] → text.
+              pairing with [
+                $rounds ((pairing $rounds) followed by [text]),
+                $latest (text match [$none {pairing $latest}, $some {text}])
+              ]
+            },
+            $false {
+              (letter equals ")") match [
+                $false {pairing},
+                $true {
+                  pairing with [$rounds ((pairing $rounds) without last 1)] → left.
+                  # An address with another link in it is none.
+                  (last of (pairing $rounds)) match [
+                    $none {left},
+                    $some {
+                      _ → text.
+                      ((text equals nothing) or (not (text equals (pairing $latest)))) match [
+                        $true {left},
+                        $false {
+                          left with [
+                            $links ((left $links) with (text! $start) as (LinkPlace [$middle (text! $middle), $end place]))
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {signs of a style} (List of Char) {(List of Char) of "`*_~[<"}.
+
+core {
+  places of Char $letter in (List of (Struct [$index NaturalNumber, $item Char])) $signs
+} (List of NaturalNumber) {(signs keep {(_ $item) equals letter}) map {_ $index}}.
+
+# The places of `sign` in a line, from the ones of its first letter.
+core {
+  places of U8String $sign from (List of NaturalNumber) $first in (List of Char) $letters
+} (List of NaturalNumber) {
+  (List of Char) of sign → wanted.
+  length of wanted → size.
+  first keep {
+    _ → place.
+    (((place plus size)! at most (length of letters)) match [
+      $true {(letters from place until (place plus size)!) equals wanted},
+      $false {false}
+    ])
+  }
+}.
+
+core {marks of U8String $text} MarkedLine {
+  (List of Char) of text → letters.
+  (letters numbered) keep {((List of Char) of "`*_~[]()<") contains (_ $item)} → signs.
+  places of "`" in signs → quotes.
+  MarkedLine [
+    $letters letters,
+    $starts ((signs keep {(signs of a style) contains (_ $item)}) map {_ $index}),
+    $links ((signs fold from (Pairing [$squares [], $rounds [], $closed nothing, $latest nothing, $links []]) {(_ $accumulated) with ((_ $item) $item) at ((_ $item) $index)}) $links),
+    $backquotes (((quotes numbered) keep {
+      _ → quote.
+      ((quote $index) equals 0) match [
+        $true {true},
+        $false {not ((quotes at ((quote $index) minus 1)!) equals ((quote $item) minus 1)!)}
+      ]
+    }) paired with ((quotes numbered) keep {
+      _ → quote.
+      ((quote $index) plus 1)! → next.
+      (next less than (length of quotes)) match [$true {not ((quotes at next) equals ((quote $item) plus 1)!)}, $false {true}]
+    }); map {Backquotes [$first ((_ $first) $item), $last ((_ $second) $item)]}),
+    $ends ((Map [$key U8String, $value (List of NaturalNumber)]) of ((wrappings) map {
+      _ $close → sign.
+      [
+        $key sign,
+        $value (places of sign from (places of (((List of Char) of sign) at 0) in signs) in letters)
+      ]
+    }))
+  ]
+}.
+
+# --- Links ---
+
+# A link: its text, where it goes, the words in quotes after the address, and what follows it.
+Struct [$text U8String, $address U8String, $title U8String, $after U8String] → FoundLink.
+
+# The address of a link and the words in quotes after it.
+Struct [$address U8String, $title U8String] → LinkTarget.
+
+core {target of LinkPlace $link in MarkedLine $line} LinkTarget {
+  U8String of ((line $letters) from ((link $middle) plus 2)! until (link $end)) → inside.
+  (inside cut at " \"") match [
+    $none {LinkTarget [$address inside, $title ""]},
+    $some {LinkTarget [$address (_ $before), $title (((_ $after) split by "\"") at 0)]}
+  ]
+}.
+
+core {link at the start of U8String $text} FoundLink? {
+  (text begins with "[") match [
+    $false {nothing},
+    $true {
+      marks of text → line.
+      ((line $links) at 0) match [
+        $none {nothing},
+        $some {
+          _ → link.
+          target of link in line → target.
+          FoundLink [
+            $text (U8String of ((line $letters) from 1 until (link $middle))),
+            $address (target $address),
+            $title (target $title),
+            $after (U8String of ((line $letters) without first ((link $end) plus 1)!))
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# A mention is a link whose text starts with `@`, to a page or to a day.
+core {mention of the address U8String $address} Mention? {
+  (page in the address address) match [
+    $some {Mention [$page _]},
+    $none {
+      (address begins with "date:") match [
+        $true {
+          (moment in (address without first "date:")) match [$none {nothing}, $some {naming _}]
+        },
+        $false {nothing}
+      ]
+    }
+  ]
+}.
+
+# --- The styles ---
+
+# A part of a line that has one style around it.
+Struct [$start NaturalNumber, $stop NaturalNumber, $style TextStyle] → Segment.
+
+# What starts at a sign, and the place after it.
+Struct [$runs (List of TextRun), $next NaturalNumber] → StyledPart.
+
+core {
+  run of MarkedLine $line from NaturalNumber $start until NaturalNumber $stop in TextStyle $style
+} TextRun {
+  TextRun [
+    $text ((U8String of ((line $letters) from start until stop)) with its signs back in code false),
+    $style style
+  ]
+}.
+
+core {linked part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+  # A link has no other one inside it.
+  (((segment $style) $link) equals nothing) match [$true {(line $links) at place}, $false {nothing}] → (LinkPlace?) found.
+  found match [
+    $none {nothing},
+    $some {
+      _ → brackets.
+      ((brackets $end) plus 1)! → next.
+      (next at most (segment $stop)) match [
+        $false {nothing},
+        $true {
+          (target of brackets in line) $address → address.
+          (((line $letters) at (place plus 1)!) equals "@") match [$true {mention of the address address}, $false {nothing}] → (Mention?) named.
+          named match [
+            $some {
+              StyledPart [
+                $runs [TextRun [$text (mention sign), $style ((segment $style) with [$mention _])]],
+                $next next
+              ]
+            },
+            $none {
+              (link to (address with its signs back in code false)) match [
+                $none {nothing},
+                $some {
+                  runs of line in (Segment [
+                    $start (place plus 1)!,
+                    $stop (brackets $middle),
+                    $style ((segment $style) with [$link _])
+                  ]) → inner.
+                  StyledPart [$runs inner, $next next]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The first group of enough backquotes, from one of the groups on.
+core {
+  first of (List of Backquotes) $all from NaturalNumber $place with at least NaturalNumber $count
+} Backquotes? {
+  (place less than (length of all)) match [
+    $false {nothing},
+    $true {
+      all at place → group.
+      ((((group $last) plus 1)! minus (group $first))! at least count) match [$true {group}, $false {first of all from (place plus 1)! with at least count}]
+    }
+  ]
+}.
+
+# Code goes from some backquotes to the same number of them.
+core {code of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+  line $backquotes → all.
+  boundary in all where {(_ $first) at most place} → later.
+  ((all at (later minus 1)!) $last) → last.
+  ((last less than (segment $stop)) match [$true {(last plus 1)!}, $false {segment $stop}]) → start.
+  (start minus place)! → count.
+  first of all from later with at least count → closing.
+  closing match [
+    $none {nothing},
+    $some {
+      _ $first → end.
+      ((end plus count)! at most (segment $stop)) match [
+        $false {nothing},
+        $true {
+          (line $letters) from start until end → code.
+          # A space at both ends leaves room for a backquote of the code.
+          (((first of code) equals (" ")) and ((last of code) equals (" "))) and (not (code all {_ is a space})) → hasSpaces.
+          (hasSpaces match [$true {(code without first 1) without last 1}, $false {code}]) → shown.
+          StyledPart [
+            $runs [
+              TextRun [
+                $text ((U8String of shown) with its signs back in code true),
+                $style ((segment $style) with [$code true])
+              ]
+            ],
+            $next (end plus count)!
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The place of the sign that ends a style, when it starts at a place.
+core {
+  end of Wrapping $wrapping at NaturalNumber $place in Segment $segment of MarkedLine $line
+} NaturalNumber? {
+  line $letters → letters.
+  wrapping $open → open.
+  (place plus (length of open))! → start.
+  segment $stop → stop.
+  wrapping $isAtEdges → isAtEdges.
+  ((place equals (segment $start)) match [$true {(Char?) of nothing}, $false {letters at (place minus 1)!}]) → before.
+  ((start at most stop) match [$true {(letters from place until start) equals open}, $false {false}]) → isOpen.
+  (isOpen and (not (isAtEdges and (before is a part of a word)))) match [
+    $false {nothing},
+    $true {
+      (line $ends) at (wrapping $close); _! → places.
+      boundary in places where {_ less than start} → found.
+      (found less than (length of places)) match [
+        $false {nothing},
+        $true {
+          places at found → end.
+          (end plus (wrapping $size))! → next.
+          (next at most stop) match [
+            $false {nothing},
+            $true {
+              letters from start until end → inside.
+              # `2 * 3 * 4` has no style: the letters next to the signs are not spaces.
+              ((first of inside) match [$none {true}, $some {_ is a space}]) or ((last of inside) match [$none {true}, $some {_ is a space}]) → isLoose.
+              ((first of open) equals ("<")) → isTag.
+              ((next less than stop) match [$true {(Char?) of (letters at next)}, $false {nothing}]) → after.
+              ((isLoose and (not isTag)) or (isAtEdges and (after is a part of a word))) match [$true {nothing}, $false {end}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {wrapped part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+  first of (wrappings from ((line $letters) at place)) where {(end of _ at place in segment of line) is there}; match [
+    $none {nothing},
+    $some {
+      _ → wrapping.
+      (end of wrapping at place in segment of line)! → end.
+      runs of line in (Segment [
+        $start (place plus (length of (wrapping $open)))!,
+        $stop end,
+        $style ((segment $style) with the emphasis (wrapping $emphasis))
+      ]) → inner.
+      StyledPart [$runs inner, $next (end plus (wrapping $size))!]
+    }
+  ]
+}.
+
+core {styled part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+  (line $letters) at place → sign.
+  (sign equals "[") match [
+    $true {linked part of line at place in segment},
+    $false {
+      (sign equals "`") match [
+        $true {code of line at place in segment},
+        $false {wrapped part of line at place in segment}
+      ]
+    }
+  ]
+}.
+
+core {runs of MarkedLine $line in Segment $segment} (List of TextRun) {
+  segment $start → start.
+  runs of line in segment from sign (boundary in (line $starts) where {_ less than start}) with letters from start after []
+}.
+
+# The runs of a part of a line, from one of its signs on. The letters since `start` have no style of their own.
+core {
+  runs of MarkedLine $line in Segment $segment from sign NaturalNumber $sign with letters from NaturalNumber $start after (List of TextRun) $done
+} (List of TextRun) {
+  line $starts → starts.
+  segment $stop → stop.
+  ((sign less than (length of starts)) match [$true {(starts at sign) less than stop}, $false {false}]) match [
+    $false {done followed by [run of line from start until stop in (segment $style)]},
+    $true {
+      starts at sign → place.
+      (styled part of line at place in segment) match [
+        $none {
+          runs of line in segment from sign (sign plus 1)! with letters from start after done
+        },
+        $some {
+          _ → part.
+          part $next → next.
+          (done followed by [run of line from start until place in (segment $style)]) followed by (part $runs) → more.
+          runs of line in segment from sign (boundary in starts where {_ less than next}) with letters from next after more
+        }
+      ]
+    }
+  ]
+}.
+
+# A line whose escapes are hidden. A new line inside a text is `<br>`.
+core {letters of the line U8String $text} RichText {
+  ["<br>", "<br/>", "<br />"] fold from text {((_ $accumulated) split by (_ $item)) separated by "\n"} → broken.
+  rich text of (runs of (marks of broken) in (Segment [$start 0, $stop (length of ((List of Char) of broken)), $style (plain style)]))
+}.

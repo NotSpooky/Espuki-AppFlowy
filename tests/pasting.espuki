@@ -58,6 +58,10 @@ core {markdown cases} (List of Case) {
     it should "read the styles of a line" giving (markdown "a **bold** and *it* and `co*de` and ~~no~~ [link](https://a.b)") as "p a <b:bold> and <i:it> and <m:co*de> and <s:no> <l https://a.b:link>",
     it should "read a style inside another one" giving (markdown "**bold *both* end**") as "p <b:bold ><b i:both><b: end>",
     it should "keep signs without an end" giving (markdown "2 * 3 * 4 and [a] and **b") as "p 2 * 3 * 4 and [a] and **b",
+    it should "keep a bracket without its pair before a link" giving (markdown "[x [y](https://a.b) z") as "p [x <l https://a.b:y> z",
+    it should "read a link whose words and address have pairs of brackets" giving (markdown "[a [b] c](https://a.b/d_(e))") as "p <l https://a.b/d_(e):a [b] c>",
+    it should "read no address with another link in it" giving (markdown "[a](b [c](https://a.b))") as "p [a](b <l https://a.b:c>)",
+    it should "read code between the same number of backquotes" giving (markdown "``a`b`` and `c") as "p <m:a`b> and `c",
     it should "read code with its lines" giving (markdown "Before\n```rust\nfn a() {\n  # b\n}\n```\nAfter") as "p Before\ncode fn a() {/  # b/}\np After",
     it should "keep code without an end" giving (markdown "a\n```\nb") as "p a\np b"
   ]

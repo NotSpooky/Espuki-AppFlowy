@@ -1,5 +1,27 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "markdown_lines.espuki" only [{_ is blank}].
+
+import "drafts.espuki" only [{empty _}].
+
+import "archives.espuki" only [
+  {some names of _},
+  {_ is too large},
+  {_ having _},
+  {_ is a space},
+  {_ without the cells of its row},
+  {table _ with _ of the file _ among _ named _ with _ at _},
+  {_ in _ from the file _ with _},
+  {_ without its title},
+  {targets among _ and _},
+  {_ placed inside _ with names from _ after _},
+  {number of pages in _},
+  {pages of _ called _},
+  ArchiveText,
+  {empty archive},
+  Archive
+].
+
 import "reminders.espuki" only [
   {_ with _ in _ at _},
   {_ changes the reminders of _},
@@ -177,7 +199,7 @@ import "labels.espuki" only [Labels].
 
 import "lists.espuki" only [{_ without the _}, {_ is there}].
 
-import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
+import "markdown.espuki" only [{blocks in the markdown _}].
 
 import "moments.espuki" only [{minutes on the clock of _}, TimeFormat, DateFormat, {day of _}, Day, Moment].
 
@@ -340,8 +362,9 @@ Struct [
   $savedReminders (List of Reminder),
   $came (List of ReminderKey),
   $isWaiting Boolean,
-  # The parts of a file that the page is sending.
+  # The parts of a file that the page is sending, and what it unpacked of a ZIP file.
   $incoming (List of U8String),
+  $archive Archive,
   # The day of the last event, for the menu of days.
   $today Day,
   # A file that is arriving from the page, and the ones on their way to it.
@@ -357,9 +380,18 @@ Struct [
 # @contract file-parts
 Struct [$name U8String, $text U8String, $isLast Boolean] → FilePart.
 
+# What the page unpacks of a ZIP file: the parts of its texts by their paths, some in each message, and the end with its name
+# and with the files that are too large or damaged. The other files come as images do.
+# @contract file-parts
+Sum [
+  $started Nothing,
+  $texts (List of FilePart),
+  $ended (Struct [$name U8String, $leftOut (List of U8String)])
+] → ArchiveMessage.
+
 # A file that is too large, or that the browser could not read.
 # @contract file-parts
-Sum [$part FilePart, $large Nothing, $unreadable Nothing] → FileMessage.
+Sum [$part FilePart, $archive ArchiveMessage, $large Nothing, $unreadable Nothing] → FileMessage.
 
 # Files that got lines, when the first of these lines came and when the last one did, in milliseconds.
 Struct [$files (List of SavedFile), $since Integer, $last Integer] → Unflushed.
@@ -458,6 +490,8 @@ core {AppEvent $event is only about the text} Boolean {
 # open, and the files that the workspace does not name any more.
 Sum [
   $create (Struct [$page PageId, $text U8String]),
+  # The same for the document of a row.
+  $createRow (Struct [$row RowPage, $text U8String]),
   $copy (List of CopiedPage),
   $read PageSpot,
   $readRow DocumentSpot,
@@ -542,6 +576,7 @@ core {first app with Names $names of Device $device} Step {
     $came [],
     $isWaiting false,
     $incoming [],
+    $archive (empty archive),
     $today (Day of 0),
     $upload nothing,
     $media (no media),
@@ -585,6 +620,7 @@ core {
     $came [],
     $isWaiting false,
     $incoming [],
+    $archive (empty archive),
     $today (Day of 0),
     $upload nothing,
     $media (no media),
@@ -1154,9 +1190,174 @@ core {App $app importing U8String $text named U8String $file at Moment $now} Ste
   ]
 }.
 
+# --- ZIP files ---
+
+core {App $app after the archive message ArchiveMessage $message at Moment $now} Step {
+  message match [
+    $started {(app with [$incoming [], $archive (empty archive)]) alone},
+    $texts {
+      _ fold from app {
+        _ → step.
+        step $accumulated → before.
+        step $item → part.
+        (before $incoming) followed by [part $text] → parts.
+        (part $isLast) match [
+          $true {
+            before with [
+              $incoming [],
+              $archive ((before $archive) having (ArchiveText [$path (part $name), $text (parts separated by "")]))
+            ]
+          },
+          $false {before with [$incoming parts]}
+        ]
+      }; _ alone
+    },
+    $ended {
+      _ → end.
+      app importing the archive called (end $name) without (end $leftOut) at now
+    }
+  ]
+}.
+
+core {text of the blocks in the markdown U8String $text with Names $names} U8String {
+  (blocks in the file text as (ImportFormat [$markdown nothing])) match [$none {[]}, $some {_}] → trees.
+  text of a new page with ((copies of trees with names) $trees)
+}.
+
+core {one task Task $task} (List of Task) {[task]}.
+
+# All the pages of a ZIP file, with the first one open. Each page has names of its own for its blocks and rows.
+core {
+  App $app importing the archive called U8String $file without (List of U8String) $leftOut at Moment $now
+} Step {
+  app $labels → labels.
+  app $archive → archive.
+  (app with [$incoming [], $archive (empty archive)]) without a dialog → ready.
+  pages of archive called (trimmed (title of the file file)) → pages.
+  number of pages in pages → count.
+  (((app $problem) is there) or ((archive is too large) or (count equals 0))) match [
+    $true {
+      (((app $problem) is there) match [
+        $true {ready},
+        $false {
+          ready telling ((archive is too large) match [$true {labels $largeArchive}, $false {labels $noArchive}])
+        }
+      ]) alone
+    },
+    $false {
+      chosen space in app → space.
+      pages placed inside nothing with names from 0 after (app $names) → placed.
+      targets among placed and archive → targets.
+      (placed numbered) fold from ((ready with [$names ((app $names) after giving count)]) alone) {
+        _ → step.
+        step $accumulated → before.
+        (step $item) $item → place.
+        place $id → page.
+        place $page → imported.
+        names from (U8String of page) → names.
+        imported $path → path.
+        # A space is always at the top, and the other pages go in the open one.
+        ((imported $content) match [
+          $space {nothing},
+          [$document, $table] {(place $parent) match [$none {space}, $some {_}]}
+        ]) → (PageId?) parent.
+        ((imported $content) match [
+          $document {
+            _ → text.
+            [
+              $kind (PageKind [$document nothing]),
+              $tasks (one task (Task [
+                $create [
+                  $page page,
+                  $text (text of the blocks in the markdown (text match [
+                    $none {""},
+                    $some {(_ without its title) in place from the file path with targets}
+                  ]) with names)
+                ]
+              ]))
+            ]
+          },
+          $space {
+            [
+              $kind (PageKind [$space (BackgroundColor [$purple nothing])]),
+              $tasks ((List of Task) of [])
+            ]
+          },
+          $table {
+            _ → table.
+            (table (table $text) with (table $rows) of the file path among targets named (labels $grid) with names at now) match [
+              # A table that nobody can read is a page with its text.
+              $none {
+                [
+                  $kind (PageKind [$document nothing]),
+                  $tasks (one task (Task [
+                    $create [
+                      $page page,
+                      $text (text of the blocks in the markdown (table $text) with names)
+                    ]
+                  ]))
+                ]
+              },
+              $some {
+                _ → read.
+                [
+                  $kind (PageKind [$grid nothing]),
+                  $tasks ((one task (Task [$create [$page page, $text ((whole file of (read $database)) $text)]])) followed by ((read $documents) map {
+                    _ → document.
+                    document $text → text.
+                    (((text $text) without the cells of its row) in place from the file (text $path) with targets) → markdown.
+                    # The name of a row starts with the one of its page, so the names of its blocks are its own.
+                    names from (U8String of (document $row)) → rowNames.
+                    Task [
+                      $createRow [
+                        $row (RowPage [$page page, $row (document $row)]),
+                        $text (text of the blocks in the markdown markdown with rowNames)
+                      ]
+                    ]
+                  }))
+                ]
+              }
+            ]
+          }
+        ]) → (Struct [$kind PageKind, $tasks (List of Task)]) made.
+        # The pages at the top come before the others that are there, in their order. A space is never inside the open one.
+        (last of ((first ((step $item) $index) of placed) keep {
+          _ → other.
+          ((other $parent) equals nothing) and ((space equals nothing) or ((((other $page) $content) is a space) equals ((imported $content) is a space)))
+        })) match [$none {nothing}, $some {_ $id}] → (PageId?) previous.
+        ((place $parent) match [
+          $some {end of parent in ((before $app) $workspace)},
+          $none {PagePlace [$parent parent, $after previous]}
+        ]) → spot.
+        (before $app) changing [adding page as (made $kind) named (imported $name) at spot] → added.
+        (before with [$app added, $before ((before $before) followed by (made $tasks))])
+      } → step.
+      # A space is only a place for the pages.
+      length of (placed keep {not (((_ $page) $content) is a space)}) → documents.
+      [labels $importedPages, U8String of documents] separated by ": " → said.
+      ((length of leftOut) equals 0) match [
+        $true {said},
+        $false {
+          [said, [labels $leftOutFiles, some names of leftOut] separated by ": "] separated by ". "
+        }
+      ] → notice.
+      first of (placed keep {not (((_ $page) $content) is a space)}) → first.
+      (first match [
+        $none {step},
+        $some {
+          ((step $app) opening (_ $id)) → opened.
+          opened with [$before ((step $before) followed by (opened $before))]
+        }
+      ]) → last.
+      last with [$app ((last $app) telling notice)]
+    }
+  ]
+}.
+
 core {App $app after FileMessage $message at Moment $now} Step {
   app $labels → labels.
   message match [
+    $archive {app after the archive message _ at now},
     $large {((app with [$incoming []]) telling (labels $largeFile)) alone},
     $unreadable {((app with [$incoming []]) telling (labels $unreadableFile)) alone},
     $part {
@@ -2543,7 +2744,9 @@ core {App $app receiving UploadPart $part at Moment $now} Step {
   ]
 }.
 
-core {MediaTarget $target wants an image} Boolean {target match [$block {_ $isImage}, $cell {false}, [$cover, $gallery] {true}]}.
+core {MediaTarget $target wants an image} Boolean {
+  target match [$block {_ $isImage}, [$cell, $archive] {false}, [$cover, $gallery] {true}]
+}.
 
 # The app with a new file in its place. When the place went away in the meantime, nothing names the file, and the next start
 # of the app deletes it.
@@ -2560,6 +2763,11 @@ core {App $app placing Attachment $file at MediaTarget $target at Moment $now} A
           _ with the images of block after (GalleryChange [$added (ImageSource [$file (file $file)])])
         } at (now $milliseconds)
       }
+    },
+    $archive {
+      _ → path.
+      app $archive → archive.
+      app with [$archive (archive with [$files ((archive $files) with path as file)])]
     },
     $cover {
       _ → page.

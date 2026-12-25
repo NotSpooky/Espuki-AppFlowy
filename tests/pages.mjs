@@ -55,8 +55,8 @@ async function exported(page, form, name) {
 
 async function importFile(page, name, text) {
   page.press('Add a new page');
-  await page.until(() => page.field('Import CSV, Markdown, HTML or text'), 'the kinds of page');
-  const field = page.field('Import CSV, Markdown, HTML or text');
+  await page.until(() => page.field('Import CSV, Markdown, HTML, text or ZIP'), 'the kinds of page');
+  const field = page.field('Import CSV, Markdown, HTML, text or ZIP');
   field.files = [new File([text], name)];
   field.dispatch('change');
   await page.until(() => !page.dialog(), 'the new page');
@@ -89,7 +89,7 @@ const tests = {
       await importFile(page, 'Lines.txt', 'One\n# Two');
       await page.until(() => page.plain() === 'p One\np # Two', 'a paragraph for each line');
       await importFile(page, 'a.xyz', 'One');
-      await page.until(() => page.has('The app can import CSV, Markdown, HTML and text files.'), 'the notice');
+      await page.until(() => page.has('The app can import CSV, Markdown, HTML, text and ZIP files.'), 'the notice');
     });
   },
 

@@ -95,12 +95,23 @@ core {app with a reminder} App {
   ((saving chosen at (today)) kept at (today)) $app
 }.
 
+# A text that names the same day twice, each time with the same reminder.
+core {app with a reminder twice} App {
+  (app with the pages ["Open", "Other"]) writing "@remind tomorrow" → written.
+  (written hearing (EditorAction [$menuAccepted nothing]) with nothing) → once.
+  ((List of Char) of " @remind tomorrow") fold from once {
+    (_ $accumulated) hearing (EditorAction [$wrote (U8String of ((List of Char) of [_ $item]))]) with nothing
+  } → again.
+  ((saving (again hearing (EditorAction [$menuAccepted nothing]) with nothing) at (today)) kept at (today)) $app
+}.
+
 core {waits of Step $step} U8String {
   (step $after) map {
     (_ match [
       $wait {U8String of _},
       $flushLater {"flush"},
       $create {""},
+      $createRow {""},
       $copy {""},
       $read {""},
       $readRow {""},
@@ -132,6 +143,7 @@ core {app cases} (List of Case) {
   (minutes of (DateSpot [$day (day in "2026-12-25")!, $time (time in "09:00")!])) → due.
   [
     it should "find the reminder of a text" giving (reminders of app) as (["Call @Dec 25, 2026 ", U8String of due, " waiting"] separated by ""),
+    it should "list a day once that a text names twice" giving (U8String of (length of ((app with a reminder twice) $reminders))) as "1",
     it should "say nothing before its time" giving ([
       U8String of (length of (early $came)),
       U8String of (number of unread reminders in early)

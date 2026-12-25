@@ -1,6 +1,6 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `ee35180`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `c3139d8`
 of Espuki, or a newer one.
 
 ## Check
@@ -34,6 +34,7 @@ the name of a test, to run only some.
   minute, until the next minute of the clock.
 - `node tests/media.mjs /tmp/browser [name]`: images and files, in a document and in a database.
 - `node tests/pages.mjs /tmp/browser [name]`: export and import, cover, lock, find and replace.
+- `node tests/archives.mjs /tmp/browser [name]`: ZIP files of Notion, and damaged and hostile ones.
 - `node tests/workspace.mjs /tmp/browser [name]`: pages, crashes, damaged files and full disks.
 - `node tests/workspaces.mjs /tmp/browser [name]`: several workspaces, and the data in another folder.
 - `node tests/databases.mjs /tmp/browser [name]`: grids, boards, rows with documents, and CSV files.

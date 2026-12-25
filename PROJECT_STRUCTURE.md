@@ -202,6 +202,8 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `editor.espuki` | The open document: undo, the revisions for the page, the menu of `/`, the clipboard |
 | `editor_commands.espuki` | What the buttons and menus do to the editor |
 | `markdown.espuki`, `written_markdown.espuki` | Markdown as blocks, and blocks as Markdown and plain text |
+| `markdown_lines.espuki` | The links, code and styles of one line of Markdown |
+| `archives.espuki` | The pages, tables and links in a ZIP file of Notion |
 | `own_pages.espuki` | Documents as pages of HTML, and back |
 | `exchange.espuki` | Which form a file has, for what a person exports and imports |
 | `finding.espuki` | Find and replace |
@@ -257,7 +259,8 @@ windows, processes or paths.
 | `days.js` | The days of a document as the person chose, and the names of months and days that the browser has |
 | `direction.js` | The side where a line starts |
 | `save_file.js` | A button that gives the person a file of theirs again |
-| `files.js` | Reads a CSV file of the person, and gives them one |
+| `files.js` | Reads a file that the person imports, and gives them one |
+| `archive.js` | Unpacks a ZIP file, with a limit for everything in it |
 | `app.css` | The themes, and the page for wide and small screens |
 | `table.css` | Grids, boards, the page of a row and the panels |
 | `signs.css` | The drawings of the signs, in the color of the text |
@@ -286,6 +289,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `media.espuki` | What a file is by its first bytes, the names and the parts of files |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@` and `:`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
+| `archives.espuki` | The pages, links and types in a ZIP file of Notion |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |
 | `moments.espuki`, `amounts.espuki`, `durations.espuki` | The formats of dates, numbers and times of the original |
 | `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
@@ -302,13 +306,14 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `reminders.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `reminders.mjs`, `media.mjs`, `pages.mjs`, `archives.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `browser.mjs` | What only a real browser shows: where menus are, what a drag does, and what fits on a phone |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
 | `tests/tools/table_use.espuki` | A person who uses a database at one moment |
 | `tests/tools/page_use.espuki` | A person who writes in a page |
+| `tests/tools/zip.mjs` | Makes ZIP files, also ones that say something wrong about what they have |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/chromium.mjs` | A real Chromium that a test controls, a copy from espuki-html |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |

@@ -102,9 +102,9 @@ The paths in the column "Original" are short:
 | --- | --- | --- | --- |
 | Save each change, open again | `rust/flowy-document/src/manager.rs` | done | `kept.espuki`, `files.espuki`, `workspace.mjs`, `random.mjs` |
 | Import Markdown, text and HTML | `rust/flowy-folder/src/share/import.rs` | done | `exports.espuki`, `pasting.espuki`, `pages.mjs`. CSV is under "Databases" |
-| Import of Notion (ZIP) | `rust/flowy-folder/src/share/import.rs` | not yet | |
+| Import of Notion (ZIP) | `rust/flowy-folder/src/share/import.rs`, `collab-importer` | done | `archives.espuki` and `archives.mjs`, with the trees, names and types of the original's tests. See "Data from other programs" |
 | Export Markdown, HTML, text | `rust/flowy-document/src/parser`, `lib/workspace/application/export` | done | `exports.espuki`, `pages.mjs`. "What an export loses" has the rest. Nobody has tried the download in the window |
-| Open the data of the original | `rust/flowy-user/src/migrations` | not yet | |
+| Open the data of the original | `rust/flowy-user/src/migrations` | not yet | The app imports what the original exports. "Data from other programs" has the work that a reader needs |
 
 ## Databases
 
@@ -197,9 +197,44 @@ A finger can drag pages, rows and cards after a long press, in the browsers that
 Chrome on Android. The original does the same with a long press. For the others there are the menus. A block has no button to
 drag on a phone, as in the original, and its menu moves it.
 
+## Data from other programs
+
+A ZIP file of Notion, or any other one with Markdown and CSV files, becomes pages with their tables, rows, images and links.
+The original exports each page as Markdown, in a ZIP file when it has images, and each database as CSV, so a person can move
+these one by one. It only offers its data of a whole workspace in builds for its developers.
+
+What the app does in another way than the original:
+
+- It keeps the pages in the folder of a table that belong to no row, which are the templates of Notion. The original leaves
+  them out and does not say so.
+- It reads the callouts of Notion. In the original they are text with `<aside>` around it.
+- A folder without any page inside does not come over. The original makes empty pages of them.
+- It says which files it left out: damaged ones, ones with a password, and ones of more than 20 MB.
+
+A file cannot write anywhere, because its paths are only names: the app gives each page and image a name of its own. The
+page unpacks each file up to the size that it says and at most 20 MB, at most 20,000 files and 100 million letters. An import
+takes about 5 ms for each page, since the disk confirms every one.
+
+**The data of the original itself.** A workspace of the original is a RocksDB database whose values are updates of `yrs`, the
+library for shared documents. A reader in Espuki is about 2,200 to 2,700 lines and its tests:
+
+| Part | Lines |
+| --- | --- |
+| The log of RocksDB (`.log`) with its checks | 150 |
+| The list of its files (`MANIFEST`) | 120 |
+| The files with sorted keys (`.sst`): index, blocks and shared starts of keys | 200 |
+| Zstandard, which newer versions use for the blocks | 450 |
+| The keys of the original: users, workspaces, documents and their updates | 80 |
+| `yrs`: reading the updates and putting them together as the library does | 400 |
+| The tree of pages, the documents and the databases as the ones of this app | 600 |
+| Reading a folder or a ZIP file in the program instead of in the page | 200 to 700 |
+
+The largest risk is `yrs`: an update that arrives in another order must give the same document, and only the library itself
+could tell whether it does. A program of the original that exports a whole workspace would be much less work, and safer.
+
 ## Languages
 
-The app has 543 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 547 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -207,31 +242,31 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 384 | 71 % |
-| English (GB) (`en-GB`) | 383 | 71 % |
+| 繁體中文 (`zh-TW`) | 384 | 70 % |
+| English (GB) (`en-GB`) | 383 | 70 % |
 | العربية (`ar-SA`) | 382 | 70 % |
 | русский (`ru-RU`) | 382 | 70 % |
 | 한국어 (`ko-KR`) | 381 | 70 % |
 | 日本語 (`ja-JP`) | 371 | 68 % |
 | Türkçe (`tr-TR`) | 371 | 68 % |
-| Français (FR) (`fr-FR`) | 368 | 68 % |
-| ไทย (`th-TH`) | 368 | 68 % |
-| Tiếng Việt (`vi-VN`) | 352 | 65 % |
-| українська (`uk-UA`) | 347 | 64 % |
+| Français (FR) (`fr-FR`) | 368 | 67 % |
+| ไทย (`th-TH`) | 368 | 67 % |
+| Tiếng Việt (`vi-VN`) | 352 | 64 % |
+| українська (`uk-UA`) | 347 | 63 % |
 | Deutsch (`de-DE`) | 344 | 63 % |
 | मराठी (`mr-IN`) | 337 | 62 % |
-| עברית (`he`) | 334 | 62 % |
+| עברית (`he`) | 334 | 61 % |
 | 简体中文 (`zh-CN`) | 320 | 59 % |
 | Español (`es-VE`) | 301 | 55 % |
 | Italiano (`it-IT`) | 289 | 53 % |
-| Français (CA) (`fr-CA`) | 269 | 50 % |
+| Français (CA) (`fr-CA`) | 269 | 49 % |
 | Português (`pt-BR`) | 260 | 48 % |
-| Čeština (`cs-CZ`) | 253 | 47 % |
-| Polski (`pl-PL`) | 242 | 45 % |
+| Čeština (`cs-CZ`) | 253 | 46 % |
+| Polski (`pl-PL`) | 242 | 44 % |
 | Bahasa Indonesia (`id-ID`) | 224 | 41 % |
 | አማርኛ (`am-ET`) | 208 | 38 % |
 | کوردی سۆرانی (`ckb-KU`) | 208 | 38 % |
-| Português (PT) (`pt-PT`) | 205 | 38 % |
+| Português (PT) (`pt-PT`) | 205 | 37 % |
 | Català (`ca-ES`) | 189 | 35 % |
 | हिन्दी (`hin`) | 186 | 34 % |
 | اردو (`ur`) | 184 | 34 % |

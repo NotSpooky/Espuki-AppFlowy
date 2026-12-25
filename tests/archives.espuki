@@ -1,0 +1,187 @@
+# What the app reads in the ZIP files of Notion, with the files and the results of the original: `import_test.rs`,
+# `customer_import_test.rs` and `src/notion/walk_dir.rs` of `collab-importer`, and `src/template/csv.rs` of `collab-database`.
+import "../backend/media.espuki" only [{file name from _}].
+
+import "../backend/blocks.espuki" only [Attachment].
+
+import "../backend/archives.espuki".
+
+import "../backend/identifiers.espuki" only [{names from _}].
+
+import "tools/cases.espuki".
+
+# --- The tree ---
+
+Map [$key U8String, $value U8String] → Texts.
+
+core {archive of Texts $files} Archive {
+  (entries of files) fold from (empty archive) {
+    (_ $accumulated) having (ArchiveText [$path ((_ $item) $key), $text ((_ $item) $value)])
+  }
+}.
+
+# A file with some words for each path, or a table with three rows without a name.
+core {archive with the paths (List of U8String) $paths} Archive {
+  paths fold from (empty archive) {
+    _ → step.
+    step $item → path.
+    (last of (path split by "."))! equals "csv"; match [$true {"Name,Tags,Date\r\n,,\r\n,,\r\n,,"}, $false {"Words"}] → text.
+    (step $accumulated) having (ArchiveText [$path path, $text text])
+  }
+}.
+
+# The names of some pages, with the ones inside each one between parentheses. A space has a `/` before its name, and a table a
+# `#` and then the number of its rows with a document.
+core {tree of (List of ArchivePage) $pages} U8String {
+  (pages map {
+    _ → page.
+    (page $content) match [
+      $document {page $name},
+      $space {["/", page $name] separated by ""},
+      $table {["#", page $name, " ", U8String of (length of (_ $rows))] separated by ""}
+    ] → name.
+    tree of (page $inside) → inside.
+    (inside equals "") match [$true {name}, $false {[name, "(", inside, ")"] separated by ""}]
+  }) separated by ", "
+}.
+
+core {original pages} (List of U8String) {
+  [
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321.md",
+    "import_test/Home da11311dec6447ef917358a62664bf6d.md",
+    "import_test/Root2 cccb69fd6ef54192a5581bc501571112.md",
+    "import_test/Root2 cccb69fd6ef54192a5581bc501571112/root2-link 103d4deadd2c803998f9f36509689685.md",
+    "import_test/Home da11311dec6447ef917358a62664bf6d/Home views 46f30ccfa259464d830ba44cf8bec197.md",
+    "import_test/Home da11311dec6447ef917358a62664bf6d/My tasks 6db51a77742b4b11bedb1f0e02e27af8.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root 3 103d4deadd2c80b482abfc878985035f.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-1 7dd41ab5869e464a88fc21637efb50f3.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-2 103d4deadd2c8028882df9305273badc.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-2 103d4deadd2c8028882df9305273badc/root-2-1 103d4deadd2c8032bc32d094d8d5f41f.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-1 7dd41ab5869e464a88fc21637efb50f3/root-1-1 103d4deadd2c8081976ecdba4ede35a7.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root 3 103d4deadd2c80b482abfc878985035f/root 3 1 103d4deadd2c8083ade9f24baf4d3e52.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-2 103d4deadd2c8028882df9305273badc/root-2-1 103d4deadd2c8032bc32d094d8d5f41f/root-2-database 103d4deadd2c802db7f3fd8c316fc3b6.csv",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-2 103d4deadd2c8028882df9305273badc/root-2-1 103d4deadd2c8032bc32d094d8d5f41f/root-2-database 103d4deadd2c802db7f3fd8c316fc3b6_all.csv",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-2 103d4deadd2c8028882df9305273badc/root-2-1 103d4deadd2c8032bc32d094d8d5f41f/root-2-database 103d4deadd2c802db7f3fd8c316fc3b6/Untitled 78f8987203714c0ebaaf7f9825180ed7.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-2 103d4deadd2c8028882df9305273badc/root-2-1 103d4deadd2c8032bc32d094d8d5f41f/root-2-database 103d4deadd2c802db7f3fd8c316fc3b6/Untitled dac8ebfe144e481e82e397ff5946f2c9.md",
+    "import_test/Root 103d4deadd2c80d39a5bc34d92cc7321/root-2 103d4deadd2c8028882df9305273badc/root-2-1 103d4deadd2c8032bc32d094d8d5f41f/root-2-database 103d4deadd2c802db7f3fd8c316fc3b6/Untitled 600b87c3d92a46cfa04660711490b124.md"
+  ]
+}.
+
+core {tree of the paths (List of U8String) $paths in the file U8String $title} U8String {tree of (pages of (archive with the paths paths) called title)}.
+
+core {tree cases} (List of Case) {
+  [
+    # import_level_test
+    it should "have the pages of the original inside each other" giving (tree of the paths (original pages) in the file "import_test") as "Home(Home views, My tasks), Root(root 3(root 3 1), root-1(root-1-1), root-2(root-2-1(#root-2-database 3))), Root2(root2-link)",
+    # import_two_spaces_test2
+    it should "make a space of a folder at the top without a page" giving (tree of the paths [
+      "x/space one/Blog Post.md",
+      "x/space two/Tasks.md",
+      "x/space two/Tasks/Inside.md"
+    ] in the file "x") as "/space one(Blog Post), /space two(Tasks(Inside))",
+    it should "make a page of a folder that is not at the top" giving (tree of the paths ["A.md", "A/B/C.md"] in the file "x") as "A(B(C))",
+    # import_csv_without_subpage_folder_test
+    it should "leave out the tables of the views when there is a whole one" giving (tree of the paths ["Tasks 1_all.csv", "Tasks 1.csv", "View.csv"] in the file "x") as "#Tasks 1 0",
+    it should "take each table when none is whole" giving (tree of the paths ["One.csv", "Two.csv"] in the file "x") as "#One 0, #Two 0",
+    # The original leaves these pages out, which are the templates of Notion.
+    it should "keep a page in the folder of a table that belongs to no row" giving (tree of (pages of (archive of (Texts of [
+      [$key "T_all.csv", $value "Name\nA"],
+      [$key "T/A.md", $value "# A\n\n\nWords"],
+      [$key "T/New task.md", $value "# New task\n\n\nWords"]
+    ])) called "x")) as "#T 1(New task)",
+    it should "give each of two rows with one name a document" giving (tree of (pages of (archive of (Texts of [
+      [$key "T_all.csv", $value "Name\nA\nA"],
+      [$key "T/A 1.md", $value "# A"],
+      [$key "T/A 2.md", $value "# A"],
+      [$key "T/A 3.md", $value "# A"]
+    ])) called "x")) as "#T 2(A 3)",
+    # walk_dir.rs
+    it should "take the identifier away from a name" giving (tree of the paths ["root with spaces 103d4deadd2c8032bc32d094d8d5f41f.md"] in the file "x") as "root with spaces",
+    it should "keep a name without an identifier" giving (tree of the paths ["root-2-1.md"] in the file "x") as "root-2-1"
+  ]
+}.
+
+# --- The documents of rows ---
+
+core {row cases} (List of Case) {
+  [
+    # test_customer_import_1
+    it should "leave out the cells of a row and keep its headings" giving ("# Passthrough disk\n\nStatus: Not started\n\n# Purpose\n---\n\nHow to" without the cells of its row) as "# Purpose\n---\n\nHow to",
+    it should "give a row with cells alone no words" giving ("# Row\n\nStatus: Done" without the cells of its row) as "",
+    it should "leave out the title of a page" giving ("# Page\n\nWords\n# Part" without its title) as "\nWords\n# Part"
+  ]
+}.
+
+# --- Links ---
+
+core {attachment U8String $name} Attachment {Attachment [$file (file name from name)!, $name name, $size 7]}.
+
+# What a line of `Home/Plans.md` becomes, when the file has some other pages and an image.
+core {changed U8String $given} U8String {
+  (archive of (Texts of [
+    [$key "Home/Plans.md", $value ""],
+    [$key "Home/Plans/Trip (1).md", $value ""],
+    [$key "Home/Other.md", $value ""],
+    [$key "Home/T_all.csv", $value "Name\nA"]
+  ])) with [
+    $files ((Map [$key U8String, $value Attachment]) of [
+      [$key "Home/Plans/a b.png", $value (attachment "0123456789abcdef-1.png")],
+      [$key "Home/x.pdf", $value (attachment "0123456789abcdef-2.file")]
+    ])
+  ] → archive.
+  (pages of archive called "x") placed inside nothing with names from 0 after (names from "0123456789abcdef") → placed.
+  first of placed where {((_ $page) $name) equals "Plans"} → plans.
+  given in plans! from the file "Home/Plans.md" with (targets among placed and archive)
+}.
+
+core {link cases} (List of Case) {
+  [
+    it should "name a page in a text" giving (changed "See [Other](Other.md).") as "See [@Other](page:0123456789abcdef-1).",
+    it should "make a block of a page inside, alone in its line" giving (changed "[Trip](Plans/Trip%20(1).md)") as "[Trip](page:0123456789abcdef-3 \"page\")",
+    it should "find a page through its folder" giving (changed "[Other](../Home/./Other.md)") as "[@Other](page:0123456789abcdef-1)",
+    it should "show a table by the name of one of its views" giving (changed "[T](T.csv)") as "[T](page:0123456789abcdef-4 \"database\")",
+    it should "show an image that the app keeps" giving (changed "![a](Plans/a%20b.png)") as "![](files/0123456789abcdef-1.png)",
+    it should "keep a file with its size" giving (changed "[paper](x.pdf)") as "[paper](files/0123456789abcdef-2.file \"7 bytes\")",
+    it should "keep the words of a link that leads to nothing" giving (changed "a [b](gone.md) ![c](gone.png) d") as "a b  d",
+    it should "keep what goes to the web" giving (changed "[a](https://a.b/c.md) and [x] (y) [") as "[a](https://a.b/c.md) and [x] (y) [",
+    it should "never leave the file" giving (changed "[a](../../Other.md)") as "a"
+  ]
+}.
+
+# --- Types ---
+
+core {type of (List of U8String) $cells} U8String {
+  (kind for the cells cells of the file "a.csv" among (targets among [] and ((empty archive) with [
+    $files ((Map [$key U8String, $value Attachment]) of [[$key "a.png", $value (attachment "0123456789abcdef-1.png")]])
+  ]))) match {U8String of (_ $name)}
+}.
+
+core {type cases} (List of Case) {
+  [
+    it should "read addresses" giving (type of ["http://example.com", "https://example.org", "http://test.com"]) as "url",
+    it should "read words that come again as one option" giving (type of ["Done", "Not Started", "In Progress", "Done", "Not Started"]) as "single",
+    it should "read words with commas that come again as some options" giving (type of ["Done, Not Started", "In Progress, Done", "Not Started, Done"]) as "multiple",
+    it should "read yes and no as a box" giving (type of ["yes", "no", "no", "yes", "no", "no", "yes"]) as "checkbox",
+    it should "read no box with another word" giving (type of ["Yes", "No", "Maybe"]) as "text",
+    it should "read dates of different forms" giving (type of ["2023-05-21", "2023-06-11", "2023/07/12", "August 13, 2023", "12/09/2023"]) as "date",
+    it should "read any other words as a text" giving (type of ["This is a text", "Another text", "Some random content"]) as "text",
+    it should "read words that come once as a text" giving (type of ["Done", "Not Started", "In Progress"]) as "text",
+    it should "read numbers" giving (type of ["1", "2.5", ""]) as "number",
+    it should "read the names of files that are there" giving (type of ["a.png", ""]) as "media",
+    it should "read nothing as a text" giving (type of ["", ""]) as "text"
+  ]
+}.
+
+# --- Callouts ---
+
+core {callout cases} (List of Case) {
+  [
+    it should "read a callout of Notion with its icon" giving ("a\n<aside>\n💡 **Tip:** one\n\ntwo\n</aside>\nb" with its callouts as quotes) as "a\n> 💡\n> **Tip:** one\n> \n> two\n\nb",
+    it should "give a callout without an icon the usual one" giving ("<aside>\nwords\n</aside>" with its callouts as quotes) as "> 📌\n> words\n",
+    it should "keep a callout without an end" giving ("<aside>\nwords" with its callouts as quotes) as "<aside>\nwords"
+  ]
+}.
+
+shell {main} Nothing {
+  check (flattened [tree cases, row cases, link cases, callout cases, type cases])
+}.
