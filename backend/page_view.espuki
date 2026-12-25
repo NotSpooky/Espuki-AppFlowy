@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "trails.espuki" only [{row of _ at _}, RestingTab, Spot].
+
 import "cell_view.espuki" only [PictureWidget].
 
 import "json_values.espuki" only [{json from _}].
@@ -67,10 +69,88 @@ core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $en
       $title (labels $openTree),
       $onclick (AppEvent [$switchedTree true])
     ] "☰",
+    $button [
+      $class "icon",
+      $ariaLabel (labels $goBack),
+      $title (labels $goBack),
+      $disabled ((length of (((app $tabs) $trail) $back)) equals 0),
+      $onclick (AppEvent [$wentBack nothing])
+    ] "‹",
+    $button [
+      $class "icon",
+      $ariaLabel (labels $goForward),
+      $title (labels $goForward),
+      $disabled ((length of (((app $tabs) $trail) $forward)) equals 0),
+      $onclick (AppEvent [$wentForward nothing])
+    ] "›",
     middle,
     $span [$class "space"] [],
     end
   ]
+}.
+
+# --- Tabs ---
+
+core {name of Spot? $spot in App $app} U8String {
+  app $labels → labels.
+  spot match [
+    $none {labels $noPageOpen},
+    $some {_ match [$trash {labels $trash}, $page {_ by its name in app}]}
+  ]
+}.
+
+core {tab RestingTab $tab in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  name of (tab $spot) in app → name.
+  tab $number → number.
+  number equals ((app $tabs) $number) → isOpen.
+  $span [
+    $class ["tab", "chosen" when isOpen],
+    $key (U8String of (NaturalNumber of number))
+  ] [
+    $button [
+      $class "tab-name",
+      $ariaCurrent (isOpen match [$true {"page"}, $false {nothing}]),
+      $title name,
+      $onclick (AppEvent [$choseTab number])
+    ] name,
+    $button [
+      $class "icon",
+      $ariaLabel ([labels $closeTab, name] separated by ": "),
+      $title (labels $closeTab),
+      $onclick (AppEvent [$closedTab number])
+    ] "✕"
+  ]
+}.
+
+# The row of tabs shows once there are two.
+core {tabs of App $app} (Html of AppEvent) {
+  row of (app $tabs) at (place of (app $shown)) → row.
+  ((length of row) greater than 1) match [
+    $false {no html},
+    $true {
+      $nav [$class "tabs", $ariaLabel ((app $labels) $tabs)] (row map {tab _ in app})
+    }
+  ]
+}.
+
+# --- Shortcuts of the whole app ---
+
+Struct [$keys U8String, $event AppEvent] → AppShortcut.
+
+core {app shortcuts} (List of AppShortcut) {
+  [
+    AppShortcut [$keys "Ctrl+P", $event (AppEvent [$openedSearch nothing])],
+    AppShortcut [$keys "Ctrl+[", $event (AppEvent [$wentBack nothing])],
+    AppShortcut [$keys "Ctrl+]", $event (AppEvent [$wentForward nothing])]
+  ]
+}.
+
+# @contract app-keys
+core {keys of the app} (Html of AppEvent) {
+  $div [$class "hidden", $ariaHidden true] (widget (url "keys.js") showing ((app shortcuts) map {_ $keys}) sending NaturalNumber as {
+    (first of ((app shortcuts) without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {_ $event}]
+  })
 }.
 
 core {buttons of page PageId $page in App $app} (Html of AppEvent) {
@@ -376,6 +456,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
     tree,
     ($div [$class "behind-tree", $onclick (AppEvent [$switchedTree false])] []) when (app $isTreeOpen),
     $main [] [
+      tabs of app,
       problem of app,
       notice of app,
       (app $shown) match [
@@ -391,7 +472,8 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
       ]
     ],
     dialog of app,
-    media of app
+    media of app,
+    keys of the app
   ]
 }.
 

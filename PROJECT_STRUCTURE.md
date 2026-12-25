@@ -90,6 +90,13 @@ which answers with revisions: steps that change some blocks.
   shows, and the app reads the databases that it does not have.
 - The program keeps the drawn tree of pages while a person only writes (`sessions.espuki`).
 
+## The search
+
+Reading 1,000 files takes about a second, and Espuki runs one async block at a time, so the app starts itself again as
+another program that only searches. It keeps an index of the texts, answers one query after another in lines of JSON, and
+reads a file again when the app says that it changed. The names of the pages are in the state, so they show at once. The
+program ends when its input closes, also when the app stops all at once.
+
 ## Files on the disk
 
 The folder has `workspace.txt`, `settings.txt`, `lock`, a file in `pages` for each page, a file in `rows` for each
@@ -137,6 +144,11 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `conversions.espuki` | Cells as texts and back, and what a field keeps when its type changes |
 | `amounts.espuki`, `moments.espuki` | Numbers with their formats, and days, times and instants |
 | `arranging.espuki` | What a view shows: filters, sorts, groups and calculations |
+| `trails.espuki` | The tabs, and the places before and after the open one in each of them |
+| `searching.espuki` | The index of the texts of the pages, and what a query finds there |
+| `finder.espuki` | The program that reads the files and answers the queries, which is the app itself with other arguments |
+| `search_program.espuki` | How the app starts that program, talks with it and ends it |
+| `lines.espuki` | Lines of a stream, for two programs that talk with each other |
 | `calendars.espuki` | The weeks of a month, the rows of each day, and a row that goes to another day |
 | `table_changes.espuki` | How a view, a cell and a field change |
 | `table_editor.espuki`, `table_actions.espuki` | The open database: the chosen cell, undo, and what each action does |
@@ -203,6 +215,7 @@ windows, processes or paths.
 | `media.js` | The images and files that the page has, and the ones that it sends |
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
+| `keys.js` | The shortcuts of the whole app |
 | `save_file.js` | A button that gives the person a file of theirs again |
 | `files.js` | Reads a CSV file of the person, and gives them one |
 | `app.css` | The themes, and the page for wide and small screens |
@@ -235,13 +248,15 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `moments.espuki`, `amounts.espuki` | The formats of dates and numbers of the original |
 | `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
 | `conversions.espuki` | Another type for a field, with the results of the original |
+| `trails.espuki` | Tabs, and the ways back and forward |
+| `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
 | `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
 | `kept.espuki`, `files.espuki`, `saving.espuki` | Files that are whole, cut or damaged, a full disk, and when lines are flushed |
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
@@ -265,6 +280,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file |
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
 | `picture-widget` | What `cell_view.espuki` gives to `ui/picture.js` |
+| `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |
 | `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |
 | `database-parts` | The parts with the names of blocks that `editor_view.espuki` gives and `ui/editor.js` puts in the blocks of databases |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |

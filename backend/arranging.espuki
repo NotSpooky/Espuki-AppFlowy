@@ -1,6 +1,8 @@
 # What a view of a database shows: the rows that its filters let pass, in the order of its sorts, in their groups, and the
 # calculations below its columns. The rules are the ones of the original (`services/filter`, `services/sort`,
 # `services/group` and `services/calculations` of `rust-lib/flowy-database2`).
+import "types" only [{_ in _}].
+
 import "conversions.espuki" only [{text of _ with _ in _}, RowTimes, {options of _ in _}].
 
 import "amounts.espuki" only [
@@ -538,7 +540,7 @@ core {
 core {
   (List of GroupKey) $keys in the order of (List of GroupedRow) $rows for Column $column
 } (List of GroupKey) {
-  ((name of kind (kind of column)) equals "url") match [
+  ((kind of column) equals (FieldKind [$url nothing])) match [
     $false {keys},
     $true {
       # The first row with a text comes last here, so its place is the one that stays.
@@ -568,7 +570,7 @@ core {option of GroupKey $key} OptionId? {key match [$option {_}, [$none, $check
 core {
   cell for GroupKey $to after GroupKey $from with Cell? $before in Column $column
 } Cell? {
-  (name of kind (kind of column)) equals "multiple" → isMultiple.
+  ($multiple in column) is there → isMultiple.
   isMultiple match [
     $true {
       option of from → old.
@@ -586,7 +588,7 @@ core {
         $day {
           _ → day.
           # Nobody can set when a row was created or changed.
-          ((name of kind (kind of column)) equals "date") match [$true {date cell on day}, $false {nothing}]
+          (($date in column) is there) match [$true {date cell on day}, $false {nothing}]
         }
       ]
     }
@@ -663,16 +665,18 @@ core {date cell on Day $day} Cell {
 # A cell that a filter lets pass, for a row that a person adds under it, when the filter says enough.
 core {cell that passes Filter $filter in Database $database} Cell? {
   (field (filter $field) of database)! $column → column.
-  (name of kind (kind of column)) → kind.
   (filter $condition) match [
     $text {
       _ → condition.
       condition $value → value.
-      (["is", "contains", "startsWith", "endsWith"] contains ((condition $how) match {U8String of (_ $name)})) and (not (value equals "")) → isKnown.
+      (condition $how) match [
+        [$is, $contains, $startsWith, $endsWith] {true},
+        [$isNot, $doesNotContain, $isEmpty, $isNotEmpty] {false}
+      ]; _ and (not (value equals "")) → isKnown.
       isKnown match [
         $false {nothing},
         $true {
-          (kind equals "url") match [$true {Cell [$url value]}, $false {Cell [$text value]}]
+          ((kind of column) equals (FieldKind [$url nothing])) match [$true {Cell [$url value]}, $false {Cell [$text value]}]
         }
       ]
     },
@@ -703,13 +707,13 @@ core {cell that passes Filter $filter in Database $database} Cell? {
       option match [
         $none {nothing},
         $some {
-          (kind equals "multiple") match [$true {Cell [$multiple [_]]}, $false {Cell [$single _]}]
+          (($multiple in column) is there) match [$true {Cell [$multiple [_]]}, $false {Cell [$single _]}]
         }
       ]
     },
     $date {
       _ → condition.
-      ((kind equals "date") and ((condition $value) is there)) match [
+      ((($date in column) is there) and ((condition $value) is there)) match [
         $false {nothing},
         $true {
           (condition $value)! → day.

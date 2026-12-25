@@ -1,8 +1,10 @@
 # The app in its window, with the state and the page that the browser has. The window (`src-tauri`) starts this program and
 # passes on the messages of `ui/main.js`: `open` when the page starts, and `page` for each message of `ui/client.js`.
-import "app.espuki" only [{_ after _ with _ in _ on _}].
+import "finder.espuki" only [{find texts in _}, {folder of a search}].
 
-import "files.espuki" only [DataFolder].
+import "search_program.espuki" only [{home in _ with _}, {no finder}, Finder, Home].
+
+import "app.espuki" only [{_ after _ with _ in _ on _}].
 
 import "html/pages.espuki" only [
   BrowserMessage,
@@ -39,18 +41,18 @@ core {message in TauriRequest $request} (Result of BrowserMessage) {
 core {start} AppEvent {AppEvent [$started nothing]}.
 
 shell {
-  show page hearing (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in DataFolder $folder
+  show page hearing (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in Home $home
 } Nothing {
   put (program news start) in news.
   keep page (empty screen for AppEvent) of (new session) seen until 0 hearing (page hearing news for visitor "") showing {page of _} visiting {nothing} changing {
     _ → turn.
-    (turn $state) after (turn $event) with owner in folder on (turn $page)
+    (turn $state) after (turn $event) with owner in home on (turn $page)
   } telling {print (tauri event "page" with _)}
 }.
 
 # Passes what the window says on to its page. A page that opens takes the place of the one before.
 shell {
-  hear window for (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in DataFolder $folder
+  hear window for (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in Home $home
 } Nothing {
   next tauri message; match [
     $failed {throw (_ $message)},
@@ -68,9 +70,9 @@ shell {
               put (program news (AppEvent [$ended nothing])) in news.
               put (last news for AppEvent) in news.
               queue (News of AppEvent) → next.
-              async {show page hearing next with owner in folder}.
+              async {show page hearing next with owner in home}.
               print (answer to request with (json null)).
-              hear window for next with owner in folder
+              hear window for next with owner in home
             },
             $false {
               (message in request) match [
@@ -80,7 +82,7 @@ shell {
                   print (answer to request with (json null)).
                 }
               ].
-              hear window for news with owner in folder
+              hear window for news with owner in home
             }
           ]
         }
@@ -89,10 +91,16 @@ shell {
   ]
 }.
 
-shell {main} Nothing {
+shell {run the app} Nothing {
   folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
   queue Owner → owner.
   put (no owner) in owner.
+  queue (Finder?) → finder.
+  put (no finder) in finder.
   queue (News of AppEvent) → news.
-  hear window for news with owner in folder
+  hear window for news with owner in (home in folder with finder)
+}.
+
+shell {main} Nothing {
+  folder of a search; match [$failed {run the app}, $succeeded {find texts in _}]
 }.

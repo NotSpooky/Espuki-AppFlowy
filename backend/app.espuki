@@ -4,6 +4,15 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "search_program.espuki" only [
+  {tell the searching program of _ that _ changed},
+  {tell the searching program of _ about _ for _},
+  Home,
+  {end the searching program of _}
+].
+
+import "searching.espuki" only [SearchedFile].
+
 import "lists.espuki" only [{_ is there}].
 
 import "transfers.espuki" only [{files in the database _}, {files in _}, {files in the text _}].
@@ -241,8 +250,9 @@ shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskR
 }.
 
 shell {
-  App $app doing Task $task in DataFolder $folder on (Page of AppEvent) $browser at Moment $now
+  App $app doing Task $task in Home $home on (Page of AppEvent) $browser at Moment $now
 } TaskResult {
+  home $folder → folder.
   task match [
     $create {
       _ → created.
@@ -250,8 +260,8 @@ shell {
     },
     $copy {app copying _ in folder},
     $read {
-      _ → next.
-      done (app with the file of next having (read (file for page next in folder)) at now)
+      _ → spot.
+      done ((app with the file of (page of spot) having (read (file for page (page of spot) in folder)) at now) at spot)
     },
     $readDatabase {
       _ → next.
@@ -259,8 +269,8 @@ shell {
       done (app with the database of next having content at now)
     },
     $readRow {
-      _ → row.
-      done (app with the document of row having (read (file for row row in folder)))
+      _ → spot.
+      done ((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) at the block of spot)
     },
     $forget {
       forget the pages _ in folder.
@@ -299,9 +309,19 @@ shell {
     $load {
       _ → file.
       done (app with the media file having (bytes of (read bytes of (file for media file in folder))))
+    },
+    $search {
+      tell the searching program of home about _ for browser.
+      done app
     }
   ]
 }.
+
+core {page of PageSpot $spot} PageId {spot $page}.
+
+core {row of DocumentSpot $spot} RowPage {spot $row}.
+
+core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
 
 core {bytes of (Result of (byte list)) $read} (byte list)? {read match [$failed {nothing}, $succeeded {_}]}.
 
@@ -543,14 +563,14 @@ shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
 core {warning U8String $problem} U8String {["A file that nothing needs is still there. ", problem, "\n"] separated by ""}.
 
 shell {
-  App $app doing all of (List of Task) $tasks in DataFolder $folder on (Page of AppEvent) $page at Moment $now
+  App $app doing all of (List of Task) $tasks in Home $home on (Page of AppEvent) $page at Moment $now
 } TaskResult {
   (first of tasks) match [
     $none {done app},
     $some {
-      (app doing _ in folder on page at now) match [
+      (app doing _ in home on page at now) match [
         $failed {failed _},
-        $done {_ doing all of (rest of tasks) in folder on page at now}
+        $done {_ doing all of (rest of tasks) in home on page at now}
       ]
     }
   ]
@@ -589,25 +609,37 @@ shell {App $app waiting to save because U8String $problem on (Page of AppEvent) 
   app after a save that failed because problem
 }.
 
+# The files of some saves that a search reads.
+core {files with texts in (List of Save) $saves} (List of SearchedFile) {
+  flattened (saves map {
+    (_ $file) match [
+      $page {[SearchedFile [$page _, $row nothing]]},
+      $row {[SearchedFile [$page (_ $page), $row (_ $row)]]},
+      [$workspace, $settings] {[]}
+    ]
+  })
+}.
+
 # Does a step: its first tasks, the saves and its last tasks. When one of the first tasks fails, the app is the one of
 # before the event, so the workspace never names a page without a file.
 shell {
-  App $before then Step $step in DataFolder $folder on (Page of AppEvent) $page at Moment $now
+  App $before then Step $step in Home $home on (Page of AppEvent) $page at Moment $now
 } App {
-  ((step $app) doing all of (step $before) in folder on page at now) match [
+  ((step $app) doing all of (step $before) in home on page at now) match [
     $failed {before waiting to save because _ on page},
     $done {
       _ → changed.
       saving changed → saving.
-      (keep all of (saving $saves) in folder) match [
+      (keep all of (saving $saves) in (home $folder)) match [
         $failed {changed waiting to save because _ on page},
         $saved {
           saving kept at (now $milliseconds) → kept.
-          ((kept $app) doing all of (step $after) in folder on page at now) match [
+          tell the searching program of home that (files with texts in (saving $saves)) changed.
+          ((kept $app) doing all of (step $after) in home on page at now) match [
             $failed {(kept $app) waiting to save because _ on page},
             $done {
               _ → last.
-              (last doing all of (kept $after) in folder on page at now) match [$failed {last waiting to save because _ on page}, $done {_}]
+              (last doing all of (kept $after) in home on page at now) match [$failed {last waiting to save because _ on page}, $done {_}]
             }
           ]
         }
@@ -685,9 +717,9 @@ shell {
 }.
 
 # Opens the workspace of the folder, or makes the first one.
-shell {
-  session NaturalNumber $number opening DataFolder $folder on (Page of AppEvent) $page at Moment $now
-} Session {
+shell {session opening Home $home on (Page of AppEvent) $page at Moment $now} Session {
+  home $number → number.
+  home $folder → folder.
   random list of 8 bytes; match [
     $failed {session number refused because (message of _)},
     $succeeded {
@@ -696,14 +728,14 @@ shell {
         $refused {session number refused because _},
         $new {
           step for a first app of names → step.
-          ((step $app) then step in folder on page at now) shown for number number
+          ((step $app) then step in home on page at now) shown for number number
         },
         $old {
           opening _ in folder with names at now; match [
             $failed {session number refused because _},
             $succeeded {
               _ → step.
-              ((step $app) then step in folder on page at now) shown for number number
+              ((step $app) then step in home on page at now) shown for number number
             }
           ]
         }
@@ -712,7 +744,8 @@ shell {
   ]
 }.
 
-core {NaturalNumber $number and one more} NaturalNumber {(number plus 1)!}.
+# The home for the next session after the last one that had it.
+core {Home $home after Owner $last} Home {home with [$number ((last $number) plus 1)!]}.
 
 core {folder of another program} U8String {(english labels) $folderTaken}.
 
@@ -726,6 +759,8 @@ core {our claim} Claim {Claim [$ours nothing]}.
 # The event says that the person decided to leave what another page could not save.
 core {AppEvent $event leaves the changes of others} Boolean {event equals (AppEvent [$tookOverAnyway nothing])}.
 
+core {AppEvent $event ends the page} Boolean {event equals (AppEvent [$ended nothing])}.
+
 core {AppEvent $event asks for the workspace} Boolean {
   (event equals (AppEvent [$started nothing])) or (event equals (AppEvent [$tookOver nothing])); _ or (event leaves the changes of others)
 }.
@@ -736,13 +771,13 @@ core {Owner $last gives it for AppEvent $event} Boolean {(not (last $isUnsaved))
 
 # Takes the workspace from the page that has it.
 shell {
-  Session $session taking it from Owner $last after AppEvent $event in DataFolder $folder on (Page of AppEvent) $page at Moment $now
+  Session $session taking it from Owner $last after AppEvent $event in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   (last gives it for event) match [
     $false {session held},
     $true {
-      (claim folder after number (last $number)) match [
-        $ours {session ((last $number) and one more) opening folder on page at now},
+      (claim (home $folder) after number (last $number)) match [
+        $ours {session opening (home after last) on page at now},
         $taken {session (last $number) refused because (folder of another program)},
         $refused {session (last $number) refused because _}
       ]
@@ -767,10 +802,10 @@ core {Session $session leaving App $before after App $left} Session {
 
 # What the page shows after an event, when no other page does anything.
 shell {
-  Session $session answering AppEvent $event with Owner $last in DataFolder $folder on (Page of AppEvent) $page at Moment $now
+  Session $session answering AppEvent $event with Owner $last in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   (event asks for the workspace) match [
-    $true {session taking it from last after event in folder on page at now},
+    $true {session taking it from last after event in home on page at now},
     $false {
       (session $screen) match [
         [$starting, $refused, $elsewhere, $held] {session},
@@ -779,11 +814,12 @@ shell {
           (session has what last says) match [
             $false {
               # Its last lines still have to reach the disk. It has nothing else to save.
-              app then (step with the last lines of app) in folder on page at now → left.
+              app then (step with the last lines of app) in home on page at now → left.
               session leaving app after left
             },
             $true {
-              session showing (app then (app after event at now) in folder on page at now) after event
+              (event ends the page) match [$true {end the searching program of home}, $false {nothing}].
+              session showing (app then (app after event at now) in home on page at now) after event
             }
           ]
         }
@@ -792,16 +828,19 @@ shell {
   ]
 }.
 
+# The searching program is of the session that has the workspace.
+core {Home $home of the session Session $session} Home {home with [$number (session $number)]}.
+
 # What the page shows after an event.
 shell {
-  Session $session after AppEvent $event with (Queue of Owner) $owner in DataFolder $folder on (Page of AppEvent) $page
+  Session $session after AppEvent $event with (Queue of Owner) $owner in Home $home on (Page of AppEvent) $page
 } Session {
   moment now → now.
   (take from owner) match [
     $none {throw "The queue with the owner of the workspace is always open."},
     $some {
       _ → last.
-      session answering event with last in folder on page at now → next.
+      session answering event with last in (home of the session session) on page at now → next.
       put (next or the owner last) in owner.
       next
     }

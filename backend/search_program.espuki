@@ -1,0 +1,193 @@
+# The program that searches, as the app uses it: this same program with other arguments (`finder.espuki`). It reads the
+# files by itself, so a large one never holds up what a person writes. It ends when its input closes, also when the app
+# stops all at once.
+import "files.espuki" only [DataFolder, {tell the terminal _}].
+
+import "html/pages.espuki" only [{Page of _}, {send _ to _}].
+
+import "json_values.espuki" only [{value of _ in _}].
+
+import "json" only [{json value of _}].
+
+import "lines.espuki".
+
+import "searching.espuki" only [FinderAnswer, FinderMessage, SearchedFile, {line of _}].
+
+import "state.espuki" only [AppEvent].
+
+import "programs" only [{end of _ asking after _ milliseconds}].
+
+import "streams".
+
+# The searching program that runs, and the number of the session whose queries it answers.
+Struct [$messages (Queue of FinderMessage), $number NaturalNumber] → Finder.
+
+# The folder of a workspace, the session that has it, and the program that searches there, once it runs.
+Struct [$folder DataFolder, $number NaturalNumber, $finder (Queue of (Finder?))] → Home.
+
+core {home in DataFolder $folder with (Queue of (Finder?)) $finder} Home {Home [$folder folder, $number 0, $finder finder]}.
+
+core {arguments for the search in Home $home} (List of U8String) {["find", U8String of (home $folder)]}.
+
+# The path that a program has for itself on Linux.
+core {this program} FilePath {FilePath of "/proc/self/exe"}.
+
+core {bytes of the line for FinderMessage $message} (byte list) {utf8 bytes of (line of message)}.
+
+core {answer in U8String $line} FinderAnswer? {
+  (json value of line) match [$failed {nothing}, $succeeded {value of FinderAnswer in _}]
+}.
+
+core {found FinderAnswer $answer} AppEvent {AppEvent [$found answer]}.
+
+core {search over} AppEvent {AppEvent [$finderEnded nothing]}.
+
+# Passes the messages on until the queue closes, and then ends the program.
+shell {pass (Queue of FinderMessage) $messages on to SystemStream $input} Nothing {
+  (take from messages) match [
+    $none {make sure to close input},
+    $some {
+      write (bytes of the line for _) to input; match [
+        # The program ended. `hear the answers` says it.
+        $failed {make sure to close input},
+        $succeeded {pass messages on to input}
+      ]
+    }
+  ]
+}.
+
+# Sends each answer to the page, until the program ends.
+shell {
+  hear the answers of SystemStream $output after (byte list) $before for (Page of AppEvent) $page
+} Nothing {
+  next line of output after before; match [
+    $failed {nothing},
+    $succeeded {
+      _ → received.
+      (received $line) match [
+        $none {nothing},
+        $some {
+          (answer in _) match [
+            $none {tell the terminal "The searching program gave something that is no answer.\n"},
+            $some {
+              send (found _) to page.
+              hear the answers of output after (received $rest) for page
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# What the program says about a problem, for the terminal.
+core {problem in (Result of (byte list) or SystemError) $read} U8String {
+  read match [$failed {""}, $succeeded {(text from _) match [$none {""}, $some {_}]}]
+}.
+
+core {Finder? $finder is of the session of Home $home} Boolean {finder match [$none {false}, $some {(_ $number) equals (home $number)}]}.
+
+core {messages of Finder $finder} (Queue of FinderMessage) {finder $messages}.
+
+core {no finder} Finder? {nothing}.
+
+core {running (Queue of FinderMessage) $messages for Home $home} Finder? {(Finder?) of (Finder [$messages messages, $number (home $number)])}.
+
+core {Finder? $finder unless it is of Home $home} Finder? {(finder is of the session of home) match [$true {nothing}, $false {finder}]}.
+
+core {finder of Home $home} (Queue of (Finder?)) {home $finder}.
+
+shell {finder that runs in Home $home} Finder? {
+  (take from (finder of home)) match [
+    $none {throw "The queue with the searching program is always open."},
+    $some {_}
+  ]
+}.
+
+# Forgets the program that ended, so that the next query starts another one, and tells the page.
+shell {say that the search of Home $home is over for (Page of AppEvent) $page} Nothing {
+  finder that runs in home → running.
+  put (running unless it is of home) in (finder of home).
+  send (search over) to page.
+}.
+
+# Starts the program, or tells the page that it cannot.
+shell {
+  start searching in Home $home for (Page of AppEvent) $page with FinderMessage $message
+} Finder? {
+  (start program (this program) with arguments (arguments for the search in home)) match [
+    $failed {
+      tell the terminal (message of _).
+      send (search over) to page.
+      no finder
+    },
+    $succeeded {
+      _ → started.
+      queue FinderMessage → messages.
+      put message in messages.
+      async {pass messages on to (started $input)}.
+      async {
+        await (all [
+          $answers {
+            hear the answers of (started $output) after [] for page.
+            # The program ends when nothing is left for it, also after an answer that the app cannot read.
+            (messages is closed) match [$true {nothing}, $false {close messages}]
+          },
+          $errors {all bytes of (started $errors)}
+        ]) → ended.
+        make sure to close (started $output).
+        make sure to close (started $errors).
+        end of (started $process) asking after 1 milliseconds; match [$failed {nothing}, $succeeded {nothing}].
+        tell the terminal (problem in (ended $errors)).
+        say that the search of home is over for page.
+      }.
+      running messages for home
+    }
+  ]
+}.
+
+# Gives a message to the program, which starts with the first one of a session.
+shell {
+  tell the searching program of Home $home about FinderMessage $message for (Page of AppEvent) $page
+} Nothing {
+  finder that runs in home → running.
+  (running is of the session of home) match [
+    $true {
+      put message in (messages of running!).
+      put running in (finder of home)
+    },
+    $false {
+      end the program of running.
+      start searching in home for page with message → started.
+      put started in (finder of home)
+    }
+  ]
+}.
+
+shell {end the program of Finder? $finder} Nothing {
+  finder match [
+    $none {nothing},
+    $some {
+      messages of _ → messages.
+      (messages is closed) match [$true {nothing}, $false {close messages}]
+    }
+  ]
+}.
+
+# Ends the program, because the page that used it goes away.
+shell {end the searching program of Home $home} Nothing {
+  finder that runs in home → running.
+  end the program of running.
+  put (no finder) in (finder of home).
+}.
+
+core {changed (List of SearchedFile) $files} FinderMessage {FinderMessage [$changed files]}.
+
+# Says which files changed to a program that runs. Another one reads them when it starts.
+shell {
+  tell the searching program of Home $home that (List of SearchedFile) $files changed
+} Nothing {
+  finder that runs in home → running.
+  (running is of the session of home) match [$true {put (changed files) in (messages of running!)}, $false {nothing}].
+  put running in (finder of home).
+}.

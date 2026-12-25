@@ -1,0 +1,159 @@
+# Where a person was: the tabs, and the way back and forward in each one. The rules are the ones of the original
+# (`lib/workspace/application/tabs`): a page that a tab shows already opens in that tab.
+import "identifiers.espuki" only [PageId].
+
+Sum [$page PageId, $trash Nothing] → Spot.
+
+# The places before and after the one that a tab shows, the nearest ones first.
+Struct [$back (List of Spot), $forward (List of Spot)] → Trail.
+
+# The name of a tab while the app runs. A place in the row of tabs would not do, because a press can come late.
+NaturalNumber → TabNumber.
+
+# A tab that is not the open one, with the place that it shows.
+Struct [$number TabNumber, $spot Spot?, $trail Trail] → RestingTab.
+
+# The tabs from left to right. One of them is always open, and its place is what the app shows.
+Struct [
+  $before (List of RestingTab),
+  $number TabNumber,
+  $trail Trail,
+  $after (List of RestingTab),
+  # The number for the next new tab.
+  $next NaturalNumber
+] → Tabs.
+
+# The tabs after a step, and the place that the app has to show for it.
+Struct [$tabs Tabs, $spot Spot?] → TabsStep.
+
+core {new trail} Trail {Trail [$back [], $forward []]}.
+
+core {one tab} Tabs {
+  Tabs [$before [], $number (TabNumber of 0), $trail (new trail), $after [], $next 1]
+}.
+
+# How far back a tab remembers.
+core {longest trail} NaturalNumber {50}.
+
+core {(List of Spot) $spots after Spot? $left} (List of Spot) {
+  left match [$none {spots}, $some {first (longest trail) of ([_] followed by spots)}]
+}.
+
+# The open tab goes from one place to another one.
+core {Tabs $tabs going from Spot? $left} Tabs {
+  tabs with [$trail (Trail [$back (((tabs $trail) $back) after left), $forward []])]
+}.
+
+core {Tabs $tabs going back from Spot? $left} TabsStep? {
+  tabs $trail → trail.
+  (first of (trail $back)) match [
+    $none {nothing},
+    $some {
+      TabsStep [
+        $tabs (tabs with [
+          $trail (Trail [$back ((trail $back) without first 1), $forward ((trail $forward) after left)])
+        ]),
+        $spot _
+      ]
+    }
+  ]
+}.
+
+core {Tabs $tabs going forward from Spot? $left} TabsStep? {
+  tabs $trail → trail.
+  (first of (trail $forward)) match [
+    $none {nothing},
+    $some {
+      TabsStep [
+        $tabs (tabs with [
+          $trail (Trail [$back ((trail $back) after left), $forward ((trail $forward) without first 1)])
+        ]),
+        $spot _
+      ]
+    }
+  ]
+}.
+
+core {open tab of Tabs $tabs at Spot? $spot} RestingTab {RestingTab [$number (tabs $number), $spot spot, $trail (tabs $trail)]}.
+
+# All the tabs from left to right.
+core {row of Tabs $tabs at Spot? $spot} (List of RestingTab) {flattened [tabs $before, [open tab of tabs at spot], tabs $after]}.
+
+# A new tab goes to the right of the open one and opens.
+core {Tabs $tabs with a new one at Spot? $spot} Tabs {
+  Tabs [
+    $before ((tabs $before) followed by [open tab of tabs at spot]),
+    $number (TabNumber of (tabs $next)),
+    $trail (new trail),
+    $after (tabs $after),
+    $next ((tabs $next) plus 1)!
+  ]
+}.
+
+core {(List of RestingTab) $row opening TabNumber $number in Tabs $tabs} TabsStep? {
+  (first of (row numbered) where {((_ $item) $number) equals number}) match [
+    $none {nothing},
+    $some {
+      _ → place.
+      place $item → opened.
+      TabsStep [
+        $tabs (tabs with [
+          $before (first (place $index) of row),
+          $number number,
+          $trail (opened $trail),
+          $after (row without first ((place $index) plus 1)!)
+        ]),
+        $spot (opened $spot)
+      ]
+    }
+  ]
+}.
+
+core {Tabs $tabs opening TabNumber $number at Spot? $spot} TabsStep? {(row of tabs at spot) opening number in tabs}.
+
+# The tabs without one of them. The tab after the open one takes its place, or else the one before. The last tab stays.
+core {Tabs $tabs closing TabNumber $number at Spot? $spot} TabsStep? {
+  row of tabs at spot → row.
+  row keep {not ((_ $number) equals number)} → left.
+  (((length of left) equals (length of row)) or ((length of left) equals 0)) match [
+    $true {nothing},
+    $false {
+      ((tabs $number) equals number) match [
+        $false {left opening (tabs $number) in tabs},
+        $true {
+          (first of (tabs $after)) match [$some {_ $number}, $none {(last of left)! $number}] → next.
+          left opening next in tabs
+        }
+      ]
+    }
+  ]
+}.
+
+# The other tab that shows a place, if there is one.
+core {tab at Spot $spot beside the open one of Tabs $tabs} TabNumber? {
+  (first of ((tabs $before) followed by (tabs $after)) where {(_ $spot) equals spot}) match [$none {nothing}, $some {_ $number}]
+}.
+
+core {Trail $trail among (Block [$input Spot, $result Boolean]) $isThere} Trail {
+  Trail [
+    $back ((trail $back) keep {isThere of _}),
+    $forward ((trail $forward) keep {isThere of _})
+  ]
+}.
+
+# The tabs without the places that are gone, such as a page that somebody deleted for good.
+core {Tabs $tabs among (Block [$input Spot, $result Boolean]) $isThere} Tabs {
+  {
+    _ → tab.
+    (tab $spot) match [
+      $none {nothing},
+      $some {(isThere of _) match [$true {tab $spot}, $false {nothing}]}
+    ] → (Spot?) spot.
+    tab with [$spot spot, $trail ((tab $trail) among isThere)]
+  } → (Block [$input RestingTab, $result RestingTab]) cleaned.
+  tabs with [
+    $before ((tabs $before) map {cleaned of _}),
+    $trail ((tabs $trail) among isThere),
+    $after ((tabs $after) map {cleaned of _})
+  ]
+}.

@@ -178,11 +178,13 @@ class Element extends Node {
   dispatch(type, details = {}) {
     const event = { type, target: this, bubbles: true, cancelable: true, defaultPrevented: false, button: 0, ...details };
     event.preventDefault = () => { if (event.cancelable) event.defaultPrevented = true; };
+    let goesOn = true;
+    event.stopPropagation = () => { goesOn = false; };
     const around = [];
     for (let node = this; node; node = node.parentNode) around.unshift(node);
     around.unshift(globalThis.document);
-    for (const node of around) node.hear?.(event, true);
-    for (const node of event.bubbles ? [...around].reverse() : [this]) node.hear?.(event, false);
+    for (const node of around) if (goesOn) node.hear?.(event, true);
+    for (const node of event.bubbles ? [...around].reverse() : [this]) if (goesOn) node.hear?.(event, false);
     return event;
   }
 }

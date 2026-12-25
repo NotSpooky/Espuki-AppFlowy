@@ -212,20 +212,24 @@ core {option named U8String $name in (List of SelectOption) $options} SelectOpti
 
 # What the cells of a column are read from when the field gets another type: the texts of some kinds, and nothing for the
 # others, as in the original.
-core {U8String $before turns into U8String $after} Boolean {
-  ["number", "date", "single", "multiple", "checkbox", "url"] → fromText.
-  (Map [$key U8String, $value (List of U8String)]) of [
-    [$key "text", $value fromText],
-    [$key "number", $value ["text"]],
-    [$key "date", $value ["text"]],
-    [$key "single", $value ["text", "multiple", "checkbox"]],
-    [$key "multiple", $value ["text", "single", "checkbox"]],
-    [$key "checkbox", $value ["text", "single", "multiple"]],
-    [$key "checklist", $value ["text"]],
-    [$key "url", $value ["text"]],
-    [$key "media", $value ["text"]]
-  ] → rules.
-  (rules at before) match [$none {false}, $some {_ contains after}]
+core {FieldKind $before turns into FieldKind $after} Boolean {
+  after equals (FieldKind [$text nothing]) → isText.
+  before match [
+    $text {
+      after match [
+        [$number, $date, $single, $multiple, $checkbox, $url] {true},
+        [$text, $checklist, $media, $created, $modified] {false}
+      ]
+    },
+    [$number, $date, $checklist, $url, $media] {isText},
+    [$single, $multiple, $checkbox] {
+      after match [
+        [$text, $single, $multiple, $checkbox] {true},
+        [$number, $date, $checklist, $url, $media, $created, $modified] {false}
+      ]
+    },
+    [$created, $modified] {false}
+  ]
 }.
 
 # The cell that a text gives in a column of a kind, whose options have all the names already.
@@ -308,7 +312,7 @@ core {
       GrownOptions [$options (own followed by more), $names names]
     },
     $none {
-      ((name of kind (kind of before)) equals "checkbox") match [
+      ((kind of before) equals (FieldKind [$checkbox nothing])) match [
         $true {own with ["Yes", "No"] after names},
         $false {
           ((length of own) greater than 0) match [
@@ -345,10 +349,8 @@ core {Field $field as FieldKind $wanted after Names $names} RetypedField {
 
 core {Field $field turned into FieldKind $wanted after Names $names} RetypedField {
   field $column → before.
-  name of kind (kind of before) → old.
-  name of kind wanted → new.
   rows in before → rows.
-  (old turns into new) match [$true {rows}, $false {[]}] → turning.
+  ((kind of before) turns into wanted) match [$true {rows}, $false {[]}] → turning.
   turning map {text of _ with (no times) in before} → texts.
   (options of kind wanted) match [
     $none {GrownOptions [$options [], $names names]},

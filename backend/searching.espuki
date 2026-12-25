@@ -1,0 +1,253 @@
+# The search over the texts of all the pages. An index has the texts of each file, and a query looks for its words there.
+# `finder.espuki` keeps the index in a program of its own, and `state.espuki` looks for the names of the pages.
+import "json_values.espuki" only [{json from _}].
+
+import "blocks.espuki" only [BlockContent, BlockTree].
+
+import "columns.espuki" only [Column].
+
+import "conversions.espuki" only [{text of _ with _ in _}].
+
+import "database.espuki" only [Database, {field _ of _}, {row _ of _}].
+
+import "document.espuki" only [{trees of _}].
+
+import "identifiers.espuki" only [BlockId, PageId, RowId].
+
+import "kept.espuki" only [
+  {the file _ holds a database},
+  {database in the file _},
+  {document in the file _}
+].
+
+import "rich_text.espuki" only [{letters of _}].
+
+import "texts.espuki" only [{_ has _}, {small letters of _}].
+
+# --- The index ---
+
+# A row of a database with its title.
+Struct [$row RowId, $title U8String] → FoundRow.
+
+# A text of a file with its place: a block of a document, or a row of a database.
+Sum [$block BlockId, $row FoundRow] → TextPlace.
+
+# The small letters are there too, because every query looks at them.
+Struct [$place TextPlace, $text U8String, $small U8String] → IndexedText.
+
+# The texts of a file, and the rows of a database that have a document in a file of their own.
+Struct [$texts (List of IndexedText), $documents (List of RowId)] → IndexedFile.
+
+core {indexed U8String $text at TextPlace $place} IndexedText {IndexedText [$place place, $text text, $small (small letters of text)]}.
+
+core {text of a block BlockContent $content} U8String {
+  content match [
+    $written {letters of (_ $text)},
+    $file {_ $name},
+    [
+      $divider,
+      $image,
+      $outline,
+      $page,
+      $database,
+      $columns,
+      $column,
+      $table,
+      $row,
+      $cell
+    ] {""}
+  ]
+}.
+
+core {texts of (List of BlockTree) $trees} (List of IndexedText) {
+  flattened (trees map {
+    _ → tree.
+    text of a block (tree $content) → text.
+    ((text equals "") match [$true {[]}, $false {[indexed text at (TextPlace [$block (tree $id)])]}]) followed by (texts of (tree $inside))
+  })
+}.
+
+# A row is one text, so the words of a query can be in different cells.
+core {texts of Database $database} (List of IndexedText) {
+  (((database $views) at 0) $settings) $fields → shown.
+  shown map {((field (_ $field) of database)!) $column} → (List of Column) columns.
+  ((field (database $primary) of database)!) $column → titles.
+  ((database $views) at 0) $rows; map {
+    _ → row.
+    ((row row of database)! $times) → times.
+    columns map {text of row with times in _}; keep {not (_ equals "")} → texts.
+    indexed (texts separated by " · ") at (TextPlace [$row (FoundRow [$row row, $title (text of row with times in titles)])])
+  }; keep {not ((_ $text) equals "")}
+}.
+
+core {no texts} IndexedFile {IndexedFile [$texts [], $documents []]}.
+
+# A file that the app cannot read has no texts here. The person learns why when they open it.
+core {index of the file U8String $text} IndexedFile {
+  (the file text holds a database) match [
+    $true {
+      (database in the file text) match [
+        $damaged {no texts},
+        $kept {
+          _ $value → database.
+          IndexedFile [
+            $texts (texts of database),
+            $documents ((entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key})
+          ]
+        }
+      ]
+    },
+    $false {
+      (document in the file text) match [
+        $damaged {no texts},
+        $kept {IndexedFile [$texts (texts of (trees of (_ $value))), $documents []]}
+      ]
+    }
+  ]
+}.
+
+# --- Queries ---
+
+core {words of U8String $query} (List of U8String) {(small letters of query) split by " "; keep {not (_ equals "")}}.
+
+core {U8String $small has all of (List of U8String) $words} Boolean {words all {small has _}}.
+
+# A part of a text around the first word of a query, in three parts so that the page can show the word.
+Struct [$before U8String, $word U8String, $after U8String] → Excerpt.
+
+# How many letters an excerpt has before the word and after it.
+core {letters before the word} NaturalNumber {40}.
+
+core {letters after the word} NaturalNumber {120}.
+
+core {(List of Char) $letters as a text} U8String {U8String of letters}.
+
+core {excerpt of IndexedText $found around U8String $word} Excerpt {
+  (List of Char) of (found $text) → letters.
+  # A small letter is in the same place as its large one.
+  length of (((found $small) split by word) at 0) → start.
+  (start plus (length of word))! → stop.
+  (start greater than (letters before the word)) match [$true {(start minus (letters before the word))!}, $false {NaturalNumber of 0}] → first.
+  letters without first stop → rest.
+  (length of rest) greater than (letters after the word) → isLong.
+  Excerpt [
+    $before ([
+      (first greater than 0) match [$true {"…"}, $false {""}],
+      (letters from first until start) as a text
+    ] separated by ""),
+    $word ((letters from start until stop) as a text),
+    $after ([
+      (first (letters after the word) of rest) as a text,
+      isLong match [$true {"…"}, $false {""}]
+    ] separated by "")
+  ]
+}.
+
+# Where the words of a query are: a page, maybe a row of its database, and maybe a block of the document.
+Struct [$page PageId, $row FoundRow?, $block BlockId?, $excerpt Excerpt] → FoundText.
+
+# How many texts a query gives, and how many of them are of one file.
+core {most found texts} NaturalNumber {40}.
+
+core {most found texts of a file} NaturalNumber {4}.
+
+core {
+  (List of U8String) $words in IndexedFile $file of PageId $page and row FoundRow? $row
+} (List of FoundText) {
+  first (most found texts of a file) of ((file $texts) keep {(_ $small) has all of words}); map {
+    _ → found.
+    FoundText [
+      $page page,
+      $row ((found $place) match [$block {row}, $row {_}]),
+      $block ((found $place) match [$block {_}, $row {nothing}]),
+      $excerpt (excerpt of found around (words at 0))
+    ]
+  }
+}.
+
+# The title of a row, which the index of its database has.
+core {title of RowId $row in IndexedFile $file} U8String {
+  first of (file $texts) where {(_ $place) match [$block {false}, $row {(_ $row) equals row}]}; match [$none {""}, $some {(_ $place) match [$block {""}, $row {_ $title}]}]
+}.
+
+# --- Looking in one file after another ---
+
+# The files that the index has, by their names.
+(Map [$key U8String, $value IndexedFile]) → SearchIndex.
+
+# A search on its way, with the files that are left.
+Struct [
+  $words (List of U8String),
+  $files (List of SearchedFile),
+  $index SearchIndex,
+  $found (List of FoundText)
+] → TextSearch.
+
+core {key of SearchedFile $file} U8String {
+  (file $row) match [
+    $none {U8String of (file $page)},
+    $some {[U8String of (file $page), U8String of _] separated by "."}
+  ]
+}.
+
+core {empty index} SearchIndex {SearchIndex of ((Map [$key U8String, $value IndexedFile]) of [])}.
+
+core {index of TextSearch $search for SearchedFile $file} IndexedFile? {
+  ((Map [$key U8String, $value IndexedFile]) of (search $index)) at (key of file)
+}.
+
+core {SearchIndex $index without (List of SearchedFile) $files} SearchIndex {
+  SearchIndex of (files fold from ((Map [$key U8String, $value IndexedFile]) of index) {(_ $accumulated) without (key of (_ $item))})
+}.
+
+core {search for Query $query with SearchIndex $index} TextSearch {
+  TextSearch [
+    $words (words of (query $words)),
+    $files ((query $pages) map {SearchedFile [$page _, $row nothing]}),
+    $index index,
+    $found []
+  ]
+}.
+
+core {TextSearch $search with IndexedFile $indexed for SearchedFile $file} TextSearch {
+  search with [
+    $index (SearchIndex of (((Map [$key U8String, $value IndexedFile]) of (search $index)) with (key of file) as indexed))
+  ]
+}.
+
+# The search after a file whose index it has. The documents of the rows of a database come after it. Without words it only
+# makes the index.
+core {TextSearch $search after IndexedFile $indexed of SearchedFile $file} TextSearch {
+  file $page → page.
+  (file $row) match [
+    $none {nothing},
+    $some {
+      _ → row.
+      (index of search for (SearchedFile [$page page, $row nothing])) match [$none {""}, $some {title of row in _}] → title.
+      (FoundRow?) of (FoundRow [$row row, $title title])
+    }
+  ] → row.
+  ((length of (search $words)) equals 0) match [$true {[]}, $false {(search $words) in indexed of page and row row}] → (List of FoundText) more.
+  search with [
+    $files (((indexed $documents) map {SearchedFile [$page page, $row _]}) followed by ((search $files) without first 1)),
+    $found ((search $found) followed by more)
+  ]
+}.
+
+core {next file of TextSearch $search} SearchedFile? {
+  ((length of (search $found)) at least (most found texts)) match [$true {nothing}, $false {first of (search $files)}]
+}.
+
+# --- Talking with the program that searches ---
+
+# A file that changed, or a query over some pages in their order. The answer has the number of the query.
+Struct [$number NaturalNumber, $words U8String, $pages (List of PageId)] → Query.
+
+# A file with the texts of a page, or with the ones of a row.
+Struct [$page PageId, $row RowId?] → SearchedFile.
+
+Sum [$changed (List of SearchedFile), $sought Query] → FinderMessage.
+
+Struct [$number NaturalNumber, $texts (List of FoundText)] → FinderAnswer.
+
+core {line of FinderMessage $message} U8String {[(json from message) $text, "\n"] separated by ""}.

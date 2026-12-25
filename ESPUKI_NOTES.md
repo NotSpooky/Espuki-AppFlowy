@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `9de5de2`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `eaf1228`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -13,13 +13,10 @@ most expensive ones come first in each section. Each note says what the app need
   true]})` stops the program when a name is there twice. A set of names, or the first place of each name, still needs a
   fold with `_ with _ as _`, as in `lists.espuki` and `arranging.espuki`. A form that keeps the last value would be
   enough.
-- **A variable hides a word of a pattern.** After `→ page.`, the call `page of _` does not find its function, and the
-  error talks about the arguments. With names such as `text`, `page`, `name`, `before` and `new` this happens all the time
-  in this app, and the way out is a worse name for the variable. An error that names the variable would be enough.
-- **Asking for a variant without a value.** `$link in value` gives an optional, so `is there` answers whether a value has
-  that variant. For a variant with `Nothing` both answers look the same, and the code needs a `match` with every other
-  variant. In the meantime this app asked for the name of a kind in a list of texts (`["single", "date"] contains (name of
-  kind kind)`), and the new kind for files was missing in one of these lists, which no check could see.
+- **Asking for a variant.** `$link in value` gives an optional, so `is there` answers whether a value has that variant, but
+  not for a variant with `Nothing`, where both answers look the same. `kind equals (FieldKind [$text nothing])` answers it
+  there, and the compiler checks the name. This app found that late and asked for the name of a kind in lists of texts,
+  and the new kind for files was missing in one of these lists, which no check could see.
 - **Literals for a named range.** After `Bounded [$minimum 1, $maximum 6] → Level.`, the call `signs for 2` does not find
   `signs for Level $level`. The code writes `signs for (Level of 2)`.
 - **The words of an assertion are fixed.** `assert _ because _` only takes a text of the code. To say which change did
@@ -88,9 +85,6 @@ most expensive ones come first in each section. Each note says what the app need
 - **Proofs about parts of a text.** `(address split by "/") at 0` stops a proof, because the tool does not know that
   splitting always gives a part. `link to _` looks at the start of the address in another way first, and then "no link
   runs code" has a proof.
-- **No tests is a success.** Outside of a git repository, `espuki test` finds no test, says "No test or property of the
-  project is about this code" and ends with the status 0. A copy of this app passed all of its checks that way while two
-  tests did not even compile. `tests/run.sh` now looks for the name of each test in the output.
 - **Unused functions in imported files.** `espuki build` does not report them. `espuki search backend/browser.espuki
   is:unused` does, among the ones of the libraries.
 - **The proofs of a build.** `espuki build` takes 20 seconds for this app and 4 with `--without-proofs`, so the tests use

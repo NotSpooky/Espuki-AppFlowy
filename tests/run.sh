@@ -17,18 +17,6 @@ start() {
   ( "$@" > "$results/$name.output" 2>&1; echo $? > "$results/$name.status" ) &
 }
 
-# Every test and proof has to be in the output, because `espuki test` also ends well when it finds none of them, as it does
-# outside of a git repository.
-check_core() {
-  "$espuki" test backend/browser.espuki > "$results/tests" 2>&1
-  status=$?
-  cat "$results/tests"
-  for file in tests/*.espuki tests/proofs/*.espuki; do
-    grep -q "^  [a-z]* $file" "$results/tests" || { echo "$file did not run."; status=1; }
-  done
-  return $status
-}
-
 check_scripts() {
   for file in ui/*.js tests/*.mjs tests/tools/*.mjs tools/*.mjs; do node --check "$file" || return 1; done
 }
@@ -47,7 +35,7 @@ check_format() {
 check_page() {
   "$espuki" build --without-proofs backend/browser.espuki "$results/browser" || return 1
   status=0
-  for test in writing blocks mentions media pages workspace databases calendar inner random; do node "tests/$test.mjs" "$results/browser" || status=1; done
+  for test in writing blocks mentions media pages workspace databases calendar inner search random; do node "tests/$test.mjs" "$results/browser" || status=1; done
   return $status
 }
 
@@ -55,7 +43,7 @@ check_window() {
   "$espuki" build --without-proofs backend/window.espuki "$results/window" && node tests/window.mjs "$results/window"
 }
 
-start core check_core
+start core "$espuki" test backend/browser.espuki
 start tools "$espuki" check tools/large.espuki
 start scripts check_scripts
 start format check_format

@@ -1,5 +1,7 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "searching.espuki" only [Excerpt, {words of _}].
+
 import "block_panels.espuki" only [{picker of an image _ called _ for _ in _}].
 
 import "transfers.espuki" only [MediaTarget].
@@ -65,7 +67,8 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
           action (labels $rename) shown as "✏️" sending (opening of dialog (Dialog [$rename [$page page, $name (content $name)]])),
           action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page page, $search ""]])),
           action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as "⭐" sending (AppEvent [$marked page]),
-          action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
+          action (labels $openInTab) shown as "⧉" sending (AppEvent [$openedInTab page]),
+          action (labels $duplicate) shown as "⎘" sending (AppEvent [$duplicated page]),
           action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp page]),
           action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown page]),
           action (labels $moveTo) shown as "→" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
@@ -181,6 +184,105 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   ]
 }.
 
+# --- The search over all the pages ---
+
+core {excerpt Excerpt? $excerpt} (Html of Never) {
+  excerpt match [
+    $none {no html},
+    $some {
+      $span [$class "excerpt"] [text (_ $before), $mark [] (_ $word), text (_ $after)]
+    }
+  ]
+}.
+
+# An item with its page, the row of its database, and the words around the ones of the search.
+core {
+  found item FoundItem $item at NaturalNumber $place chosen Boolean $isChosen in App $app
+} (Item of AppEvent) {
+  app $labels → labels.
+  item $spot → spot.
+  (page (spot $page) in (app $workspace))! → content.
+  $li [
+    $key ([
+      U8String of (spot $page),
+      (spot $row) match [$none {""}, $some {U8String of _}],
+      (spot $block) match [$none {""}, $some {U8String of _}]
+    ] separated by "/")
+  ] [
+    $button [
+      $class ["wide", "found", "chosen" when isChosen],
+      $id (found element place),
+      $role "option",
+      $ariaSelected isChosen,
+      $onclick (AppEvent [$openedSpot spot])
+    ] [
+      $span [$class "action-icon", $ariaHidden true] (icon of content),
+      $span [$class "found-words"] [
+        $span [$class "page-text"] ([
+          name of content in labels,
+          (item $row) match [
+            $none {""},
+            $some {
+              [" › ", (_ equals "") match [$true {labels $untitled}, $false {_}]] separated by ""
+            }
+          ]
+        ] separated by ""),
+        excerpt (item $excerpt)
+      ]
+    ]
+  ]
+}.
+
+core {found element NaturalNumber $place} U8String {["found", U8String of place] separated by "-"}.
+
+core {search for Finding $finding in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  items of finding in app → items.
+  words of (finding $words) → words.
+  (length of words) equals 0 → isEmpty.
+  length of items → count.
+  sheet (labels $search) in labels around [
+    # Each element hears one key, so the arrows need two around the field.
+    $form [
+      $onsubmit (AppEvent [$choseFound nothing]),
+      $onkeydown ((AppEvent [$movedInSearch true]) on key "ArrowDown")
+    ] [
+      $div [$onkeydown ((AppEvent [$movedInSearch false]) on key "ArrowUp")] [
+        $input [
+          $type "search",
+          $class "search",
+          $value (finding $words),
+          $role "combobox",
+          $ariaLabel (labels $searchHint),
+          $ariaExpanded (count greater than 0),
+          $ariaControls "found",
+          $ariaActivedescendant (found element (finding $chosen)),
+          $placeholder (labels $searchHint),
+          $autofocus true,
+          $autocomplete "off",
+          $enterkeyhint "go",
+          $oninput (with text {AppEvent [$searched _]})
+        ] []
+      ]
+    ],
+    (isEmpty and (count greater than 0)) match [$true {$h2 [] (labels $recentPages)}, $false {no html}],
+    $ul [$class "actions", $id "found", $role "listbox", $ariaLabel (labels $search)] ((items numbered) map {
+      found item (_ $item) at (_ $index) chosen ((_ $index) equals (finding $chosen)) in app
+    }),
+    $p [$class "quiet", $role "status"] ((finding $isBroken) match [
+      $true {labels $searchBroken},
+      $false {
+        ((app $query) is there) match [
+          $true {isEmpty match [$true {""}, $false {labels $lookingFor}]},
+          $false {
+            ((count equals 0) and (not isEmpty)) match [$true {labels $noSearchResult}, $false {""}]
+          }
+        ]
+      }
+    ])
+  ]
+}.
+
 core {theme choices with Theme $chosen in Labels $labels} (Html of AppEvent) {
   [
     ThemeChoice [$theme (Theme [$system nothing]), $name (labels $systemTheme)],
@@ -224,7 +326,8 @@ core {dialog of App $app} (Html of AppEvent) {
     },
     $theme {theme choices with ((app $settings) $theme) in labels},
     $cover {cover of _ in labels},
-    $export {export with (_ $file) in labels}
+    $export {export with (_ $file) in labels},
+    $find {search for _ in app}
   ]
 }.
 

@@ -10,8 +10,7 @@ import "columns.espuki" only [
   {cell of _ in _},
   {_ having _ for _},
   Cell,
-  FieldKind,
-  {name of kind _}
+  FieldKind
 ].
 
 import "identifiers.espuki" only [FieldId, OptionId, RowId, ViewId].
@@ -453,7 +452,7 @@ core {
 } DatabaseParts? {
   (((parts $fields) at field) equals before) and ((rows in (after $column)) all {((parts $rows) at _) is there}) → fits.
   # The title of the rows is always a text.
-  (not (field equals (parts $primary))) or ((name of kind (kind of (after $column))) equals "text") → isRight.
+  (not (field equals (parts $primary))) or ((kind of (after $column)) equals (FieldKind [$text nothing])) → isRight.
   (fits and isRight) match [$true {parts with after named field}, $false {nothing}]
 }.
 
@@ -597,7 +596,10 @@ core {DatabaseParts $parts fit together} Boolean {
   (views map {_ $id}) are different → hasNames.
   views all {((_ $rows) are the ones of names) and ((_ $settings) fit (parts $fields))} → areRight.
   (entries of (parts $fields)) all {(rows in ((_ $value) $column)) all {(rows at _) is there}} → haveRows.
-  ((parts $fields) at (parts $primary)) match [$none {false}, $some {(name of kind (kind of (_ $column))) equals "text"}] → hasTitle.
+  ((parts $fields) at (parts $primary)) match [
+    $none {false},
+    $some {(kind of (_ $column)) equals (FieldKind [$text nothing])}
+  ] → hasTitle.
   ((hasNames and areRight) and (haveRows and hasTitle)) and ((length of views) greater than 0)
 }.
 

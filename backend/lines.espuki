@@ -1,0 +1,37 @@
+# Lines of a stream, for two programs that talk with each other.
+import "results" only [{failed with _}, {succeeded with _}].
+
+import "streams".
+
+# A line without its end, or nothing after the last one, and the bytes that came after it.
+Struct [$line U8String?, $rest (byte list)] → ReceivedLine.
+
+core {place of the end of the first line in (byte list) $bytes} NaturalNumber? {
+  (first of (bytes numbered) where {(_ $item) equals 10}) match [$none {nothing}, $some {_ $index}]
+}.
+
+core {first line of (byte list) $bytes until NaturalNumber $end} (Result of ReceivedLine or SystemError) {
+  (text of (succeeded with (first end of bytes)) from "another program") match [
+    $failed {[$failed _]},
+    $succeeded {
+      [$succeeded (ReceivedLine [$line _, $rest (bytes without first (end plus 1)!)])]
+    }
+  ]
+}.
+
+core {no line} (Result of ReceivedLine or SystemError) {[$succeeded (ReceivedLine [$line nothing, $rest []])]}.
+
+# The next line of a stream, after the bytes that an earlier read left. Other async blocks run while it waits.
+input {next line of SystemStream $stream after (byte list) $before} (Result of ReceivedLine or SystemError) {
+  (place of the end of the first line in before) match [
+    $some {first line of before until _},
+    $none {
+      next bytes of stream; match [
+        $failed {failed with _},
+        $succeeded {
+          _ match [$none {no line}, $some {next line of stream after (before and then _)}]
+        }
+      ]
+    }
+  ]
+}.

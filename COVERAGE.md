@@ -32,9 +32,9 @@ The paths in the column "Original" are short:
 | Collapse all the pages inside one | `lib/workspace/presentation/home/menu/view/view_action_type.dart` | done | `workspace.mjs` |
 | Lock a page | `lib/features/page_access_level`, `lib/workspace/presentation/widgets/more_view_actions` | done | `pages.mjs`, `inner.mjs`. The state refuses the changes, and not only the page |
 | Spaces, public and private | `lib/workspace/presentation/home/menu/sidebar/space` | not yet | |
-| Recent pages | `lib/workspace/application/recent` | not yet | |
-| Tabs, back and forward | `lib/workspace/application/tabs` | not yet | |
-| Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette` | not yet | |
+| Recent pages | `lib/workspace/application/recent` | done | `search.mjs`. The search shows them before the first letter, as the original does on a computer |
+| Tabs, back and forward | `lib/workspace/application/tabs` | part | `trails.espuki`, `search.mjs`. Nobody can pin a tab or drag one, and the tabs do not come back after a new start |
+| Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | part | `searching.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. It does not look in the trash, and it forgives no wrong letters |
 | Icons from the icon set or an image | `lib/shared/icon_emoji_picker` | not yet | |
 | More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | not yet | |
 | Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | not yet | |

@@ -1,0 +1,87 @@
+# The search in the files of the pages. The original gives this work to a package (`rust-lib/flowy-search`), so what it finds
+# comes here from the rule: a text has every word of the query, in small or capital letters.
+import "../backend/identifiers.espuki" only [PageId, {names from _}, {new page _ after _}].
+
+import "../backend/kept.espuki" only [{whole file of _}].
+
+import "../backend/searching.espuki".
+
+import "../backend/lists.espuki" only [{_ is there}].
+
+import "algorithms" only [{_ repeated _}].
+
+import "tools/cases.espuki".
+
+import "tools/outline.espuki" only [{draft _}].
+
+import "tools/sheet.espuki" only [{original grid}, {row _}].
+
+core {page NaturalNumber $place} PageId {new page place after (names from "00ff00ff")}.
+
+core {document} IndexedFile {
+  index of the file ((whole file of ((draft "h1 Green Shoes\nb Socks and shoes\n  p Inside: ÄRGER\n---\np nothing here|") $document)) $text)
+}.
+
+core {grid} IndexedFile {index of the file ((whole file of (original grid)) $text)}.
+
+core {written Excerpt $excerpt} U8String {[excerpt $before, "<", excerpt $word, ">", excerpt $after] separated by ""}.
+
+core {written (List of FoundText) $texts} U8String {
+  (texts map {
+    _ → text.
+    (text $row) match [$none {""}, $some {[_ $title, ": "] separated by ""}] → row.
+    [row, written (text $excerpt)] separated by ""
+  }) separated by "\n"
+}.
+
+core {texts with U8String $words in IndexedFile $file} U8String {written ((words of words) in file of (page 0) and row nothing)}.
+
+core {long text} U8String {
+  [
+    ("many words " repeated 12) separated by "",
+    "shoes",
+    (" and more" repeated 30) separated by ""
+  ] separated by ""
+}.
+
+core {query U8String $words} Query {Query [$number 1, $words words, $pages [page 0, page 1]]}.
+
+# A search over two pages, where the grid says that its first row has a document.
+core {found with U8String $words} TextSearch {
+  search for (query words) with (empty index) → search.
+  (next file of search)! → first.
+  (search with (document) for first) after (document) of first → second.
+  (next file of second)! → last.
+  (grid) with [$documents [row 0]] → sheet.
+  (second with sheet for last) after sheet of last → rows.
+  (next file of rows)! → inside.
+  (rows with (document) for inside) after (document) of inside
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "find a word in small and capital letters" giving (texts with "SHOES" in (document)) as "Green <Shoes>\nSocks and <shoes>",
+    it should "need every word in the same text" giving (texts with "shoes socks" in (document)) as "Socks and <shoes>",
+    it should "find letters with signs" giving (texts with "ärger" in (document)) as "Inside: <ÄRGER>",
+    it should "find a part of a word" giving (texts with "ock" in (document)) as "S<ock>s and shoes",
+    it should "find nothing without the words" giving (texts with "boots" in (document)) as "",
+    it should "find the words of a row in its different cells" giving (texts with "facebook appflowy yes" in (grid)) as "A: A · $1 · 2022/03/14 · Google,<Facebook> · Yes · AppFlowy website - https://www.appflowy.io · First thing",
+    it should "give only some texts of a file" giving (U8String of (length of ((words of "2022") in (grid) of (page 0) and row nothing))) as "4",
+    it should "show the letters around the word" giving (texts with "shoes" in (IndexedFile [
+      $texts [
+        indexed (long text) at (TextPlace [$row (FoundRow [$row (row 0), $title "Long"])])
+      ],
+      $documents []
+    ])) as "Long: … words many words many words many words <shoes> and more and more and more and more and more and more and more and more and more and more and more and more and more an…",
+    it should "look in the documents of rows, with the title of the row" giving (written ((found with "socks") $found)) as "<Socks> and shoes\nA: <Socks> and shoes",
+    it should "make an index without looking for anything" giving (written ((found with " ") $found)) as "",
+    it should "keep the texts of a file" giving (((index of (found with "socks") for (SearchedFile [$page (page 0), $row nothing])) is there) match [$true {"kept"}, $false {"gone"}]) as "kept",
+    it should "forget the files that changed" giving ((((found with "socks") with [
+      $index (((found with "socks") $index) without [SearchedFile [$page (page 0), $row nothing]])
+    ]) lacks (page 0)) match [$true {"gone"}, $false {"kept"}]) as "gone"
+  ]
+}.
+
+core {(TextSearch) $search lacks PageId $page} Boolean {(index of search for (SearchedFile [$page page, $row nothing])) equals nothing}.
+
+shell {main} Nothing {check cases}.

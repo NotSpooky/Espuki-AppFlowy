@@ -1,0 +1,106 @@
+# The program that searches in the files of a workspace. The app starts it (`search_program.espuki`), writes a message in each
+# line of its input and reads an answer for each query. The index stays here, so only the files that change are read again.
+import "app.espuki" only [{file for page _ in _}, {file for row _ in _}].
+
+import "files.espuki" only [DataFolder, FileContent, KeptFile, {read _}].
+
+import "json" only [{json value of _}].
+
+import "json_values.espuki" only [{json from _}, {value of _ in _}].
+
+import "lines.espuki".
+
+import "searching.espuki".
+
+import "state.espuki" only [RowPage].
+
+import "streams".
+
+core {file of SearchedFile $file in DataFolder $folder} KeptFile {
+  (file $row) match [
+    $none {file for page (file $page) in folder},
+    $some {file for row (RowPage [$page (file $page), $row _]) in folder}
+  ]
+}.
+
+core {index of (Result of FileContent) $read} IndexedFile {
+  read match [
+    $failed {no texts},
+    $succeeded {_ match [[$missing, $problem] {no texts}, $text {index of the file _}]}
+  ]
+}.
+
+# A search until it has enough texts or no file is left. It reads the files that the index does not have.
+shell {end of TextSearch $search in DataFolder $folder} TextSearch {
+  (next file of search) match [
+    $none {search},
+    $some {
+      _ → file.
+      (index of search for file) match [
+        $some {end of (search after _ of file) in folder},
+        $none {
+          index of (read (file of file in folder)) → indexed.
+          end of ((search with indexed for file) after indexed of file) in folder
+        }
+      ]
+    }
+  ]
+}.
+
+core {message in U8String $line} FinderMessage? {
+  (json value of line) match [$failed {nothing}, $succeeded {value of FinderMessage in _}]
+}.
+
+core {answer line of TextSearch $search for Query $query} TerminalText {
+  # `print` ends the line.
+  TerminalText of ((json from (FinderAnswer [$number (query $number), $texts (search $found)])) $text)
+}.
+
+core {index after TextSearch $search} SearchIndex {search $index}.
+
+core {line in ReceivedLine $received} U8String? {received $line}.
+
+core {rest of ReceivedLine $received} (byte list) {received $rest}.
+
+shell {
+  answer the queries in DataFolder $folder with SearchIndex $index after (byte list) $before
+} Nothing {
+  next line of (standard input) after before; match [
+    $failed {throw (message of _)},
+    $succeeded {
+      _ → received.
+      (line in received) match [
+        # The app closed the input.
+        $none {nothing},
+        $some {
+          (message in _) match [
+            $none {throw "The app sent something that is no message for the search."},
+            $some {
+              _ match [
+                $changed {answer the queries in folder with (index without _) after (rest of received)},
+                $sought {
+                  _ → query.
+                  end of (search for query with index) in folder → search.
+                  print (answer line of search for query).
+                  answer the queries in folder with (index after search) after (rest of received)
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The folder in the arguments that the app gives to this program. A person who starts the app gives none.
+core {folder to search in (List of U8String) $arguments} (Result of DataFolder) {
+  (((length of arguments) equals 2) and ((first of arguments) equals "find")) match [
+    $true {[$succeeded (DataFolder of (arguments at 1))]},
+    $false {[$failed (ValidationError [$message "Nobody asked for a search."])]}
+  ]
+}.
+
+input {folder of a search} (Result of DataFolder) {folder to search in (program arguments)}.
+
+shell {find texts in DataFolder $folder} Nothing {answer the queries in folder with (empty index) after []}.

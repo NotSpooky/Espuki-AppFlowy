@@ -1,7 +1,7 @@
 // Measures the app with a document of 10,000 blocks and a tree of 1,000 pages: opening, typing a letter, a new line and
 // saving. It gives the same numbers for a small document, since typing must not depend on the size. Then it measures a
 // grid of 10,000 rows and 20 fields in the same tree: opening, scrolling, a letter in a cell, and a filter with a sort. The
-// same rows are a calendar too, and the last document has 200 images of 200 KB.
+// same rows are a calendar too, another document has 200 images of 200 KB, and the search looks in 1,000 pages.
 //
 //   node tools/measure.mjs <program built from backend/browser.espuki> <program built from tools/large.espuki>
 //
@@ -151,6 +151,46 @@ async function measureCalendar(folder) {
   await app.stop();
 }
 
+// Every page of the workspace gets a text of 40 blocks. The first query also waits for the index of all of them.
+async function measureSearch(folder) {
+  const pages = await readFile(join(folder, 'workspace.txt'), 'utf8');
+  const names = [...new Set(pages.match(/[0-9a-f]+-\d+/g))];
+  const [first] = names;
+  const model = await readFile(join(folder, 'pages', `${first}.txt`), 'utf8');
+  await Promise.all(names.slice(2).map((name) => writeFile(join(folder, 'pages', `${name}.txt`), model)));
+  const app = await start(program, folder);
+  const page = await openPage(app.line.replace('Open ', ''));
+  await until(() => page.writer.editor && page.writer.texts.length > 39);
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  const { writer } = page;
+  const { editor, texts } = writer;
+  Object.defineProperties(writer, { editor: { get: () => editor }, texts: { get: () => texts } });
+  writer.put(3, 5);
+  const field = 'Search the pages and their contents';
+  const excerpts = () => page.dialog().querySelectorAll('.excerpt').length;
+  const before = performance.now();
+  page.key('p', { ctrlKey: true });
+  await until(() => page.field(field));
+  console.log(`The search over ${names.length} pages with 40 blocks each, and a grid of 10,000 rows\n  open: ${shown(performance.now() - before)}`);
+  page.fill(field, 'its number 39');
+  console.log(`  a letter in the document while the program reads all the files: ${await repeated(100, async () => {
+    writer.type('a');
+    await until(() => !editor.parentNode.hasAttribute('data-waiting'));
+  })}`);
+  await until(() => excerpts() > 0);
+  console.log(`  the first query, with the index: ${shown(performance.now() - before)}`);
+  console.log(`  another query: ${await repeated(9, async (turn) => {
+    page.fill(field, `number 3${turn}`);
+    await until(() => page.dialog().querySelector('.excerpt')?.querySelector('mark').textContent === 'number' && page.dialog().querySelector('.excerpt').textContent.includes(`number 3${turn}`));
+  })}`);
+  console.log(`  a query without a result: ${await repeated(1, async () => {
+    page.fill(field, 'nothing has this');
+    await until(() => page.dialog().textContent.includes('Try other words'));
+  })}`);
+  page.close();
+  await app.stop();
+}
+
 // The images of the document are files of the workspace, so each one goes to the page in parts.
 async function measureImages(folder) {
   const pages = await Promise.all((await readdir(join(folder, 'pages'))).map((name) => readFile(join(folder, 'pages', name), 'utf8')));
@@ -186,7 +226,7 @@ async function measureImages(folder) {
 
 // Each size has a process of its own, so that one does not leave work for the other.
 if (size === undefined) {
-  for (const each of ['small', 'large', 'grid', 'calendar', 'images']) spawnSync(process.execPath, [process.argv[1], program, large, each], { stdio: 'inherit' });
+  for (const each of ['small', 'large', 'grid', 'calendar', 'images', 'search']) spawnSync(process.execPath, [process.argv[1], program, large, each], { stdio: 'inherit' });
 } else if (size === 'small') {
   await measure('A small document and one page', await newFolder(), false);
 } else {
@@ -195,6 +235,7 @@ if (size === undefined) {
   if (made.status !== 0) throw new Error(made.stderr);
   if (size === 'grid') await measureGrid(folder);
   else if (size === 'calendar') await measureCalendar(folder);
+  else if (size === 'search') await measureSearch(folder);
   else if (size === 'images') await measureImages(folder);
   else await measure('10,000 blocks and 1,000 pages', folder, true);
 }

@@ -1,6 +1,6 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `9de5de2`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `eaf1228`
 of Espuki, or a newer one.
 
 ## Check
@@ -33,6 +33,7 @@ the name of a test, to run only some.
 - `node tests/databases.mjs /tmp/browser [name]`: grids, boards, rows with documents, and CSV files.
 - `node tests/calendar.mjs /tmp/browser [name]`: the months of a calendar and the rows of each day.
 - `node tests/inner.mjs /tmp/browser [name]`: databases inside a document.
+- `node tests/search.mjs /tmp/browser [name]`: the search over all the pages, tabs, back and forward.
 - `node tests/random.mjs /tmp/browser [name]`: random writing at full speed, and random presses in databases.
 - `node tests/window.mjs /tmp/window`: the same page in the window, with a program built from `backend/window.espuki`.
 

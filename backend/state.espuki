@@ -1,5 +1,33 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "texts.espuki" only [{small letters of _}].
+
+import "trails.espuki" only [
+  {_ going forward from _},
+  {_ going back from _},
+  {_ closing _ at _},
+  TabsStep,
+  {_ opening _ at _},
+  {_ going from _},
+  {_ among _},
+  {_ with a new one at _},
+  {tab at _ beside the open one of _},
+  {one tab},
+  Tabs,
+  TabNumber,
+  Spot
+].
+
+import "searching.espuki" only [
+  {_ has all of _},
+  {words of _},
+  FinderAnswer,
+  Query,
+  Excerpt,
+  FinderMessage,
+  FoundText
+].
+
 import "table_changes.espuki" only [CellChange].
 
 import "written_markdown.espuki" only [PageNamer].
@@ -56,6 +84,7 @@ import "database.espuki" only [Database, DatabaseOperation, {row _ of _}].
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
 import "editor.espuki" only [
+  {_ going to _},
   {_ entered from the title},
   {_ if _ is there after _ at _},
   {_ turning a draft with _ at _},
@@ -111,9 +140,30 @@ Sum [$system Nothing, $light Nothing, $dark Nothing] → Theme.
 
 # What the app remembers for a person that is no part of their pages.
 # @contract kept-files
-Struct [$theme Theme, $expanded (List of PageId), $last PageId?] → Settings.
+Struct [
+  $theme Theme,
+  $expanded (List of PageId),
+  $last PageId?,
+  # The pages that the person opened, the last one first.
+  $recent (List of PageId)
+] → Settings.
 
-core {first settings} Settings {Settings [$theme (Theme [$system nothing]), $expanded [], $last nothing]}.
+core {first settings} Settings {
+  Settings [$theme (Theme [$system nothing]), $expanded [], $last nothing, $recent []]
+}.
+
+# How many pages the app remembers, as in the original.
+core {most recent pages} NaturalNumber {20}.
+
+core {Settings $settings after opening PageId $page} Settings {
+  (settings $recent) keep {not (_ equals page)} → others.
+  settings with [$last page, $recent (first (most recent pages) of ([page] followed by others))]
+}.
+
+# A page, and what the person goes to there: a row of its database, a block of the document, or both.
+Struct [$page PageId, $row RowId?, $block BlockId?] → PageSpot.
+
+core {whole page PageId $page} PageSpot {PageSpot [$page page, $row nothing, $block nothing]}.
 
 # How a file goes to the disk. After a save that failed, the end of the file can have half of a line, so the next save
 # writes the whole file.
@@ -161,8 +211,18 @@ Sum [
   $theme Nothing,
   $cover PageId,
   # The forms of a file, and then the file for the person.
-  $export (Struct [$page PageId, $file ExportedFile?])
+  $export (Struct [$page PageId, $file ExportedFile?]),
+  $find Finding
 ] → Dialog.
+
+# A search over all the pages: its words, the chosen item, and the texts that the last answer gave. The program that reads
+# the files can end, for example when the computer has no memory left for it.
+Struct [
+  $words U8String,
+  $chosen NaturalNumber,
+  $texts (List of FoundText),
+  $isBroken Boolean
+] → Finding.
 
 Struct [
   $labels Labels,
@@ -190,7 +250,11 @@ Struct [
   $today Day,
   # A file that is arriving from the page, and the ones on their way to it.
   $upload Upload?,
-  $media MediaQueue
+  $media MediaQueue,
+  $tabs Tabs,
+  # The query on its way to the searching program, and the number of the next one. There is never more than one on its way.
+  $query Query?,
+  $nextQuery NaturalNumber
 ] → App.
 
 # A part of a file that a person imports. The page sends a large one in several messages.
@@ -218,7 +282,19 @@ Sum [
   $file Json,
   $media Json,
   $opened PageId,
+  $openedSpot PageSpot,
+  $openedInTab PageId,
+  $choseTab TabNumber,
+  $closedTab TabNumber,
+  $wentBack Nothing,
+  $wentForward Nothing,
   $showedTrash Nothing,
+  # The search over all the pages. The arrows move through what it found, and Enter opens the chosen item.
+  $openedSearch Nothing,
+  $movedInSearch Boolean,
+  $choseFound Nothing,
+  $found FinderAnswer,
+  $finderEnded Nothing,
   $added (Struct [$inside PageId?, $kind PageKind]),
   $expanded PageId,
   $collapsedAll PageId,
@@ -259,7 +335,7 @@ Sum [
 
 # Whether an event only has to do with what is in a page, so the tree of pages stays as it is.
 core {AppEvent $event is only about the text} Boolean {
-  ["said", "command", "table", "media"] contains (event match {U8String of (_ $name)})
+  (($said in event) is there) or (($command in event) is there); _ or (($table in event) is there); _ or (($media in event) is there)
 }.
 
 # --- Tasks ---
@@ -269,8 +345,8 @@ core {AppEvent $event is only about the text} Boolean {
 Sum [
   $create (Struct [$page PageId, $text U8String]),
   $copy (List of CopiedPage),
-  $read PageId,
-  $readRow RowPage,
+  $read PageSpot,
+  $readRow DocumentSpot,
   # The database of a block of the open document.
   $readDatabase PageId,
   $forget (List of PageId),
@@ -282,11 +358,15 @@ Sum [
   $receive (Struct [$bytes (byte list), $isFirst Boolean]),
   $keep FileName,
   # Reads a file for the page.
-  $load FileName
+  $load FileName,
+  $search FinderMessage
 ] → Task.
 
 # A row of the database of a page, whose document has a file.
 Struct [$page PageId, $row RowId] → RowPage.
+
+# The document of a row, and the block there that the person goes to.
+Struct [$row RowPage, $block BlockId?] → DocumentSpot.
 
 Struct [$app App, $before (List of Task), $after (List of Task)] → Step.
 
@@ -334,7 +414,10 @@ core {first app with Names $names in Labels $labels} Step {
     $incoming [],
     $today (Day of 0),
     $upload nothing,
-    $media (no media)
+    $media (no media),
+    $tabs (one tab),
+    $query nothing,
+    $nextQuery 0
   ] → app.
   (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
   app changing [
@@ -365,7 +448,10 @@ core {
     $incoming [],
     $today (Day of 0),
     $upload nothing,
-    $media (no media)
+    $media (no media),
+    $tabs (one tab),
+    $query nothing,
+    $nextQuery 0
   ] → app.
   (settings $last) match [
     $none {nothing},
@@ -383,14 +469,80 @@ core {no dialog} Dialog {Dialog [$nothing nothing]}.
 
 core {App $app without a dialog} App {app with [$dialog (no dialog)]}.
 
-# Opens a page. The file is read after the changes of the page before are on the disk, and a page whose changes are not
-# there stays open.
-core {App $app opening PageId $page} Step {
+core {App $app opening PageId $page} Step {app opening (whole page page)}.
+
+core {place of Shown $shown} Spot? {
+  shown match [
+    $nothing {nothing},
+    $trash {(Spot?) of (Spot [$trash nothing])},
+    [$page, $damaged] {(Spot?) of (Spot [$page (_ $page)])}
+  ]
+}.
+
+# Opens a page in the open tab, or goes to the tab that has it already. A page whose changes are not on the disk stays open.
+core {App $app opening PageSpot $wanted} Step {
+  Spot [$page (wanted $page)] → spot.
+  place of (app $shown) → left.
+  app $tabs → tabs.
   ((app $problem) is there) match [
     $true {app alone},
     $false {
-      ((((app without a dialog) with [$isTreeOpen false]) alone) after first (Task [$read page]); _ flushing first) leaving the rows of app
+      (tab at spot beside the open one of tabs) match [
+        $some {(tabs opening _ at left) match [$none {tabs}, $some {_ $tabs}]},
+        $none {(left equals spot) match [$true {tabs}, $false {tabs going from left}]}
+      ] → next.
+      (app with [$tabs next]) loading wanted
     }
+  ]
+}.
+
+# The file is read after the changes of the page before are on the disk.
+core {App $app loading PageSpot $spot} Step {
+  ((app without a dialog) with [$isTreeOpen false]) alone; _ after first (Task [$read spot]); _ flushing first; _ leaving the rows of app → step.
+  (spot $row) match [
+    $none {step},
+    $some {
+      step and then (Task [
+        $readRow (DocumentSpot [$row (RowPage [$page (spot $page), $row _]), $block (spot $block)])
+      ])
+    }
+  ]
+}.
+
+core {App $app showing the trash} Step {
+  ((app without a dialog) with [$shown (Shown [$trash nothing]), $isTreeOpen false]) alone; _ leaving the rows of app
+}.
+
+# The app after a step of its tabs, which can show a page, the trash or nothing.
+core {App $app after TabsStep? $step} Step {
+  (((app $problem) is there) or (step equals nothing)) match [
+    $true {app alone},
+    $false {
+      app with [$tabs (step! $tabs)] → next.
+      (step! $spot) match [
+        $none {
+          ((next without a dialog) with [$shown (Shown [$nothing nothing])]) alone; _ leaving the rows of app
+        },
+        $some {_ match [$page {next loading (whole page _)}, $trash {next showing the trash}]}
+      ]
+    }
+  ]
+}.
+
+core {App $app opening PageId $page in a new tab} Step {
+  (((app $problem) is there) or (not ((page page in (app $workspace)) is there))) match [
+    $true {app alone},
+    $false {
+      (app with [$tabs ((app $tabs) with a new one at (place of (app $shown)))]) loading (whole page page)
+    }
+  ]
+}.
+
+# The tabs without the pages that are gone for good.
+core {App $app with tabs of its pages} App {
+  app $workspace → workspace.
+  app with [
+    $tabs ((app $tabs) among {_ match [$page {(page _ in workspace) is there}, $trash {true}]})
   ]
 }.
 
@@ -438,7 +590,7 @@ core {
 
 # The app after it read the file of a page, which has a document or a database.
 core {App $app with the file of PageId $page having U8String $text at Moment $now} App {
-  (app remembering ((app $settings) with [$last page])) → next.
+  (app remembering ((app $settings) after opening page)) → next.
   names for a page after (next $names) → names.
   next with [$names ((next $names) after giving 1)] → named.
   page page in (next $workspace) → content.
@@ -469,6 +621,30 @@ core {App $app with the file of PageId $page having U8String $text at Moment $no
     }
   ]
 }.
+
+# The app at a place of the page that it opened, when the place is still there.
+core {App $app at PageSpot $spot} App {
+  (spot $row) match [
+    $none {(spot $block) match [$none {app}, $some {app at _ of its document}]},
+    $some {
+      _ → row.
+      (database of (spot $page) in app) match [
+        $none {app},
+        $some {
+          _ → database.
+          ((row row of ((database $editor) $database)) is there) match [
+            $false {app},
+            $true {
+              app with (database with [$editor ((database $editor) with [$row row])]) of (spot $page)
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app at BlockId $block of its document} App {app changing its editor with {_ going to block}}.
 
 core {App $app without the file of PageId $page because U8String $problem} App {app with [$shown (Shown [$damaged [$page page, $problem problem]])]}.
 
@@ -823,7 +999,7 @@ core {App $app deleting (List of Trashed) $pages} Step {
   flattened (pages map {names in (_ $tree)}) → gone.
   (app without a dialog) changing [WorkspaceChange [$deleted pages]] → next.
   (page in (next $shown)) match [$none {false}, $some {gone contains _}] → wasOpen.
-  wasOpen match [$true {next with [$shown (Shown [$trash nothing])]}, $false {next}] → left.
+  (wasOpen match [$true {next with [$shown (Shown [$trash nothing])]}, $false {next}]) with tabs of its pages → left.
   (left alone) and then (Task [$forget gone])
 }.
 
@@ -873,7 +1049,8 @@ core {App $app accepting its dialog} App {
       $restoreAll,
       $theme,
       $cover,
-      $export
+      $export,
+      $find
     ] {app}
   ]
 }.
@@ -881,6 +1058,7 @@ core {App $app accepting its dialog} App {
 core {App $app searching U8String $text} App {
   (app $dialog) match [
     $icon {app with [$dialog (Dialog [$icon (_ with [$search text])])]},
+    $find {app with [$dialog (Dialog [$find (_ with [$words text, $chosen 0])])]},
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
     [
@@ -919,7 +1097,8 @@ core {App $app giving its page the icon U8String? $icon} App {
       $restoreAll,
       $theme,
       $cover,
-      $export
+      $export,
+      $find
     ] {app}
   ]
 }.
@@ -938,7 +1117,8 @@ core {page to move in App $app} PageId? {
       $restoreAll,
       $theme,
       $cover,
-      $export
+      $export,
+      $find
     ] {nothing}
   ]
 }.
@@ -984,12 +1164,15 @@ core {App $app going to the row RowId? $row of PageId $page} Step {
   ((page in (app $shown)) equals page) match [
     $true {(open shown in app) alone},
     $false {
-      ((open shown in ((app remembering ((app $settings) with [$last page])) without a dialog)) alone) leaving the rows of (app without the database of page in its document)
+      app with [$tabs ((app $tabs) going from (place of (app $shown)))] → next.
+      ((open shown in ((next remembering ((app $settings) after opening page)) without a dialog)) alone) leaving the rows of (app without the database of page in its document)
     }
   ] → left.
   row match [
     $none {left},
-    $some {left and then (Task [$readRow (RowPage [$page page, $row _])])}
+    $some {
+      left and then (Task [$readRow (DocumentSpot [$row (RowPage [$page page, $row _]), $block nothing])])
+    }
   ]
 }.
 
@@ -1179,7 +1362,10 @@ core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
   (holder match [$none {added}, $some {added with _ expanded}]) changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)} → changed.
   (changed alone) after first (Task [$create [$page page, $text text]]) → step.
   ((wanted $isBlock) and (not ((wanted $kind) is a database))) match [
-    $true {(step and then (Task [$read page])) leaving the rows of app},
+    $true {
+      (step $app) with [$tabs (((step $app) $tabs) going from (place of (app $shown)))] → next.
+      (step with [$app next]) and then (Task [$read (whole page page)]); _ leaving the rows of app
+    },
     $false {step}
   ]
 }.
@@ -1344,14 +1530,33 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       (value of MediaMessage in _) match [$none {app alone}, $some {app moving files after _ at moment}]
     },
     $opened {app opening _},
-    $showedTrash {
-      ((app $problem) is there) match [
-        $true {app alone},
-        $false {
-          ((app without a dialog) with [$shown (Shown [$trash nothing]), $isTreeOpen false]) alone; _ leaving the rows of app
-        }
-      ]
+    $openedSpot {
+      _ → spot.
+      # What a search found can be gone since then.
+      ((page (spot $page) in (app $workspace)) is there) match [$true {app opening spot}, $false {app alone}]
     },
+    $openedInTab {app opening _ in a new tab},
+    $choseTab {app after ((app $tabs) opening _ at (place of (app $shown)))},
+    $closedTab {
+      _ → number.
+      (app $tabs) closing number at (place of (app $shown)) → step.
+      # A tab that is not the open one goes without opening anything.
+      ((((app $tabs) $number) equals number) or (step equals nothing)) match [$true {app after step}, $false {(app with [$tabs (step! $tabs)]) alone}]
+    },
+    $wentBack {app after ((app $tabs) going back from (place of (app $shown)))},
+    $wentForward {app after ((app $tabs) going forward from (place of (app $shown)))},
+    $showedTrash {
+      app $tabs → tabs.
+      place of (app $shown) → left.
+      Spot [$trash nothing] → trash.
+      ((left equals trash) match [$true {tabs}, $false {tabs going from left}]) → next.
+      app after ((TabsStep?) of (TabsStep [$tabs next, $spot trash]))
+    },
+    $openedSearch {app opening the search},
+    $movedInSearch {(app moving in the search down _) alone},
+    $choseFound {app opening what the search chose},
+    $found {app after the answer _},
+    $finderEnded {(app without the searching program) alone},
     $added {
       _ → added.
       app adding a page as (added $kind) inside (added $inside) at moment
@@ -1381,7 +1586,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $leftTitle {(app changing its editor with {_ entered from the title}) alone},
     $openedDialog {(app with [$dialog _]) alone},
     $closedDialog {(app without a dialog) alone},
-    [$typedName, $searched] {(app searching _) alone},
+    [$typedName, $searched] {(app searching _) asking for texts},
     $acceptedName {(app accepting its dialog) alone},
     $gaveIcon {(app giving its page the icon _) alone},
     $gaveCover {
@@ -1455,6 +1660,140 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $flushed {app flushing at now},
     $ended {(app alone) leaving the rows of app; _ flushing first},
     $closedNotice {(app with [$notice nothing]) alone}
+  ]
+}.
+
+# --- The search over all the pages ---
+
+core {finding in App $app} Finding? {$find in (app $dialog)}.
+
+core {App $app with Finding $finding} App {app with [$dialog (Dialog [$find finding])]}.
+
+# The search opens with the pages of the last time. The program that reads the files starts at once and gets ready.
+core {App $app opening the search} Step {
+  (app with (Finding [$words "", $chosen 0, $texts [], $isBroken false])) with [$isTreeOpen false] → next.
+  next asking for texts
+}.
+
+# Sends the words of the search when they are other ones than the last time and no query is on its way.
+core {App $app asking for texts} Step {
+  (finding in app) match [
+    $none {app alone},
+    $some {
+      _ → finding.
+      ((app $query) is there) match [
+        $true {app alone},
+        $false {
+          Query [
+            $number (app $nextQuery),
+            $words (finding $words),
+            $pages (order of (app $workspace))
+          ] → query.
+          ((app with [$query query, $nextQuery ((app $nextQuery) plus 1)!]) alone) and then (Task [$search (FinderMessage [$sought query])])
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app after the answer FinderAnswer $answer} Step {
+  (app $query) → sent.
+  app with [$query nothing] → next.
+  (finding in app) match [
+    $none {next alone},
+    $some {
+      _ → finding.
+      ((sent match [$none {finding $words}, $some {_ $words}]) equals (finding $words)) match [
+        $true {(next with (finding with [$texts (answer $texts), $isBroken false])) alone},
+        # The person wrote something else in the meantime.
+        $false {
+          (next with (finding with [$texts (answer $texts), $isBroken false])) asking for texts
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app without the searching program} App {
+  app with [$query nothing] → next.
+  (finding in app) match [$none {next}, $some {next with (_ with [$texts [], $isBroken true])}]
+}.
+
+# An item of what a search found: a page by its name, or a text with where it is.
+Struct [$spot PageSpot, $row U8String?, $excerpt Excerpt?] → FoundItem.
+
+# How many pages the search shows by their names.
+core {most pages by name} NaturalNumber {10}.
+
+core {pages named with (List of U8String) $words in App $app} (List of PageId) {
+  app $workspace → workspace.
+  (order of workspace) map {
+    _ → page.
+    [
+      $page page,
+      $name (small letters of (name of ((page page in workspace)!) in (app $labels)))
+    ]
+  }; keep {(_ $name) has all of words} → found.
+  # The names that start with the first word come before the others.
+  found keep {
+    (first (length of (words at 0)) of ((List of Char) of (_ $name))) equals ((List of Char) of (words at 0))
+  } → starting.
+  found keep {not (starting contains _)} → others.
+  (starting followed by others) map {_ $page}
+}.
+
+# What the search shows: the pages that the person opened last while there are no words, and then the pages with the words in
+# their names and the texts that have them.
+core {items of Finding $finding in App $app} (List of FoundItem) {
+  words of (finding $words) → words.
+  app $workspace → workspace.
+  ((length of words) equals 0) match [
+    $true {
+      ((app $settings) $recent) keep {(_ of workspace) is there}; map {FoundItem [$spot (whole page _), $row nothing, $excerpt nothing]}
+    },
+    $false {
+      first (most pages by name) of (pages named with words in app); map {FoundItem [$spot (whole page _), $row nothing, $excerpt nothing]} → names.
+      names followed by ((finding $texts) map {
+        _ → text.
+        FoundItem [
+          $spot (PageSpot [
+            $page (text $page),
+            $row ((text $row) match [$none {nothing}, $some {_ $row}]),
+            $block (text $block)
+          ]),
+          $row ((text $row) match [$none {nothing}, $some {_ $title}]),
+          $excerpt (text $excerpt)
+        ]
+      })
+    }
+  ]
+}.
+
+core {App $app moving in the search down Boolean $isDown} App {
+  (finding in app) match [
+    $none {app},
+    $some {
+      _ → finding.
+      length of (items of finding in app) → count.
+      (count equals 0) match [
+        $true {app},
+        $false {
+          # From the last item to the first one, and back.
+          remainder of ((finding $chosen) plus (isDown match [$true {1}, $false {(count minus 1)!}]))! divided by count → chosen.
+          app with (finding with [$chosen chosen])
+        }
+      ]
+    }
+  ]
+}.
+
+core {App $app opening what the search chose} Step {
+  (finding in app) match [
+    $none {app alone},
+    $some {
+      _ → finding.
+      (first of ((items of finding in app) without first (finding $chosen))) match [$none {app alone}, $some {app opening (_ $spot)}]
+    }
   ]
 }.
 

@@ -1,0 +1,89 @@
+# The tabs and the way back and forward. The original keeps one list of the places before and one of the places after, as a
+# browser does, and goes to the tab that has a page already (`tabs_bloc.dart`).
+import "../backend/identifiers.espuki" only [{names from _}, {new page _ after _}].
+
+import "../backend/trails.espuki".
+
+import "tools/cases.espuki".
+
+core {page NaturalNumber $place} Spot {Spot [$page (new page place after (names from "00ff00ff"))]}.
+
+core {written Spot? $spot} U8String {
+  spot match [
+    $none {"-"},
+    $some {
+      _ match [
+        $trash {"trash"},
+        $page {
+          _ → page.
+          # The place of the page in its name.
+          last of ((U8String of page) split by "-"); _!
+        }
+      ]
+    }
+  ]
+}.
+
+# The tabs with the open one in brackets, and after them where its way goes back and forward.
+core {written TabsStep $step} U8String {
+  step $tabs → tabs.
+  (row of tabs at (step $spot)) map {
+    _ → tab.
+    written (tab $spot) → name.
+    ((tab $number) equals (tabs $number)) match [$true {["[", name, "]"] separated by ""}, $false {name}]
+  } → row.
+  [
+    row separated by " ",
+    ((tabs $trail) $back) map {written ((Spot?) of _)}; separated by ",",
+    ((tabs $trail) $forward) map {written ((Spot?) of _)}; separated by ","
+  ] separated by " | "
+}.
+
+core {(TabsStep) $step to Spot $spot} TabsStep {TabsStep [$tabs ((step $tabs) going from (step $spot)), $spot spot]}.
+
+core {(TabsStep) $step back} TabsStep {((step $tabs) going back from (step $spot)) match [$none {step}, $some {_}]}.
+
+core {(TabsStep) $step forward} TabsStep {((step $tabs) going forward from (step $spot)) match [$none {step}, $some {_}]}.
+
+core {(TabsStep) $step with a tab for Spot $spot} TabsStep {TabsStep [$tabs ((step $tabs) with a new one at (step $spot)), $spot spot]}.
+
+core {(TabsStep) $step opening tab NaturalNumber $number} TabsStep {
+  ((step $tabs) opening (TabNumber of number) at (step $spot)) match [$none {step}, $some {_}]
+}.
+
+core {(TabsStep) $step closing tab NaturalNumber $number} TabsStep {
+  ((step $tabs) closing (TabNumber of number) at (step $spot)) match [$none {step}, $some {_}]
+}.
+
+core {start} TabsStep {TabsStep [$tabs (one tab), $spot (page 1)]}.
+
+core {three tabs} TabsStep {((start) with a tab for (page 2)) with a tab for (page 3)}.
+
+core {way of (TabsStep) $step again and again} TabsStep {
+  ((NaturalNumber of 0) until 60) fold from step {(_ $accumulated) to (page (_ $item))}
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "start with one tab" giving (written (start)) as "[1] |  | ",
+    it should "go back to the page before" giving (written (((start) to (page 2)) back)) as "[1] |  | 2",
+    it should "go forward again" giving (written ((((start) to (page 2)) back) forward)) as "[2] | 1 | ",
+    it should "stay where it is when there is nothing before" giving (written ((start) back)) as "[1] |  | ",
+    it should "forget the way forward when it goes somewhere else" giving (written ((((start) to (page 2)) back) to (Spot [$trash nothing]))) as "[trash] | 1 | ",
+    it should "remember the last fifty places" giving (U8String of (length of ((((way of (start) again and again) $tabs) $trail) $back))) as "50",
+    it should "open a new tab beside the open one" giving (written (((three tabs) opening tab 0) with a tab for (page 4))) as "1 [4] 2 3 |  | ",
+    it should "keep a way of its own in each tab" giving (written ((((three tabs) to (page 5)) opening tab 0) to (page 6))) as "[6] 2 5 | 1 | ",
+    it should "open the tab after the one that it closes" giving (written (((three tabs) opening tab 1) closing tab 1)) as "1 [3] |  | ",
+    it should "open the tab before when it closes the last one" giving (written ((three tabs) closing tab 2)) as "1 [2] |  | ",
+    it should "stay in its tab when it closes another one" giving (written ((three tabs) closing tab 0)) as "2 [3] |  | ",
+    it should "keep the only tab" giving (written ((start) closing tab 0)) as "[1] |  | ",
+    it should "do nothing for a tab that is closed already" giving (written (((three tabs) closing tab 0) closing tab 0)) as "2 [3] |  | ",
+    it should "find the tab that has a page" giving ((tab at (page 1) beside the open one of ((three tabs) $tabs)) match [$none {"none"}, $some {U8String of (NaturalNumber of _)}]) as "0",
+    it should "leave out the pages that are gone" giving (written (TabsStep [
+      $tabs ((((three tabs) to (page 1)) $tabs) among {not (_ equals (page 1))}),
+      $spot (page 3)
+    ])) as "- 2 [3] | 3 | "
+  ]
+}.
+
+shell {main} Nothing {check cases}.
