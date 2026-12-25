@@ -142,6 +142,29 @@ const tests = {
     assert(Math.abs(search.x - 640) < 10 && search.bottom < 800);
   },
 
+  async 'should open the menus of the buttons at the right edge with their whole width'(open) {
+    for (const width of [1280, 760]) {
+      const page = await open({ width, height: 800 });
+      await page.add(GRID, `Rows ${width}`);
+      const buttons = await page.run(`[...document.querySelectorAll('main button[aria-label]')].filter((node) => node.getBoundingClientRect().right > ${width - 100} && node.getBoundingClientRect().top < 200).map((node) => node.getAttribute('aria-label'))`);
+      assert(buttons.includes('Edit View') && buttons.length >= 3, `The buttons at the right edge are ${buttons.join(', ')}.`);
+      let count = 0;
+      for (const name of buttons) {
+        await page.click(name);
+        await page.pause(200);
+        if (!await page.run("document.querySelector('dialog.menu') !== null")) continue;
+        count += 1;
+        const [button, menu] = [await page.box("document.querySelector('[data-opener]')"), await page.first('dialog')];
+        assert(menu.right - menu.left === 320 && menu.left >= 0 && menu.right <= width && menu.bottom <= 800, `The menu of ${name} goes from ${menu.left} to ${menu.right}.`);
+        assert(menu.top >= button.bottom - 1 && menu.top - button.bottom < 12, `The menu of ${name} is at ${menu.top}, and the button ends at ${button.bottom}.`);
+        await page.press('Escape');
+        await page.until("document.querySelector('dialog') === null", 'no menu');
+      }
+      assert(count >= 2, 'The menus of the view and of the page should open.');
+      await page.close();
+    }
+  },
+
   async 'should drag blocks, pages, rows, fields and cards'(open) {
     const page = await open();
     const above = ({ x, top }) => ({ x, y: top + 3 });
