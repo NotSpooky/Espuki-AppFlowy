@@ -11,6 +11,9 @@
 // @contract editor-messages
 
 import { copied, pasted } from './clipboard.js';
+import { dayWriter } from './days.js';
+import { fromStart, wayOf } from './direction.js';
+import { combinationOf } from './keys.js';
 import { load, release, save, upload } from './media.js';
 
 // Positions count characters (code points), as the program does, and not the units of UTF-16 of the DOM.
@@ -64,8 +67,6 @@ const kindOf = (content) => {
 // The character that stands for a mention in a text (`mention sign` in `backend/rich_text.espuki`).
 const MENTION = '\ufffc';
 
-const days = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
-
 // The parts of a table and of columns. A person writes in the blocks inside them.
 const HOLDERS = new Set(['table', 'row', 'cell', 'columns', 'column']);
 
@@ -82,6 +83,7 @@ const isSame = (first, second) => JSON.stringify(first) === JSON.stringify(secon
 
 export default function draw(element, first, send, placePart) {
   const { labels } = first;
+  const written = dayWriter(first.dates, labels);
   const root = create('div', 'document');
   const tail = create('div', 'tail');
   const add = button('handle-add', labels.addBelow, '+');
@@ -172,7 +174,7 @@ export default function draw(element, first, send, placePart) {
       node.setAttribute('data-page', value);
       drawPageName(node, value);
     } else {
-      node.insertBefore(document.createTextNode(`@${days.format(new Date((value ?? 0) * 86_400_000))}`), null);
+      node.insertBefore(document.createTextNode(`@${written(value ?? 0)}`), null);
     }
     known.set(node, { style: styleKey(style), sign: MENTION });
     return node;
@@ -493,7 +495,7 @@ export default function draw(element, first, send, placePart) {
   function dragEdge(event) {
     if (!edge) return;
     const { block, place, siblings, widths } = edge;
-    edge.moved = event.clientX - edge.start;
+    edge.moved = wayOf(element) * (event.clientX - edge.start);
     if (block.kind === 'image') {
       edge.frame.style.setProperty('width', `${shares(edge)}%`);
       return;
@@ -991,13 +993,16 @@ export default function draw(element, first, send, placePart) {
 
   // --- Keys ---
 
-  const marks = { b: 'bold', i: 'italic', u: 'underline', e: 'code' };
+  // What the shortcuts of the person do. The names are the ones of `backend/preferences.espuki`.
+  const actions = { undo: 'undo', redo: 'redo', find: 'soughtText', bold: { marked: 'bold' }, italic: { marked: 'italic' }, underline: { marked: 'underline' }, strikethrough: { marked: 'strikethrough' }, code: { marked: 'code' } };
+  // What the browser itself does with some keys, also when they are the shortcut of nothing.
+  const OF_THE_BROWSER = new Set(['Ctrl+B', 'Ctrl+I', 'Ctrl+U', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y']);
 
   function isAtTop(key) {
     if (!selected || !isCaret(selected)) return false;
     const block = blocks.get(selected.focus.block);
     if (block?.node !== root.childNodes[0]) return false;
-    if (key === 'ArrowLeft') return (selected.focus.offset ?? 0) === 0;
+    if (key !== 'ArrowUp') return (selected.focus.offset ?? 0) === 0;
     return isAtEdgeLine(block, true);
   }
 
@@ -1063,9 +1068,13 @@ export default function draw(element, first, send, placePart) {
       const action = { ArrowUp: 'menuUp', ArrowDown: 'menuDown', Enter: 'menuAccepted', Tab: 'menuAccepted', Escape: 'menuClosed' }[key];
       if (action) { stop(action); return; }
     }
-    if (key === 'Tab') {
+    const combination = combinationOf(event);
+    const bound = (shown.keys ?? []).find(({ keys }) => keys === combination);
+    if (bound) {
+      stop(actions[bound.name]);
+    } else if (key === 'Tab') {
       stop(event.shiftKey ? 'backTab' : 'tab');
-    } else if ((key === 'ArrowUp' || key === 'ArrowLeft') && !isCommand && !event.shiftKey && !event.altKey && isAtTop(key)) {
+    } else if ((key === 'ArrowUp' || key === (wayOf(element) === 1 ? 'ArrowLeft' : 'ArrowRight')) && !isCommand && !event.shiftKey && !event.altKey && isAtTop(key)) {
       stop('leftUp');
     } else if ((key === 'ArrowUp' || key === 'ArrowDown') && !isCommand && !event.shiftKey && !event.altKey && crossesRows(key)) {
       event.preventDefault();
@@ -1073,11 +1082,7 @@ export default function draw(element, first, send, placePart) {
       const letter = key.toLowerCase();
       if (letter === 'a' && selectsCell()) event.preventDefault();
       isPlainPaste = event.shiftKey && letter === 'v';
-      if (letter === 'z') stop(event.shiftKey ? 'redo' : 'undo');
-      else if (letter === 'y') stop('redo');
-      else if (letter === 's' && event.shiftKey) stop({ marked: 'strikethrough' });
-      else if (letter === 'f' && !event.shiftKey) stop('soughtText');
-      else if (marks[letter] && !event.shiftKey) stop({ marked: marks[letter] });
+      if (OF_THE_BROWSER.has(combination)) event.preventDefault();
       else if (key === 'Enter' && selected && ['toggle', 'todo'].includes(blocks.get(selected.focus.block)?.kind)) stop({ switched: selected.focus.block });
     }
   }
@@ -1220,7 +1225,8 @@ export default function draw(element, first, send, placePart) {
     handle.style.setProperty('top', `${box.top - element.getBoundingClientRect().top}px`);
     handle.setAttribute('data-kind', block.kind);
     // In a column, the buttons are beside its blocks and not beside the page.
-    handle.style.setProperty('left', around(block, 'column') ? `${box.left - element.getBoundingClientRect().left - 48}px` : '');
+    const way = wayOf(element);
+    handle.style.setProperty('inset-inline-start', around(block, 'column') ? `${fromStart(element.getBoundingClientRect(), way === 1 ? box.left : box.left + box.width, way) - 48}px` : '');
   }
 
   function dragOver(event) {
@@ -1236,14 +1242,18 @@ export default function draw(element, first, send, placePart) {
     const isBefore = event.clientY < box.top + box.height / 2;
     // At the sides of another block, a block goes to a column beside it, unless they are in a table.
     const reach = Math.min(120, box.width / 4);
-    const side = around(block, 'cell') ? null : event.clientX < box.left ? 'left' : event.clientX > box.left + box.width - reach ? 'right' : null;
-    // To the right of where the text starts, a block goes inside the other one.
-    const isInside = !isBefore && event.clientX > box.left + 64 && block.text !== null && !['heading', 'code'].includes(block.kind);
+    // The program calls the start of a line `left`, also in a language that people write from right to left.
+    const way = wayOf(element);
+    const at = fromStart(box, event.clientX, way);
+    const side = around(block, 'cell') ? null : at < 0 ? 'left' : at > box.width - reach ? 'right' : null;
+    // After where the text starts, a block goes inside the other one.
+    const isInside = !isBefore && at > 64 && block.text !== null && !['heading', 'code'].includes(block.kind);
     dragged.target = { side: side ?? (isBefore ? 'before' : isInside ? 'inside' : 'after'), target: block.id };
     mark.setAttribute('data-shown', side ?? 'line');
     const isTop = side !== null || isBefore;
     mark.style.setProperty('top', `${(isTop ? box.top : box.top + box.height) - frame.top}px`);
-    mark.style.setProperty('left', `${(side === 'right' ? box.left + box.width : box.left) - frame.left + (side === null && isInside ? 24 : 0)}px`);
+    const edgeOfBox = fromStart(frame, way === 1 ? box.left : box.left + box.width, way);
+    mark.style.setProperty('inset-inline-start', `${edgeOfBox + (side === 'right' ? box.width : side === null && isInside ? 24 : 0)}px`);
     mark.style.setProperty('height', side ? `${box.height}px` : '');
   }
 

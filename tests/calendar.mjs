@@ -106,7 +106,7 @@ const tests = {
       await page.until(() => month() !== now, 'the month before');
       page.press('Today');
       await page.until(() => month() === now, 'this month again');
-      const first = () => page.all('.week-days')[0].textContent.slice(0, 6);
+      const first = () => page.all('.week-days')[0].querySelector('.not-small').textContent;
       assert.equal(first(), 'Sunday');
       page.press('Calendar settings');
       await page.until(() => page.dialog(), 'the settings');
@@ -116,7 +116,7 @@ const tests = {
       await app.stop();
       const next = await open(folder);
       await next.page.until(() => next.page.all('.week-days').length > 0, 'the calendar after a new start');
-      assert.equal(next.page.all('.week-days')[0].textContent.slice(0, 6), 'Monday');
+      assert.equal(next.page.all('.week-days')[0].querySelector('.not-small').textContent, 'Monday');
       next.page.close();
       await next.app.stop();
     });

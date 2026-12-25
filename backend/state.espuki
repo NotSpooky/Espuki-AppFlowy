@@ -1,6 +1,25 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "first_databases.espuki" only [
+  {layout words in _ with weeks from _},
+  {first database as _ in _ with weeks from _ and _ at _}
+].
+
+import "pasted_pages.espuki" only [{language in _}].
+
+import "spoken_languages.espuki" only [
+  LanguageAnswer,
+  {language with the code _},
+  {english},
+  Language,
+  {labels of _},
+  LanguageWords
+].
+
+import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
+
 import "known_workspaces.espuki" only [
+  {only the workspace in _},
   {_ renaming _ to _},
   {workspace of _ in _},
   {_ without _},
@@ -94,7 +113,7 @@ import "conversions.espuki" only [{trimmed _}].
 
 import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
 
-import "database.espuki" only [Database, DatabaseOperation, {row _ of _}].
+import "database.espuki" only [WeekStart, Database, DatabaseOperation, {row _ of _}].
 
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
@@ -124,8 +143,6 @@ import "identifiers.espuki" only [
   {new page _ after _}
 ].
 
-import "first_databases.espuki" only [{layout words in _}, {first database as _ in _ with _ at _}].
-
 import "json" only [Json].
 
 import "json_values.espuki" only [{json from _}, {value of _ in _}].
@@ -138,7 +155,7 @@ import "lists.espuki" only [{_ is there}].
 
 import "markdown.espuki" only [{blocks in the markdown _}, {_ is blank}].
 
-import "moments.espuki" only [{day of _}, Day, Moment].
+import "moments.espuki" only [DateFormat, {day of _}, Day, Moment].
 
 import "table_actions.espuki" only [{_ after _ with _ at _}].
 
@@ -153,30 +170,29 @@ import "table_editor.espuki" only [
 
 import "workspace.espuki".
 
-Sum [$system Nothing, $light Nothing, $dark Nothing] → Theme.
-
-# What the app remembers for a person that is no part of their pages.
+# What the app remembers about a workspace that is no part of its pages. `preferences.espuki` has what a person prefers in all
+# of them.
 # @contract kept-files
 Struct [
-  $theme Theme,
   $expanded (List of PageId),
   $last PageId?,
   # The pages that the person opened, the last one first.
   $recent (List of PageId),
   # The space whose pages the tree shows, or nothing for the pages without one.
-  $space PageId?,
-  # The width of the tree, once the person changed it.
-  $treeWidth NaturalNumber?
+  $space PageId?
 ] → Settings.
 
-core {first settings} Settings {
-  Settings [
-    $theme (Theme [$system nothing]),
-    $expanded [],
-    $last nothing,
-    $recent [],
-    $space nothing,
-    $treeWidth nothing
+core {first settings} Settings {Settings [$expanded [], $last nothing, $recent [], $space nothing]}.
+
+# What a person has on this device beside their pages: the list of workspaces, what they prefer, and the texts of their
+# language.
+Struct [$known KnownWorkspaces, $preferences Preferences, $words LanguageWords?] → Device.
+
+core {new device in DataFolder $folder} Device {
+  Device [
+    $known (only the workspace in folder),
+    $preferences (no preferences),
+    $words nothing
   ]
 }.
 
@@ -236,8 +252,9 @@ Sum [
   $delete PageId,
   $deleteAll Nothing,
   $restoreAll Nothing,
-  $theme Nothing,
   $cover PageId,
+  $settings Nothing,
+  $shortcuts Nothing,
   # The forms of a file, and then the file for the person.
   $export (Struct [$page PageId, $file ExportedFile?]),
   $find Finding,
@@ -269,10 +286,10 @@ Struct [
 Struct [
   $labels Labels,
   $names Names,
-  # The workspaces of the person, as they are and as the disk has them. When another one of them is the open one, the app
-  # goes there after everything is on the disk.
-  $known KnownWorkspaces,
-  $savedKnown KnownWorkspaces,
+  # What the person has on the device, as it is and as the disk has it. When another workspace is the open one, the app goes
+  # there after everything is on the disk.
+  $device Device,
+  $savedDevice Device,
   $workspace Workspace,
   $file FileState,
   # What the file of the workspace does not have.
@@ -368,13 +385,15 @@ Sum [
   $dragged PageId,
   $dropped DropPlace,
   $switchedTree Boolean,
-  $widenedTree NaturalNumber,
   $addedSpace Nothing,
   $choseSpace PageId?,
   $coloredSpace BackgroundColor,
   $droppedOnFavorite PageId,
   $shiftedFavorite (Struct [$page PageId, $isUp Boolean]),
-  $themed Theme,
+  $preferred PreferenceChange,
+  # The texts of the language that the person chose, or why the page could not read them.
+  $gotWords Json,
+  $switchedTheme Nothing,
   $openedWorkspace WorkspaceId,
   $addedWorkspace Nothing,
   $forgotWorkspace WorkspaceId,
@@ -453,13 +472,16 @@ core {names for a page after Names $names} Names {names from (U8String of (new p
 core {text of a new page with (List of BlockTree) $trees} U8String {(whole file of (document of trees)!) $text}.
 
 # The app for a person who never used it: a workspace with a page that shows what a page can have, as in the original.
-core {first app with Names $names of KnownWorkspaces $known in Labels $labels} Step {
+core {first app with Names $names of Device $device} Step {
+  labels of (device $words) → labels.
   new page 1 after names → page.
   App [
     $labels labels,
     $names (names after giving 2),
-    $known (known with its open one in ((open one of known) $folder)),
-    $savedKnown known,
+    $device (device with [
+      $known ((device $known) with its open one in ((open one of (device $known)) $folder))
+    ]),
+    $savedDevice device,
     $workspace (empty workspace),
     $file (new file),
     $unsaved [],
@@ -489,13 +511,16 @@ core {first app with Names $names of KnownWorkspaces $known in Labels $labels} S
 
 # The app with a workspace that was on the disk, which opens the last page again.
 core {
-  app with (Kept of Workspace) $kept and Settings $settings and Names $names of KnownWorkspaces $known in Labels $labels
+  app with (Kept of Workspace) $kept and Settings $settings and Names $names of Device $device
 } Step {
+  labels of (device $words) → labels.
   App [
     $labels labels,
     $names names,
-    $known (known with its open one in ((open one of known) $folder)),
-    $savedKnown known,
+    $device (device with [
+      $known ((device $known) with its open one in ((open one of (device $known)) $folder))
+    ]),
+    $savedDevice device,
     $workspace (kept $value),
     $file (file after kept),
     $unsaved [],
@@ -954,12 +979,12 @@ core {App $app with (List of PageId) $pages collapsed} App {
   app remembering ((app $settings) with [$expanded (((app $settings) $expanded) keep {not (pages contains _)})])
 }.
 
-core {
-  file text for PageKind $kind with Names $names in Labels $labels at Moment $now
-} U8String {
+core {file text for PageKind $kind with Names $names in App $app at Moment $now} U8String {
   (layout of kind) match [
     $none {text of a new page with []},
-    $some {(whole file of (first database as _ in labels with names at now)) $text}
+    $some {
+      (whole file of (first database as _ in (app $labels) with weeks from (first day of the week in app) and names at now)) $text
+    }
   ]
 }.
 
@@ -978,7 +1003,7 @@ core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment 
     $true {app alone},
     $false {
       names for a page after ((app $names) after giving 1) → names.
-      (app with [$names ((app $names) after giving 1)]) adding a page as kind named "" inside parent with file (file text for kind with names in (app $labels) at now)
+      (app with [$names ((app $names) after giving 1)]) adding a page as kind named "" inside parent with file (file text for kind with names in app at now)
     }
   ]
 }.
@@ -1129,8 +1154,8 @@ core {App $app accepting its dialog} App {
     $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
     $workspaceName {
       _ → name.
-      app $known → known.
-      (app with [$known (known renaming (known $open) to name)]) without a dialog
+      (app $device) $known → known.
+      (app with the workspaces (known renaming (known $open) to name)) without a dialog
     },
     [
       $nothing,
@@ -1141,7 +1166,8 @@ core {App $app accepting its dialog} App {
       $delete,
       $deleteAll,
       $restoreAll,
-      $theme,
+      $settings,
+      $shortcuts,
       $cover,
       $export,
       $find,
@@ -1171,7 +1197,8 @@ core {App $app searching U8String $text} App {
       $delete,
       $deleteAll,
       $restoreAll,
-      $theme,
+      $settings,
+      $shortcuts,
       $cover,
       $export,
       $spaces,
@@ -1204,7 +1231,8 @@ core {App $app giving its page the icon U8String? $icon} App {
       $delete,
       $deleteAll,
       $restoreAll,
-      $theme,
+      $settings,
+      $shortcuts,
       $cover,
       $export,
       $find,
@@ -1232,7 +1260,8 @@ core {page to move in App $app} PageId? {
       $delete,
       $deleteAll,
       $restoreAll,
-      $theme,
+      $settings,
+      $shortcuts,
       $cover,
       $export,
       $find,
@@ -1267,7 +1296,7 @@ core {
     $some {
       _ → database.
       database $editor → before.
-      before after action with (layout words in (app $labels)) at now → next.
+      before after action with (layout words in (app $labels) with weeks from (first day of the week in app)) at now → next.
       (length of (next $unsaved)) greater than (length of (before $unsaved)) → hasChanged.
       ((next $row) equals (before $row)) → stays.
       ((hasChanged and (page is locked in app)) or ((not stays) and ((app $problem) is there))) match [
@@ -1437,7 +1466,8 @@ core {menu source of App $app} MenuSource {
     $labels (app $labels),
     $workspace (app $workspace),
     $page (page in (app $shown)),
-    $today (app $today)
+    $today (app $today),
+    $dates (date format of app)
   ]
 }.
 
@@ -1475,7 +1505,7 @@ core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
   page in (app $shown) → holder.
   new page 0 after (app $names) → page.
   names for a page after (app $names) → names.
-  file text for (wanted $kind) with names in (app $labels) at now → text.
+  file text for (wanted $kind) with names in app at now → text.
   app with [$names ((app $names) after giving 1)] → named.
   named changing [
     adding page as (wanted $kind) named (wanted $name) inside holder in (app $workspace)
@@ -1777,7 +1807,6 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       ]
     },
     $switchedTree {(app with [$isTreeOpen _]) alone},
-    $widenedTree {(app remembering ((app $settings) with [$treeWidth _])) alone},
     $addedSpace {(app adding a space) alone},
     $choseSpace {(app choosing the space _) alone},
     $coloredSpace {
@@ -1803,9 +1832,24 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       _ → shifted.
       (app trying (favorite (shifted $page) moved up (shifted $isUp) in (app $workspace))) alone
     },
-    $themed {
-      _ → theme.
-      ((app remembering ((app $settings) with [$theme theme])) without a dialog) alone
+    $preferred {(app preferring _) alone},
+    $gotWords {
+      (value of LanguageAnswer in _) match [
+        $none {app alone},
+        $some {
+          _ match [
+            $words {(app with the words _) alone},
+            $problem {(app telling ([(app $labels) $noWords, _] separated by "")) alone}
+          ]
+        }
+      ]
+    },
+    $switchedTheme {
+      # From what the system has, the first change is to the dark theme.
+      (((app $device) $preferences) $theme) equals (Theme [$dark nothing]) → isDark.
+      (app preferring (PreferenceChange [
+        $theme (isDark match [$true {Theme [$light nothing]}, $false {Theme [$dark nothing]}])
+      ])) alone
     },
     $openedWorkspace {(app going to the workspace _) alone},
     $addedWorkspace {
@@ -1813,14 +1857,12 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $some {app alone},
         $none {
           new workspace 0 after (app $names) → id.
-          (app with [
-            $names ((app $names) after giving 1),
-            $known ((app $known) and id in (folder for a new workspace id beside (app $known)))
-          ]) without a dialog; _ alone
+          (app $device) $known → known.
+          ((app with [$names ((app $names) after giving 1)]) with the workspaces (known and id in (folder for a new workspace id beside known))) without a dialog; _ alone
         }
       ]
     },
-    $forgotWorkspace {(app with [$known ((app $known) without _)]) alone},
+    $forgotWorkspace {(app with the workspaces (((app $device) $known) without _)) alone},
     $gaveFolder {app using the folder of its dialog},
     $triedAgain {(app with [$problem nothing]) alone},
     $flushed {app flushing at now},
@@ -1829,13 +1871,48 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
   ]
 }.
 
+# --- What a person prefers ---
+
+core {App $app with Preferences $preferences} App {app with [$device ((app $device) with [$preferences preferences])]}.
+
+core {App $app preferring PreferenceChange $change} App {
+  app with (((app $device) $preferences) after change) → next.
+  # English needs no texts from a file.
+  ((language in next) equals (english)) match [$true {next with other words nothing}, $false {next}]
+}.
+
+core {language in App $app} Language {
+  (((app $device) $preferences) $language) match [$none {english}, $some {language with the code _}]
+}.
+
+core {App $app with other words LanguageWords? $words} App {
+  app with [$labels (labels of words), $device ((app $device) with [$words words])]
+}.
+
+core {App $app with the words LanguageWords $words} App {
+  # The person can have chosen another language in the meantime.
+  (((language in app) $code) equals (words $code)) match [$true {app with other words words}, $false {app}]
+}.
+
+# The day that new calendars start their weeks with: Sunday, as in the original, until the person chooses.
+core {first day of the week in App $app} WeekStart {
+  (((app $device) $preferences) $weekStart) match [$none {WeekStart [$sunday nothing]}, $some {_}]
+}.
+
+# How the app writes the days outside of the databases, whose fields have their own form.
+core {date format of App $app} DateFormat {
+  (((app $device) $preferences) $dates) match [$none {DateFormat [$friendly nothing]}, $some {_}]
+}.
+
+core {App $app with the workspaces KnownWorkspaces $known} App {app with [$device ((app $device) with [$known known])]}.
+
 # --- Workspaces and their folders ---
 
 # While a save fails, the app stays in the workspace that has the changes.
 core {App $app going to the workspace WorkspaceId $id} App {
   ((app $problem) is there) match [
     $true {app},
-    $false {(app with [$known ((app $known) opening id)]) without a dialog}
+    $false {(app with the workspaces (((app $device) $known) opening id)) without a dialog}
   ]
 }.
 
@@ -1860,7 +1937,7 @@ core {App $app using the folder of its dialog} Step {
         $failed {(app asking for the folder again because _) alone},
         $succeeded {
           _ → folder.
-          (open one of (app $known)) $folder → now.
+          (open one of ((app $device) $known)) $folder → now.
           ((question $isMove) and (folder is inside now)) → isInside.
           (isInside or ((app $problem) is there)) match [
             $true {
@@ -1870,7 +1947,7 @@ core {App $app using the folder of its dialog} Step {
               (question $isMove) match [
                 $true {(app alone) and then (Task [$moveData folder])},
                 $false {
-                  (workspace of (app $known) in folder) match [
+                  (workspace of ((app $device) $known) in folder) match [
                     $some {(app going to the workspace (_ $id)) alone},
                     $none {(app alone) and then (Task [$findWorkspace folder])}
                   ]
@@ -1886,9 +1963,9 @@ core {App $app using the folder of its dialog} Step {
 
 # The app after its files are in another folder, which it then opens, or why they are not there.
 core {App $app with its data in DataFolder $folder} App {
-  app $known → known.
+  (app $device) $known → known.
   (open one of known) $folder → before.
-  ((app with [$known (known with its open one in folder)]) without a dialog) telling ([(app $labels) $folderMoved, U8String of before] separated by "")
+  ((app with the workspaces (known with its open one in folder)) without a dialog) telling ([(app $labels) $folderMoved, U8String of before] separated by "")
 }.
 
 core {App $app with its data where it was because U8String $problem} App {
@@ -1902,17 +1979,14 @@ core {App $app with a workspace found Boolean $isFound in DataFolder $folder} Ap
     },
     $true {
       new workspace 0 after (app $names) → id.
-      (app with [
-        $names ((app $names) after giving 1),
-        $known (((app $known) and id in folder) with its open one in folder)
-      ]) without a dialog
+      ((app with [$names ((app $names) after giving 1)]) with the workspaces ((((app $device) $known) and id in folder) with its open one in folder)) without a dialog
     }
   ]
 }.
 
 # The app that stays in its workspace, because the other one cannot open.
 core {App $app back in the workspace WorkspaceId $id because U8String $problem} App {
-  (app with [$known ((app $known) opening id)]) telling ([(app $labels) $cannotOpenOther, problem] separated by "")
+  (app with the workspaces (((app $device) $known) opening id)) telling ([(app $labels) $cannotOpenOther, problem] separated by "")
 }.
 
 # --- The search over all the pages ---
@@ -2210,11 +2284,13 @@ core {App $app flushing at Integer $now} Step {
 }.
 
 # A text for a file: the whole of it, or a line at its end.
-# The list of the workspaces is beside the first one of them, and the other files are in the folder of the open one.
+# The files of the device are beside the first workspace, and the other files are in the folder of the open one.
 Sum [
   $workspace Nothing,
   $settings Nothing,
   $workspaces Nothing,
+  $preferences Nothing,
+  $words Nothing,
   $page PageId,
   $row RowPage
 ] → SavedFile.
@@ -2331,16 +2407,23 @@ core {Saving $saving with the workspace} Saving {
 
 core {Saving $saving with the settings} Saving {
   saving $app → app.
-  ((app $settings) equals (app $savedSettings)) match [
+  saving with [$app (app with [$savedSettings (app $settings)])] → next.
+  next with (app $settings) unless it is (app $savedSettings) as "settings" in (SavedFile [$settings nothing])
+}.
+
+# A file with one value, which goes whole to the disk when the value is another one.
+core {
+  Saving $saving with (Type $value) $now unless it is (value) $before as U8String $what in SavedFile $file
+} Saving {
+  (now equals before) match [
     $true {saving},
     $false {
-      Saving [
-        $app (app with [$savedSettings (app $settings)]),
+      saving with [
         $saves ((saving $saves) followed by [
           Save [
-            $file (SavedFile [$settings nothing]),
+            $file file,
             $isWhole true,
-            $text ((start of a file with (json from (app $settings)) holding "settings") $text)
+            $text ((start of a file with (json from now) holding what) $text)
           ]
         ])
       ]
@@ -2348,32 +2431,22 @@ core {Saving $saving with the settings} Saving {
   ]
 }.
 
-core {Saving $saving with the list of workspaces} Saving {
+core {Saving $saving with the device} Saving {
   saving $app → app.
-  ((app $known) equals (app $savedKnown)) match [
-    $true {saving},
-    $false {
-      Saving [
-        $app (app with [$savedKnown (app $known)]),
-        $saves ((saving $saves) followed by [
-          Save [
-            $file (SavedFile [$workspaces nothing]),
-            $isWhole true,
-            $text ((start of a file with (json from (app $known)) holding "workspaces") $text)
-          ]
-        ])
-      ]
-    }
-  ]
+  app $device → now.
+  app $savedDevice → before.
+  saving with [$app (app with [$savedDevice now])] → next.
+  next with (now $known) unless it is (before $known) as "workspaces" in (SavedFile [$workspaces nothing]); _ with (now $preferences) unless it is (before $preferences) as "preferences" in (SavedFile [$preferences nothing]); _ with (now $words) unless it is (before $words) as "words" in (SavedFile [$words nothing])
 }.
 
-core {known workspaces in the file U8String $text} (Result of KnownWorkspaces or U8String) {
-  lines of the file text holding "workspaces" → checked.
+# The value of a file with one value.
+core {value of Type $wanted in the file U8String $text holding U8String $what} (Result of wanted or U8String) {
+  lines of the file text holding what → checked.
   (checked $problem) match [
     $some {[$failed _]},
     $none {
-      (value of KnownWorkspaces in ((checked $lines) at 0)) match [
-        $none {[$failed "Line 2 does not have the list of workspaces."]},
+      (value of wanted in ((checked $lines) at 0)) match [
+        $none {[$failed (["Line 2 is not about ", what, "."] separated by "")]},
         $some {[$succeeded _]}
       ]
     }
@@ -2388,7 +2461,7 @@ core {saving App $app} Saving {
     $true {start},
     # The document of a row goes before its database, which never names one that is not on the disk.
     $false {
-      start with the open document; _ with the open databases; _ with the workspace; _ with the settings; _ with the list of workspaces
+      start with the open document; _ with the open databases; _ with the workspace; _ with the settings; _ with the device
     }
   ]
 }.
@@ -2423,16 +2496,6 @@ core {PageContent $content to write whole} PageContent {
 core {App $app after a save that failed because U8String $problem} App {
   app with [$problem problem, $file ((app $file) to write whole)] → failed.
   (open page in failed) match [$none {failed}, $some {failed with ((_ $content) to write whole) of the page}]
-}.
-
-core {settings in the file U8String $text} (Result of Settings or U8String) {
-  lines of the file text holding "settings" → checked.
-  (checked $problem) match [
-    $some {[$failed _]},
-    $none {
-      (value of Settings in ((checked $lines) at 0)) match [$none {[$failed "Line 2 does not have the settings."]}, $some {[$succeeded _]}]
-    }
-  ]
 }.
 
 core {App $app telling U8String $notice} App {app with [$notice notice]}.

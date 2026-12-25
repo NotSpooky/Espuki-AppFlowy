@@ -1,4 +1,8 @@
 # What a page of the program has: the app, or why it does not show it, and the tree of its pages.
+import "labels.espuki" only [{english labels}, Labels].
+
+import "spoken_languages.espuki" only [{labels of _}, LanguageWords, {language of _}, {english}, Language].
+
 import "known_workspaces.espuki" only [DataFolder].
 
 import "html/html.espuki" only [{Html of _}, {no html}].
@@ -27,7 +31,10 @@ Struct [
   $number NaturalNumber,
   $screen Screen,
   $folder DataFolder?,
-  $tree (Html of AppEvent)
+  $tree (Html of AppEvent),
+  # Of the texts that the page shows when it does not show the app.
+  $language Language,
+  $labels Labels
 ] → Session.
 
 core {new session} Session {
@@ -35,7 +42,9 @@ core {new session} Session {
     $number 0,
     $screen (Screen [$starting nothing]),
     $folder nothing,
-    $tree (no html)
+    $tree (no html),
+    $language (english),
+    $labels (english labels)
   ]
 }.
 
@@ -44,24 +53,41 @@ core {App $app shown for number NaturalNumber $number in DataFolder $folder} Ses
     $number number,
     $screen (Screen [$ready app]),
     $folder folder,
-    $tree (tree of app)
+    $tree (tree of app),
+    $language (language of ((app $device) $words)),
+    $labels (app $labels)
   ]
 }.
 
 core {Session $session showing App $app after AppEvent $event} Session {
   (event is only about the text) match [
     $true {session with [$screen (Screen [$ready app])]},
-    $false {session with [$screen (Screen [$ready app]), $tree (tree of app)]}
+    $false {
+      session with [
+        $screen (Screen [$ready app]),
+        $tree (tree of app),
+        $language (language of ((app $device) $words)),
+        $labels (app $labels)
+      ]
+    }
   ]
 }.
 
-core {session NaturalNumber $number refused because U8String $problem} Session {
+core {
+  session NaturalNumber $number refused because U8String $problem in LanguageWords? $words
+} Session {
   Session [
     $number number,
     $screen (Screen [$refused problem]),
     $folder nothing,
-    $tree (no html)
+    $tree (no html),
+    $language (language of words),
+    $labels (labels of words)
   ]
+}.
+
+core {Session $session refused because U8String $problem} Session {
+  session with [$screen (Screen [$refused problem]), $folder nothing, $tree (no html)]
 }.
 
 core {Session $session held} Session {session with [$screen (Screen [$held nothing]), $tree (no html)]}.

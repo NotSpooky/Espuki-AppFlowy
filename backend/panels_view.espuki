@@ -1,5 +1,7 @@
 # What opens over a database: the menus of fields, rows, groups and views, the filters, the sorts and the calculations.
 # Everything that a person can do with a drag is also here.
+import "named_days.espuki" only [{name _ of _}].
+
 import "types" only [{_ in _}].
 
 import "amounts.espuki" only [AmountFormat, {amount formats}, {name of _}].
@@ -28,11 +30,11 @@ import "identifiers.espuki" only [FieldId, OptionId, RowId].
 
 import "json_values.espuki" only [{json from _}].
 
-import "labels.espuki" only [Labels].
+import "labels.espuki" only [{names of amounts}, Labels].
 
 import "lists.espuki" only [{_ is there}, {_ without the _}].
 
-import "moments.espuki" only [{week day names}, DateFormat, Day, TimeFormat, {day in _}].
+import "moments.espuki" only [DateFormat, Day, TimeFormat, {day in _}].
 
 import "sheets_view.espuki".
 
@@ -50,27 +52,7 @@ core {
 
 # --- Choices ---
 
-# One of some choices of a field `select`, which a phone shows as a wheel or a list of its own.
-Struct [$name U8String, $event TableEvent, $isChosen Boolean] → ListedChoice.
-
-core {choice of U8String $label among (List of ListedChoice) $choices} (Html of TableEvent) {
-  choices numbered → listed.
-  first of listed where {(_ $item) $isChosen} → chosen.
-  $label [$class "choice"] [
-    $span [] label,
-    $select [
-      $ariaLabel label,
-      $value (chosen match [$none {""}, $some {U8String of (_ $index)}]),
-      $onchange (with text {
-        _ → text.
-        (first of listed where {(U8String of (_ $index)) equals text}) match [$some {(_ $item) $event}, $none {doing (TableAction [$finished nothing])}]
-      })
-    ] (listed map {
-      _ → place.
-      $option [$value (U8String of (place $index)), $selected ((place $item) $isChosen)] ((place $item) $name)
-    })
-  ]
-}.
+core {choice of U8String $label among (List of (Alternative of TableEvent)) $choices} (Html of TableEvent) {choice of label among choices or (doing (TableAction [$finished nothing]))}.
 
 core {kinds to choose} (List of FieldKind) {
   first shape of dates → shape.
@@ -133,29 +115,33 @@ core {date formats in Labels $labels} (List of (Struct [$format DateFormat, $nam
   ]
 }.
 
+core {time formats in Labels $labels} (List of (Struct [$format TimeFormat, $name U8String])) {
+  [
+    [$format (TimeFormat [$hours24 nothing]), $name (labels $time24)],
+    [$format (TimeFormat [$hours12 nothing]), $name (labels $time12)]
+  ]
+}.
+
 core {choices of dates for FieldId $field with DateShape $shape in Labels $labels} (Html of TableEvent) {
   group of [
     choice of (labels $dateFormat) among ((date formats in labels) map {
       _ → listed.
       listed $format → format.
-      ListedChoice [
+      (Alternative of TableEvent) [
         $name (listed $name),
         $event (changing field with (KindChange [$dates format])),
         $isChosen (format equals (shape $date))
       ]
     }),
-    choice of (labels $timeFormat) among [
-      ListedChoice [
-        $name (labels $time24),
-        $event (changing field with (KindChange [$times (TimeFormat [$hours24 nothing])])),
-        $isChosen ((shape $time) equals (TimeFormat [$hours24 nothing]))
-      ],
-      ListedChoice [
-        $name (labels $time12),
-        $event (changing field with (KindChange [$times (TimeFormat [$hours12 nothing])])),
-        $isChosen ((shape $time) equals (TimeFormat [$hours12 nothing]))
+    choice of (labels $timeFormat) among ((time formats in labels) map {
+      _ → listed.
+      listed $format → format.
+      (Alternative of TableEvent) [
+        $name (listed $name),
+        $event (changing field with (KindChange [$times format])),
+        $isChosen (format equals (shape $time))
       ]
-    ]
+    })
   ]
 }.
 
@@ -203,8 +189,8 @@ core {
     $number {
       _ → chosen.
       choice of (labels $numberFormat) among ((amount formats) map {
-        ListedChoice [
-          $name (((labels $amounts) at (name of _))!),
+        (Alternative of TableEvent) [
+          $name (((names of amounts) at (name of _))!),
           $event (changing field with (KindChange [$numbers _])),
           $isChosen (_ equals chosen)
         ]
@@ -466,7 +452,7 @@ core {
 } (Html of TableEvent) {
   choice of (labels $condition) among (ways map {
     _ → way.
-    ListedChoice [
+    (Alternative of TableEvent) [
       $name (way $name),
       $event (give of (way $how)),
       $isChosen ((way $how) equals chosen)
@@ -584,12 +570,12 @@ core {
     $checkbox {
       _ → isChecked.
       choice of (labels $condition) among [
-        ListedChoice [
+        (Alternative of TableEvent) [
           $name (labels $checked),
           $event (setting filter place to (Condition [$checkbox true])),
           $isChosen isChecked
         ],
-        ListedChoice [
+        (Alternative of TableEvent) [
           $name (labels $unchecked),
           $event (setting filter place to (Condition [$checkbox false])),
           $isChosen (not isChecked)
@@ -599,12 +585,12 @@ core {
     $media {
       _ → hasFiles.
       choice of (labels $condition) among [
-        ListedChoice [
+        (Alternative of TableEvent) [
           $name (labels $isEmpty),
           $event (setting filter place to (Condition [$media false])),
           $isChosen (not hasFiles)
         ],
-        ListedChoice [
+        (Alternative of TableEvent) [
           $name (labels $isNotEmpty),
           $event (setting filter place to (Condition [$media true])),
           $isChosen hasFiles
@@ -614,12 +600,12 @@ core {
     $checklist {
       _ → isComplete.
       choice of (labels $condition) among [
-        ListedChoice [
+        (Alternative of TableEvent) [
           $name (labels $checklistComplete),
           $event (setting filter place to (Condition [$checklist true])),
           $isChosen isComplete
         ],
-        ListedChoice [
+        (Alternative of TableEvent) [
           $name (labels $checklistIncomplete),
           $event (setting filter place to (Condition [$checklist false])),
           $isChosen (not isComplete)
@@ -646,12 +632,12 @@ core {filters of TableEditor $editor in Labels $labels} (Html of TableEvent) {
       $false {no html},
       $true {
         choice of (labels $filterMatch) among [
-          ListedChoice [
+          (Alternative of TableEvent) [
             $name (labels $allFilters),
             $event (setting (SettingsChange [$joined false])),
             $isChosen (not (settings $isAny))
           ],
-          ListedChoice [
+          (Alternative of TableEvent) [
             $name (labels $anyFilter),
             $event (setting (SettingsChange [$joined true])),
             $isChosen (settings $isAny)
@@ -706,12 +692,12 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of TableEvent) {
           name of given in labels → name.
           $li [$key (U8String of (sort $field)), $class "option-row"] [
             choice of name among [
-              ListedChoice [
+              (Alternative of TableEvent) [
                 $name (labels $ascending),
                 $event (setting (SettingsChange [$sortSet (sort with [$isDescending false])])),
                 $isChosen (not (sort $isDescending))
               ],
-              ListedChoice [
+              (Alternative of TableEvent) [
                 $name (labels $descending),
                 $event (setting (SettingsChange [$sortSet (sort with [$isDescending true])])),
                 $isChosen (sort $isDescending)
@@ -782,7 +768,7 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of TableEvent) {
         ] map {
           _ → listed.
           listed $dates → dates.
-          ListedChoice [
+          (Alternative of TableEvent) [
             $name (listed $name),
             $event (setting (SettingsChange [$datesGrouped dates])),
             $isChosen (dates equals (grouping! $dates))
@@ -822,13 +808,13 @@ core {settings of the calendar of TableEditor $editor in Labels $labels} (Html o
       $some {
         _ $start → start.
         choice of (labels $startWeekOn) among [
-          ListedChoice [
-            $name ((week day names) at 6),
+          (Alternative of TableEvent) [
+            $name (name 6 of (labels $weekDayNames)),
             $event (setting (SettingsChange [$weeksFrom (WeekStart [$sunday nothing])])),
             $isChosen (start equals (WeekStart [$sunday nothing]))
           ],
-          ListedChoice [
-            $name ((week day names) at 0),
+          (Alternative of TableEvent) [
+            $name (name 0 of (labels $weekDayNames)),
             $event (setting (SettingsChange [$weeksFrom (WeekStart [$monday nothing])])),
             $isChosen (start equals (WeekStart [$monday nothing]))
           ]
@@ -973,17 +959,17 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
       $oninput (with text {setting (SettingsChange [$named _])})
     ] [],
     choice of (labels $layout) among [
-      ListedChoice [
+      (Alternative of TableEvent) [
         $name (labels $grid),
         $event (doing (TableAction [$laidOut (Layout [$grid nothing])])),
         $isChosen (layout equals (Layout [$grid nothing]))
       ],
-      ListedChoice [
+      (Alternative of TableEvent) [
         $name (labels $board),
         $event (doing (TableAction [$laidOut (Layout [$board nothing])])),
         $isChosen (layout equals (Layout [$board nothing]))
       ],
-      ListedChoice [
+      (Alternative of TableEvent) [
         $name (labels $calendar),
         $event (doing (TableAction [$laidOut (Layout [$calendar nothing])])),
         $isChosen (layout equals (Layout [$calendar nothing]))

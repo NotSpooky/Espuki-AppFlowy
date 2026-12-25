@@ -1,6 +1,6 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `eaf1228`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `50785b0`
 of Espuki, or a newer one.
 
 ## Check
@@ -35,6 +35,7 @@ the name of a test, to run only some.
 - `node tests/calendar.mjs /tmp/browser [name]`: the months of a calendar and the rows of each day.
 - `node tests/inner.mjs /tmp/browser [name]`: databases inside a document.
 - `node tests/search.mjs /tmp/browser [name]`: the search over all the pages, tabs, back and forward.
+- `node tests/settings.mjs /tmp/browser [name]`: colors, letters, languages, dates and shortcuts.
 - `node tests/random.mjs /tmp/browser [name]`: random writing at full speed, and random presses in databases.
 - `node tests/window.mjs /tmp/window`: the same page in the window, with a program built from `backend/window.espuki`.
 
@@ -43,3 +44,8 @@ the name of a test, to run only some.
 - `espuki build --without-proofs tools/large.espuki /tmp/large && node tools/measure.mjs /tmp/browser /tmp/large`:
   a document of 10,000 blocks in a tree of 1,000 pages beside a small one, a grid and a calendar of 10,000 rows, and a
   document with 200 images.
+
+## Languages
+
+- `node tools/translations.mjs <frontend/resources/translations of AppFlowy>`: writes `ui/translations` again after a text
+  of the app changes, and prints the rows for "Languages" in `COVERAGE.md`.

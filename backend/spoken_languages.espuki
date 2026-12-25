@@ -1,0 +1,77 @@
+# The languages of the app, with the names that the original gives them (`packages/flowy_infra/lib/language.dart`), and the texts
+# of one of them. `tools/translations.mjs` takes these texts from the original. What a language does not have stays in English.
+import "types" only [{fields of _}].
+
+import "labels.espuki" only [Labels, {english labels}].
+
+Struct [$code U8String, $name U8String, $isRightToLeft Boolean] → Language.
+
+core {language U8String $code called U8String $name} Language {Language [$code code, $name name, $isRightToLeft false]}.
+
+core {english} Language {language "en-US" called "English (US)"}.
+
+core {languages} (List of Language) {
+  [
+    english,
+    language "en-GB" called "English (GB)",
+    language "am-ET" called "አማርኛ",
+    Language [$code "ar-SA", $name "العربية", $isRightToLeft true],
+    language "ca-ES" called "Català",
+    language "cs-CZ" called "Čeština",
+    Language [$code "ckb-KU", $name "کوردی سۆرانی", $isRightToLeft true],
+    language "de-DE" called "Deutsch",
+    language "es-VE" called "Español",
+    language "eu-ES" called "Euskera",
+    language "el-GR" called "Ελληνικά",
+    language "fr-FR" called "Français (FR)",
+    language "fr-CA" called "Français (CA)",
+    Language [$code "he", $name "עברית", $isRightToLeft true],
+    language "hu-HU" called "Magyar",
+    language "id-ID" called "Bahasa Indonesia",
+    language "it-IT" called "Italiano",
+    language "ja-JP" called "日本語",
+    language "ko-KR" called "한국어",
+    language "mr-IN" called "मराठी",
+    language "pl-PL" called "Polski",
+    language "pt-BR" called "Português",
+    language "pt-PT" called "Português (PT)",
+    language "ru-RU" called "русский",
+    language "sv-SE" called "Svenska",
+    language "th-TH" called "ไทย",
+    language "tr-TR" called "Türkçe",
+    language "uk-UA" called "українська",
+    Language [$code "ur", $name "اردو", $isRightToLeft true],
+    Language [$code "fa", $name "فارسی", $isRightToLeft true],
+    language "hin" called "हिन्दी",
+    language "vi-VN" called "Tiếng Việt",
+    language "zh-CN" called "简体中文",
+    language "zh-TW" called "繁體中文"
+  ]
+}.
+
+core {language with the code U8String $code} Language {
+  (first of (languages) where {(_ $code) equals code}) match [$none {english}, $some {_}]
+}.
+
+# The texts of a language, which `ui/language.js` brings, with the names of its months and days, which the browser knows. They
+# stay on the disk, so the next start has them at once.
+# @contract language-words
+Struct [$code U8String, $words (Map [$key U8String, $value U8String])] → LanguageWords.
+
+# What `ui/preferences.js` sends.
+# @contract language-words
+Sum [$words LanguageWords, $problem U8String] → LanguageAnswer.
+
+core {labels with (Map [$key U8String, $value U8String]) $words} Labels {
+  english labels → usual.
+  Labels ((fields of Labels)! map {
+    _ $name → name.
+    name ((words at (U8String of name)) match [$none {usual name}, $some {_}])
+  })
+}.
+
+core {no words} LanguageWords? {nothing}.
+
+core {labels of LanguageWords? $words} Labels {words match [$none {english labels}, $some {labels with (_ $words)}]}.
+
+core {language of LanguageWords? $words} Language {words match [$none {english}, $some {language with the code (_ $code)}]}.

@@ -1,0 +1,104 @@
+# What a person prefers. The limits, the usual keys and the names of the languages are the ones of the original
+# (`lib/plugins/document/application/document_appearance_cubit.dart`, `lib/shared/window_title_bar.dart`,
+# `packages/flowy_infra/lib/language.dart`). A warning when two shortcuts have the same keys is new here.
+import "../backend/json_values.espuki" only [{json from _}, {value of _ in _}].
+
+import "../backend/labels.espuki" only [{english labels}, Labels].
+
+import "../backend/moments.espuki".
+
+import "../backend/named_days.espuki".
+
+import "../backend/preferences.espuki".
+
+import "../backend/spoken_languages.espuki".
+
+import "json" only [Json, {json value of _}].
+
+import "tools/cases.espuki".
+
+core {bold} ShortcutName {ShortcutName [$bold nothing]}.
+
+core {with keys U8String $keys for ShortcutName $name} PreferenceChange {PreferenceChange [$shortcut (ChosenShortcut [$name name, $keys keys])]}.
+
+core {changed (List of PreferenceChange) $changes} Preferences {changes fold from (no preferences) {(_ $accumulated) after (_ $item)}}.
+
+core {keys of bold after (List of PreferenceChange) $changes} U8String {(keys of (bold) in (changed changes)) separated by " "}.
+
+core {what has the keys of bold after (List of PreferenceChange) $changes} U8String {
+  (shortcuts with the keys of (bold) in (changed changes)) map {_ match {U8String of (_ $name)}}; separated by " "
+}.
+
+core {use of U8String $keys after (List of PreferenceChange) $changes} U8String {
+  (bound keys in (changed changes)) keep {(_ $keys) equals keys}; map {(_ $name) match {U8String of (_ $name)}}; separated by " "
+}.
+
+core {font from U8String $text} U8String {(font named text) match [$none {"none"}, $some {_}]}.
+
+core {text size after NaturalNumber $size} NaturalNumber {(changed [PreferenceChange [$textSize size]]) $textSize; _!}.
+
+core {width after NaturalNumber $width} NaturalNumber {(changed [PreferenceChange [$pageWidth width]]) $pageWidth; _!}.
+
+core {spanish} Labels {
+  labels of (LanguageWords [
+    $code "es-VE",
+    $words ((Map [$key U8String, $value U8String]) of [
+      [$key "today", $value "Hoy"],
+      [
+        $key "shortMonthNames",
+        $value "ene,feb,mar,abr,may,jun,jul,ago,sept,oct,nov,dic"
+      ],
+      [$key "aTextOfAnotherVersion", $value "Nada"]
+    ])
+  ])
+}.
+
+core {pi day} Day {(day in "2022-03-14")!}.
+
+core {pi day as DateFormat $format in Labels $labels} U8String {(pi day) as format in labels}.
+
+core {text of Preferences $preferences} U8String {(json from preferences) $text}.
+
+core {kept and read again Preferences $preferences} Preferences {(value of Preferences in (json in ((json from preferences) $text))!)!}.
+
+core {json in U8String $text} Json? {(json value of text) match [$succeeded {_}, $failed {nothing}]}.
+
+core {cases} (List of Case) {
+  [
+    it should "have the usual keys when nobody changed them" giving (keys of bold after []) as "Ctrl+B",
+    it should "have the new keys when a person chose them" giving (keys of bold after [with keys "Ctrl+Shift+B" for (bold)]) as "Ctrl+Shift+B",
+    it should "leave the old keys without use when a person chose others" giving (use of "Ctrl+B" after [with keys "Ctrl+Shift+B" for (bold)]) as "",
+    it should "have the usual keys again after a reset" giving (keys of bold after [with keys "Ctrl+Shift+B" for (bold), PreferenceChange [$usualShortcut (bold)]]) as "Ctrl+B",
+    it should "keep nothing when the chosen keys are the usual ones" giving ((changed [with keys "F2" for (bold), with keys "Ctrl+B" for (bold)]) $shortcuts; length of _; U8String of _) as "0",
+    it should "say which shortcut has the same keys" giving (what has the keys of bold after [with keys "Ctrl+P" for (bold)]) as "search",
+    it should "give the keys of two shortcuts to the first one" giving (use of "Ctrl+P" after [with keys "Ctrl+P" for (bold)]) as "search",
+    it should "not take a letter alone, which writes" giving (keys of bold after [with keys "Shift+B" for (bold)]) as "Ctrl+B",
+    it should "not take the keys that copy" giving (keys of bold after [with keys "Ctrl+C" for (bold)]) as "Ctrl+B",
+    it should "take a key such as F2 alone" giving (keys of bold after [with keys "F2" for (bold)]) as "F2",
+    it should "take the key + with Ctrl" giving (keys of bold after [with keys "Ctrl++" for (bold)]) as "Ctrl++",
+    it should "keep a size of the letters inside of the limits" giving (U8String of (text size after 60)) as "24",
+    it should "keep a width of the pages inside of the limits" giving (U8String of (width after 100)) as "480",
+    it should "leave out what is no name of a font" giving (font from "Noto Sans\"; background: url(x)") as "Noto Sans background urlx",
+    it should "have no font when the name is empty" giving (font from "  ") as "none",
+    it should "read what it wrote" giving (text of (kept and read again (changed [
+      PreferenceChange [$theme (Theme [$dark nothing])],
+      PreferenceChange [$font "Noto Sans"],
+      PreferenceChange [$dates (DateFormat [$iso nothing])],
+      with keys "F2" for (bold)
+    ]))) as (text of (changed [
+      PreferenceChange [$theme (Theme [$dark nothing])],
+      PreferenceChange [$font "Noto Sans"],
+      PreferenceChange [$dates (DateFormat [$iso nothing])],
+      with keys "F2" for (bold)
+    ])),
+    it should "have a text of the language" giving ((spanish) $today) as "Hoy",
+    it should "stay in English when the language does not have a text" giving ((spanish) $tomorrow) as "Tomorrow",
+    it should "write a day with the name of the month in the language" giving (pi day as (DateFormat [$friendly nothing]) in (spanish)) as "mar 14, 2022",
+    it should "write a day in English" giving (pi day as (DateFormat [$full nothing]) in (english labels)) as "March 14, 2022",
+    it should "write a day with numbers the same in every language" giving (pi day as (DateFormat [$dayMonthYear nothing]) in (spanish)) as "14/03/2022",
+    it should "know the languages that go from right to left" giving ((languages) keep {_ $isRightToLeft}; map {_ $code}; separated by " ") as "ar-SA ckb-KU he ur fa",
+    it should "be English when a code is of no language" giving ((language with the code "xx") $name) as "English (US)"
+  ]
+}.
+
+shell {main} Nothing {check cases}.

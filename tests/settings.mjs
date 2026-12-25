@@ -1,0 +1,201 @@
+// The settings of a person in the page: the themes, the letters, the dates, the language and the shortcuts.
+//
+//   node tests/settings.mjs <program built from backend/browser.espuki>
+//
+// `frontend/appflowy_flutter/integration_test/desktop/settings` and `.../uncategorized/language_test.dart` of the original
+// check the same things. The names of the languages and the texts are the ones of its translations.
+
+import assert from 'node:assert/strict';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+
+const [program] = process.argv.slice(2);
+assert(program, 'Write the path of the program after the name of this file.');
+
+async function open(folder) {
+  const app = await start(program, folder);
+  const page = await openPage(app.line.replace('Open ', ''));
+  await page.until(() => page.all('.app').length === 1, 'the app');
+  return { app, page };
+}
+
+async function again(now, folder) {
+  await now.page.leave();
+  await now.app.stop();
+  return open(folder);
+}
+
+const appOf = (page) => page.all((node) => node.hasAttribute('data-theme'))[0];
+const look = () => {
+  const { style } = globalThis.document.documentElement;
+  return ['--text-font', '--text-size', '--page-width'].map((name) => style.getPropertyValue(name));
+};
+
+function change(page, label, value) {
+  const field = page.field(label);
+  field.value = value;
+  field.dispatch('change');
+}
+
+// A new empty document with the caret in it.
+async function write(page) {
+  await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+  await page.add();
+  await page.shows('p');
+  page.writer.put(0, 0);
+}
+
+// Presses the keys while a shortcut waits for them.
+function record(page, name, keys) {
+  const button = page.all('.shortcut-keys').find((node) => node.getAttribute('aria-label').startsWith(`${name}, `));
+  assert(button, `There is no shortcut "${name}".`);
+  button.dispatch('click');
+  button.dispatch('keydown', { key: '', code: '', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...keys });
+}
+
+const keysOf = (page, name) => page.all('.shortcut-keys').find((node) => node.getAttribute('aria-label').startsWith(`Change the keys: ${name}, `))?.textContent;
+
+const tests = {
+  async 'should keep what a person prefers after a restart'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    assert.deepEqual(look(), ['', '16px', '800px']);
+    now.page.press('Settings');
+    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    now.page.choose('Theme Mode', 'Dark Mode');
+    now.page.choose('Theme', 'Lavender');
+    change(now.page, 'Font Family', 'Noto Serif');
+    change(now.page, 'Font Size', '20');
+    change(now.page, 'Document width', '1000');
+    const isLike = ({ page }) => appOf(page).getAttribute('data-theme') === 'dark' && appOf(page).getAttribute('data-colors') === 'lavender' && look().join() === '"Noto Serif",20px,1000px';
+    await now.page.until(() => isLike(now), 'the new look');
+    now = await again(now, folder);
+    await now.page.until(() => isLike(now), 'the same look');
+    now.page.press('Settings');
+    await now.page.until(() => now.page.has('Appearance'), 'the settings again');
+    now.page.press('Reset');
+    await now.page.until(() => look().join() === ',16px,800px', 'the letters of the app');
+    assert.equal(appOf(now.page).getAttribute('data-theme'), 'dark');
+    await now.app.stop();
+  },
+
+  async 'should start the weeks of a new calendar with the day that a person chose'() {
+    const folder = await newFolder();
+    const { app, page } = await open(folder);
+    page.press('Settings');
+    await page.until(() => page.has('Appearance'), 'the settings');
+    page.choose('Start week on', 'Monday');
+    await page.until(() => page.field('Font Family') && !page.root.querySelector('[data-waiting]'), 'the answer');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no settings');
+    await page.add('Calendar');
+    await page.until(() => page.all('.week-days').length === 1, 'the calendar');
+    assert.equal(page.all('.week-days')[0].querySelector('.not-small').textContent, 'Monday');
+    await app.stop();
+  },
+
+  async 'should show the app and the days in the language that a person chose'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    await write(now.page);
+    now.page.writer.type('@2022-03-04');
+    await now.page.until(() => now.page.panel('Link to page')?.textContent.includes('Mar 04, 2022'), 'the day in the menu');
+    now.page.writer.press('Enter');
+    await now.page.until(() => now.page.outline() === 'p @Mar 04, 2022', 'the mention');
+    now.page.press('Settings');
+    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    now.page.choose('Language', 'Deutsch');
+    await now.page.until(() => now.page.has('Papierkorb'), 'the texts in German');
+    assert.equal(appOf(now.page).getAttribute('lang'), 'de-DE');
+    await now.page.until(() => now.page.all('.mention')[0]?.textContent === '@Mär 04, 2022', 'the day in German');
+    // A text without a translation stays in English.
+    assert(now.page.has('What a language does not have stays in English.'));
+    now.page.choose('Datumsformat', 'Tag/Monat/Jahr');
+    await now.page.until(() => now.page.all('.mention')[0]?.textContent === '@04/03/2022', 'the day with numbers');
+    now = await again(now, folder);
+    // The texts are on the disk, so the page has them from the start.
+    assert(now.page.has('Papierkorb'));
+    await now.app.stop();
+  },
+
+  async 'should turn the page around for a language that people write from right to left'() {
+    const folder = await newFolder();
+    const { app, page } = await open(folder);
+    page.press('Settings');
+    await page.until(() => page.has('Appearance'), 'the settings');
+    page.choose('Language', 'العربية');
+    await page.until(() => appOf(page).getAttribute('dir') === 'rtl', 'the page from right to left');
+    // To the left, the tree at the right gets wider.
+    const [edge] = page.all('.tree-edge');
+    const width = () => globalThis.document.documentElement.style.getPropertyValue('--tree-width');
+    edge.dispatch('keydown', { key: 'ArrowLeft' });
+    assert.equal(width(), '284px');
+    page.choose('لغة', 'English (US)');
+    await page.until(() => appOf(page).getAttribute('dir') === 'ltr' && page.has('Appearance'), 'the page in English');
+    await app.stop();
+  },
+
+  async 'should do what a person chose for some keys, and nothing for the old ones'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const openShortcuts = async () => {
+      now.page.press('Settings');
+      await now.page.until(() => now.page.has('Appearance'), 'the settings');
+      now.page.press('Shortcuts');
+      await now.page.until(() => now.page.all('.shortcut-keys').length === 14, 'the shortcuts');
+    };
+    await openShortcuts();
+    assert.equal(keysOf(now.page, 'Bold'), 'Ctrl+B');
+    record(now.page, 'Change the keys: Bold', { key: 'j', ctrlKey: true });
+    await now.page.until(() => keysOf(now.page, 'Bold') === 'Ctrl+J', 'the new keys');
+    // While a button waits, the keys are for it, also the ones of another shortcut.
+    record(now.page, 'Change the keys: Italic', { key: 'p', ctrlKey: true });
+    await now.page.until(() => keysOf(now.page, 'Italic') === 'Ctrl+P', 'keys that another one has');
+    assert(now.page.has('Another shortcut has the same keys, and only the first one of this list works: Search'));
+    now.page.press('Reset: Italic');
+    await now.page.until(() => keysOf(now.page, 'Italic') === 'Ctrl+I', 'the usual keys');
+    assert(!now.page.has('Another shortcut has the same keys'));
+    // A letter alone writes, so it is no shortcut.
+    record(now.page, 'Change the keys: Undo', { key: 'u' });
+    now.page.press('Close');
+    await now.page.until(() => !now.page.dialog(), 'no settings');
+    now = await again(now, folder);
+    await write(now.page);
+    const { writer } = now.page;
+    writer.type('one');
+    await now.page.shows('p one|');
+    // Undo takes back together what happens at almost the same time.
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    writer.put(0, 0, 0, 3);
+    await now.page.until(() => now.page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1, 'the toolbar');
+    writer.press('b', { ctrlKey: true });
+    writer.press('j', { ctrlKey: true });
+    await now.page.until(() => now.page.plain() === 'p <b:one>', 'bold letters');
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    writer.press('z', { ctrlKey: true });
+    await now.page.until(() => now.page.plain() === 'p one', 'plain letters');
+    await now.app.stop();
+  },
+
+  async 'should start with new preferences when it cannot read the ones of the disk'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    now.page.press('Settings');
+    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    now.page.choose('Theme Mode', 'Dark Mode');
+    await now.page.until(() => appOf(now.page).getAttribute('data-theme') === 'dark', 'the dark theme');
+    await now.page.leave();
+    await now.app.stop();
+    const damaged = (await readFile(join(folder, 'preferences.txt'), 'utf8')).replace('dark', 'pink');
+    await writeFile(join(folder, 'preferences.txt'), damaged);
+    now = await open(folder);
+    assert(now.page.has('The app could not read your preferences'));
+    assert.equal(appOf(now.page).getAttribute('data-theme'), 'system');
+    const [name] = (await readdir(folder)).filter((file) => file.startsWith('preferences-damaged-'));
+    assert.equal(await readFile(join(folder, name), 'utf8'), damaged);
+    await now.app.stop();
+  },
+};
+
+process.exit(await runTests(tests) ? 0 : 1);

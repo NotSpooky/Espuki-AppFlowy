@@ -1,5 +1,7 @@
 # The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
 # a pointer that hovers, a right click or a drag.
+import "preferences.espuki" only [PreferenceChange, {usual width of the tree}].
+
 import "known_workspaces.espuki" only [{open one of _}].
 
 import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
@@ -132,25 +134,22 @@ core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
   ]
 }.
 
-# The width that the tree has until somebody changes it.
-core {usual width of the tree} NaturalNumber {268}.
-
 # @contract tree-edge
 Struct [$width NaturalNumber, $name U8String] → TreeEdge.
 
 core {edge of the tree in App $app} (Html of AppEvent) {
   TreeEdge [
-    $width (((app $settings) $treeWidth) match [$none {usual width of the tree}, $some {_}]),
+    $width ((((app $device) $preferences) $treeWidth) match [$none {usual width of the tree}, $some {_}]),
     $name ((app $labels) $sidebarWidth)
   ] → edge.
-  $div [$class "not-small"] (widget (url "edge.js") showing edge sending NaturalNumber as {AppEvent [$widenedTree _]})
+  $div [$class "not-small"] (widget (url "edge.js") showing edge sending NaturalNumber as {AppEvent [$preferred (PreferenceChange [$treeWidth _])]})
 }.
 
 core {tree of App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
   workspace $favorites → favorites.
-  (open one of (app $known)) $name → name.
+  (open one of ((app $device) $known)) $name → name.
   chosen space in app → space.
   (pages inside space of workspace) keep {not (_ is a space of workspace)} → top.
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
@@ -224,7 +223,7 @@ core {tree of App $app} (Html of AppEvent) {
     ],
     $footer [] [
       $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [$span [$ariaHidden true] "🗑️ ", text (labels $trash)],
-      $button [$class "wide", $onclick (opening of dialog (Dialog [$theme nothing]))] [$span [$ariaHidden true] "🌗 ", text (labels $theme)]
+      $button [$class "wide", $onclick (opening of dialog (Dialog [$settings nothing]))] [$span [$ariaHidden true] "⚙️ ", text (labels $settings)]
     ],
     edge of the tree in app
   ]

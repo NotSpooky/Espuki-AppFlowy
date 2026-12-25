@@ -161,17 +161,24 @@ core {name of the month of CalendarDay $date} U8String {(month names) at (Natura
 core {first three letters of U8String $name} U8String {U8String of (first 3 of ((List of Char) of name))}.
 
 core {Day $day as DateFormat $format} U8String {
+  name of the month of (date of day) → name.
+  day as format with (first three letters of name) or name for its month
+}.
+
+# The same with the names of a language. The order of the parts is the one of the format, as in the original.
+core {
+  Day $day as DateFormat $format with U8String $short or U8String $name for its month
+} U8String {
   date of day → date.
   (date $year) with 4 digits → year.
   (Integer of (date $month)) with 2 digits → month.
   Integer of (date $day) → number.
   number with 2 digits → day2.
-  name of the month of date → name.
   format match [
     $monthDayYear {[month, day2, year] separated by "/"},
     $yearMonthDay {[year, month, day2] separated by "/"},
     $iso {[year, month, day2] separated by "-"},
-    $friendly {[first three letters of name, " ", day2, ", ", year] separated by ""},
+    $friendly {[short, " ", day2, ", ", year] separated by ""},
     $dayMonthYear {[day2, month, year] separated by "/"},
     $full {[name, " ", U8String of number, ", ", year] separated by ""}
   ]

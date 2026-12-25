@@ -1,6 +1,13 @@
 # The month of a calendar with the rows of each day. On a wide screen the days have their rows, which a person drags from
 # one to another. On a small one a day only shows that it has some, and the rows of the chosen day are in a list below, as
 # in the original. The day of a row is also a property on its page, for a person who cannot drag.
+import "named_days.espuki" only [
+  {month name of _ in _},
+  {month and year of _ in _},
+  {week day name of _ in _},
+  {_ as _ in _}
+].
+
 import "types" only [{_ in _}].
 
 import "grid_view.espuki" only [{face of _ in _ with _ in _}, {fields of _ in _}].
@@ -63,7 +70,7 @@ core {day Day $day of FieldId $field in TableEditor $editor in Labels $labels} (
   date of day → date.
   rows of day in (arranged $calendar) → rows.
   day equals (arranged $today) → isToday.
-  day as (DateFormat [$full nothing]) → name.
+  day as (DateFormat [$full nothing]) in labels → name.
   $div [
     $class [
       "day",
@@ -77,11 +84,11 @@ core {day Day $day of FieldId $field in TableEditor $editor in Labels $labels} (
   ] [
     $button [
       $class ["day-number", "today" when isToday],
-      $ariaLabel ([name of the week day of day, name] separated by ", "),
+      $ariaLabel ([week day name of day in (labels $weekDayNames), name] separated by ", "),
       $ariaCurrent (isToday match [$true {"date"}, $false {nothing}]),
       $onclick (doing (TableAction [$dayChosen day]))
     ] [
-      ($span [$class "not-small"] ([first three letters of (name of the month of date), " "] separated by "")) when ((Integer of (date $day)) equals 1),
+      ($span [$class "not-small"] ([month name of day in (labels $shortMonthNames), " "] separated by "")) when ((Integer of (date $day)) equals 1),
       text (U8String of (Integer of (date $day)))
     ],
     ($span [$class "day-mark", $ariaHidden true] "•") when ((length of rows) greater than 0),
@@ -101,7 +108,7 @@ core {chosen day of FieldId $field in TableEditor $editor in Labels $labels} (Ht
   rows of day in ((editor $arranged) $calendar) → rows.
   $section [$class ["only-small", "chosen-day"]] [
     $header [] [
-      $strong [] (day as (DateFormat [$full nothing])),
+      $strong [] (day as (DateFormat [$full nothing]) in labels),
       $span [$class "space"] [],
       $button [
         $class "icon",
@@ -123,7 +130,7 @@ core {way of TableEditor $editor through the months in Labels $labels} (Html of 
   editor $month → month.
   length of (((editor $arranged) $calendar) $noDay) → count.
   $div [$class "month"] [
-    $strong [$class "month-name", $ariaLive "polite"] (month of month),
+    $strong [$class "month-name", $ariaLive "polite"] (month and year of month in labels),
     $span [$class "space"] [],
     $button [
       $class "icon",
@@ -158,10 +165,10 @@ core {calendar of TableEditor $editor in Labels $labels} (Html of TableEvent) {
       $div [$class "calendar", $role "group", $ariaLabel (settings $name)] [
         way of editor through the months in labels,
         $div [$class "week-days", $ariaHidden true] ((first 7 of days) map {
-          name of the week day of _ → name.
+          _ → day.
           $span [] [
-            first three letters of name; text _,
-            $span [$class "not-small"] (U8String of (((List of Char) of name) without first 3))
+            $span [$class "only-small"] (week day name of day in (labels $shortWeekDayNames)),
+            $span [$class "not-small"] (week day name of day in (labels $weekDayNames))
           ]
         }),
         $div [$class "days"] (days map {day _ of field in editor in labels}),

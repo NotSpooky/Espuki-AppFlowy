@@ -1,4 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
+
+import "preferences.espuki" only [{bound keys in _}, ShortcutName, BoundKeys].
+
 import "finding.espuki" only [{place of the match in _ among _}, Match].
 
 import "page_names.espuki" only [{icon of _}, {name of _ in _}].
@@ -95,7 +98,9 @@ Struct [
   $noImageShown U8String,
   $loadImage U8String,
   $saveFile U8String,
-  $noFile U8String
+  $noFile U8String,
+  $monthNames U8String,
+  $shortMonthNames U8String
 ] → EditorLabels.
 
 # A revision without what is only for the editor.
@@ -127,8 +132,19 @@ Struct [
   $match NaturalNumber?,
   # Whether nobody can write now.
   $isLocked Boolean,
-  $labels EditorLabels
+  $labels EditorLabels,
+  # How the days in the text look, and the shortcuts of the text.
+  $dates DateFormat,
+  $keys (List of BoundKeys)
 ] → ShownEditor.
+
+# The shortcuts that need the text.
+core {ShortcutName $name is of the text} Boolean {
+  name match [
+    [$bold, $italic, $underline, $strikethrough, $code, $undo, $redo, $find] {true},
+    [$search, $settings, $newPage, $back, $forward, $switchTheme] {false}
+  ]
+}.
 
 core {labels for the editor in Labels $labels} EditorLabels {
   EditorLabels [
@@ -163,7 +179,9 @@ core {labels for the editor in Labels $labels} EditorLabels {
     $noImageShown (labels $noImageShown),
     $loadImage (labels $loadImage),
     $saveFile (labels $saveFile),
-    $noFile (labels $noFile)
+    $noFile (labels $noFile),
+    $monthNames (labels $monthNames),
+    $shortMonthNames (labels $shortMonthNames)
   ]
 }.
 
@@ -205,7 +223,9 @@ core {shown Editor $editor in App $app} ShownEditor {
     $matches (first 2000 of matches),
     $match ((editor $search) match [$none {nothing}, $some {place of the match in _ among (length of matches)}]),
     $isLocked ((page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]),
-    $labels (labels for the editor in (app $labels))
+    $labels (labels for the editor in (app $labels)),
+    $dates (date format of app),
+    $keys ((bound keys in ((app $device) $preferences)) keep {(_ $name) is of the text})
   ]
 }.
 

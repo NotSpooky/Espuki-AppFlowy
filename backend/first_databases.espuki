@@ -17,8 +17,9 @@ import "table_changes.espuki" only [{calendar of _}, {grouping by _}].
 import "table_editor.espuki" only [LayoutWords].
 
 # The names of the fields that a layout makes when there is none for it.
-core {layout words in Labels $labels} LayoutWords {
+core {layout words in Labels $labels with weeks from WeekStart $start} LayoutWords {
   LayoutWords [
+    $weekStart start,
     $status (labels $status),
     $options [labels $statusToDo, labels $statusDoing, labels $statusDone],
     $date (labels $kindDate)
@@ -45,7 +46,7 @@ core {first grid in Labels $labels with Names $names at Moment $now} Database {
 core {Field $field with Cell $cell in RowId $row} Field {field with [$column ((field $column) having cell for row)!]}.
 
 core {first board in Labels $labels with Names $names at Moment $now} Database {
-  (layout words in labels) $options → words.
+  [labels $statusToDo, labels $statusDoing, labels $statusDone] → words.
   [
     OptionColor [$purple nothing],
     OptionColor [$orange nothing],
@@ -73,21 +74,23 @@ core {first board in Labels $labels with Names $names at Moment $now} Database {
   new database with [titles with [$field titled], status with [$field sorted]] and rows rows in the view (new view 8 after names) named (labels $board) as (Layout [$board nothing]) by (grouping by (status $id)) and nothing at now
 }.
 
-core {first calendar in Labels $labels with Names $names at Moment $now} Database {
+core {
+  first calendar in Labels $labels with weeks from WeekStart $start and Names $names at Moment $now
+} Database {
   started field of (FieldKind [$date (first shape of dates)]) named (labels $kindDate) as 1 with names → days.
   new database with [
     started field of (FieldKind [$text nothing]) named (labels $firstTitle) as 0 with names,
     days,
     started field of (FieldKind [$multiple []]) named (labels $firstTags) as 2 with names
-  ] and rows [] in the view (new view 3 after names) named (labels $calendar) as (Layout [$calendar nothing]) by nothing and (calendar of (days $id)) at now
+  ] and rows [] in the view (new view 3 after names) named (labels $calendar) as (Layout [$calendar nothing]) by nothing and ((calendar of (days $id)) with [$start start]) at now
 }.
 
 core {
-  first database as Layout $layout in Labels $labels with Names $names at Moment $now
+  first database as Layout $layout in Labels $labels with weeks from WeekStart $start and Names $names at Moment $now
 } Database {
   layout match [
     $board {first board in labels with names at now},
     $grid {first grid in labels with names at now},
-    $calendar {first calendar in labels with names at now}
+    $calendar {first calendar in labels with weeks from start and names at now}
   ]
 }.

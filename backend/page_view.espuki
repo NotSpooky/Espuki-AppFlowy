@@ -1,4 +1,10 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "lists.espuki" only [{_ is there}].
+
+import "preferences.espuki" only [{usual page width}, {usual text size}, {bound keys in _}, ShortcutName].
+
+import "spoken_languages.espuki" only [{language of _}, {english}, Language].
+
 import "trails.espuki" only [{row of _ at _}, RestingTab, Spot].
 
 import "cell_view.espuki" only [PictureWidget].
@@ -28,7 +34,7 @@ import "html/html.espuki".
 
 import "identifiers.espuki" only [PageId, RowId].
 
-import "labels.espuki" only [Labels, {english labels}].
+import "labels.espuki" only [Labels].
 
 import "panels_view.espuki" only [{panel of _ for page _ in _}].
 
@@ -48,7 +54,16 @@ import "workspace.espuki".
 
 import "table_editor.espuki" only [TableEditor, TableEvent].
 
-core {name of theme Theme $theme} U8String {theme match {U8String of (_ $name)}}.
+# The names in the attributes of the page, for `ui/app.css`.
+core {name of the theme of App $app} U8String {
+  (((app $device) $preferences) $theme) match [$none {"system"}, $some {_ match {U8String of (_ $name)}}]
+}.
+
+core {name of the colors of App $app} U8String {
+  (((app $device) $preferences) $colors) match [$none {"usual"}, $some {_ match {U8String of (_ $name)}}]
+}.
+
+core {direction of Language $language} U8String {(language $isRightToLeft) match [$true {"rtl"}, $false {"ltr"}]}.
 
 # The pages around the one that is open, which a person can go to.
 core {way of PageId $page in App $app} (Html of AppEvent) {
@@ -136,21 +151,49 @@ core {tabs of App $app} (Html of AppEvent) {
 
 # --- Shortcuts of the whole app ---
 
-Struct [$keys U8String, $event AppEvent] → AppShortcut.
-
-core {app shortcuts} (List of AppShortcut) {
-  [
-    AppShortcut [$keys "Ctrl+P", $event (AppEvent [$openedSearch nothing])],
-    AppShortcut [$keys "Ctrl+[", $event (AppEvent [$wentBack nothing])],
-    AppShortcut [$keys "Ctrl+]", $event (AppEvent [$wentForward nothing])]
+# What a shortcut does outside of the text. The ones of the document go to `ui/editor.js`.
+core {event of ShortcutName $name in App $app} AppEvent? {
+  name match [
+    $search {AppEvent [$openedSearch nothing]},
+    $settings {opening of dialog (Dialog [$settings nothing])},
+    $newPage {
+      AppEvent [$added [$inside (chosen space in app), $kind (PageKind [$document nothing])]]
+    },
+    $back {AppEvent [$wentBack nothing]},
+    $forward {AppEvent [$wentForward nothing]},
+    $switchTheme {AppEvent [$switchedTheme nothing]},
+    [$bold, $italic, $underline, $strikethrough, $code, $undo, $redo, $find] {nothing}
   ]
 }.
 
 # @contract app-keys
-core {keys of the app} (Html of AppEvent) {
-  $div [$class "hidden", $ariaHidden true] (widget (url "keys.js") showing ((app shortcuts) map {_ $keys}) sending NaturalNumber as {
-    (first of ((app shortcuts) without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {_ $event}]
+core {keys of App $app} (Html of AppEvent) {
+  (bound keys in ((app $device) $preferences)) keep {(event of (_ $name) in app) is there} → bound.
+  $div [$class "hidden", $ariaHidden true] (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
+    (first of (bound without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {(event of (_ $name) in app)!}]
   })
+}.
+
+# What `ui/preferences.js` gives to the styles, and the language whose texts it brings.
+# @contract language-words
+Struct [
+  $language U8String?,
+  $font U8String?,
+  $textSize NaturalNumber,
+  $pageWidth NaturalNumber
+] → PreferencesWidget.
+
+core {preferences of App $app} (Html of AppEvent) {
+  (app $device) $preferences → preferences.
+  language in app → language.
+  PreferencesWidget [
+    # English needs no texts from a file.
+    $language ((language equals (english)) match [$true {nothing}, $false {language $code}]),
+    $font (preferences $font),
+    $textSize ((preferences $textSize) match [$none {usual text size}, $some {_}]),
+    $pageWidth ((preferences $pageWidth) match [$none {usual page width}, $some {_}])
+  ] → wanted.
+  $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.
 
 core {buttons of page PageId $page in App $app} (Html of AppEvent) {
@@ -327,7 +370,10 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
     $some {
       _ → row.
       {AppEvent [$table [$page id, $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
-      $article [$class "page", $key ([U8String of id, U8String of row] separated by "/")] [
+      $article [
+        $class "page",
+        $key ([U8String of id, key of the document row in app] separated by "/")
+      ] [
         (page of row in editor with focus (row of (editor $database) has no title) in labels) as inTable,
         (shown $row) in app,
         (panel of editor for page name in labels) as inTable
@@ -336,13 +382,22 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
   ]
 }.
 
+# The editor draws its texts and the days only once, so another language or another form of dates needs a new one.
+core {key of the document (Type $given) $id in App $app} U8String {
+  [
+    U8String of id,
+    (language of ((app $device) $words)) $code,
+    (date format of app) match {U8String of (_ $name)}
+  ] separated by "/"
+}.
+
 core {content of OpenPage $open for Page $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   open $page → id.
   (open $content) match [
     $document {
       _ $editor → editor.
-      $article [$class "page", $key (U8String of id)] [
+      $article [$class "page", $key (key of the document id in app)] [
         title of page for id with focus (editor $leaves) in labels,
         writing editor in app
       ]
@@ -452,7 +507,14 @@ core {notice of App $app} (Html of AppEvent) {
 
 core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   app $labels → labels.
-  $div [$class "app", $dataTheme (name of theme ((app $settings) $theme))] [
+  language of ((app $device) $words) → language.
+  $div [
+    $class "app",
+    $dataTheme (name of the theme of app),
+    $dataColors (name of the colors of app),
+    $lang (language $code),
+    $dir (direction of language)
+  ] [
     tree,
     ($div [$class "behind-tree", $onclick (AppEvent [$switchedTree false])] []) when (app $isTreeOpen),
     $main [] [
@@ -473,33 +535,35 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
     ],
     dialog of app,
     media of app,
-    keys of the app
+    keys of app,
+    preferences of app
   ]
 }.
 
 core {
-  message page U8String $title with U8String $hint and (Html of AppEvent) $answer
+  message page U8String $title with U8String $hint and (Html of AppEvent) $answer in Language $language
 } (Html of AppEvent) {
-  $main [$class "notice"] [$p [$role "alert"] title, $p [$class "quiet"] hint, answer]
+  $main [$class "notice", $lang (language $code), $dir (direction of language)] [$p [$role "alert"] title, $p [$class "quiet"] hint, answer]
 }.
 
 # What a page of the program shows.
 core {page of Session $session} (Html of AppEvent) {
-  english labels → labels.
+  session $labels → labels.
+  session $language → language.
   (session $screen) match [
     $starting {$main [$class "notice"] [$p [] (labels $opening)]},
     $ready {app _ with tree (session $tree)},
     $refused {
-      message page (labels $cannotOpenWorkspace) with _ and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain))
+      message page (labels $cannotOpenWorkspace) with _ and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain)) in language
     },
     $held {
       message page (labels $held) with (labels $heldHint) and (group of [
         $button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain),
         $button [$onclick (AppEvent [$tookOverAnyway nothing])] (labels $useAnyway)
-      ])
+      ]) in language
     },
     $elsewhere {
-      message page (labels $openElsewhere) with (labels $openElsewhereHint) and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $useHere))
+      message page (labels $openElsewhere) with (labels $openElsewhereHint) and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $useHere)) in language
     }
   ]
 }.

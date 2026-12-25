@@ -1,0 +1,223 @@
+# The settings of a person: the look of the app, its language, the letters of the documents, the dates and the shortcuts.
+import "database.espuki" only [WeekStart].
+
+import "html/html.espuki".
+
+import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
+
+import "json_values.espuki" only [{json from _}].
+
+import "labels.espuki" only [Labels].
+
+import "moments.espuki" only [DateFormat, TimeFormat].
+
+import "named_days.espuki" only [{name _ of _}].
+
+import "panels_view.espuki" only [{date formats in _}, {time formats in _}].
+
+import "preferences.espuki".
+
+import "sheets_view.espuki".
+
+import "spoken_languages.espuki" only [{languages}].
+
+import "state.espuki".
+
+import "tree_view.espuki" only [{opening of dialog _}].
+
+core {closing} AppEvent {AppEvent [$closedDialog nothing]}.
+
+core {preferring PreferenceChange $change} AppEvent {AppEvent [$preferred change]}.
+
+core {
+  option U8String $name sending PreferenceChange $change chosen Boolean $isChosen
+} (Alternative of AppEvent) {
+  (Alternative of AppEvent) [$name name, $event (preferring change), $isChosen isChosen]
+}.
+
+core {choice of U8String $label among (List of (Alternative of AppEvent)) $choices} (Html of AppEvent) {choice of label among choices or (AppEvent [$closedNotice nothing])}.
+
+# --- Looks ---
+
+core {themes with Theme $chosen in Labels $labels} (List of (Alternative of AppEvent)) {
+  (List of (Struct [$theme Theme, $name U8String])) of [
+    [$theme (Theme [$system nothing]), $name (labels $systemTheme)],
+    [$theme (Theme [$light nothing]), $name (labels $lightTheme)],
+    [$theme (Theme [$dark nothing]), $name (labels $darkTheme)]
+  ] → offered.
+  offered map {
+    option (_ $name) sending (PreferenceChange [$theme (_ $theme)]) chosen ((_ $theme) equals chosen)
+  }
+}.
+
+core {colors with ColorTheme $chosen in Labels $labels} (List of (Alternative of AppEvent)) {
+  (List of (Struct [$colors ColorTheme, $name U8String])) of [
+    [$colors (ColorTheme [$usual nothing]), $name (labels $usualColors)],
+    [$colors (ColorTheme [$dandelion nothing]), $name (labels $dandelion)],
+    [$colors (ColorTheme [$lemonade nothing]), $name (labels $lemonade)],
+    [$colors (ColorTheme [$lavender nothing]), $name (labels $lavender)]
+  ] → offered.
+  offered map {
+    option (_ $name) sending (PreferenceChange [$colors (_ $colors)]) chosen ((_ $colors) equals chosen)
+  }
+}.
+
+# --- Documents ---
+
+# A number that a person changes by dragging, or with the arrows. A text that is no number leaves it as it was.
+core {
+  slider U8String $label at NaturalNumber $value from NaturalNumber $least to NaturalNumber $most by NaturalNumber $step sending (Block [$input NaturalNumber, $result PreferenceChange]) $change
+} (Html of AppEvent) {
+  $label [$class "choice"] [
+    $span [] label,
+    $input [
+      $type "range",
+      $ariaLabel label,
+      $min (U8String of least),
+      $max (U8String of most),
+      $step (U8String of step),
+      $value (U8String of value),
+      $onchange (with text {
+        preferring (change of ((NaturalNumber from _) match [$none {value}, $some {_}]))
+      })
+    ] [],
+    $output [] (U8String of value)
+  ]
+}.
+
+# The letters that most devices have. A person can also write the name of another family.
+core {known fonts} (List of U8String) {
+  [
+    "system-ui",
+    "Arial",
+    "Georgia",
+    "Noto Sans",
+    "Noto Serif",
+    "Roboto",
+    "Times New Roman",
+    "Verdana"
+  ]
+}.
+
+core {documents with Preferences $preferences in Labels $labels} (Html of AppEvent) {
+  group of [
+    $label [$class "choice"] [
+      $span [] (labels $fontFamily),
+      $input [
+        $value ((preferences $font) match [$none {""}, $some {_}]),
+        $list "known-fonts",
+        $ariaLabel (labels $fontFamily),
+        $placeholder (labels $usualFont),
+        $autocomplete "off",
+        $spellcheck "false",
+        $onchange (with text {preferring (PreferenceChange [$font _])})
+      ] []
+    ],
+    $datalist [$id "known-fonts"] ((known fonts) map {$option [$value _] _}),
+    slider (labels $textSize) at ((preferences $textSize) match [$none {usual text size}, $some {_}]) from 8 to 24 by 1 sending {PreferenceChange [$textSize _]},
+    slider (labels $pageWidth) at ((preferences $pageWidth) match [$none {usual page width}, $some {_}]) from 480 to 1920 by 40 sending {PreferenceChange [$pageWidth _]},
+    $button [
+      $class "wide",
+      $onclick (preferring (PreferenceChange [$usualDocuments nothing]))
+    ] (labels $resetSetting)
+  ]
+}.
+
+# --- All of them ---
+
+core {settings of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $device) $preferences → preferences.
+  (preferences $theme) match [$none {Theme [$system nothing]}, $some {_}] → theme.
+  (preferences $colors) match [$none {ColorTheme [$usual nothing]}, $some {_}] → colors.
+  (preferences $dates) match [$none {DateFormat [$friendly nothing]}, $some {_}] → dates.
+  (preferences $times) match [$none {TimeFormat [$hours24 nothing]}, $some {_}] → times.
+  first day of the week in app → start.
+  (language in app) $code → code.
+  sheet (labels $settings) in labels closed by (closing) around [
+    $h3 [] (labels $appearance),
+    choice of (labels $theme) among (themes with theme in labels),
+    choice of (labels $colorTheme) among (colors with colors in labels),
+    $h3 [] (labels $language),
+    choice of (labels $language) among ((languages) map {
+      option (_ $name) sending (PreferenceChange [$language (_ $code)]) chosen ((_ $code) equals code)
+    }),
+    $p [$class "quiet"] (labels $languageHint),
+    $h3 [] (labels $document),
+    documents with preferences in labels,
+    $h3 [] (labels $datesOfApp),
+    choice of (labels $dateFormat) among ((date formats in labels) map {
+      option (_ $name) sending (PreferenceChange [$dates (_ $format)]) chosen ((_ $format) equals dates)
+    }),
+    choice of (labels $timeFormat) among ((time formats in labels) map {
+      option (_ $name) sending (PreferenceChange [$times (_ $format)]) chosen ((_ $format) equals times)
+    }),
+    choice of (labels $startWeekOn) among [
+      option (name 6 of (labels $weekDayNames)) sending (PreferenceChange [$weekStart (WeekStart [$sunday nothing])]) chosen (start equals (WeekStart [$sunday nothing])),
+      option (name 0 of (labels $weekDayNames)) sending (PreferenceChange [$weekStart (WeekStart [$monday nothing])]) chosen (start equals (WeekStart [$monday nothing]))
+    ],
+    $h3 [] (labels $shortcuts),
+    $button [$class "wide", $onclick (opening of dialog (Dialog [$shortcuts nothing]))] (labels $shortcuts)
+  ]
+}.
+
+# --- Shortcuts ---
+
+core {name of ShortcutName $name in Labels $labels} U8String {
+  name match [
+    $search {labels $search},
+    $settings {labels $settings},
+    $newPage {labels $newPage},
+    $back {labels $goBack},
+    $forward {labels $goForward},
+    $switchTheme {labels $switchTheme},
+    $bold {labels $bold},
+    $italic {labels $italic},
+    $underline {labels $underline},
+    $strikethrough {labels $strikethrough},
+    $code {labels $inlineCode},
+    $undo {labels $undo},
+    $redo {labels $redo},
+    $find {labels $findReplace}
+  ]
+}.
+
+# What `ui/shortcut.js` shows: a button with the keys of a shortcut, which waits for the new ones after a press.
+# @contract shortcut-recorder
+Struct [$keys U8String, $label U8String, $asking U8String] → ShortcutRecorder.
+
+core {shortcut ShortcutName $name with Preferences $preferences in Labels $labels} (Item of AppEvent) {
+  name of name in labels → title.
+  keys of name in preferences → keys.
+  shortcuts with the keys of name in preferences → others.
+  $li [$key (U8String of (name match {_ $name})), $class "shortcut"] [
+    $span [$class "choice"] title,
+    widget (url "shortcut.js") showing (json from (ShortcutRecorder [
+      $keys (keys separated by ", "),
+      $label ([labels $changeShortcut, title] separated by ": "),
+      $asking (labels $recordShortcut)
+    ])) sending U8String as {
+      preferring (PreferenceChange [$shortcut (ChosenShortcut [$name name, $keys _])])
+    },
+    ($button [
+      $class "icon",
+      $ariaLabel ([labels $resetShortcut, title] separated by ": "),
+      $title (labels $resetShortcut),
+      $onclick (preferring (PreferenceChange [$usualShortcut name]))
+    ] "↺") when (not (keys equals (usual keys of name))),
+    ($p [$class "warning", $role "alert"] ([labels $shortcutUsed, (others map {name of _ in labels}) separated by ", "] separated by "")) when ((length of others) greater than 0)
+  ]
+}.
+
+core {shortcuts of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $device) $preferences → preferences.
+  sheet (labels $shortcuts) in labels closed by (closing) around [
+    $p [$class "quiet"] (labels $notAShortcut),
+    $ul [$class "actions"] ((shortcut names) map {shortcut _ with preferences in labels}),
+    $button [
+      $class "wide",
+      $onclick (preferring (PreferenceChange [$usualShortcuts nothing]))
+    ] (labels $resetShortcuts)
+  ]
+}.

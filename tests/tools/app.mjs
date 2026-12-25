@@ -100,7 +100,12 @@ export async function openPage(address, options = {}) {
 
     close() { this.isClosed = true; this.request.destroy(); }
   };
-  globalThis.fetch = (path, { method, body }) => ask(path, { method, body });
+  globalThis.fetch = async (path, { method, body } = {}) => {
+    // A module asks for a file beside it, which here is on the disk, and in a browser on the server.
+    const isFile = path instanceof URL && path.protocol === 'file:';
+    const answer = await ask(isFile ? path.href.slice(new URL('../../ui', import.meta.url).href.length) : path, { method, body });
+    return { ...answer, ok: answer.status === 200, statusText: '', json: async () => JSON.parse(answer.text) };
+  };
   globalThis.addEventListener = () => {};
   globalThis.scrollTo = () => {};
   globalThis.location = Object.assign(new URL(site.origin), { assign() {}, reload() {} });

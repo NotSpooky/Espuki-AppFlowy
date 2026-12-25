@@ -44,7 +44,7 @@ async function inMenu(page, name, action) {
 const pageFiles = async (folder) => (await readdir(join(folder, 'pages'))).sort();
 
 const tests = {
-  async 'should keep the tree, the open page and the theme after the app starts again'() {
+  async 'should keep the tree and the open page after the app starts again'() {
     const folder = await newFolder();
     let now = await open(folder);
     assert.deepEqual(now.page.tree(), ['Getting started']);
@@ -52,15 +52,9 @@ const tests = {
     await add(now.page, 'Two', 'One');
     await add(now.page, 'Three', 'Two');
     assert.deepEqual(now.page.tree(), ['One', ' Two', '  Three', 'Getting started']);
-    now.page.press('Theme Mode');
-    await now.page.until(() => now.page.has('Dark Mode'), 'the themes');
-    now.page.press('Dark Mode');
-    const theme = () => now.page.all((node) => node.hasAttribute('data-theme'))[0].getAttribute('data-theme');
-    await now.page.until(() => theme() === 'dark', 'the dark theme');
     now = await again(now, folder);
     assert.deepEqual(now.page.tree(), ['One', ' Two', '  Three', 'Getting started']);
     assert.equal(now.page.field('Page name').value, 'Three');
-    assert.equal(theme(), 'dark');
     await now.app.stop();
   },
 
@@ -450,12 +444,9 @@ const tests = {
   async 'should keep damaged settings under another name and say so'() {
     const folder = await newFolder();
     let now = await open(folder);
-    now.page.press('Theme Mode');
-    await now.page.until(() => now.page.has('Dark Mode'), 'the themes');
-    now.page.press('Dark Mode');
     await now.page.leave();
     await now.app.stop();
-    const damaged = (await readFile(join(folder, 'settings.txt'), 'utf8')).replace('dark', 'pink');
+    const damaged = (await readFile(join(folder, 'settings.txt'), 'utf8')).replace('expanded', 'expand').replace('last', 'first');
     await writeFile(join(folder, 'settings.txt'), damaged);
     now = await open(folder);
     assert(now.page.has('The settings could not be read'));

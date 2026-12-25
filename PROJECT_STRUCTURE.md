@@ -130,7 +130,10 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
   read something, all of them stay for another start.
 - The version of the form is 3. Version 1 only had documents, and version 2 no tables, columns, images or looks of blocks.
   Their files open as they are, and the next save writes them in the new form.
-- Settings that the app cannot read get another name in the same folder, and the person sees which one.
+- `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
+  workspace, because they are for all of them.
+- Settings, preferences and lists that the app cannot read get another name in the same folder, and the person sees which
+  one.
 
 ## backend (Espuki)
 
@@ -192,7 +195,11 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `texts.espuki` | Texts without a difference between large and small letters, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
 | `emojis.espuki` | The emojis for the icons |
-| `labels.espuki` | Every text for people |
+| `labels.espuki` | Every text for people, in English |
+| `spoken_languages.espuki` | The languages of the app, and the texts of the one that the person chose |
+| `named_days.espuki` | Days and months in the language of the person |
+| `preferences.espuki` | What a person prefers: colors, letters, dates and shortcuts, with their limits |
+| `settings_view.espuki` | The settings and the shortcuts |
 | `json_values.espuki` | The values of the app as JSON and back |
 | `kept.espuki` | The form of the files, their codes and their versions |
 | `page_view.espuki` | The whole page, the bar, the title, the trash and the notices |
@@ -226,6 +233,11 @@ windows, processes or paths.
 | `picker.js` | A button that picks a file of the person |
 | `edge.js` | The edge of the tree, which changes its width |
 | `keys.js` | The shortcuts of the whole app |
+| `shortcut.js` | A button of the settings that waits for new keys |
+| `preferences.js` | Gives the letters of the person to the styles, and brings the texts of their language |
+| `translations` | The texts of the other languages, which `tools/translations.mjs` takes from the original |
+| `days.js` | The days of a document as the person chose, and the names of months and days that the browser has |
+| `direction.js` | The side where a line starts |
 | `save_file.js` | A button that gives the person a file of theirs again |
 | `files.js` | Reads a CSV file of the person, and gives them one |
 | `app.css` | The themes, and the page for wide and small screens |
@@ -259,6 +271,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
 | `conversions.espuki` | Another type for a field, with the results of the original |
 | `known_workspaces.espuki` | The list of workspaces, and paths that are no folder |
+| `preferences.espuki` | The limits of the preferences, shortcuts with the same keys, and texts in other languages |
 | `trails.espuki` | Tabs, and the ways back and forward |
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
@@ -267,7 +280,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `changes.espuki` | Undo, redo and saving after random actions |
 | `lists.espuki`, `safety.espuki` in `tests/proofs` | Proofs for all values: a splice has an inverse, names of pages stay in their folder, no link runs code |
 | `csv.espuki` | CSV files, and cells that a spreadsheet would run |
-| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
+| `writing.mjs`, `blocks.mjs`, `mentions.mjs`, `media.mjs`, `pages.mjs`, `workspace.mjs`, `workspaces.mjs`, `databases.mjs`, `calendar.mjs`, `inner.mjs`, `search.mjs`, `settings.mjs`, `window.mjs` | A person uses the app over its real server or the messages of the window |
 | `random.mjs` | Random writing at full speed, and random presses in databases: the page ends with what the disk has |
 | `docs.mjs` | Whether the documents name what is there |
 | `tests/tools/outline.espuki`, `tests/tools/block_words.espuki`, `tests/tools/page_parts.espuki`, `tests/tools/sheet.espuki` | Documents and databases as texts |
@@ -278,7 +291,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 ## tools
 
 `tools/large.espuki` makes a large workspace in an empty folder, and `tools/measure.mjs` measures the app with it. They
-are not in `tests`, because `espuki test` runs every program there.
+are not in `tests`, because `espuki test` runs every program there. `tools/translations.mjs` takes the texts of the other
+languages from the original.
 
 ## Contracts
 
@@ -293,6 +307,8 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `picture-widget` | What `cell_view.espuki` gives to `ui/picture.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |
+| `shortcut-recorder` | What `settings_view.espuki` gives to `ui/shortcut.js` |
+| `language-words` | What `page_view.espuki` gives to `ui/preferences.js`, and the texts of a language that it sends back |
 | `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |
 | `database-parts` | The parts with the names of blocks that `editor_view.espuki` gives and `ui/editor.js` puts in the blocks of databases |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |

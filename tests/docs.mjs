@@ -1,11 +1,12 @@
 // Checks that the documents still describe the repository: the files that they name exist, every file of the code is in
-// PROJECT_STRUCTURE.md, and each contract has a row there and at least two files.
+// PROJECT_STRUCTURE.md, each contract has a row there and at least two files, and COVERAGE.md says how much each language has.
 //
 //   node tests/docs.mjs
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dayWords } from '../ui/days.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
@@ -29,6 +30,18 @@ for (const row of read('COVERAGE.md').split('\n').filter((line) => line.startsWi
   const named = [...check.matchAll(/`([\w./-]+\.(?:espuki|mjs))`/g)].map(([, name]) => name);
   if (state === 'done' && named.length === 0) problems.push(`COVERAGE.md says that something is done without the check: ${row}`);
   for (const name of named) if (!existsSync(join(root, 'tests', name)) && !existsSync(join(root, 'tests/proofs', name))) problems.push(`COVERAGE.md names the test ${name}, which is not there.`);
+}
+
+// The table of the languages has what the files of the translations have.
+const labels = read('backend/labels.espuki');
+const isOfDay = new Set(Object.keys(dayWords('en-US')));
+const names = [...labels.slice(labels.indexOf('core {english labels}')).matchAll(/^ {4}\$(\w+) "/gm)].map(([, name]) => name).filter((name) => !isOfDay.has(name));
+if (!read('COVERAGE.md').includes(`The app has ${names.length} texts.`)) problems.push(`COVERAGE.md does not say that the app has ${names.length} texts.`);
+for (const file of readdirSync(join(root, 'ui/translations'))) {
+  const texts = Object.keys(JSON.parse(read(`ui/translations/${file}`)));
+  for (const name of texts) if (!names.includes(name)) problems.push(`ui/translations/${file} has ${name}, which is no label.`);
+  const row = `(\`${file.slice(0, -5)}\`) | ${texts.length} | ${Math.round((texts.length * 100) / names.length)} % |`;
+  if (!read('COVERAGE.md').includes(row)) problems.push(`COVERAGE.md does not have the row ... ${row}`);
 }
 
 const tagged = new Map();

@@ -33,6 +33,31 @@ core {action U8String $name shown as U8String $icon sending (Type $event) $sent}
   ]
 }.
 
+# One of some choices of a field `select`, which a phone shows as a wheel or a list of its own.
+core {Alternative of Type $event} Type {Struct [$name U8String, $event event, $isChosen Boolean]}.
+
+# A choice that is not in the list sends the other event.
+core {
+  choice of U8String $label among (List of (Alternative of (Type $event))) $choices or (event) $other
+} (Html of event) {
+  choices numbered → listed.
+  first of listed where {(_ $item) $isChosen} → chosen.
+  $label [$class "choice"] [
+    $span [] label,
+    $select [
+      $ariaLabel label,
+      $value (chosen match [$none {""}, $some {U8String of (_ $index)}]),
+      $onchange (with text {
+        _ → text.
+        (first of listed where {(U8String of (_ $index)) equals text}) match [$some {(_ $item) $event}, $none {other}]
+      })
+    ] (listed map {
+      _ → place.
+      $option [$value (U8String of (place $index)), $selected ((place $item) $isChosen)] ((place $item) $name)
+    })
+  ]
+}.
+
 core {
   question U8String $title with U8String $hint answered by U8String $answer sending (Type $event) $accept or (event) $close in Labels $labels
 } (Html of event) {

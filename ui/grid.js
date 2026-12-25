@@ -2,6 +2,8 @@
 // edge of a column. The rows and everything else are parts of `backend/grid_view.espuki`, which draws this one, empty, in
 // the element of the grid. `backend/table_editor.espuki` says what each message does (`@contract grid-messages`).
 
+import { wayOf } from './direction.js';
+
 const DIRECTIONS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 export default function draw(element, first, send) {
@@ -67,7 +69,9 @@ export default function draw(element, first, send) {
     } else if (isCommand || event.altKey) {
       // The browser has its own shortcuts.
     } else if (key in DIRECTIONS) {
-      say(event, { moved: DIRECTIONS[key] });
+      const isSide = key === 'ArrowLeft' || key === 'ArrowRight';
+      // The program calls the cell before another one `left`.
+      say(event, { moved: isSide && wayOf(grid) === -1 ? { ArrowLeft: 'right', ArrowRight: 'left' }[key] : DIRECTIONS[key] });
     } else if (key === 'Enter' || (key === ' ' && target === grid)) {
       say(event, 'entered');
     } else if (key === 'Backspace' || key === 'Delete') {
@@ -109,7 +113,7 @@ export default function draw(element, first, send) {
 
   function pull(event) {
     if (dragged === null) return;
-    dragged.next = Math.round(Math.min(1200, Math.max(60, dragged.width + event.clientX - dragged.from)));
+    dragged.next = Math.round(Math.min(1200, Math.max(60, dragged.width + wayOf(grid) * (event.clientX - dragged.from))));
     const { columns, place, next } = dragged;
     grid.style.setProperty('--columns', columns.map((column, at) => (at === place ? `${next}px` : column)).join(' '));
   }

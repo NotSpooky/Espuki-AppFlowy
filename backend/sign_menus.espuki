@@ -1,5 +1,7 @@
 # The items of the menus that a sign opens: blocks for `/`, pages and days for `@`, and emojis for `:`. The limits and the
 # words are the ones of the original (`slash_menu_items`, `inline_actions/handlers`).
+import "named_days.espuki" only [{_ as _ in _}].
+
 import "lists.espuki" only [{_ is there}].
 
 import "blocks.espuki" only [{new _ around _}, BlockContent, {_ can hold _}].
@@ -40,7 +42,9 @@ Struct [
   $workspace Workspace,
   # The page of the document, which its own menu does not offer.
   $page PageId?,
-  $today Day
+  $today Day,
+  # How the days look in the text.
+  $dates DateFormat
 ] → MenuSource.
 
 core {mention choice U8String $name shown as U8String $icon of Mention $mention} KindChoice {
@@ -114,7 +118,7 @@ core {days for U8String $search from MenuSource $source} (List of KindChoice) {
     $none {shown},
     $some {
       [
-        mention choice (_ as (DateFormat [$friendly nothing])) shown as "📅" of (Mention [$day _])
+        mention choice (_ as (source $dates) in labels) shown as "📅" of (Mention [$day _])
       ] followed by shown
     }
   ]

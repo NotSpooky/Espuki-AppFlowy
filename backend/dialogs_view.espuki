@@ -36,6 +36,8 @@ import "state.espuki".
 
 import "sheets_view.espuki".
 
+import "settings_view.espuki" only [{settings of _}, {shortcuts of _}].
+
 import "page_names.espuki" only [{icon of _}, {name of _ in _}].
 
 import "tree_view.espuki" only [{sign of the space _}, {opening of dialog _}].
@@ -195,7 +197,7 @@ core {name of KnownWorkspace $known in Labels $labels} U8String {
 
 core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
   app $labels → labels.
-  app $known → all.
+  (app $device) $known → all.
   known $id → id.
   id equals (all $open) → isOpen.
   name of known in labels → name.
@@ -225,7 +227,7 @@ core {question about a folder that moves Boolean $isMove} AppEvent {
 
 core {workspaces in App $app} (Html of AppEvent) {
   app $labels → labels.
-  app $known → known.
+  (app $device) $known → known.
   sheet (labels $workspaces) in labels around [
     $ul [$class "actions"] ((all of known) map {item of _ in app}),
     $ul [$class "actions"] [
@@ -478,29 +480,6 @@ core {search for Finding $finding in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {theme choices with Theme $chosen in Labels $labels} (Html of AppEvent) {
-  [
-    ThemeChoice [$theme (Theme [$system nothing]), $name (labels $systemTheme)],
-    ThemeChoice [$theme (Theme [$light nothing]), $name (labels $lightTheme)],
-    ThemeChoice [$theme (Theme [$dark nothing]), $name (labels $darkTheme)]
-  ] → choices.
-  sheet (labels $theme) in labels around [
-    $ul [$class "actions"] (choices map {
-      _ → choice.
-      (choice $theme) equals chosen → isChosen.
-      $li [] [
-        $button [
-          $class ["wide", "chosen" when isChosen],
-          $ariaPressed isChosen,
-          $onclick (AppEvent [$themed (choice $theme)])
-        ] (choice $name)
-      ]
-    })
-  ]
-}.
-
-Struct [$theme Theme, $name U8String] → ThemeChoice.
-
 core {dialog of App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $dialog) match [
@@ -519,7 +498,8 @@ core {dialog of App $app} (Html of AppEvent) {
     $restoreAll {
       question (labels $restoreAllQuestion) with (labels $restoreAllHint) answered by (labels $restoreAll) sending (AppEvent [$restoredAll nothing]) in labels
     },
-    $theme {theme choices with ((app $settings) $theme) in labels},
+    $settings {settings of app},
+    $shortcuts {shortcuts of app},
     $cover {cover of _ in labels},
     $export {export with (_ $file) in labels},
     $find {search for _ in app},

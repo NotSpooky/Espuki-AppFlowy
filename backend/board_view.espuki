@@ -1,4 +1,6 @@
 # The board of a database: a column for each group with its cards. A card moves with a drag or with its menu.
+import "named_days.espuki" only [{_ as _ in _}, {month and year of _ in _}].
+
 import "arranging.espuki" only [Group].
 
 import "cell_view.espuki".
@@ -44,18 +46,23 @@ core {name of Day $day near Day $today in Labels $labels} U8String {
     [$key 2, $value (labels $nextSevenDays)],
     [$key 8, $value (labels $nextThirtyDays)]
   ] → names.
-  (names at distance) match [$some {_}, $none {month of day}]
+  (names at distance) match [$some {_}, $none {month and year of day in labels}]
 }.
 
 core {name of Day $day by DateGrouping $dates at Day $today in Labels $labels} U8String {
   DateFormat [$friendly nothing] → format.
   dates match [
     $relative {name of day near today in labels},
-    $day {day as format},
+    $day {day as format in labels},
     $week {
-      [labels $weekOf, day as format, "-", (day moved by 6) as format] separated by " "
+      [
+        labels $weekOf,
+        day as format in labels,
+        "-",
+        (day moved by 6) as format in labels
+      ] separated by " "
     },
-    $month {month of day},
+    $month {month and year of day in labels},
     $year {U8String of ((date of day) $year)}
   ]
 }.

@@ -1,0 +1,226 @@
+# What a person prefers on this device, for all of their workspaces: colors, letters, dates, the language and the shortcuts. A
+# preference that the person did not choose is nothing, and the app decides it.
+import "database.espuki" only [WeekStart].
+
+import "moments.espuki" only [DateFormat, TimeFormat].
+
+Sum [$system Nothing, $light Nothing, $dark Nothing] → Theme.
+
+# The themes with colors of the original (`packages/flowy_infra/lib/colorscheme`).
+Sum [$usual Nothing, $dandelion Nothing, $lemonade Nothing, $lavender Nothing] → ColorTheme.
+
+# --- Shortcuts ---
+
+# What a person can do with some keys.
+Sum [
+  $search Nothing,
+  $settings Nothing,
+  $newPage Nothing,
+  $back Nothing,
+  $forward Nothing,
+  $switchTheme Nothing,
+  $bold Nothing,
+  $italic Nothing,
+  $underline Nothing,
+  $strikethrough Nothing,
+  $code Nothing,
+  $undo Nothing,
+  $redo Nothing,
+  $find Nothing
+] → ShortcutName.
+
+core {shortcut names} (List of ShortcutName) {
+  [
+    ShortcutName [$search nothing],
+    ShortcutName [$settings nothing],
+    ShortcutName [$newPage nothing],
+    ShortcutName [$back nothing],
+    ShortcutName [$forward nothing],
+    ShortcutName [$switchTheme nothing],
+    ShortcutName [$bold nothing],
+    ShortcutName [$italic nothing],
+    ShortcutName [$underline nothing],
+    ShortcutName [$strikethrough nothing],
+    ShortcutName [$code nothing],
+    ShortcutName [$undo nothing],
+    ShortcutName [$redo nothing],
+    ShortcutName [$find nothing]
+  ]
+}.
+
+# The keys of the original, in the form of `ui/keys.js`: `Ctrl`, `Alt` and `Shift` in this order, and then the key.
+core {usual keys of ShortcutName $name} (List of U8String) {
+  name match [
+    $search {["Ctrl+P"]},
+    $settings {["Ctrl+,"]},
+    $newPage {["Ctrl+Alt+N"]},
+    $back {["Ctrl+["]},
+    $forward {["Ctrl+]"]},
+    $switchTheme {["Ctrl+Shift+L"]},
+    $bold {["Ctrl+B"]},
+    $italic {["Ctrl+I"]},
+    $underline {["Ctrl+U"]},
+    $strikethrough {["Ctrl+Shift+S"]},
+    $code {["Ctrl+E"]},
+    $undo {["Ctrl+Z"]},
+    $redo {["Ctrl+Shift+Z", "Ctrl+Y"]},
+    $find {["Ctrl+F"]}
+  ]
+}.
+
+Struct [$name ShortcutName, $keys U8String] → ChosenShortcut.
+
+# --- All of them ---
+
+Struct [
+  $theme Theme?,
+  $colors ColorTheme?,
+  # The code of a language of `spoken_languages.espuki`.
+  $language U8String?,
+  # The name of a family of letters that the device has.
+  $font U8String?,
+  # In pixels: the size of the letters of a document, and its width.
+  $textSize NaturalNumber?,
+  $pageWidth NaturalNumber?,
+  $dates DateFormat?,
+  $times TimeFormat?,
+  $weekStart WeekStart?,
+  $treeWidth NaturalNumber?,
+  # Only the ones that are not the usual ones.
+  $shortcuts (List of ChosenShortcut)
+] → Preferences.
+
+core {no preferences} Preferences {
+  Preferences [
+    $theme nothing,
+    $colors nothing,
+    $language nothing,
+    $font nothing,
+    $textSize nothing,
+    $pageWidth nothing,
+    $dates nothing,
+    $times nothing,
+    $weekStart nothing,
+    $treeWidth nothing,
+    $shortcuts []
+  ]
+}.
+
+Sum [
+  $theme Theme,
+  $colors ColorTheme,
+  $language U8String,
+  $font U8String,
+  $textSize NaturalNumber,
+  $pageWidth NaturalNumber,
+  $dates DateFormat,
+  $times TimeFormat,
+  $weekStart WeekStart,
+  $treeWidth NaturalNumber,
+  $shortcut ChosenShortcut,
+  # What the app decides again.
+  $usualShortcut ShortcutName,
+  $usualShortcuts Nothing,
+  $usualDocuments Nothing
+] → PreferenceChange.
+
+# --- Their limits ---
+
+core {NaturalNumber $number from NaturalNumber $least to NaturalNumber $most} NaturalNumber {
+  (number less than least) match [
+    $true {least},
+    $false {(number greater than most) match [$true {most}, $false {number}]}
+  ]
+}.
+
+core {usual text size} NaturalNumber {16}.
+
+core {usual page width} NaturalNumber {800}.
+
+core {usual width of the tree} NaturalNumber {268}.
+
+# The name of a family of letters goes to the styles of the page, so it only has letters, digits, spaces and `-`.
+core {font named U8String $text} U8String? {
+  (List of Char) of text; keep {
+    _ → letter.
+    NaturalNumber of letter → code.
+    ((letter at least "a") and (letter at most "z")) or ((letter at least "A") and (letter at most "Z")) → isLatin.
+    (isLatin or ((letter at least "0") and (letter at most "9"))) or ((code at least 192) or ([" ", "-"] contains (U8String of ((List of Char) of [letter]))))
+  }; first 60 of _; U8String of _ → name.
+  (((name split by " ") separated by "") equals "") match [$true {nothing}, $false {name}]
+}.
+
+core {Preferences $preferences without the keys of ShortcutName $name} Preferences {
+  preferences with [$shortcuts ((preferences $shortcuts) keep {not ((_ $name) equals name)})]
+}.
+
+# Whether a combination can be a shortcut: a letter alone writes, and some keys always have the same work.
+core {keys U8String $keys can be a shortcut} Boolean {
+  keys split by "+" → parts.
+  ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+Shift+V", "Ctrl+X", "Ctrl+Enter"] contains keys → isTaken.
+  (1 through 12) map {["F", U8String of _] separated by ""} → functionKeys.
+  ((parts contains "Ctrl") or (parts contains "Alt")) or (functionKeys contains keys) → hasCommand.
+  # The key after the others: `Ctrl+` has none, and `Ctrl++` has the key `+`.
+  (hasCommand and (not isTaken)) and (((length of parts) at most 5) and ((length of ((List of Char) of keys)) at most 40))
+}.
+
+core {Preferences $preferences after PreferenceChange $change} Preferences {
+  change match [
+    $theme {preferences with [$theme _]},
+    $colors {preferences with [$colors _]},
+    $language {preferences with [$language _]},
+    $font {preferences with [$font (font named _)]},
+    # The limits of the original (`editor_style.dart`, `font_size_stepper.dart`).
+    $textSize {preferences with [$textSize (_ from 8 to 24)]},
+    $pageWidth {preferences with [$pageWidth (_ from 480 to 1920)]},
+    $dates {preferences with [$dates _]},
+    $times {preferences with [$times _]},
+    $weekStart {preferences with [$weekStart _]},
+    $treeWidth {preferences with [$treeWidth (_ from 200 to 560)]},
+    $shortcut {
+      _ → chosen.
+      preferences without the keys of (chosen $name) → left.
+      (keys (chosen $keys) can be a shortcut) match [
+        $false {preferences},
+        $true {
+          ((usual keys of (chosen $name)) equals [chosen $keys]) match [
+            $true {left},
+            $false {left with [$shortcuts ((left $shortcuts) followed by [chosen])]}
+          ]
+        }
+      ]
+    },
+    $usualShortcut {preferences without the keys of _},
+    $usualShortcuts {preferences with [$shortcuts []]},
+    $usualDocuments {preferences with [$font nothing, $textSize nothing, $pageWidth nothing]}
+  ]
+}.
+
+# --- The keys of now ---
+
+core {keys of ShortcutName $name in Preferences $preferences} (List of U8String) {
+  (first of (preferences $shortcuts) where {(_ $name) equals name}) match [$none {usual keys of name}, $some {[_ $keys]}]
+}.
+
+# The other shortcuts that have some of the same keys. The first one of the list gets them, so the person has to know it.
+core {shortcuts with the keys of ShortcutName $name in Preferences $preferences} (List of ShortcutName) {
+  keys of name in preferences → own.
+  (shortcut names) keep {(not (_ equals name)) and ((keys of _ in preferences) any {own contains _})}
+}.
+
+# Every combination of keys with what it does. When two are the same, only the first one is there.
+Struct [$keys U8String, $name ShortcutName] → BoundKeys.
+
+core {bound keys in Preferences $preferences} (List of BoundKeys) {
+  flattened ((shortcut names) map {
+    _ → name.
+    (keys of name in preferences) map {BoundKeys [$keys _, $name name]}
+  }) → all.
+  all fold from ((List of BoundKeys) of []) {
+    _ → step.
+    ((step $accumulated) any {(_ $keys) equals ((step $item) $keys)}) match [
+      $true {step $accumulated},
+      $false {(step $accumulated) followed by [step $item]}
+    ]
+  }
+}.

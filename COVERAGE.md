@@ -94,7 +94,7 @@ The paths in the column "Original" are short:
 | Find and replace | `editor/find_and_replace` | done | `pages.mjs`: with or without the same capital letters, one by one or all at once |
 | Cover of a page | `editor/header/document_cover_widget.dart` | part | `pages.mjs`: a color, a gradient or an image of the person. No photos of Unsplash, which need its site |
 | Menu of the right click | `editor/context_menu` | not yet | |
-| Shortcuts that a person can change | `lib/workspace/presentation/settings/pages/settings_shortcuts_view.dart` | not yet | |
+| Shortcuts that a person can change | `lib/workspace/presentation/settings/pages/settings_shortcuts_view.dart` | part | `preferences.espuki`, `settings.mjs`: 14 shortcuts, with a warning when two have the same keys. The other keys of the text and the ones of a grid stay as they are |
 
 ## Files
 
@@ -138,11 +138,11 @@ The paths in the column "Original" are short:
 
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
-| Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | part | `workspace.mjs` checks that the choice stays. Nobody has seen the colors |
-| Other color themes, own themes | `lib/workspace/presentation/settings/widgets/theme_upload` | not yet | |
-| Language of the app | `frontend/resources/translations` | not yet | |
-| Font, size and width of a document | `lib/plugins/document/presentation/editor_style.dart` | not yet | |
-| Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | not yet | |
+| Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | part | `settings.mjs` checks that the choice stays. Nobody has seen the colors |
+| Other color themes, own themes | `packages/flowy_infra/lib/colorscheme`, `lib/workspace/presentation/settings/widgets/theme_upload` | part | `settings.mjs`: the three of the original, with darker words where its yellow and violet are hard to read. No files with own themes |
+| Language of the app | `frontend/resources/translations` | part | `preferences.espuki`, `settings.mjs`: 34 languages, also from right to left. "Languages" has how much of the texts each one has |
+| Font, size and width of a document | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. No height of the lines |
+| Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | part | `preferences.espuki`, `settings.mjs`: for the days in a text and for new calendars. A field of a database has its own format |
 | Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person writes the path, because a page of a browser cannot choose a folder of the computer |
 | Reminders and notifications | `lib/user/application/reminder` | not yet | |
 
@@ -162,10 +162,54 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 | Home with recent pages, favorites and spaces in tabs | `home/tab`, `home/recent_folder` | not yet | |
 | Slide a page to see its actions | `page_item/mobile_slide_action_button.dart` | not yet | |
 | Style of a page: cover, icon, font, spacing | `editor/page_style` of the plugins | not yet | |
-| Search | `search` | not yet | |
+| Search | `search` | part | `search.mjs`. No check looks at the styles |
 | Databases on a small screen: sheets for fields, cells and rows | `database` | part | `databases.mjs` uses the page of a row and the button for a new one with a keyboard on a screen. No check looks at the styles, and nobody has tried a phone |
-| Settings: appearance, language, font | `setting` | not yet | |
+| Settings: appearance, language, font | `setting` | part | `settings.mjs`. No check looks at the styles |
 | Notifications | `notifications` | later | They need the server for what happens on other devices |
+
+## Languages
+
+The app has 480 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
+words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
+database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
+original.
+
+| Language | Texts | Part of our texts |
+| --- | --- | --- |
+| English (GB) (`en-GB`) | 338 | 70 % |
+| 繁體中文 (`zh-TW`) | 337 | 70 % |
+| 한국어 (`ko-KR`) | 336 | 70 % |
+| русский (`ru-RU`) | 336 | 70 % |
+| العربية (`ar-SA`) | 335 | 70 % |
+| 日本語 (`ja-JP`) | 326 | 68 % |
+| Türkçe (`tr-TR`) | 326 | 68 % |
+| Français (FR) (`fr-FR`) | 325 | 68 % |
+| ไทย (`th-TH`) | 323 | 67 % |
+| Tiếng Việt (`vi-VN`) | 307 | 64 % |
+| मराठी (`mr-IN`) | 303 | 63 % |
+| українська (`uk-UA`) | 303 | 63 % |
+| Deutsch (`de-DE`) | 302 | 63 % |
+| עברית (`he`) | 301 | 63 % |
+| 简体中文 (`zh-CN`) | 293 | 61 % |
+| Español (`es-VE`) | 269 | 56 % |
+| Italiano (`it-IT`) | 265 | 55 % |
+| Português (`pt-BR`) | 246 | 51 % |
+| Français (CA) (`fr-CA`) | 245 | 51 % |
+| Čeština (`cs-CZ`) | 239 | 50 % |
+| Polski (`pl-PL`) | 228 | 48 % |
+| Bahasa Indonesia (`id-ID`) | 211 | 44 % |
+| کوردی سۆرانی (`ckb-KU`) | 203 | 42 % |
+| አማርኛ (`am-ET`) | 195 | 41 % |
+| Português (PT) (`pt-PT`) | 194 | 40 % |
+| Català (`ca-ES`) | 184 | 38 % |
+| हिन्दी (`hin`) | 183 | 38 % |
+| اردو (`ur`) | 181 | 38 % |
+| فارسی (`fa`) | 171 | 36 % |
+| Euskera (`eu-ES`) | 156 | 33 % |
+| Svenska (`sv-SE`) | 154 | 32 % |
+| Magyar (`hu-HU`) | 153 | 32 % |
+| Ελληνικά (`el-GR`) | 94 | 20 % |
 
 ## What is different on purpose
 

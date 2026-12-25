@@ -1130,11 +1130,16 @@ core {TableEditor $editor with what Layout $layout needs named in LayoutWords $w
 }.
 
 # The names of the fields that a layout makes when there is none for it.
-Struct [$status U8String, $options (List of U8String), $date U8String] → LayoutWords.
+Struct [
+  $weekStart WeekStart,
+  $status U8String,
+  $options (List of U8String),
+  $date U8String
+] → LayoutWords.
 
 # A view that had the layout before keeps its field.
 core {
-  ViewSettings $settings as Layout $layout with FieldId? $field in Database $database
+  ViewSettings $settings as Layout $layout with FieldId? $field in Database $database and weeks from WeekStart $start
 } ViewSettings {
   settings with [$layout layout] → laid.
   field match [
@@ -1147,7 +1152,10 @@ core {
           ((laid $grouping) is there) match [$true {laid}, $false {laid with [$grouping (grouping by wanted)]}]
         },
         $calendar {
-          ((field with the days of laid in database) is there) match [$true {laid}, $false {laid with [$calendar (calendar of wanted)]}]
+          ((field with the days of laid in database) is there) match [
+            $true {laid},
+            $false {laid with [$calendar ((calendar of wanted) with [$start start])]}
+          ]
         }
       ]
     }
@@ -1177,7 +1185,7 @@ core {
   ] → fresh.
   View [
     $id id,
-    $settings (fresh as layout with (made $field) in database),
+    $settings (fresh as layout with (made $field) in database and weeks from (words $weekStart)),
     $rows (first $rows)
   ] → view.
   (ready with [$names ((made $names) after giving 1), $panel (no table panel), $view id]) doing ((made $operations) followed by [
@@ -1197,7 +1205,7 @@ core {
   ready with what layout needs named in words → made.
   ((ready $database) after all of (made $operations))! → database.
   (view ((open view of ready) $id) of database)! → view.
-  (ready with [$names (made $names), $panel (no table panel)]) doing ((made $operations) followed by (setting view to ((view $settings) as layout with (made $field) in database))) at now
+  (ready with [$names (made $names), $panel (no table panel)]) doing ((made $operations) followed by (setting view to ((view $settings) as layout with (made $field) in database and weeks from (words $weekStart)))) at now
 }.
 
 core {TableEditor $editor removing its view at Moment $now} TableEditor {

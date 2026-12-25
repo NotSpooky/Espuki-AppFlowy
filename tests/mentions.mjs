@@ -37,14 +37,14 @@ const tests = {
       writer.type('@2026-02-03');
       await page.until(() => page.panel('Link to page')?.textContent.includes('Feb 03, 2026'), 'the day');
       writer.press('Enter');
-      await page.until(() => page.outline() === 'p @Feb 3, 2026', 'the mention');
+      await page.until(() => page.outline() === 'p @Feb 03, 2026', 'the mention');
       page.all('[data-mention="day"]')[0].dispatch('click');
       await page.until(() => page.panel('Date'), 'the panel of the day');
       const field = page.field('Select date');
       assert.equal(field.value, '2026-02-03');
       field.value = '2026-03-04';
       field.dispatch('change');
-      await page.until(() => page.plain() === 'p @Mar 4, 2026', 'the other day');
+      await page.until(() => page.plain() === 'p @Mar 04, 2026', 'the other day');
     });
   },
 
