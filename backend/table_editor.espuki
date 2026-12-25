@@ -3,6 +3,8 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "maps" only [{last value for each key in _}].
+
 import "texts" only [{trimmed _}].
 
 import "optionals" only [{values in _}, {_ has a value}].
@@ -324,11 +326,13 @@ core {arrangement of View $view in Database $database at Day $today} Arrangement
     $rows rows,
     $groups groups,
     $calendar calendar,
-    $results ((settings $calculations) fold from ((Map [$key FieldId, $value U8String]) of []) {
-      _ → step.
-      step $item → wanted.
-      (step $accumulated) with (wanted $field) as (result of (wanted $calculation) for rows in ((field (wanted $field) of database)! $column) of database)
-    })
+    $results (last value for each key in ((settings $calculations) map {
+      _ → wanted.
+      [
+        $key (wanted $field),
+        $value (result of (wanted $calculation) for rows in ((field (wanted $field) of database)! $column) of database)
+      ]
+    }))
   ]
 }.
 

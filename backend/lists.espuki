@@ -1,6 +1,8 @@
 # Operations on lists that the language does not have, for items of any type.
 
 # The items that a splice of `count` items at a position takes out.
+import "sets" only [{_ has _}, {set of _}].
+
 import "optionals" only [{_ or _}].
 
 import "algorithms" only [{_ with _ in the place of _ at _}].
@@ -17,15 +19,12 @@ core {position in (List of (Type $item)) $items of (item) $wanted} NaturalNumber
 }.
 
 # Whether no name is there twice.
-core {(List of (Type $name)) $names are different} Boolean {
-  length of (names fold from ((Map [$key name, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true}) → count.
-  count equals (length of names)
-}.
+core {(List of (Type $name)) $names are different} Boolean {(length of (set of names)) equals (length of names)}.
 
 # Whether two lists have the same names, each one once, in any order.
 core {(List of (Type $name)) $names are the ones of (List of name) $others} Boolean {
-  others fold from ((Map [$key name, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → known.
-  (((length of names) equals (length of others)) and (names are different)) and (names all {(known at _) equals true})
+  set of others → known.
+  (((length of names) equals (length of others)) and (names are different)) and (names all {known has _})
 }.
 
 # The item right before another one, or nothing for the first one.

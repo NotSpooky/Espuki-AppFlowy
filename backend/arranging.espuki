@@ -1,6 +1,8 @@
 # What a view of a database shows: the rows that its filters let pass, in the order of its sorts, in their groups, and the
 # calculations below its columns. The rules are the ones of the original (`services/filter`, `services/sort`,
 # `services/group` and `services/calculations` of `rust-lib/flowy-database2`).
+import "maps" only [{last value for each key in _}].
+
 import "optionals" only [{values in _}, {_ has a value}, {_ or _}].
 
 import "texts" only [{_ has the text _}, {lowercase of _}].
@@ -613,7 +615,7 @@ core {
     $false {keys},
     $true {
       # The first row with a text comes last here, so its place is the one that stays.
-      (reversed (rows numbered)) fold from ((Map [$key U8String, $value NaturalNumber]) of []) {(_ $accumulated) with (((_ $item) $item) $text) as ((_ $item) $index)} → places.
+      last value for each key in ((reversed (rows numbered)) map {[$key ((_ $item) $text), $value (_ $index)]}) → places.
       keys sorted by {(places at (text of _))!}
     }
   ]

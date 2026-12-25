@@ -3,8 +3,15 @@
 # `files`.
 #
 # A whole file goes to a new one first, which then takes the place of the old one in one step, after the disk has it. So
-# a crash or a full disk leaves the old file or the new one. A change is a line at the end of a file. When only a part of
+# a crash or a full disk leaves the old file or the new one (`replace file _ with _` of the library). A change is a line at the end of a file. When only a part of
 # the line gets there, the reader leaves it out (`kept.espuki`), and the next save writes the whole file.
+import "files" only [
+  {_ and then _},
+  {sync the folder _ to the disk},
+  {replace file _ with _ through _},
+  {folder of _}
+].
+
 import "results" only [{failed with _}, {succeeded with _}].
 
 import "c".
@@ -12,6 +19,7 @@ import "c".
 import "known_workspaces.espuki" only [DataFolder].
 
 import "streams" only [
+  {print _ to the standard error},
   {all bytes of _},
   {byte list},
   {message of _},
@@ -20,12 +28,7 @@ import "streams" only [
   {write _ to _}
 ].
 
-core {file system} CLibrary {
-  CLibrary [
-    $name "c",
-    $headers ["stdio.h", "stdlib.h", "unistd.h", "fcntl.h", "sys/stat.h", "sys/file.h"]
-  ]
-}.
+core {file system} CLibrary {CLibrary [$name "c", $headers ["stdio.h", "sys/stat.h", "sys/file.h"]]}.
 
 # The name of a file inside the folder, which only code of the app makes.
 Struct [$folder DataFolder, $name U8String] → KeptFile.
@@ -82,10 +85,6 @@ input {read KeptFile $file} (Result of FileContent) {
 
 core {number (integer32) $given} (Result of integer32) {[$succeeded given]}.
 
-input {renamed U8String $path as U8String $newPath} (Result of (integer32)) {
-  number (call "rename" of (file system) with [bytes of terminated text path, bytes of terminated text newPath] giving integer32)
-}.
-
 # The permissions 0700: only the person can read the folder.
 core {private folder} natural32 {448}.
 
@@ -98,8 +97,6 @@ input {file handle of U8String $path as U8String $mode} (Result of CAddress) {
 }.
 
 input {descriptor of CAddress $file} (Result of (integer32)) {number (call "fileno" of (file system) with [file] giving integer32)}.
-
-input {flushed (integer32) $descriptor} (Result of integer32) {number (call "fsync" of (file system) with [descriptor] giving integer32)}.
 
 input {ended handle CAddress $file} (Result of (integer32)) {number (call "fclose" of (file system) with [file] giving integer32)}.
 
@@ -127,6 +124,8 @@ core {refusal to U8String $action KeptFile $file} SaveResult {
     $failed (["The system refused to ", action, " ", path of file, "."] separated by "")
   ]
 }.
+
+core {save (Result of Nothing or SystemError) $result} SaveResult {result match [$failed {save failure _}, $succeeded {saved}]}.
 
 # Writes some text to a stream and closes it, also when the write fails.
 shell {put U8String $text in SystemStream $stream} SaveResult {
@@ -156,14 +155,9 @@ shell {receive (byte list) $bytes as the first Boolean $isFirst in KeptFile $fil
   ]; match [$failed {save failure _}, $succeeded {put the bytes bytes in _}]
 }.
 
-core {bytes or a problem (Result of (byte list) or SystemError) $read} (Result of (byte list)) {
-  read match [
-    $failed {[$failed (ValidationError [$message (message of _)])]},
-    $succeeded {[$succeeded _]}
-  ]
-}.
+core {bytes or a problem (Result of (byte list) or SystemError) $read} (Result of (byte list)) {read match [$failed {[$failed (error of _)]}, $succeeded {[$succeeded _]}]}.
 
-core {no bytes because SystemError $problem} (Result of (byte list)) {[$failed (ValidationError [$message (message of problem)])]}.
+core {no bytes because SystemError $problem} (Result of (byte list)) {[$failed (error of problem)]}.
 
 input {read bytes of KeptFile $file} (Result of (byte list)) {
   open file (file path file) to read; match [
@@ -194,14 +188,14 @@ shell {create KeptFile $file} SaveResult {
   ]
 }.
 
-core {can be opened (Result of CAddress) $opened} Boolean {opened match [$failed {false}, $succeeded {true}]}.
+core {error of SystemError $problem} ValidationError {ValidationError [$message (message of problem)]}.
 
 # Whether a file is there.
 input {existence of KeptFile $file} (Result of Boolean) {
-  file handle of (path of file) as "re"; match [
+  open file (file path file) to read; match [
     $failed {succeeded with false},
     $succeeded {
-      ended handle _; match [$failed {failed with _}, $succeeded {succeeded with true}]
+      close _; match [$failed {failed with (error of _)}, $succeeded {succeeded with true}]
     }
   ]
 }.
@@ -210,50 +204,29 @@ shell {exists KeptFile $file} Boolean {existence of file; match [$failed {throw 
 
 # Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
 shell {flush KeptFile $file} SaveResult {
-  file handle of (path of file) as "r"; match [
-    $failed {refusal to "read" file},
+  open file (file path file) to read; match [
+    $failed {save failure _},
     $succeeded {
       _ → opened.
-      descriptor of opened; match [$failed {throw (_ $message)}, $succeeded {flushed _}] → flushing.
-      ended handle opened → closing.
-      (flushing is success) match [
-        $true {(closing is success) match [$true {saved}, $false {refusal to "close" file}]},
-        $false {refusal to "keep" file}
-      ]
+      sync opened to the disk → synced.
+      close opened → closed.
+      save (synced and then closed)
     }
   ]
-}.
-
-# The folder that a file is in, whose list of files also has to reach the disk.
-core {folder around KeptFile $file} KeptFile {
-  (file $name) split by "/" → names.
-  file with [$name ((["."] followed by (names without last 1)) separated by "/")]
 }.
 
 # Gives a file another name, as one step. It takes the place of a file with that name.
 shell {rename KeptFile $file to KeptFile $other} SaveResult {
-  ((renamed (path of file) as (path of other)) is success) match [$true {flush (folder around other)}, $false {refusal to "rename" file}]
+  move file (file path file) over (file path other); match [
+    $failed {save failure _},
+    $succeeded {save (sync the folder (folder of (file path other)) to the disk)}
+  ]
 }.
 
-# Puts a text in a file in the place of what it has, as one step.
+# Puts a text in a file in the place of what it has, as one step. The new file always has the same name, so one that a crash
+# leaves goes away with the next save. No other program writes there, since this one has the folder for itself.
 shell {save U8String $text in KeptFile $file} SaveResult {
-  new version of file → fresh.
-  open file (file path fresh) to write; match [
-    $failed {save failure _},
-    $succeeded {
-      (put text in _) match [
-        $failed {failure _},
-        $saved {
-          (flush fresh) match [
-            $failed {failure _},
-            $saved {
-              ((renamed (path of fresh) as (path of file)) is success) match [$true {flush (folder around file)}, $false {refusal to "replace" file}]
-            }
-          ]
-        }
-      ]
-    }
-  ]
+  save (replace file (file path file) with text through (file path (new version of file)))
 }.
 
 core {deletion FileContent $refusal} SaveResult {refusal match [[$missing, $text] {saved}, $problem {failure _}]}.
@@ -312,13 +285,10 @@ shell {claim the folder DataFolder $folder} Claim {
   ]
 }.
 
-core {terminal} FilePath {FilePath of "/dev/stderr"}.
+core {line for the terminal U8String $line} TerminalText {TerminalText of line}.
 
 # Says something to who started the app. The standard output has the messages for the window.
 shell {tell the terminal U8String $line} Nothing {
-  open file terminal to append; match [
-    # Without a terminal there is nobody to tell.
-    $failed {nothing},
-    $succeeded {(put line in _) match [$saved {nothing}, $failed {nothing}]}
-  ]
+  # Without a terminal there is nobody to tell.
+  print (line for the terminal line) to the standard error; match [$failed {nothing}, $succeeded {nothing}]
 }.

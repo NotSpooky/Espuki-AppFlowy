@@ -1,5 +1,7 @@
 # The reminders of a workspace: every day in a text and every date in a cell that has one. The app finds them again in what a
 # person changes and in what it opens, and keeps the list in a file, so it knows them without reading all the pages.
+import "maps" only [{_ by the key _}].
+
 import "optionals" only [{_ has a value}, {values in _}].
 
 import "types" only [{_ in _}].
@@ -201,7 +203,7 @@ core {
     $false {
       (Map [$key ReminderKey, $value ReminderState]) of (before map {[$key (_ $key), $value (_ $state)]}) → states.
       # A text can name the same day two times.
-      found fold from ((Map [$key ReminderKey, $value Reminder]) of []) {(_ $accumulated) with ((_ $item) $key) as (_ $item)} → different.
+      found by the key {_ $key} → different.
       (entries of different) map {
         _ $value → reminder.
         reminder in ((states at (reminder $key)) match [

@@ -1,5 +1,7 @@
 # The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
 # the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
+import "maps" only [{last value for each key in _}].
+
 import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
 
 import "database.espuki" only [Layout].
@@ -530,7 +532,7 @@ core {copy of PageTree $tree with (Map [$key PageId, $value PageId]) $names} Pag
 core {
   duplicating PageId $page as (List of CopiedPage) $copies named U8String $name in Workspace $workspace
 } WorkspaceChange {
-  copies fold from ((Map [$key PageId, $value PageId]) of []) {(_ $accumulated) with ((_ $item) $page) as ((_ $item) $copy)} → names.
+  last value for each key in (copies map {[$key (_ $page), $value (_ $copy)]}) → names.
   copy of (tree of page in workspace) with names → tree.
   WorkspaceChange [
     $inserted [

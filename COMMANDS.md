@@ -1,6 +1,6 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `c968aa6`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `e7456f2`
 of Espuki, or a newer one.
 
 ## Check

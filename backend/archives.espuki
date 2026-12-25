@@ -1,6 +1,10 @@
 # The pages in a ZIP file that a person imports: what Notion exports, or any folders with Markdown and CSV files. The page
 # unpacks the file (`ui/archive.js`), so the paths here are only names, and no path of a stranger reaches the disk. The rules
 # are the ones of the original (`collab-importer` and `collab-database/src/template/csv.rs` of AppFlowy-Collab).
+import "sets" only [{_ has _}, {set of _}].
+
+import "maps" only [{_ by the key _}, {_ grouped by _}].
+
 import "texts" only [{lowercase of _}, {trimmed _}].
 
 import "optionals" only [{_ has a value}, {_ or _}].
@@ -87,18 +91,16 @@ core {some names of (List of U8String) $paths} U8String {
 }.
 
 core {folder U8String $name with (List of FoldedText) $texts} Folder {
-  (texts keep {(length of (_ $way)) greater than 1}) fold from ((Map [$key U8String, $value (List of FoldedText)]) of []) {
-    _ → step.
-    step $accumulated → known.
-    step $item → folded.
-    (folded $way) at 0 → first.
-    (known at first) or [] → (List of FoldedText) others.
-    known with first as (others followed by [folded with [$way ((folded $way) without first 1)]])
-  } → inside.
+  (texts keep {(length of (_ $way)) greater than 1}) grouped by {(_ $way) at 0} → inside.
   Folder [
     $name name,
     $texts (texts keep {(length of (_ $way)) equals 1}; map {_ $text}),
-    $folders ((entries of inside) map {folder (_ $key) with (_ $value)})
+    $folders ((entries of inside) map {
+      folder (_ $key) with ((_ $value) map {
+        _ → folded.
+        folded with [$way ((folded $way) without first 1)]
+      })
+    })
   ]
 }.
 
@@ -247,8 +249,8 @@ core {
   pages in Folder $folder at the top Boolean $isTop with whole tables Boolean $hasWhole
 } (List of ArchivePage) {
   # A strange file can have the same path twice, and then the last one counts.
-  (folder $texts) fold from ((Map [$key U8String, $value ArchiveText]) of []) {(_ $accumulated) with (last part of ((_ $item) $path)) as (_ $item)} → texts.
-  (Map [$key U8String, $value Folder]) of ((folder $folders) map {[$key (_ $name), $value _]}) → folders.
+  (folder $texts) by the key {last part of (_ $path)} → texts.
+  (folder $folders) by the key {_ $name} → folders.
   ((entries of texts) map {
     _ $key → name.
     (name ends with ".md") match [
@@ -291,11 +293,11 @@ core {
           _ → text.
           (within match [$none {[]}, $some {(_ $texts) keep {(_ $path) ends with ".md"}}]) → (List of ArchiveText) documents.
           rows with documents in (text $text) → rows.
-          rows fold from ((Map [$key U8String, $value Nothing]) of []) {(_ $accumulated) with (((_ $item) $text) $path) as nothing} → ofRows.
+          set of (rows map {(_ $text) $path}) → ofRows.
           # What was inside the document of a row goes inside the table.
           flattened (inside map {
             _ → page.
-            ((ofRows at (page $path)) has a value) match [$true {page $inside}, $false {[page]}]
+            (ofRows has (page $path)) match [$true {page $inside}, $false {[page]}]
           }) → others.
           [
             ArchivePage [
@@ -385,14 +387,7 @@ core {targets among (List of PlacedPage) $pages and Archive $archive} LinkTarget
         $false {known}
       ]
     }),
-    $tables ((reversed pages) fold from ((Map [$key U8String, $value PlacedPage]) of []) {
-      _ → step.
-      step $item → placed.
-      ($table in ((placed $page) $content)) match [
-        $none {step $accumulated},
-        $some {(step $accumulated) with ((placed $page) $name) as placed}
-      ]
-    }),
+    $tables ((reversed pages) keep {($table in ((_ $page) $content)) has a value}; by the key {(_ $page) $name}),
     $files (archive $files)
   ]
 }.

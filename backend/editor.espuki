@@ -5,6 +5,14 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "app.espuki" only [{_ has _}].
+
+import "sets" only [{Set of _}, {_ has _}, {set of _}].
+
+import "maps" only [{last value for each key in _}].
+
+import "algorithms" only [{_ once each}].
+
 import "optionals" only [{_ or _}, {_ has a value}].
 
 import "reminder_times.espuki" only [NamedMoment].
@@ -70,6 +78,7 @@ import "document.espuki" only [
 import "drafts.espuki".
 
 import "editing.espuki" only [
+  {_ has _},
   {_ writing _},
   {first written in _ of _},
   Mark,
@@ -318,13 +327,7 @@ core {pages named in PageStep $step} (List of PageId) {
 # Each page once. Most steps name none.
 core {(List of PageId) $pages with the ones of (List of PageStep) $steps} (List of PageId) {
   flattened (steps map {pages named in _}) → more.
-  ((length of more) equals 0) match [
-    $true {pages},
-    $false {
-      (pages followed by more) fold from ((Map [$key PageId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → all.
-      (entries of all) map {_ $key}
-    }
-  ]
+  ((length of more) equals 0) match [$true {pages}, $false {(pages followed by more) once each}]
 }.
 
 core {start (List of BlockTree) $trees} PageStep {PageStep [$put [$parent nothing, $after nothing, $blocks trees]]}.
@@ -717,7 +720,7 @@ core {selected blocks of Editor $editor} (List of BlockTree) {
         $true {trees of (first 1 of (range $blocks)) in draft},
         $false {
           pieces of range in draft → pieces.
-          trees of the outermost (range $blocks) in draft with (pieces fold from ((Map [$key BlockId, $value RichText]) of []) {(_ $accumulated) with ((_ $item) $block) as ((_ $item) $text)})
+          trees of the outermost (range $blocks) in draft with (last value for each key in (pieces map {[$key (_ $block), $value (_ $text)]}))
         }
       ]
     }
@@ -732,15 +735,13 @@ core {trees of (List of BlockId) $blocks in Draft $draft} (List of BlockTree) {
 core {
   trees of the outermost (List of BlockId) $blocks in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
 } (List of BlockTree) {
-  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → chosen.
-  blocks keep {
-    (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) has a value)}]
-  } → outermost.
+  set of blocks → chosen.
+  blocks keep {(parent of _ in draft) match [$none {true}, $some {not (chosen has _)}]} → outermost.
   outermost map {tree of _ among chosen in draft with texts}
 }.
 
 core {
-  tree of BlockId $block among (Map [$key BlockId, $value Boolean]) $chosen in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
+  tree of BlockId $block among (Set of BlockId) $chosen in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
 } BlockTree {
   content of block in draft → content.
   (written part of content) match [
@@ -750,7 +751,7 @@ core {
       written saying ((texts at block) or (written $text))
     }
   ] → part.
-  new part around (((inside of block in draft) keep {(chosen at _) has a value}) map {tree of _ among chosen in draft with texts})
+  new part around (((inside of block in draft) keep {chosen has _}) map {tree of _ among chosen in draft with texts})
 }.
 
 core {Editor $editor copying as U8String $name} Editor {

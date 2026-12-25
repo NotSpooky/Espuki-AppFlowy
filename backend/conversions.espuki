@@ -1,5 +1,7 @@
 # Cells as text and back, and what happens to a column when its field gets another type. The rules are the ones of the
 # original (`src/services/field/type_options` of `rust-lib/flowy-database2`).
+import "sets" only [{_ with the member _}, {_ has _}, {Set of _}, {set of _}].
+
 import "texts" only [{trimmed _}, {lowercase of _}].
 
 import "optionals" only [{_ has a value}, {_ or _}, {values in _}].
@@ -184,14 +186,14 @@ Struct [$options (List of SelectOption), $names Names] → GrownOptions.
 core {
   (List of SelectOption) $options with (List of U8String) $wanted after Names $names
 } GrownOptions {
-  options fold from ((Map [$key U8String, $value Boolean]) of []) {(_ $accumulated) with ((_ $item) $name) as true} → known.
+  set of (options map {_ $name}) → known.
   Growing [$grown (GrownOptions [$options options, $names names]), $known known] → start.
   wanted fold from start {
     _ → step.
     step $accumulated → growing.
     growing $grown → grown.
     step $item → name.
-    (((growing $known) at name) has a value) match [
+    ((growing $known) has name) match [
       $true {growing},
       $false {
         (option colors) at (remainder of (length of (grown $options)) divided by 8) → color.
@@ -201,7 +203,7 @@ core {
             $options ((grown $options) followed by [option]),
             $names ((grown $names) after giving 1)
           ]),
-          $known ((growing $known) with name as true)
+          $known ((growing $known) with the member name)
         ]
       }
     ]
@@ -209,7 +211,7 @@ core {
   grown $grown
 }.
 
-Struct [$grown GrownOptions, $known (Map [$key U8String, $value Boolean])] → Growing.
+Struct [$grown GrownOptions, $known (Set of U8String)] → Growing.
 
 core {option named U8String $name in (List of SelectOption) $options} SelectOption? {first of options where {(_ $name) equals name}}.
 

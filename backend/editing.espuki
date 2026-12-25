@@ -1,5 +1,7 @@
 # What the keys of a writer do to a document, with the rules of the original: Enter, Backspace, Delete, Tab, typing over a
 # selection and the styles. Each function gives the draft after it.
+import "sets" only [{_ has _}, {set of _}].
+
 import "optionals" only [{_ or _}, {_ has a value}].
 
 import "blocks.espuki" only [
@@ -185,13 +187,11 @@ core {Draft $draft without the blocks of Range $range} Draft {
       (range $from) within text → offset.
       start writing rest in kept at offset in the place of ((size of text) minus offset)! → joined.
       (range $blocks) without first 1 → removed.
-      removed fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → gone.
-      flattened ((reversed removed) map {(inside of _ in joined) keep {not ((gone at _) has a value)}}) → orphans.
+      set of removed → gone.
+      flattened ((reversed removed) map {(inside of _ in joined) keep {not (gone has _)}}) → orphans.
       ((kind of kept in joined) is indentable) match [$true {first place in kept}, $false {after kept in joined}] → place.
       joined gathering orphans at place → gathered.
-      removed keep {
-        (parent of _ in gathered) match [$none {true}, $some {not ((gone at _) has a value)}]
-      } → outermost.
+      removed keep {(parent of _ in gathered) match [$none {true}, $some {not (gone has _)}]} → outermost.
       (groups of outermost in gathered) fold from gathered {(_ $accumulated) removing (_ $item)}; _ with the caret at offset of kept
     }
   ]
@@ -628,10 +628,8 @@ core {Draft $draft with a new line} Draft {
 
 # The outermost blocks of some that follow each other on the page.
 core {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
-  blocks fold from ((Map [$key BlockId, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → chosen.
-  blocks keep {
-    (parent of _ in draft) match [$none {true}, $some {not ((chosen at _) has a value)}]
-  }
+  set of blocks → chosen.
+  blocks keep {(parent of _ in draft) match [$none {true}, $some {not (chosen has _)}]}
 }.
 
 # The first group of blocks inside the same one: the ones that Tab moves together, as in the original.

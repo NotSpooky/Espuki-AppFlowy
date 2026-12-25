@@ -11,6 +11,8 @@
 # A change of these types or of the ones inside them changes the form. Then `form version` grows, and the reader has to
 # understand the versions before it too.
 # @contract kept-files
+import "maps" only [{last value for each key in _}].
+
 import "optionals" only [{_ has a value}].
 
 import "blocks.espuki" only [BlockTree].
@@ -146,15 +148,11 @@ core {database from KeptDatabase $kept} Database? {
         $true {
           database of (DatabaseParts [
             $primary (kept $primary),
-            $fields ((fields paired with columns) fold from ((Map [$key FieldId, $value Field]) of []) {
-              _ → step.
-              step $item → pair.
-              (step $accumulated) with ((pair $first) $id) as (field of (pair $first) with (pair $second)!)
-            }),
-            $rows (rows fold from ((Map [$key RowId, $value Row]) of []) {
-              _ → step.
-              (step $accumulated) with ((step $item) $id) as ((step $item) $row)
-            }),
+            $fields (last value for each key in ((fields paired with columns) map {
+              _ → pair.
+              [$key ((pair $first) $id), $value (field of (pair $first) with (pair $second)!)]
+            })),
+            $rows (last value for each key in (rows map {[$key (_ $id), $value (_ $row)]})),
             $views (kept $views)
           ])
         }
