@@ -1,5 +1,9 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "icon_picker.espuki" only [{_ with _ and _ removing _ in _ doing _}].
+
+import "icons.espuki" only [{new icon picker}, IconPicker].
+
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
 import "optionals" only [{_ has a value}].
@@ -90,7 +94,7 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
       sheet (name of content in labels) in labels around [
         $ul [$class "actions"] [
           action (labels $rename) shown as "✎" sending (opening of dialog (Dialog [$rename [$page page, $name (content $name)]])),
-          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page page, $search ""]])),
+          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page page, $picker (new icon picker)]])),
           action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as "☆" sending (AppEvent [$marked page]),
           action (labels $openInTab) shown as "⧉" sending (AppEvent [$openedInTab page]),
           action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
@@ -162,26 +166,11 @@ core {search field U8String $text called U8String $label} (Html of AppEvent) {
   ] []
 }.
 
-core {emoji button EmojiChoice $choice} (Html of AppEvent) {
-  $button [
-    $class "emoji",
-    $ariaLabel (choice $words),
-    $title (choice $words),
-    $onclick (AppEvent [$gaveIcon (choice $emoji)])
-  ] (choice $emoji)
-}.
-
-core {icon picker with U8String $search in Labels $labels} (Html of AppEvent) {
-  emojis for search → found.
-  (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
+core {picker IconPicker $picker of an icon for PageId $page in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (page of (app $workspace)) match [$none {false}, $some {((_ $content) $icon) has a value}] → hasIcon.
   sheet (labels $changeIcon) in labels around [
-    search field search called (labels $searchEmoji),
-    ($button [$class ["wide", "main"], $onclick (AppEvent [$gaveIcon search])] ([labels $ownEmoji, search] separated by " ")) when isOwn,
-    ((length of found) equals 0) match [
-      $true {($p [$class "quiet"] (labels $noEmoji)) when (not isOwn)},
-      $false {$div [$class "emojis"] (found map {emoji button _})}
-    ],
-    $button [$class "wide", $onclick (AppEvent [$gaveIcon nothing])] (labels $removeIcon)
+    picker with ((app $device) $preferences) and (picker of an image true called (labels $pickImage) for (MediaTarget [$icon page]) in labels) removing hasIcon in labels doing {AppEvent [$pickedIcon _]}
   ]
 }.
 
@@ -346,7 +335,7 @@ core {menu of the space PageId $space in App $app} (Html of AppEvent) {
       sheet (name of content in labels) in labels around [
         $ul [$class "actions"] [
           action (labels $renameSpace) shown as "✎" sending (opening of dialog (Dialog [$rename [$page space, $name (content $name)]])),
-          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page space, $search ""]])),
+          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page space, $picker (new icon picker)]])),
           action (labels $spaceColor) shown as "🎨" sending (opening of dialog (Dialog [$spaceColor space])),
           action (labels $duplicateSpace) shown as "⧉" sending (AppEvent [$duplicated space]),
           action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp space]),
@@ -595,7 +584,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $create {new page inside _ in app},
     $menu {menu of _ in app},
     $rename {rename (_ $name) in labels},
-    $icon {icon picker with (_ $search) in labels},
+    $icon {picker (_ $picker) of an icon for (_ $page) in app},
     $move {move (_ $page) with (_ $search) in app},
     $delete {
       question (labels $deletePermanently) with (labels $deletePermanentlyQuestion) answered by (labels $deletePermanently) sending (AppEvent [$deleted _]) in labels

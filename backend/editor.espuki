@@ -5,7 +5,7 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
-import "app.espuki" only [{_ has _}].
+import "icons.espuki" only [{new icon picker}, IconPicker].
 
 import "sets" only [{Set of _}, {_ has _}, {set of _}].
 
@@ -78,7 +78,6 @@ import "document.espuki" only [
 import "drafts.espuki".
 
 import "editing.espuki" only [
-  {_ has _},
   {_ writing _},
   {first written in _ of _},
   Mark,
@@ -229,6 +228,8 @@ Struct [$sign Sign, $block BlockId, $from NaturalNumber, $chosen NaturalNumber] 
 
 Struct [$block BlockId, $search U8String] → BlockSearch.
 
+Struct [$block BlockId, $picker IconPicker] → BlockIcon.
+
 # Where an image or another file goes, and the address that the person writes for an image.
 Struct [$block BlockId, $isImage Boolean, $address U8String] → MediaPanel.
 
@@ -254,8 +255,9 @@ Sum [
   $look BlockId,
   # How the selected blocks look.
   $looks Nothing,
-  # The icon of a callout, and the language of a block of code, with what the person writes to find one.
-  $icon BlockSearch,
+  # The icon of a callout.
+  $icon BlockIcon,
+  # The language of a block of code, with what the person writes to find one.
   $languages BlockSearch,
   # The row and the column of a cell.
   $table BlockId,
@@ -1199,7 +1201,7 @@ core {
     $placed {editor with [$placed (_ once each)]},
     $openedIcon {
       _ → block.
-      editor opening (Panel [$icon (BlockSearch [$block block, $search ""])])
+      editor opening (Panel [$icon (BlockIcon [$block block, $picker (new icon picker)])])
     },
     $openedGallery {
       _ → block.

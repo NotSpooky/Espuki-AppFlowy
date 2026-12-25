@@ -1,5 +1,7 @@
 # The emojis that the app offers, each with the words that find it. A person can also write or paste any other one.
 
+import "optionals" only [{_ has a value}].
+
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
 Struct [$emoji U8String, $words U8String] → EmojiChoice.
@@ -22,6 +24,52 @@ core {U8String $text is an emoji} Boolean {
   ((length of letters) greater than 0) and ((length of letters) at most 12) → hasSize.
   hasSize and (letters any {_ greater than "※"}); _ and (letters all {_ greater than "\u{9f}"})
 }.
+
+# --- The color of the skin ---
+
+Sum [
+  $light Nothing,
+  $mediumLight Nothing,
+  $medium Nothing,
+  $mediumDark Nothing,
+  $dark Nothing
+] → SkinTone.
+
+core {skin tones} (List of SkinTone) {
+  [
+    SkinTone [$light nothing],
+    SkinTone [$mediumLight nothing],
+    SkinTone [$medium nothing],
+    SkinTone [$mediumDark nothing],
+    SkinTone [$dark nothing]
+  ]
+}.
+
+# The letter that goes after a person or a hand.
+core {letter for SkinTone $tone} U8String {
+  tone match [
+    $light {"🏻"},
+    $mediumLight {"🏼"},
+    $medium {"🏽"},
+    $mediumDark {"🏾"},
+    $dark {"🏿"}
+  ]
+}.
+
+core {people and hands} (List of Char) {(List of Char) of "👋👍👎👏🙌🙏💪👶🧑👩👨"}.
+
+# An emoji with a skin tone, when it has a skin. The letter goes after the person and before what makes a job of them.
+core {U8String $emoji in SkinTone? $tone} U8String {
+  (List of Char) of emoji → letters.
+  ((tone has a value) and ((first of letters) match [$none {false}, $some {(people and hands) contains _}])) match [
+    $true {
+      U8String of (((first 1 of letters) followed by ((List of Char) of (letter for tone!))) followed by (letters without first 1))
+    },
+    $false {emoji}
+  ]
+}.
+
+# --- Looking for one ---
 
 # The emojis that some letters find, or one by itself.
 core {emojis for U8String $search} (List of EmojiChoice) {

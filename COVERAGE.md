@@ -22,7 +22,7 @@ The paths in the column "Original" are short:
 | Tree of pages, open and closed | `lib/workspace/presentation/home/menu/view/view_item.dart` | done | `workspace.mjs` |
 | Create a page, also inside another one | `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`. A document, a grid, a board or a calendar |
 | Rename a page in the tree and in its title | `lib/workspace/presentation/widgets/rename_view_popover.dart` | done | `workspace.espuki`, `workspace.mjs` |
-| Icon of a page: an emoji | `lib/shared/icon_emoji_picker` | part | `workspace.mjs`. 201 emojis with English words, or any other one that the person writes. No skin tones and no recent ones |
+| Icon of a page: an emoji | `lib/shared/icon_emoji_picker` | part | `workspace.mjs`, `icons.espuki`. 201 emojis with English words, or any other one that the person writes, with skin tones, the last ones and a random one |
 | Move a page to another place or page | `move_nested_view` in `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`: by dragging, and with the menu |
 | Duplicate a page with the ones inside | `duplicate_view` in `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`. The copy goes right after the page |
 | Favorites | `lib/workspace/presentation/home/menu/sidebar/favorites` | done | `workspace.espuki`, `workspace.mjs`: also their order, by dragging or in a list |
@@ -35,7 +35,7 @@ The paths in the column "Original" are short:
 | Recent pages | `lib/workspace/application/recent` | done | `search.mjs`. The search shows them before the first letter, as the original does on a computer |
 | Tabs, back and forward | `lib/workspace/application/tabs` | part | `trails.espuki`, `search.mjs`. Nobody can pin a tab or drag one, and the tabs do not come back after a new start |
 | Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | part | `searching.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. It does not look in the trash, and it forgives no wrong letters |
-| Icons from the icon set or an image | `lib/shared/icon_emoji_picker` | not yet | |
+| Icons from the icon set in a color, or an image | `lib/shared/icon_emoji_picker` | done | `icons.espuki`, `workspace.mjs`, `media.mjs`: for pages, spaces and callouts. The words that find an icon are in English, as in the original |
 | More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | part | `known_workspaces.espuki`, `workspaces.mjs`: add, open, rename and take out of the list. A workspace has no icon, and the app deletes none: its files stay in their folder |
 | Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`: by dragging or with the arrows |
 
@@ -48,7 +48,7 @@ The paths in the column "Original" are short:
 | Bulleted, numbered and to-do list | `package/block_component/*_list_block_component` | done | `editing.espuki`, `shortcuts.espuki`, `writing.mjs`. The styles draw the numbers and letters of the lists |
 | Toggle list and toggle heading | `editor/toggle` | done | `editing.espuki`, `shortcuts.espuki`, `writing.mjs` |
 | Quote | `editor/quote` | done | `editing.espuki`, `shortcuts.espuki` |
-| Callout with an icon | `editor/callout` | done | `editing.espuki`, `blocks.mjs` |
+| Callout with an icon | `editor/callout` | done | `editing.espuki`, `blocks.mjs`, `media.mjs` |
 | Divider | `package/block_component/divider_block_component` | done | `shortcuts.espuki`, `random.mjs` |
 | Code | `editor/code_block` | part | `editing.espuki`, `blocks.mjs`. A person chooses the language and copies the code. No colors: see "What needs a package or another site" |
 | Blocks inside blocks | `package/block_component/base_component` | done | `editing.espuki`, `changes.espuki` |
@@ -254,7 +254,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 549 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 564 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -262,39 +262,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 386 | 70 % |
-| English (GB) (`en-GB`) | 385 | 70 % |
-| العربية (`ar-SA`) | 384 | 70 % |
-| русский (`ru-RU`) | 384 | 70 % |
-| 한국어 (`ko-KR`) | 383 | 70 % |
-| 日本語 (`ja-JP`) | 372 | 68 % |
-| Türkçe (`tr-TR`) | 372 | 68 % |
-| Français (FR) (`fr-FR`) | 370 | 67 % |
-| ไทย (`th-TH`) | 369 | 67 % |
-| Tiếng Việt (`vi-VN`) | 353 | 64 % |
-| українська (`uk-UA`) | 348 | 63 % |
-| Deutsch (`de-DE`) | 345 | 63 % |
-| मराठी (`mr-IN`) | 339 | 62 % |
-| עברית (`he`) | 335 | 61 % |
-| 简体中文 (`zh-CN`) | 320 | 58 % |
-| Español (`es-VE`) | 302 | 55 % |
-| Italiano (`it-IT`) | 289 | 53 % |
-| Français (CA) (`fr-CA`) | 269 | 49 % |
-| Português (`pt-BR`) | 260 | 47 % |
-| Čeština (`cs-CZ`) | 253 | 46 % |
-| Polski (`pl-PL`) | 242 | 44 % |
-| Bahasa Indonesia (`id-ID`) | 224 | 41 % |
-| አማርኛ (`am-ET`) | 208 | 38 % |
-| کوردی سۆرانی (`ckb-KU`) | 208 | 38 % |
-| Português (PT) (`pt-PT`) | 205 | 37 % |
-| Català (`ca-ES`) | 189 | 34 % |
-| हिन्दी (`hin`) | 186 | 34 % |
-| اردو (`ur`) | 184 | 34 % |
-| فارسی (`fa`) | 174 | 32 % |
-| Euskera (`eu-ES`) | 159 | 29 % |
-| Svenska (`sv-SE`) | 157 | 29 % |
-| Magyar (`hu-HU`) | 156 | 28 % |
-| Ελληνικά (`el-GR`) | 96 | 17 % |
+| 繁體中文 (`zh-TW`) | 397 | 70 % |
+| English (GB) (`en-GB`) | 396 | 70 % |
+| العربية (`ar-SA`) | 395 | 70 % |
+| русский (`ru-RU`) | 395 | 70 % |
+| 한국어 (`ko-KR`) | 394 | 70 % |
+| 日本語 (`ja-JP`) | 383 | 68 % |
+| Türkçe (`tr-TR`) | 383 | 68 % |
+| Français (FR) (`fr-FR`) | 381 | 68 % |
+| ไทย (`th-TH`) | 380 | 67 % |
+| Tiếng Việt (`vi-VN`) | 364 | 65 % |
+| українська (`uk-UA`) | 359 | 64 % |
+| Deutsch (`de-DE`) | 356 | 63 % |
+| मराठी (`mr-IN`) | 350 | 62 % |
+| עברית (`he`) | 345 | 61 % |
+| 简体中文 (`zh-CN`) | 330 | 59 % |
+| Español (`es-VE`) | 312 | 55 % |
+| Italiano (`it-IT`) | 299 | 53 % |
+| Français (CA) (`fr-CA`) | 279 | 49 % |
+| Português (`pt-BR`) | 270 | 48 % |
+| Čeština (`cs-CZ`) | 263 | 47 % |
+| Polski (`pl-PL`) | 252 | 45 % |
+| Bahasa Indonesia (`id-ID`) | 229 | 41 % |
+| کوردی سۆرانی (`ckb-KU`) | 214 | 38 % |
+| አማርኛ (`am-ET`) | 213 | 38 % |
+| Português (PT) (`pt-PT`) | 210 | 37 % |
+| Català (`ca-ES`) | 192 | 34 % |
+| हिन्दी (`hin`) | 191 | 34 % |
+| اردو (`ur`) | 189 | 34 % |
+| فارسی (`fa`) | 179 | 32 % |
+| Euskera (`eu-ES`) | 162 | 29 % |
+| Magyar (`hu-HU`) | 159 | 28 % |
+| Svenska (`sv-SE`) | 159 | 28 % |
+| Ελληνικά (`el-GR`) | 97 | 17 % |
 
 ## What is different on purpose
 
@@ -325,6 +325,8 @@ original.
   header rows and columns, the images of a gallery together, or the depth of an outline. A toggle becomes an item of a list, a toggle heading a heading, and columns the blocks one below the other. The blocks of
   a cell become one paragraph with `<br>` between them. Spaces at the end of a line and next to bold or italic letters
   lose their style or go away. A quote with only an emoji and other blocks inside comes back as a callout.
+  An icon of the set or an image of a callout becomes 📌, since other programs do not have it. A page of HTML keeps the icon of
+  the set for this app.
 - **Text** only has the letters.
 
 ## What needs a package or another site

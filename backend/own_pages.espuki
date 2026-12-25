@@ -1,6 +1,8 @@
 # Documents as pages of HTML, for the files that a person exports, and back. Any browser shows such a page, and the names of
 # its classes, which start with `af-`, say everything that the app needs to make the same document again. `ui/clipboard.js`
 # gives those names without their start as `$marks`. A page of another program has none, and `pasted_pages.espuki` reads it.
+import "icons.espuki" only [{_ as an emoji}, {icon in the text _}, {text of _}].
+
 import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
 
 import "reminder_times.espuki" only [{_ in words}, {text of the moment _}, {moment in _}].
@@ -193,7 +195,12 @@ core {
     },
     $callout {
       _ → icon.
-      "aside" with (["callout", ["icon-", icon] separated by ""] followed by look) around (["<span>", html icon, "</span> ", "span" with ["text"] around [text]] followed by inside)
+      "aside" with (["callout", ["icon-", text of icon] separated by ""] followed by look) around ([
+        "<span>",
+        html (icon as an emoji),
+        "</span> ",
+        "span" with ["text"] around [text]
+      ] followed by inside)
     },
     $code {
       _ or "" → language.
@@ -477,7 +484,13 @@ core {page readers} (List of PageReader) {
       $word "callout",
       $makes {
         _ → element.
-        (value after "icon-" in (element $marks)) match [$none {nothing}, $some {(TextKind [$callout _]) in element}]
+        (value after "icon-" in (element $marks)) match [
+          $none {nothing},
+          $some {
+            icon in the text _ → icon.
+            (TextKind [$callout (icon or (usual callout icon))]) in element
+          }
+        ]
       }
     ],
     PageReader [

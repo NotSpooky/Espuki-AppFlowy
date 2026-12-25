@@ -1,0 +1,57 @@
+# Icons: what the files and the exported pages keep of one, the skin of an emoji, and the ones that a person used last. The
+# emojis with a skin come from the tables of Unicode (emoji-sequences.txt, emoji-zwj-sequences.txt).
+
+import "../backend/icons.espuki".
+
+import "../backend/emojis.espuki" only [{_ in _}, SkinTone].
+
+import "../backend/colors.espuki" only [{color from _}].
+
+import "../backend/json_values.espuki" only [{json from _}, {value of _ in _}].
+
+import "../backend/media.espuki" only [{file name from _}].
+
+import "json" only [{json value of _}].
+
+import "tools/cases.espuki".
+
+core {star} ChosenIcon {
+  ChosenIcon [
+    $drawn (DrawnIcon [
+      $name (icon named "interface_essential/star-1")!,
+      $color (color from "#A34AFD")
+    ])
+  ]
+}.
+
+core {kept ChosenIcon $icon} U8String {(json from icon) $text}.
+
+core {icon in the file U8String $json} ChosenIcon? {
+  (json value of json) match [$failed {nothing}, $succeeded {value of ChosenIcon in _}]
+}.
+
+core {used (List of U8String) $emojis} (List of ChosenIcon) {
+  emojis fold from ((List of ChosenIcon) of []) {(_ $accumulated) after using (ChosenIcon [$emoji (_ $item)])}
+}.
+
+core {said Boolean $isTrue} U8String {isTrue match [$true {"yes"}, $false {"no"}]}.
+
+core {cases} (List of Case) {
+  ChosenIcon [$file (file name from "a-1.png")!] → image.
+  [
+    it should "keep an emoji as the first files of the app did" giving (kept (ChosenIcon [$emoji "😀"])) as "\"\\ud83d\\ude00\"",
+    it should "read what it keeps" giving (said ([ChosenIcon [$emoji "😀"], star, image] all {(icon in the file (kept _)) equals _})) as "yes",
+    it should "refuse an icon that is not in the set" giving (said ((icon in the file "{\"drawn\":{\"name\":\"interface_essential/x\\\" onload=\"}}") equals nothing)) as "yes",
+    it should "refuse a color with something else in it" giving (said ((color from "#a34af;") equals nothing)) as "yes",
+    it should "read an icon of a page of HTML with its color" giving (said ((icon in the text (text of star)) equals star)) as "yes",
+    it should "give another program an emoji for an image" giving (text of image) as "📌",
+    it should "give a hand a skin" giving ("👍" in (SkinTone [$medium nothing])) as "👍🏽",
+    it should "give a person with a job a skin" giving ("🧑‍💻" in (SkinTone [$dark nothing])) as "🧑🏿‍💻",
+    it should "leave a thing without a skin" giving ("🚀" in (SkinTone [$dark nothing])) as "🚀",
+    it should "have the last icon first and each one once" giving ((used ["😀", "🚀", "😀"]) map {_ as an emoji}; separated by " ") as "😀 🚀",
+    it should "keep the last 20 icons" giving (U8String of (length of (used ((0 until 30) map {U8String of _})))) as "20",
+    it should "find an icon by the words that other people use for it" giving (said ((flattened ((icons for "trash") map {_ $icons})) any {U8String of (_ $name); _ equals "interface_essential/recycle-bin-2"})) as "yes"
+  ]
+}.
+
+shell {main} Nothing {check (cases)}.

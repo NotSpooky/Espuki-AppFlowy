@@ -215,7 +215,11 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `languages.espuki` | The languages for blocks of code |
 | `texts.espuki` | Texts without a difference between large and small letters, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
-| `emojis.espuki` | The emojis for the icons |
+| `emojis.espuki` | The emojis for the icons, and the color of the skin of some of them |
+| `icons.espuki` | The icon that a person chooses: an emoji, one of the icon set or an image, and what each press in the picker does |
+| `icon_names.espuki` | The names of the icon set, and the words that find each icon |
+| `icon_picker.espuki` | The picker of an icon, for pages, spaces, callouts and fields |
+| `colors.espuki` | The colors that a person makes |
 | `labels.espuki` | Every text for people, in English |
 | `spoken_languages.espuki` | The languages of the app, and the texts of the one that the person chose |
 | `named_days.espuki` | Days and months in the language of the person |
@@ -247,6 +251,8 @@ windows, processes or paths.
 | File | What it has |
 | --- | --- |
 | `editor.js` | Draws the document, and says what a person typed, selected, pasted or dragged |
+| `icons.svg` | The drawings of the icon set, the free set "Core Solid" of Streamline (CC BY 4.0) |
+| `icons.js` | Draws the icons that a person chose in the document |
 | `clipboard.js` | What goes to the clipboard and what comes from it |
 | `grid.js` | The rows in sight, the keys, the clipboard and the edges of the columns of a grid |
 | `copy.js` | A button that copies a text |
@@ -301,6 +307,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `trails.espuki` | Tabs, and the ways back and forward |
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
+| `icons.espuki` | What files and exported pages keep of an icon, the skin of an emoji, and the last icons |
 | `relations.espuki` | Links, rows that are gone, and what a rollup makes of the linked rows |
 | `reminders.espuki` | The choices and the times of the original, and what the app does when a reminder comes |
 | `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
@@ -326,7 +333,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 ## tools
 
 `tools/large.espuki` makes a large workspace in an empty folder, and `tools/measure.mjs` measures the app with it. They
-are not in `tests`, because `espuki test` runs every program there. `tools/translations.mjs` takes the texts of the other
+are not in `tests`, because `espuki test` runs every program there. `tools/icons.mjs` makes the icon set from the file of the
+original. `tools/translations.mjs` takes the texts of the other
 languages from the original.
 
 ## Contracts
@@ -339,7 +347,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `grid-messages` | The messages between `table_editor.espuki`, `grid_view.espuki` and `ui/grid.js` |
 | `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file |
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
-| `picture-widget` | What `cell_view.espuki` gives to `ui/picture.js` |
+| `picture-widget` | What `signs.espuki` gives to `ui/picture.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |
 | `shortcut-recorder` | What `settings_view.espuki` gives to `ui/shortcut.js` |

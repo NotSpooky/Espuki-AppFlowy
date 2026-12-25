@@ -1,14 +1,16 @@
 # The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
 # callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "icon_picker.espuki" only [{_ with _ and _ removing _ in _ doing _}].
+
+import "preferences.espuki" only [Preferences].
+
 import "texts" only [{lowercase of _}].
 
 import "optionals" only [{_ or _}, {_ has a value}].
 
-import "signs.espuki" only [{drawing of _}].
+import "signs.espuki" only [PictureWidget, {drawing of _}].
 
 import "sheets_view.espuki" only [{arrows for _ in _ sending _}].
-
-import "cell_view.espuki" only [PictureWidget].
 
 import "json_values.espuki" only [{json from _}].
 
@@ -26,8 +28,6 @@ import "menu_parts.espuki" only [
 
 import "languages.espuki" only [{languages for _}].
 
-import "emojis.espuki" only [{_ is an emoji}, {emojis for _}].
-
 import "types" only [{_ in _}].
 
 import "document.espuki" only [{around _ in _}, {_ of _}].
@@ -42,7 +42,7 @@ import "drafts.espuki" only [{content of _ in _}, {inside of _ in _}, Draft].
 
 import "labels.espuki" only [Labels].
 
-import "editor.espuki" only [MediaPanel, BlockSearch].
+import "editor.espuki" only [BlockIcon, MediaPanel, BlockSearch].
 
 import "state.espuki" only [AppEvent].
 
@@ -238,32 +238,15 @@ core {search U8String $text called U8String $name} (Html of AppEvent) {
   ] []
 }.
 
-# The emojis that some letters find, with a field for the letters. A person can also give one of their own.
 core {
-  emojis found by U8String $search in Labels $labels for (Block [$input U8String, $result EditorCommand]) $make
+  icon panel for BlockIcon $panel with Preferences $preferences in Labels $labels
 } (Html of AppEvent) {
-  emojis for search → found.
-  (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
-  group of [
-    search search called (labels $searchEmoji),
-    ($button [$class ["wide", "main"], $onclick (doing (make of search))] ([labels $ownEmoji, search] separated by " ")) when isOwn,
-    ($p [$class "quiet"] (labels $noEmoji)) when (((length of found) equals 0) and (not isOwn)),
-    $div [$class "emojis"] (found map {
-      _ → choice.
-      $button [
-        $class "emoji",
-        $ariaLabel (choice $words),
-        $title (choice $words),
-        $onclick (doing (make of (choice $emoji)))
-      ] (choice $emoji)
-    })
-  ]
-}.
-
-core {icon panel for BlockSearch $panel in Labels $labels} (Html of AppEvent) {
-  panel $block → block.
-  $div [$class ["panel", "for-block"], $role "group", $ariaLabel (labels $changeIcon)] [
-    emojis found by (panel $search) in labels for {EditorCommand [$icon [$block block, $icon _]]}
+  $div [
+    $class ["panel", "for-block", "icon-panel"],
+    $role "group",
+    $ariaLabel (labels $changeIcon)
+  ] [
+    (panel $picker) with preferences and (picker of an image true called (labels $pickImage) for (MediaTarget [$calloutIcon (panel $block)]) in labels) removing false in labels doing {AppEvent [$pickedIcon _]}
   ]
 }.
 

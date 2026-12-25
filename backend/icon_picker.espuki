@@ -1,0 +1,217 @@
+# The picker of an icon, for a page, a space, a callout or a field: emojis, the icons of the set, or an image of the person.
+# `icons.espuki` has what each press does.
+
+import "emojis.espuki" only [{emojis for _}, {skin tones}, {_ in _}, {_ is an emoji}, SkinTone].
+
+import "icons.espuki".
+
+import "labels.espuki" only [Labels].
+
+import "colors.espuki" only [OwnColor].
+
+import "preferences.espuki" only [Preferences].
+
+import "signs.espuki" only [{drawing of the icon _}, {drawing of _}].
+
+import "html/html.espuki".
+
+core {
+  search field U8String $text called U8String $label sending (Block [$input U8String, $result (Type $event)]) $search
+} (Html of event) {
+  # Another field for each tab, so that the new one gets the caret.
+  $input [
+    $key label,
+    $type "search",
+    $class "search",
+    $value text,
+    $ariaLabel label,
+    $placeholder label,
+    $autofocus true,
+    $oninput (with text search)
+  ] []
+}.
+
+# --- Emojis ---
+
+core {emoji U8String $emoji called U8String $name sending (Type $event) $sent} (Html of event) {$button [$class "emoji", $ariaLabel name, $title name, $onclick sent] emoji}.
+
+# The emojis that some letters find, in a skin tone. A person can also write one of their own in the field.
+core {
+  emojis for U8String $search in SkinTone? $tone in Labels $labels giving (Block [$input U8String, $result (Type $event)]) $give
+} (Html of event) {
+  emojis for search → found.
+  (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
+  group of [
+    ($button [$class ["wide", "main"], $onclick (give of search)] ([labels $ownEmoji, search] separated by " ")) when isOwn,
+    ($p [$class "quiet"] (labels $noEmoji)) when (((length of found) equals 0) and (not isOwn)),
+    $div [$class "emojis"] (found map {
+      _ → choice.
+      (choice $emoji) in tone → emoji.
+      emoji emoji called (choice $words) sending (give of emoji)
+    })
+  ]
+}.
+
+core {name of SkinTone? $tone in Labels $labels} U8String {
+  tone match [
+    $none {labels $usualTone},
+    $some {
+      _ match [
+        $light {labels $lightTone},
+        $mediumLight {labels $mediumLightTone},
+        $medium {labels $mediumTone},
+        $mediumDark {labels $mediumDarkTone},
+        $dark {labels $darkTone}
+      ]
+    }
+  ]
+}.
+
+core {
+  skin tones with SkinTone? $chosen chosen in Labels $labels giving (Block [$input SkinTone?, $result (Type $event)]) $give
+} (Html of event) {
+  $div [$class "tones", $role "group", $ariaLabel (labels $selectSkinTone)] (([(SkinTone?) of nothing] followed by ((skin tones) map {(SkinTone?) [$some _]})) map {
+    _ → tone.
+    name of tone in labels → name.
+    $button [
+      $class ["emoji", "chosen" when (tone equals chosen)],
+      $ariaPressed (tone equals chosen),
+      $ariaLabel name,
+      $title name,
+      $onclick (give of tone)
+    ] ("👋" in tone)
+  })
+}.
+
+# --- Icons of the set ---
+
+# The groups with the icons that some letters find.
+core {
+  icons for U8String $search in Labels $labels giving (Block [$input IconName, $result (Type $event)]) $give
+} (Html of event) {
+  icons for search → groups.
+  group of [
+    ($p [$class "quiet"] (labels $noIcons)) when ((length of groups) equals 0),
+    group of (groups map {
+      _ → found.
+      $section [$class "icon-group"] [
+        $h3 [] (found $title),
+        $div [$class "icons"] ((found $icons) map {
+          _ → choice.
+          $button [
+            $class "emoji",
+            $ariaLabel (choice $title),
+            $title (choice $title),
+            $onclick (give of (choice $name))
+          ] [drawing of the icon (choice $name)]
+        })
+      ]
+    }),
+    $p [$class ["quiet", "credit"]] [
+      text ([labels $openSourceIcons, " "] separated by ""),
+      $a [
+        $href (url "https://www.streamlinehq.com/"),
+        $target "_blank",
+        $rel ["noopener", "noreferrer"]
+      ] "Streamline"
+    ]
+  ]
+}.
+
+core {
+  icon colors with OwnColor? $chosen chosen in Labels $labels giving (Block [$input OwnColor?, $result (Type $event)]) $give
+} (Html of event) {
+  $div [$class "tones", $role "group", $ariaLabel (labels $color)] (([(OwnColor?) of nothing] followed by ((colors for icons) map {(OwnColor?) [$some _]})) map {
+    _ → color.
+    color match [$none {labels $defaultColor}, $some {U8String of _}] → name.
+    $button [
+      $class ["swatch", "chosen" when (color equals chosen)],
+      $ariaPressed (color equals chosen),
+      $ariaLabel name,
+      $title name,
+      $style [$background (color match [$none {"currentColor"}, $some {U8String of _}])],
+      $onclick (give of color)
+    ] []
+  })
+}.
+
+# --- The whole picker ---
+
+# The last icons of the person that fit in the open tab.
+core {
+  recent icons of Preferences $preferences in IconTab $tab in Labels $labels giving (Block [$input ChosenIcon, $result (Type $event)]) $give
+} (Html of event) {
+  (preferences $recentIcons) keep {
+    _ match [
+      $emoji {tab equals (IconTab [$emojis nothing])},
+      $drawn {tab equals (IconTab [$icons nothing])},
+      $file {false}
+    ]
+  } → fitting.
+  (group of [
+    $h3 [] (labels $recentIcons),
+    $div [$class "icons"] (fitting map {
+      _ → icon.
+      icon match [$emoji {_}, $drawn {U8String of (_ $name)}, $file {""}] → name.
+      $button [$class "emoji", $ariaLabel name, $title name, $onclick (give of icon)] [drawing of icon]
+    })
+  ]) when ((length of fitting) greater than 0)
+}.
+
+core {
+  tab IconTab $tab called U8String $name of IconPicker $picker sending (Type $event) $sent
+} (Html of event) {
+  (picker $tab) equals tab → isOpen.
+  $button [
+    $class ["view", "chosen" when isOpen],
+    $role "tab",
+    $ariaSelected isOpen,
+    $onclick sent
+  ] name
+}.
+
+# The parts of the picker, with a field for the image. Only what shows no icon without one can lose it.
+core {
+  IconPicker $picker with Preferences $preferences and (Html of Never) $upload removing Boolean $canRemove in Labels $labels doing (Block [$input PickerAction, $result (Type $event)]) $do
+} (Html of event) {
+  picker $search → search.
+  picker $tab → tab.
+  preferences $skinTone → tone.
+  group of [
+    $div [$class "icon-tabs", $role "tablist"] ([IconTab [$emojis nothing], IconTab [$icons nothing], IconTab [$image nothing]] map {
+      _ → shown.
+      shown match [$emojis {labels $emojis}, $icons {labels $icons}, $image {labels $upload}] → name.
+      tab shown called name of picker sending (do of (PickerAction [$showed shown]))
+    }),
+    tab match [
+      $emojis {
+        group of [
+          search field search called (labels $searchEmoji) sending {do of (PickerAction [$searched _])},
+          skin tones with tone chosen in labels giving {do of (PickerAction [$toned _])},
+          (recent icons of preferences in tab in labels giving {do of (PickerAction [$chose _])}) when (search equals ""),
+          emojis for search in tone in labels giving {do of (PickerAction [$chose (ChosenIcon [$emoji _])])}
+        ]
+      },
+      $icons {
+        group of [
+          search field search called (labels $searchIcons) sending {do of (PickerAction [$searched _])},
+          icon colors with (picker $color) chosen in labels giving {do of (PickerAction [$colored _])},
+          (recent icons of preferences in tab in labels giving {do of (PickerAction [$chose _])}) when (search equals ""),
+          $div [
+            $class "icon-set",
+            $style [$color ((picker $color) match [$none {"inherit"}, $some {U8String of _}])]
+          ] [
+            icons for search in labels giving {
+              do of (PickerAction [$chose (ChosenIcon [$drawn (DrawnIcon [$name _, $color (picker $color)])])])
+            }
+          ]
+        ]
+      },
+      $image {upload}
+    ],
+    $div [$class "icon-end"] [
+      ($button [$onclick (do of (PickerAction [$anyone nothing]))] (labels $random)) when (not (tab equals (IconTab [$image nothing]))),
+      ($button [$onclick (do of (PickerAction [$removed nothing]))] (labels $removeIcon)) when canRemove
+    ]
+  ]
+}.

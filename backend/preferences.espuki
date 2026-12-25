@@ -1,5 +1,9 @@
 # What a person prefers on this device, for all of their workspaces: colors, letters, dates, the language and the shortcuts. A
 # preference that the person did not choose is nothing, and the app decides it.
+import "emojis.espuki" only [SkinTone].
+
+import "icons.espuki" only [{_ after using _}, ChosenIcon].
+
 import "database.espuki" only [WeekStart].
 
 import "moments.espuki" only [DateFormat, TimeFormat].
@@ -87,7 +91,10 @@ Struct [
   $weekStart WeekStart?,
   $treeWidth NaturalNumber?,
   # Only the ones that are not the usual ones.
-  $shortcuts (List of ChosenShortcut)
+  $shortcuts (List of ChosenShortcut),
+  # The last emojis and icons that the person chose, the last one first, and the skin tone of the emojis.
+  $recentIcons (List of ChosenIcon),
+  $skinTone SkinTone?
 ] → Preferences.
 
 core {no preferences} Preferences {
@@ -102,7 +109,9 @@ core {no preferences} Preferences {
     $times nothing,
     $weekStart nothing,
     $treeWidth nothing,
-    $shortcuts []
+    $shortcuts [],
+    $recentIcons [],
+    $skinTone nothing
   ]
 }.
 
@@ -121,7 +130,9 @@ Sum [
   # What the app decides again.
   $usualShortcut ShortcutName,
   $usualShortcuts Nothing,
-  $usualDocuments Nothing
+  $usualDocuments Nothing,
+  $usedIcon ChosenIcon,
+  $skinTone SkinTone?
 ] → PreferenceChange.
 
 # --- Their limits ---
@@ -192,7 +203,16 @@ core {Preferences $preferences after PreferenceChange $change} Preferences {
     },
     $usualShortcut {preferences without the keys of _},
     $usualShortcuts {preferences with [$shortcuts []]},
-    $usualDocuments {preferences with [$font nothing, $textSize nothing, $pageWidth nothing]}
+    $usualDocuments {preferences with [$font nothing, $textSize nothing, $pageWidth nothing]},
+    # An image belongs to its page, so only the other ones are there again.
+    $usedIcon {
+      _ → icon.
+      icon match [
+        [$emoji, $drawn] {preferences with [$recentIcons ((preferences $recentIcons) after using icon)]},
+        $file {preferences}
+      ]
+    },
+    $skinTone {preferences with [$skinTone _]}
   ]
 }.
 

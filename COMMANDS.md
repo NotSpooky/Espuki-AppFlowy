@@ -30,8 +30,8 @@ the name of a test, to run only some.
 - `node tests/writing.mjs /tmp/browser [name]`: a person writes, copies, pastes and uses the menus.
 - `node tests/blocks.mjs /tmp/browser [name]`: tables, columns, the outline, callouts, code and the looks of blocks.
 - `node tests/mentions.mjs /tmp/browser [name]`: pages and days in a text, links, emojis, and pages inside a document.
-- `node tests/reminders.mjs /tmp/browser [name]`: reminders in texts and cells, and the notifications. One test waits up to a
-  minute, until the next minute of the clock.
+- `node tests/reminders.mjs /tmp/browser [name]`: reminders in texts and cells, and the notifications. One test waits up to
+  a minute and a half, until a minute of the clock starts.
 - `node tests/media.mjs /tmp/browser [name]`: images and files, in a document and in a database.
 - `node tests/pages.mjs /tmp/browser [name]`: export and import, cover, lock, find and replace.
 - `node tests/archives.mjs /tmp/browser [name]`: ZIP files of Notion, and damaged and hostile ones.
@@ -52,6 +52,11 @@ the name of a test, to run only some.
 - `espuki build --without-proofs tools/large.espuki /tmp/large && node tools/measure.mjs /tmp/browser /tmp/large`:
   a document of 10,000 blocks in a tree of 1,000 pages beside a small one, a grid and a calendar of 10,000 rows, and a
   document with 200 images.
+
+## Icons
+
+- `node tools/icons.mjs <frontend/appflowy_flutter/assets/icons/icons.json of AppFlowy>`: writes `ui/icons.svg` and
+  `backend/icon_names.espuki` again, when the original has other icons.
 
 ## Languages
 

@@ -1,5 +1,13 @@
 # The signs of the buttons and menus. The app draws them itself, so they do not depend on the letters of each computer.
 # `ui/signs.css` has a drawing for each one.
+import "html/widgets.espuki" only [{widget _ showing _}].
+
+import "json_values.espuki" only [{json from _}].
+
+import "media.espuki" only [FileName].
+
+import "icons.espuki" only [IconName, DrawnIcon, ChosenIcon].
+
 import "html/html.espuki".
 
 import "page_names.espuki" only [Icon].
@@ -98,4 +106,32 @@ core {drawing of U8String $sign} (Html of Never) {
   ]
 }.
 
-core {drawing of Icon $icon} (Html of Never) {icon match [$sign {drawing of _}, $emoji {$span [$ariaHidden true] _}]}.
+core {drawing of Icon $icon} (Html of Never) {icon match [$sign {drawing of _}, $chosen {drawing of _}]}.
+
+core {drawing of ChosenIcon $icon} (Html of Never) {
+  icon match [
+    $emoji {$span [$ariaHidden true] _},
+    $drawn {drawing of _},
+    $file {
+      $span [$class "icon-image"] [
+        widget (url "picture.js") showing (json from (PictureWidget [$file _, $missing ""]))
+      ]
+    }
+  ]
+}.
+
+# An icon of the set (`ui/icons.svg`), in the color of the text around it.
+core {drawing of the icon IconName $name} (Html of Never) {
+  $svg [$class "set-icon", $viewBox "0 0 14 14", $ariaHidden true] [$use [$href (url (["/icons.svg#", U8String of name] separated by ""))] []]
+}.
+
+core {drawing of DrawnIcon $icon} (Html of Never) {
+  (icon $color) match [
+    $none {drawing of the icon (icon $name)},
+    $some {$span [$style [$color (U8String of _)]] [drawing of the icon (icon $name)]}
+  ]
+}.
+
+# An image of the person that `ui/picture.js` shows.
+# @contract picture-widget
+Struct [$file FileName, $missing U8String] → PictureWidget.

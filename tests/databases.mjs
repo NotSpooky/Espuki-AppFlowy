@@ -74,7 +74,7 @@ const tests = {
   // On a slow computer the page can hear a second press before it shows what the first one opened.
   async 'should have only the last thing that two quick presses open'() {
     const { app, page } = await withNew('Grid', { delay: 30 });
-    for (const [first, last, title] of [['Filter', 'Change icon', 'Change icon'], ['Change icon', 'Filter', 'Filter']]) {
+    for (const [first, last, title] of [['Filter', 'Add icon', 'Change icon'], ['Add icon', 'Filter', 'Filter']]) {
       page.press(first);
       page.press(last);
       await page.settled();

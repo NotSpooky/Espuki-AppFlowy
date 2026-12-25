@@ -8,6 +8,10 @@
 # their own functions can make, such as an identifier or a link, go through those functions, so a text from outside never
 # becomes one without a check. The file has the tag `@contract editor-messages` and `@contract kept-files`: a change in
 # how a type is written changes both.
+import "colors.espuki" only [{color from _}, OwnColor].
+
+import "icons.espuki" only [{icon named _}, IconName, ChosenIcon].
+
 import "optionals" only [{_ has a value}].
 
 import "known_workspaces.espuki" only [DataFolder].
@@ -76,7 +80,16 @@ core {json from (Type $given) $value} JsonText {
           })
         },
         $sum {
-          (given equals Boolean) match [$true {json of value}, $false {json of variant value}]
+          (given equals Boolean) match [
+            $true {json of value},
+            $false {
+              (given equals ChosenIcon) match [
+                # The first files of the app only have emojis, as texts.
+                $true {value match [$emoji {json of _}, [$drawn, $file] {json of variant value}]},
+                $false {json of variant value}
+              ]
+            }
+          ]
         },
         $list {json of (value map {json from _})},
         $optional {value match [$none {json null}, $some {json from _}]},
@@ -111,6 +124,7 @@ core {json from (Type $given) $value} JsonText {
   ]
 }.
 
+# The texts that only their own functions make, all of them with an optional value.
 core {identifiers} (List of Type) {
   [
     BlockId,
@@ -121,7 +135,9 @@ core {identifiers} (List of Type) {
     OptionId,
     FileName,
     WorkspaceId,
-    DataFolder
+    DataFolder,
+    IconName,
+    OwnColor
   ]
 }.
 
@@ -157,7 +173,17 @@ core {value of Type $wanted in Json $given} wanted? {
               (value of (List of TextRun) in given) match [$none {nothing}, $some {rich text of _}]
             },
             $false {
-              (wanted equals WrittenBlock) match [$true {written block in given}, $false {plain value of wanted in given}]
+              (wanted equals WrittenBlock) match [
+                $true {written block in given},
+                $false {
+                  (wanted equals ChosenIcon) match [
+                    $true {
+                      (text of given) match [$some {ChosenIcon [$emoji _]}, $none {plain value of ChosenIcon in given}]
+                    },
+                    $false {plain value of wanted in given}
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -192,7 +218,17 @@ core {Type $wanted named U8String $text} wanted? {
                               (wanted equals DataFolder) match [
                                 $true {(DataFolder?) of (DataFolder of text)},
                                 $false {
-                                  (wanted equals U8String) match [$true {(U8String?) of text}, $false {file name from text}]
+                                  (wanted equals U8String) match [
+                                    $true {(U8String?) of text},
+                                    $false {
+                                      (wanted equals IconName) match [
+                                        $true {icon named text},
+                                        $false {
+                                          (wanted equals OwnColor) match [$true {color from text}, $false {file name from text}]
+                                        }
+                                      ]
+                                    }
+                                  ]
                                 }
                               ]
                             }

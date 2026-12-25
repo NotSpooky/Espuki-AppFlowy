@@ -1,7 +1,9 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "icons.espuki" only [{new icon picker}].
+
 import "optionals" only [{_ or _}, {_ has a value}].
 
-import "signs.espuki" only [{drawing of _}].
+import "signs.espuki" only [PictureWidget, {drawing of _}].
 
 import "reminders.espuki" only [ReminderList].
 
@@ -12,8 +14,6 @@ import "preferences.espuki" only [{usual page width}, {usual text size}, {bound 
 import "spoken_languages.espuki" only [{language of _}, {english}, Language].
 
 import "trails.espuki" only [{row of _ at _}, RestingTab, Spot].
-
-import "cell_view.espuki" only [PictureWidget].
 
 import "json_values.espuki" only [{json from _}].
 
@@ -253,15 +253,16 @@ core {
   title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
 } (Html of AppEvent) {
   content $isLocked → isLocked.
+  (content $icon) match [$none {labels $addIcon}, $some {labels $changeIcon}] → iconAction.
   $div [$class "title"] [
     cover of content in labels,
     ($button [$class "title-icon", $onclick (opening of dialog (Dialog [$cover page]))] ((content $cover) match [$none {labels $addCover}, $some {labels $changeCover}])) when (not isLocked),
     $button [
-      $class "title-icon",
-      $ariaLabel (labels $changeIcon),
-      $title (labels $changeIcon),
-      $onclick (opening of dialog (Dialog [$icon [$page page, $search ""]]))
-    ] ((content $icon) or (labels $addIcon)),
+      $class ["title-icon", "of-page" when ((content $icon) has a value)],
+      $ariaLabel iconAction,
+      $title iconAction,
+      $onclick (opening of dialog (Dialog [$icon [$page page, $picker (new icon picker)]]))
+    ] [(content $icon) match [$none {text iconAction}, $some {drawing of _}]],
     $h1 [$class "hidden"] (name of content in labels),
     $form [$onsubmit (AppEvent [$leftTitle nothing])] [
       $input [

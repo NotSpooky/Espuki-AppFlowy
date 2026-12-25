@@ -112,6 +112,44 @@ const tests = {
     });
   },
 
+  async 'should use an image as the icon of a page and of a callout, and keep it'() {
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    try {
+      await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+      await page.add();
+      await page.shows('p');
+      page.press('Add icon');
+      await page.until(() => page.dialog(), 'the picker');
+      page.press('Upload');
+      await page.until(() => page.field('Choose an image'), 'the field for an image');
+      await pick(page, 'Choose an image', 'logo.png', picture());
+      await page.until(() => !page.dialog() && page.all('.page-icon').some((node) => node.querySelector('img')), 'the image in the tree');
+      page.writer.put(0, 0);
+      page.writer.type('/callout');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Callout'), 'the menu');
+      page.writer.press('Enter');
+      await page.until(() => page.all('.callout-icon').length === 1, 'the callout');
+      page.all('.callout-icon')[0].click();
+      await page.until(() => page.panel('Change icon'), 'the picker of the callout');
+      page.press('Upload');
+      await page.until(() => page.field('Choose an image'), 'the field for an image');
+      await pick(page, 'Choose an image', 'other.png', picture(5000));
+      await page.until(() => page.all('.callout-icon')[0].querySelector('img') && !page.panel('Change icon'), 'the image in the callout');
+      assert.equal((await files(folder)).length, 2);
+      await page.leave();
+      await app.stop();
+      app = await start(program, folder);
+      page = await openPage(app.line.replace('Open ', ''));
+      await page.until(() => page.all('.callout-icon')[0]?.querySelector('img') && page.all('.page-icon').some((node) => node.querySelector('img')), 'both images again');
+      assert.equal((await files(folder)).length, 2);
+    } finally {
+      page.close();
+      await app.stop();
+    }
+  },
+
   async 'should refuse a page that says that it is an image, and take it as a file'() {
     const bytes = Buffer.from('<!doctype html><script>alert(1)</script><svg></svg>');
     await inPage(async (page, writer, folder) => {

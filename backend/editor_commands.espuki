@@ -1,6 +1,8 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
+import "icons.espuki" only [{new icon picker}].
+
 import "optionals" only [{_ has a value}].
 
 import "reminder_times.espuki" only [NamedMoment].
@@ -10,7 +12,6 @@ import "block_looks.espuki" only [
   GalleryChange,
   {_ with the image _ as wide as _},
   {_ as code in _},
-  {_ with the icon _},
   {_ looking after _},
   {_ with _ after _},
   {_ with the selected blocks after _},
@@ -125,7 +126,6 @@ Sum [
   $replacedAll Nothing,
   $closedFind Nothing,
   $showIcon BlockId,
-  $icon (Struct [$block BlockId, $icon U8String]),
   # An emoji where the caret is.
   $emoji U8String,
   # A page for the link of the selection, and what the menu over a link does.
@@ -323,11 +323,8 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $replaced {editor replacing all of them false at now},
     $replacedAll {editor replacing all of them true at now},
     $closedFind {(editor with [$search nothing]) calling the caret},
-    $showIcon {editor opening (Panel [$icon (BlockSearch [$block _, $search ""])])},
-    $icon {
-      _ → chosen.
-      chosen $block → block.
-      editor changing block with {_ with block after {_ with the icon (chosen $icon)}} at now
+    $showIcon {
+      editor opening (Panel [$icon (BlockIcon [$block _, $picker (new icon picker)])])
     },
     $emoji {
       _ → emoji.
@@ -387,7 +384,6 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $searched {
       _ → letters.
       (editor $panel) match [
-        $icon {editor opening (Panel [$icon (_ with [$search letters])])},
         $languages {editor opening (Panel [$languages (_ with [$search letters])])},
         $emojis {editor opening (Panel [$emojis letters])},
         [
@@ -402,6 +398,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           $blockKinds,
           $look,
           $looks,
+          $icon,
           $table,
           $media,
           $gallery

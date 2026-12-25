@@ -1,5 +1,7 @@
 # The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
 # the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
+import "icons.espuki" only [ChosenIcon].
+
 import "maps" only [{last value for each key in _}].
 
 import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
@@ -43,8 +45,7 @@ Sum [
 Struct [
   # The name as the person wrote it. An empty one shows as "Untitled".
   $name U8String,
-  # An emoji.
-  $icon U8String?,
+  $icon ChosenIcon?,
   $kind PageKind,
   $cover Cover?,
   # Whether nobody can change what it has until somebody unlocks it.
@@ -424,7 +425,7 @@ core {renaming PageId $page to U8String $name in Workspace $workspace} Workspace
   changing page into (((page of workspace)! $content) with [$name name]) in workspace
 }.
 
-core {giving PageId $page the icon U8String? $icon in Workspace $workspace} WorkspaceChange {
+core {giving PageId $page the icon ChosenIcon? $icon in Workspace $workspace} WorkspaceChange {
   changing page into (((page of workspace)! $content) with [$icon icon]) in workspace
 }.
 
@@ -440,9 +441,10 @@ core {switching the lock of PageId $page in Workspace $workspace} WorkspaceChang
 
 core {PageId $page is locked in Workspace $workspace} Boolean {(page of workspace) match [$none {false}, $some {(_ $content) $isLocked}]}.
 
-# The images of the covers, also of the pages in the trash.
+# The images of the covers and the icons, also of the pages in the trash.
 core {files in the workspace Workspace $workspace} (List of FileName) {
-  ((entries of ((workspace $pages) $placed)) map {(_ $value) $content}) followed by (flattened ((workspace $trash) map {contents in (_ $tree)})); map {(_ $cover) match [$none {nothing}, $some {$file in _}]}; values in _
+  ((entries of ((workspace $pages) $placed)) map {(_ $value) $content}) followed by (flattened ((workspace $trash) map {contents in (_ $tree)})) → pages.
+  (pages map {(_ $cover) match [$none {nothing}, $some {$file in _}]}) followed by (pages map {(_ $icon) match [$none {nothing}, $some {$file in _}]}); values in _
 }.
 
 core {contents in PageTree $tree} (List of Page) {[tree $content] followed by (flattened ((tree $inside) map {contents in _}))}.

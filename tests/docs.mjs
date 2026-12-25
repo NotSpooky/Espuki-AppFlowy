@@ -1,5 +1,6 @@
 // Checks that the documents still describe the repository: the files that they name exist, every file of the code is in
-// PROJECT_STRUCTURE.md, each contract has a row there and at least two files, COVERAGE.md says how much each language has, and each sign of the app has a drawing.
+// PROJECT_STRUCTURE.md, each contract has a row there and at least two files, COVERAGE.md says how much each language has, and each sign
+// and icon of the app has a drawing.
 //
 //   node tests/docs.mjs
 
@@ -56,6 +57,14 @@ for (const file of files.filter((name) => /^backend|editor\.js$/.test(name))) {
     if (/[^\w ./▸▾]/.test(sign) && !drawn.includes(sign)) problems.push(`${file} shows ${sign}, which has no drawing.`);
   }
 }
+
+// Each icon that a person can choose has a drawing.
+const icons = JSON.parse(`"${/"([^"]+)"/.exec(read('backend/icon_names.espuki').split('U8String {')[1])[1]}"`).split('\n').flatMap((line) => {
+  const [group, ...entries] = line.split('|');
+  return entries.map((entry) => `${group}/${entry.split(' ')[0]}`);
+});
+const symbols = [...read('ui/icons.svg').matchAll(/<symbol id="([^"]+)"/g)].map(([, id]) => id);
+if (icons.join() !== symbols.join()) problems.push('ui/icons.svg does not have the icons of backend/icon_names.espuki. Run tools/icons.mjs.');
 
 const tagged = new Map();
 for (const file of files) for (const [, name] of read(file).matchAll(/@contract ([\w-]+)/g)) tagged.set(name, new Set(tagged.get(name)).add(file));

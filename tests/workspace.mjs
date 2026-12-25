@@ -74,7 +74,7 @@ const tests = {
     await page.until(() => page.tree().includes('First'), 'the new name');
     await inMenu(page, 'First', 'Change icon');
     page.fill('Search emoji', 'rocket');
-    await page.until(() => page.all((node) => node.getAttribute('class') === 'emoji').length === 1, 'one emoji');
+    await page.until(() => page.all('.emojis')[0].childNodes.length === 1, 'one emoji');
     page.press('rocket launch');
     await page.until(() => page.has('🚀'), 'the icon');
     await inMenu(page, 'First', 'Add to Favorites');
@@ -89,6 +89,47 @@ const tests = {
     now = await again(now, folder);
     assert.deepEqual(now.page.tree(), ['First', 'Two', ' First', 'Getting started']);
     assert(now.page.has('🚀'));
+    await now.app.stop();
+  },
+
+  async 'should give a page an icon of the set in a color, and offer the last ones again'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    let { page } = now;
+    await add(page, 'One');
+    // What the tree shows of an icon of the set: its name and its color.
+    const drawn = () => page.all('.page-icon').flatMap((node) => node.querySelectorAll('use').map((use) => [use.getAttribute('href'), use.parentNode.parentNode.style.color ?? '']));
+    await inMenu(page, 'One', 'Change icon');
+    page.press('Icons');
+    await page.until(() => page.field('Search icons'), 'the icons');
+    page.press('#fb006d');
+    page.fill('Search icons', 'recycle bin 2');
+    await page.until(() => page.has('No icons found'), 'nothing for a name with spaces');
+    page.fill('Search icons', 'trash');
+    await page.until(() => page.offers('recycle bin 2') && !page.offers('star 1'), 'the icons for the word');
+    page.press('recycle bin 2');
+    await page.until(() => drawn().length === 1, 'the icon in the tree');
+    assert.deepEqual(drawn(), [['/icons.svg#interface_essential/recycle-bin-2', '#fb006d']]);
+    now = await again(now, folder);
+    ({ page } = now);
+    assert.deepEqual(drawn(), [['/icons.svg#interface_essential/recycle-bin-2', '#fb006d']]);
+    await add(page, 'Two');
+    await inMenu(page, 'Two', 'Change icon');
+    page.press('Icons');
+    await page.until(() => page.has('Recent'), 'the last icons');
+    page.press('interface_essential/recycle-bin-2');
+    await page.until(() => drawn().length === 2, 'the same icon for the other page');
+    // Any emoji, as often as the person asks, and none again.
+    await inMenu(page, 'Two', 'Change icon');
+    page.press('Random');
+    await page.until(() => drawn().length === 1, 'another icon');
+    assert(page.dialog());
+    page.press('Remove icon');
+    await page.until(() => !page.dialog(), 'no picker');
+    await inMenu(page, 'Two', 'Change icon');
+    assert(!page.offers('Remove icon'));
+    page.press('Close');
+    await page.settled();
     await now.app.stop();
   },
 

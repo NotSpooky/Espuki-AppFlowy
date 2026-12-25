@@ -29,6 +29,10 @@ most expensive ones come first in each section. Each note says what the app need
   shows it.
 - **Shell code over a list.** Each list of tasks or saves needs a function that calls itself with the rest of the list.
 
+- **An import that nothing uses hides behind another one.** After `import "sets" only [{_ has _}].`, an unused `import
+  "app.espuki" only [{_ has _}].` gives no warning, because both functions have the same words. Three files of this app had such
+  imports, and one of them made the check of a small file read the whole app: 10 seconds in the place of 0.3.
+
 ## Slow cases
 
 - **Reading many small values of a JSON text.** The app opens a database of 10,000 rows and 20 fields in about 1.2

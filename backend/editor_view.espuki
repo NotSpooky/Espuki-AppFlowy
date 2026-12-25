@@ -1,16 +1,12 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "icon_picker.espuki" only [{emojis for _ in _ in _ giving _}].
+
 import "optionals" only [{_ has a value}].
 
 import "signs.espuki" only [{drawing of _}].
 
 import "sheets_view.espuki" only [{reminders with _ for a time _ as _ in _ sending _}].
-
-import "own_pages.espuki" only [{_ in _}].
-
-import "table_editor.espuki" only [{_ in _}].
-
-import "conversions.espuki" only [{_ in _}].
 
 import "reminder_times.espuki" only [{_ with the time _}, {morning}].
 
@@ -31,12 +27,12 @@ import "identifiers.espuki" only [BlockId, PageId].
 import "block_looks.espuki" only [LookChoices, {look choices of _}].
 
 import "block_panels.espuki" only [
+  {search _ called _},
+  {icon panel for _ with _ in _},
   {gallery panel for _ in _ and _},
   {media panel for _ in _},
-  {emojis found by _ in _ for _},
   {table panel for _ in _ and _},
   {languages panel for _ with _ chosen in _},
-  {icon panel for _ in _},
   {look panel for _ having _ with _ in _},
   {block kinds panel for _ in _},
   {block menu for _ in _},
@@ -530,7 +526,10 @@ core {emojis panel for U8String $search in Labels $labels} (Html of AppEvent) {
     $class ["panel", "for-selection"],
     $role "group",
     $ariaLabel (labels $emojiKind)
-  ] [emojis found by search in labels for {EditorCommand [$emoji _]}]
+  ] [
+    search search called (labels $searchEmoji),
+    emojis for search in nothing in labels giving {doing (EditorCommand [$emoji _])}
+  ]
 }.
 
 # Find and replace, over the document.
@@ -647,7 +646,7 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     $looks {
       look panel for nothing having nothing with (LookChoices [$hasColor true, $hasAlignment true, $hasDirection true]) in labels
     },
-    $icon {icon panel for _ in labels},
+    $icon {icon panel for _ with ((app $device) $preferences) in labels},
     $languages {
       _ → search.
       (kind of (search $block) in draft) match [$none {nothing}, $some {(($code in _) match [$none {nothing}, $some {_}])}] → (U8String?) now.

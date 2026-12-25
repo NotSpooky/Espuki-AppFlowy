@@ -13,6 +13,7 @@
 import { copied, pasted } from './clipboard.js';
 import { dayWriter, timeWriter } from './days.js';
 import { fromStart, wayOf } from './direction.js';
+import { drawIcon } from './icons.js';
 import { combinationOf } from './keys.js';
 import { load, release, save, upload } from './media.js';
 
@@ -172,7 +173,7 @@ export default function draw(element, first, send, placePart) {
   function drawPageName(node, page) {
     const { name, icon, state } = nameOf(page);
     node.replaceChildren();
-    node.insertBefore(create('span', 'page-icon', [icon.sign ? sign(icon.sign) : document.createTextNode(icon.emoji)]), null);
+    node.insertBefore(create('span', 'page-icon', [icon.sign ? sign(icon.sign) : drawIcon(icon.chosen)]), null);
     node.insertBefore(create('span', 'page-text', [document.createTextNode(state === 'trashed' ? `${name} (${labels.trashHint})` : name)]), null);
     if (isGone({ state })) node.setAttribute('data-gone', '');
     else node.removeAttribute('data-gone');
@@ -236,7 +237,7 @@ export default function draw(element, first, send, placePart) {
       arrow.setAttribute('aria-expanded', String(!value.isClosed));
       return arrow;
     }
-    if (kind === 'callout') return button('marker callout-icon', labels.changeIcon, value);
+    if (kind === 'callout') return button('marker callout-icon', labels.changeIcon, drawIcon(value));
     if (kind === 'bulleted' || kind === 'numbered') return create('span', 'marker');
     return null;
   }

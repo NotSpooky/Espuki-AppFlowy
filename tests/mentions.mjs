@@ -92,7 +92,7 @@ const tests = {
       // An icon of the other page, in the tree, in the menu of `@` and in the text.
       page.press('Remove, rename, and more...: Getting started');
       await page.until(() => page.dialog(), 'the menu');
-      page.press('Change icon', -1);
+      page.press('Change icon');
       await page.until(() => page.field('Search emoji'), 'the icons');
       page.fill('Search emoji', 'pin');
       const pin = () => page.all('.emoji').find((node) => node.textContent === '📌');

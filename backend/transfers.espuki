@@ -42,6 +42,9 @@ Sum [
   $gallery BlockId,
   $cell (Struct [$page PageId, $place CellPlace]),
   $cover PageId,
+  $icon PageId,
+  # The icon of a callout.
+  $calloutIcon BlockId,
   # A path in the ZIP file that the page is unpacking.
   $archive U8String
 ] → MediaTarget.
@@ -158,21 +161,16 @@ core {files in ImageSource $source} (List of FileName) {source match [$file {[_]
 
 core {files in BlockContent $content} (List of FileName) {
   content match [
+    $written {
+      (_ $kind) match [
+        $callout {_ match [$file {[_]}, [$emoji, $drawn] {[]}]},
+        [$paragraph, $heading, $bulleted, $numbered, $todo, $toggle, $quote, $code] {[]}
+      ]
+    },
     $image {files in (_ $source)},
     $gallery {flattened ((_ $images) map {files in _})},
     $file {[_ $file]},
-    [
-      $written,
-      $divider,
-      $outline,
-      $page,
-      $database,
-      $columns,
-      $column,
-      $table,
-      $row,
-      $cell
-    ] {[]}
+    [$divider, $outline, $page, $database, $columns, $column, $table, $row, $cell] {[]}
   ]
 }.
 

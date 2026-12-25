@@ -1,5 +1,9 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "history.espuki" only [{_ after _ at _}].
+
+import "icons.espuki" only [{any icon of _ in _ by _}, {_ after _}, ChosenIcon, PickerAction, IconPicker].
+
 import "texts.espuki" only [{small letters of _}].
 
 import "html/requests.espuki" only [{trimmed _}].
@@ -47,7 +51,12 @@ import "reminders.espuki" only [
   ReminderList
 ].
 
-import "block_looks.espuki" only [{_ with the images of _ after _}, GalleryChange].
+import "block_looks.espuki" only [
+  {_ with the icon _},
+  {_ with _ after _},
+  {_ with the images of _ after _},
+  GalleryChange
+].
 
 import "relations.espuki" only [{_ is known in _}, {pages related to _}].
 
@@ -70,7 +79,6 @@ import "spoken_languages.espuki" only [
 import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
 
 import "known_workspaces.espuki" only [
-  {_ of _},
   {only the workspace in _},
   {_ renaming _ to _},
   {workspace of _ in _},
@@ -158,6 +166,7 @@ import "sign_menus.espuki" only [{chosen item of _ in _}, {items in _ from _}, M
 import "block_actions.espuki" only [{_ choosing _ at _}, {copies of _ with _}].
 
 import "blocks.espuki" only [
+  {usual callout icon},
   {byte count of _},
   {new _ around _},
   ImageSource,
@@ -174,6 +183,8 @@ import "database.espuki" only [WeekStart, Database, DatabaseOperation, {row _ of
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
 import "editor.espuki" only [
+  BlockIcon,
+  Panel,
   {_ opening _},
   {_ going to _},
   {_ entered from the title},
@@ -186,7 +197,7 @@ import "editor.espuki" only [
   EditorMessage
 ].
 
-import "editor_commands.espuki" only [{_ after _ at _}, EditorCommand].
+import "editor_commands.espuki" only [{_ and back to the text}, {_ after _ at _}, EditorCommand].
 
 import "identifiers.espuki" only [
   {new workspace _ after _},
@@ -214,7 +225,7 @@ import "markdown.espuki" only [{blocks in the markdown _}].
 
 import "moments.espuki" only [{minutes on the clock of _}, TimeFormat, DateFormat, {day of _}, Day, Moment].
 
-import "table_actions.espuki" only [{_ after _ with _ at _}].
+import "table_actions.espuki" only [{_ after _ at _}, {_ after _ with _ at _}].
 
 import "table_editor.espuki" only [
   {no table panel},
@@ -306,7 +317,7 @@ Sum [
   $create PageId?,
   $menu PageId,
   $rename (Struct [$page PageId, $name U8String]),
-  $icon (Struct [$page PageId, $search U8String]),
+  $icon (Struct [$page PageId, $picker IconPicker]),
   $move (Struct [$page PageId, $search U8String]),
   $delete PageId,
   $deleteAll Nothing,
@@ -446,7 +457,8 @@ Sum [
   $typedName U8String,
   $acceptedName Nothing,
   $searched U8String,
-  $gaveIcon U8String?,
+  # A press in the picker of an icon.
+  $pickedIcon PickerAction,
   $gaveCover Cover?,
   $locked PageId,
   $exported ExportFormat,
@@ -1522,7 +1534,6 @@ core {App $app accepting its dialog} App {
 
 core {App $app searching U8String $text} App {
   (app $dialog) match [
-    $icon {app with [$dialog (Dialog [$icon (_ with [$search text])])]},
     $find {app with [$dialog (Dialog [$find (_ with [$words text, $chosen 0])])]},
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
@@ -1532,6 +1543,7 @@ core {App $app searching U8String $text} App {
       $nothing,
       $create,
       $menu,
+      $icon,
       $delete,
       $deleteAll,
       $restoreAll,
@@ -1550,41 +1562,79 @@ core {App $app searching U8String $text} App {
   ]
 }.
 
-core {App $app giving its page the icon U8String? $icon} App {
-  (app $dialog) match [
-    $icon {
-      _ $page → page.
+# --- Icons ---
+
+# What the open picker of icons is for.
+Sum [$page PageId, $callout BlockId] → IconHolder.
+
+core {open icon picker in App $app} (Struct [$holder IconHolder, $picker IconPicker])? {
+  ($icon in (app $dialog)) match [
+    $some {[$holder (IconHolder [$page (_ $page)]), $picker (_ $picker)]},
+    $none {
+      ((editor in app) match [$none {nothing}, $some {$icon in (_ $panel)}]) match [
+        $none {nothing},
+        $some {[$holder (IconHolder [$callout (_ $block)]), $picker (_ $picker)]}
+      ]
+    }
+  ]
+}.
+
+core {App $app giving IconHolder $holder the icon ChosenIcon? $icon at Moment $now} App {
+  holder match [
+    $page {
+      _ → page.
       ((page of (app $workspace)) has a value) match [
-        $true {
-          (app changing [giving page the icon icon in (app $workspace)]) without a dialog
-        },
-        $false {app without a dialog}
+        $true {app changing [giving page the icon icon in (app $workspace)]},
+        $false {app}
       ]
     },
-    [
-      $nothing,
-      $create,
-      $rename,
-      $menu,
-      $move,
-      $delete,
-      $deleteAll,
-      $restoreAll,
-      $settings,
-      $shortcuts,
-      $cover,
-      $export,
-      $find,
-      $spaces,
-      $space,
-      $spaceColor,
-      $deleteSpace,
-      $favorites,
-      $notifications,
-      $workspaces,
-      $workspaceName,
-      $folder
-    ] {app}
+    $callout {
+      _ → block.
+      app changing its editor with {
+        _ if block is there after {_ with block after {_ with the icon (icon or (usual callout icon))}} at (now $milliseconds)
+      }
+    }
+  ]
+}.
+
+core {App $app without the picker of IconHolder $holder} App {
+  holder match [
+    $page {app without a dialog},
+    $callout {app changing its editor with {_ and back to the text}}
+  ]
+}.
+
+core {App $app after PickerAction $action at Moment $now} App {
+  (open icon picker in app) match [
+    # The place of the icon can go away while its picker is open.
+    $none {app},
+    $some {
+      _ → open.
+      open $holder → holder.
+      open $picker → picker.
+      action match [
+        [$showed, $searched, $colored] {
+          picker after action → next.
+          holder match [
+            $page {app with [$dialog (Dialog [$icon [$page _, $picker next]])]},
+            $callout {
+              _ → block.
+              app changing its editor with {_ opening (Panel [$icon (BlockIcon [$block block, $picker next])])}
+            }
+          ]
+        },
+        $toned {app preferring (PreferenceChange [$skinTone _])},
+        $chose {
+          _ → icon.
+          (app preferring (PreferenceChange [$usedIcon icon])) giving holder the icon icon at now; _ without the picker of holder
+        },
+        $anyone {
+          any icon of picker in (((app $device) $preferences) $skinTone) by (NaturalNumber of (absolute value of (Integer of (now $milliseconds)))) → icon.
+          app giving holder the icon icon at now
+        },
+        $removed {(app giving holder the icon nothing at now) without the picker of holder}
+      ]
+    }
   ]
 }.
 
@@ -2126,7 +2176,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $closedDialog {(app without a dialog) alone},
     [$typedName, $searched] {(app searching _) asking for texts},
     $acceptedName {(app accepting its dialog) alone},
-    $gaveIcon {(app giving its page the icon _) alone},
+    $pickedIcon {(app after _ at moment) alone},
     $gaveCover {
       _ → cover.
       ($cover in (app $dialog)) match [
@@ -2754,7 +2804,11 @@ core {App $app receiving UploadPart $part at Moment $now} Step {
 }.
 
 core {MediaTarget $target wants an image} Boolean {
-  target match [$block {_ $isImage}, [$cell, $archive] {false}, [$cover, $gallery] {true}]
+  target match [
+    $block {_ $isImage},
+    [$cell, $archive] {false},
+    [$cover, $icon, $calloutIcon, $gallery] {true}
+  ]
 }.
 
 # The app with a new file in its place. When the place went away in the meantime, nothing names the file, and the next start
@@ -2781,6 +2835,14 @@ core {App $app placing Attachment $file at MediaTarget $target at Moment $now} A
     $cover {
       _ → page.
       (app if page is there after {(giving page the cover (Cover [$file (file $file)]) in _) as a try}) without a dialog
+    },
+    $icon {
+      IconHolder [$page _] → holder.
+      (app giving holder the icon (ChosenIcon [$file (file $file)]) at now) without the picker of holder
+    },
+    $calloutIcon {
+      IconHolder [$callout _] → holder.
+      (app giving holder the icon (ChosenIcon [$file (file $file)]) at now) without the picker of holder
     },
     $cell {
       _ → cell.

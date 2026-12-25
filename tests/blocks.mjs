@@ -215,8 +215,8 @@ const tests = {
       page.all('.callout-icon')[0].click();
       await page.until(() => page.panel('Change icon'), 'the icons');
       page.fill('Search emoji', 'rocket');
-      await page.until(() => page.panel('Change icon').querySelectorAll('.emoji').length === 1, 'one emoji');
-      page.panel('Change icon').querySelector('.emoji').click();
+      await page.until(() => page.panel('Change icon').querySelector('.emojis').childNodes.length === 1, 'one emoji');
+      page.panel('Change icon').querySelector('.emojis').childNodes[0].click();
       await page.until(() => page.all('.callout-icon')[0].textContent === '🚀', 'the icon');
     });
   },
