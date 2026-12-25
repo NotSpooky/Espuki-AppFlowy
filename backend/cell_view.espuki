@@ -1,5 +1,9 @@
 # The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
 # the pickers of the system for dates and times, because these are the fields of HTML.
+import "icons.espuki" only [DrawnIcon, ChosenIcon].
+
+import "page_names.espuki" only [Icon].
+
 import "sets" only [{_ has _}, {set of _}].
 
 import "optionals" only [{_ or _}, {_ has a value}].
@@ -37,7 +41,7 @@ import "media.espuki" only [FileName, {_ is an image}].
 
 import "columns.espuki".
 
-import "conversions.espuki" only [{options of _ in _}, {options of kind _}, {text of _ with _ in _}].
+import "conversions.espuki" only [Field, {options of _ in _}, {options of kind _}, {text of _ with _ in _}].
 
 import "database.espuki" only [Database, {field _ of _}, {row _ of _}].
 
@@ -98,6 +102,14 @@ core {sign of FieldKind $kind} U8String {
     $url {"↗"},
     $created {"◔"},
     $modified {"◕"}
+  ]
+}.
+
+# What stands for a field: the icon that the person chose, or the sign of its type.
+core {icon of Field $field} Icon {
+  (field $icon) match [
+    $none {Icon [$sign (sign of (kind of (field $column)))]},
+    $some {Icon [$chosen (ChosenIcon [$drawn (DrawnIcon [$name _, $color nothing])])]}
   ]
 }.
 

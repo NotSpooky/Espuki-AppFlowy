@@ -3,6 +3,8 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "icons.espuki" only [IconName].
+
 import "maps" only [{last value for each key in _}].
 
 import "texts" only [{trimmed _}].
@@ -31,7 +33,14 @@ import "calendars.espuki" only [
 
 import "json" only [Json].
 
-import "conversions.espuki" only [{options of kind _}, {_ as _ after _}, RowTimes, {option colors}, Field].
+import "conversions.espuki" only [
+  {new field of the type _ named _},
+  {options of kind _},
+  {_ as _ after _},
+  RowTimes,
+  {option colors},
+  Field
+].
 
 import "arranging.espuki" only [
   {result of _ for _ in _ of _},
@@ -104,6 +113,7 @@ Sum [
   # The kinds for a new field to the side of another one, or at the end.
   $newField FieldSpot,
   $kind FieldId,
+  $fieldIcon FieldId,
   $deleteField FieldId,
   $clearField FieldId,
   $calculation FieldId,
@@ -171,6 +181,7 @@ Sum [
   $droppedInGroup (Struct [$group GroupKey, $before RowId?]),
   $fieldAdded (Struct [$kind FieldKind, $name U8String, $spot FieldSpot]),
   $fieldNamed (Struct [$field FieldId, $name U8String]),
+  $fieldMarked (Struct [$field FieldId, $icon IconName?]),
   $fieldTurned (Struct [$field FieldId, $kind FieldKind]),
   $fieldSet (Struct [$field FieldId, $change KindChange]),
   $optionAdded FieldId,
@@ -416,6 +427,7 @@ core {removed documents of DatabaseOperation $operation} (List of RowId) {
       $fieldAdded,
       $fieldRemoved,
       $fieldNamed,
+      $fieldMarked,
       $fieldSet,
       $fieldTurned,
       $viewAdded,
@@ -939,7 +951,7 @@ core {
   TableEditor $editor adding FieldKind $kind called U8String $name at FieldSpot $spot at Moment $now
 } TableEditor {
   new field 0 after (editor $names) → id.
-  Field [$name name, $column (empty column for kind), $earlier []] → field.
+  new field of the type kind named name → field.
   (editor with [
     $names ((editor $names) after giving 1),
     $panel (TablePanel [$field id]),
@@ -1216,7 +1228,7 @@ core {
   TableEditor $editor with the field FieldKind $kind named U8String $name for its layout giving NaturalNumber $used
 } FieldForLayout {
   new field 0 after (editor $names) → id.
-  Field [$name name, $column (empty column for kind), $earlier []] → field.
+  new field of the type kind named name → field.
   FieldForLayout [
     $field id,
     $names ((editor $names) after giving used),

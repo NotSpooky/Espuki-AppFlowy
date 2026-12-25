@@ -63,7 +63,7 @@ the file of a page (`kept.espuki`) and the flush are the ones of documents.
 | a row added, removed or moved | The row with all of its cells, and its place in each view |
 | a cell changed | The cell before and after, and when the row changed before and after |
 | a field added or removed | The column with all of its cells, and its place in each view |
-| a field changed | Its name and settings before and after. With another type, the whole column before and after |
+| a field changed | Its name, icon and settings before and after. With another type, the whole column before and after |
 | a view added, removed, moved or changed | The view, its place before and after, or its settings before and after |
 
 A day (`moments.espuki`) is a day of the calendar and not an instant, so a date stays the same in every time zone. The

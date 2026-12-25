@@ -332,6 +332,25 @@ core {
         }
       ]
     },
+    $fieldMarked {
+      _ → marked.
+      marked $field → id.
+      (field id of database) match [
+        $none {editor},
+        $some {
+          _ $icon → before.
+          (before equals (marked $icon)) match [
+            $true {[]},
+            $false {
+              [
+                DatabaseOperation [$fieldMarked [$field id, $before before, $after (marked $icon)]]
+              ]
+            }
+          ] → operations.
+          (editor with [$panel (TablePanel [$field id]), $typed ""]) doing operations at now
+        }
+      ]
+    },
     $fieldTurned {
       _ → turned.
       editor turning (turned $field) into (turned $kind) at now
@@ -426,6 +445,7 @@ core {
 core {subject of TableAction $action} Subject? {
   action match [
     $fieldNamed {Subject [$field (_ $field)]},
+    $fieldMarked {nothing},
     $fieldSet {
       (_ $change) match [
         $optionNamed {Subject [$option (_ $option)]},

@@ -114,7 +114,7 @@ The paths in the column "Original" are short:
 | Rows: add, insert above and below, duplicate, move, delete | `lib/plugins/database/grid/presentation/widgets/row/action.dart`, `rust/flowy-database2/src/services/database` | done | `tables.espuki`, `databases.mjs` |
 | Fields: add, insert left and right, rename, duplicate, move, hide, resize, clear, delete | `lib/plugins/database/widgets/field` | done | `tables.espuki`, `databases.mjs` |
 | Wrap the text of a column, compact mode | `lib/plugins/database/widgets/field`, `widgets/setting/database_layout_selector.dart` | done | `databases.mjs`. A row is as high as its content. Compact mode is of a view, and the original keeps it for all the views of a page |
-| Icons of fields | `lib/plugins/database/widgets/field/field_editor.dart` | not yet | They come from the icon set |
+| Icons of fields | `lib/plugins/database/widgets/field/field_editor.dart` | done | `databases.mjs` |
 | Text, number with 36 formats, checkbox, URL | `rust/flowy-database2/src/services/field/type_options` | done | `amounts.espuki`, `conversions.espuki`, `databases.mjs` |
 | Date and time, with an end | `rust/flowy-database2/src/services/field/type_options/date_type_option` | part | `moments.espuki`, `tables.espuki`. Six formats and the clock of 12 or 24 hours. The picker is the one of the browser |
 | Select and multiselect: options with colors, in an order | `rust/flowy-database2/src/services/field/type_options/selection_type_option` | done | `conversions.espuki`, `tables.espuki`, `databases.mjs` |

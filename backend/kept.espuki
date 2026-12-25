@@ -11,6 +11,8 @@
 # A change of these types or of the ones inside them changes the form. Then `form version` grows, and the reader has to
 # understand the versions before it too.
 # @contract kept-files
+import "icons.espuki" only [IconName].
+
 import "maps" only [{last value for each key in _}].
 
 import "optionals" only [{_ has a value}].
@@ -92,6 +94,7 @@ core {Workspace $workspace after all of (List of WorkspaceChange) $changes} Work
 Struct [
   $id FieldId,
   $name U8String,
+  $icon IconName?,
   $kind FieldKind,
   $earlier (Map [$key RowId, $value Cell])
 ] → KeptField.
@@ -115,6 +118,7 @@ core {Database $database as kept} KeptDatabase {
       KeptField [
         $id (entry $key),
         $name (field $name),
+        $icon (field $icon),
         $kind (kind of (field $column)),
         $earlier (field $earlier)
       ]
@@ -139,7 +143,14 @@ core {column of KeptField $field at NaturalNumber $place in (List of KeptRow) $r
   }
 }.
 
-core {field of KeptField $kept with Column $column} Field {Field [$name (kept $name), $column column, $earlier (kept $earlier)]}.
+core {field of KeptField $kept with Column $column} Field {
+  Field [
+    $name (kept $name),
+    $icon (kept $icon),
+    $column column,
+    $earlier (kept $earlier)
+  ]
+}.
 
 core {database from KeptDatabase $kept} Database? {
   kept $fields → fields.

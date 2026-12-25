@@ -1,5 +1,7 @@
 # What opens over a database: the menus of fields, rows, groups and views, the filters, the sorts and the calculations.
 # Everything that a person can do with a drag is also here.
+import "icon_picker.espuki" only [{icons for _ in _ giving _}, {search field _ called _ sending _}].
+
 import "optionals" only [{_ or _}, {_ has a value}].
 
 import "signs.espuki" only [{drawing of _}].
@@ -87,10 +89,29 @@ core {
   field action FieldId $field of TableEditor $editor sending TableEvent $event in Labels $labels
 } (Item of TableEvent) {
   (field field of (editor $database))! → given.
-  action (name of given in labels) shown as (sign of (kind of (given $column))) sending event
+  action (name of given in labels) shown as (icon of given) sending event
 }.
 
 # --- Fields ---
+
+# The icons of the set, in the color of the text, as in the original.
+core {icons for FieldId $id in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  (field id of (editor $database)) match [
+    $none {no html},
+    $some {
+      _ $icon → now.
+      panel (labels $changeIcon) in labels around [
+        search field (editor $typed) called (labels $searchIcons) sending {doing (TableAction [$typed _])},
+        $div [$class "icon-set"] [
+          icons for (editor $typed) in labels giving {doing (TableAction [$fieldMarked [$field id, $icon _]])}
+        ],
+        ($div [$class "icon-end"] [
+          $button [$onclick (doing (TableAction [$fieldMarked [$field id, $icon nothing]]))] (labels $removeIcon)
+        ]) when (now has a value)
+      ]
+    }
+  ]
+}.
 
 core {new field at FieldSpot $spot in Labels $labels} (Html of TableEvent) {
   panel (labels $newProperty) in labels around [
@@ -268,13 +289,21 @@ core {
       _ → given.
       kind of (given $column) → kind.
       panel (name of given in labels) in labels around [
-        $input [
-          $value (given $name),
-          $ariaLabel (labels $propertyName),
-          $placeholder (labels $untitled),
-          $autocomplete "off",
-          $oninput (with text {doing (TableAction [$fieldNamed [$field id, $name _]])})
-        ] [],
+        $div [$class "field"] [
+          $button [
+            $class "icon",
+            $ariaLabel (labels $changeIcon),
+            $title (labels $changeIcon),
+            $onclick (opening (TablePanel [$fieldIcon id]))
+          ] [drawing of (icon of given)],
+          $input [
+            $value (given $name),
+            $ariaLabel (labels $propertyName),
+            $placeholder (labels $untitled),
+            $autocomplete "off",
+            $oninput (with text {doing (TableAction [$fieldNamed [$field id, $name _]])})
+          ] []
+        ],
         $button [$class "wide", $disabled isPrimary, $onclick (opening (TablePanel [$kind id]))] [
           $span [$class "action-icon"] [drawing of (sign of kind)],
           text ([labels $propertyType, name of kind kind in labels] separated by ": ")
@@ -427,10 +456,7 @@ core {properties of TableEditor $editor in Labels $labels} (Html of TableEvent) 
       (field id of database)! → given.
       name of given in labels → name.
       $li [$key (U8String of id), $class "option-row"] [
-        $button [$class "wide", $onclick (opening (TablePanel [$field id]))] [
-          $span [$class "action-icon"] [drawing of (sign of (kind of (given $column)))],
-          text name
-        ],
+        $button [$class "wide", $onclick (opening (TablePanel [$field id]))] [$span [$class "action-icon"] [drawing of (icon of given)], text name],
         ($button [
           $class "icon",
           $ariaPressed (not (shown $isHidden)),
@@ -779,7 +805,7 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of TableEvent) {
           $ariaPressed (chosen equals id),
           $onclick (setting (SettingsChange [$grouped id]))
         ] [
-          $span [$class "action-icon"] [drawing of (sign of (kind of (given $column)))],
+          $span [$class "action-icon"] [drawing of (icon of given)],
           text (name of given in labels)
         ]
       ]
@@ -816,7 +842,7 @@ core {settings of the calendar of TableEditor $editor in Labels $labels} (Html o
           $ariaPressed (chosen equals id),
           $onclick (setting (SettingsChange [$daysFrom id]))
         ] [
-          $span [$class "action-icon"] [drawing of (sign of (kind of (given $column)))],
+          $span [$class "action-icon"] [drawing of (icon of given)],
           text (name of given in labels)
         ]
       ]
@@ -1023,6 +1049,7 @@ core {
     $field {menu of field _ in editor beside databases in labels},
     $newField {new field at _ in labels},
     $kind {kinds for _ in labels},
+    $fieldIcon {icons for _ in editor in labels},
     $deleteField {
       asking (labels $deleteProperty) answered by (labels $delete) sending (TableAction [$fieldRemoved _]) in labels
     },

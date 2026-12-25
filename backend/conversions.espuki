@@ -1,5 +1,7 @@
 # Cells as text and back, and what happens to a column when its field gets another type. The rules are the ones of the
 # original (`src/services/field/type_options` of `rust-lib/flowy-database2`).
+import "icons.espuki" only [IconName].
+
 import "sets" only [{_ with the member _}, {_ has _}, {Set of _}, {set of _}].
 
 import "texts" only [{trimmed _}, {lowercase of _}].
@@ -372,7 +374,17 @@ core {
 
 # A field: its name, its column, and the cells whose type it had before and that the ones of its type now cannot give back.
 # They come back when the field gets their type again, unless the person wrote something else there.
-Struct [$name U8String, $column Column, $earlier (Map [$key RowId, $value Cell])] → Field.
+Struct [
+  $name U8String,
+  # The one of its type shows without it.
+  $icon IconName?,
+  $column Column,
+  $earlier (Map [$key RowId, $value Cell])
+] → Field.
+
+core {new field of the type FieldKind $kind named U8String $name} Field {
+  Field [$name name, $icon nothing, $column (empty column for kind), $earlier []]
+}.
 
 Struct [$field Field, $names Names] → RetypedField.
 
@@ -442,8 +454,7 @@ core {Field $field turned into FieldKind $wanted after Names $names} RetypedFiel
     (cell equals nothing) or (((names of the parts of (entry $value)) has a value) and (not (cell equals (entry $value))))
   } → left.
   RetypedField [
-    $field (Field [
-      $name (field $name),
+    $field (field with [
       $column column,
       $earlier ((Map [$key RowId, $value Cell]) of (left map {[$key (_ $key), $value (_ $value)]}))
     ]),

@@ -317,7 +317,7 @@ const tests = {
     await write(page, 1, 'Time', '1h 5m');
     await add('Checklist');
     page.cell(0, 'Checklist').querySelector('button').dispatch('click');
-    await page.until(() => page.field('Add a new task') ?? page.all((node) => node.getAttribute('class') === 'field')[0], 'the tasks');
+    await page.until(() => page.dialog()?.querySelector('form'), 'the tasks');
     const task = page.dialog().querySelector('form');
     for (const name of ['One', 'Two']) {
       const field = task.querySelector('input');
@@ -651,6 +651,38 @@ const tests = {
     await page.inPanel('Name', async () => { page.press('Wrap text'); await page.until(() => page.button('Wrap text').getAttribute('aria-checked') === 'false', 'the other setting'); });
     assert.equal(nodes()[0].getBoundingClientRect().height, 36);
     await app.stop();
+  },
+
+  async 'should give a field an icon of the set, and the one of its type again'() {
+    const { page, app, folder } = await withNew('Grid');
+    // What stands for the field in the head of the grid: the drawing of the set, or the sign of its type.
+    const icon = () => {
+      const node = page.all('.grid-field')[0].querySelector('.field-sign');
+      return node.querySelector('use')?.getAttribute('href') ?? node.querySelector('.sign').getAttribute('data-sign');
+    };
+    const sign = icon();
+    page.press('Name');
+    await page.until(() => page.offers('Change icon'), 'the panel of the field');
+    page.press('Change icon');
+    await page.until(() => page.field('Search icons'), 'the icons');
+    page.fill('Search icons', 'trash');
+    await page.until(() => page.offers('recycle bin 2') && !page.offers('star 1'), 'the icons for the word');
+    page.press('recycle bin 2');
+    await page.until(() => icon() === '/icons.svg#interface_essential/recycle-bin-2', 'the icon in the head');
+    assert(page.field('Property name'), 'The panel of the field is there again.');
+    page.press('Close');
+    await page.settled();
+    const { app: next, page: other } = await again({ page, app }, folder);
+    await other.until(() => other.grid, 'the grid again');
+    const shown = other.all('.grid-field')[0].querySelector('use');
+    assert.equal(shown.getAttribute('href'), '/icons.svg#interface_essential/recycle-bin-2');
+    other.press('Name');
+    await other.until(() => other.offers('Change icon'), 'the panel of the field');
+    other.press('Change icon');
+    await other.until(() => other.offers('Remove icon'), 'the icons');
+    other.press('Remove icon');
+    await other.until(() => other.all('.grid-field')[0].querySelector('.sign')?.getAttribute('data-sign') === sign, 'the sign of the type');
+    await next.stop();
   },
 
   // On a slow computer the field of the cell arrives after some more letters.

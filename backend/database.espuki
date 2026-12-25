@@ -1,5 +1,7 @@
 # A database: fields with their cells, rows, and the views that show them, with the operations that change it. The state of
 # the page, undo and the file of a database all use these operations, as the ones of a document (`document.espuki`).
+import "icons.espuki" only [IconName].
+
 import "optionals" only [{values in _}, {_ has a value}].
 
 import "types" only [{_ in _}].
@@ -226,6 +228,8 @@ Sum [
   $fieldAdded PlacedField,
   $fieldRemoved PlacedField,
   $fieldNamed (Struct [$field FieldId, $before U8String, $after U8String]),
+  # The icon in the place of the one of its type.
+  $fieldMarked (Struct [$field FieldId, $before IconName?, $after IconName?]),
   # Other settings for the same type, such as a format or another option.
   $fieldSet (Struct [$field FieldId, $before FieldKind, $after FieldKind]),
   $fieldTurned (Struct [$field FieldId, $before Field, $after Field]),
@@ -263,6 +267,10 @@ core {inverse of DatabaseOperation $operation} DatabaseOperation {
     $fieldNamed {
       _ → named.
       DatabaseOperation [$fieldNamed (named with [$before (named $after), $after (named $before)])]
+    },
+    $fieldMarked {
+      _ → marked.
+      DatabaseOperation [$fieldMarked (marked with [$before (marked $after), $after (marked $before)])]
     },
     $fieldSet {
       _ → set.
@@ -565,6 +573,19 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
             $some {
               (parts with (field with [$column _]) named (set $field)) with the times (times with [$modified (set $modifiedAfter)]) of row
             }
+          ]
+        }
+      ]
+    },
+    $fieldMarked {
+      _ → marked.
+      ((parts $fields) at (marked $field)) match [
+        $none {nothing},
+        $some {
+          _ → field.
+          ((field $icon) equals (marked $before)) match [
+            $true {parts with (field with [$icon (marked $after)]) named (marked $field)},
+            $false {nothing}
           ]
         }
       ]
