@@ -145,6 +145,8 @@ core {rename U8String $name in Labels $labels} (Html of AppEvent) {
         $ariaLabel (labels $pageName),
         $placeholder (labels $untitled),
         $autofocus true,
+        # The new name goes in the place of the old one, as in the original.
+        $autoselect true,
         $oninput (with text {AppEvent [$typedName _]})
       ] [],
       $button [$type "submit", $class "main"] (labels $save)
@@ -254,6 +256,7 @@ core {name U8String $name of the workspace in Labels $labels} (Html of AppEvent)
         $ariaLabel (labels $renameWorkspace),
         $placeholder (labels $workspace),
         $autofocus true,
+        $autoselect true,
         $autocomplete "off",
         $oninput (with text {AppEvent [$typedName _]})
       ] [],
@@ -530,28 +533,26 @@ core {search for Finding $finding in App $app} (Html of AppEvent) {
   (length of words) equals 0 → isEmpty.
   length of items → count.
   dialog (labels $search) in labels around [
-    # Each element hears one key, so the arrows need two around the field.
-    $form [
-      $onsubmit (AppEvent [$choseFound nothing]),
-      $onkeydown ((AppEvent [$movedInSearch true]) on key "ArrowDown")
-    ] [
-      $div [$onkeydown ((AppEvent [$movedInSearch false]) on key "ArrowUp")] [
-        $input [
-          $type "search",
-          $class "search",
-          $value (finding $words),
-          $role "combobox",
-          $ariaLabel (labels $searchHint),
-          $ariaExpanded (count greater than 0),
-          $ariaControls "found",
-          $ariaActivedescendant (found element (finding $chosen)),
-          $placeholder (labels $searchHint),
-          $autofocus true,
-          $autocomplete "off",
-          $enterkeyhint "go",
-          $oninput (with text {AppEvent [$searched _]})
-        ] []
-      ]
+    $form [$onsubmit (AppEvent [$choseFound nothing])] [
+      $input [
+        $type "search",
+        $class "search",
+        $value (finding $words),
+        $role "combobox",
+        $ariaLabel (labels $searchHint),
+        $ariaExpanded (count greater than 0),
+        $ariaControls "found",
+        $ariaActivedescendant (found element (finding $chosen)),
+        $placeholder (labels $searchHint),
+        $autofocus true,
+        $autocomplete "off",
+        $enterkeyhint "go",
+        $oninput (with text {AppEvent [$searched _]}),
+        $onkeydown [
+          (AppEvent [$movedInSearch true]) on key "ArrowDown",
+          (AppEvent [$movedInSearch false]) on key "ArrowUp"
+        ]
+      ] []
     ],
     (isEmpty and (count greater than 0)) match [$true {$h2 [] (labels $recentPages)}, $false {no html}],
     $ul [$class "actions", $id "found", $role "listbox", $ariaLabel (labels $search)] ((items numbered) map {

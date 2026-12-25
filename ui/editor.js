@@ -1608,9 +1608,6 @@ export default function draw(element, first, send, placePart) {
   hear(tail, 'click', () => tell('below', { withSelection: false }));
   hear(document, 'selectionchange', selectionChange);
   hear(document, 'mousedown', keepCaret);
-  // A person who opens a formula of a text writes over it, or goes to a place in it with a press. The field gets its text right
-  // after the focus.
-  hear(document, 'focusin', ({ target }) => { if (target.getAttribute?.('data-selects-all')) queueMicrotask(() => target.select()); });
   if (globalThis.visualViewport) hear(globalThis.visualViewport, 'resize', placeMenus);
   hear(globalThis, 'scroll', placeMenus, { capture: true, passive: true });
   hear(globalThis, 'scroll', seeCodeSoon, { capture: true, passive: true });

@@ -1,8 +1,6 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
-import "html/html.espuki" only [Key].
-
 import "fonts.espuki" only [TextSize, FontName].
 
 import "icons.espuki" only [{new icon picker}].
@@ -146,7 +144,6 @@ Sum [
   $formula Nothing,
   $showFormula BlockId,
   $typedFormula U8String,
-  $pressedInFormula Key,
   $savedFormula Nothing,
   $showLanguages BlockId,
   $language (Struct [$block BlockId, $language U8String?]),
@@ -434,10 +431,6 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $typedFormula {
       _ → tex.
       ($formula in (editor $panel)) match [$none {editor}, $some {editor opening (Panel [$formula (_ with [$tex tex])])}]
-    },
-    # With Shift, Enter is a new line of the formula.
-    $pressedInFormula {
-      ((_ $name) equals "Enter") and (not (_ $shift)); match [$true {editor saving its formula at now}, $false {editor}]
     },
     $savedFormula {editor saving its formula at now},
     $showLanguages {editor opening (Panel [$languages (BlockSearch [$block _, $search ""])])},

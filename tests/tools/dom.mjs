@@ -162,6 +162,9 @@ class Element extends Node {
     this.dispatch('focus', { bubbles: false });
   }
 
+  // The letters that a field has when the page selects them.
+  select() { this.selected = this.value; }
+
   scrollIntoView() {}
 
   // Every line of a document is 20 pixels high, one below the other. The parts of a grid are one below the other too.
@@ -272,7 +275,9 @@ export function openDocument() {
       return { getBoundingClientRect: () => element?.getBoundingClientRect() ?? { left: 0, top: 0, height: 0 } };
     },
   };
+  globalThis.CSSStyleSheet = class { replaceSync() {} };
   globalThis.document = {
+    adoptedStyleSheets: [],
     documentElement: new Element('html', HTML),
     title: 'AppFlowy',
     baseURI: new URL('../../ui/', import.meta.url).href,

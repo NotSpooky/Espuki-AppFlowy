@@ -99,6 +99,8 @@ const tests = {
       assert.equal(writer.clipboard.getData('text/plain'), 'Of $x^2$ and more');
       page.all('.mention')[0].click();
       await page.until(() => page.field('Math Equation'), 'the field');
+      // A person writes the new formula over the old one.
+      assert.equal(page.field('Math Equation').selected, 'x^2');
       page.fill('Math Equation', '\\sqrt{x}').parentNode.dispatch('submit');
       await page.until(() => page.plain() === 'p Of $\\sqrt{x}$ and more', 'the other formula');
       // The second formula of a text has a place of its own.

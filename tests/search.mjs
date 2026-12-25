@@ -56,7 +56,7 @@ const tests = {
       await page.until(() => chosen(page) === 0, 'the first item after the last one');
       press(page, 'ArrowUp');
       await page.until(() => chosen(page) === 1, 'the last item before the first one');
-      page.field(HINT).parentNode.parentNode.dispatch('submit');
+      page.field(HINT).parentNode.dispatch('submit');
       await page.until(() => title(page) === 'Shopping' && !page.dialog(), 'the page');
       // The caret is in the block that has the words.
       await page.shows('p Milk\np |Green shoes for the party');
