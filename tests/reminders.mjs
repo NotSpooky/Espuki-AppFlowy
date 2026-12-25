@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { changeKeptFile } from './tools/kept_files.mjs';
 import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
 
 const program = process.argv[2];
@@ -175,6 +176,38 @@ const tests = {
     page.all('.reminder')[0].querySelector('.found').dispatch('click');
     await page.until(() => page.field('Title')?.value === 'Dentist', 'the page of the row');
     assert.equal(count(page), '');
+    page.close();
+    await app.stop();
+  },
+
+  // After somebody changed the file by hand.
+  async 'should have a reminder once when the file has it two times'() {
+    const { day } = clockIn(-26 * 60 * MINUTE);
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await page.add();
+    await page.shows('p');
+    page.writer.put(0, 0);
+    await nameDay(page, page.writer, day);
+    page.choose('Reminder', 'On day of event (09:00)');
+    await page.until(() => count(page) === '1', 'the unread reminder');
+    await page.leave();
+    await app.stop();
+    await changeKeptFile(join(folder, 'reminders.txt'), ([, reminders]) => { reminders.push({ ...reminders[0], state: 'read' }); });
+    app = await start(program, folder);
+    page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.plain().includes('⏰'), 'the page with the reminder');
+    // The last one of both counts, so nothing is unread.
+    assert.equal(count(page), '');
+    page.press('Notifications');
+    await page.until(() => page.dialog(), 'the list');
+    assert.equal(page.all('.reminder').length, 1);
+    page.press('Close');
+    page.writer.type('!');
+    await page.settled();
+    assert.equal(app.errors(), '');
     page.close();
     await app.stop();
   },

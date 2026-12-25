@@ -325,6 +325,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `tests/tools/table_use.espuki` | A person who uses a database at one moment |
 | `tests/tools/page_use.espuki` | A person who writes in a page |
 | `tests/tools/presses.mjs` | A person who presses and writes anything in any order, which a seed repeats |
+| `tests/tools/kept_files.mjs` | Changes a file of the app, with right codes for its lines |
 | `tests/tools/zip.mjs` | Makes ZIP files, also ones that say something wrong about what they have |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/chromium.mjs` | A real Chromium that a test controls, a copy from espuki-html |
