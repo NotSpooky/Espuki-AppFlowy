@@ -45,10 +45,14 @@ core {color names} (Set of U8String) {
 # A color that CSS knows, by its name or by its digits, so no text can add other styles to a page.
 U8String made by [
   core {color named U8String $text} FormulaColor? {
-    lowercase of text → name.
-    (List of Char) of name → letters.
-    ((letters without first 1) all {((List of Char) of "0123456789abcdef") contains _}) and (((List of NaturalNumber) of [4, 5, 7, 9]) contains (length of letters)) → isCode.
-    (((first of letters) equals "#") and isCode) or ((color names) has name); match [$true {FormulaColor of name}, $false {nothing}]
+    (List of Char) of text → characters.
+    # First of all, so that nothing else has to be true for a text to be safe in a style.
+    characters all {
+      ((List of Char) of "#0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") contains _
+    } → isPlain.
+    (characters without first 1) all {((List of Char) of "0123456789abcdefABCDEF") contains _} → hasDigits.
+    (((first of characters) equals "#") and hasDigits) and (((List of NaturalNumber) of [4, 5, 7, 9]) contains (length of characters)) → isCode.
+    (isPlain and (isCode or ((color names) has (lowercase of text)))) match [$true {FormulaColor of (lowercase of text)}, $false {nothing}]
   }
 ] → FormulaColor.
 
@@ -309,6 +313,9 @@ Sum [$part PartMeaning, $change LineChange, $rowLine TableLine, $end Nothing] �
 
 core {entry of Type $value} Type {Struct [$key U8String, $value value]}.
 
+# A character by its code, for the ones that nobody can read in a text of code: they have no width or sit on the letter before.
+core {character NaturalNumber $code} U8String {U8String of ((List of Char) of [(Char of code)!])}.
+
 core {capitals} U8String {"ABCDEFGHIJKLMNOPQRSTUVWXYZ"}.
 
 core {small letters} U8String {"abcdefghijklmnopqrstuvwxyz"}.
@@ -323,10 +330,9 @@ core {characters of U8String $text} (List of U8String) {((List of Char) of text)
 core {letters U8String $letters from NaturalNumber $code} (List of (entry of Letter)) {
   ((characters of letters) numbered) map {
     _ → letter.
-    Char of ((code plus (letter $index))!) → character.
     (entry of Letter) [
       $key (letter $item),
-      $value (Letter [$letter (U8String of ((List of Char) of [character!])), $isUpright false])
+      $value (Letter [$letter (character ((code plus (letter $index))!)), $isUpright false])
     ]
   }
 }.
@@ -684,7 +690,8 @@ core {commands for fractions} (List of (entry of Meaning)) {
 core {commands for marks} (List of (entry of Meaning)) {
   flattened [
     marks "hat ˆ check ˇ tilde ˜ acute ´ grave ` dot ˙ ddot ¨ dddot … ddddot .... breve ˘ bar ¯ vec → mathring ˚" below false wide false,
-    marks "widehat ̂ widecheck ˇ widetilde ~ overrightarrow → overleftarrow ← overleftrightarrow ↔ Overrightarrow ⇒ overleftharpoon ↼ overrightharpoon ⇀ overgroup ⏠" below false wide true,
+    marks "widecheck ˇ widetilde ~ overrightarrow → overleftarrow ← overleftrightarrow ↔ Overrightarrow ⇒ overleftharpoon ↼ overrightharpoon ⇀ overgroup ⏠" below false wide true,
+    commands "widehat" make (mark (character 770) below false wide true),
     marks "utilde ~ underrightarrow → underleftarrow ← underleftrightarrow ↔ undergroup ⏡" below true wide true,
     marks "overbrace ⏞ overbracket ⎴" below false wide true labelled true,
     marks "underbrace ⏟ underbracket ⎵" below true wide true labelled true,
@@ -698,10 +705,13 @@ core {commands for marks} (List of (entry of Meaning)) {
       ]
     },
     # In a text, as `\'e`. The character goes after the letter, and the font puts both together.
-    (pairs in "' ́ ` ̀ ^ ̂ ~ ̃ \" ̈ = ̄ . ̇ u ̆ v ̌ r ̊ H ̋ c ̧") map {
+    (pairs in "' 769 ` 768 ^ 770 ~ 771 \" 776 = 772 . 775 u 774 v 780 r 778 H 779 c 807") map {
+      _ → row.
       (entry of Meaning) [
-        $key ("\\" joined with (_ $name)),
-        $value (Meaning [$part (PartMeaning [$letterMark (_ $text)])])
+        $key ("\\" joined with (row $name)),
+        $value (Meaning [
+          $part (PartMeaning [$letterMark (character (NaturalNumber from (row $text))!)])
+        ])
       ]
     }
   ]

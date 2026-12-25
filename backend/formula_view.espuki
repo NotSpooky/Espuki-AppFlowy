@@ -3,7 +3,11 @@
 #
 # TeX decides the space between two parts by their classes, and MathML by the sign alone. So every sign gets its spaces here, and
 # they are the ones of TeX.
+#
+# @contract formula-classes
 import "optionals" only [{_ has a value}, {_ or _}].
+
+import "types" only [{_ in _}].
 
 import "html/html.espuki" only [
   {_ _ _},
@@ -128,48 +132,14 @@ core {next classes in (List of FormulaPart) $parts} (List of (PartClass?)) {
 
 # Whether MathML puts the spaces of a sign around the whole part: a sign, also with scripts.
 core {FormulaPart $part is a sign} Boolean {
-  (part $shape) match [
-    $sign {true},
-    $scripts {
+  part $shape → shape.
+  (($sign in shape) has a value) or (($scripts in shape) match [
+    $none {false},
+    $some {
       _ $base → base.
-      ((length of base) equals 1) and (base all {is of a sign (_ $shape)})
-    },
-    [
-      $letter,
-      $number,
-      $function,
-      $words,
-      $space,
-      $group,
-      $fraction,
-      $root,
-      $mark,
-      $frame,
-      $room,
-      $table
-    ] {false}
-  ]
-}.
-
-core {is of a sign PartShape $shape} Boolean {
-  shape match [
-    $sign {true},
-    [
-      $letter,
-      $number,
-      $function,
-      $words,
-      $space,
-      $group,
-      $scripts,
-      $fraction,
-      $root,
-      $mark,
-      $frame,
-      $room,
-      $table
-    ] {false}
-  ]
+      ((length of base) equals 1) and (base all {($sign in (_ $shape)) has a value})
+    }
+  ])
 }.
 
 # A part with the space between it and the part before it, and what both of them are.
@@ -539,7 +509,8 @@ core {
   row FormulaLine $row of FormulaTable $table with (List of DrawnColumn) $columns below TableLine? $below in Setting $setting
 } (FormulaRow of Never) {
   half of (table $gap) → above.
-  (above plus (Integer of (row $gap)))! → under.
+  # `\\[-1em]` can take away all the space below a row, and no more.
+  maximum of [(above plus (Integer of (row $gap)))!, 0]; _! → under.
   (((first (length of (row $cells)) of columns) paired with (row $cells)) map {
     _ → pair.
     pair $first → column.

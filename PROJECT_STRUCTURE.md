@@ -303,6 +303,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `trails.espuki` | Tabs, and the ways back and forward |
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
+| `formulas.espuki` | Formulas with the spaces of TeX and the elements of MathML Core, what is wrong in a text, the limits, and 3,000 random texts |
+| `formulas.espuki` in `tests/proofs` | Proofs for all values: which signs have spaces, and that a color adds no other styles |
 | `relations.espuki` | Links, rows that are gone, and what a rollup makes of the linked rows |
 | `reminders.espuki` | The choices and the times of the original, and what the app does when a reminder comes |
 | `tables.espuki` | What a person does in a grid and a board, and undo, redo and saving after random actions |
@@ -348,4 +350,5 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `signs` | The signs of `signs.espuki` and `ui/editor.js` that `ui/signs.css` draws |
 | `copy-widget` | What `editor_view.espuki` gives to `ui/copy.js` |
 | `file-parts` | The messages between `state.espuki`, `sheets_view.espuki` and `ui/files.js` |
+| `formula-classes` | The classes that `formula_view.espuki` gives to the parts of a formula and `ui/formulas.css` styles |
 | `kept-files` | The files on the disk. A change needs a new version of the form, and a reader for the one before |

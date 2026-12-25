@@ -1,0 +1,249 @@
+# Formulas in TeX as MathML. The spaces are the ones of The TeXbook (chapter 18), the elements and attributes the ones of MathML
+# Core, and the signs the ones that https://katex.org/docs/support_table.html shows for each command.
+import "../backend/formula_view.espuki".
+
+import "../backend/formulas.espuki".
+
+import "../backend/html/html.espuki" only [{Html of _}].
+
+import "../backend/html/writing.espuki" only [{written _}].
+
+import "texts" only [{_ has the text _}, {_ with _ replaced by _}].
+
+import "tools/cases.espuki".
+
+import "tools/chance.espuki".
+
+# The part of a drawing between two texts that it has once.
+core {U8String $text between U8String $start and U8String $end} U8String {
+  (text split by start) without first 1; _ separated by start → after.
+  (after split by end) at 0
+}.
+
+# What a page gets for a formula, without what most signs have: no growth and no spaces.
+core {drawing of (Html of Never) $html} U8String {
+  (U8String of (written html)) between "<semantics><mrow>" and "</mrow><annotation" → drawn.
+  [" stretchy=\"false\"", " lspace=\"0\"", " rspace=\"0\""] fold from drawn {(_ $accumulated) with (_ $item) replaced by ""}
+}.
+
+core {problem in U8String $tex} U8String {
+  (formula in tex) match [
+    $succeeded {"none"},
+    $failed {
+      _ → problem.
+      [U8String of (problem $place), message of problem] separated by " "
+    }
+  ]
+}.
+
+core {block of U8String $tex} U8String {
+  (formula in tex) match [$succeeded {drawing of (block with _)}, $failed {problem in tex}]
+}.
+
+core {line of U8String $tex} U8String {
+  (formula in tex) match [$succeeded {drawing of (line with _)}, $failed {problem in tex}]
+}.
+
+# Only the letters and signs that a formula shows.
+core {signs of U8String $tex} U8String {
+  ((block of tex) split by "<") map {(_ split by ">") without first 1; _ separated by ">"}; _ separated by ""
+}.
+
+core {cases for spaces} (List of Case) {
+  [
+    it should "leave a space around a binary sign and a larger one around a relation" giving (block of "a+b=c") as "<mi>a</mi><mo lspace=\"0.222em\" rspace=\"0.222em\">+</mo><mi>b</mi><mo lspace=\"0.278em\" rspace=\"0.278em\">=</mo><mi>c</mi>",
+    it should "see that a sign at the start has one side" giving (block of "-x") as "<mo>−</mo><mi>x</mi>",
+    it should "see that a sign after a relation has one side" giving (block of "a=-b") as "<mi>a</mi><mo lspace=\"0.278em\">=</mo><mo lspace=\"0.278em\">−</mo><mi>b</mi>",
+    it should "see that a sign before a parenthesis that closes has one side" giving (block of "(a+)") as "<mo>(</mo><mi>a</mi><mo>+</mo><mo>)</mo>",
+    it should "leave no spaces around signs in scripts" giving (block of "x^{a+b=c}") as "<msup><mi>x</mi><mrow><mi>a</mi><mo>+</mo><mi>b</mi><mo>=</mo><mi>c</mi></mrow></msup>",
+    it should "leave a thin space around a function, also in scripts" giving (block of "2\\sin x") as "<mn>2</mn><mspace width=\"0.167em\"></mspace><mi mathvariant=\"normal\">sin</mi><mspace width=\"0.167em\"></mspace><mi>x</mi>",
+    it should "leave no space before the parenthesis of a function" giving (block of "\\sin(x)") as "<mi mathvariant=\"normal\">sin</mi><mo>(</mo><mi>x</mi><mo>)</mo>",
+    it should "leave a thin space after a comma" giving (block of "a,b") as "<mi>a</mi><mo rspace=\"0.167em\">,</mo><mi>b</mi>",
+    it should "take a group in braces as a letter" giving (block of "a{=}b") as "<mi>a</mi><mrow><mo>=</mo></mrow><mi>b</mi>",
+    it should "give a sign the class of a command" giving (block of "a\\mathrel{x}b") as "<mi>a</mi><mspace width=\"0.278em\"></mspace><mrow><mi>x</mi></mrow><mspace width=\"0.278em\"></mspace><mi>b</mi>",
+    it should "keep the spaces of a sign with scripts" giving (block of "a=_x b") as "<mi>a</mi><msub><mo lspace=\"0.278em\" rspace=\"0.278em\">=</mo><mi>x</mi></msub><mi>b</mi>",
+    it should "add the spaces of commands to the ones of the signs" giving (block of "a\\,=b") as "<mi>a</mi><mspace width=\"0.167em\"></mspace><mo lspace=\"0.278em\" rspace=\"0.278em\">=</mo><mi>b</mi>",
+    it should "go back with a margin, since a width cannot be below 0" giving (block of "a\\!b") as "<mi>a</mi><mspace style=\"margin-inline-start:-0.167em\"></mspace><mi>b</mi>",
+    it should "start a cell after `&` as if something was before it" giving ((block of "\\begin{aligned}a&=b\\end{aligned}") between "<mrow></mrow>" and "</mtd>") as "<mo lspace=\"0.278em\" rspace=\"0.278em\">=</mo><mi>b</mi>",
+    it should "convert the units of TeX, with letters of 10 points" giving ([
+      "\\kern1em",
+      "\\kern18mu",
+      "\\kern 10pt",
+      "\\hspace{1in}",
+      "\\hskip1cm",
+      "\\kern-.5em"
+    ] map {
+      (block of _) with "\"></mspace>" replaced by ""; _ with "<mspace " replaced by ""
+    }; separated by " ") as "width=\"1.000em width=\"1.000em width=\"1.000em width=\"7.227em width=\"2.845em style=\"margin-inline-start:-0.500em"
+  ]
+}.
+
+core {cases for parts} (List of Case) {
+  [
+    it should "put both scripts on a letter in any order" giving ([block of "x_i^2", block of "x^2_i"] separated by " ") as "<msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup> <msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup>",
+    it should "take one digit as a script and a whole number as a base" giving (block of "12^34") as "<msup><mn>12</mn><mn>3</mn></msup><mn>4</mn>",
+    it should "read a number with its decimals" giving (block of "3.14.") as "<mn>3.14</mn><mo>.</mo>",
+    it should "join primes with the script after them" giving (block of "f''^2") as "<msup><mi>f</mi><mrow><mo>′</mo><mo>′</mo><mn>2</mn></mrow></msup>",
+    it should "put scripts on nothing" giving (block of "{}^{14}C") as "<msup><mrow></mrow><mn>14</mn></msup><mi>C</mi>",
+    it should "take digits, commands and groups as arguments" giving (block of "\\frac12\\frac\\pi{ab}") as "<mfrac><mn>1</mn><mn>2</mn></mfrac><mfrac><mi>π</mi><mrow><mi>a</mi><mi>b</mi></mrow></mfrac>",
+    it should "take a command with its own argument as an argument" giving (block of "x^\\frac12") as "<msup><mi>x</mi><mfrac><mn>1</mn><mn>2</mn></mfrac></msup>",
+    it should "divide the whole group with `\\over`" giving (block of "{a+1\\over b}c") as "<mrow><mfrac><mrow><mi>a</mi><mo lspace=\"0.222em\" rspace=\"0.222em\">+</mo><mn>1</mn></mrow><mi>b</mi></mfrac></mrow><mi>c</mi>",
+    it should "draw a binomial without a line" giving (block of "\\binom nk") as "<mrow><mo stretchy=\"true\" symmetric=\"true\">(</mo><mfrac linethickness=\"0\"><mi>n</mi><mi>k</mi></mfrac><mo stretchy=\"true\" symmetric=\"true\">)</mo></mrow>",
+    it should "draw roots with and without a degree" giving (block of "\\sqrt{ab}\\sqrt[3]x") as "<msqrt><mi>a</mi><mi>b</mi></msqrt><mroot><mi>x</mi><mn>3</mn></mroot>",
+    it should "find the end of a degree that has brackets" giving (block of "\\sqrt[{]}]x") as "<mroot><mi>x</mi><mrow><mo>]</mo></mrow></mroot>",
+    it should "put the limits of a sum around it in a block" giving (block of "\\sum_i^n") as "<munderover><mo largeop=\"true\" movablelimits=\"false\">∑</mo><mi>i</mi><mi>n</mi></munderover>",
+    it should "put them beside it in a line" giving (line of "\\sum_i^n") as "<msubsup><mo largeop=\"true\" movablelimits=\"false\">∑</mo><mi>i</mi><mi>n</mi></msubsup>",
+    it should "put them beside an integral" giving (block of "\\int_0^1") as "<msubsup><mo largeop=\"true\" movablelimits=\"false\">∫</mo><mn>0</mn><mn>1</mn></msubsup>",
+    it should "put them where a command says" giving ([line of "\\int\\limits_0", block of "\\lim\\nolimits_x"] separated by " ") as "<munder><mo largeop=\"true\" movablelimits=\"false\">∫</mo><mn>0</mn></munder> <msub><mi mathvariant=\"normal\">lim</mi><mi>x</mi></msub>",
+    it should "draw limits in a fraction as in a line" giving (block of "\\frac{\\lim_x}2") as "<mfrac><msub><mi mathvariant=\"normal\">lim</mi><mi>x</mi></msub><mn>2</mn></mfrac>",
+    it should "say the style that a command chooses" giving (line of "\\displaystyle\\lim_x") as "<mstyle displaystyle=\"true\" scriptlevel=\"0\"><munder><mi mathvariant=\"normal\">lim</mi><mi>x</mi></munder></mstyle>",
+    it should "let signs grow between `\\left` and `\\right`, and draw none for a point" giving (block of "\\left.x\\middle|y\\right)") as "<mrow><mi>x</mi><mo stretchy=\"true\" symmetric=\"true\">|</mo><mi>y</mi><mo stretchy=\"true\" symmetric=\"true\">)</mo></mrow>",
+    it should "give a large sign its height" giving (block of "\\Big<") as "<mo maxsize=\"1.800em\" minsize=\"1.800em\" stretchy=\"true\" symmetric=\"true\">⟨</mo>",
+    it should "put an accent above and a brace with its label below" giving (block of "\\hat x\\underbrace{ab}_n") as "<mover accent=\"true\"><mi>x</mi><mo>ˆ</mo></mover><mspace width=\"0.167em\"></mspace><munder><munder accentunder=\"false\"><mrow><mi>a</mi><mi>b</mi></mrow><mo stretchy=\"true\">⏟</mo></munder><mi>n</mi></munder>",
+    it should "color the rest of a group only" giving (block of "{\\color{red}a}b") as "<mrow><mstyle style=\"color:red\"><mi>a</mi></mstyle></mrow><mi>b</mi>",
+    it should "keep the spaces around a part with a color" giving (block of "a\\textcolor{#0F0}{=}b") as "<mi>a</mi><mstyle style=\"color:#0f0\"><mo lspace=\"0.278em\" rspace=\"0.278em\">=</mo></mstyle><mi>b</mi>",
+    it should "give sizes inside others the right proportion" giving (block of "\\large{\\small a}") as "<mstyle style=\"font-size:1.200em\"><mrow><mstyle style=\"font-size:0.750em\"><mi>a</mi></mstyle></mrow></mstyle>",
+    it should "leave out what a `%` hides" giving (block of "a% b\nc") as "<mi>a</mi><mi>c</mi>",
+    it should "draw nothing for nothing" giving (block of " ") as ""
+  ]
+}.
+
+core {cases for letters and signs} (List of Case) {
+  [
+    it should "take the letters of the alphabets of Unicode, also the older ones" giving (signs of "\\mathbb{RA1}\\mathcal{LA}\\mathfrak{CA}\\mathbf{A1\\Gamma}\\mathsf A\\mathtt A\\boldsymbol\\alpha") as "ℝ𝔸𝟙ℒ𝒜ℭ𝔄𝐀𝟏𝚪𝖠𝙰𝜶",
+    it should "draw small Greek letters in italics and capital ones upright" giving (block of "\\gamma\\Gamma\\varGamma") as "<mi>γ</mi><mi mathvariant=\"normal\">Γ</mi><mi>Γ</mi>",
+    it should "draw the letters of `\\mathrm` upright" giving (block of "\\mathrm dx") as "<mi mathvariant=\"normal\">d</mi><mi>x</mi>",
+    it should "take the alphabet for the rest of a group" giving (signs of "{\\bf ab}c") as "𝐚𝐛c",
+    it should "know the signs of the page of KaTeX" giving (signs of "\\leq\\ngtr\\preceq\\Vvdash\\between\\pitchfork\\hookrightarrow\\twoheadleftarrow\\rightleftharpoons\\Lleftarrow\\amalg\\divideontimes\\circledast\\intercal\\hbar\\wp\\aleph\\mho\\nexists\\varnothing\\sphericalangle\\blacksquare\\maltese\\lmoustache\\rgroup\\cdots\\ddots\\varkappa\\digamma\\eth") as "≤≯⪯⊪≬⋔↪↞⇌⇚⨿⋇⊛⊺ℏ℘ℵ℧∄∅∢■✠⎰⟯⋯⋱ϰϝð",
+    it should "take a sign itself as its command" giving (block of "a≤b") as (block of "a\\leq b"),
+    it should "put a line through a sign" giving (signs of "\\not=\\not\\in\\not\\subset\\not{D}") as "≠∉⊄D̸",
+    it should "choose the dots by the sign after them" giving (signs of "a,\\dots,b+\\dots+c") as "a,…,b+⋯+c",
+    it should "take the letters of a name as one" giving (block of "\\operatorname{rank}A") as "<mi mathvariant=\"normal\">rank</mi><mspace width=\"0.167em\"></mspace><mi>A</mi>",
+    it should "keep the spaces and accents of a text" giving (block of "\\text{ caf\\'e \\ss, $x$}") as "<mrow><mtext> café ß, </mtext><mi>x</mi></mrow>",
+    it should "join the fonts of texts inside others" giving (block of "\\textbf{a\\textit b}") as "<mrow><mtext class=\"formula-serif formula-bold\">a</mtext><mtext class=\"formula-serif formula-bold formula-italic\">b</mtext></mrow>",
+    it should "never make elements from a text" giving (block of "\\text{<b>}<") as "<mtext>&lt;b&gt;</mtext><mo lspace=\"0.278em\">&lt;</mo>",
+    it should "keep the text of the formula for copies and screen readers" giving ((formula in "a<b") match [
+      $failed {""},
+      $succeeded {
+        (U8String of (written (line with _))) between "<annotation " and "</semantics>"
+      }
+    ]) as "encoding=\"application/x-tex\">a&lt;b</annotation>"
+  ]
+}.
+
+core {cases for tables} (List of Case) {
+  [
+    it should "draw rows and cells, without an empty row after the last `\\\\`" giving (block of "\\begin{matrix}a&b\\\\c&d\\\\\\end{matrix}") as "<mtable displaystyle=\"false\" scriptlevel=\"0\"><mtr><mtd style=\"padding:0.200em 0.500em 0.200em 0\"><mi>a</mi></mtd><mtd style=\"padding:0.200em 0 0.200em 0.500em\"><mi>b</mi></mtd></mtr><mtr><mtd style=\"padding:0.200em 0.500em 0.200em 0\"><mi>c</mi></mtd><mtd style=\"padding:0.200em 0 0.200em 0.500em\"><mi>d</mi></mtd></mtr></mtable>",
+    it should "fill a short row, and draw nothing for a table without rows" giving ([
+      (block of "\\begin{matrix}a&b&c\\\\d\\end{matrix}") between "<mi>d</mi></mtd>" and "</mtr>",
+      block of "\\begin{matrix}\\end{matrix}"
+    ] separated by " ") as "<mtd columnspan=\"2\" style=\"padding:0\"></mtd> <mtable displaystyle=\"false\" scriptlevel=\"0\"></mtable>",
+    it should "give the columns the sides and lines that a person wrote" giving (block of "\\begin{array}{l|r}a&b\\\\\\hline\\end{array}") as "<mtable displaystyle=\"false\" scriptlevel=\"0\"><mtr><mtd class=\"formula-left\" style=\"border-style:none none solid none;border-width:0 0 0.05em 0;padding:0.200em 0.500em 0.200em 0.500em\"><mi>a</mi></mtd><mtd class=\"formula-right\" style=\"border-style:none none solid solid;border-width:0 0 0.05em 0.05em;padding:0.200em 0.500em 0.200em 0.500em\"><mi>b</mi></mtd></mtr></mtable>",
+    it should "put signs around a matrix that grow" giving (signs of "\\begin{pmatrix}1\\end{pmatrix}\\begin{cases}2\\end{cases}\\begin{Vmatrix}3\\end{Vmatrix}") as "(1){2‖3‖",
+    it should "draw several lines as a table in the style around them" giving (line of "a\\\\b") as "<mtable displaystyle=\"false\"><mtr><mtd style=\"padding:0.300em 0 0.300em 0\"><mi>a</mi></mtd></mtr><mtr><mtd style=\"padding:0.300em 0 0.300em 0\"><mi>b</mi></mtd></mtr></mtable>",
+    it should "put a tag after its row" giving (signs of "\\begin{align}a&=b\\tag{1}\\\\c&=d\\tag*{x}\\end{align}") as "a=b(1)c=dx",
+    it should "take away at most the space below a row" giving ((block of "\\begin{matrix}a\\\\[-9em]b\\end{matrix}") between "padding:" and "\"") as "0.200em 0 0 0"
+  ]
+}.
+
+# What is wrong in a text, after the position of its first character.
+core {cases for problems} (List of Case) {
+  [
+    it should "name a command that it does not have" giving (problem in "a+\\foo b") as "2 Formulas do not have the command `\\foo`.",
+    it should "have no macros" giving (problem in "\\newcommand\\x{1}\\x") as "0 Formulas do not have the command `\\newcommand`.",
+    it should "find a group without an end" giving (problem in "a{b") as "1 `{` needs its `}`.",
+    it should "find an end without a group" giving (problem in "ab}") as "2 `}` needs its `{`.",
+    it should "find a parenthesis that grows without its other one" giving (problem in "\\frac{\\left(a}{b}") as "6 `\\left` needs its `\\right`.",
+    it should "find a table with the end of another one" giving (problem in "\\begin{matrix}a\\end{pmatrix}") as "0 `\\begin{matrix}` needs its `\\end{matrix}`.",
+    it should "find a command without what it needs" giving ((["\\frac1", "x^", "\\sqrt", "a\\", "\\color"] map {problem in _}) separated by " ") as "0 Something is missing after `\\frac`. 1 Something is missing after `^`. 0 Something is missing after `\\sqrt`. 1 Something is missing after `\\`. 0 Something is missing after `\\color`.",
+    it should "find two scripts at one place" giving ((["x^a^b", "x_a_b", "x^a'"] map {problem in _}) separated by " ") as "3 `^` is there twice. Put the first part in `{}`. 3 `_` is there twice. Put the first part in `{}`. 3 `^` is there twice. Put the first part in `{}`.",
+    it should "find a sign that belongs in a table" giving (problem in "a&b") as "1 `&` cannot be here.",
+    it should "find signs for text around the formula" giving (problem in "$x$") as "0 A formula has no `$` around it.",
+    it should "find wrong values" giving (([
+      "\\textcolor{rouge}x",
+      "\\kern2km",
+      "\\kern101em",
+      "\\left x\\right.",
+      "\\begin{array}{p}\\end{array}",
+      "\\begin{foo}\\end{foo}"
+    ] map {problem in _}) separated by " ") as "0 `rouge` is not a color such as `red` or `#ff8800`. 0 `2km` is not a length from -100em to 100em, such as `1em` or `5pt`. 0 `101em` is not a length from -100em to 100em, such as `1em` or `5pt`. 0 `\\left` needs a sign after it, such as `(`, `[`, `|` or `.` for none. 0 `p` does not say the columns. Write a letter for each one, as in `lcr`, and `|` for a line. 0 Formulas do not have the table `\\begin{foo}`.",
+    it should "refuse colors that could add other styles" giving (problem in "\\color{red;x:y}a") as "0 `red;x:y` is not a color such as `red` or `#ff8800`.",
+    it should "refuse characters that turn a text around" giving (problem in "a\u{202e}b") as "1 There is a character here that nobody can see. Delete it.",
+    it should "take the ones of a pasted page as spaces" giving (signs of "a +​b") as "a+b"
+  ]
+}.
+
+core {U8String $text repeated NaturalNumber $count times} U8String {(0 until count) map {text}; separated by ""}.
+
+# Whether a formula with this many groups inside each other draws, or says that they are too many.
+core {depth of U8String $start and U8String $end times NaturalNumber $count} U8String {
+  problem in ([start repeated count times, "x", end repeated count times] separated by "")
+}.
+
+core {cases for limits} (List of Case) {
+  [
+    it should "read the longest formula" giving (problem in ("a" repeated 10000 times)) as "none",
+    it should "refuse a longer one" giving (problem in ("a" repeated 10001 times)) as "10000 A formula can have 10000 characters.",
+    it should "read the deepest formulas" giving ([
+      depth of "{" and "}" times 50,
+      depth of "\\sqrt{" and "}" times 50,
+      depth of "\\left(" and "\\right)" times 50,
+      depth of "\\begin{matrix}" and "\\end{matrix}" times 50,
+      depth of "\\text{" and "}" times 50
+    ] separated by " ") as "none none none none none",
+    it should "refuse deeper ones" giving ([
+      depth of "{" and "}" times 51,
+      depth of "\\sqrt" and "" times 1900,
+      depth of "\\left(" and "\\right)" times 700,
+      depth of "x^{" and "}" times 2000,
+      depth of "\\text{" and "}" times 1000
+    ] map {(_ has the text "50 groups") match [$true {"deep"}, $false {_}]}; separated by " ") as "deep deep deep deep deep",
+    it should "refuse a table with too many columns" giving (problem in (["\\begin{matrix}", "&" repeated 100 times, "\\end{matrix}"] separated by "")) as "113 A table can have 100 columns."
+  ]
+}.
+
+# Pieces that fit together in many ways, and in many others that are wrong.
+core {pieces} (List of U8String) {
+  "a|1|+|=|,|(|]|{|}|}|[|^|_|'|&|\\\\|$|%| |é|\\alpha |\\sum|\\int|\\lim|\\sin|\\frac|\\binom|\\sqrt|\\sqrt[|\\hat|\\overbrace|\\overset|\\xrightarrow|\\mathbb|\\text|\\text{|\\textbf{|\\mathrel|\\boxed|\\cancel|\\smash|\\mathclap|\\pmod|\\Set|\\operatorname|\\not|\\color{red}|\\textcolor{red}|\\colorbox{red}|\\hspace{1em}|\\kern1em|\\big(|\\left(|\\left.|\\middle|\\right)|\\right.|\\begin{matrix}|\\begin{matrix*}[r]|\\begin{array}{c|c}|\\begin{cases}|\\begin{aligned}|\\end{matrix}|\\end{matrix*}|\\end{array}|\\end{cases}|\\end{aligned}|\\substack{|\\hline|\\\\[1em]|\\displaystyle|\\large|\\bf|\\over|\\choose|\\limits|\\tag{1}|\\'e|\\quad|\\," split by "|"
+}.
+
+core {random formula NaturalNumber $seed} U8String {
+  chance seed → chance.
+  pieces → choices.
+  (0 until ((chance below 12) plus 1)!) map {choices at ((chance after (_ plus 1)!) below (length of choices))}; separated by ""
+}.
+
+core {times of U8String $searched in U8String $text} Integer {((Integer of (length of (text split by searched))) minus 1)!}.
+
+# Whether a text gives a problem with a place in it, or drawings where each element has its end.
+core {U8String $tex has an answer} Boolean {
+  (formula in tex) match [
+    $failed {(_ $place) at most (length of tex)},
+    $succeeded {
+      _ → formula.
+      [block with formula, line with formula] all {
+        U8String of (written _) → drawn.
+        (times of "<" in drawn) equals ((times of "</" in drawn) times 2)!
+      }
+    }
+  ]
+}.
+
+core {cases for random texts} (List of Case) {
+  ((NaturalNumber of 0) until 3000) map {random formula (_ times 7919)!}; keep {not (_ has an answer)} → stranger.
+  [it should "answer to any text" giving (stranger separated by "\n") as ""]
+}.
+
+core {cases} (List of Case) {
+  flattened [
+    cases for spaces,
+    cases for parts,
+    cases for letters and signs,
+    cases for tables,
+    cases for problems,
+    cases for limits,
+    cases for random texts
+  ]
+}.
+
+shell {main} Nothing {check cases}.

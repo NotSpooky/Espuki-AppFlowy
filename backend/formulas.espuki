@@ -11,7 +11,7 @@ import "optionals" only [{_ has a value}, {_ or _}].
 
 import "results".
 
-import "texts" only [{trimmed _}].
+import "texts" only [{_ is a space}, {trimmed _}].
 
 import "types" only [{_ in _}].
 
@@ -34,7 +34,7 @@ Sum [
   # A command at the end of its group that needs something after it.
   $incomplete U8String,
   [$noFence, $noLength, $noColor, $noColumns] U8String,
-  # A script, a fraction or a tag that is there already.
+  # A script or a fraction that is there already.
   $repeated U8String,
   $misplaced U8String,
   [$dollar, $hiddenCharacter, $long, $deep, $wide] Nothing
@@ -77,7 +77,7 @@ core {message of FormulaProblem $problem} U8String {
     $repeated {[_ in quotes, " is there twice. Put the first part in `{}`."] separated by ""},
     $misplaced {[_ in quotes, " cannot be here."] separated by ""},
     $dollar {"A formula has no `$` around it."},
-    $hiddenCharacter {"There is a character here that nobody can see."},
+    $hiddenCharacter {"There is a character here that nobody can see. Delete it."},
     $long {
       ["A formula can have ", U8String of (longest formula), " characters."] separated by ""
     },
@@ -107,15 +107,18 @@ core {Char $character is a letter} Boolean {
   ((character at least "a") and (character at most "z")) or ((character at least "A") and (character at most "Z"))
 }.
 
-# A character that shows nothing or changes the direction of the text around it.
-core {Char $character is hidden} Boolean {
-  ((character less than " ") and (not (character is a blank))) or ((character at least "\u{7f}") and (character at most "\u{9f}")) → isControl.
-  ((character at least "​") and (character at most "\u{200f}")) or ((character at least "\u{202a}") and (character at most "\u{202e}")) → isMark.
-  ((character at least "⁠") and (character at most "⁯")) or (character equals "﻿") → isOther.
-  (isControl or isMark) or isOther
+# A space of any width, or a character without a width that pasted pages have between their letters: a soft hyphen, a place for
+# a line break, a word joiner or the mark at the start of a file.
+core {Char $character is a blank} Boolean {
+  (character is a space) or (((List of NaturalNumber) of [173, 8203, 8288, 65279]) contains (NaturalNumber of character))
 }.
 
-core {Char $character is a blank} Boolean {((List of Char) of " \n\t\r ") contains character}.
+# A control character, or one that turns the direction of the text around it.
+core {Char $character is hidden} Boolean {
+  NaturalNumber of character → code.
+  ((code less than 32) or ((code at least 127) and (code at most 159))) and (not (character is a space)) → isControl.
+  isControl or (((code at least 8234) and (code at most 8238)) or ((code at least 8294) and (code at most 8297)))
+}.
 
 # The tokens so far, with the command whose letters are still coming. Spaces after a space or after a command with letters do not
 # count, and a `%` hides the rest of its line.
@@ -495,9 +498,14 @@ core {Line $line settled} Line {
     $some {
       _ → scripts.
       (first of (line $base)) match [$none {beside}, $some {place of scripts on (_ $shape)}] → usual.
+      # What the whole part says about its look does not have to be said again.
+      (line $base) map {
+        _ → part.
+        ((part $look) equals ((line $around) $look)) match [$true {plain (part $shape)}, $false {part}]
+      } → base.
       [
         part (PartShape [
-          $scripts (ScriptedPart [$base (line $base), $scripts scripts, $place ((line $place) or usual)])
+          $scripts (ScriptedPart [$base base, $scripts scripts, $place ((line $place) or usual)])
         ]) in (line $around)
       ]
     }
@@ -644,7 +652,8 @@ core {Line $line up to its end after (List of Token) $rest} (reading of Line) {
               ((token $text) is a digit) match [
                 $true {
                   number after (rest after a token) so far (token $text) → read.
-                  succeeded with ([part (PartShape [$number (read $value)]) in (line $around)] before (read $rest))
+                  line $around → around.
+                  succeeded with ([part ((PartShape [$number (read $value)]) in the alphabet of around) in around] before (read $rest))
                 },
                 $false {parts for meaning of token before (rest after a token) in (line $around)}
               ]; match [
@@ -755,7 +764,7 @@ core {LineChange $change of Line $line at Token $token before (List of Token) $r
     $tag {
       _ $hasParentheses → hasParentheses.
       ((line $tag) equals nothing) match [
-        $false {(FormulaMistake [$repeated (token $text)]) for token},
+        $false {(FormulaMistake [$misplaced (token $text)]) for token},
         $true {
           (words argument after rest for token in (around with [$look (plain look)])); then {
             _ → read.
@@ -1188,7 +1197,7 @@ core {negated signs} (Map [$key U8String, $value U8String]) {
   (pairs in "= ≠ < ≮ > ≯ ≤ ≰ ≥ ≱ ∈ ∉ ∋ ∌ ⊂ ⊄ ⊃ ⊅ ⊆ ⊈ ⊇ ⊉ ≡ ≢ ∼ ≁ ≃ ≄ ≅ ≇ ≈ ≉ ≍ ≭ ∃ ∄ ∣ ∤ ∥ ∦ → ↛ ← ↚ ↔ ↮ ⇒ ⇏ ⇐ ⇍ ⇔ ⇎ ≺ ⊀ ≻ ⊁ ≼ ⋠ ≽ ⋡ ⊢ ⊬ ⊨ ⊭ ⊩ ⊮ ⊲ ⋪ ⊳ ⋫ ⊴ ⋬ ⊵ ⋭ ≲ ≴ ≳ ≵ ≶ ≸ ≷ ≹") map {[$key (_ $name), $value (_ $text)]}; (Map [$key U8String, $value U8String]) of _
 }.
 
-core {negated U8String $sign} U8String {((negated signs) at sign) or (sign joined with "̸")}.
+core {negated U8String $sign} U8String {((negated signs) at sign) or (sign joined with (character 824))}.
 
 # `\not`: a sign or a letter with a line through it. Other parts get the line of `\cancel`.
 core {negated (List of FormulaPart) $parts} PartShape {
@@ -1261,8 +1270,8 @@ core {WordsSoFar $before with the text U8String $text} WordsSoFar {before with [
 # A character of a text. A browser would leave out a usual space at an end.
 core {shown U8String $character in a text} U8String {
   (Map [$key U8String, $value U8String]) of [
-    [$key " ", $value " "],
-    [$key "~", $value " "],
+    [$key " ", $value (character 160)],
+    [$key "~", $value (character 160)],
     [$key "'", $value "’"],
     [$key "`", $value "‘"]
   ]; (_ at character) or character
@@ -1368,7 +1377,14 @@ core {WordsSoFar $before with the command Token $token before (List of Token) $r
                 $failed {failed with _},
                 $succeeded {
                   _ → read.
-                  succeeded with ((before with (read $value)) before (read $rest))
+                  # A letter with an accent, as `\\'e`, is one more of the text.
+                  read $value; fold from before {
+                    _ → step.
+                    ($letter in ((step $item) $shape)) match [
+                      $none {(step $accumulated) with [step $item]},
+                      $some {(step $accumulated) with the text (_ $letter)}
+                    ]
+                  }; _ before (read $rest); succeeded with _
                 }
               ]
             }
@@ -1439,7 +1455,7 @@ core {RowsSoFar $before with the cell Line $cell} (Result of RowsSoFar or Formul
       _ → tag.
       ((before $tag) equals nothing) match [
         $true {succeeded with (longer with [$tag tag])},
-        $false {(FormulaMistake [$repeated ((tag $token) $text)]) for (tag $token)}
+        $false {(FormulaMistake [$misplaced ((tag $token) $text)]) for (tag $token)}
       ]
     }
   ]
