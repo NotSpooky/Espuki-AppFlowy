@@ -863,14 +863,9 @@ core {moving RowId $row after RowId? $to in View $view} (List of DatabaseOperati
 }.
 
 core {moving RowId $row before RowId $next in View $view} (List of DatabaseOperation) {
-  ((view $rows) contains next) match [
-    $false {[]},
-    $true {
-      item before next in (view $rows) → before.
-      # It is there already when it is the one before.
-      (before equals row) match [$true {[]}, $false {moving row after before in view}]
-    }
-  ]
+  item before next in (view $rows) → before.
+  # It is there already when it is the one before.
+  (((view $rows) contains next) and (not (before equals row))) match [$false {[]}, $true {moving row after before in view}]
 }.
 
 core {(List of RowId) $shown beside RowId $row going up Boolean $isUp} RowId? {

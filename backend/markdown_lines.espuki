@@ -286,10 +286,7 @@ core {
   length of wanted → size.
   first keep {
     _ → place.
-    (((place plus size)! at most (length of letters)) match [
-      $true {(letters from place until (place plus size)!) equals wanted},
-      $false {false}
-    ])
+    ((place plus size)! at most (length of letters)) and ((letters from place until (place plus size)!) equals wanted)
   }
 }.
 
@@ -303,14 +300,11 @@ core {marks of U8String $text} MarkedLine {
     $links ((signs fold from (Pairing [$squares [], $rounds [], $closed nothing, $latest nothing, $links []]) {(_ $accumulated) with ((_ $item) $item) at ((_ $item) $index)}) $links),
     $backquotes (((quotes numbered) keep {
       _ → quote.
-      ((quote $index) equals 0) match [
-        $true {true},
-        $false {not ((quotes at ((quote $index) minus 1)!) equals ((quote $item) minus 1)!)}
-      ]
+      ((quote $index) equals 0) or (not ((quotes at ((quote $index) minus 1)!) equals ((quote $item) minus 1)!))
     }) paired with ((quotes numbered) keep {
       _ → quote.
       ((quote $index) plus 1)! → next.
-      (next less than (length of quotes)) match [$true {not ((quotes at next) equals ((quote $item) plus 1)!)}, $false {true}]
+      (next at least (length of quotes)) or (not ((quotes at next) equals ((quote $item) plus 1)!))
     }); map {Backquotes [$first ((_ $first) $item), $last ((_ $second) $item)]}),
     $ends ((Map [$key U8String, $value (List of NaturalNumber)]) of ((wrappings) map {
       _ $close → sign.
@@ -489,7 +483,7 @@ core {
   segment $stop → stop.
   wrapping $isAtEdges → isAtEdges.
   ((place equals (segment $start)) match [$true {(Char?) of nothing}, $false {letters at (place minus 1)!}]) → before.
-  ((start at most stop) match [$true {(letters from place until start) equals open}, $false {false}]) → isOpen.
+  (start at most stop) and ((letters from place until start) equals open) → isOpen.
   (isOpen and (not (isAtEdges and (before is a part of a word)))) match [
     $false {nothing},
     $true {
@@ -557,7 +551,7 @@ core {
 } (List of TextRun) {
   line $starts → starts.
   segment $stop → stop.
-  ((sign less than (length of starts)) match [$true {(starts at sign) less than stop}, $false {false}]) match [
+  ((sign less than (length of starts)) and ((starts at sign) less than stop)) match [
     $false {done followed by [run of line from start until stop in (segment $style)]},
     $true {
       starts at sign → place.

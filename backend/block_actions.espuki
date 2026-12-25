@@ -186,7 +186,7 @@ core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
     $none {false},
     $some {
       _ → id.
-      (id equals other) match [$true {true}, $false {(parent of id in draft) is other or inside it in draft}]
+      (id equals other) or ((parent of id in draft) is other or inside it in draft)
     }
   ]
 }.
@@ -194,7 +194,7 @@ core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
 core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Draft {
   draft $document → document.
   ((block of document) has a value) and ((target of document) has a value) → areThere.
-  (areThere match [$true {target is block or inside it in draft}, $false {true}]) match [
+  ((not areThere) or (target is block or inside it in draft)) match [
     $true {draft},
     $false {
       side match [

@@ -575,12 +575,7 @@ core {letters for SignMenu $menu in Editor $editor} U8String? {
           _ $text → text.
           (focus $offset) within text → offset.
           (((focus $block) equals (menu $block)) and (offset at least (menu $from))) and ((menu $from) greater than 0) → isInside.
-          (isInside match [
-            $true {
-              (letters of (part of text from ((menu $from) minus 1)! until (menu $from))) equals (letter of (menu $sign))
-            },
-            $false {false}
-          ]) match [
+          (isInside and ((letters of (part of text from ((menu $from) minus 1)! until (menu $from))) equals (letter of (menu $sign)))) match [
             $true {letters of (part of text from (menu $from) until offset)},
             $false {nothing}
           ]
@@ -835,10 +830,7 @@ core {
   (caret is in code in draft) match [
     $true {draft typing ((text split by "\r") separated by "")},
     $false {
-      (selection is a part of one text in draft) match [
-        $true {(text begins with "http") match [$true {link to text}, $false {nothing}]},
-        $false {nothing}
-      ] → (LinkAddress?) link.
+      ((selection is a part of one text in draft) and (text begins with "http")) match [$true {link to text}, $false {nothing}] → (LinkAddress?) link.
       link match [
         $some {draft styling the selection after (StyleChange [$link _])},
         $none {

@@ -1,12 +1,10 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `e7456f2`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `f343a45`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
 
-- **Conditions that stop early.** `and` and `or` compute both sides, so a check such as "it has a first item, and that
-  one is a space" needs a `match` inside another one. `shortcuts.espuki` has up to eight levels because of that.
 - **A failed assertion ends the whole program.** An app wants to keep its page open, or at least tell the window why it
   ended. The app saves every change before that can happen, and `ui/main.js` says that the program stopped.
 - **Asking for a variant.** `$link in value` gives an optional, so `has a value` answers whether a value has that variant, but

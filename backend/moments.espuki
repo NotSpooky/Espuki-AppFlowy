@@ -9,6 +9,8 @@
 Bounded [$minimum -4000000, $maximum 4000000] → Day.
 
 # The day with a number, or the last one that there is in its direction.
+import "optionals" only [{_ has a value}].
+
 core {day number Integer $number} Day {
   (Day of number) match [$value {_}, $overflow {Day of 4000000}, $underflow {Day of -4000000}]
 }.
@@ -297,23 +299,18 @@ core {time in U8String $text} ClockTime? {
     $true {
       number in (parts at 0) of at most 2 digits → hour.
       number in (parts at 1) of at most 2 digits → minute.
-      ((hour equals nothing) or (minute equals nothing)) match [
-        $true {nothing},
-        $false {
-          ((half equals "") match [$true {hour! at most 23}, $false {(hour! at least 1) and (hour! at most 12)}]) and (minute! at most 59) → isTime.
-          isTime match [
-            $false {nothing},
-            $true {
-              (half equals "") match [
-                $true {hour!},
-                $false {
-                  remainder of hour! divided by 12 → before.
-                  (["PM", "pm"] contains half) match [$true {(before plus 12)!}, $false {before}]
-                }
-              ] → hours.
-              (ClockTime of ((hours times 60)! plus minute!)!)!
+      (hour has a value) and ((half equals "") match [$true {hour! at most 23}, $false {(hour! at least 1) and (hour! at most 12)}]) → isHour.
+      (isHour and ((minute has a value) and (minute! at most 59))) match [
+        $false {nothing},
+        $true {
+          (half equals "") match [
+            $true {hour!},
+            $false {
+              remainder of hour! divided by 12 → before.
+              (["PM", "pm"] contains half) match [$true {(before plus 12)!}, $false {before}]
             }
-          ]
+          ] → hours.
+          (ClockTime of ((hours times 60)! plus minute!)!)!
         }
       ]
     }

@@ -121,8 +121,9 @@ const tests = {
   },
 
   async 'should tell the person when the time comes'() {
-    // The next minute, with the reminder five minutes before.
-    const { day, time } = clockIn(6 * MINUTE);
+    // The next minute, with the reminder five minutes before. Late in a minute it is the one after that, because a reminder whose
+    // time is over gives no message.
+    const { day, time } = clockIn((new Date().getSeconds() < 30 ? 6 : 7) * MINUTE);
     await inNewPage(program, async (page, writer) => {
       await nameDay(page, writer, day);
       page.press('Include time');
@@ -134,7 +135,7 @@ const tests = {
       page.press('Getting started');
       await page.until(() => page.outline().startsWith('h1 Welcome'), 'another page');
       assert(!page.has('Remember to check this'));
-      for (let turn = 0; turn < 20 && !page.has('Remember to check this'); turn += 1) await page.until(() => page.has('Remember to check this'), 'the reminder').catch(() => {});
+      for (let turn = 0; turn < 24 && !page.has('Remember to check this'); turn += 1) await page.until(() => page.has('Remember to check this'), 'the reminder').catch(() => {});
       assert.equal(count(page), '1');
       page.press('Open');
       await page.until(() => page.plain() === `p @${friendly(day)} ${time}⏰`, 'the text of the reminder');

@@ -212,7 +212,7 @@ core {
     $some {
       _ → first.
       letters without first (first plus 1)! → between.
-      (first greater than start) match [$true {(letters at (first minus 1)!) equals sign}, $false {false}] → isDouble.
+      (first greater than start) and ((letters at (first minus 1)!) equals sign) → isDouble.
       (isDouble and (not (mark equals (Mark [$code nothing])))) or (between all {_ is a space}) → isNothing.
       isNothing match [
         $true {draft},
@@ -227,19 +227,13 @@ core {
   Draft $draft after two signs Char $sign for Mark $mark at NaturalNumber $offset of BlockId $block
 } Draft {
   (List of Char) of (letters of (((written block in draft)! $text) until offset)) → letters.
-  positions of sign in letters → found.
-  ((length of found) at least 4) match [
-    $false {draft},
+  last 4 of (positions of sign in letters) → signs.
+  ((length of signs) equals 4) and ((((signs at 0) plus 1)! equals (signs at 1)) and (((signs at 2) plus 1)! equals (signs at 3))) → arePairs.
+  (arePairs and (((signs at 3) equals (offset minus 1)!) and ((signs at 2) greater than ((signs at 1) plus 1)!))) match [
     $true {
-      last 4 of found → signs.
-      signs at 0 → first.
-      signs at 2 → last.
-      ((((first plus 1)! equals (signs at 1)) and ((last plus 1)! equals (signs at 3))) and ((signs at 3) equals (offset minus 1)!)) and (last greater than ((signs at 1) plus 1)!) → hasForm.
-      hasForm match [
-        $true {draft marking block with mark between first and last for signs of 2},
-        $false {draft}
-      ]
-    }
+      draft marking block with mark between (signs at 0) and (signs at 2) for signs of 2
+    },
+    $false {draft}
   ]
 }.
 
@@ -258,27 +252,23 @@ core {
 core {Draft $draft after a link at NaturalNumber $offset of BlockId $block} Draft {
   letters of (((written block in draft)! $text) until offset) → letters.
   letters split by "](" → parts.
-  ((length of parts) greater than 1) match [
-    $false {draft},
-    $true {
-      (last of parts)! → address.
-      ((parts without last 1) separated by "](") split by "[" → before.
-      (last of before)! → title.
-      ((length of before) greater than 1) and (not ((((List of Char) of title) contains "]") or (title equals ""))) → hasForm.
-      (hasForm match [
-        $true {link to (letters of address from 0 until ((length of address) minus 1)!)},
-        $false {nothing}
-      ]) match [
-        $none {draft},
-        $some {
-          _ → link.
-          (((length of title) plus (length of address))! plus 3)! → count.
-          (offset minus count)! → start.
-          style for writing in ((written block in draft)! $text) at start → style.
-          (title styled as (style with [$link link])) → added.
-          draft writing added in block at start in the place of count; _ with the caret at (start plus (size of added))! of block
-        }
-      ]
+  (last of parts)! → address.
+  # Without a `](`, nothing is before the address.
+  ((parts without last 1) separated by "](") split by "[" → before.
+  (last of before)! → title.
+  ((length of before) greater than 1) and (not ((((List of Char) of title) contains "]") or (title equals ""))) → hasForm.
+  (hasForm match [
+    $true {link to (letters of address from 0 until ((length of address) minus 1)!)},
+    $false {nothing}
+  ]) match [
+    $none {draft},
+    $some {
+      _ → link.
+      (((length of title) plus (length of address))! plus 3)! → count.
+      (offset minus count)! → start.
+      style for writing in ((written block in draft)! $text) at start → style.
+      (title styled as (style with [$link link])) → added.
+      draft writing added in block at start in the place of count; _ with the caret at (start plus (size of added))! of block
     }
   ]
 }.
@@ -324,34 +314,43 @@ core {
   ]
 }.
 
+# The letters that two signs become.
+core {letters for two signs} (Map [$key U8String, $value U8String]) {
+  (Map [$key U8String, $value U8String]) of [[$key "--", $value "—"], [$key "->", $value "→"], [$key "=>", $value "⇒"]]
+}.
+
+# What a sign does around some letters, alone and two times.
+Struct [$one Mark, $two Mark?] → MarksOfSign.
+
+core {marks for signs} (Map [$key U8String, $value MarksOfSign]) {
+  Mark [$italic nothing] → italic.
+  Mark [$bold nothing] → bold.
+  Mark [$strikethrough nothing] → strikethrough.
+  (Map [$key U8String, $value MarksOfSign]) of [
+    [$key "`", $value (MarksOfSign [$one (Mark [$code nothing]), $two nothing])],
+    [$key "*", $value (MarksOfSign [$one italic, $two bold])],
+    [$key "_", $value (MarksOfSign [$one italic, $two bold])],
+    [$key "~", $value (MarksOfSign [$one strikethrough, $two strikethrough])]
+  ]
+}.
+
 core {
   Draft $draft after the sign U8String $sign with U8String $pair at NaturalNumber $offset of BlockId $block
 } Draft {
-  (["--", "->", "=>"] contains pair) match [
-    $true {
-      ((Map [$key U8String, $value U8String]) of [[$key "--", $value "—"], [$key "->", $value "→"], [$key "=>", $value "⇒"]]) at pair; match [
-        $none {draft},
-        $some {draft with _ in the place of two letters at offset of block}
-      ]
-    },
-    $false {
+  ((letters for two signs) at pair) match [
+    $some {draft with _ in the place of two letters at offset of block},
+    $none {
       (sign equals ")") match [
         $true {draft after a link at offset of block},
         $false {
-          (["`", "*", "_", "~"] contains sign) match [
-            $false {draft},
-            $true {
-              (sign equals "`") match [
-                $true {draft after one sign "`" for (Mark [$code nothing]) at offset of block},
-                $false {
-                  ((List of Char) of sign) at 0 → letter.
-                  (sign equals "~") match [$true {Mark [$strikethrough nothing]}, $false {Mark [$italic nothing]}] → one.
-                  (sign equals "~") match [$true {one}, $false {Mark [$bold nothing]}] → two.
-                  (pair equals (sign joined with sign)) match [
-                    $true {draft after two signs letter for two at offset of block},
-                    $false {draft after one sign letter for one at offset of block}
-                  ]
-                }
+          ((marks for signs) at sign) match [
+            $none {draft},
+            $some {
+              _ → marks.
+              ((List of Char) of sign) at 0 → letter.
+              (((marks $two) has a value) and (pair equals (sign joined with sign))) match [
+                $true {draft after two signs letter for (marks $two)! at offset of block},
+                $false {draft after one sign letter for (marks $one) at offset of block}
               ]
             }
           ]

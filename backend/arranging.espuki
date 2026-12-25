@@ -126,10 +126,7 @@ core {Day? $day passes DateCondition $how with Day? $value and Day? $end} Boolea
     $onOrBefore {day being {_ at most 0} from value},
     $onOrAfter {day being {_ at least 0} from value},
     $between {
-      ((value equals nothing) or (end equals nothing)) match [
-        $true {true},
-        $false {(day being {_ at least 0} from value) and (day being {_ at most 0} from end)}
-      ]
+      ((value equals nothing) or (end equals nothing)) or ((day being {_ at least 0} from value) and (day being {_ at most 0} from end))
     }
   ]
 }.
@@ -578,12 +575,7 @@ core {
   # Where the rows of each group start.
   (sorted numbered) keep {
     _ → place.
-    ((place $index) equals 0) match [
-      $true {true},
-      $false {
-        not (((sorted at ((place $index) minus 1)!) $text) equals ((place $item) $text))
-      }
-    ]
+    ((place $index) equals 0) or (not (((sorted at ((place $index) minus 1)!) $text) equals ((place $item) $text)))
   }; map {_ $index} → starts.
   ((length of starts) equals 0) match [$true {[]}, $false {(starts without first 1) followed by [length of sorted]}] → ends.
   (starts paired with ends) map {sorted from (_ $first) until (_ $second)} → parts.

@@ -7,7 +7,7 @@ import "numbers" only [{_ to the power _}].
 
 import "math" only [{_ to the power _}].
 
-import "optionals" only [{_ or _}].
+import "optionals" only [{_ has a value}, {_ or _}].
 
 Struct [$digits LargeInteger, $places NaturalNumber] → Amount.
 
@@ -262,10 +262,7 @@ core {numbers in (List of Char) $letters} (List of FoundNumber) {
 # `.5` as `0.5`, and only at the start.
 core {U8String $text with a zero before its point} U8String {
   (List of Char) of text → letters.
-  ((length of letters) greater than 1) match [
-    $true {((letters at 0) equals ".") and ((letters at 1) is a digit)},
-    $false {false}
-  ]; match [$true {"0" joined with text}, $false {text}]
+  (((length of letters) greater than 1) and (((letters at 0) equals ".") and ((letters at 1) is a digit))) match [$true {"0" joined with text}, $false {text}]
 }.
 
 # The exponent of a text such as `1.5e3`, with the part before it.
@@ -276,18 +273,13 @@ core {scientific U8String $text} Amount? {
     $true {
       Integer from ((parts at 1) without plus) → exponent.
       numbers in ((List of Char) of (parts at 0)) → found.
-      ((exponent equals nothing) or (not ((length of found) equals 1))) match [
-        $true {nothing},
-        $false {
-          (absolute value of exponent!) at most 60 → isNear.
-          isNear match [
-            $false {nothing},
-            $true {
-              found at 0 → number.
-              amount with (number $whole) and (number $after) below zero (number $isNegative) → base.
-              base moved by exponent! places
-            }
-          ]
+      ((exponent has a value) and ((length of found) equals 1)) and ((absolute value of exponent!) at most 60) → isAmount.
+      isAmount match [
+        $false {nothing},
+        $true {
+          found at 0 → number.
+          amount with (number $whole) and (number $after) below zero (number $isNegative) → base.
+          base moved by exponent! places
         }
       ]
     }
