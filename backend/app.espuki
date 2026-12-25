@@ -362,7 +362,10 @@ shell {
     },
     $findWorkspace {
       _ → wanted.
-      done (app with a workspace found (exists (file for (workspace file) in wanted)) in wanted)
+      (existence of (file for (workspace file) in wanted)) match [
+        $failed {done (app without its dialog because (_ $message))},
+        $succeeded {done (app with a workspace found _ in wanted)}
+      ]
     },
     $search {
       tell the searching program of home about _ for browser.
@@ -894,20 +897,25 @@ shell {
   home for (open one of device) → place.
   home $number → number.
   folder of (open one of device) → folder.
-  (files of (open one of device) are gone (exists (file for (workspace file) in folder))) match [
-    $true {
-      session number of device refused because (problem of gone files in folder in (labels of device))
-    },
-    $false {
-      (claim folder after claimed) match [
-        $taken {session number of device refused because ((labels of device) $folderTaken)},
-        $refused {session number of device refused because _},
-        $ours {
-          (first step in folder of device at now) telling notice; match [
-            $failed {session number of device refused because _},
-            $succeeded {
-              _ → step.
-              ((step $app) then step in place on page at now) shown for number number in folder
+  (existence of (file for (workspace file) in folder)) match [
+    $failed {session number of device refused because (_ $message)},
+    $succeeded {
+      (files of (open one of device) are gone _) match [
+        $true {
+          session number of device refused because (problem of gone files in folder in (labels of device))
+        },
+        $false {
+          (claim folder after claimed) match [
+            $taken {session number of device refused because ((labels of device) $folderTaken)},
+            $refused {session number of device refused because _},
+            $ours {
+              (first step in folder of device at now) telling notice; match [
+                $failed {session number of device refused because _},
+                $succeeded {
+                  _ → step.
+                  ((step $app) then step in place on page at now) shown for number number in folder
+                }
+              ]
             }
           ]
         }
@@ -1073,7 +1081,10 @@ shell {
     $none {throw "The queue with the owner of the workspace is always open."},
     $some {
       _ → last.
-      session answering event with last in (home of the session session) on page at now → next.
+      # The queue gets the owner again whatever happens, or no other page could open the workspace.
+      try {
+        session answering event with last in (home of the session session) on page at now
+      } catch {session refused because (_ $message)} → next.
       put (next or the owner last) in owner.
       next
     }

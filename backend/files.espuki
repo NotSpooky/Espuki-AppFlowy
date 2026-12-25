@@ -190,17 +190,23 @@ shell {create KeptFile $file} SaveResult {
 
 core {error of SystemError $problem} ValidationError {ValidationError [$message (message of problem)]}.
 
-# Whether a file is there.
+core {existence in FileContent $refusal} (Result of Boolean) {
+  refusal match [
+    $missing {succeeded with false},
+    $text {succeeded with true},
+    $problem {[$failed (ValidationError [$message _])]}
+  ]
+}.
+
+# Whether a file is there. One that the system does not let the app open can be there, so the answer is its problem.
 input {existence of KeptFile $file} (Result of Boolean) {
   open file (file path file) to read; match [
-    $failed {succeeded with false},
+    $failed {existence in (content _)},
     $succeeded {
       close _; match [$failed {failed with (error of _)}, $succeeded {succeeded with true}]
     }
   ]
 }.
-
-shell {exists KeptFile $file} Boolean {existence of file; match [$failed {throw (_ $message)}, $succeeded {_}]}.
 
 # Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
 shell {flush KeptFile $file} SaveResult {

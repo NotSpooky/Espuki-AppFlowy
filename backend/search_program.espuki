@@ -154,6 +154,13 @@ shell {
   ]
 }.
 
+# Gives a message to a program that runs. The one that ended, or that ends now, takes none: `say that the search _ is over for _`
+# comes next, and tells the page.
+shell {give FinderMessage $message to Finder? $finder} Nothing {
+  messages of finder! → messages.
+  (messages is closed) match [$true {nothing}, $false {put message in messages}]
+}.
+
 # Gives a message to the program, which starts with the first one of a session.
 shell {
   tell the searching program of Home $home about FinderMessage $message for (Page of AppEvent) $page
@@ -161,7 +168,7 @@ shell {
   finder that runs in home → running.
   (running is of the session of home) match [
     $true {
-      put message in (messages of running!).
+      give message to running.
       put running in (finder of home)
     },
     $false {
@@ -196,6 +203,6 @@ shell {
   tell the searching program of Home $home that (List of SearchedFile) $files changed
 } Nothing {
   finder that runs in home → running.
-  (running is of the session of home) match [$true {put (changed files) in (messages of running!)}, $false {nothing}].
+  (running is of the session of home) match [$true {give (changed files) to running}, $false {nothing}].
   put running in (finder of home).
 }.

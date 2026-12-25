@@ -114,20 +114,25 @@ shell {
         $true {copy (rest of files) from from to to after done},
         $false {
           file next in from → source.
-          (exists source) match [
-            $false {copy (rest of files) from from to to after done},
-            $true {
-              (read bytes of source) match [
-                $failed {failure (_ $message)},
-                $succeeded {
-                  _ → bytes.
-                  (files that next names in bytes) match [
+          (existence of source) match [
+            $failed {failure (_ $message)},
+            $succeeded {
+              _ match [
+                $false {copy (rest of files) from from to to after done},
+                $true {
+                  (read bytes of source) match [
                     $failed {failure (_ $message)},
                     $succeeded {
-                      _ → named.
-                      (put a copy bytes in (file next in to)) match [
-                        $failed {failure _},
-                        $saved {copy (named and (rest of files)) from from to to after (done and next too)}
+                      _ → bytes.
+                      (files that next names in bytes) match [
+                        $failed {failure (_ $message)},
+                        $succeeded {
+                          _ → named.
+                          (put a copy bytes in (file next in to)) match [
+                            $failed {failure _},
+                            $saved {copy (named and (rest of files)) from from to to after (done and next too)}
+                          ]
+                        }
                       ]
                     }
                   ]
@@ -159,8 +164,13 @@ core {workspace file in DataFolder $folder} KeptFile {KeptFile [$folder folder, 
 # Puts a copy of a workspace in another folder, which cannot have one already.
 shell {move the data of Workspace $workspace from DataFolder $from to DataFolder $to} SaveResult {
   get to ready.
-  (exists (workspace file in to)) match [
-    $true {failure "The folder has a workspace already."},
-    $false {copy (files of the workspace workspace in from) from from to to after []}
+  (existence of (workspace file in to)) match [
+    $failed {failure (_ $message)},
+    $succeeded {
+      _ match [
+        $true {failure "The folder has a workspace already."},
+        $false {copy (files of the workspace workspace in from) from from to to after []}
+      ]
+    }
   ]
 }.

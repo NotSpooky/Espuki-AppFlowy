@@ -3,7 +3,7 @@
 //   node tests/workspaces.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { access, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { newFolder, openPage, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
@@ -144,6 +144,29 @@ const tests = {
     page.fill(PATH, join(folder, 'inside'));
     page.field(PATH).parentNode.dispatch('submit');
     await page.until(() => page.has('Choose a folder that is not inside the one of now.'), 'the other hint');
+    page.close();
+    await app.stop();
+  },
+
+  async 'should not leave a file behind that the system does not let it read'() {
+    const folder = await newFolder();
+    const { app, page } = await open(folder);
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    const [name] = await readdir(join(folder, 'pages'));
+    await chmod(join(folder, 'pages', name), 0o000);
+    const other = join(await newFolder(), 'notes');
+    await give(page, 'Move the data to another folder', other);
+    await page.until(() => page.has('The workspace stays where it was.') && page.has('Permission denied'), 'the refusal');
+    assert(!await isThere(join(other, 'workspace.txt')));
+    page.press('Close');
+    // The same for a folder to open.
+    const closed = await newFolder();
+    await writeFile(join(closed, 'workspace.txt'), 'of somebody else');
+    await chmod(closed, 0o000);
+    await give(page, 'Open a folder with a workspace', closed);
+    await page.until(() => !page.dialog() && page.has('Permission denied'), 'the other refusal');
+    await chmod(closed, 0o700);
+    await chmod(join(folder, 'pages', name), 0o600);
     page.close();
     await app.stop();
   },

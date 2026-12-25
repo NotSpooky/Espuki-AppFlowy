@@ -415,6 +415,20 @@ const tests = {
     assert.equal(await readFile(file, 'utf8'), damaged);
   },
 
+  async 'should say why its folder does not open, and open it once somebody corrects that'() {
+    const folder = await newFolder();
+    await chmod(folder, 0o000);
+    const { app, page } = await open(folder);
+    assert(page.has('The workspace cannot be opened.') && page.has('Permission denied'));
+    // Another page waits for nobody.
+    const second = await openPage(app.line.replace('Open ', ''));
+    await second.until(() => second.has('Permission denied'), 'the same answer');
+    await chmod(folder, 0o700);
+    second.press('Try again');
+    await second.until(() => second.outline().startsWith('h1 Welcome'), 'the first page');
+    await app.stop();
+  },
+
   async 'should say that a save failed, keep the text and save it later'() {
     const folder = await newFolder();
     let now = await open(folder);

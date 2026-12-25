@@ -115,6 +115,31 @@ const tests = {
     });
   },
 
+  async 'should go on when the program stops while the person goes on typing'() {
+    await inPage(async (page, writer, folder) => {
+      writer.type('Green shoes');
+      await openSearch(page);
+      // The program ends at another moment of the typing in each round.
+      for (let round = 0; round < 18; round += 1) {
+        page.fill(HINT, `shoes ${round}`);
+        await page.until(() => searching(folder).length === 1, 'the program');
+        process.kill(Number(searching(folder)[0]), 'SIGKILL');
+        for (let letter = 0; letter < 6; letter += 1) {
+          page.fill(HINT, `shoes ${round}${letter}`);
+          await new Promise((resolve) => { setTimeout(resolve, round % 3); });
+        }
+        await page.settled();
+      }
+      await page.until(() => searching(folder).length === 0 || found(page).length === 0, 'no words');
+      page.fill(HINT, 'green');
+      await page.settled();
+      page.fill(HINT, 'gree');
+      await page.until(() => found(page).length === 1, 'the word');
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no search');
+    });
+  },
+
   async 'should not leave its program behind'() {
     let left;
     await inPage(async (page, writer, folder) => {
