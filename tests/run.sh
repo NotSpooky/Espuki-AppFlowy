@@ -31,23 +31,40 @@ check_format() {
   return $status
 }
 
+# Whether a program is there, or else what the compiler said.
+is_built() {
+  [ -x "$results/$1" ] || { cat "$results/$1.build"; return 1; }
+}
+
 # The page over the server, one kind of test after another, since each one already runs several at the same time.
 check_page() {
-  "$espuki" build --without-proofs backend/browser.espuki "$results/browser" || return 1
+  is_built browser || return 1
   status=0
   for test in writing blocks mentions media pages workspace workspaces databases calendar inner search settings random; do node "tests/$test.mjs" "$results/browser" || status=1; done
   return $status
 }
 
 check_window() {
-  "$espuki" build --without-proofs backend/window.espuki "$results/window" && node tests/window.mjs "$results/window"
+  is_built window || return 1
+  node tests/window.mjs "$results/window"
 }
 
-start core "$espuki" test backend/browser.espuki
-start tools "$espuki" check tools/large.espuki
+# The compiler needs a lot of memory for the whole app, so it does one thing after another.
+check_programs() {
+  "$espuki" test backend/browser.espuki
+  echo $? > "$results/core.status"
+  "$espuki" check tools/large.espuki > "$results/tools.output" 2>&1
+  echo $? > "$results/tools.status"
+  for name in browser window; do
+    "$espuki" build --without-proofs "backend/$name.espuki" "$results/$name" > "$results/$name.build" 2>&1
+  done
+}
+
 start scripts check_scripts
 start format check_format
 start docs node tests/docs.mjs
+wait
+check_programs > "$results/core.output" 2>&1
 start page check_page
 start window check_window
 wait

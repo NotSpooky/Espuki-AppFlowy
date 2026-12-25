@@ -3,7 +3,7 @@
 //   node tests/mentions.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { inNewPage, runTests } from './tools/app.mjs';
+import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -98,6 +98,29 @@ const tests = {
       page.press('Outside');
       await page.until(() => page.outline().startsWith('page Inside'), 'the page around it');
     });
+  },
+
+  async 'should have the names of pages from the moment that a document shows'() {
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await page.add();
+    await page.shows('p');
+    page.writer.put(0, 0);
+    page.writer.type('See @Getting');
+    await page.until(() => page.panel('Link to page')?.textContent.includes('Getting started'), 'the page in the menu');
+    page.writer.press('Enter');
+    await page.until(() => page.plain() === 'p See [Getting started]', 'the mention');
+    await page.leave();
+    await app.stop();
+    app = await start(program, folder);
+    // The page cannot ask for anything in time.
+    page = await openPage(app.line.replace('Open ', ''), { delay: 400 });
+    await page.until(() => page.outline() !== '', 'the document');
+    assert.equal(page.plain(), 'p See [Getting started]');
+    page.close();
+    await app.stop();
   },
 
   async 'should do things with a link from its menu'() {

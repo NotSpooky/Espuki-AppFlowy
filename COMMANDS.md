@@ -1,11 +1,12 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `50785b0`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `69b5506`
 of Espuki, or a newer one.
 
 ## Check
 
-- `tests/run.sh [espuki]`: every check, in about two minutes. It needs Node.js 24 or newer.
+- `tests/run.sh [espuki]`: every check, in about five minutes. It builds one program at a time, because each one takes a
+  lot of memory. It needs Node.js 24 or newer.
 - `espuki check backend/browser.espuki`: the errors and warnings of the app.
 - `espuki test tests/editing.espuki`: the tests of the core functions that use the same files, and the proofs.
 - `espuki prove tests/proofs/safety.espuki`: only some proofs.

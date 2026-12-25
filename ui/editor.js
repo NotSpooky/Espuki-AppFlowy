@@ -129,9 +129,8 @@ export default function draw(element, first, send, placePart) {
   const outlines = new Set();
   let hasNewHeadings = false;
   let shownMatch;
-  // The names of the pages in the document, as the program last said, and the ones to ask for.
+  // The names of the pages in the document, which come with the blocks that need them.
   let names = new Map();
-  const wanted = new Set();
   // The blocks with a database, and the ones that the program knows about. It draws a part of the page for each one.
   const databases = new Set();
   let placed = [];
@@ -147,10 +146,9 @@ export default function draw(element, first, send, placePart) {
 
   // --- Drawing ---
 
-  // The name of a page now, or an empty one until the program says it.
   function nameOf(page) {
-    if (!names.has(page)) wanted.add(page);
-    return names.get(page) ?? { name: '…', icon: '📄' };
+    if (!names.has(page)) throw new Error(`The program sent a block that names the page ${page}, and not the name of the page.`);
+    return names.get(page);
   }
 
   const isGone = ({ state }) => state === 'trashed' || state === 'gone';
@@ -565,12 +563,11 @@ export default function draw(element, first, send, placePart) {
     tell('looked');
   }
 
-  // Shows the names of the pages in the document when one of them changed.
+  // Takes the names of the pages, and shows them again in the blocks that are there when one of them changed.
   function showNames() {
     const next = new Map((shown.pages ?? []).map((page) => [page.page, page]));
     if (isSame([...next], [...names])) return;
     names = next;
-    for (const page of next.keys()) wanted.delete(page);
     for (const node of root.querySelectorAll('[data-page]')) drawPageName(node, node.getAttribute('data-page'));
   }
 
@@ -816,7 +813,7 @@ export default function draw(element, first, send, placePart) {
     const message = { number: sent, seen, action };
     // Until the program answers, the page does not know where the caret is, so the program uses the one that it has.
     if (withSelection && !isTyping && waiting === 0 && selected) message.selection = selected;
-    if (!['typed', 'looked', 'copied', 'wanted', 'placed'].includes(name)) waiting = sent;
+    if (!['typed', 'looked', 'copied', 'placed'].includes(name)) waiting = sent;
     // The styles can show that something is on its way to the disk.
     element.setAttribute('data-waiting', '');
     send(wellFormed(message));
@@ -851,6 +848,7 @@ export default function draw(element, first, send, placePart) {
       tell('looked');
       return;
     }
+    showNames();
     const news = (shown.revisions ?? []).filter(({ number }) => number > seen);
     for (const { number, steps: next = [] } of news) {
       for (const step of next) for (const [name, value] of Object.entries(step)) steps[name](value);
@@ -860,7 +858,6 @@ export default function draw(element, first, send, placePart) {
       if (blocks.has(block.id) && block.text !== null && !isSame(shownRuns(block), runsOf(block.content.written.text))) drawText(block, block.content.written.text);
     }
     touched.clear();
-    showNames();
     drawDependents();
     showMatches();
     const isLocked = shown.isLocked === true;
@@ -876,11 +873,6 @@ export default function draw(element, first, send, placePart) {
     if (shown.selection && !isKept) selected = shown.selection;
     activate(blocks.get(selected?.focus.block) ?? active);
     placeMenus();
-    if (wanted.size > 0) {
-      const pages = [...wanted];
-      wanted.clear();
-      tell({ wanted: pages }, { withSelection: false });
-    }
     for (const block of databases) if (blocks.get(block.id) !== block || block.kind !== 'database') databases.delete(block);
     const now = [...databases].map(({ id }) => id);
     if (!isSame(now, placed)) {
