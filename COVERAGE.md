@@ -135,7 +135,7 @@ The paths in the column "Original" are short:
 | Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title |
 | Groups: add, rename, move, hide and show | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | part | `tables.espuki`, `databases.mjs`. Deleting an option takes its group away and keeps the cards |
 | Calendar: months, a new row on a day, dragging to another day, rows without a date, first day of the week | `lib/plugins/database/calendar` | done | `calendars.espuki`, `calendar.mjs`. Only months, as in the original. A press on a row opens its page and not a small window |
-| Page of a row: its fields and a document | `lib/plugins/database/widgets/row/row_detail.dart` | part | `databases.mjs`. No cover or icon, and it takes the place of the grid and not a window over it |
+| Page of a row: its fields and a document | `lib/plugins/database/widgets/row/row_detail.dart` | part | `databases.mjs`, `tables.espuki`: with an icon and a cover. It takes the place of the grid and is not a window over it |
 | Import a CSV file as a new page | `rust/flowy-database2/src/services/share/csv/import.rs` | done | `csv.espuki`, `databases.mjs`. At most 20 MB and 1,000 fields |
 | Export a view as CSV | `rust/flowy-database2/src/services/share/csv/export.rs` | part | `csv.espuki`, `databases.mjs`. Nobody has tried the download in the window |
 

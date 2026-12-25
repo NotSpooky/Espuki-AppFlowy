@@ -1,6 +1,10 @@
 # What a person does in a grid and a board, with the results of the original, and many random actions on a database: undo
 # gives back the database before them, redo the one after them, and the file has the same database.
-import "optionals" only [{values in _}].
+import "../backend/icons.espuki" only [ChosenIcon].
+
+import "../backend/covers.espuki" only [Gradient, Cover, Look].
+
+import "optionals" only [{_ or _}, {values in _}].
 
 import "json" only [{json value of _}].
 
@@ -68,6 +72,18 @@ core {late actions} TableEditor {
   ] fold from left {(_ $accumulated) then (_ $item)}
 }.
 
+# The icon and the gradient of each row, in the order of the view.
+core {looks of (TableEditor) $editor} U8String {
+  ((editor $arranged) $rows) map {
+    look of (row _ of (editor $database))! → look.
+    [
+      (look $icon) match [$none {""}, $some {($emoji in _) or "another"}],
+      ((look $cover) match [$none {nothing}, $some {$gradient in _}]) match [$none {""}, $some {U8String of (_ match {_ $name})}]
+    ] keep {not (_ equals "")} → parts.
+    ((length of parts) equals 0) match [$true {"-"}, $false {parts separated by " "}]
+  }; separated by ","
+}.
+
 core {two views} TableEditor {
   (start) then (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name "Board"]])
 }.
@@ -126,6 +142,15 @@ core {cases of rows} (List of Case) {
   [
     it should "add a row after another one" giving (titles of (added then (TableAction [$wrote [$place (added $selected)!, $text "new"]]))) as "A,new,,C,DA,AE,AE,CB",
     it should "write the title of a new row at once" giving ((added $writing) match [$none {"nothing"}, $some {(_ $text)}]) as "",
+    it should "give the copy of a row its icon and its cover" giving (looks of (((start) then (TableAction [
+      $rowDressed [
+        $row (row 2),
+        $look (Look [
+          $icon (ChosenIcon [$emoji "📌"]),
+          $cover (Cover [$gradient (Gradient [$sea nothing])])
+        ])
+      ]
+    ])) then (TableAction [$rowDuplicated (row 2)]))) as "-,-,📌 sea,📌 sea,-,-,-,-",
     it should "duplicate a row after itself" giving (titles of ((start) then (TableAction [$rowDuplicated (row 2)]))) as "A,,C,C,DA,AE,AE,CB",
     it should "delete a row" giving (titles of ((start) then (TableAction [$rowRemoved (row 2)]))) as "A,,DA,AE,AE,CB",
     it should "move a row up" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 2), $isUp true, $group nothing]]))) as "A,C,,DA,AE,AE,CB",
@@ -360,6 +385,15 @@ core {random action Chance $chance for TableEditor $editor} TableAction {
     TableAction [$finished nothing],
     TableAction [$rowAdded [$spot (RowSpot [$above row]), $group group, $opens false]],
     TableAction [$rowDuplicated row],
+    TableAction [
+      $rowDressed [
+        $row row,
+        $look (Look [
+          $icon (((second below 2) equals 0) match [$true {ChosenIcon [$emoji "📌"]}, $false {nothing}]),
+          $cover (((third below 2) equals 0) match [$true {Cover [$gradient (Gradient [$sea nothing])]}, $false {nothing}])
+        ])
+      ]
+    ],
     TableAction [$rowRemoved row],
     TableAction [$rowShifted [$row row, $isUp ((third below 2) equals 0), $group nothing]],
     TableAction [$cardMoved [$row row, $from group, $to (GroupKey [$none nothing])]],

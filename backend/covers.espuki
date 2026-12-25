@@ -1,0 +1,45 @@
+# What a page and the page of a row have over their title: a cover and an icon.
+import "types" only [{_ in _}].
+
+import "optionals" only [{values in _}].
+
+import "icons.espuki" only [ChosenIcon].
+
+import "media.espuki" only [FileName].
+
+import "rich_text.espuki" only [BackgroundColor].
+
+# The gradients of the original (`flowy_gradient_colors.dart`).
+Sum [
+  $grape Nothing,
+  $sunset Nothing,
+  $sea Nothing,
+  $steel Nothing,
+  $peach Nothing,
+  $lagoon Nothing,
+  $night Nothing
+] → Gradient.
+
+core {gradients} (List of Gradient) {
+  [
+    Gradient [$grape nothing],
+    Gradient [$sunset nothing],
+    Gradient [$sea nothing],
+    Gradient [$steel nothing],
+    Gradient [$peach nothing],
+    Gradient [$lagoon nothing],
+    Gradient [$night nothing]
+  ]
+}.
+
+# An image is a copy in the folder of the workspace.
+Sum [$color BackgroundColor, $gradient Gradient, $file FileName] → Cover.
+
+Struct [$icon ChosenIcon?, $cover Cover?] → Look.
+
+core {files in the look Look $look} (List of FileName) {
+  values in [
+    (look $cover) match [$none {nothing}, $some {$file in _}],
+    (look $icon) match [$none {nothing}, $some {$file in _}]
+  ]
+}.

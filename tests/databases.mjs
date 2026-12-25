@@ -496,6 +496,45 @@ const tests = {
     await app.stop();
   },
 
+  async 'should give a row an icon and a cover, which its title and its card show'() {
+    const now = await withNew('Board');
+    let { page, app } = now;
+    const { folder } = now;
+    page.all('.card-open')[0].dispatch('click');
+    await page.until(() => page.field('Description'), 'the page of the card');
+    page.fill('Description', 'Trip');
+    page.press('Add icon');
+    await page.until(() => page.all('.emoji').length > 0, 'the icons');
+    page.fill('Search emoji', 'pin');
+    const pin = () => page.all('.emoji').find((node) => node.textContent === '📌');
+    await page.until(pin, 'the pin');
+    pin().click();
+    await page.until(() => page.all('.title-icon').some((node) => node.textContent === '📌'), 'the icon over the title');
+    page.press('Add Cover');
+    await page.until(() => page.field('Choose an image'), 'the covers');
+    const field = page.field('Choose an image');
+    field.files = [new File([Buffer.from('GIF89a and more')], 'a.gif')];
+    field.dispatch('change');
+    await page.until(() => page.all('.cover')[0]?.querySelector('img') && !page.dialog(), 'the image');
+    page.press('Back to Board');
+    const card = () => page.all('.card').find((node) => node.querySelector('.card-title')?.textContent === '📌Trip');
+    await page.until(card, 'the card with its icon');
+    await page.until(() => card().querySelector('.card-cover')?.querySelector('img'), 'the image on the card');
+    // The file of the cover is still there after a new start, which deletes the ones that nothing names.
+    ({ page, app } = await again({ page, app }, folder));
+    await page.until(() => card()?.querySelector('.card-cover')?.querySelector('img'), 'the card after a new start');
+    card().querySelector('.card-open').dispatch('click');
+    await page.until(() => page.offers('Change Cover'), 'the page of the card');
+    page.press('Change Cover');
+    await page.until(() => page.offers('Remove cover'), 'the covers');
+    page.press('Remove cover');
+    await page.until(() => page.offers('Add Cover'), 'no cover');
+    page.press('Back to Board');
+    await page.until(() => card() && !card().querySelector('.card-cover'), 'the card without a cover');
+    page.close();
+    await app.stop();
+  },
+
   async 'should open the page of a row with a document, which goes with the row'() {
     const now = await withNew('Grid');
     let { page, app } = now;

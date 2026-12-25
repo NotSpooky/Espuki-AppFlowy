@@ -163,6 +163,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `sessions.espuki` | What a page shows, with the tree that it drew |
 | `state.espuki` | The state, the events, the dialogs, and what has to go to the disk |
 | `workspace.espuki` | The pages, the favorites and the trash |
+| `covers.espuki` | The covers of pages and rows |
 | `document.espuki` | The document and its operations |
 | `database.espuki` | A database: its fields, rows and views, and its operations |
 | `columns.espuki` | The kinds of field, with their settings and cells |
@@ -237,6 +238,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `json_values.espuki` | The values of the app as JSON and back |
 | `kept.espuki` | The form of the files, their codes and their versions |
 | `page_view.espuki` | The whole page, the bar, the title, the trash and the notices |
+| `cover_view.espuki` | How a cover looks |
 | `tree_view.espuki` | The tree of pages |
 | `dialogs_view.espuki` | The menu of a page, its icon, where it goes, and the questions |
 | `signs.espuki` | The signs of the buttons and menus, which the app draws itself |

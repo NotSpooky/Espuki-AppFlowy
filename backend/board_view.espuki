@@ -1,4 +1,6 @@
 # The board of a database: a column for each group with its cards. A card moves with a drag or with its menu.
+import "cover_view.espuki" only [{cover _ in _}].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "named_days.espuki" only [{_ as _ in _}, {month and year of _ in _}].
@@ -115,6 +117,12 @@ core {
     $ondragstart (doing (TableAction [$dragged (Dragged [$card [$row row, $group (group $key)]])])),
     $ondrop (doing (TableAction [$droppedInGroup [$group (group $key), $before row]]))
   ] [
+    ((row row of database)! $cover) match [
+      $none {no html},
+      $some {
+        $div [$class "card-cover", $onclick (doing (TableAction [$rowOpened row]))] [cover _ in labels]
+      }
+    ],
     $button [
       $class "card-open",
       $onclick (doing (TableAction [$rowOpened row])),

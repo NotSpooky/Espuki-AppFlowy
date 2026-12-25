@@ -3,6 +3,8 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "covers.espuki" only [Look].
+
 import "icons.espuki" only [IconName].
 
 import "maps" only [{last value for each key in _}].
@@ -37,7 +39,6 @@ import "conversions.espuki" only [
   {new field of the type _ named _},
   {options of kind _},
   {_ as _ after _},
-  RowTimes,
   {option colors},
   Field
 ].
@@ -167,6 +168,8 @@ Sum [
   $rowShifted (Struct [$row RowId, $isUp Boolean, $group GroupKey?]),
   $rowOpened RowId,
   $rowLeft Nothing,
+  # Another icon or cover, or none.
+  $rowDressed (Struct [$row RowId, $look Look]),
   $cardMoved (Struct [$row RowId, $from GroupKey, $to GroupKey]),
   # A new row on a day of the calendar, whose page opens, and the row that a person drags to one.
   $rowAddedOn Day,
@@ -423,6 +426,7 @@ core {removed documents of DatabaseOperation $operation} (List of RowId) {
       $rowAdded,
       $rowMoved,
       $rowNoted,
+      $rowDressed,
       $cellSet,
       $fieldAdded,
       $fieldRemoved,
@@ -761,12 +765,12 @@ core {RowSpot $spot in (List of RowId) $rows} RowId? {
 }.
 
 core {
-  adding RowId $id with (List of FieldCell) $cells at RowSpot $spot of ViewId $view in Database $database at Moment $now
+  adding RowId $id with (List of FieldCell) $cells looking as Look $look at RowSpot $spot of ViewId $view in Database $database at Moment $now
 } DatabaseOperation {
   DatabaseOperation [
     $rowAdded (PlacedRow [
       $id id,
-      $row (Row [$times (RowTimes [$created now, $modified now]), $hasDocument false]),
+      $row (new row at now looking as look),
       $cells (cells as database has them),
       $places ((database $views) map {
         _ → shown.
@@ -796,7 +800,9 @@ core {
   open view of ready → view.
   new row 0 after (ready $names) → id.
   given followed by (cells that pass in view of database for a new id) → cells.
-  ready with [$names ((ready $names) after giving 1), $panel (no table panel)]; _ doing [adding id with cells at spot of (view $id) in database at now] at now → added.
+  ready with [$names ((ready $names) after giving 1), $panel (no table panel)]; _ doing [
+    adding id with cells looking as (no look) at spot of (view $id) in database at now
+  ] at now → added.
   opens match [
     $true {added with [$row id, $selected nothing]},
     $false {
@@ -843,10 +849,12 @@ core {TableEditor $editor duplicating RowId $row at Moment $now} TableEditor {
   (row row with its cells in database) match [
     $none {editor},
     $some {
-      _ $cells → cells.
+      _ → copied.
+      copied $cells → cells.
+      look of (copied $row) → look.
       new row 0 after (editor $names) → id.
       (editor with [$names ((editor $names) after giving 1), $panel (no table panel)]) doing [
-        adding id with cells at (RowSpot [$below row]) of ((open view of editor) $id) in database at now
+        adding id with cells looking as look at (RowSpot [$below row]) of ((open view of editor) $id) in database at now
       ] at now
     }
   ]

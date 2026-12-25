@@ -1,10 +1,12 @@
 # The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
 # the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
+import "covers.espuki" only [{files in the look _}, Look, Cover].
+
 import "icons.espuki" only [ChosenIcon].
 
 import "maps" only [{last value for each key in _}].
 
-import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
+import "optionals" only [{_ or _}, {_ has a value}].
 
 import "database.espuki" only [Layout].
 
@@ -51,20 +53,6 @@ Struct [
   # Whether nobody can change what it has until somebody unlocks it.
   $isLocked Boolean
 ] → Page.
-
-# The gradients of the original (`flowy_gradient_colors.dart`).
-Sum [
-  $grape Nothing,
-  $sunset Nothing,
-  $sea Nothing,
-  $steel Nothing,
-  $peach Nothing,
-  $lagoon Nothing,
-  $night Nothing
-] → Gradient.
-
-# What a page has over its title. An image is a copy in the folder of the workspace.
-Sum [$color BackgroundColor, $gradient Gradient, $file FileName] → Cover.
 
 # How the database of a new page shows its rows, or nothing for a document.
 core {layout of PageKind $kind} Layout? {
@@ -425,13 +413,10 @@ core {renaming PageId $page to U8String $name in Workspace $workspace} Workspace
   changing page into (((page of workspace)! $content) with [$name name]) in workspace
 }.
 
-core {giving PageId $page the icon ChosenIcon? $icon in Workspace $workspace} WorkspaceChange {
-  changing page into (((page of workspace)! $content) with [$icon icon]) in workspace
-}.
+core {look of Page $content} Look {Look [$icon (content $icon), $cover (content $cover)]}.
 
-# Marks a page, which goes to the end of the favorites, or takes the mark away.
-core {giving PageId $page the cover Cover? $cover in Workspace $workspace} WorkspaceChange {
-  changing page into (((page of workspace)! $content) with [$cover cover]) in workspace
+core {giving PageId $page the look Look $look in Workspace $workspace} WorkspaceChange {
+  changing page into (((page of workspace)! $content) with [$icon (look $icon), $cover (look $cover)]) in workspace
 }.
 
 core {switching the lock of PageId $page in Workspace $workspace} WorkspaceChange {
@@ -444,11 +429,12 @@ core {PageId $page is locked in Workspace $workspace} Boolean {(page of workspac
 # The images of the covers and the icons, also of the pages in the trash.
 core {files in the workspace Workspace $workspace} (List of FileName) {
   ((entries of ((workspace $pages) $placed)) map {(_ $value) $content}) followed by (flattened ((workspace $trash) map {contents in (_ $tree)})) → pages.
-  (pages map {(_ $cover) match [$none {nothing}, $some {$file in _}]}) followed by (pages map {(_ $icon) match [$none {nothing}, $some {$file in _}]}); values in _
+  flattened (pages map {files in the look (look of _)})
 }.
 
 core {contents in PageTree $tree} (List of Page) {[tree $content] followed by (flattened ((tree $inside) map {contents in _}))}.
 
+# Marks a page, which goes to the end of the favorites, or takes the mark away.
 core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChange {
   workspace $favorites → before.
   (before contains page) match [$true {before keep {not (_ equals page)}}, $false {before followed by [page]}] → after.

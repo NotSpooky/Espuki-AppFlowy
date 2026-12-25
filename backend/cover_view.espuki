@@ -1,0 +1,34 @@
+# How the cover of a page or of a row looks, over its title and on a card.
+import "covers.espuki" only [Cover].
+
+import "html/html.espuki".
+
+import "html/widgets.espuki" only [{widget _ showing _}].
+
+import "json_values.espuki" only [{json from _}].
+
+import "labels.espuki" only [Labels].
+
+import "rich_text.espuki" only [{css of _}].
+
+import "signs.espuki" only [PictureWidget].
+
+core {cover Cover? $cover in Labels $labels} (Html of Never) {
+  cover match [
+    $none {no html},
+    $some {
+      _ match [
+        $color {$div [$class "cover", $style [$background (css of _)], $ariaHidden true] []},
+        $gradient {
+          $div [
+            $class ["cover", ["cover", U8String of (_ match {_ $name})] separated by "-"],
+            $ariaHidden true
+          ] []
+        },
+        $file {
+          $div [$class "cover", $ariaHidden true] (widget (url "picture.js") showing (json from (PictureWidget [$file _, $missing (labels $noImageShown)])))
+        }
+      ]
+    }
+  ]
+}.

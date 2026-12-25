@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "covers.espuki" only [Look, Cover].
+
 import "history.espuki" only [{_ after _ at _}].
 
 import "icons.espuki" only [{any icon of _ in _ by _}, {_ after _}, ChosenIcon, PickerAction, IconPicker].
@@ -188,7 +190,7 @@ import "blocks.espuki" only [
 
 import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
 
-import "database.espuki" only [WeekStart, Database, DatabaseOperation, {row _ of _}].
+import "database.espuki" only [{look of _}, Row, WeekStart, Database, DatabaseOperation, {row _ of _}].
 
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
@@ -211,6 +213,8 @@ import "editor.espuki" only [
 import "editor_commands.espuki" only [{_ and back to the text}, {_ after _ at _}, EditorCommand].
 
 import "identifiers.espuki" only [
+  RowPage,
+  Dressed,
   {spot of _},
   {whole page _},
   PageSpot,
@@ -342,12 +346,12 @@ Sum [
   $menu PageId,
   $tab TabNumber,
   $rename (Struct [$page PageId, $name U8String]),
-  $icon (Struct [$page PageId, $picker IconPicker]),
+  $icon (Struct [$dressed Dressed, $picker IconPicker]),
   $move (Struct [$page PageId, $search U8String]),
   $delete PageId,
   $deleteAll Nothing,
   $restoreAll Nothing,
-  $cover PageId,
+  $cover Dressed,
   $settings Nothing,
   $shortcuts Nothing,
   # The forms of a file, and then the file for the person.
@@ -573,9 +577,6 @@ Sum [
   $moveData DataFolder,
   $findWorkspace DataFolder
 ] → Task.
-
-# A row of the database of a page, whose document has a file.
-Struct [$page PageId, $row RowId] → RowPage.
 
 # The document of a row, and the block there that the person goes to.
 Struct [$row RowPage, $block BlockId?] → DocumentSpot.
@@ -1730,11 +1731,38 @@ core {App $app searching U8String $text} App {
 # --- Icons ---
 
 # What the open picker of icons is for.
-Sum [$page PageId, $callout BlockId] → IconHolder.
+Sum [$dressed Dressed, $callout BlockId] → IconHolder.
+
+core {look of Dressed $dressed in App $app} Look? {
+  dressed match [
+    $page {(page _ in (app $workspace)) match [$none {nothing}, $some {look of _}]},
+    $row {
+      _ → place.
+      (database of (place $page) in app) match [$none {nothing}, $some {row (place $row) of ((_ $editor) $database)}] → (Row?) row.
+      row match [$none {nothing}, $some {look of _}]
+    }
+  ]
+}.
+
+core {App $app giving Dressed $dressed the look Look $look at Moment $now} App {
+  dressed match [
+    $page {
+      _ → page.
+      ((page of (app $workspace)) has a value) match [
+        $true {app changing [giving page the look look in (app $workspace)]},
+        $false {app}
+      ]
+    },
+    $row {
+      _ → place.
+      (app doing (TableAction [$rowDressed [$row (place $row), $look look]]) in the database of (place $page) at now) $app
+    }
+  ]
+}.
 
 core {open icon picker in App $app} (Struct [$holder IconHolder, $picker IconPicker])? {
   ($icon in (app $dialog)) match [
-    $some {[$holder (IconHolder [$page (_ $page)]), $picker (_ $picker)]},
+    $some {[$holder (IconHolder [$dressed (_ $dressed)]), $picker (_ $picker)]},
     $none {
       ((editor in app) match [$none {nothing}, $some {$icon in (_ $panel)}]) match [
         $none {nothing},
@@ -1746,12 +1774,9 @@ core {open icon picker in App $app} (Struct [$holder IconHolder, $picker IconPic
 
 core {App $app giving IconHolder $holder the icon ChosenIcon? $icon at Moment $now} App {
   holder match [
-    $page {
-      _ → page.
-      ((page of (app $workspace)) has a value) match [
-        $true {app changing [giving page the icon icon in (app $workspace)]},
-        $false {app}
-      ]
+    $dressed {
+      _ → dressed.
+      (look of dressed in app) match [$none {app}, $some {app giving dressed the look (_ with [$icon icon]) at now}]
     },
     $callout {
       _ → block.
@@ -1764,7 +1789,7 @@ core {App $app giving IconHolder $holder the icon ChosenIcon? $icon at Moment $n
 
 core {App $app without the picker of IconHolder $holder} App {
   holder match [
-    $page {app without a dialog},
+    $dressed {app without a dialog},
     $callout {app changing its editor with {_ and back to the text}}
   ]
 }.
@@ -1781,7 +1806,7 @@ core {App $app after PickerAction $action at Moment $now} App {
         [$showed, $searched, $colored] {
           picker after action → next.
           holder match [
-            $page {app with [$dialog (Dialog [$icon [$page _, $picker next]])]},
+            $dressed {app with [$dialog (Dialog [$icon [$dressed _, $picker next]])]},
             $callout {
               _ → block.
               app changing its editor with {_ opening (Panel [$icon (BlockIcon [$block block, $picker next])])}
@@ -2358,10 +2383,14 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       ($cover in (app $dialog)) match [
         $none {app},
         $some {
-          _ → page.
-          app if page is there after {(giving page the cover cover in _) as a try}
+          _ → dressed.
+          (look of dressed in app) match [
+            $none {app},
+            $some {app giving dressed the look (_ with [$cover cover]) at moment}
+          ]
         }
-      ]; _ alone
+      ] → next.
+      (next without a dialog) alone
     },
     $locked {
       _ → page.
@@ -3005,11 +3034,16 @@ core {App $app placing Attachment $file at MediaTarget $target at Moment $now} A
       app with [$archive (archive with [$files ((archive $files) with path as file)])]
     },
     $cover {
-      _ → page.
-      (app if page is there after {(giving page the cover (Cover [$file (file $file)]) in _) as a try}) without a dialog
+      _ → dressed.
+      (look of dressed in app) match [
+        $none {app},
+        $some {
+          app giving dressed the look (_ with [$cover (Cover [$file (file $file)])]) at now
+        }
+      ]; _ without a dialog
     },
     $icon {
-      IconHolder [$page _] → holder.
+      IconHolder [$dressed _] → holder.
       (app giving holder the icon (ChosenIcon [$file (file $file)]) at now) without the picker of holder
     },
     $calloutIcon {

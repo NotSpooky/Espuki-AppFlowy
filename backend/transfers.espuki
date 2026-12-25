@@ -1,12 +1,14 @@
 # Images and files of a person on their way between the page and the disk. They go in parts through the same messages as
 # everything else, so the browser and the window work in the same way (`ui/media.js`), and no address gives a file away.
+import "covers.espuki" only [{files in the look _}].
+
 import "optionals" only [{values in _}].
 
 import "table_changes.espuki" only [{files in _}].
 
 import "types" only [{_ in _}].
 
-import "database.espuki" only [Database].
+import "database.espuki" only [{look of _}, Database].
 
 import "table_editor.espuki" only [CellPlace].
 
@@ -16,7 +18,7 @@ import "blocks.espuki" only [ImageSource, Attachment, BlockContent].
 
 import "streams" only [{byte list}].
 
-import "identifiers.espuki" only [PageId, BlockId].
+import "identifiers.espuki" only [Dressed, PageId, BlockId].
 
 import "media.espuki".
 
@@ -41,8 +43,8 @@ Sum [
   # At the end of the images of a gallery.
   $gallery BlockId,
   $cell (Struct [$page PageId, $place CellPlace]),
-  $cover PageId,
-  $icon PageId,
+  $cover Dressed,
+  $icon Dressed,
   # The icon of a callout.
   $calloutIcon BlockId,
   # A path in the ZIP file that the page is unpacking.
@@ -191,10 +193,11 @@ core {files in Document $document} (List of FileName) {
 
 # The files of a database, also the ones of the cells that a field had with another type.
 core {files in the database Database $database} (List of FileName) {
-  flattened ((entries of (database $fields)) map {
+  flattened ((entries of (database $rows)) map {files in the look (look of (_ $value))}) → looks.
+  looks followed by (flattened ((entries of (database $fields)) map {
     _ $value → field.
     (($media in (field $column)) match [$none {[]}, $some {(entries of (_ $cells)) map {_ $value}}]) → (List of (List of Attachment)) now.
     ((entries of (field $earlier)) map {files in (_ $value)}) → earlier.
     (flattened (now followed by earlier)) map {_ $file}
-  })
+  }))
 }.

@@ -1,6 +1,8 @@
 # A database: fields with their cells, rows, and the views that show them, with the operations that change it. The state of
 # the page, undo and the file of a database all use these operations, as the ones of a document (`document.espuki`).
-import "icons.espuki" only [IconName].
+import "covers.espuki" only [Cover, Look].
+
+import "icons.espuki" only [ChosenIcon, IconName].
 
 import "optionals" only [{values in _}, {_ has a value}].
 
@@ -170,7 +172,21 @@ Struct [$id ViewId, $settings ViewSettings, $rows (List of RowId)] → View.
 
 # --- Rows ---
 
-Struct [$times RowTimes, $hasDocument Boolean] → Row.
+# The icon and the cover are the ones of its page. Its title and its card show them too.
+Struct [$times RowTimes, $hasDocument Boolean, $icon ChosenIcon?, $cover Cover?] → Row.
+
+core {look of Row $row} Look {Look [$icon (row $icon), $cover (row $cover)]}.
+
+core {new row at Moment $now looking as Look $look} Row {
+  Row [
+    $times (RowTimes [$created now, $modified now]),
+    $hasDocument false,
+    $icon (look $icon),
+    $cover (look $cover)
+  ]
+}.
+
+core {no look} Look {Look [$icon nothing, $cover nothing]}.
 
 Struct [$field FieldId, $cell Cell] → FieldCell.
 
@@ -217,6 +233,7 @@ Sum [
   $rowRemoved PlacedRow,
   $rowMoved (Struct [$view ViewId, $row RowId, $from RowId?, $to RowId?]),
   $rowNoted (Struct [$row RowId, $hasDocument Boolean]),
+  $rowDressed (Struct [$row RowId, $before Look, $after Look]),
   $cellSet (Struct [
     $row RowId,
     $field FieldId,
@@ -250,6 +267,12 @@ core {inverse of DatabaseOperation $operation} DatabaseOperation {
     $rowNoted {
       _ → noted.
       DatabaseOperation [$rowNoted (noted with [$hasDocument (not (noted $hasDocument))])]
+    },
+    $rowDressed {
+      _ → dressed.
+      DatabaseOperation [
+        $rowDressed (dressed with [$before (dressed $after), $after (dressed $before)])
+      ]
     },
     $cellSet {
       _ → set.
@@ -560,6 +583,24 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
         }
       ]
     },
+    $rowDressed {
+      _ → dressed.
+      dressed $after → look.
+      ((parts $rows) at (dressed $row)) match [
+        $none {nothing},
+        $some {
+          _ → row.
+          ((look of row) equals (dressed $before)) match [
+            $true {
+              parts with [
+                $rows ((parts $rows) with (dressed $row) as (row with [$icon (look $icon), $cover (look $cover)]))
+              ]
+            },
+            $false {nothing}
+          ]
+        }
+      ]
+    },
     $cellSet {
       _ → set.
       set $row → row.
@@ -721,7 +762,7 @@ Struct [$id FieldId, $field Field] → NewField.
 core {
   new database with (List of NewField) $fields and rows (List of RowId) $rows in the view ViewId $view named U8String $name as Layout $layout by Grouping? $grouping and CalendarDays? $calendar at Moment $now
 } Database {
-  Row [$times (RowTimes [$created now, $modified now]), $hasDocument false] → row.
+  new row at now looking as (no look) → row.
   plain settings of (fields map {(_ $id) as at the start}) named name as layout; _ with [$grouping grouping, $calendar calendar] → settings.
   (database of (DatabaseParts [
     $primary ((fields at 0) $id),

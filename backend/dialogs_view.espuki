@@ -1,5 +1,7 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "covers.espuki" only [{gradients}, Cover, Gradient].
+
 import "trails.espuki" only [
   {tab beside _ to the left _ in _},
   {_ without the ones beside _},
@@ -54,7 +56,7 @@ import "html/html.espuki".
 
 import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
 
-import "identifiers.espuki" only [{whole page _}, PageId].
+import "identifiers.espuki" only [Dressed, {whole page _}, PageId].
 
 import "json" only [Json].
 
@@ -98,14 +100,14 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
       sheet (name of content in labels) in labels around [
         $ul [$class "actions"] [
           action (labels $rename) shown as "✎" sending (opening of dialog (Dialog [$rename [$page page, $name (content $name)]])),
-          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page page, $picker (new icon picker)]])),
+          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$dressed (Dressed [$page page]), $picker (new icon picker)]])),
           action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as "☆" sending (AppEvent [$marked page]),
           action (labels $openInTab) shown as "⧉" sending (AppEvent [$openedInTab page]),
           action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
           action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp page]),
           action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown page]),
           action (labels $moveTo) shown as "→" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
-          action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover page])),
+          action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])])),
           action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
           (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when ((whole page page) is in the open document of app),
           (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when ((whole page page) is in the open document of app),
@@ -206,11 +208,11 @@ core {search field U8String $text called U8String $label} (Html of AppEvent) {
   ] []
 }.
 
-core {picker IconPicker $picker of an icon for PageId $page in App $app} (Html of AppEvent) {
+core {picker IconPicker $picker of an icon for Dressed $dressed in App $app} (Html of AppEvent) {
   app $labels → labels.
-  (page of (app $workspace)) match [$none {false}, $some {((_ $content) $icon) has a value}] → hasIcon.
+  (look of dressed in app) match [$none {false}, $some {(_ $icon) has a value}] → hasIcon.
   sheet (labels $changeIcon) in labels around [
-    picker with ((app $device) $preferences) and (picker of an image true called (labels $pickImage) for (MediaTarget [$icon page]) in labels) removing hasIcon in labels doing {AppEvent [$pickedIcon _]}
+    picker with ((app $device) $preferences) and (picker of an image true called (labels $pickImage) for (MediaTarget [$icon dressed]) in labels) removing hasIcon in labels doing {AppEvent [$pickedIcon _]}
   ]
 }.
 
@@ -376,7 +378,7 @@ core {menu of the space PageId $space in App $app} (Html of AppEvent) {
       sheet (name of content in labels) in labels around [
         $ul [$class "actions"] [
           action (labels $renameSpace) shown as "✎" sending (opening of dialog (Dialog [$rename [$page space, $name (content $name)]])),
-          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page space, $picker (new icon picker)]])),
+          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$dressed (Dressed [$page space]), $picker (new icon picker)]])),
           action (labels $spaceColor) shown as "🎨" sending (opening of dialog (Dialog [$spaceColor space])),
           action (labels $duplicateSpace) shown as "⧉" sending (AppEvent [$duplicated space]),
           action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp space]),
@@ -620,7 +622,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $create {new page inside _ in app},
     $menu {menu of _ in app},
     $rename {rename (_ $name) in labels},
-    $icon {picker (_ $picker) of an icon for (_ $page) in app},
+    $icon {picker (_ $picker) of an icon for (_ $dressed) in app},
     $move {move (_ $page) with (_ $search) in app},
     $delete {
       question (labels $deletePermanently) with (labels $deletePermanentlyQuestion) answered by (labels $deletePermanently) sending (AppEvent [$deleted _]) in labels
@@ -663,7 +665,7 @@ core {gradient Gradient $gradient called U8String $name} (Html of AppEvent) {
   ] []
 }.
 
-core {cover of PageId $page in Labels $labels} (Html of AppEvent) {
+core {cover of Dressed $dressed in Labels $labels} (Html of AppEvent) {
   sheet (labels $changeCover) in labels around [
     $h3 [] (labels $colors),
     $div [$class "covers"] ((backgrounds in labels) map {
@@ -679,20 +681,8 @@ core {cover of PageId $page in Labels $labels} (Html of AppEvent) {
     $div [$class "covers"] ((gradients) numbered; map {
       gradient (_ $item) called ([labels $gradient, U8String of ((_ $index) plus 1)!] separated by " ")
     }),
-    picker of an image true called (labels $pickImage) for (MediaTarget [$cover page]) in labels,
+    picker of an image true called (labels $pickImage) for (MediaTarget [$cover dressed]) in labels,
     $button [$class "wide", $onclick (AppEvent [$gaveCover nothing])] (labels $removeCover)
-  ]
-}.
-
-core {gradients} (List of Gradient) {
-  [
-    Gradient [$grape nothing],
-    Gradient [$sunset nothing],
-    Gradient [$sea nothing],
-    Gradient [$steel nothing],
-    Gradient [$peach nothing],
-    Gradient [$lagoon nothing],
-    Gradient [$night nothing]
   ]
 }.
 

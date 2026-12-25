@@ -1,4 +1,10 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "row_view.espuki" only [{head of _ in _ with _ and focus _ in _}].
+
+import "cover_view.espuki" only [{cover _ in _}].
+
+import "covers.espuki" only [Look].
+
 import "blocks.espuki" only [{written part of _}].
 
 import "types" only [{_ in _}].
@@ -9,13 +15,13 @@ import "formula_panels.espuki" only [{drawing of the formula _ as a block _ in _
 
 import "fonts.espuki" only [FontName].
 
-import "rich_text.espuki" only [{formulas in _}, {css of _}].
+import "rich_text.espuki" only [{formulas in _}].
 
 import "icons.espuki" only [{new icon picker}].
 
 import "optionals" only [{_ or _}, {_ has a value}].
 
-import "signs.espuki" only [PictureWidget, {drawing of _}].
+import "signs.espuki" only [{drawing of _}].
 
 import "reminders.espuki" only [ReminderList].
 
@@ -35,7 +41,7 @@ import "json" only [Json, {json null}].
 
 import "columns.espuki" only [Cell].
 
-import "database.espuki" only [Database, {cell of _ and _ in _}].
+import "database.espuki" only [{look of _}, {row _ of _}, Database, {cell of _ and _ in _}].
 
 import "dialogs_view.espuki" only [{dialog of _}].
 
@@ -50,13 +56,11 @@ import "editor_view.espuki" only [
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [PageId, RowId].
+import "identifiers.espuki" only [RowPage, Dressed, PageId, RowId].
 
 import "labels.espuki" only [Labels].
 
 import "panels_view.espuki" only [{panel of _ for page _ beside _ in _}].
-
-import "row_view.espuki" only [{page of _ in _ with focus _ in _}].
 
 import "sessions.espuki" only [Session].
 
@@ -264,24 +268,20 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
   ]
 }.
 
-# What a page has over its title.
-core {cover of Page $content in Labels $labels} (Html of AppEvent) {
-  (content $cover) match [
-    $none {no html},
-    $some {
-      _ match [
-        $color {$div [$class "cover", $style [$background (css of _)], $ariaHidden true] []},
-        $gradient {
-          $div [
-            $class ["cover", ["cover", U8String of (_ match {_ $name})] separated by "-"],
-            $ariaHidden true
-          ] []
-        },
-        $file {
-          $div [$class "cover", $ariaHidden true] (widget (url "picture.js") showing (json from (PictureWidget [$file _, $missing (labels $noImageShown)])))
-        }
-      ]
-    }
+# What a page or a row has over its title, with the buttons for it. Nobody can change it while the page is locked.
+core {
+  Dressed $dressed over its title with Look $look when locked Boolean $isLocked in Labels $labels
+} (Html of AppEvent) {
+  (look $icon) match [$none {labels $addIcon}, $some {labels $changeIcon}] → iconAction.
+  group of [
+    cover (look $cover) in labels,
+    ($button [$class "title-icon", $onclick (opening of dialog (Dialog [$cover dressed]))] ((look $cover) match [$none {labels $addCover}, $some {labels $changeCover}])) when (not isLocked),
+    $button [
+      $class ["title-icon", "of-page" when ((look $icon) has a value)],
+      $ariaLabel iconAction,
+      $title iconAction,
+      $onclick (opening of dialog (Dialog [$icon [$dressed dressed, $picker (new icon picker)]]))
+    ] [(look $icon) match [$none {text iconAction}, $some {drawing of _}]]
   ]
 }.
 
@@ -289,16 +289,8 @@ core {
   title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
 } (Html of AppEvent) {
   content $isLocked → isLocked.
-  (content $icon) match [$none {labels $addIcon}, $some {labels $changeIcon}] → iconAction.
   $div [$class "title"] [
-    cover of content in labels,
-    ($button [$class "title-icon", $onclick (opening of dialog (Dialog [$cover page]))] ((content $cover) match [$none {labels $addCover}, $some {labels $changeCover}])) when (not isLocked),
-    $button [
-      $class ["title-icon", "of-page" when ((content $icon) has a value)],
-      $ariaLabel iconAction,
-      $title iconAction,
-      $onclick (opening of dialog (Dialog [$icon [$page page, $picker (new icon picker)]]))
-    ] [(content $icon) match [$none {text iconAction}, $some {drawing of _}]],
+    (Dressed [$page page]) over its title with (look of content) when locked isLocked in labels,
     $h1 [$class "hidden"] (name of content in labels),
     $form [$onsubmit (AppEvent [$leftTitle nothing])] [
       $input [
@@ -463,12 +455,13 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
     },
     $some {
       _ → row.
+      RowPage [$page id, $row row] → place.
       {AppEvent [$table [$page id, $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
       $article [
         $class "page",
         $key ([U8String of id, key of the document row in app] separated by "/")
       ] [
-        (page of row in editor with focus (row of (editor $database) has no title) in labels) as inTable,
+        head of place in editor with ((Dressed [$row place]) over its title with (look of ((row row of (editor $database))!)) when locked (id is locked in (app $workspace)) in labels) and focus (row of (editor $database) has no title) in labels,
         (shown $row) in app,
         (panel of editor for page name beside (databases for the panel of editor in app) in labels) as inTable
       ]

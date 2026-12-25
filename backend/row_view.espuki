@@ -1,5 +1,7 @@
 # The page of a row: its title, its fields and what writes in them. `page_view.espuki` adds the document. The fields with a
 # text are always fields of HTML here, so on a phone one press opens the keyboard.
+import "state.espuki" only [AppEvent].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "cell_view.espuki".
@@ -12,7 +14,7 @@ import "grid_view.espuki" only [{name of _ in _}, {resting cell of _ in _ of _ c
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [RowId].
+import "identifiers.espuki" only [RowPage, RowId].
 
 import "labels.espuki" only [Labels].
 
@@ -58,7 +60,7 @@ core {
 } (Html of TableEvent) {
   CellPlace [$row row, $field ((editor $database) $primary)] → place.
   text of place in editor → title.
-  $div [$class "title"] [
+  group of [
     $h1 [$class "hidden"] ((title equals "") match [$true {labels $untitled}, $false {title}]),
     # Enter goes to the document, as in the title of a page. A title has one line, so Shift+Enter does the same.
     $textarea [
@@ -80,15 +82,18 @@ core {
   ]
 }.
 
+# What is over the document: the bar, the title with its icon and cover, and the fields.
 core {
-  page of RowId $row in TableEditor $editor with focus Boolean $hasFocus in Labels $labels
-} (Html of TableEvent) {
+  head of RowPage $place in TableEditor $editor with (Html of AppEvent) $dressing and focus Boolean $hasFocus in Labels $labels
+} (Html of AppEvent) {
+  place $row → row.
   editor $database → database.
   open view of editor → view.
   ((view $settings) $fields) keep {not ((_ $field) equals (database $primary))} → fields.
   fields keep {_ $isHidden} → hidden.
+  {AppEvent [$table [$page (place $page), $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
   $section [$class "row-page", $key (U8String of row)] [
-    $div [$class "row-bar"] [
+    ($div [$class "row-bar"] [
       $button [$class "wide", $onclick (doing (TableAction [$rowLeft nothing]))] [
         drawing of "←",
         text ([labels $backToView, " ", (view $settings) $name] separated by "")
@@ -99,21 +104,21 @@ core {
         $title (labels $rowActions),
         $onclick (opening (TablePanel [$row row]))
       ] [drawing of "⋮"]
-    ],
-    title of row in editor with focus hasFocus in labels,
-    $div [$class "properties"] ((fields keep {not (_ $isHidden)}) map {property _ of row in editor in labels}),
+    ]) as inTable,
+    $div [$class "title"] [dressing, (title of row in editor with focus hasFocus in labels) as inTable],
+    ($div [$class "properties"] ((fields keep {not (_ $isHidden)}) map {property _ of row in editor in labels})) as inTable,
     ((length of hidden) equals 0) match [
       $true {no html},
       $false {
-        $details [$class "hidden-properties"] [
+        ($details [$class "hidden-properties"] [
           $summary [] (labels $hiddenFields),
           group of (hidden map {property _ of row in editor in labels})
-        ]
+        ]) as inTable
       }
     ],
-    $button [
+    ($button [
       $class "wide",
       $onclick (opening (TablePanel [$newField (FieldSpot [$atEnd nothing])]))
-    ] [drawing of "+", $span [] (labels $addProperty)]
+    ] [drawing of "+", $span [] (labels $addProperty)]) as inTable
   ]
 }.

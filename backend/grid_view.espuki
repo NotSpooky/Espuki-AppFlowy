@@ -70,6 +70,11 @@ core {fields that show in TableEditor $editor} (List of GridField) {
   }
 }.
 
+# The icon of a row before its title.
+core {icon of the row RowId $row in Database $database} (Html of Never) {
+  ((row row of database)! $icon) match [$none {no html}, $some {$span [$class "row-icon"] [drawing of _]}]
+}.
+
 # The texts of a row on a card: its title, and the other fields that have something.
 core {
   face of RowId $row in Database $database with (List of GridField) $fields in Labels $labels
@@ -78,7 +83,10 @@ core {
   ((row row of database)! $times) → times.
   text of row with times in ((field primary of database)! $column) → title.
   group of [
-    $strong [$class ["card-title", "quiet" when (title equals "")]] ((title equals "") match [$true {labels $untitled}, $false {title}]),
+    $strong [$class ["card-title", "quiet" when (title equals "")]] [
+      icon of the row row in database,
+      text ((title equals "") match [$true {labels $untitled}, $false {title}])
+    ],
     group of (fields map {
       _ → given.
       given $seen → column.
@@ -125,6 +133,8 @@ core {
   resting cell of CellPlace $place in Column $column of Database $database called U8String $name in Labels $labels
 } (Html of TableEvent) {
   place $row → row.
+  (row row of database)! → kept.
+  (place $field) equals (database $primary) → isTitle.
   ((kind of column) equals (FieldKind [$checkbox nothing])) match [
     $true {
       box at place checked ((cell of row in column) equals (Cell [$checkbox true])) called name
@@ -138,9 +148,10 @@ core {
           $onclick (doing (TableAction [$chose place])),
           $oncontextmenu (opening (TablePanel [$row row]))
         ] [
+          (icon of the row row in database) when isTitle,
           shown cell of row in column of database,
           # A row with a document, whose title says so.
-          ($span [$class "notes", $title (labels $hasNotes)] [drawing of "🗒"]) when (((place $field) equals (database $primary)) and ((row row of database)! $hasDocument))
+          ($span [$class "notes", $title (labels $hasNotes)] [drawing of "🗒"]) when (isTitle and (kept $hasDocument))
         ],
         way out to (link in row of column) in labels
       ]
