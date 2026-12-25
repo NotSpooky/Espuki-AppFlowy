@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { inNewPage, runTests } from './tools/app.mjs';
+import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -30,6 +30,14 @@ const named = async (page, name) => {
 // The searching programs of a workspace that run now.
 const searching = (folder) => readdirSync('/proc').filter((name) => /^\d+$/.test(name)).filter((name) => {
   try { return readFileSync(`/proc/${name}/cmdline`, 'utf8').endsWith(`\0find\0${folder}\0`); } catch { return false; }
+});
+
+// The names of the tabs from left to right, with a `*` after the open one and a `^` after a pinned one, which only shows its icon.
+const tabsOf = (page) => page.all('.tab').map((tab) => {
+  const names = tab.getAttribute('class').split(' ');
+  const button = tab.querySelector('.tab-name');
+  assert.equal(tab.querySelector('.tab-text') === null, names.includes('pinned'));
+  return button.getAttribute('aria-label') + (names.includes('pinned') ? '^' : '') + (names.includes('chosen') ? '*' : '');
 });
 
 const tests = {
@@ -155,7 +163,7 @@ const tests = {
 
   async 'should go back and forward, and keep pages in tabs'() {
     await inPage(async (page) => {
-      const tabs = () => page.all('.tab').map((tab) => tab.querySelector('.tab-name').textContent + (tab.getAttribute('class').includes('chosen') ? '*' : ''));
+      const tabs = () => tabsOf(page);
       page.fill('Page name', 'One');
       await page.add();
       await named(page, 'Two');
@@ -179,6 +187,67 @@ const tests = {
       await page.until(() => tabs().length === 0, 'one tab');
       assert.equal(title(page), 'One');
     });
+  },
+
+  async 'should pin tabs, change their order, and have them again after a new start'() {
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline() !== '', 'the first page');
+    const tabs = () => tabsOf(page).join(' ');
+    for (const name of ['One', 'Two']) {
+      await page.add();
+      await named(page, name);
+    }
+    for (const name of ['One', 'Getting started']) {
+      page.press(`Remove, rename, and more...: ${name}`);
+      await page.until(() => page.offers('Open in a new tab'), 'the menu of the page');
+      page.press('Open in a new tab');
+      await page.until(() => tabs().includes(`${name}*`), 'the new tab');
+    }
+    assert.equal(tabs(), 'Two One Getting started*');
+    // The menu of a tab, by its button and with the other button of the mouse.
+    page.press('Actions of the tab: Getting started');
+    await page.until(() => page.dialog(), 'the menu of the tab');
+    assert(!page.offers('Move right'));
+    page.press('Pin');
+    await page.until(() => tabs() === 'Getting started^* Two One', 'the pinned tab');
+    assert(!page.offers('Close tab: Getting started'));
+    const tab = (name) => page.all('.tab').find((node) => node.querySelector('.tab-name').getAttribute('aria-label') === name);
+    tab('One').dispatch('contextmenu');
+    await page.until(() => page.dialog(), 'the menu of the other tab');
+    page.press('Move left');
+    await page.until(() => tabs() === 'Getting started^* One Two', 'the other order');
+    // The menu is still there, and a pinned tab stays before the others.
+    assert(page.dialog() && !page.offers('Move left'));
+    page.press('Move right');
+    await page.until(() => tabs() === 'Getting started^* Two One', 'the order from before');
+    page.dialog().dispatch('close');
+    await page.until(() => !page.dialog(), 'no menu');
+    tab('One').dispatch('dragstart');
+    tab('Getting started').dispatch('drop');
+    await page.until(() => tabs() === 'Getting started^* One Two', 'the tab that a person dragged');
+    // A tab on the tree moves no page.
+    tab('One').dispatch('dragstart');
+    page.all('.row')[2].dispatch('drop');
+    await page.settled();
+    assert.deepEqual(page.tree(), ['Two', 'One', 'Getting started']);
+    page.press('One', -1);
+    await page.until(() => tabs() === 'Getting started^ One* Two', 'the open tab');
+    await page.leave();
+    await app.stop();
+    app = await start(program, folder);
+    page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => title(page) === 'One', 'the page of the open tab');
+    assert.equal(tabs(), 'Getting started^ One* Two');
+    page.press('Actions of the tab: One');
+    await page.until(() => page.dialog(), 'the menu of the tab');
+    page.press('Close other tabs');
+    await page.until(() => tabs() === 'Getting started^ One*', 'the pinned tab and the open one');
+    page.press('Close tab: One');
+    await page.until(() => title(page) === 'Getting started', 'the last tab');
+    page.close();
+    await app.stop();
   },
 };
 

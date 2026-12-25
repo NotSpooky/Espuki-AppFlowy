@@ -64,7 +64,7 @@ import "state.espuki".
 
 import "table_view.espuki" only [{table of _ for page _ beside _ in _}].
 
-import "page_names.espuki" only [{icon of _}, {name of _ in _}].
+import "page_names.espuki" only [Icon, {icon of _}, {name of _ in _}].
 
 import "tree_view.espuki" only [{opening of dialog _}].
 
@@ -124,35 +124,54 @@ core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $en
 
 # --- Tabs ---
 
-core {name of Spot? $spot in App $app} U8String {
-  app $labels → labels.
-  spot match [
-    $none {labels $noPageOpen},
-    $some {_ match [$trash {labels $trash}, $page {_ by its name in app}]}
+core {icon of Spot? $spot in App $app} Icon {
+  (spot match [$none {nothing}, $some {$page in _}]) match [
+    $none {Icon [$sign (spot match [$none {"📄"}, $some {"🗑"}])]},
+    $some {
+      (page _ in (app $workspace)) match [$none {Icon [$sign "📄"]}, $some {icon of _}]
+    }
   ]
 }.
 
+# A tab with the icon and the name of its page. A pinned one only shows the icon, as in the original. The open one has a button
+# for its menu, which a press with the other button opens for any of them.
 core {tab RestingTab $tab in App $app} (Html of AppEvent) {
   app $labels → labels.
   name of (tab $spot) in app → name.
   tab $number → number.
   number equals ((app $tabs) $number) → isOpen.
+  tab $isPinned → isPinned.
+  opening of dialog (Dialog [$tab number]) → openMenu.
   $span [
-    $class ["tab", "chosen" when isOpen],
-    $key (U8String of (NaturalNumber of number))
+    $class ["tab", "chosen" when isOpen, "pinned" when isPinned],
+    $key (U8String of (NaturalNumber of number)),
+    $draggable true,
+    $ondragstart (AppEvent [$draggedTab number]),
+    $ondrop (AppEvent [$droppedOnTab number]),
+    $oncontextmenu openMenu
   ] [
     $button [
       $class "tab-name",
+      $ariaLabel name,
       $ariaCurrent (isOpen match [$true {"page"}, $false {nothing}]),
       $title name,
       $onclick (AppEvent [$choseTab number])
-    ] name,
-    $button [
+    ] [
+      $span [$class "page-icon"] [drawing of (icon of (tab $spot) in app)],
+      ($span [$class "tab-text"] name) when (not isPinned)
+    ],
+    ($button [
+      $class "icon",
+      $ariaLabel ([labels $tabActions, name] separated by ": "),
+      $title (labels $tabActions),
+      $onclick openMenu
+    ] [drawing of "⋯"]) when isOpen,
+    ($button [
       $class "icon",
       $ariaLabel ([labels $closeTab, name] separated by ": "),
       $title (labels $closeTab),
       $onclick (AppEvent [$closedTab number])
-    ] [drawing of "✕"]
+    ] [drawing of "✕"]) when (not isPinned)
   ]
 }.
 

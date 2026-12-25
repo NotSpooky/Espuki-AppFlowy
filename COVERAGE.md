@@ -33,7 +33,7 @@ The paths in the column "Original" are short:
 | Lock a page | `lib/features/page_access_level`, `lib/workspace/presentation/widgets/more_view_actions` | done | `pages.mjs`, `inner.mjs`. The state refuses the changes, and not only the page |
 | Spaces | `lib/workspace/presentation/home/menu/sidebar/space` | part | `workspace.espuki`, `workspace.mjs`: add, choose, rename, icon, color, duplicate, collapse and delete, and pages without a space. Who can see one waits for the server |
 | Recent pages | `lib/workspace/application/recent` | done | `search.mjs`. The search shows them before the first letter, as the original does on a computer |
-| Tabs, back and forward | `lib/workspace/application/tabs` | part | `trails.espuki`, `search.mjs`. Nobody can pin a tab or drag one, and the tabs do not come back after a new start |
+| Tabs, back and forward | `lib/workspace/application/tabs` | done | `trails.espuki`, `search.mjs`: pin, close the others, and the order by dragging or with the menu. The tabs come back after a new start, which the original does not do |
 | Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | part | `searching.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. It does not look in the trash, and it forgives no wrong letters |
 | Icons from the icon set in a color, or an image | `lib/shared/icon_emoji_picker` | done | `icons.espuki`, `workspace.mjs`, `media.mjs`: for pages, spaces and callouts. The words that find an icon are in English, as in the original |
 | More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | part | `known_workspaces.espuki`, `workspaces.mjs`: add, open, rename and take out of the list. A workspace has no icon, and the app deletes none: its files stay in their folder |
@@ -258,7 +258,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 590 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 594 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -266,38 +266,38 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 404 | 68 % |
-| English (GB) (`en-GB`) | 403 | 68 % |
-| العربية (`ar-SA`) | 402 | 68 % |
-| русский (`ru-RU`) | 402 | 68 % |
-| 한국어 (`ko-KR`) | 401 | 68 % |
-| 日本語 (`ja-JP`) | 390 | 66 % |
-| Türkçe (`tr-TR`) | 390 | 66 % |
-| Français (FR) (`fr-FR`) | 388 | 66 % |
-| ไทย (`th-TH`) | 387 | 66 % |
-| Tiếng Việt (`vi-VN`) | 370 | 63 % |
-| українська (`uk-UA`) | 365 | 62 % |
-| Deutsch (`de-DE`) | 363 | 62 % |
-| मराठी (`mr-IN`) | 357 | 61 % |
+| 繁體中文 (`zh-TW`) | 407 | 69 % |
+| English (GB) (`en-GB`) | 406 | 68 % |
+| العربية (`ar-SA`) | 405 | 68 % |
+| русский (`ru-RU`) | 405 | 68 % |
+| 한국어 (`ko-KR`) | 404 | 68 % |
+| 日本語 (`ja-JP`) | 393 | 66 % |
+| Türkçe (`tr-TR`) | 393 | 66 % |
+| Français (FR) (`fr-FR`) | 391 | 66 % |
+| ไทย (`th-TH`) | 390 | 66 % |
+| Tiếng Việt (`vi-VN`) | 370 | 62 % |
+| українська (`uk-UA`) | 365 | 61 % |
+| Deutsch (`de-DE`) | 364 | 61 % |
+| मराठी (`mr-IN`) | 360 | 61 % |
 | עברית (`he`) | 351 | 59 % |
 | 简体中文 (`zh-CN`) | 337 | 57 % |
 | Español (`es-VE`) | 318 | 54 % |
-| Italiano (`it-IT`) | 305 | 52 % |
+| Italiano (`it-IT`) | 305 | 51 % |
 | Français (CA) (`fr-CA`) | 285 | 48 % |
-| Português (`pt-BR`) | 276 | 47 % |
-| Čeština (`cs-CZ`) | 269 | 46 % |
-| Polski (`pl-PL`) | 258 | 44 % |
-| Bahasa Indonesia (`id-ID`) | 234 | 40 % |
+| Português (`pt-BR`) | 276 | 46 % |
+| Čeština (`cs-CZ`) | 269 | 45 % |
+| Polski (`pl-PL`) | 258 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 234 | 39 % |
 | کوردی سۆرانی (`ckb-KU`) | 218 | 37 % |
 | አማርኛ (`am-ET`) | 217 | 37 % |
 | Português (PT) (`pt-PT`) | 214 | 36 % |
 | Català (`ca-ES`) | 197 | 33 % |
 | हिन्दी (`hin`) | 195 | 33 % |
-| اردو (`ur`) | 193 | 33 % |
+| اردو (`ur`) | 193 | 32 % |
 | فارسی (`fa`) | 183 | 31 % |
 | Euskera (`eu-ES`) | 166 | 28 % |
-| Magyar (`hu-HU`) | 163 | 28 % |
-| Svenska (`sv-SE`) | 163 | 28 % |
+| Magyar (`hu-HU`) | 163 | 27 % |
+| Svenska (`sv-SE`) | 163 | 27 % |
 | Ελληνικά (`el-GR`) | 97 | 16 % |
 
 ## What is different on purpose

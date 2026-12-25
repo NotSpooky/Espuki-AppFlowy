@@ -97,6 +97,13 @@ import "known_workspaces.espuki" only [
 ].
 
 import "trails.espuki" only [
+  {_ moving _ to the place of _ at _},
+  {tab beside _ to the left _ in _},
+  {_ switching the pin of _ at _},
+  {kept _ at _},
+  {_ closing all but _ at _},
+  {tabs from _},
+  KeptTab,
   {_ going forward from _},
   {_ going back from _},
   {_ closing _ at _},
@@ -257,10 +264,12 @@ Struct [
   # The pages that the person opened, the last one first.
   $recent (List of PageId),
   # The space whose pages the tree shows, or nothing for the pages without one.
-  $space PageId?
+  $space PageId?,
+  # The tabs of the last start. The ones of now are in `$tabs` of the app.
+  $tabs (List of KeptTab)
 ] → Settings.
 
-core {first settings} Settings {Settings [$expanded [], $last nothing, $recent [], $space nothing]}.
+core {first settings} Settings {Settings [$expanded [], $last nothing, $recent [], $space nothing, $tabs []]}.
 
 # What a person has on this device beside their pages: the list of workspaces, what they prefer, and the texts of their
 # language.
@@ -322,12 +331,16 @@ Sum [
   $damaged (Struct [$page PageId, $problem U8String])
 ] → Shown.
 
+# What a person drags in the window.
+Sum [$page PageId, $tab TabNumber] → Carried.
+
 # What is open over the page. Only one thing can be.
 Sum [
   $nothing Nothing,
   # The kinds of page that a person can add, inside a page or at the top.
   $create PageId?,
   $menu PageId,
+  $tab TabNumber,
   $rename (Struct [$page PageId, $name U8String]),
   $icon (Struct [$page PageId, $picker IconPicker]),
   $move (Struct [$page PageId, $search U8String]),
@@ -383,7 +396,7 @@ Struct [
   $dialog Dialog,
   # The tree over the page, for small screens.
   $isTreeOpen Boolean,
-  $dragged PageId?,
+  $dragged Carried?,
   # Why the last save failed.
   $problem U8String?,
   # The files with lines that a loss of power could still take away.
@@ -450,6 +463,11 @@ Sum [
   $openedInTab PageId,
   $choseTab TabNumber,
   $closedTab TabNumber,
+  $closedOtherTabs TabNumber,
+  $pinnedTab TabNumber,
+  $shiftedTab (Struct [$tab TabNumber, $isLeft Boolean]),
+  $draggedTab TabNumber,
+  $droppedOnTab TabNumber,
   $wentBack Nothing,
   $wentForward Nothing,
   $showedTrash Nothing,
@@ -667,17 +685,42 @@ core {
     $query nothing,
     $nextQuery 0
   ] → app.
+  tabs from (tabs of settings that have a place in (kept $value)) → step.
+  (step match [$none {nothing}, $some {_ $spot}]) match [
+    $some {app after step},
+    $none {
+      (step match [$none {app}, $some {app with [$tabs (_ $tabs)]}]) opening the last page of settings
+    }
+  ]
+}.
+
+# The tabs to start with. A page in the trash has none, and when it was the open one, that tab shows another page.
+core {tabs of Settings $settings that have a place in Workspace $workspace} (List of KeptTab) {
+  (settings $tabs) map {
+    _ → tab.
+    ((tab $spot) match [$none {nothing}, $some {$page in _}]) match [
+      $none {tab},
+      $some {(_ of workspace) match [$none {tab with [$spot nothing]}, $some {tab}]}
+    ]
+  }; _ keep {(_ $isOpen) or ((_ $spot) has a value)}
+}.
+
+# The app at the last page that the person opened, or at the first one of the tree.
+core {App $app opening the last page of Settings $settings} Step {
+  app $workspace → workspace.
   (settings $last) match [
     $none {nothing},
-    $some {(_ of (kept $value)) match [$none {nothing}, $some {settings $last}]}
+    $some {(_ of workspace) match [$none {nothing}, $some {settings $last}]}
   ] → (PageId?) last.
   last match [
     $some {app opening _},
     $none {
-      (first of (order of (kept $value))) match [$none {app alone}, $some {app opening _}]
+      (first of (order of workspace)) match [$none {app alone}, $some {app opening _}]
     }
   ]
 }.
+
+core {Spot $spot is there in Workspace $workspace} Boolean {spot match [$page {(page _ in workspace) has a value}, $trash {true}]}.
 
 core {no dialog} Dialog {Dialog [$nothing nothing]}.
 
@@ -783,6 +826,14 @@ core {App $app after TabsStep? $step} Step {
   ]
 }.
 
+# The app after a step of its tabs that can leave the same one open. Then that one goes on, and nothing is read again.
+core {App $app with the tabs of TabsStep? $step} Step {
+  (step match [$none {true}, $some {not (((_ $tabs) $number) equals ((app $tabs) $number))}]) match [
+    $true {app after step},
+    $false {((app with [$tabs (step! $tabs)]) without a dialog) alone}
+  ]
+}.
+
 core {App $app opening PageId $page in a new tab} Step {
   (((app $problem) has a value) or (not ((page page in (app $workspace)) has a value))) match [
     $true {app alone},
@@ -795,9 +846,7 @@ core {App $app opening PageId $page in a new tab} Step {
 # The tabs without the pages that are gone for good.
 core {App $app with tabs of its pages} App {
   app $workspace → workspace.
-  app with [
-    $tabs ((app $tabs) among {_ match [$page {(page _ in workspace) has a value}, $trash {true}]})
-  ]
+  app with [$tabs ((app $tabs) among {_ is there in workspace})]
 }.
 
 # Waits until the disk has everything, before anything else of a step.
@@ -1582,6 +1631,8 @@ core {App $app putting PageId $page inside PageId $holder} App {
   change match [$none {app}, $some {(app changing [_]) with holder expanded}]
 }.
 
+core {dragged page in App $app} PageId? {(app $dragged) match [$none {nothing}, $some {$page in _}]}.
+
 core {App $app dropping PageId $page at DropPlace $place} App {
   app $workspace → workspace.
   place match [
@@ -1622,6 +1673,7 @@ core {App $app accepting its dialog} App {
       $nothing,
       $create,
       $menu,
+      $tab,
       $icon,
       $move,
       $delete,
@@ -1655,6 +1707,7 @@ core {App $app searching U8String $text} App {
       $nothing,
       $create,
       $menu,
+      $tab,
       $icon,
       $delete,
       $deleteAll,
@@ -1750,35 +1803,7 @@ core {App $app after PickerAction $action at Moment $now} App {
   ]
 }.
 
-core {page to move in App $app} PageId? {
-  (app $dialog) match [
-    $move {(_ $page)},
-    [
-      $nothing,
-      $create,
-      $rename,
-      $menu,
-      $icon,
-      $delete,
-      $deleteAll,
-      $restoreAll,
-      $settings,
-      $shortcuts,
-      $cover,
-      $export,
-      $find,
-      $spaces,
-      $space,
-      $spaceColor,
-      $deleteSpace,
-      $favorites,
-      $notifications,
-      $workspaces,
-      $workspaceName,
-      $folder
-    ] {nothing}
-  ]
-}.
+core {page to move in App $app} PageId? {($move in (app $dialog)) match [$none {nothing}, $some {_ $page}]}.
 
 # --- Events ---
 
@@ -1941,6 +1966,14 @@ core {PageId $page by its name in App $app} U8String {
 }.
 
 core {names in App $app} PageNamer {{_ by its name in app}}.
+
+core {name of Spot? $spot in App $app} U8String {
+  app $labels → labels.
+  spot match [
+    $none {labels $noPageOpen},
+    $some {_ match [$trash {labels $trash}, $page {_ by its name in app}]}
+  ]
+}.
 
 # The dialog with the document of the open page as a file.
 core {App $app exporting its document as ExportFormat $format} App {
@@ -2245,11 +2278,34 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $openedInTab {app opening _ in a new tab},
     $choseTab {app after ((app $tabs) opening _ at (place of (app $shown)))},
-    $closedTab {
-      _ → number.
-      (app $tabs) closing number at (place of (app $shown)) → step.
-      # A tab that is not the open one goes without opening anything.
-      ((((app $tabs) $number) equals number) or (step equals nothing)) match [$true {app after step}, $false {(app with [$tabs (step! $tabs)]) alone}]
+    $closedTab {app with the tabs of ((app $tabs) closing _ at (place of (app $shown)))},
+    $closedOtherTabs {
+      app with the tabs of ((app $tabs) closing all but _ at (place of (app $shown)))
+    },
+    $pinnedTab {
+      ((app with [$tabs ((app $tabs) switching the pin of _ at (place of (app $shown)))]) without a dialog) alone
+    },
+    # The menu stays, so that a person can move the tab more than one place.
+    $shiftedTab {
+      _ → shifted.
+      shifted $tab → tab.
+      (tab beside tab to the left (shifted $isLeft) in (app $tabs)) match [
+        $none {app},
+        $some {
+          app with [$tabs ((app $tabs) moving tab to the place of _ at (place of (app $shown)))]
+        }
+      ]; _ alone
+    },
+    $draggedTab {(app with [$dragged (Carried [$tab _])]) alone},
+    $droppedOnTab {
+      _ → other.
+      ((app $dragged) match [$none {nothing}, $some {$tab in _}]) match [
+        $none {app},
+        $some {
+          app with [$tabs ((app $tabs) moving _ to the place of other at (place of (app $shown)))]
+        }
+      ] → next.
+      (next with [$dragged nothing]) alone
     },
     $wentBack {app after ((app $tabs) going back from (place of (app $shown)))},
     $wentForward {app after ((app $tabs) going forward from (place of (app $shown)))},
@@ -2347,18 +2403,16 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       _ → page.
       (app if page is there after {moving page down in _}) alone
     },
-    $dragged {(app with [$dragged _]) alone},
+    $dragged {(app with [$dragged (Carried [$page _])]) alone},
     $dropped {
       _ → place.
-      (app $dragged) match [
-        $none {app alone},
+      (dragged page in app) match [
+        $none {app},
         $some {
-          ((_ of (app $workspace)) has a value) match [
-            $true {((app dropping (app $dragged)! at place) with [$dragged nothing]) alone},
-            $false {(app with [$dragged nothing]) alone}
-          ]
+          ((_ of (app $workspace)) has a value) match [$true {app dropping _ at place}, $false {app}]
         }
-      ]
+      ] → next.
+      (next with [$dragged nothing]) alone
     },
     $switchedTree {(app with [$isTreeOpen _]) alone},
     $addedSpace {(app adding a space) alone},
@@ -2375,12 +2429,8 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $droppedOnFavorite {
       _ → next.
-      (app $dragged) match [
-        $none {app},
-        $some {
-          (app trying (favorite _ before next in (app $workspace))) with [$dragged nothing]
-        }
-      ]; _ alone
+      (dragged page in app) match [$none {app}, $some {app trying (favorite _ before next in (app $workspace))}] → left.
+      (left with [$dragged nothing]) alone
     },
     $shiftedFavorite {
       _ → shifted.
@@ -3139,8 +3189,9 @@ core {Saving $saving with the workspace} Saving {
 
 core {Saving $saving with the settings} Saving {
   saving $app → app.
-  saving with [$app (app with [$savedSettings (app $settings)])] → next.
-  next with (app $settings) unless it is (app $savedSettings) as "settings" in (SavedFile [$settings nothing])
+  (app $settings) with [$tabs (kept (app $tabs) at (place of (app $shown)))] → settings.
+  saving with [$app (app with [$savedSettings settings])] → next.
+  next with settings unless it is (app $savedSettings) as "settings" in (SavedFile [$settings nothing])
 }.
 
 core {Saving $saving with the reminders} Saving {

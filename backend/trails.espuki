@@ -1,5 +1,7 @@
 # Where a person was: the tabs, and the way back and forward in each one. The rules are the ones of the original
-# (`lib/workspace/application/tabs`): a page that a tab shows already opens in that tab.
+# (`lib/workspace/application/tabs`): a page that a tab shows already opens in that tab, and the pinned tabs are before the others.
+import "lists.espuki" only [{position in _ of _}].
+
 import "identifiers.espuki" only [PageId].
 
 Sum [$page PageId, $trash Nothing] → Spot.
@@ -11,13 +13,14 @@ Struct [$back (List of Spot), $forward (List of Spot)] → Trail.
 NaturalNumber → TabNumber.
 
 # A tab that is not the open one, with the place that it shows.
-Struct [$number TabNumber, $spot Spot?, $trail Trail] → RestingTab.
+Struct [$number TabNumber, $spot Spot?, $trail Trail, $isPinned Boolean] → RestingTab.
 
 # The tabs from left to right. One of them is always open, and its place is what the app shows.
 Struct [
   $before (List of RestingTab),
   $number TabNumber,
   $trail Trail,
+  $isPinned Boolean,
   $after (List of RestingTab),
   # The number for the next new tab.
   $next NaturalNumber
@@ -26,10 +29,21 @@ Struct [
 # The tabs after a step, and the place that the app has to show for it.
 Struct [$tabs Tabs, $spot Spot?] → TabsStep.
 
+# A tab as the disk has it, from left to right. The ways back and forward are only for the time that the app runs.
+# @contract kept-files
+Struct [$spot Spot?, $isPinned Boolean, $isOpen Boolean] → KeptTab.
+
 core {new trail} Trail {Trail [$back [], $forward []]}.
 
 core {one tab} Tabs {
-  Tabs [$before [], $number (TabNumber of 0), $trail (new trail), $after [], $next 1]
+  Tabs [
+    $before [],
+    $number (TabNumber of 0),
+    $trail (new trail),
+    $isPinned false,
+    $after [],
+    $next 1
+  ]
 }.
 
 # How far back a tab remembers.
@@ -74,20 +88,28 @@ core {Tabs $tabs going forward from Spot? $left} TabsStep? {
   ]
 }.
 
-core {open tab of Tabs $tabs at Spot? $spot} RestingTab {RestingTab [$number (tabs $number), $spot spot, $trail (tabs $trail)]}.
+core {open tab of Tabs $tabs at Spot? $spot} RestingTab {
+  RestingTab [
+    $number (tabs $number),
+    $spot spot,
+    $trail (tabs $trail),
+    $isPinned (tabs $isPinned)
+  ]
+}.
 
 # All the tabs from left to right.
 core {row of Tabs $tabs at Spot? $spot} (List of RestingTab) {flattened [tabs $before, [open tab of tabs at spot], tabs $after]}.
 
+# A row where every pinned tab is before the others, each one in its order.
+core {(List of RestingTab) $row in its groups} (List of RestingTab) {(row keep {_ $isPinned}) followed by (row keep {not (_ $isPinned)})}.
+
 # A new tab goes to the right of the open one and opens.
 core {Tabs $tabs with a new one at Spot? $spot} Tabs {
-  Tabs [
-    $before ((tabs $before) followed by [open tab of tabs at spot]),
-    $number (TabNumber of (tabs $next)),
-    $trail (new trail),
-    $after (tabs $after),
-    $next ((tabs $next) plus 1)!
-  ]
+  TabNumber of (tabs $next) → number.
+  RestingTab [$number number, $spot nothing, $trail (new trail), $isPinned false] → added.
+  flattened [tabs $before, [open tab of tabs at spot, added], tabs $after] → row.
+  (row in its groups) opening number in (tabs with [$next ((tabs $next) plus 1)!]) → step.
+  step! $tabs
 }.
 
 core {(List of RestingTab) $row opening TabNumber $number in Tabs $tabs} TabsStep? {
@@ -101,6 +123,7 @@ core {(List of RestingTab) $row opening TabNumber $number in Tabs $tabs} TabsSte
           $before (first (place $index) of row),
           $number number,
           $trail (opened $trail),
+          $isPinned (opened $isPinned),
           $after (row without first ((place $index) plus 1)!)
         ]),
         $spot (opened $spot)
@@ -111,10 +134,99 @@ core {(List of RestingTab) $row opening TabNumber $number in Tabs $tabs} TabsSte
 
 core {Tabs $tabs opening TabNumber $number at Spot? $spot} TabsStep? {(row of tabs at spot) opening number in tabs}.
 
-# The tabs without one of them. The tab after the open one takes its place, or else the one before. The last tab stays.
+# The same tabs in another order, or with other pins. The open one stays open.
+core {Tabs $tabs with the row (List of RestingTab) $row} Tabs {
+  (row in its groups) opening (tabs $number) in tabs → step.
+  step! $tabs
+}.
+
+# A tab that gets its pin goes after the other pinned ones, and one that loses it before all the others.
+core {Tabs $tabs switching the pin of TabNumber $number at Spot? $spot} Tabs {
+  tabs with the row ((row of tabs at spot) map {
+    _ → tab.
+    ((tab $number) equals number) match [$true {tab with [$isPinned (not (tab $isPinned))]}, $false {tab}]
+  })
+}.
+
+# The tabs after a person left one of them on another one, whose place it takes. The pinned ones stay before the others.
+core {
+  Tabs $tabs moving TabNumber $number to the place of TabNumber $other at Spot? $spot
+} Tabs {
+  row of tabs at spot → row.
+  row keep {(_ $number) equals number} → moved.
+  row keep {not ((_ $number) equals number)} → others.
+  (position in (row map {_ $number}) of other) match [
+    $none {tabs},
+    $some {
+      tabs with the row (flattened [first _ of others, moved, others without first _])
+    }
+  ]
+}.
+
+core {tab beside TabNumber $number to the left Boolean $isLeft in Tabs $tabs} TabNumber? {
+  (row of tabs at nothing) map {_ $number} → numbers.
+  (position in numbers of number) match [
+    $none {nothing},
+    $some {
+      _ → place.
+      isLeft match [
+        $true {last of (first place of numbers)},
+        $false {first of (numbers without first (place plus 1)!)}
+      ]
+    }
+  ]
+}.
+
+# The tabs that closing all but one leaves.
+core {(List of RestingTab) $row without the ones beside TabNumber $number} (List of RestingTab) {row keep {(_ $isPinned) or ((_ $number) equals number)}}.
+
+# The tabs without the others. The open one stays open when it stays, or else the one that is left opens.
+core {Tabs $tabs closing all but TabNumber $number at Spot? $spot} TabsStep? {
+  row of tabs at spot → row.
+  row without the ones beside number → left.
+  (left any {(_ $number) equals number}) match [
+    $false {nothing},
+    $true {
+      left opening ((left any {(_ $number) equals (tabs $number)}) match [$true {tabs $number}, $false {number}]) in tabs
+    }
+  ]
+}.
+
+core {kept Tabs $tabs at Spot? $spot} (List of KeptTab) {
+  (row of tabs at spot) map {
+    KeptTab [
+      $spot (_ $spot),
+      $isPinned (_ $isPinned),
+      $isOpen ((_ $number) equals (tabs $number))
+    ]
+  }
+}.
+
+# The tabs that the app had before it ended, or nothing when none of them was open.
+core {tabs from (List of KeptTab) $kept} TabsStep? {
+  (kept numbered) map {
+    _ → place.
+    place $item → tab.
+    RestingTab [
+      $number (TabNumber of (place $index)),
+      $spot (tab $spot),
+      $trail (new trail),
+      $isPinned (tab $isPinned)
+    ]
+  } → row.
+  (position in (kept map {_ $isOpen}) of true) match [
+    $none {nothing},
+    $some {
+      (row in its groups) opening (TabNumber of _) in ((one tab) with [$next (length of kept)])
+    }
+  ]
+}.
+
+# The tabs without one of them. The tab after the open one takes its place, or else the one before. The last tab stays, and so
+# does a pinned one.
 core {Tabs $tabs closing TabNumber $number at Spot? $spot} TabsStep? {
   row of tabs at spot → row.
-  row keep {not ((_ $number) equals number)} → left.
+  row keep {(_ $isPinned) or (not ((_ $number) equals number))} → left.
   (((length of left) equals (length of row)) or ((length of left) equals 0)) match [
     $true {nothing},
     $false {

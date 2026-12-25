@@ -1,5 +1,9 @@
 # The tabs and the way back and forward. The original keeps one list of the places before and one of the places after, as a
 # browser does, and goes to the tab that has a page already (`tabs_bloc.dart`).
+import "sets" only [{set of _}].
+
+import "tools/chance.espuki" only [{_ below _}, {next random _}].
+
 import "optionals" only [{_ or _}].
 
 import "../backend/identifiers.espuki" only [{names from _}, {new page _ after _}].
@@ -26,12 +30,12 @@ core {written Spot? $spot} U8String {
   ]
 }.
 
-# The tabs with the open one in brackets, and after them where its way goes back and forward.
+# The tabs with the open one in brackets and a `^` after the pinned ones, and after them where its way goes back and forward.
 core {written TabsStep $step} U8String {
   step $tabs → tabs.
   (row of tabs at (step $spot)) map {
     _ → tab.
-    written (tab $spot) → name.
+    (written (tab $spot)) joined with ((tab $isPinned) match [$true {"^"}, $false {""}]) → name.
     ((tab $number) equals (tabs $number)) match [$true {["[", name, "]"] separated by ""}, $false {name}]
   } → row.
   [
@@ -53,9 +57,66 @@ core {(TabsStep) $step opening tab NaturalNumber $number} TabsStep {((step $tabs
 
 core {(TabsStep) $step closing tab NaturalNumber $number} TabsStep {((step $tabs) closing (TabNumber of number) at (step $spot)) or step}.
 
+core {(TabsStep) $step after (Block [$input Tabs, $result Tabs]) $change} TabsStep {step with [$tabs (change of (step $tabs))]}.
+
+core {(TabsStep) $step pinning tab NaturalNumber $number} TabsStep {step after {_ switching the pin of (TabNumber of number) at (step $spot)}}.
+
+core {(TabsStep) $step moving tab NaturalNumber $number to tab NaturalNumber $other} TabsStep {
+  step after {
+    _ moving (TabNumber of number) to the place of (TabNumber of other) at (step $spot)
+  }
+}.
+
+core {(TabsStep) $step keeping only tab NaturalNumber $number} TabsStep {((step $tabs) closing all but (TabNumber of number) at (step $spot)) or step}.
+
+# The tabs after a new start.
+core {(TabsStep) $step again} TabsStep {(tabs from (kept (step $tabs) at (step $spot)))!}.
+
 core {start} TabsStep {TabsStep [$tabs (one tab), $spot (page 1)]}.
 
 core {three tabs} TabsStep {((start) with a tab for (page 2)) with a tab for (page 3)}.
+
+# Many steps on some tabs, each one with its number from the step before.
+core {random step NaturalNumber $seed after (TabsStep) $step} TabsStep {
+  next random seed → second.
+  next random second → third.
+  second below 6 → number.
+  (seed below 8) → kind.
+  [
+    {_ with a tab for (page number)},
+    {_ opening tab number},
+    {_ closing tab number},
+    {_ pinning tab number},
+    {_ moving tab number to tab (third below 6)},
+    {_ keeping only tab number},
+    {_ to (page number)},
+    {_ again}
+  ] → (List of (Block [$input TabsStep, $result TabsStep])) changes.
+  (changes at kind) of step
+}.
+
+core {run from NaturalNumber $seed} (List of TabsStep) {
+  ((1 through 60) fold from [$seed seed, $steps [start]] {
+    _ → run.
+    run $accumulated → before.
+    next random (before $seed) → chance.
+    [
+      $seed (next random (next random chance)),
+      $steps ((before $steps) followed by [random step chance after (last of (before $steps))!])
+    ]
+  }) $steps
+}.
+
+# The pinned tabs come first, the numbers are different, and the open tab comes back after a new start with its place.
+core {TabsStep $step is right} Boolean {
+  (row of (step $tabs) at (step $spot)) → row.
+  row map {_ $isPinned} → pins.
+  pins equals ((pins keep {_}) followed by (pins keep {not _})) → isSorted.
+  (length of (set of (row map {_ $number}))) equals (length of row) → isDifferent.
+  step again → later.
+  (kept (later $tabs) at (later $spot)) equals (kept (step $tabs) at (step $spot)) → isKept.
+  isSorted and (isDifferent and isKept)
+}.
 
 core {way of (TabsStep) $step again and again} TabsStep {
   ((NaturalNumber of 0) until 60) fold from step {(_ $accumulated) to (page (_ $item))}
@@ -76,6 +137,19 @@ core {cases} (List of Case) {
     it should "stay in its tab when it closes another one" giving (written ((three tabs) closing tab 0)) as "2 [3] |  | ",
     it should "keep the only tab" giving (written ((start) closing tab 0)) as "[1] |  | ",
     it should "do nothing for a tab that is closed already" giving (written (((three tabs) closing tab 0) closing tab 0)) as "2 [3] |  | ",
+    it should "put a pinned tab before the others" giving (written ((three tabs) pinning tab 2)) as "[3^] 1 2 |  | ",
+    it should "put the next pinned tab after the first one" giving (written (((three tabs) pinning tab 2) pinning tab 1)) as "[3^] 2^ 1 |  | ",
+    it should "put a tab without its pin before the others" giving (written ((((three tabs) pinning tab 2) pinning tab 1) pinning tab 2)) as "2^ [3] 1 |  | ",
+    it should "not close a pinned tab" giving (written (((three tabs) pinning tab 0) closing tab 0)) as "1^ 2 [3] |  | ",
+    it should "put a new tab after the pinned ones" giving (written (((three tabs) pinning tab 2) with a tab for (page 4))) as "3^ [4] 1 2 |  | ",
+    it should "close all but one and the pinned ones" giving (written (((three tabs) pinning tab 0) keeping only tab 1)) as "1^ [2] |  | ",
+    it should "stay in a pinned tab when it closes the others" giving (written ((((three tabs) pinning tab 0) opening tab 0) keeping only tab 1)) as "[1^] 2 |  | ",
+    it should "move a tab to the right" giving (written ((three tabs) moving tab 0 to tab 1)) as "2 1 [3] |  | ",
+    it should "move a tab to the left" giving (written ((three tabs) moving tab 2 to tab 0)) as "[3] 1 2 |  | ",
+    it should "leave a tab behind the pinned ones" giving (written (((three tabs) pinning tab 2) moving tab 1 to tab 2)) as "[3^] 2 1 |  | ",
+    it should "have the same tabs after a new start" giving (written ((((three tabs) pinning tab 1) opening tab 0) again)) as "2^ [1] 3 |  | ",
+    it should "have no tabs to start with when none of them was open" giving ((tabs from [KeptTab [$spot (page 1), $isPinned false, $isOpen false]]) match [$none {"none"}, $some {"some"}]) as "none",
+    it should "stay right after many steps" giving ((1 through 60) map {(NaturalNumber of _)!}; keep {not ((run from (_ times 104729)!) all {_ is right})}; map {U8String of _}; separated by " ") as "",
     it should "find the tab that has a page" giving ((tab at (page 1) beside the open one of ((three tabs) $tabs)) match [$none {"none"}, $some {U8String of (NaturalNumber of _)}]) as "0",
     it should "leave out the pages that are gone" giving (written (TabsStep [
       $tabs ((((three tabs) to (page 1)) $tabs) among {not (_ equals (page 1))}),

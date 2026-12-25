@@ -2,7 +2,7 @@
 # a pointer that hovers, a right click or a drag.
 import "rich_text.espuki" only [{css of _}, BackgroundColor].
 
-import "optionals" only [{_ or _}].
+import "optionals" only [{_ has a value}, {_ or _}].
 
 import "signs.espuki" only [{drawing of _}].
 
@@ -77,7 +77,7 @@ core {page item PageId $page in App $app} (Item of AppEvent) {
   name of content in labels → name.
   (isOpen match [$true {labels $collapse}, $false {labels $expand}]) → action.
   $li [$key (U8String of page)] [
-    (gap before page) when (not ((app $dragged) equals ((PageId?) of nothing))),
+    (gap before page) when ((dragged page in app) has a value),
     $div [
       $class ["row", "chosen" when isChosen],
       $draggable true,
@@ -239,7 +239,7 @@ core {tree of App $app} (Html of AppEvent) {
       ($div [
         $class ["gap", "end"],
         $ondrop (AppEvent [$dropped (DropPlace [$atEnd nothing])])
-      ] []) when (not ((app $dragged) equals ((PageId?) of nothing)))
+      ] []) when ((dragged page in app) has a value)
     ],
     $footer [] [
       notifications of app,

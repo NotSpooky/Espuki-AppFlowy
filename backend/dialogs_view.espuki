@@ -1,5 +1,12 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "trails.espuki" only [
+  {tab beside _ to the left _ in _},
+  {_ without the ones beside _},
+  {row of _ at _},
+  TabNumber
+].
+
 import "rich_text.espuki" only [{word of _}].
 
 import "icon_picker.espuki" only [{_ with _ and _ removing _ in _ doing _}].
@@ -104,6 +111,40 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
           (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when ((whole page page) is in the open document of app),
           action (labels $collapseAll) shown as "▸" sending (AppEvent [$collapsedAll page]),
           action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page])
+        ]
+      ]
+    }
+  ]
+}.
+
+# What to do with a tab, as in the original, and its place for a person who cannot drag it. It only has what the tab can do.
+core {menu of the tab TabNumber $number in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  app $tabs → tabs.
+  row of tabs at (place of (app $shown)) → row.
+  (first of row where {(_ $number) equals number}) match [
+    $none {no html},
+    $some {
+      _ → tab.
+      tab $isPinned → isPinned.
+      (length of row) greater than (length of (row without the ones beside number)) → hasOthers.
+      {
+        _ → isLeft.
+        (tab beside number to the left isLeft in tabs) match [
+          $none {false},
+          $some {
+            _ → beside.
+            row any {((_ $number) equals beside) and ((_ $isPinned) equals isPinned)}
+          }
+        ]
+      } → (Block [$input Boolean, $result Boolean]) canMove.
+      sheet (name of (tab $spot) in app) in labels around [
+        $ul [$class "actions"] [
+          (action (labels $close) shown as "✕" sending (AppEvent [$closedTab number])) when ((not isPinned) and ((length of row) greater than 1)),
+          (action (labels $closeOtherTabs) shown as "⌫" sending (AppEvent [$closedOtherTabs number])) when hasOthers,
+          action (isPinned match [$true {labels $unpinTab}, $false {labels $pinTab}]) shown as "📌" sending (AppEvent [$pinnedTab number]),
+          (action (labels $moveLeft) shown as "←" sending (AppEvent [$shiftedTab [$tab number, $isLeft true]])) when (canMove of true),
+          (action (labels $moveRight) shown as "→" sending (AppEvent [$shiftedTab [$tab number, $isLeft false]])) when (canMove of false)
         ]
       ]
     }
@@ -604,6 +645,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $favorites {order of the favorites in app},
     $workspaces {workspaces in app},
     $workspaceName {name _ of the workspace in labels},
+    $tab {menu of the tab _ in app},
     $notifications {notifications _ of app},
     $folder {_ in labels}
   ]
