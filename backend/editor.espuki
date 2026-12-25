@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "editor_commands.espuki" only [{_ changing _ with _ at _}].
+
 import "finding.espuki" only [
   {_ replacing _ with _},
   {place of the match in _ among _},
@@ -183,6 +185,8 @@ Sum [
   $openedTable BlockId,
   # The buttons that add a row or a column at the end of a table.
   $tableGrown (Struct [$table BlockId, $isRow Boolean]),
+  # The row or the column of a cell that a person dragged to another place.
+  $tableMoved (Struct [$cell BlockId, $isRow Boolean, $to NaturalNumber]),
   # The edges of columns, when a person drags them: of a table, by one of its cells, and of the page.
   $widened (Struct [$cell BlockId, $width NaturalNumber]),
   $shared (List of SharedWidth),
@@ -1176,6 +1180,14 @@ core {
     $openedTable {
       _ → cell.
       editor opening (Panel [$table cell]) for cell
+    },
+    $tableMoved {
+      _ → moved.
+      (moved $isRow) match [
+        $true {TableChange [$rowPlaced (moved $to)]},
+        $false {TableChange [$columnPlaced (moved $to)]}
+      ] → change.
+      editor changing the table around (moved $cell) with change at now
     },
     $tableGrown {
       _ → grown.

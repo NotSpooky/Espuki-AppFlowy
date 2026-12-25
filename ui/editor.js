@@ -373,7 +373,7 @@ export default function draw(element, first, send, placePart) {
       const column = button('grow grow-column', labels.addTableColumn, '+');
       row.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: true } }));
       column.addEventListener('click', () => tell({ tableGrown: { table: block.id, isRow: false } }));
-      return [row, column];
+      return [row, column, tableGrip(block, true), tableGrip(block, false)];
     },
     image: (block, picture) => [drawImage(block, picture)],
     gallery: (block, gallery) => [drawGallery(block, gallery)],
@@ -528,6 +528,64 @@ export default function draw(element, first, send, placePart) {
       edge = { block, place: siblings.indexOf(block), siblings, widths, start: event.clientX, moved: 0 };
     });
     return handleOfEdge;
+  }
+
+  // The button beside the row or above the column with the caret. A person drags it to another place, and a press opens the menu
+  // of the cell, which moves them too.
+  function tableGrip(block, isRow) {
+    const grip = button(isRow ? 'table-grip row' : 'table-grip column', isRow ? labels.dragRow : labels.dragColumn, isRow ? '⋮' : '⋯');
+    grip.setAttribute('data-keeps-caret', 'true');
+    let drag = null;
+    grip.addEventListener('pointerdown', (event) => {
+      if (!activeCell || around(activeCell, 'table') !== block) return;
+      event.preventDefault();
+      grip.setPointerCapture?.(event.pointerId);
+      const from = isRow ? insideOf(block).indexOf(parentOf(activeCell)) : insideOf(parentOf(activeCell)).indexOf(activeCell);
+      drag = { cell: activeCell, from, to: from, hasMoved: false };
+    });
+    grip.addEventListener('pointermove', (event) => {
+      if (!drag) return;
+      const way = wayOf(element);
+      const frame = element.getBoundingClientRect();
+      const cells = isRow ? insideOf(block).map((row) => insideOf(row)[0]) : insideOf(insideOf(block)[0]);
+      const boxes = cells.map(({ node }) => node.getBoundingClientRect());
+      // How far the end of each one is from the start of the first one.
+      const ends = boxes.map((box) => (isRow ? box.top + box.height : fromStart(frame, way === 1 ? box.left + box.width : box.left, way)));
+      const at = isRow ? event.clientY : fromStart(frame, event.clientX, way);
+      const found = ends.findIndex((end) => at < end);
+      drag.to = found === -1 ? cells.length - 1 : found;
+      drag.hasMoved = true;
+      if (drag.to === drag.from) { mark.removeAttribute('data-shown'); return; }
+      // The line goes where the row or the column would be: after the one there when it comes from before it.
+      mark.setAttribute('data-shown', isRow ? 'line' : 'left');
+      const box = boxes[drag.to];
+      const isAfter = drag.to > drag.from;
+      mark.style.setProperty('top', `${(isRow && isAfter ? box.top + box.height : box.top) - frame.top}px`);
+      mark.style.setProperty('inset-inline-start', isRow ? '' : `${fromStart(frame, way === 1 ? box.left : box.left + box.width, way) + (isAfter ? box.width : 0)}px`);
+      mark.style.setProperty('height', isRow ? '' : `${block.node.getBoundingClientRect().height}px`);
+    });
+    grip.addEventListener('pointerup', () => {
+      if (!drag) return;
+      const { cell, from, to, hasMoved } = drag;
+      drag = null;
+      mark.removeAttribute('data-shown');
+      if (to !== from) tell({ tableMoved: { cell: cell.id, isRow, to } });
+      else if (!hasMoved) { placeMenus(); tell({ openedTable: cell.id }); }
+    });
+    grip.addEventListener('pointercancel', () => { drag = null; mark.removeAttribute('data-shown'); });
+    return grip;
+  }
+
+  // Puts the buttons of a table beside the row and the column of its cell with the caret.
+  function placeGrips(cell) {
+    const table = around(cell, 'table');
+    const [frame, box] = [table.node, cell.node].map((node) => node.getBoundingClientRect());
+    const way = wayOf(element);
+    const { style } = table.node;
+    style.setProperty('--cell-top', `${box.top - frame.top}px`);
+    style.setProperty('--cell-height', `${box.height}px`);
+    style.setProperty('--cell-start', `${fromStart(frame, way === 1 ? box.left : box.left + box.width, way)}px`);
+    style.setProperty('--cell-width', `${box.width}px`);
   }
 
   function dragEdge(event) {
@@ -1248,10 +1306,15 @@ export default function draw(element, first, send, placePart) {
     if (HOLDERS.has(block.kind) && block.kind !== 'table') return;
     const cell = around(block, 'cell');
     if (cell !== activeCell) {
-      if (activeCell) activeCell.node.removeAttribute('data-active');
+      if (activeCell) {
+        activeCell.node.removeAttribute('data-active');
+        around(activeCell, 'table')?.node.removeAttribute('data-has-active');
+      }
       cell?.node.setAttribute('data-active', '');
+      if (cell) around(cell, 'table').node.setAttribute('data-has-active', '');
       activeCell = cell;
     }
+    if (cell) placeGrips(cell);
     active = block;
     const box = (block.kind === 'table' ? block.node : block.line).getBoundingClientRect();
     handle.style.setProperty('top', `${box.top - element.getBoundingClientRect().top}px`);
@@ -1322,6 +1385,7 @@ export default function draw(element, first, send, placePart) {
       style.setProperty('--block-left', `${block.left}px`);
       style.setProperty('--block-top', `${block.top}px`);
     }
+    if (activeCell && blocks.has(activeCell.id)) placeGrips(activeCell);
     const view = globalThis.visualViewport;
     if (view) style.setProperty('--keyboard', `${Math.max(0, globalThis.innerHeight - view.height - view.offsetTop)}px`);
   }
@@ -1348,8 +1412,21 @@ export default function draw(element, first, send, placePart) {
   hearText('focus', selectionChange);
   hearText('dragstart', (event) => event.preventDefault());
   // The buttons beside a database are there while a person uses it.
+  // On a block without a text, the menu of the right click is the one of the block. A text keeps the one of the browser, which
+  // cuts, copies, pastes and corrects the spelling.
+  hearText('contextmenu', (event) => {
+    const block = blockAt(event.target);
+    if (!block || block.text !== null || (HOLDERS.has(block.kind) && block.kind !== 'table')) return;
+    event.preventDefault();
+    activate(block);
+    placeMenus();
+    tell({ opened: block.id });
+  });
   hear(root, 'focusin', (event) => { if (isInPart(event.target)) activate(blockAt(event.target)); });
-  hear(root, 'pointermove', (event) => { if (event.pointerType !== 'touch') activate(blockAt(event.target)); });
+  hear(root, 'pointermove', (event) => {
+    // The buttons of a row or a column are for the cell with the caret, which stays the active one while the pointer is there.
+    if (event.pointerType !== 'touch' && !event.target.closest('.table-grip')) activate(blockAt(event.target));
+  });
   hear(element, 'pointermove', dragEdge);
   hear(element, 'pointerup', dropEdge);
   hear(element, 'pointercancel', dropEdge);

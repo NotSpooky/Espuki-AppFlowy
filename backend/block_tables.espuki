@@ -120,11 +120,14 @@ Sum [
   $rowAdded (Struct [$isAfter Boolean]),
   $rowCopied Nothing,
   $rowMoved (Struct [$isUp Boolean]),
+  # To another place among the rows, as when a person drags it.
+  $rowPlaced NaturalNumber,
   $rowCleared Nothing,
   $rowRemoved Nothing,
   $columnAdded (Struct [$isAfter Boolean]),
   $columnCopied Nothing,
   $columnMoved (Struct [$isLeft Boolean]),
+  $columnPlaced NaturalNumber,
   $columnCleared Nothing,
   $columnRemoved Nothing,
   # In pixels: for the column, or the same for all of them.
@@ -192,29 +195,39 @@ core {
   draft with the content (BlockContent [$row (change of ($row in (content of row in draft))!)]) in row
 }.
 
-core {Draft $draft moving the row at CellSpot $spot up Boolean $isUp} Draft {
+core {place beside NaturalNumber $place back Boolean $isBack} NaturalNumber {
+  isBack match [
+    $true {(place equals 0) match [$true {0}, $false {(place minus 1)!}]},
+    $false {(place plus 1)!}
+  ]
+}.
+
+# The row at another place among the rows, or at the end when the table has fewer.
+core {Draft $draft moving the row at CellSpot $spot to NaturalNumber $wanted} Draft {
   inside of (spot $table) in draft → rows.
   spot $row → place.
-  # The place is one without the row that moves.
-  rows without first (place plus 1)! → below.
-  (isUp match [$true {place equals 0}, $false {(length of below) equals 0}]) match [
+  (minimum of [wanted, ((length of rows) minus 1)!])! → next.
+  (next equals place) match [
     $true {draft},
     $false {
-      isUp match [$true {before (place minus 1)! in rows}, $false {first of below}] → before.
-      draft moving [rows at place] to (Place [$parent (spot $table), $after before])
+      # The place is one without the row that moves.
+      draft moving [rows at place] to (Place [
+        $parent (spot $table),
+        $after (before next in (rows with [] in the place of 1 at place))
+      ])
     }
   ]
 }.
 
-core {Draft $draft moving the column at CellSpot $spot left Boolean $isLeft} Draft {
+core {Draft $draft moving the column at CellSpot $spot to NaturalNumber $wanted} Draft {
   spot $table → table.
   spot $column → place.
   shape of table in draft → shape.
   shape $columns → columns.
-  (isLeft match [$true {place equals 0}, $false {(place plus 1)! equals (length of columns)}]) match [
+  (minimum of [wanted, ((length of columns) minus 1)!])! → next.
+  (next equals place) match [
     $true {draft},
     $false {
-      isLeft match [$true {(place minus 1)!}, $false {(place plus 1)!}] → next.
       (cells of table in draft) fold from draft {
         _ → step.
         step $item → cells.
@@ -249,7 +262,8 @@ core {Draft $draft changing the table at CellSpot $spot with TableChange $change
       rows at rowPlace → row.
       draft with copies of [tree of row in (draft $document)] at table after row; _ near (spot with [$row (rowPlace plus 1)!])
     },
-    $rowMoved {draft moving the row at spot up (_ $isUp)},
+    $rowMoved {draft moving the row at spot to (place beside rowPlace back (_ $isUp))},
+    $rowPlaced {draft moving the row at spot to _},
     $rowCleared {(draft without the text of rowCells) near spot},
     $rowRemoved {
       ((length of rows) greater than 1) match [$true {(draft removing [rows at rowPlace]) near spot}, $false {draft}]
@@ -262,7 +276,8 @@ core {Draft $draft changing the table at CellSpot $spot with TableChange $change
       (place plus 1)! → next.
       draft with ((shape $columns) at place) at next of table and cells from {tree of (_ at place) in (draft $document)}; _ near (spot with [$column next])
     },
-    $columnMoved {draft moving the column at spot left (_ $isLeft)},
+    $columnMoved {draft moving the column at spot to (place beside place back (_ $isLeft))},
+    $columnPlaced {draft moving the column at spot to _},
     $columnCleared {(draft without the text of columnCells) near spot},
     $columnRemoved {
       ((length of rowCells) greater than 1) match [

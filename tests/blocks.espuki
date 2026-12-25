@@ -100,6 +100,9 @@ core {row cases} (List of Case) {
     # simple_table_reorder_operation_test.dart
     it should "move a row down" giving (first after [TableChange [$rowMoved [$isUp false]]]) as "table 160 160\n 1-0 1-1\n 0-0| 0-1",
     it should "move a row up" giving (second after [TableChange [$rowMoved [$isUp true]]]) as "table 160 160\n 1-0| 1-1\n 0-0 0-1",
+    it should "move a row to the place where a person drops it" giving ((table "160 160" with 4 rows and the caret in "0-0") after [TableChange [$rowPlaced 2]]) as "table 160 160\n 1-0 1-1\n 2-0 2-1\n 0-0| 0-1\n 3-0 3-1",
+    it should "move a row up to the place where a person drops it" giving ((table "160 160" with 4 rows and the caret in "3-0") after [TableChange [$rowPlaced 1]]) as "table 160 160\n 0-0 0-1\n 3-0| 3-1\n 1-0 1-1\n 2-0 2-1",
+    it should "leave a row at the end when the table has fewer rows now" giving (first after [TableChange [$rowPlaced 9]]) as "table 160 160\n 1-0 1-1\n 0-0| 0-1",
     it should "leave the first row where it is" giving (first after [TableChange [$rowMoved [$isUp true]]]) as "table 160 160\n 0-0| 0-1\n 1-0 1-1",
     # simple_table_contente_operation_test.dart
     it should "clear the cells of a row" giving (first after [TableChange [$rowCleared nothing]]) as "table 160 160\n | .\n 1-0 1-1",
@@ -129,6 +132,8 @@ core {column cases} (List of Case) {
       TableChange [$columnMoved [$isLeft true]],
       TableChange [$columnMoved [$isLeft true]]
     ]) as "table 100 150 200\n 0-0| 0-1 0-2",
+    it should "move a column to the place where a person drops it" giving (first after [colored, TableChange [$columnPlaced 2]]) as "table 150 200 100:yellow\n 0-1 0-2 0-0|",
+    it should "move a column to the start" giving (last after [TableChange [$columnPlaced 0]]) as "table 200 100 150\n 0-2| 0-0 0-1",
     it should "leave the last column where it is" giving (last after [next]) as "table 100 150 200\n 0-0 0-1 0-2|",
     it should "clear the cells of a column" giving ((table "100 100" with 2 rows and the caret in "1-1") after [TableChange [$columnCleared nothing]]) as "table 100 100\n 0-0 .\n 1-0 |",
     # simple_table_style_operation_test.dart

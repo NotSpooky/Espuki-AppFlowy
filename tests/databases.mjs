@@ -412,6 +412,34 @@ const tests = {
     await later.app.stop();
   },
 
+  async 'should open the menus with the right click, and leave a field to the browser'() {
+    const { page, app } = await withNew('Grid');
+    const title = () => page.dialog()?.getAttribute('aria-label');
+    const rightClick = async (node, name) => {
+      assert(node.dispatch('contextmenu').defaultPrevented);
+      await page.until(() => title() === name, `the menu ${name}`);
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no menu');
+    };
+    await rightClick(page.cell(0, 'Name').querySelector('button'), 'Row actions');
+    await rightClick(page.all('.field-name')[1], 'Type');
+    await rightClick(page.all('.view')[0], 'Edit View');
+    await rightClick(page.all('.row').find((node) => node.textContent.includes('Getting started')), 'Getting started');
+    // The menu of another view opens the view too.
+    page.press('New view');
+    await page.until(() => page.dialog(), 'the kinds of view');
+    page.press('Board');
+    await page.until(() => page.board().length > 0, 'the board');
+    page.all('.view')[0].dispatch('contextmenu');
+    await page.until(() => page.grid && page.field('View name')?.value === 'Grid', 'the menu of the grid');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no menu');
+    page.cell(0, 'Name').querySelector('button').dispatch('click');
+    await page.until(() => page.cell(0, 'Name').querySelector('.cell-input'), 'the field');
+    assert(!page.cell(0, 'Name').querySelector('.cell-input').dispatch('contextmenu').defaultPrevented);
+    await app.stop();
+  },
+
   async 'should show one database in several views'() {
     const { page, app } = await withNew('Grid');
     await write(page, 0, 'Name', 'One');

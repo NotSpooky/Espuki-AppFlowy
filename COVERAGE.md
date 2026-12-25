@@ -54,7 +54,7 @@ The paths in the column "Original" are short:
 | Blocks inside blocks | `package/block_component/base_component` | done | `editing.espuki`, `changes.espuki` |
 | Color of a block | `editor/actions/option/color_option_action.dart` | done | `blocks.espuki`, `blocks.mjs`. The colors with a name, and no own colors |
 | Alignment and direction of the text | `editor/align_toolbar_item`, `package/block_component/base_component` | done | `blocks.espuki`, `blocks.mjs` |
-| Simple table | `editor/simple_table` | part | `blocks.espuki`, `blocks.mjs`: write, move with the keys, add, duplicate, clear, delete and move rows and columns, header row and column, colors, alignment and width. Rows and columns move with their menu and not by dragging. A table goes at the top of the page or in a column, and not inside a list, a quote or a toggle |
+| Simple table | `editor/simple_table` | part | `blocks.espuki`, `blocks.mjs`: write, move with the keys, add, duplicate, clear, delete and move rows and columns, header row and column, colors, alignment and width. A table goes at the top of the page or in a column, and not inside a list, a quote or a toggle |
 | Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page |
 | Image | `editor/image` | done | `media.espuki`, `media.mjs`: chosen, pasted, dropped or with an address, with its width and alignment. An image of the internet loads when the person asks for it |
 | Gallery of photos | `editor/image/multi_image_block_component` | part | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, their order, a large one with the others below it or a grid. Nothing shows one over the whole screen, and an image of the internet cannot go in |
@@ -93,7 +93,7 @@ The paths in the column "Original" are short:
 | Title of the page above the document | `editor/header/cover_title.dart` | done | `writing.mjs` |
 | Find and replace | `editor/find_and_replace` | done | `pages.mjs`: with or without the same capital letters, one by one or all at once |
 | Cover of a page | `editor/header/document_cover_widget.dart` | part | `pages.mjs`: a color, a gradient or an image of the person. No photos of Unsplash, which need its site |
-| Menu of the right click | `editor/context_menu` | not yet | |
+| Menu of the right click | `editor/context_menu`, `lib/plugins/database/tab_bar` | done | `blocks.mjs`, `databases.mjs`: pages, rows, cards, fields, views and blocks without a text. A text keeps the menu of the browser, which cuts, copies, pastes and corrects the spelling |
 | Shortcuts that a person can change | `lib/workspace/presentation/settings/pages/settings_shortcuts_view.dart` | part | `preferences.espuki`, `settings.mjs`: 14 shortcuts, with a warning when two have the same keys. The other keys of the text and the ones of a grid stay as they are |
 
 ## Files
@@ -171,7 +171,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 
 ## Languages
 
-The app has 509 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 511 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -179,20 +179,20 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| English (GB) (`en-GB`) | 354 | 70 % |
+| English (GB) (`en-GB`) | 354 | 69 % |
 | 繁體中文 (`zh-TW`) | 353 | 69 % |
 | 한국어 (`ko-KR`) | 352 | 69 % |
 | русский (`ru-RU`) | 352 | 69 % |
 | العربية (`ar-SA`) | 351 | 69 % |
 | 日本語 (`ja-JP`) | 342 | 67 % |
 | Türkçe (`tr-TR`) | 342 | 67 % |
-| Français (FR) (`fr-FR`) | 339 | 67 % |
-| ไทย (`th-TH`) | 339 | 67 % |
+| Français (FR) (`fr-FR`) | 339 | 66 % |
+| ไทย (`th-TH`) | 339 | 66 % |
 | Tiếng Việt (`vi-VN`) | 323 | 63 % |
-| मराठी (`mr-IN`) | 319 | 63 % |
+| मराठी (`mr-IN`) | 319 | 62 % |
 | українська (`uk-UA`) | 318 | 62 % |
 | Deutsch (`de-DE`) | 315 | 62 % |
-| עברית (`he`) | 314 | 62 % |
+| עברית (`he`) | 314 | 61 % |
 | 简体中文 (`zh-CN`) | 302 | 59 % |
 | Español (`es-VE`) | 281 | 55 % |
 | Italiano (`it-IT`) | 270 | 53 % |
@@ -205,7 +205,7 @@ original.
 | አማርኛ (`am-ET`) | 199 | 39 % |
 | Português (PT) (`pt-PT`) | 198 | 39 % |
 | Català (`ca-ES`) | 188 | 37 % |
-| हिन्दी (`hin`) | 186 | 37 % |
+| हिन्दी (`hin`) | 186 | 36 % |
 | اردو (`ur`) | 184 | 36 % |
 | فارسی (`fa`) | 174 | 34 % |
 | Euskera (`eu-ES`) | 159 | 31 % |

@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `2bffac7`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `e55d909`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -43,8 +43,8 @@ most expensive ones come first in each section. Each note says what the app need
 - **`sha256 of _`.** 8 MB take 0.3 seconds, and the C library behind Python takes 0.004. The app needs it for each line of its
   files, so it is a third of the time to open a large one: `sha256 of (utf8 bytes of text)`.
 
-- **Checking the whole app.** `espuki check backend/browser.espuki` takes 13 to 17 seconds of one processor, also when only
-  a comment of one file changed. The app has about 24,000 lines of Espuki.
+- **Checking the whole app without `espuki serve`.** `espuki check backend/browser.espuki` takes 13 to 35 seconds, and with
+  the process of `serve` 1 to 8 after a change. The app has about 29,000 lines of Espuki.
 
 ## The system
 

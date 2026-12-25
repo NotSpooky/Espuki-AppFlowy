@@ -167,6 +167,14 @@ class Element extends Node {
     const height = gridParts.get(this.getAttribute('class')?.split(' ')[0]);
     if (height !== undefined) return { left: 0, top: 0, height, width: this.hasAttribute('draggable') ? 150 : 1000 };
     lines ??= new Map(findAll(globalThis.document.body, (node) => node.getAttribute?.('class') === 'line').map((line, place) => [line, place]));
+    // The cells of a table are 160 pixels wide, and as high as the lines of the highest one in their row.
+    if (this.getAttribute('data-kind') === 'cell') {
+      const row = this.parentNode;
+      const within = (cell) => findAll(cell, (node) => lines.has(node) && node.parentNode !== cell).length;
+      const place = row.childNodes.indexOf(this);
+      const [first] = findAll(row, (node) => lines.has(node));
+      return { left: 10 + place * 160, top: 20 + lines.get(first) * 20, height: 20 * Math.max(...row.childNodes.map(within)), width: 160 };
+    }
     let line = this;
     while (line && !lines.has(line)) line = line.parentNode;
     return { left: 10, top: 20 + (lines.get(line) ?? 0) * 20, height: 20, width: 500 };

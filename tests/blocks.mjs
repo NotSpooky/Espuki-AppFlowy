@@ -70,6 +70,46 @@ const tests = {
     });
   },
 
+  async 'should move rows and columns of a table by dragging them'() {
+    await inPage(async (page, writer) => {
+      writer.type('/table');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Table'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => writer.texts.length >= 4, 'the table');
+      for (const [place, letters] of ['a', 'b', 'c', 'd'].entries()) {
+        writer.put(place, 0);
+        writer.type(letters);
+        await page.until(() => writer.texts[place].textContent === letters, `the letter ${letters}`);
+      }
+      const cells = () => writer.texts.slice(0, 4).map((node) => node.textContent).join('');
+      const middle = (place) => {
+        const box = page.all((node) => node.getAttribute('data-kind') === 'cell')[place].getBoundingClientRect();
+        return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+      };
+      // The caret is in the last cell.
+      await page.until(() => page.all((node) => node.getAttribute('data-kind') === 'cell')[3].hasAttribute('data-active'), 'the cell with the caret');
+      const drag = (name, from, to) => {
+        const grip = page.button(name);
+        grip.dispatch('pointerdown', { pointerId: 1, ...middle(from) });
+        grip.dispatch('pointermove', middle(to));
+        assert.equal(page.all('.drop-mark')[0].hasAttribute('data-shown'), from !== to);
+        // The pointer over the button does not take the cell away from it.
+        assert.equal(page.all((node) => node.hasAttribute('data-active')).length, 1);
+        grip.dispatch('pointerup', middle(to));
+      };
+      drag('Drag to move the row', 3, 1);
+      await page.until(() => cells() === 'cdab', 'the second row before the first one');
+      drag('Drag to move the column', 1, 0);
+      await page.until(() => cells() === 'dcba', 'the second column before the first one');
+      assert(!page.all('.drop-mark')[0].hasAttribute('data-shown'));
+      // A press without a move opens the menu, which moves them too.
+      drag('Drag to move the row', 0, 0);
+      page.button('Drag to move the row').dispatch('pointerdown', { pointerId: 1, ...middle(0) });
+      page.button('Drag to move the row').dispatch('pointerup', middle(0));
+      await page.until(() => page.panel('Rows and columns'), 'the menu of the cell');
+    });
+  },
+
   async 'should change the width of a column with the pointer'() {
     await inPage(async (page, writer) => {
       await addTable(page, writer);
@@ -77,8 +117,8 @@ const tests = {
       edge.dispatch('pointerdown', { clientX: 100, pointerId: 1 });
       edge.dispatch('pointermove', { clientX: 140 });
       edge.dispatch('pointerup', { clientX: 140 });
-      // Everything is 500 pixels wide in these tests.
-      await page.until(() => page.outline().startsWith('table 540 160'), 'the new width');
+      // A cell is 160 pixels wide in these tests.
+      await page.until(() => page.outline().startsWith('table 200 160'), 'the new width');
     });
   },
 
@@ -101,6 +141,21 @@ const tests = {
       const [one, two] = page.all('.block').filter((node) => node.getAttribute('data-kind') === 'paragraph');
       await drag(two, one, { clientX: 20, clientY: 21 });
       await page.until(() => page.plain() === 'p Two\np One', 'no columns');
+    });
+  },
+
+  async 'should open the menu of a block without a text with the right click, and leave a text to the browser'() {
+    await inPage(async (page, writer) => {
+      writer.type('Words');
+      writer.press('Enter');
+      writer.type('--- ');
+      await page.until(() => page.plain().startsWith('p Words\n---'), 'the line');
+      assert(!writer.texts[0].dispatch('contextmenu').defaultPrevented);
+      const line = page.all((node) => node.localName === 'hr')[0];
+      assert(line.dispatch('contextmenu').defaultPrevented);
+      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      page.press('Delete');
+      await page.until(() => !page.plain().includes('---'), 'no line');
     });
   },
 
