@@ -32,7 +32,7 @@ import "html/html.espuki".
 
 import "html/widgets.espuki" only [{widget _ showing _}].
 
-import "identifiers.espuki" only [FieldId, OptionId, RowId].
+import "identifiers.espuki" only [PageId, FieldId, OptionId, RowId].
 
 import "json_values.espuki" only [{json from _}].
 
@@ -57,8 +57,6 @@ core {
 } (Html of TableEvent) {sheet title in labels closed by (closing the panel) around parts}.
 
 # --- Choices ---
-
-core {choice of U8String $label among (List of (Alternative of TableEvent)) $choices} (Html of TableEvent) {choice of label among choices or (doing (TableAction [$finished nothing]))}.
 
 core {kinds to choose} (List of FieldKind) {
   first shape of dates → shape.
@@ -113,44 +111,35 @@ core {kinds for FieldId $field in Labels $labels} (Html of TableEvent) {
   ]
 }.
 
-core {date formats in Labels $labels} (List of (Struct [$format DateFormat, $name U8String])) {
+core {date formats in Labels $labels} (List of (Struct [$value DateFormat, $name U8String])) {
   [
-    [$format (DateFormat [$friendly nothing]), $name (labels $dateFriendly)],
-    [$format (DateFormat [$iso nothing]), $name (labels $dateIso)],
-    [$format (DateFormat [$monthDayYear nothing]), $name (labels $dateLocal)],
-    [$format (DateFormat [$yearMonthDay nothing]), $name (labels $dateUs)],
-    [$format (DateFormat [$dayMonthYear nothing]), $name (labels $dateDayMonthYear)],
-    [$format (DateFormat [$full nothing]), $name (labels $dateFull)]
+    [$value (DateFormat [$friendly nothing]), $name (labels $dateFriendly)],
+    [$value (DateFormat [$iso nothing]), $name (labels $dateIso)],
+    [$value (DateFormat [$monthDayYear nothing]), $name (labels $dateLocal)],
+    [$value (DateFormat [$yearMonthDay nothing]), $name (labels $dateUs)],
+    [$value (DateFormat [$dayMonthYear nothing]), $name (labels $dateDayMonthYear)],
+    [$value (DateFormat [$full nothing]), $name (labels $dateFull)]
   ]
 }.
 
-core {time formats in Labels $labels} (List of (Struct [$format TimeFormat, $name U8String])) {
+core {starts of the week in Labels $labels} (List of (Struct [$value WeekStart, $name U8String])) {
   [
-    [$format (TimeFormat [$hours24 nothing]), $name (labels $time24)],
-    [$format (TimeFormat [$hours12 nothing]), $name (labels $time12)]
+    [$value (WeekStart [$sunday nothing]), $name (name 6 of (labels $weekDayNames))],
+    [$value (WeekStart [$monday nothing]), $name (name 0 of (labels $weekDayNames))]
+  ]
+}.
+
+core {time formats in Labels $labels} (List of (Struct [$value TimeFormat, $name U8String])) {
+  [
+    [$value (TimeFormat [$hours24 nothing]), $name (labels $time24)],
+    [$value (TimeFormat [$hours12 nothing]), $name (labels $time12)]
   ]
 }.
 
 core {choices of dates for FieldId $field with DateShape $shape in Labels $labels} (Html of TableEvent) {
   group of [
-    choice of (labels $dateFormat) among ((date formats in labels) map {
-      _ → listed.
-      listed $format → format.
-      (Alternative of TableEvent) [
-        $name (listed $name),
-        $event (changing field with (KindChange [$dates format])),
-        $isChosen (format equals (shape $date))
-      ]
-    }),
-    choice of (labels $timeFormat) among ((time formats in labels) map {
-      _ → listed.
-      listed $format → format.
-      (Alternative of TableEvent) [
-        $name (listed $name),
-        $event (changing field with (KindChange [$times format])),
-        $isChosen (format equals (shape $time))
-      ]
-    })
+    choice of (labels $dateFormat) among (date formats in labels) chosen (shape $date) giving {changing field with (KindChange [$dates _])},
+    choice of (labels $timeFormat) among (time formats in labels) chosen (shape $time) giving {changing field with (KindChange [$times _])}
   ]
 }.
 
@@ -196,19 +185,10 @@ core {
   choice of a field called U8String $name among (List of (Struct [$id FieldId, $field Field])) $fields chosen FieldId? $chosen giving (Block [$input FieldId?, $result TableEvent]) $give in Labels $labels
 } (Html of TableEvent) {
   choice of name among ([
-    (Alternative of TableEvent) [
-      $name (labels $noDatabase),
-      $event (give of nothing),
-      $isChosen (chosen equals nothing)
-    ]
+    (Struct [$value FieldId?, $name U8String]) [$value nothing, $name (labels $noDatabase)]
   ] followed by (fields map {
-    _ → listed.
-    (Alternative of TableEvent) [
-      $name (name of (listed $field) in labels),
-      $event (give of (listed $id)),
-      $isChosen (chosen equals (listed $id))
-    ]
-  }))
+    (Struct [$value FieldId?, $name U8String]) [$value (_ $id), $name (name of (_ $field) in labels)]
+  })) chosen chosen giving give
 }.
 
 # What a rollup gathers: a relation of this database, a property of the rows there, and what it makes of them.
@@ -237,20 +217,12 @@ core {
             $none {no html},
             $some {
               kind of (_ $column) → kind.
+              ((calculations) keep {_ is for kind}) map {
+                (Struct [$value Calculation?, $name U8String]) [$value _, $name (name of _ in labels)]
+              } → offered.
               choice of (labels $calculate) among ([
-                (Alternative of TableEvent) [
-                  $name (labels $rollupValues),
-                  $event (giving of (shape with [$calculation nothing])),
-                  $isChosen ((shape $calculation) equals nothing)
-                ]
-              ] followed by (((calculations) keep {_ is for kind}) map {
-                _ → calculation.
-                (Alternative of TableEvent) [
-                  $name (name of calculation in labels),
-                  $event (giving of (shape with [$calculation calculation])),
-                  $isChosen ((shape $calculation) equals calculation)
-                ]
-              }))
+                (Struct [$value Calculation?, $name U8String]) [$value nothing, $name (labels $rollupValues)]
+              ] followed by offered) chosen (shape $calculation) giving {giving of (shape with [$calculation _])}
             }
           ]
         ]
@@ -266,31 +238,16 @@ core {
   kind match [
     $relation {
       _ $page → page.
+      databases map {(Struct [$value PageId?, $name U8String]) [$value (_ $page), $name (_ $name)]} → others.
       choice of (labels $relatedDatabase) among ([
-        (Alternative of TableEvent) [
-          $name (labels $noDatabase),
-          $event (changing field with (KindChange [$related nothing])),
-          $isChosen (page equals nothing)
-        ]
-      ] followed by (databases map {
-        _ → listed.
-        (Alternative of TableEvent) [
-          $name (listed $name),
-          $event (changing field with (KindChange [$related (listed $page)])),
-          $isChosen (page equals (listed $page))
-        ]
-      }))
+        (Struct [$value PageId?, $name U8String]) [$value nothing, $name (labels $noDatabase)]
+      ] followed by others) chosen page giving {changing field with (KindChange [$related _])}
     },
     $rollup {settings of the rollup field with _ in editor in labels},
     $number {
-      _ → chosen.
       choice of (labels $numberFormat) among ((amount formats) map {
-        (Alternative of TableEvent) [
-          $name (((names of amounts) at (name of _))!),
-          $event (changing field with (KindChange [$numbers _])),
-          $isChosen (_ equals chosen)
-        ]
-      })
+        (Struct [$value AmountFormat, $name U8String]) [$value _, $name (((names of amounts) at (name of _))!)]
+      }) chosen _ giving {changing field with (KindChange [$numbers _])}
     },
     $date {choices of dates for field with _ in labels},
     [$created, $modified] {choices of moments for field with _ in labels},
@@ -487,76 +444,63 @@ core {properties of TableEditor $editor in Labels $labels} (Html of TableEvent) 
 
 # --- Filters ---
 
-core {text conditions in Labels $labels} (List of (Struct [$how TextCondition, $name U8String])) {
+core {text conditions in Labels $labels} (List of (Struct [$value TextCondition, $name U8String])) {
   [
-    [$how (TextCondition [$contains nothing]), $name (labels $textContains)],
+    [$value (TextCondition [$contains nothing]), $name (labels $textContains)],
     [
-      $how (TextCondition [$doesNotContain nothing]),
+      $value (TextCondition [$doesNotContain nothing]),
       $name (labels $textDoesNotContain)
     ],
-    [$how (TextCondition [$is nothing]), $name (labels $textIs)],
-    [$how (TextCondition [$isNot nothing]), $name (labels $textIsNot)],
-    [$how (TextCondition [$startsWith nothing]), $name (labels $textStartsWith)],
-    [$how (TextCondition [$endsWith nothing]), $name (labels $textEndsWith)],
-    [$how (TextCondition [$isEmpty nothing]), $name (labels $isEmpty)],
-    [$how (TextCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
+    [$value (TextCondition [$is nothing]), $name (labels $textIs)],
+    [$value (TextCondition [$isNot nothing]), $name (labels $textIsNot)],
+    [$value (TextCondition [$startsWith nothing]), $name (labels $textStartsWith)],
+    [$value (TextCondition [$endsWith nothing]), $name (labels $textEndsWith)],
+    [$value (TextCondition [$isEmpty nothing]), $name (labels $isEmpty)],
+    [$value (TextCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
   ]
 }.
 
-core {number conditions in Labels $labels} (List of (Struct [$how NumberCondition, $name U8String])) {
+core {number conditions in Labels $labels} (List of (Struct [$value NumberCondition, $name U8String])) {
   [
-    [$how (NumberCondition [$equal nothing]), $name (labels $numberEqual)],
-    [$how (NumberCondition [$notEqual nothing]), $name (labels $numberNotEqual)],
-    [$how (NumberCondition [$less nothing]), $name (labels $numberLess)],
-    [$how (NumberCondition [$greater nothing]), $name (labels $numberGreater)],
-    [$how (NumberCondition [$atMost nothing]), $name (labels $numberAtMost)],
-    [$how (NumberCondition [$atLeast nothing]), $name (labels $numberAtLeast)],
-    [$how (NumberCondition [$isEmpty nothing]), $name (labels $isEmpty)],
-    [$how (NumberCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
+    [$value (NumberCondition [$equal nothing]), $name (labels $numberEqual)],
+    [$value (NumberCondition [$notEqual nothing]), $name (labels $numberNotEqual)],
+    [$value (NumberCondition [$less nothing]), $name (labels $numberLess)],
+    [$value (NumberCondition [$greater nothing]), $name (labels $numberGreater)],
+    [$value (NumberCondition [$atMost nothing]), $name (labels $numberAtMost)],
+    [$value (NumberCondition [$atLeast nothing]), $name (labels $numberAtLeast)],
+    [$value (NumberCondition [$isEmpty nothing]), $name (labels $isEmpty)],
+    [$value (NumberCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
   ]
 }.
 
-core {option conditions in Labels $labels} (List of (Struct [$how OptionCondition, $name U8String])) {
+core {option conditions in Labels $labels} (List of (Struct [$value OptionCondition, $name U8String])) {
   [
-    [$how (OptionCondition [$is nothing]), $name (labels $textIs)],
-    [$how (OptionCondition [$isNot nothing]), $name (labels $textIsNot)],
-    [$how (OptionCondition [$contains nothing]), $name (labels $textContains)],
+    [$value (OptionCondition [$is nothing]), $name (labels $textIs)],
+    [$value (OptionCondition [$isNot nothing]), $name (labels $textIsNot)],
+    [$value (OptionCondition [$contains nothing]), $name (labels $textContains)],
     [
-      $how (OptionCondition [$doesNotContain nothing]),
+      $value (OptionCondition [$doesNotContain nothing]),
       $name (labels $textDoesNotContain)
     ],
-    [$how (OptionCondition [$isEmpty nothing]), $name (labels $isEmpty)],
-    [$how (OptionCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
+    [$value (OptionCondition [$isEmpty nothing]), $name (labels $isEmpty)],
+    [$value (OptionCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
   ]
 }.
 
-core {date conditions in Labels $labels} (List of (Struct [$how DateCondition, $name U8String])) {
+core {date conditions in Labels $labels} (List of (Struct [$value DateCondition, $name U8String])) {
   [
-    [$how (DateCondition [$on nothing]), $name (labels $dateOn)],
-    [$how (DateCondition [$before nothing]), $name (labels $dateBefore)],
-    [$how (DateCondition [$after nothing]), $name (labels $dateAfter)],
-    [$how (DateCondition [$onOrBefore nothing]), $name (labels $dateOnOrBefore)],
-    [$how (DateCondition [$onOrAfter nothing]), $name (labels $dateOnOrAfter)],
-    [$how (DateCondition [$between nothing]), $name (labels $dateBetween)],
-    [$how (DateCondition [$isEmpty nothing]), $name (labels $isEmpty)],
-    [$how (DateCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
+    [$value (DateCondition [$on nothing]), $name (labels $dateOn)],
+    [$value (DateCondition [$before nothing]), $name (labels $dateBefore)],
+    [$value (DateCondition [$after nothing]), $name (labels $dateAfter)],
+    [$value (DateCondition [$onOrBefore nothing]), $name (labels $dateOnOrBefore)],
+    [$value (DateCondition [$onOrAfter nothing]), $name (labels $dateOnOrAfter)],
+    [$value (DateCondition [$between nothing]), $name (labels $dateBetween)],
+    [$value (DateCondition [$isEmpty nothing]), $name (labels $isEmpty)],
+    [$value (DateCondition [$isNotEmpty nothing]), $name (labels $isNotEmpty)]
   ]
 }.
 
 core {setting filter FilterSpot $spot to Condition $condition} TableEvent {setting (SettingsChange [$filterSet [$spot spot, $condition condition]])}.
-
-core {
-  ways to compare in (List of (Struct [$how (Type $given), $name U8String])) $ways chosen (given) $chosen sending (Block [$input given, $result TableEvent]) $give in Labels $labels
-} (Html of TableEvent) {
-  choice of (labels $condition) among (ways map {
-    _ → way.
-    (Alternative of TableEvent) [
-      $name (way $name),
-      $event (give of (way $how)),
-      $isChosen ((way $how) equals chosen)
-    ]
-  })
-}.
 
 core {
   value field of Condition $condition at FilterSpot $place with U8String $value and U8String $keyboard in Labels $labels giving (Block [$input U8String, $result Condition]) $give
@@ -597,7 +541,7 @@ core {
     $text {
       _ → asked.
       group of [
-        ways to compare in (text conditions in labels) chosen (asked $how) sending {setting filter place to (Condition [$text (asked with [$how _])])} in labels,
+        choice of (labels $condition) among (text conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$text (asked with [$how _])])},
         (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [
           $true {no html},
           $false {
@@ -609,7 +553,7 @@ core {
     $number {
       _ → asked.
       group of [
-        ways to compare in (number conditions in labels) chosen (asked $how) sending {setting filter place to (Condition [$number (asked with [$how _])])} in labels,
+        choice of (labels $condition) among (number conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$number (asked with [$how _])])},
         (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [
           $true {no html},
           $false {
@@ -621,7 +565,7 @@ core {
     $options {
       _ → asked.
       group of [
-        ways to compare in (option conditions in labels) chosen (asked $how) sending {setting filter place to (Condition [$options (asked with [$how _])])} in labels,
+        choice of (labels $condition) among (option conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$options (asked with [$how _])])},
         (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [
           $true {no html},
           $false {
@@ -648,7 +592,7 @@ core {
       _ → asked.
       (asked $how) match {U8String of (_ $name)} → how.
       group of [
-        ways to compare in (date conditions in labels) chosen (asked $how) sending {setting filter place to (Condition [$date (asked with [$how _])])} in labels,
+        choice of (labels $condition) among (date conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$date (asked with [$how _])])},
         (["isEmpty", "isNotEmpty"] contains how) match [
           $true {no html},
           $false {
@@ -666,49 +610,13 @@ core {
       ]
     },
     $checkbox {
-      _ → isChecked.
-      choice of (labels $condition) among [
-        (Alternative of TableEvent) [
-          $name (labels $checked),
-          $event (setting filter place to (Condition [$checkbox true])),
-          $isChosen isChecked
-        ],
-        (Alternative of TableEvent) [
-          $name (labels $unchecked),
-          $event (setting filter place to (Condition [$checkbox false])),
-          $isChosen (not isChecked)
-        ]
-      ]
+      choice of (labels $condition) among ((labels $checked) for true or else (labels $unchecked)) chosen _ giving {setting filter place to (Condition [$checkbox _])}
     },
     $media {
-      _ → hasFiles.
-      choice of (labels $condition) among [
-        (Alternative of TableEvent) [
-          $name (labels $isEmpty),
-          $event (setting filter place to (Condition [$media false])),
-          $isChosen (not hasFiles)
-        ],
-        (Alternative of TableEvent) [
-          $name (labels $isNotEmpty),
-          $event (setting filter place to (Condition [$media true])),
-          $isChosen hasFiles
-        ]
-      ]
+      choice of (labels $condition) among ((labels $isEmpty) for false or else (labels $isNotEmpty)) chosen _ giving {setting filter place to (Condition [$media _])}
     },
     $checklist {
-      _ → isComplete.
-      choice of (labels $condition) among [
-        (Alternative of TableEvent) [
-          $name (labels $checklistComplete),
-          $event (setting filter place to (Condition [$checklist true])),
-          $isChosen isComplete
-        ],
-        (Alternative of TableEvent) [
-          $name (labels $checklistIncomplete),
-          $event (setting filter place to (Condition [$checklist false])),
-          $isChosen (not isComplete)
-        ]
-      ]
+      choice of (labels $condition) among ((labels $checklistComplete) for true or else (labels $checklistIncomplete)) chosen _ giving {setting filter place to (Condition [$checklist _])}
     }
   ]
 }.
@@ -759,18 +667,7 @@ core {
         (count greater than 1) match [
           $false {no html},
           $true {
-            choice of (labels $filterMatch) among [
-              (Alternative of TableEvent) [
-                $name (labels $allFilters),
-                $event (setting (SettingsChange [$joined [$path path, $isAny false]])),
-                $isChosen (not (group $isAny))
-              ],
-              (Alternative of TableEvent) [
-                $name (labels $anyFilter),
-                $event (setting (SettingsChange [$joined [$path path, $isAny true]])),
-                $isChosen (group $isAny)
-              ]
-            ]
+            choice of (labels $filterMatch) among ((labels $allFilters) for false or else (labels $anyFilter)) chosen (group $isAny) giving {setting (SettingsChange [$joined [$path path, $isAny _]])}
           }
         ],
         $button [$class "wide", $onclick (opening (TablePanel [$newFilter path]))] [drawing of "+", $span [] (labels $addFilter)],
@@ -825,18 +722,7 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of TableEvent) {
           (field (sort $field) of database)! → given.
           name of given in labels → name.
           $li [$key (U8String of (sort $field)), $class "option-row"] [
-            choice of name among [
-              (Alternative of TableEvent) [
-                $name (labels $ascending),
-                $event (setting (SettingsChange [$sortSet (sort with [$isDescending false])])),
-                $isChosen (not (sort $isDescending))
-              ],
-              (Alternative of TableEvent) [
-                $name (labels $descending),
-                $event (setting (SettingsChange [$sortSet (sort with [$isDescending true])])),
-                $isChosen (sort $isDescending)
-              ]
-            ],
+            choice of name among ((labels $ascending) for false or else (labels $descending)) chosen (sort $isDescending) giving {setting (SettingsChange [$sortSet (sort with [$isDescending _])])},
             arrows for name in labels sending {setting (SettingsChange [$sortShifted [$field (sort $field), $isUp _]])},
             $button [
               $class "icon",
@@ -895,26 +781,16 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of TableEvent) {
       $false {no html},
       $true {
         choice of (labels $groupDates) among ([
-          DatesChoice [$dates (DateGrouping [$relative nothing]), $name (labels $byRelative)],
-          DatesChoice [$dates (DateGrouping [$day nothing]), $name (labels $byDay)],
-          DatesChoice [$dates (DateGrouping [$week nothing]), $name (labels $byWeek)],
-          DatesChoice [$dates (DateGrouping [$month nothing]), $name (labels $byMonth)],
-          DatesChoice [$dates (DateGrouping [$year nothing]), $name (labels $byYear)]
-        ] map {
-          _ → listed.
-          listed $dates → dates.
-          (Alternative of TableEvent) [
-            $name (listed $name),
-            $event (setting (SettingsChange [$datesGrouped dates])),
-            $isChosen (dates equals (grouping! $dates))
-          ]
-        })
+          [$value (DateGrouping [$relative nothing]), $name (labels $byRelative)],
+          [$value (DateGrouping [$day nothing]), $name (labels $byDay)],
+          [$value (DateGrouping [$week nothing]), $name (labels $byWeek)],
+          [$value (DateGrouping [$month nothing]), $name (labels $byMonth)],
+          [$value (DateGrouping [$year nothing]), $name (labels $byYear)]
+        ]) chosen (grouping! $dates) giving {setting (SettingsChange [$datesGrouped _])}
       }
     ]
   ]
 }.
-
-Struct [$dates DateGrouping, $name U8String] → DatesChoice.
 
 # --- The calendar ---
 
@@ -941,19 +817,7 @@ core {settings of the calendar of TableEditor $editor in Labels $labels} (Html o
     calendar match [
       $none {no html},
       $some {
-        _ $start → start.
-        choice of (labels $startWeekOn) among [
-          (Alternative of TableEvent) [
-            $name (name 6 of (labels $weekDayNames)),
-            $event (setting (SettingsChange [$weeksFrom (WeekStart [$sunday nothing])])),
-            $isChosen (start equals (WeekStart [$sunday nothing]))
-          ],
-          (Alternative of TableEvent) [
-            $name (name 0 of (labels $weekDayNames)),
-            $event (setting (SettingsChange [$weeksFrom (WeekStart [$monday nothing])])),
-            $isChosen (start equals (WeekStart [$monday nothing]))
-          ]
-        ]
+        choice of (labels $startWeekOn) among (starts of the week in labels) chosen (_ $start) giving {setting (SettingsChange [$weeksFrom _])}
       }
     ]
   ]
@@ -1093,23 +957,11 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
       $autocomplete "off",
       $oninput (with text {setting (SettingsChange [$named _])})
     ] [],
-    choice of (labels $layout) among [
-      (Alternative of TableEvent) [
-        $name (labels $grid),
-        $event (doing (TableAction [$laidOut (Layout [$grid nothing])])),
-        $isChosen (layout equals (Layout [$grid nothing]))
-      ],
-      (Alternative of TableEvent) [
-        $name (labels $board),
-        $event (doing (TableAction [$laidOut (Layout [$board nothing])])),
-        $isChosen (layout equals (Layout [$board nothing]))
-      ],
-      (Alternative of TableEvent) [
-        $name (labels $calendar),
-        $event (doing (TableAction [$laidOut (Layout [$calendar nothing])])),
-        $isChosen (layout equals (Layout [$calendar nothing]))
-      ]
-    ],
+    choice of (labels $layout) among ([
+      [$value (Layout [$grid nothing]), $name (labels $grid)],
+      [$value (Layout [$board nothing]), $name (labels $board)],
+      [$value (Layout [$calendar nothing]), $name (labels $calendar)]
+    ]) chosen layout giving {doing (TableAction [$laidOut _])},
     $ul [$class "actions"] [
       (group of [
         action (labels $moveLeft) shown as "←" sending (doing (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft true]])),

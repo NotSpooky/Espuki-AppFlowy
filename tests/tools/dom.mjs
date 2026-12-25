@@ -320,6 +320,8 @@ export class Clipboard {
   setData(type, value) { this.#data.set(type, value); }
 
   getData(type) { return this.#data.get(type) ?? ''; }
+
+  get types() { return [...this.#data.keys(), ...this.files?.length ? ['Files'] : []]; }
 }
 
 // A person who writes in the document. `hasKeys` is false for a keyboard on a screen, which sends no useful `keydown`.

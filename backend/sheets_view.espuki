@@ -70,28 +70,21 @@ core {
   ]
 }.
 
-# One of some choices of a field `select`, which a phone shows as a wheel or a list of its own.
-core {Alternative of Type $event} Type {Struct [$name U8String, $event event, $isChosen Boolean]}.
+# The names of a Boolean and of the other one, in the order that the person sees.
+core {U8String $first for Boolean $value or else U8String $other} (List of (Struct [$value Boolean, $name U8String])) {[[$value value, $name first], [$value (not value), $name other]]}.
 
-# A choice that is not in the list sends the other event.
+# One of some values with their names in a field `select`, which a phone shows as a wheel or a list of its own.
 core {
-  choice of U8String $label among (List of (Alternative of (Type $event))) $choices or (event) $other
+  choice of U8String $label among (List of (Struct [$value (Type $item), $name U8String])) $choices chosen (item) $chosen giving (Block [$input item, $result (Type $event)]) $give
 } (Html of event) {
-  choices numbered → listed.
-  first of listed where {(_ $item) $isChosen} → chosen.
+  choices map {_ $value} → values.
   $label [$class "choice"] [
     $span [] label,
     $select [
       $ariaLabel label,
-      $value (chosen match [$none {""}, $some {U8String of (_ $index)}]),
-      $onchange (with text {
-        _ → text.
-        (first of listed where {(U8String of (_ $index)) equals text}) match [$some {(_ $item) $event}, $none {other}]
-      })
-    ] (listed map {
-      _ → place.
-      $option [$value (U8String of (place $index)), $selected ((place $item) $isChosen)] ((place $item) $name)
-    })
+      $value (chosen among values),
+      $onchange (with one of values give)
+    ] (options for choices named by {_ $name})
   ]
 }.
 
@@ -121,22 +114,18 @@ core {
   reminders with ReminderChoice? $chosen for a time Boolean $hasTime as TimeFormat $times in Labels $labels sending (Block [$input ReminderChoice?, $result (Type $event)]) $give
 } (Html of event) {
   (morning) as times → early.
-  (Alternative of event) [
-    $name (labels $calcNone),
-    $event (give of nothing),
-    $isChosen (chosen equals nothing)
-  ] → none.
   (reminder choices with a time hasTime) map {
     _ → choice.
     (((reminder choices with a time true) contains choice) and ((reminder choices with a time false) contains choice)) or (not hasTime) → isEarly.
     name of choice in labels → name.
-    (Alternative of event) [
-      $name (isEarly match [$true {[name, " (", early, ")"] separated by ""}, $false {name}]),
-      $event (give of choice),
-      $isChosen (chosen equals choice)
+    (Struct [$value ReminderChoice?, $name U8String]) [
+      $value choice,
+      $name (isEarly match [$true {[name, " (", early, ")"] separated by ""}, $false {name}])
     ]
   } → choices.
-  choice of (labels $reminder) among ([none] followed by choices) or (give of chosen)
+  choice of (labels $reminder) among ([
+    (Struct [$value ReminderChoice?, $name U8String]) [$value nothing, $name (labels $calcNone)]
+  ] followed by choices) chosen chosen giving give
 }.
 
 core {

@@ -3,8 +3,6 @@ import "optionals" only [{_ or _}].
 
 import "signs.espuki" only [{drawing of _}].
 
-import "database.espuki" only [WeekStart].
-
 import "html/html.espuki".
 
 import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
@@ -17,7 +15,7 @@ import "moments.espuki" only [DateFormat, TimeFormat].
 
 import "named_days.espuki" only [{name _ of _}].
 
-import "panels_view.espuki" only [{date formats in _}, {time formats in _}].
+import "panels_view.espuki" only [{starts of the week in _}, {date formats in _}, {time formats in _}].
 
 import "preferences.espuki".
 
@@ -33,37 +31,23 @@ core {closing} AppEvent {AppEvent [$closedDialog nothing]}.
 
 core {preferring PreferenceChange $change} AppEvent {AppEvent [$preferred change]}.
 
-core {
-  option U8String $name sending PreferenceChange $change chosen Boolean $isChosen
-} (Alternative of AppEvent) {
-  (Alternative of AppEvent) [$name name, $event (preferring change), $isChosen isChosen]
-}.
-
-core {choice of U8String $label among (List of (Alternative of AppEvent)) $choices} (Html of AppEvent) {choice of label among choices or (AppEvent [$closedNotice nothing])}.
-
 # --- Looks ---
 
-core {themes with Theme $chosen in Labels $labels} (List of (Alternative of AppEvent)) {
-  (List of (Struct [$theme Theme, $name U8String])) of [
-    [$theme (Theme [$system nothing]), $name (labels $systemTheme)],
-    [$theme (Theme [$light nothing]), $name (labels $lightTheme)],
-    [$theme (Theme [$dark nothing]), $name (labels $darkTheme)]
-  ] → offered.
-  offered map {
-    option (_ $name) sending (PreferenceChange [$theme (_ $theme)]) chosen ((_ $theme) equals chosen)
-  }
+core {themes in Labels $labels} (List of (Struct [$value Theme, $name U8String])) {
+  [
+    [$value (Theme [$system nothing]), $name (labels $systemTheme)],
+    [$value (Theme [$light nothing]), $name (labels $lightTheme)],
+    [$value (Theme [$dark nothing]), $name (labels $darkTheme)]
+  ]
 }.
 
-core {colors with ColorTheme $chosen in Labels $labels} (List of (Alternative of AppEvent)) {
-  (List of (Struct [$colors ColorTheme, $name U8String])) of [
-    [$colors (ColorTheme [$usual nothing]), $name (labels $usualColors)],
-    [$colors (ColorTheme [$dandelion nothing]), $name (labels $dandelion)],
-    [$colors (ColorTheme [$lemonade nothing]), $name (labels $lemonade)],
-    [$colors (ColorTheme [$lavender nothing]), $name (labels $lavender)]
-  ] → offered.
-  offered map {
-    option (_ $name) sending (PreferenceChange [$colors (_ $colors)]) chosen ((_ $colors) equals chosen)
-  }
+core {colors in Labels $labels} (List of (Struct [$value ColorTheme, $name U8String])) {
+  [
+    [$value (ColorTheme [$usual nothing]), $name (labels $usualColors)],
+    [$value (ColorTheme [$dandelion nothing]), $name (labels $dandelion)],
+    [$value (ColorTheme [$lemonade nothing]), $name (labels $lemonade)],
+    [$value (ColorTheme [$lavender nothing]), $name (labels $lavender)]
+  ]
 }.
 
 # --- Documents ---
@@ -138,26 +122,17 @@ core {settings of App $app} (Html of AppEvent) {
   (language in app) $code → code.
   dialog (labels $settings) in labels closed by (closing) around [
     $h3 [] (labels $appearance),
-    choice of (labels $theme) among (themes with theme in labels),
-    choice of (labels $colorTheme) among (colors with colors in labels),
+    choice of (labels $theme) among (themes in labels) chosen theme giving {preferring (PreferenceChange [$theme _])},
+    choice of (labels $colorTheme) among (colors in labels) chosen colors giving {preferring (PreferenceChange [$colors _])},
     $h3 [] (labels $language),
-    choice of (labels $language) among ((languages) map {
-      option (_ $name) sending (PreferenceChange [$language (_ $code)]) chosen ((_ $code) equals code)
-    }),
+    choice of (labels $language) among ((languages) map {(Struct [$value U8String, $name U8String]) [$value (_ $code), $name (_ $name)]}) chosen code giving {preferring (PreferenceChange [$language _])},
     $p [$class "quiet"] (labels $languageHint),
     $h3 [] (labels $document),
     documents with preferences in labels,
     $h3 [] (labels $datesOfApp),
-    choice of (labels $dateFormat) among ((date formats in labels) map {
-      option (_ $name) sending (PreferenceChange [$dates (_ $format)]) chosen ((_ $format) equals dates)
-    }),
-    choice of (labels $timeFormat) among ((time formats in labels) map {
-      option (_ $name) sending (PreferenceChange [$times (_ $format)]) chosen ((_ $format) equals times)
-    }),
-    choice of (labels $startWeekOn) among [
-      option (name 6 of (labels $weekDayNames)) sending (PreferenceChange [$weekStart (WeekStart [$sunday nothing])]) chosen (start equals (WeekStart [$sunday nothing])),
-      option (name 0 of (labels $weekDayNames)) sending (PreferenceChange [$weekStart (WeekStart [$monday nothing])]) chosen (start equals (WeekStart [$monday nothing]))
-    ],
+    choice of (labels $dateFormat) among (date formats in labels) chosen dates giving {preferring (PreferenceChange [$dates _])},
+    choice of (labels $timeFormat) among (time formats in labels) chosen times giving {preferring (PreferenceChange [$times _])},
+    choice of (labels $startWeekOn) among (starts of the week in labels) chosen start giving {preferring (PreferenceChange [$weekStart _])},
     $h3 [] (labels $shortcuts),
     $button [$class "wide", $onclick (opening of dialog (Dialog [$shortcuts nothing]))] (labels $shortcuts)
   ]

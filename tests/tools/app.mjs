@@ -5,17 +5,33 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createInterface } from 'node:readline';
 import { spawn } from 'node:child_process';
+import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { find, findAll, openDocument, Writer } from './dom.mjs';
 
-export const newFolder = () => mkdtemp(join(tmpdir(), 'espuki-appflowy-'));
+// The folders of a test go away when it ends, also the ones that it made read-only.
+const folders = new Set();
+
+export async function newFolder() {
+  const folder = await mkdtemp(join(tmpdir(), 'espuki-appflowy-'));
+  folders.add(folder);
+  return folder;
+}
+
+function forget(folder) {
+  for (const name of ['pages', 'rows', 'files', '.']) if (existsSync(join(folder, name))) chmodSync(join(folder, name), 0o700);
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+}
 
 // No program of a test stays when the test ends, however it does.
 const running = new Set();
-process.on('exit', () => { for (const child of running) child.kill('SIGKILL'); });
+process.on('exit', () => {
+  for (const child of running) child.kill('SIGKILL');
+  for (const folder of folders) forget(folder);
+});
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
 
 export function run(program, options) {
@@ -107,7 +123,7 @@ export async function openPage(address, options = {}) {
   globalThis.fetch = async (path, { method, body } = {}) => {
     // A module asks for a file beside it, which here is on the disk, and in a browser on the server.
     const isFile = path instanceof URL && path.protocol === 'file:';
-    if (String(path).startsWith('/events/')) for (const line of body.split('\n')) told.sent = Math.max(told.sent, JSON.parse(line).number ?? 0);
+    if (String(path).startsWith('/events/')) for (const line of body.split('\n')) told.sent = Math.max(told.sent, JSON.parse(line).event?.number ?? 0);
     told.requests += 1;
     try {
       if (options.delay && !isFile) await new Promise((resolve) => { setTimeout(resolve, options.delay); });
