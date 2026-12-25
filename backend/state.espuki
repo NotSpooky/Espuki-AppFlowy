@@ -61,7 +61,7 @@ import "transfers.espuki" only [
   Upload
 ].
 
-import "rich_text.espuki" only [Mention].
+import "rich_text.espuki" only [BackgroundColor, Mention].
 
 import "editing.espuki" only [{_ with enter}].
 
@@ -145,11 +145,22 @@ Struct [
   $expanded (List of PageId),
   $last PageId?,
   # The pages that the person opened, the last one first.
-  $recent (List of PageId)
+  $recent (List of PageId),
+  # The space whose pages the tree shows, or nothing for the pages without one.
+  $space PageId?,
+  # The width of the tree, once the person changed it.
+  $treeWidth NaturalNumber?
 ] → Settings.
 
 core {first settings} Settings {
-  Settings [$theme (Theme [$system nothing]), $expanded [], $last nothing, $recent []]
+  Settings [
+    $theme (Theme [$system nothing]),
+    $expanded [],
+    $last nothing,
+    $recent [],
+    $space nothing,
+    $treeWidth nothing
+  ]
 }.
 
 # How many pages the app remembers, as in the original.
@@ -212,7 +223,14 @@ Sum [
   $cover PageId,
   # The forms of a file, and then the file for the person.
   $export (Struct [$page PageId, $file ExportedFile?]),
-  $find Finding
+  $find Finding,
+  # The spaces, one of which the person can choose, the actions of one of them, and its color.
+  $spaces Nothing,
+  $space PageId,
+  $spaceColor PageId,
+  $deleteSpace PageId,
+  # The order of the favorites, for a person who cannot drag them.
+  $favorites Nothing
 ] → Dialog.
 
 # A search over all the pages: its words, the chosen item, and the texts that the last answer gave. The program that reads
@@ -322,6 +340,12 @@ Sum [
   $dragged PageId,
   $dropped DropPlace,
   $switchedTree Boolean,
+  $widenedTree NaturalNumber,
+  $addedSpace Nothing,
+  $choseSpace PageId?,
+  $coloredSpace BackgroundColor,
+  $droppedOnFavorite PageId,
+  $shiftedFavorite (Struct [$page PageId, $isUp Boolean]),
   $themed Theme,
   $triedAgain Nothing,
   # The time to flush the files came, or the window closes.
@@ -460,7 +484,7 @@ core {
   last match [
     $some {app opening _},
     $none {
-      (first of (((kept $value) $pages) $top)) match [$none {app alone}, $some {app opening _}]
+      (first of (order of (kept $value))) match [$none {app alone}, $some {app opening _}]
     }
   ]
 }.
@@ -469,7 +493,30 @@ core {no dialog} Dialog {Dialog [$nothing nothing]}.
 
 core {App $app without a dialog} App {app with [$dialog (no dialog)]}.
 
-core {App $app opening PageId $page} Step {app opening (whole page page)}.
+# A space only shows its pages in the tree.
+core {App $app opening PageId $page} Step {
+  (page is a space of (app $workspace)) match [
+    $true {(app choosing the space page) alone},
+    $false {app opening (whole page page)}
+  ]
+}.
+
+core {App $app choosing the space PageId? $space} App {(app remembering ((app $settings) with [$space space])) without a dialog}.
+
+# The space whose pages the tree shows, while it is still there.
+core {chosen space in App $app} PageId? {
+  (app $settings) $space → space.
+  space match [
+    $none {nothing},
+    $some {(_ is a space of (app $workspace)) match [$true {space}, $false {nothing}]}
+  ]
+}.
+
+core {App $app adding a space} App {
+  new page 0 after (app $names) → space.
+  (app with [$names ((app $names) after giving 1)]) changing [adding a space space in (app $workspace)] → added.
+  (added remembering ((added $settings) with [$space space])) with [$dialog (Dialog [$rename [$page space, $name ""]])]
+}.
 
 core {place of Shown $shown} Spot? {
   shown match [
@@ -590,7 +637,8 @@ core {
 
 # The app after it read the file of a page, which has a document or a database.
 core {App $app with the file of PageId $page having U8String $text at Moment $now} App {
-  (app remembering ((app $settings) after opening page)) → next.
+  ((app $settings) after opening page) with [$space (space of page in (app $workspace))] → settings.
+  (app remembering settings) → next.
   names for a page after (next $names) → names.
   next with [$names ((next $names) after giving 1)] → named.
   page page in (next $workspace) → content.
@@ -911,7 +959,7 @@ core {App $app importing U8String $text named U8String $file at Moment $now} Ste
       (database in the csv text named ((app $labels) $grid) with names at now) match [
         $none {((ready without a dialog) telling ((app $labels) $noCsv)) alone},
         $some {
-          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$grid nothing]) named title inside nothing with file ((whole file of (_ $database)) $text)
+          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$grid nothing]) named title inside (chosen space in app) with file ((whole file of (_ $database)) $text)
         }
       ]
     },
@@ -920,7 +968,7 @@ core {App $app importing U8String $text named U8String $file at Moment $now} Ste
         $none {((ready without a dialog) telling ((app $labels) $noImport)) alone},
         $some {
           (copies of _ with names) $trees → trees.
-          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$document nothing]) named title inside nothing with file (text of a new page with trees)
+          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$document nothing]) named title inside (chosen space in app) with file (text of a new page with trees)
         }
       ]
     }
@@ -969,7 +1017,9 @@ core {App $app duplicating PageId $page} Step {
         (app $labels) $copySuffix
       ] separated by "" → name.
       (app with [$names ((app $names) after giving (length of pages))]) changing [duplicating page as copies named name in workspace] → copied.
-      (copied opening ((copies at 0) $copy)) after first (Task [$copy copies])
+      # A space has no file.
+      copies keep {not ((_ $page) is a space of workspace)} → written.
+      (copied opening ((copies at 0) $copy)) after first (Task [$copy written])
     }
   ]
 }.
@@ -1020,7 +1070,7 @@ core {App $app dropping PageId $page at DropPlace $place} WorkspaceChange? {
         $false {nothing}
       ]
     },
-    $atEnd {moving page to (end of nothing in workspace) in workspace}
+    $atEnd {moving page to (end of (chosen space in app) in workspace) in workspace}
   ]
 }.
 
@@ -1050,7 +1100,12 @@ core {App $app accepting its dialog} App {
       $theme,
       $cover,
       $export,
-      $find
+      $find,
+      $spaces,
+      $space,
+      $spaceColor,
+      $deleteSpace,
+      $favorites
     ] {app}
   ]
 }.
@@ -1070,7 +1125,12 @@ core {App $app searching U8String $text} App {
       $restoreAll,
       $theme,
       $cover,
-      $export
+      $export,
+      $spaces,
+      $space,
+      $spaceColor,
+      $deleteSpace,
+      $favorites
     ] {app}
   ]
 }.
@@ -1098,7 +1158,12 @@ core {App $app giving its page the icon U8String? $icon} App {
       $theme,
       $cover,
       $export,
-      $find
+      $find,
+      $spaces,
+      $space,
+      $spaceColor,
+      $deleteSpace,
+      $favorites
     ] {app}
   ]
 }.
@@ -1118,7 +1183,12 @@ core {page to move in App $app} PageId? {
       $theme,
       $cover,
       $export,
-      $find
+      $find,
+      $spaces,
+      $space,
+      $spaceColor,
+      $deleteSpace,
+      $favorites
     ] {nothing}
   ]
 }.
@@ -1652,6 +1722,32 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       ]
     },
     $switchedTree {(app with [$isTreeOpen _]) alone},
+    $widenedTree {(app remembering ((app $settings) with [$treeWidth _])) alone},
+    $addedSpace {(app adding a space) alone},
+    $choseSpace {(app choosing the space _) alone},
+    $coloredSpace {
+      _ → color.
+      ($spaceColor in (app $dialog)) match [
+        $none {app},
+        $some {
+          _ → space.
+          app if space is there after {(giving the space space color in _) as a try}
+        }
+      ]; _ alone
+    },
+    $droppedOnFavorite {
+      _ → next.
+      (app $dragged) match [
+        $none {app},
+        $some {
+          (app trying (favorite _ before next in (app $workspace))) with [$dragged nothing]
+        }
+      ]; _ alone
+    },
+    $shiftedFavorite {
+      _ → shifted.
+      (app trying (favorite (shifted $page) moved up (shifted $isUp) in (app $workspace))) alone
+    },
     $themed {
       _ → theme.
       ((app remembering ((app $settings) with [$theme theme])) without a dialog) alone

@@ -24,10 +24,17 @@ import "forests.espuki" only [
 
 import "identifiers.espuki" only [PageId].
 
-import "lists.espuki" only [{_ are different}, {_ is there}].
+import "lists.espuki" only [{item before _ in _}, {_ are different}, {_ is there}].
 
 # What the file of a page has. The two last ones are databases, with the view that they started with.
-Sum [$document Nothing, $grid Nothing, $board Nothing, $calendar Nothing] → PageKind.
+# A space has no file: it only holds pages, and its color is behind its icon.
+Sum [
+  $document Nothing,
+  $grid Nothing,
+  $board Nothing,
+  $calendar Nothing,
+  $space BackgroundColor
+] → PageKind.
 
 Struct [
   # The name as the person wrote it. An empty one shows as "Untitled".
@@ -57,7 +64,7 @@ Sum [$color BackgroundColor, $gradient Gradient, $file FileName] → Cover.
 # How the database of a new page shows its rows, or nothing for a document.
 core {layout of PageKind $kind} Layout? {
   kind match [
-    $document {nothing},
+    [$document, $space] {nothing},
     $grid {(Layout?) of (Layout [$grid nothing])},
     $board {(Layout?) of (Layout [$board nothing])},
     $calendar {(Layout?) of (Layout [$calendar nothing])}
@@ -65,6 +72,8 @@ core {layout of PageKind $kind} Layout? {
 }.
 
 core {PageKind $kind is a database} Boolean {(layout of kind) is there}.
+
+core {Page $page is a space} Boolean {($space in (page $kind)) is there}.
 
 # A page with the ones inside it.
 Struct [$id PageId, $content Page, $inside (List of PageTree)] → PageTree.
@@ -94,11 +103,11 @@ Struct [
   $trash (List of Trashed)
 ] → WorkspaceParts.
 
-# A page can be inside any other one.
+# A page can be inside any other one, and a space is at the top.
 core {page holds others} (Rule for Page) {
   {
     _ → step.
-    (step $content) equals (step $content)
+    ((step $around) equals nothing) or (not ((step $content) is a space))
   }
 }.
 
@@ -247,7 +256,23 @@ core {trees of Workspace $workspace} (List of PageTree) {((workspace $pages) $to
 
 core {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {(names inside parent in (workspace $pages)) match [$none {[]}, $some {_}]}.
 
-core {order of Workspace $workspace} (List of PageId) {((workspace $pages) $top) in order after [] in (workspace $pages)}.
+# The pages in the order of the tree, without the spaces that hold them.
+core {order of Workspace $workspace} (List of PageId) {
+  (((workspace $pages) $top) in order after [] in (workspace $pages)) keep {not (_ is a space of workspace)}
+}.
+
+core {PageId $page is a space of Workspace $workspace} Boolean {(page of workspace) match [$none {false}, $some {(_ $content) is a space}]}.
+
+core {spaces of Workspace $workspace} (List of PageId) {((workspace $pages) $top) keep {_ is a space of workspace}}.
+
+# The space of a page, or nothing for a page at the top without one.
+core {space of PageId $page in Workspace $workspace} PageId? {
+  first of ((way to page in workspace) followed by [page]) → top.
+  top match [
+    $none {nothing},
+    $some {(_ is a space of workspace) match [$true {top}, $false {nothing}]}
+  ]
+}.
 
 core {place of PageId $page in Workspace $workspace} PagePlace {
   PagePlace [
@@ -317,6 +342,66 @@ core {
   ]
 }.
 
+# A new space goes after everything at the top.
+core {adding a space PageId $page in Workspace $workspace} WorkspaceChange {
+  WorkspaceChange [
+    $inserted [
+      $place (end of nothing in workspace),
+      $pages [
+        PageTree [
+          $id page,
+          $content (Page [
+            $name "",
+            $icon nothing,
+            $kind (PageKind [$space (BackgroundColor [$purple nothing])]),
+            $cover nothing,
+            $isLocked false
+          ]),
+          $inside []
+        ]
+      ]
+    ]
+  ]
+}.
+
+core {giving the space PageId $page BackgroundColor $color in Workspace $workspace} WorkspaceChange {
+  changing page into (((page of workspace)! $content) with [$kind (PageKind [$space color])]) in workspace
+}.
+
+core {favorites with (List of PageId) $after in Workspace $workspace} WorkspaceChange? {
+  workspace $favorites → before.
+  (before equals after) match [
+    $true {nothing},
+    $false {WorkspaceChange [$favored [$before before, $after after]]}
+  ]
+}.
+
+# A favorite right before another one.
+core {favorite PageId $page before PageId $next in Workspace $workspace} WorkspaceChange? {
+  workspace $favorites → favorites.
+  (((favorites contains page) and (favorites contains next)) and (not (page equals next))) match [
+    $false {nothing},
+    $true {
+      favorites with (flattened ((favorites keep {not (_ equals page)}) map {(_ equals next) match [$true {[page, next]}, $false {[_]}]})) in workspace
+    }
+  ]
+}.
+
+# A favorite one place up or down.
+core {favorite PageId $page moved up Boolean $isUp in Workspace $workspace} WorkspaceChange? {
+  isUp match [$true {workspace $favorites}, $false {reversed (workspace $favorites)}] → order.
+  (item before page in order) match [
+    $none {nothing},
+    $some {
+      _ → other.
+      order map {
+        (_ equals page) match [$true {other}, $false {(_ equals other) match [$true {page}, $false {_}]}]
+      } → moved.
+      favorites with (isUp match [$true {moved}, $false {reversed moved}]) in workspace
+    }
+  ]
+}.
+
 core {changing PageId $page into Page $after in Workspace $workspace} WorkspaceChange {
   WorkspaceChange [$changed [$page page, $before ((page of workspace)! $content), $after after]]
 }.
@@ -383,8 +468,11 @@ core {restoring Trashed $trashed in Workspace $workspace} WorkspaceChange {
   WorkspaceChange [$restored [$trashed trashed, $place (place for trashed in workspace)]]
 }.
 
-# Whether a page can go inside another one: not inside itself.
-core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolean {not (parent is in [page] of (workspace $pages))}.
+# Whether a page can go inside another one: not inside itself, and a space inside none.
+core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolean {
+  (parent equals nothing) or (not (page is a space of workspace)) → hasPlace.
+  hasPlace and (not (parent is in [page] of (workspace $pages)))
+}.
 
 core {moving PageId $page to PagePlace $place in Workspace $workspace} WorkspaceChange? {
   place of page in workspace → from.

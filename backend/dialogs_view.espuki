@@ -36,7 +36,7 @@ import "sheets_view.espuki".
 
 import "page_names.espuki" only [{icon of _}, {name of _ in _}].
 
-import "tree_view.espuki" only [{opening of dialog _}].
+import "tree_view.espuki" only [{sign of the space _}, {opening of dialog _}].
 
 import "workspace.espuki".
 
@@ -87,7 +87,8 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
 core {adding PageKind $kind inside PageId? $parent} AppEvent {AppEvent [$added [$inside parent, $kind kind]]}.
 
 # The kinds of page, as the menu of `+` of the original. A file makes a page at the top.
-core {new page inside PageId? $parent in Labels $labels} (Html of AppEvent) {
+core {new page inside PageId? $parent in App $app} (Html of AppEvent) {
+  app $labels → labels.
   sheet (labels $newPage) in labels around [
     $ul [$class "actions"] [
       action (labels $document) shown as "📄" sending (adding (PageKind [$document nothing]) inside parent),
@@ -95,7 +96,7 @@ core {new page inside PageId? $parent in Labels $labels} (Html of AppEvent) {
       action (labels $board) shown as "▥" sending (adding (PageKind [$board nothing]) inside parent),
       action (labels $calendar) shown as "▤" sending (adding (PageKind [$calendar nothing]) inside parent)
     ],
-    (parent equals nothing) match [
+    (parent equals (chosen space in app)) match [
       $true {
         widget (url "files.js") showing (json from (FileWidget [
           $picker [
@@ -163,7 +164,7 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
   small letters of search → wanted.
-  (order of workspace) keep {
+  ((spaces of workspace) followed by (order of workspace)) keep {
     (page can go inside (_) in workspace) and ((small letters of (name of ((_ of workspace)! $content) in labels)) has wanted)
   } → places.
   sheet (labels $movePageTo) in labels around [
@@ -181,6 +182,103 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
         ]
       })
     ]
+  ]
+}.
+
+# --- Spaces and favorites ---
+
+core {space PageId? $space in App $app} (Item of AppEvent) {
+  app $labels → labels.
+  (space equals (chosen space in app)) → isChosen.
+  $li [$key (space match [$none {"-"}, $some {U8String of _}])] [
+    $button [
+      $class ["wide", "chosen" when isChosen],
+      $ariaPressed isChosen,
+      $onclick (AppEvent [$choseSpace space])
+    ] (space match [
+      $none {[$span [$class "action-icon", $ariaHidden true] "⌂", text (labels $noSpace)]},
+      $some {
+        (_ of (app $workspace))! $content → content.
+        [sign of the space content, text (name of content in labels)]
+      }
+    ])
+  ]
+}.
+
+core {spaces in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  spaces of (app $workspace) → spaces.
+  sheet (labels $spaces) in labels around [
+    $ul [$class "actions"] [
+      space nothing in app,
+      group of (spaces map {space _ in app}),
+      action (labels $createSpace) shown as "+" sending (AppEvent [$addedSpace nothing])
+    ]
+  ]
+}.
+
+core {menu of the space PageId $space in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (space of (app $workspace)) match [
+    $none {no html},
+    $some {
+      _ $content → content.
+      sheet (name of content in labels) in labels around [
+        $ul [$class "actions"] [
+          action (labels $renameSpace) shown as "✏️" sending (opening of dialog (Dialog [$rename [$page space, $name (content $name)]])),
+          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$page space, $search ""]])),
+          action (labels $spaceColor) shown as "🎨" sending (opening of dialog (Dialog [$spaceColor space])),
+          action (labels $duplicateSpace) shown as "⎘" sending (AppEvent [$duplicated space]),
+          action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp space]),
+          action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown space]),
+          action (labels $collapsePages) shown as "▸" sending (AppEvent [$collapsedAll space]),
+          action (labels $deleteSpace) shown as "🗑️" sending (opening of dialog (Dialog [$deleteSpace space]))
+        ]
+      ]
+    }
+  ]
+}.
+
+core {color of the space in Labels $labels} (Html of AppEvent) {
+  sheet (labels $spaceColor) in labels around [
+    $div [$class "swatches"] ((backgrounds in labels) map {
+      _ → named.
+      $button [
+        $class [
+          "swatch",
+          ["background", (named $color) match {U8String of (_ $name)}] separated by "-"
+        ],
+        $ariaLabel (named $name),
+        $title (named $name),
+        $onclick (AppEvent [$coloredSpace (named $color)])
+      ] ""
+    })
+  ]
+}.
+
+core {order of the favorites in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  sheet (labels $sortFavorites) in labels around [
+    $ul [$class "actions"] (((app $workspace) $favorites) map {
+      _ → page.
+      (page of (app $workspace))! $content → content.
+      name of content in labels → name.
+      $li [$key (U8String of page), $class "option-row"] [
+        $span [$class "choice"] [$span [$ariaHidden true] ([icon of content, " "] separated by ""), text name],
+        $button [
+          $class "icon",
+          $ariaLabel ([labels $moveUp, name] separated by ": "),
+          $title (labels $moveUp),
+          $onclick (AppEvent [$shiftedFavorite [$page page, $isUp true]])
+        ] "↑",
+        $button [
+          $class "icon",
+          $ariaLabel ([labels $moveDown, name] separated by ": "),
+          $title (labels $moveDown),
+          $onclick (AppEvent [$shiftedFavorite [$page page, $isUp false]])
+        ] "↓"
+      ]
+    })
   ]
 }.
 
@@ -310,7 +408,7 @@ core {dialog of App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $dialog) match [
     $nothing {no html},
-    $create {new page inside _ in labels},
+    $create {new page inside _ in app},
     $menu {menu of _ in app},
     $rename {rename (_ $name) in labels},
     $icon {icon picker with (_ $search) in labels},
@@ -327,7 +425,14 @@ core {dialog of App $app} (Html of AppEvent) {
     $theme {theme choices with ((app $settings) $theme) in labels},
     $cover {cover of _ in labels},
     $export {export with (_ $file) in labels},
-    $find {search for _ in app}
+    $find {search for _ in app},
+    $spaces {spaces in app},
+    $space {menu of the space _ in app},
+    $spaceColor {color of the space in labels},
+    $deleteSpace {
+      question (labels $deleteSpaceQuestion) with (labels $deleteSpaceHint) answered by (labels $deleteSpace) sending (AppEvent [$trashed _]) in labels
+    },
+    $favorites {order of the favorites in app}
   ]
 }.
 

@@ -171,6 +171,88 @@ const tests = {
     await now.app.stop();
   },
 
+  async 'should change the width of the tree and the order of the favorites, and keep both'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const { page } = now;
+    for (const name of ['One', 'Two']) {
+      await add(page, name);
+      await inMenu(page, name, 'Add to Favorites');
+    }
+    const favorites = (shown) => shown.all((node) => node.localName === 'section' && node.getAttribute('aria-label') === 'Favorites')[0]?.querySelectorAll('.page-text').map((name) => name.textContent).join();
+    await page.until(() => favorites(page) === 'One,Two', 'the favorites');
+    const rows = page.all((node) => node.localName === 'section' && node.getAttribute('aria-label') === 'Favorites')[0].querySelectorAll('.row');
+    rows[1].dispatch('dragstart');
+    rows[0].dispatch('drop');
+    await page.until(() => favorites(page) === 'Two,One', 'the other order');
+    // The same without a pointer.
+    page.press('Order of the favorites');
+    await page.until(() => page.offers('Move down: Two'), 'the list of the favorites');
+    page.press('Move down: Two');
+    await page.until(() => favorites(page) === 'One,Two', 'the first order');
+    page.press('Close');
+    const [edge] = page.all('.tree-edge');
+    edge.dispatch('pointerdown', { clientX: 268, pointerId: 1 });
+    edge.dispatch('pointermove', { clientX: 330, pointerId: 1 });
+    edge.dispatch('pointerup', { clientX: 330, pointerId: 1 });
+    edge.dispatch('keydown', { key: 'ArrowLeft', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false });
+    now = await again(now, folder);
+    await now.page.until(() => now.page.all('.tree-edge').length === 1, 'the edge');
+    assert.equal(now.page.all('.tree-edge')[0].getAttribute('aria-valuenow'), '314');
+    assert.equal(favorites(now.page), 'One,Two');
+    await now.app.stop();
+  },
+
+  async 'should keep pages in spaces'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const { page } = now;
+    await add(page, 'One');
+    page.press('Workspace');
+    await page.until(() => page.offers('Create Space'), 'the spaces');
+    page.press('Create Space');
+    await page.until(() => page.dialog()?.querySelector('input'), 'the name of the space');
+    const field = page.dialog().querySelector('input');
+    field.value = 'Work';
+    field.dispatch('input');
+    field.parentNode.dispatch('submit');
+    await page.until(() => page.offers('Work') && page.tree().length === 0, 'the empty space');
+    await page.add();
+    await page.until(() => page.field('Page name').value === '', 'the new page');
+    page.fill('Page name', 'Plan');
+    await page.until(() => page.tree().join() === 'Plan', 'the page of the space');
+    // The other pages are where they were, and a page opens its space.
+    page.press('Work');
+    await page.until(() => page.offers('Pages without a space'), 'the spaces');
+    page.press('Pages without a space');
+    await page.until(() => page.tree().join() === 'One,Getting started', 'the pages without a space');
+    await inMenu(page, 'One', 'Move to');
+    await page.until(() => page.dialog()?.textContent.includes('Work'), 'the places');
+    page.dialog().querySelectorAll('button').find((button) => button.textContent.endsWith('Work')).dispatch('click');
+    await page.until(() => page.tree().join() === 'Getting started', 'the page in the space');
+    page.key('[', { ctrlKey: true });
+    page.key('p', { ctrlKey: true });
+    await page.until(() => page.dialog()?.textContent.includes('Plan'), 'the last pages');
+    page.dialog().querySelectorAll('.found').find((item) => item.textContent.includes('Plan')).dispatch('click');
+    await page.until(() => page.tree().join() === 'Plan,One', 'the space of the page');
+    now = await again(now, folder);
+    assert.deepEqual(now.page.tree(), ['Plan', 'One']);
+    // A copy has the pages of the space, and a space goes to the trash with them.
+    now.page.press('Manage Space');
+    await now.page.until(() => now.page.dialog(), 'the menu of the space');
+    now.page.dialog().querySelectorAll('button').find((button) => button.textContent.endsWith('Duplicate Space')).dispatch('click');
+    await now.page.until(() => now.page.offers('Work (copy)'), 'the copy');
+    assert.deepEqual(now.page.tree(), ['Plan', 'One']);
+    now.page.press('Manage Space');
+    await now.page.until(() => now.page.dialog(), 'the menu of the copy');
+    now.page.dialog().querySelectorAll('button').find((button) => button.textContent.endsWith('Delete Space')).dispatch('click');
+    await now.page.until(() => now.page.has('All the pages of this space go to the trash.'), 'the question');
+    now.page.press('Delete Space');
+    await now.page.until(() => now.page.offers('Workspace'), 'no space');
+    assert.equal((await pageFiles(folder)).length, 5);
+    await now.app.stop();
+  },
+
   async 'should restore and delete all the pages of the trash'() {
     const folder = await newFolder();
     const { app, page } = await open(folder);

@@ -1,5 +1,9 @@
 # The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
 # a pointer that hovers, a right click or a drag.
+import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
+
+import "types" only [{_ in _}].
+
 import "page_names.espuki" only [{name of _ in _}, {icon of _}].
 
 import "html/html.espuki".
@@ -86,18 +90,66 @@ core {favorite PageId $page in App $app} (Item of AppEvent) {
   app $labels → labels.
   ((page of (app $workspace))! $content) → content.
   $li [$key (U8String of page)] [
-    $div [$class "row"] [
+    $div [
+      $class "row",
+      $draggable true,
+      $ondragstart (AppEvent [$dragged page]),
+      $ondrop (AppEvent [$droppedOnFavorite page])
+    ] [
       row of page as content chosen ((page in (app $shown)) equals page) in labels,
       buttons of page called (name of content in labels) in labels
     ]
   ]
 }.
 
+# The icon of a space on its color.
+core {sign of the space Page $space} (Html of Never) {
+  ($space in (space $kind)) match [$none {"gray"}, $some {_ match {U8String of (_ $name)}}] → color.
+  $span [
+    $class ["space-sign", ["background", color] separated by "-"],
+    $ariaHidden true
+  ] (icon of space)
+}.
+
+# The name of the space whose pages the tree shows, which opens the list of all of them.
+core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  opening of dialog (Dialog [$spaces nothing]) → choosing.
+  space match [
+    $none {
+      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [$h2 [] (labels $workspace), $span [$ariaHidden true] "▾"]
+    },
+    $some {
+      (_ of (app $workspace))! $content → content.
+      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [
+        sign of the space content,
+        $h2 [] (name of content in labels),
+        $span [$ariaHidden true] "▾"
+      ]
+    }
+  ]
+}.
+
+# The width that the tree has until somebody changes it.
+core {usual width of the tree} NaturalNumber {268}.
+
+# @contract tree-edge
+Struct [$width NaturalNumber, $name U8String] → TreeEdge.
+
+core {edge of the tree in App $app} (Html of AppEvent) {
+  TreeEdge [
+    $width (((app $settings) $treeWidth) match [$none {usual width of the tree}, $some {_}]),
+    $name ((app $labels) $sidebarWidth)
+  ] → edge.
+  $div [$class "not-small"] (widget (url "edge.js") showing edge sending NaturalNumber as {AppEvent [$widenedTree _]})
+}.
+
 core {tree of App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
   workspace $favorites → favorites.
-  (workspace $pages) $top → top.
+  chosen space in app → space.
+  (pages inside space of workspace) keep {not (_ is a space of workspace)} → top.
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
     $header [] [
       $strong [] (labels $appName),
@@ -116,17 +168,39 @@ core {tree of App $app} (Html of AppEvent) {
     ((length of favorites) greater than 0) match [
       $false {no html},
       $true {
-        $section [$ariaLabel (labels $favorites)] [$h2 [] (labels $favorites), $ul [] (favorites map {favorite _ in app})]
+        $section [$ariaLabel (labels $favorites)] [
+          $div [$class "section-head"] [
+            $h2 [] (labels $favorites),
+            ($button [
+              $class "icon",
+              $ariaLabel (labels $sortFavorites),
+              $title (labels $sortFavorites),
+              $onclick (opening of dialog (Dialog [$favorites nothing]))
+            ] "⋯") when ((length of favorites) greater than 1)
+          ],
+          $ul [] (favorites map {favorite _ in app})
+        ]
       }
     ],
     $section [$class "workspace", $ariaLabel (labels $workspace)] [
       $div [$class "section-head"] [
-        $h2 [] (labels $workspace),
+        head of the pages of space in app,
+        space match [
+          $none {no html},
+          $some {
+            $button [
+              $class "icon",
+              $ariaLabel (labels $manageSpace),
+              $title (labels $manageSpace),
+              $onclick (opening of dialog (Dialog [$space _]))
+            ] "⋯"
+          }
+        ],
         $button [
           $class "icon",
           $ariaLabel (labels $newPage),
           $title (labels $newPage),
-          $onclick (opening of dialog (Dialog [$create nothing]))
+          $onclick (opening of dialog (Dialog [$create space]))
         ] "+"
       ],
       ((length of top) equals 0) match [
@@ -141,6 +215,7 @@ core {tree of App $app} (Html of AppEvent) {
     $footer [] [
       $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [$span [$ariaHidden true] "🗑️ ", text (labels $trash)],
       $button [$class "wide", $onclick (opening of dialog (Dialog [$theme nothing]))] [$span [$ariaHidden true] "🌗 ", text (labels $theme)]
-    ]
+    ],
+    edge of the tree in app
   ]
 }.

@@ -55,6 +55,14 @@ core {document called U8String $name} Page {
   ]
 }.
 
+core {with space} Workspace {
+  sample → given.
+  given doing (adding a space (page "s") in given) → added.
+  added doing (renaming (page "s") to "s" in added)
+}.
+
+core {favorites} Workspace {((sample marking "b") marking "d") marking "e"}.
+
 core {cases} (List of Case) {
   sample → given.
   [
@@ -68,6 +76,21 @@ core {cases} (List of Case) {
     it should "restore a page at the end when the one before it is gone" giving (seen (((given throwing away "c") throwing away "b") restoring "c")) as "a(c(d)) e |  | b",
     it should "restore a page at the top when the one around it is gone" giving (seen (((given throwing away "d") throwing away "a") restoring "d")) as "e d |  | a(b c)",
     it should "delete a page of the trash" giving (seen ((given throwing away "b") doing (WorkspaceChange [$deleted ((given throwing away "b") $trash)]))) as "a(c(d)) e |  | ",
+    it should "keep a space at the top" giving (seen ((with space) trying (moving (page "s") to (end of (page "a") in (with space)) in (with space)))) as "a(b c(d)) e s |  | ",
+    it should "move a page to a space" giving (seen ((with space) trying (moving (page "b") to (end of (page "s") in (with space)) in (with space)))) as "a(c(d)) e s(b) |  | ",
+    it should "refuse a space inside a page" giving (((with space) after (WorkspaceChange [
+      $moved [
+        $pages [page "s"],
+        $from (place of (page "s") in (with space)),
+        $to (end of (page "a") in (with space))
+      ]
+    ])) match [$none {"refused"}, $some {seen _}]) as "refused",
+    it should "leave the spaces out of the order of the pages" giving ((order of (with space)) map {U8String of _}; separated by " ") as "a b c d e",
+    it should "take the pages of a space along to the trash" giving (seen (((with space) trying (moving (page "b") to (end of (page "s") in (with space)) in (with space))) throwing away "s")) as "a(c(d)) e |  | s(b)",
+    it should "put a favorite before another one" giving (seen ((favorites) trying (favorite (page "e") before (page "b") in (favorites)))) as "a(b c(d)) e | e b d | ",
+    it should "move a favorite up" giving (seen ((favorites) trying (favorite (page "e") moved up true in (favorites)))) as "a(b c(d)) e | b e d | ",
+    it should "move a favorite down" giving (seen ((favorites) trying (favorite (page "b") moved up false in (favorites)))) as "a(b c(d)) e | d b e | ",
+    it should "keep the first favorite there" giving (seen ((favorites) trying (favorite (page "b") moved up true in (favorites)))) as "a(b c(d)) e | b d e | ",
     it should "move a page inside another one" giving (seen (given trying (moving (page "e") to (end of (page "c") in given) in given))) as "a(b c(d e)) |  | ",
     it should "move a page before another one" giving (seen (given trying (moving (page "c") to (place before (page "b") in given) in given))) as "a(c(d) b) e |  | ",
     it should "not move a page inside itself" giving (seen (given trying (moving (page "a") to (end of (page "d") in given) in given))) as "a(b c(d)) e |  | ",

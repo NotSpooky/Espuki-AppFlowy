@@ -215,6 +215,7 @@ windows, processes or paths.
 | `media.js` | The images and files that the page has, and the ones that it sends |
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
+| `edge.js` | The edge of the tree, which changes its width |
 | `keys.js` | The shortcuts of the whole app |
 | `save_file.js` | A button that gives the person a file of theirs again |
 | `files.js` | Reads a CSV file of the person, and gives them one |
@@ -280,6 +281,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file |
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
 | `picture-widget` | What `cell_view.espuki` gives to `ui/picture.js` |
+| `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |
 | `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |
 | `database-parts` | The parts with the names of blocks that `editor_view.espuki` gives and `ui/editor.js` puts in the blocks of databases |
