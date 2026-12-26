@@ -21,7 +21,12 @@ import "optionals" only [{_ has a value}].
 
 import "signs.espuki" only [{viewer words in _}, ViewerWords, {drawing of _}].
 
-import "sheets_view.espuki" only [{switch _ on _ sending _}, {reminders with _ for a time _ as _ in _ sending _}].
+import "sheets_view.espuki" only [
+  {switch _ on _ sending _},
+  {reminders with _ for a time _ as _ in _ sending _},
+  {wide button _ beside _ sending _},
+  {wide link _ beside _ to _}
+].
 
 import "reminder_times.espuki" only [{_ with the time _}, {morning}].
 
@@ -570,20 +575,15 @@ core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
     $p [$class ["quiet", "address"]] (content match [$none {address}, $some {name of _ in labels}]),
     page match [
       $some {
-        $button [$class "wide", $onclick (AppEvent [$opened _])] [$span [$class "action-icon"] [drawing of "↗"], text (labels $openLink)]
+        wide button (labels $openLink) beside "↗" sending (AppEvent [$opened _])
       },
       $none {
-        $a [
-          $class ["wide", "button"],
-          $href (url address),
-          $target "_blank",
-          $rel "noopener noreferrer"
-        ] [$span [$class "action-icon"] [drawing of "↗"], text (labels $openLink)]
+        wide link (labels $openLink) beside "↗" to (url address)
       }
     ],
     (copy button for address called (labels $copyLink) in labels) when (page equals nothing),
-    $button [$class "wide", $onclick (doing (EditorCommand [$editedLink nothing]))] [$span [$class "action-icon"] [drawing of "✎"], text (labels $editLink)],
-    $button [$class "wide", $onclick (doing (EditorCommand [$unlinked nothing]))] [$span [$class "action-icon"] [drawing of "⛓"], text (labels $removeLink)]
+    wide button (labels $editLink) beside "✎" sending (doing (EditorCommand [$editedLink nothing])),
+    wide button (labels $removeLink) beside "⛓" sending (doing (EditorCommand [$unlinked nothing]))
   ]
 }.
 

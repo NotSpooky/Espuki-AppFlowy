@@ -33,7 +33,7 @@ core {
 
 core {action U8String $name shown as Icon $icon sending (Type $event) $sent} (Item of event) {
   $li [] [
-    $button [$class "wide", $onclick sent] [$span [$class "action-icon"] [drawing of icon], text name]
+    wide button name beside icon sending sent
   ]
 }.
 
@@ -173,4 +173,33 @@ core {
     $title name,
     $onclick sent
   ] [drawing of sign]
+}.
+
+# A button with a sign before its words.
+core {
+  button U8String $name beside U8String $sign as (Type $style) $class sending (Type $event) $sent
+} (Html of event) {$button [$class class, $onclick sent] [drawing of sign, $span [] name]}.
+
+# The same as wide as a menu, where the signs of all the lines have the same width.
+core {
+  wide button U8String $name beside (Type $drawn) $sign sending (Type $event) $sent
+} (Html of event) {
+  $button [$class "wide", $onclick sent] [$span [$class "action-icon"] [drawing of sign], text name]
+}.
+
+# The same for one of some choices.
+core {
+  wide button U8String $name beside (Type $drawn) $sign chosen Boolean $isChosen sending (Type $event) $sent
+} (Html of event) {
+  $button [$class ["wide", "chosen" when isChosen], $ariaPressed isChosen, $onclick sent] [$span [$class "action-icon"] [drawing of sign], text name]
+}.
+
+# A link that looks like the other lines of its menu, and opens beside the app.
+core {wide link U8String $name beside U8String $sign to Url $address} (Html of Never) {
+  $a [
+    $class ["wide", "button"],
+    $href address,
+    $target "_blank",
+    $rel "noopener noreferrer"
+  ] [$span [$class "action-icon"] [drawing of sign], text name]
 }.

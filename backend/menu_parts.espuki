@@ -5,8 +5,6 @@ import "types" only [{_ in _}].
 
 import "colors.espuki" only [{color from _}, OwnColor].
 
-import "signs.espuki" only [{drawing of _}].
-
 import "state.espuki" only [AppEvent].
 
 import "labels.espuki" only [Labels].
@@ -20,6 +18,10 @@ import "editor_commands.espuki" only [EditorCommand].
 import "html:widgets.espuki" only [{widget _ showing _ sending _ as _}, {widget _ showing _}].
 
 import "html:html.espuki".
+import "sheets_view.espuki" only [
+  {wide button _ beside _ sending _},
+  {wide button _ beside _ chosen _ sending _}
+].
 
 core {doing EditorCommand $command} AppEvent {AppEvent [$command command]}.
 
@@ -36,7 +38,7 @@ core {
 
 core {choice KindChoice $choice chosen Boolean $isChosen sending AppEvent $event} (Item of AppEvent) {
   $li [] [
-    $button [$class ["wide", "chosen" when isChosen], $ariaPressed isChosen, $onclick event] [$span [$class "action-icon"] [drawing of (choice $icon)], text (choice $name)]
+    wide button (choice $name) beside (choice $icon) chosen isChosen sending event
   ]
 }.
 
@@ -44,7 +46,7 @@ core {
   block action U8String $name shown as U8String $icon doing EditorCommand $command
 } (Item of AppEvent) {
   $li [] [
-    $button [$class "wide", $onclick (doing command)] [$span [$class "action-icon"] [drawing of icon], text name]
+    wide button name beside icon sending (doing command)
   ]
 }.
 
