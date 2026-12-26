@@ -640,7 +640,7 @@ core {Line $line up to its end after (List of Token) $rest} (reading of Line) {
         $succeeded {
           _ match [
             $end {succeeded with (line before rest)},
-            $rowLine {(FormulaMistake [$misplaced (token $text)]) for token},
+            $rowLine {misplaced token},
             $change {
               ((_ of line at token before (rest after a token))) match [$failed {failed with _}, $succeeded {(_ $value) up to its end after (_ $rest)}]
             },
@@ -761,7 +761,7 @@ core {LineChange $change of Line $line at Token $token before (List of Token) $r
     $tag {
       _ $hasParentheses → hasParentheses.
       ((line $tag) equals nothing) match [
-        $false {(FormulaMistake [$misplaced (token $text)]) for token},
+        $false {misplaced token},
         $true {
           (words argument after rest for token in (around with [$look (plain look)])); then {
             _ → read.
@@ -793,7 +793,7 @@ core {
         $false {(mistake of last in the group of token until end)},
         $true {
           ((read $value) $tag) match [
-            $some {(FormulaMistake [$misplaced ((_ $token) $text)]) for (_ $token)},
+            $some {misplaced (_ $token)},
             $none {succeeded with ((parts of (read $value)) before ((read $rest) after a token))}
           ]
         }
@@ -804,15 +804,7 @@ core {
 
 # What is wrong when another token ends a group.
 core {mistake of Token $found in the group of Token $token until U8String $end} (Result of Never or FormulaProblem) {
-  ((found $text) equals "$") match [
-    $true {(FormulaMistake [$dollar nothing]) for found},
-    $false {
-      (["", "}", "\\right", "\\end"] contains (found $text)) match [
-        $true {(FormulaMistake [$unpaired [$sign (token $text), $partner end]]) for token},
-        $false {(FormulaMistake [$misplaced (found $text)]) for found}
-      ]
-    }
-  ]
+  (["", "}", "\\right", "\\end"] contains (found $text)) match [$true {token unpaired with end}, $false {mistake of the lone found}]
 }.
 
 # What a command or a script takes: a group in braces, or the next part alone.
@@ -828,7 +820,7 @@ core {
       (meaning of token); then {
         _ match [
           $end {incomplete command},
-          [$rowLine, $change] {(FormulaMistake [$misplaced (token $text)]) for token},
+          [$rowLine, $change] {misplaced token},
           $part {
             _ → meaning.
             (around inside token until ""); then {parts for meaning of token before after in _}
@@ -1114,7 +1106,7 @@ core {
     },
     $middle {
       ((around $end) equals "\\right") match [
-        $false {(FormulaMistake [$misplaced (token $text)]) for token},
+        $false {misplaced token},
         $true {
           (fence after rest for token); then {
             _ → read.
@@ -1354,11 +1346,11 @@ core {WordsSoFar $before with the command Token $token before (List of Token) $r
     $failed {failed with _},
     $succeeded {
       _ match [
-        [$rowLine, $end] {(FormulaMistake [$misplaced (token $text)]) for token},
+        [$rowLine, $end] {misplaced token},
         $change {
           (_ equals (LineChange [$nothing nothing])) match [
             $true {succeeded with (before before rest)},
-            $false {(FormulaMistake [$misplaced (token $text)]) for token}
+            $false {misplaced token}
           ]
         },
         $part {
@@ -1450,7 +1442,7 @@ core {RowsSoFar $before with the cell Line $cell} (Result of RowsSoFar or Formul
       _ → tag.
       ((before $tag) equals nothing) match [
         $true {succeeded with (longer with [$tag tag])},
-        $false {(FormulaMistake [$misplaced ((tag $token) $text)]) for (tag $token)}
+        $false {misplaced (tag $token)}
       ]
     }
   ]
@@ -1490,7 +1482,7 @@ core {
           ((before $line) equals nothing) match [$true {line}, $false {TableLine [$double nothing]}] → drawn.
           (before with [$line drawn]) up to their end after (rest after a token) in around with cells hasCells
         },
-        $false {(FormulaMistake [$misplaced (token $text)]) for token}
+        $false {misplaced token}
       ]
     },
     $none {
@@ -1731,7 +1723,7 @@ core {end of the table U8String $name from Token $begin after (List of Token) $r
         _ → read.
         ((read $value) equals name) match [
           $true {succeeded with (read $rest)},
-          $false {(FormulaMistake [$unpaired [$sign (start $text), $partner end]]) for start}
+          $false {start unpaired with end}
         ]
       }
     }
@@ -1813,15 +1805,7 @@ core {mistake of Token $found without a group} (Result of Never or FormulaProble
     [$key "}", $value "{"],
     [$key "\\right", $value "\\left"],
     [$key "\\end", $value "\\begin"]
-  ]; (_ at (found $text)) match [
-    $some {(FormulaMistake [$unpaired [$sign (found $text), $partner _]]) for found},
-    $none {
-      ((found $text) equals "$") match [
-        $true {(FormulaMistake [$dollar nothing]) for found},
-        $false {(FormulaMistake [$misplaced (found $text)]) for found}
-      ]
-    }
-  ]
+  ]; (_ at (found $text)) match [$some {found unpaired with _}, $none {mistake of the lone found}]
 }.
 
 # The parts of a formula with its lines. One line alone needs no table.
@@ -1838,4 +1822,14 @@ core {lines of RowsSoFar $read} (List of FormulaPart) {
       [plain (PartShape [$table (table with [$style nothing])])]
     }
   ]
+}.
+
+# A token where it cannot be.
+core {misplaced Token $token} (Result of Never or FormulaProblem) {(FormulaMistake [$misplaced (token $text)]) for token}.
+
+core {Token $token unpaired with U8String $partner} (Result of Never or FormulaProblem) {(FormulaMistake [$unpaired [$sign (token $text), $partner partner]]) for token}.
+
+# What is wrong with a token that nothing expects.
+core {mistake of the lone Token $found} (Result of Never or FormulaProblem) {
+  ((found $text) equals "$") match [$true {(FormulaMistake [$dollar nothing]) for found}, $false {misplaced found}]
 }.
