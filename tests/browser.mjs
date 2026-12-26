@@ -759,10 +759,17 @@ const tests = {
 
   async 'should tick the box of a card of a board or a calendar, and open or drag the card from everywhere else'(open) {
     let page = await open();
-    const addBox = async () => {
-      await page.click('Add a new field');
-      await page.click('Checkbox');
-      await page.until("document.querySelector('.property .check') !== null", 'the box of the row');
+    // In the window of a row, which closes after it.
+    const addFields = async (...kinds) => {
+      for (const kind of kinds) {
+        const count = await page.run("document.querySelectorAll('.property').length");
+        await page.click('Add a new field');
+        await page.click(kind);
+        await page.until(`document.querySelectorAll('.property').length === ${count + 1}`, `the field ${kind}`);
+        // The menu of the new field is open.
+        if (await page.run("document.querySelectorAll('dialog').length") > 1) await page.press('Escape');
+        await page.pause(150);
+      }
       for (let presses = 0; presses < 3 && await page.run("document.querySelector('dialog') !== null"); presses += 1) {
         await page.press('Escape');
         await page.pause(150);
@@ -778,11 +785,14 @@ const tests = {
     const cards = () => page.run("[...document.querySelectorAll('.group .cards')].map((group) => [...group.querySelectorAll('.card')].map((card) => `${card.querySelector('.card-title').textContent} ${card.querySelector('.check').ariaChecked}`).join())");
 
     await page.add(BOARD, 'Work');
-    // A press on another field opens the row.
-    await page.click('css=.card .card-field');
+    await page.click('css=.card');
     await page.until("document.querySelector('.row-window') !== null", 'the row');
-    await addBox();
+    await addFields('Checkbox', 'Created at');
     await page.until("document.querySelectorAll('.card .check').length === 3", 'a box on each card');
+    // A press on another field opens the row.
+    await page.click('css=.card .card-field:last-child');
+    await page.until("document.querySelector('.row-window') !== null", 'the row');
+    await close();
     await page.click(await page.box(`${boxOf('.card')}.querySelector('.box')`));
     await page.becomes(cards, ['', 'Card 1 true,Card 2 false,Card 3 false', '', ''], 'The first box should be ticked.');
     assert.equal(await isOpen(), false);
@@ -817,7 +827,7 @@ const tests = {
     await page.hover('css=.day:nth-child(12)');
     await page.click('css=.day:nth-child(12) .new-event');
     await page.until("document.querySelector('.row-window') !== null", 'the new row');
-    await addBox();
+    await addFields('Checkbox');
     await page.until("document.querySelector('.day .event .check') !== null", 'the box of the event');
     // Two quick presses tick the box twice, and the day gets no new row, as it does with two presses beside the event.
     const box = await page.box(boxOf('.day .event'));
@@ -869,6 +879,49 @@ const tests = {
     await page.click(await page.box("document.querySelector('.chosen-day .event .check')"));
     await page.becomes(() => isTicked('.chosen-day .event'), 'true');
     assert.equal(await isOpen(), false);
+  },
+
+  async 'should take a card anywhere in a column of a board, and show where it goes'(open) {
+    const page = await open();
+    await page.add(BOARD, 'Work');
+    // The cards of each column. The one that a person drags is in braces where it goes.
+    const cards = () => page.run("[...document.querySelectorAll('.group .cards')].map((group) => [...group.childNodes].filter((card) => card.checkVisibility({ visibilityProperty: true })).map((card) => (card.matches('.going') ? `(${card.textContent})` : card.querySelector('.card-title').textContent)).join())");
+    const column = (place) => page.first('.group', place);
+    const titled = (name) => page.box(`[...document.querySelectorAll('.card-title')].find((title) => title.textContent === '${name}')`);
+    const drag = async (name, to, shown, after) => {
+      await page.drag(await titled(name), to, { whileHeld: () => page.becomes(cards, shown, 'The card should show where it goes.') });
+      await page.becomes(cards, after, 'The card should be where it showed.');
+    };
+    await page.becomes(cards, ['', 'Card 1,Card 2,Card 3', '', '']);
+    const [doing, done] = [await column(2), await column(3)];
+    // An empty column, far below its title, and one with a card, far below that card.
+    await drag('Card 1', { x: doing.x, y: 500 }, ['', 'Card 2,Card 3', '(Card 1)', ''], ['', 'Card 2,Card 3', 'Card 1', '']);
+    await drag('Card 2', { x: doing.x, y: 750 }, ['', 'Card 3', 'Card 1,(Card 2)', ''], ['', 'Card 3', 'Card 1,Card 2', '']);
+    // On another card, it goes before that one. Between two columns, it stays where it showed last.
+    await drag('Card 3', await titled('Card 2'), ['', '', 'Card 1,(Card 3),Card 2', ''], ['', '', 'Card 1,Card 3,Card 2', '']);
+    await drag('Card 1', { x: (doing.right + done.left) / 2, y: 600 }, ['', '', 'Card 3,Card 2,(Card 1)', ''], ['', '', 'Card 3,Card 2,Card 1', '']);
+    // Nothing shows for a card that stays, and nothing changes.
+    const undo = () => page.run("[...document.querySelectorAll('button')].filter((node) => node.ariaLabel === 'Undo').map((node) => node.ariaDisabled ?? String(node.disabled))");
+    const before = await undo();
+    await drag('Card 2', await titled('Card 1'), ['', '', 'Card 3,Card 2,Card 1', ''], ['', '', 'Card 3,Card 2,Card 1', '']);
+    assert.deepEqual(await undo(), before);
+    // Each column is as high as the highest one, also when that one is higher than the window.
+    await page.run("document.querySelector('.card').style.height = '2000px'");
+    const heights = await page.run("[...document.querySelectorAll('.group')].map((group) => group.getBoundingClientRect().height)");
+    assert(heights.every((height) => height === heights[0] && height > 2000), `The columns are ${heights.join(', ')} pixels high.`);
+
+    // A board in a document is only as high as its columns, and stays so while a card leaves the highest one.
+    await page.add(DOCUMENT, 'Words');
+    await choose(page, 'board');
+    await page.until("document.querySelectorAll('.document .card').length === 3", 'the board in the document');
+    const { x, bottom } = await column(2);
+    await drag('Card 1', { x, y: bottom - 5 }, ['', 'Card 2,Card 3', '(Card 1)', ''], ['', 'Card 2,Card 3', 'Card 1', '']);
+    await page.close();
+    // On a phone, its button for a new row has its words in one line.
+    const phone = await open(PHONE);
+    await phone.until("document.querySelector('.document .new-record') !== null", 'the board in the document');
+    const button = await phone.first('.document .new-record');
+    assert(button.bottom - button.top <= 48 && button.right <= PHONE.width, `The button is at ${JSON.stringify(button)}.`);
   },
 
   async 'should have nothing over what a person presses'(open) {

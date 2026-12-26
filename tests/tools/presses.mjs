@@ -48,7 +48,9 @@ export function use(random, node, others) {
     node.dispatch('click');
   } else {
     node.dispatch('dragstart', { dataTransfer: new Clipboard() });
-    others[random(others.length)].dispatch('drop');
+    const target = others[random(others.length)];
+    target.dispatch('dragenter');
+    target.dispatch('drop');
   }
 }
 

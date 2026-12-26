@@ -137,7 +137,7 @@ The paths in the column "Original" are short:
 | Calculations below a column | `rust/flowy-database2/src/services/calculations` | done | `arranging.espuki`, `databases.mjs` |
 | Several views of one database | `lib/plugins/database/tab_bar` | done | `tables.espuki`, `databases.mjs`. Grids, boards and calendars, and their order. The page opens at the first one, and the others are below it in the tree of pages, as in the original. The menu of a view, on its tab or in the tree, names, moves or deletes it |
 | Board: groups by options, checkbox, address and date | `rust/flowy-database2/src/services/group` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs` |
-| Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title. `browser.mjs`: a box on a card of a board or a calendar changes with a press, with the mouse, the keys or a finger, and the rest of the card opens the row. The card moves from its box too |
+| Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title. `browser.mjs`: a box on a card of a board or a calendar changes with a press, with the mouse, the keys or a finger, and the rest of the card opens the row. The card moves from its box too. It shows where it goes while a person drags it, over the whole height of a column. The field that groups the board is not on its cards, as in the original |
 | Groups: add, rename, move, hide, show and delete with the cards | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | done | `tables.espuki`, `databases.mjs`. Undo brings a group and its cards back at once |
 | Calendar: months, a new row on a day, dragging to another day, rows without a date, first day of the week | `lib/plugins/database/calendar` | done | `calendars.espuki`, `calendar.mjs`. Only months, as in the original. A press on a row opens its page and not a small window |
 | Page of a row: its fields and a document | `lib/plugins/database/widgets/row/row_detail.dart` | done | `databases.mjs`, `tables.espuki`: with an icon and a cover, in a window over the grid or in the whole page. A row of a database inside a document opens over the page of its database |
@@ -198,6 +198,8 @@ are corrected now. `tests/browser.mjs` checks most of them again when there is a
 | Cards on a phone had only the borders of their sides, and a box without the name of its field | It has no layout |
 | A grid with a chosen cell had a blue line around its whole area, in pieces | It has no layout |
 | On a phone, a press on the box or on the link of a card opened the row | It has no layout |
+| On a phone, the button for a new row of a board in a document had about one letter in each line | It has no layout |
+| A card that a person let go far below the title of an empty column went back, because the column was only as high as its cards | It has no layout |
 | On a phone, the mark of a day with rows was a list drawn over the number of the day. It is a dot below it, as in the original | It draws nothing |
 | The edge of the sidebar had no height after the new look, so nobody could drag it | It has no layout |
 | With three columns on a page, a drag of one edge changed the width of all of them | No test dragged the edge of a column of a page |

@@ -12,7 +12,7 @@ import "named_days.espuki" only [
 
 import "types" only [{_ in _}].
 
-import "grid_view.espuki" only [{face of _ in _ with _ in _}, {fields that show in _}].
+import "grid_view.espuki" only [{face of _ in _ with _ in _}, {fields of a card in _ placed by _}].
 
 import "columns.espuki" only [{cell of _ in _}, Column].
 
@@ -54,7 +54,6 @@ core {
   event RowId $row on Day $day of FieldId $field in TableEditor $editor in Labels $labels
 } (Html of TableEvent) {
   editor $database → database.
-  fields that show in editor → fields.
   $div [
     $class "event",
     $key (U8String of row),
@@ -66,7 +65,7 @@ core {
     $oncontextmenu (opening (TablePanel [$row row]))
   ] [
     time of row in ((field field of database)! $column),
-    face of row in database with (fields keep {not ((_ $id) equals field)}) in labels
+    face of row in database with (fields of a card in editor placed by field) in labels
   ]
 }.
 

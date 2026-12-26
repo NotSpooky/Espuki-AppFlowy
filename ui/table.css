@@ -153,10 +153,11 @@ textarea.title-text { display: block; field-sizing: content; }
 
 /* --- The board --- */
 
-.board { flex: 1; min-height: 160px; display: flex; align-items: flex-start; gap: var(--space-m); overflow: auto; padding: 0 0 24px; }
+/* Each group is as high as the board, or as the highest one, so a card can go below the last one of any of them. */
+.board { flex: 1; min-height: 160px; display: grid; grid-auto-flow: column; justify-content: start; gap: var(--space-m); overflow: auto; }
 
 /* A group has no background, as in the original. */
-.group { flex: none; width: var(--group); display: flex; flex-direction: column; gap: var(--space-s); }
+.group { width: var(--group); display: flex; flex-direction: column; gap: var(--space-s); padding-bottom: 24px; }
 
 .group > header { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--group-head); padding: 0 var(--space-m); }
 
@@ -169,6 +170,19 @@ textarea.title-text { display: block; field-sizing: content; }
 .card { display: flex; flex-wrap: wrap; align-items: flex-start; position: relative; margin: 0 var(--space-xs); background: var(--surface); border: 1px solid var(--card-edge); border-radius: var(--corner-s); box-shadow: var(--card-shadow); }
 
 .card:hover, .event:hover { background: linear-gradient(var(--hover), var(--hover)) var(--surface); }
+
+/* What a person drags is weaker, and shows where it goes, as in the original (ReorderFlexConfig of its package appflowy_board). */
+.card.dragged, .card.going { opacity: 0.4; }
+
+/* Its group stays as high as it was, so the pointer stays on a board that is only as high as its groups. */
+.card.gone { order: 1; visibility: hidden; }
+
+.cards:has(> .going) > .card.gone { display: none; }
+
+.going-look { display: contents; }
+
+/* The space over a card is of the card meanwhile, or the way between two of them would be the end of the group. */
+.board:has(.dragged) .card::before { content: ""; position: absolute; inset-inline: 0; inset-block-end: 100%; height: calc(var(--space-s) + 1px); }
 
 /* A press anywhere on it opens the row, and its title does it with the keys (`backend/grid_view.espuki`). */
 .card, .event { cursor: pointer; user-select: none; }
@@ -387,6 +401,9 @@ button:disabled { opacity: 0.45; cursor: default; }
   .view-bar { flex-direction: column; align-items: stretch; gap: 0; }
 
   .view-bar > * { min-height: 44px; }
+
+  /* In a document, the button for a new row is one of them, and goes below the others when there is no place beside them. */
+  .table-tools { flex-wrap: wrap; }
 
   .view { min-height: 40px; }
 

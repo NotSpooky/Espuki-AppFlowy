@@ -1,4 +1,8 @@
 # The board of a database: a column for each group with its cards. A card moves with a drag or with its menu.
+import "optionals" only [{_ has a value}].
+
+import "types" only [{_ in _}].
+
 import "cover_view.espuki" only [{cover _ in _}].
 
 import "signs.espuki" only [{drawing of _}].
@@ -18,7 +22,7 @@ import "database.espuki".
 import "grid_view.espuki" only [
   {face of _ in _ with _ in _},
   GridField,
-  {fields that show in _},
+  {fields of a card in _ placed by _},
   {name of _ in _}
 ].
 
@@ -95,23 +99,61 @@ core {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of 
 }.
 
 core {
+  look of the card RowId $row in Database $database with (List of GridField) $fields in Labels $labels
+} (Html of TableEvent) {
+  group of [
+    ((row row of database)! $cover) match [$none {no html}, $some {$div [$class "card-cover"] [cover _ in labels]}],
+    $div [$class "card-text"] [face of row in database with fields in labels]
+  ]
+}.
+
+# The card that a person drags, where it goes when they let it go. It is a place too, so nothing moves while the pointer stays on it.
+core {
+  dragged card at CardPlace $place of TableEditor $editor with (List of GridField) $fields in Labels $labels
+} (Html of TableEvent) {
+  $div [
+    $class "card going",
+    # Each place has its own one, so that the cards around it stay where they are.
+    $key (["place ", (place $before) match [$none {""}, $some {U8String of _}]] separated by ""),
+    $ondragenter (doing (TableAction [$draggedOver place]))
+  ] [
+    $div [$class "going-look", $inert true] [
+      look of the card (($card in (editor $dragged)!)! $row) in (editor $database) with fields in labels
+    ]
+  ]
+}.
+
+core {
   card RowId $row of Group $group in TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
   editor $database → database.
-  database $primary → primary.
-  ((row row of database)! $times) → times.
-  text of row with times in ((field primary of database)! $column) → title.
+  text of row with ((row row of database)! $times) in ((field (database $primary) of database)! $column) → title.
+  (editor $dragged) match [
+    $none {false},
+    $some {
+      ($card in _) match [
+        $none {false},
+        $some {((_ $row) equals row) and ((_ $group) equals (group $key))}
+      ]
+    }
+  ] → isDragged.
   $div [
-    $class "card",
+    $class [
+      "card",
+      "dragged" when isDragged,
+      "gone" when (isDragged match [$true {(place for the dragged card in editor) has a value}, $false {false}])
+    ],
     $key (U8String of row),
     $draggable true,
-    $ondragstart (doing (TableAction [$dragged (Dragged [$card [$row row, $group (group $key)]])])),
-    $ondrop (doing (TableAction [$droppedInGroup [$group (group $key), $before row]])),
+    $ondragstart (doing (TableAction [
+      $dragged (Dragged [$card (DraggedCard [$row row, $group (group $key), $over nothing])])
+    ])),
+    $ondragenter (doing (TableAction [$draggedOver (CardPlace [$group (group $key), $before row])])),
+    $ondragend (doing (TableAction [$dragEnded nothing])),
     $onclick (doing (TableAction [$rowOpened row])),
     $oncontextmenu (opening (TablePanel [$card [$row row, $group (group $key)]]))
   ] [
-    ((row row of database)! $cover) match [$none {no html}, $some {$div [$class "card-cover"] [cover _ in labels]}],
-    $div [$class "card-text"] [face of row in database with fields in labels],
+    look of the card row in database with fields in labels,
     $button [
       $class ["icon", "card-menu"],
       $ariaLabel ([labels $moreActions, title] separated by ": "),
@@ -129,9 +171,13 @@ core {
   length of rows → count.
   # Each time that the person asks for more adds the group to this list.
   (((length of ((editor $loaded) keep {_ equals key})) plus 1)! times (cards at once))! → limit.
+  (place for the dragged card in editor) match [
+    $none {nothing},
+    $some {((_ $group) equals key) match [$true {_}, $false {nothing}]}
+  ] → (CardPlace?) place.
   $section [
     $class "group",
-    $ondrop (doing (TableAction [$droppedInGroup [$group key, $before nothing]]))
+    $ondragenter (doing (TableAction [$draggedOver (CardPlace [$group key, $before nothing])]))
   ] [
     $header [] [
       $span [$class "group-name"] [title of key in editor in labels],
@@ -150,7 +196,18 @@ core {
         $onclick (opening (TablePanel [$group key]))
       ] [drawing of "⋯"]
     ],
-    $div [$class "cards"] ((first limit of rows) map {card _ of group in editor with fields in labels}),
+    $div [$class "cards"] (((first limit of rows) map {(RowId?) [$some _]}) followed by [(RowId?) of nothing]; map {
+      _ → next.
+      group of [
+        place match [
+          $none {no html},
+          $some {
+            ((_ $before) equals next) match [$true {dragged card at _ of editor with fields in labels}, $false {no html}]
+          }
+        ],
+        next match [$none {no html}, $some {card _ of group in editor with fields in labels}]
+      ]
+    }),
     ($button [$class "wide", $onclick (doing (TableAction [$loadedMore key]))] (labels $loadMore)) when (count greater than limit),
     $button [
       $class ["wide", "new-card"],
@@ -184,7 +241,6 @@ core {new group of FieldId $field in TableEditor $editor in Labels $labels} (Htm
 
 core {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   open view of editor → view.
-  fields that show in editor → fields.
   (editor $arranged) $groups → groups.
   groups keep {_ $isHidden} → hidden.
   ((view $settings) $grouping) match [
@@ -193,10 +249,13 @@ core {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
     },
     $some {
       _ $field → field.
+      fields of a card in editor placed by field → fields.
       $div [
         $class ["board", "compact" when ((view $settings) $isCompact)],
         $role "group",
-        $ariaLabel ((view $settings) $name)
+        $ariaLabel ((view $settings) $name),
+        # A card goes to the place that shows, wherever in the board the person lets it go.
+        $ondrop (doing (TableAction [$cardDropped nothing]))
       ] [
         group of ((groups keep {not (_ $isHidden)}) map {column _ of editor with fields in labels}),
         new group of field in editor in labels,

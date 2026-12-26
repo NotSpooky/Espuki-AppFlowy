@@ -494,8 +494,17 @@ const tests = {
     await page.until(() => page.board()[2] === 'Doing: Card 2', 'the card in its new group');
     const card = (name) => page.all((node) => node.getAttribute('class') === 'card' && node.textContent.includes(name))[0];
     card('Card 3').dispatch('dragstart');
+    card('Card 2').dispatch('dragenter');
+    await page.until(() => page.board()[2] === 'Doing: Card 3: Card 2', 'the card where it goes');
     card('Card 2').dispatch('drop');
+    await page.until(() => page.all('.going').length === 0, 'the end of the drag');
     await page.until(() => page.board()[2] === 'Doing: Card 3: Card 2', 'the dragged card before the other one');
+    // A drag that ends outside of the board changes nothing.
+    card('Card 3').dispatch('dragstart');
+    page.all('.group')[0].dispatch('dragenter');
+    await page.until(() => page.board()[0] === 'No Status: Card 3', 'the card in the first group');
+    page.all('.dragged')[0].dispatch('dragend');
+    await page.until(() => page.board().join() === 'No Status,To Do: Card 1,Doing: Card 3: Card 2,Done', 'the cards as before');
     page.fill('New group', 'Later').parentNode.dispatch('submit');
     await page.until(() => page.board()[4] === 'Later', 'a new group');
     page.press('Group', 0);
@@ -507,6 +516,43 @@ const tests = {
     await later.page.until(() => later.page.board().length > 0, 'the board again');
     assert.deepEqual(later.page.board(), board);
     await later.app.stop();
+  },
+
+  async 'should show each visible field on a card, but not the one that groups the board'() {
+    const { page, app } = await withNew('Board');
+    const seen = () => page.all('.card')[0].querySelectorAll('.card-field').map((field) => field.textContent);
+    // The window of the row has all of them.
+    const inWindow = async (act = async () => {}) => {
+      page.all('.card')[0].dispatch('click');
+      await page.until(() => page.all('.row-window').length === 1, 'the window of the row');
+      const names = page.all('.property').map((node) => node.childNodes[0].textContent);
+      await act();
+      page.press('Back to Board');
+      await page.until(() => page.all('.row-window').length === 0, 'the board');
+      return names;
+    };
+    assert.deepEqual(seen(), []);
+    await inWindow(async () => {
+      page.press('Add a new field');
+      await page.until(() => page.dialog(), 'the kinds of field');
+      page.press('Checkbox');
+      await page.until(() => page.all('.property').length === 2, 'the box of the row');
+    });
+    assert.deepEqual(seen(), ['Checkbox']);
+    // Hiding and showing the field that groups changes nothing on the cards.
+    for (const name of ['Hide property: Status', 'Show property: Status']) {
+      await page.inPanel('Properties', async () => {
+        page.press(name);
+        await page.until(() => !page.offers(name), 'the other state of the field');
+      });
+      assert.deepEqual(seen(), ['Checkbox']);
+    }
+    assert.deepEqual(await inWindow(), ['Status', 'Checkbox']);
+    // With another grouping, the field from before shows again.
+    await page.inPanel('Group by', async () => { page.press('Checkbox'); });
+    await page.until(() => seen().join() === 'To Do', 'the option in the place of the box');
+    assert.deepEqual(await inWindow(), ['Status', 'Checkbox']);
+    await app.stop();
   },
 
   async 'should delete a group with its cards, and bring both back at once'() {

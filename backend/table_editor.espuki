@@ -145,7 +145,13 @@ Sum [$atEnd Nothing, $before FieldId, $after FieldId] → FieldSpot.
 
 Sum [$atStart Nothing, $atEnd Nothing, $above RowId, $below RowId] → RowSpot.
 
-Sum [$row RowId, $field FieldId, $card (Struct [$row RowId, $group GroupKey])] → Dragged.
+# A place for a card: before another one of a group, or at its end.
+Struct [$group GroupKey, $before RowId?] → CardPlace.
+
+# A card with the place that it is over.
+Struct [$row RowId, $group GroupKey, $over CardPlace?] → DraggedCard.
+
+Sum [$row RowId, $field FieldId, $card DraggedCard] → Dragged.
 
 # What a calendar to pick days is for: a cell, or what a filter compares with.
 Sum [$cell CellPlace, $filter FilterSpot] → PickerPlace.
@@ -190,10 +196,13 @@ Sum [
   $monthShown Day,
   $dayChosen Day,
   $dragged Dragged,
-  # Before a row, a field or a card, or at the end of a group.
+  # Before a row or a field.
   $droppedOnRow RowId,
   $droppedOnField FieldId,
-  $droppedInGroup (Struct [$group GroupKey, $before RowId?]),
+  # The card that a person drags is over a place, or goes to the place that shows, or the drag ended without it.
+  $draggedOver CardPlace,
+  $cardDropped Nothing,
+  $dragEnded Nothing,
   $fieldAdded (Struct [$kind FieldKind, $name U8String, $spot FieldSpot]),
   $fieldNamed (Struct [$field FieldId, $name U8String]),
   $fieldMarked (Struct [$field FieldId, $icon IconName?]),
@@ -1084,6 +1093,30 @@ core {
         $some {moving row before _ in view}
       ] → moves.
       (editor with [$panel (no table panel), $dragged nothing]) doing (set followed by moves) at now
+    }
+  ]
+}.
+
+# Where the card that a person drags goes when they let it go, or nothing when it stays where it is.
+core {place for the dragged card in TableEditor $editor} CardPlace? {
+  (editor $dragged) match [
+    $none {nothing},
+    $some {
+      _ match [
+        [$row, $field] {nothing},
+        $card {
+          _ → card.
+          (first of ((editor $arranged) $groups) where {(_ $key) equals (card $group)}) match [$none {nothing}, $some {(_ $rows) beside (card $row) going up false}] → (RowId?) next.
+          (card $over) match [
+            $none {nothing},
+            $some {
+              _ → place.
+              ((place $before) equals ((RowId?) [$some (card $row)])) or ((place $before) equals next) → isBeside.
+              (((place $group) equals (card $group)) and isBeside) match [$true {nothing}, $false {place}]
+            }
+          ]
+        }
+      ]
     }
   ]
 }.

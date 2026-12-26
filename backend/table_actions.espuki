@@ -390,21 +390,29 @@ core {
         }
       ]
     },
-    $droppedInGroup {
+    $draggedOver {
       _ → place.
       (editor $dragged) match [
         $none {editor},
         $some {
           _ match [
-            $card {
-              _ → card.
-              editor moving the card of (card $row) from (card $group) to (place $group) before (place $before) at now
-            },
-            [$row, $field] {editor with [$dragged nothing]}
+            $card {editor with [$dragged (Dragged [$card (_ with [$over place])])]},
+            [$row, $field] {editor}
           ]
         }
       ]
     },
+    $cardDropped {
+      (place for the dragged card in editor) match [
+        $none {editor with [$dragged nothing]},
+        $some {
+          _ → place.
+          ($card in (editor $dragged)!)! → card.
+          editor moving the card of (card $row) from (card $group) to (place $group) before (place $before) at now
+        }
+      ]
+    },
+    $dragEnded {editor with [$dragged nothing]},
     $fieldAdded {
       _ → added.
       editor adding (added $kind) called (added $name) at (added $spot) at now
@@ -643,7 +651,9 @@ core {subject of TableAction $action} Subject? {
       $dragged,
       $droppedOnRow,
       $droppedOnField,
-      $droppedInGroup,
+      $draggedOver,
+      $cardDropped,
+      $dragEnded,
       $fieldAdded,
       $fieldTurned,
       $optionAdded,

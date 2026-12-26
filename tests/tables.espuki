@@ -278,13 +278,29 @@ core {no group} GroupKey {GroupKey [$none nothing]}.
 
 core {cards moved from GroupKey $from to GroupKey $to} TableAction {TableAction [$cardMoved [$row (row 0), $from from, $to to]]}.
 
+core {dragging the first card over CardPlace $place} TableEditor {
+  ((board start) then (TableAction [
+    $dragged (Dragged [$card (DraggedCard [$row (row 0), $group (option 0), $over nothing])])
+  ])) then (TableAction [$draggedOver place])
+}.
+
+core {dropping the first card at CardPlace $place} TableEditor {(dragging the first card over place) then (TableAction [$cardDropped nothing])}.
+
 core {cases of boards} (List of Case) {
   [
     # group_group_by_single_select, group_move_row_test, group_move_group_row_test
     it should "group by the first field with options" giving (board of (board start)) as " | A,B | C,DA | AE",
     it should "move a card to another group" giving (board of ((board start) then (cards moved from (option 0) to (option 1)))) as " | B | C,DA,A | AE",
     it should "take the option away in the group without one" giving (board of ((board start) then (cards moved from (option 0) to (no group)))) as "A | B | C,DA | AE",
-    it should "drop a card before another one" giving (board of (((board start) then (TableAction [$dragged (Dragged [$card [$row (row 0), $group (option 0)]])])) then (TableAction [$droppedInGroup [$group (option 1), $before (row 3)]]))) as " | B | C,A,DA | AE",
+    it should "drop a card before another one" giving (board of (dropping the first card at (CardPlace [$group (option 1), $before (row 3)]))) as " | B | C,A,DA | AE",
+    it should "drop a card at the end of a group" giving (board of (dropping the first card at (CardPlace [$group (option 2), $before nothing]))) as " | B | C,DA | AE,A",
+    it should "leave a card that is let go before itself or before the next one" giving ([
+      CardPlace [$group (option 0), $before (row 0)],
+      CardPlace [$group (option 0), $before (row 1)]
+    ] map {
+      (place for the dragged card in (dragging the first card over _)) match [$none {"stays"}, $some {"moves"}]
+    }; separated by ",") as "stays,stays",
+    it should "leave the cards when a drag ends without a drop" giving (board of (((dragging the first card over (CardPlace [$group (option 1), $before nothing])) then (TableAction [$dragEnded nothing])) then (TableAction [$cardDropped nothing]))) as " | A,B | C,DA | AE",
     it should "move a card down in its group" giving (board of ((board start) then (TableAction [$rowShifted [$row (row 0), $isUp false, $group (option 0)]]))) as " | B,A | C,DA | AE",
     it should "add a card to a group" giving (board of (((board start) then (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group (option 2), $opens false]])) then (TableAction [
       $wrote [
