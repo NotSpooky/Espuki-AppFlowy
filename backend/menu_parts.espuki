@@ -1,5 +1,9 @@
 # The parts that the menus of a document share: panels, their items and the colors.
-import "html/widgets.espuki" only [{widget _ showing _}].
+import "json_values.espuki" only [{json from _}].
+
+import "types" only [{_ in _}].
+
+import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}, {widget _ showing _}].
 
 import "colors.espuki" only [{color from _}, OwnColor].
 
@@ -91,37 +95,41 @@ core {
 
 # The backgrounds that a person can choose, each one for a command.
 core {
-  backgrounds called U8String $label for (Block [$input BackgroundColor?, $result EditorCommand]) $make in Labels $labels
+  backgrounds called U8String $label now BackgroundColor? $now for (Block [$input BackgroundColor?, $result EditorCommand]) $make in Labels $labels
 } (Html of AppEvent) {
-  $div [$class "swatches"] [
-    swatch (labels $defaultColor) with "" called label doing (make of nothing),
-    group of ((backgrounds in labels) map {
-      _ → named.
-      swatch (named $name) with (["background", word of (named $color)] separated by "-") called label doing (make of (named $color))
-    }),
-    own color called label for {make of (BackgroundColor [$own _])} in labels
+  group of [
+    $div [$class "swatches"] [
+      swatch (labels $defaultColor) with "" called label doing (make of nothing),
+      group of ((backgrounds in labels) map {
+        _ → named.
+        swatch (named $name) with (["background", word of (named $color)] separated by "-") called label doing (make of (named $color))
+      })
+    ],
+    own color called label now (now match [$none {nothing}, $some {$own in _}]) for {make of (BackgroundColor [$own _])} in labels
   ]
 }.
 
-# A color that a person makes with the picker of the browser.
+# What `ui/color.js` shows: the picker of the browser for a color, and how much of the page shows through it.
+# @contract color-widget
+Struct [$color OwnColor?, $name U8String, $label U8String, $opacity U8String] → ColorWidget.
+
+# A color that a person makes, starting with the one that is there now.
 core {
-  own color called U8String $label for (Block [$input OwnColor, $result EditorCommand]) $make in Labels $labels
+  own color called U8String $label now OwnColor? $now for (Block [$input OwnColor, $result EditorCommand]) $make in Labels $labels
 } (Html of AppEvent) {
-  $label [$class ["swatch", "own-color"], $title (labels $ownColor)] [
-    drawing of "+",
-    $input [
-      $type "color",
-      $value "#a34afd",
-      $ariaLabel ([label, labels $ownColor] separated by ": "),
-      $onchange (with text {
-        (color from _) match [
-          # The browser only gives colors.
-          $none {doing (EditorCommand [$close nothing])},
-          $some {doing (make of _)}
-        ]
-      })
-    ] []
-  ]
+  ColorWidget [
+    $color now,
+    $name (labels $ownColor),
+    $label ([label, labels $ownColor] separated by ": "),
+    $opacity (labels $opacity)
+  ] → wanted.
+  widget (url "color.js") showing (json from wanted) sending U8String as {
+    (color from _) match [
+      # The page only gives colors.
+      $none {doing (EditorCommand [$close nothing])},
+      $some {doing (make of _)}
+    ]
+  }
 }.
 
 # A text that a button copies.

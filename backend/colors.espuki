@@ -3,12 +3,20 @@ import "algorithms" only [{_ starts with _}].
 
 import "texts" only [{lowercase of _}].
 
-# A color of the web, as `#a34afd`. The page puts it in its styles, so it has nothing else.
+# A color of the web, as `#a34afd`, or as `#a34afd80` when the page shows through it. The page puts it in its styles, so it has
+# nothing else. One that covers the page is always in the short form.
 U8String made by [
   core {color from U8String $text} OwnColor? {
     lowercase of text → name.
     (List of Char) of name → letters.
-    ((length of letters) equals 7) and ((name starts with "#") and ((letters without first 1) all {((List of Char) of "0123456789abcdef") contains _})) → isColor.
-    isColor match [$true {OwnColor of name}, $false {nothing}]
+    ((length of letters) equals 7) or ((length of letters) equals 9) → hasSize.
+    (hasSize and (name starts with "#")) and ((letters without first 1) all {((List of Char) of "0123456789abcdef") contains _}) → isColor.
+    ((length of letters) equals 9) and ((U8String of (letters without first 7)) equals "ff") → covers.
+    isColor match [
+      $true {
+        OwnColor of (covers match [$true {U8String of (first 7 of letters)}, $false {name}])
+      },
+      $false {nothing}
+    ]
   }
 ] → OwnColor.

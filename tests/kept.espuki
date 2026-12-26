@@ -113,6 +113,33 @@ core {document of the sixth version} U8String {
   "{\"app\":\"espuki-appflowy\",\"holds\":\"document\",\"version\":6}\n141df9925185182b []\n1b4b4c1adfeae2e0 [{\"inserted\":{\"blocks\":[{\"content\":{\"written\":{\"kind\":\"paragraph\",\"text\":[]}},\"id\":\"982632026aa6e9d1-5-0\"}],\"place\":{}}}]\n71a49de174502369 [{\"inserted\":{\"blocks\":[{\"content\":{\"written\":{\"kind\":{\"heading\":1},\"text\":[{\"style\":{},\"text\":\"See \"},{\"style\":{\"mention\":{\"page\":\"a-1\"}},\"text\":\"\\ufffc\"},{\"style\":{},\"text\":\" of \"},{\"style\":{\"mention\":{\"formula\":\"x^2\"}},\"text\":\"\\ufffc\"}]}},\"id\":\"982632026aa6e9d1-5-1\"}],\"place\":{}}},{\"removed\":{\"blocks\":[{\"content\":{\"written\":{\"kind\":\"paragraph\",\"text\":[]}},\"id\":\"982632026aa6e9d1-5-0\"}],\"place\":{\"after\":\"982632026aa6e9d1-5-1\"}}}]\n"
 }.
 
+# A document and a workspace that the app of the eighth version wrote, before an own color had an opacity: a word in an own color,
+# a page in the trash, and a grid that got a board.
+core {document of the eighth version} U8String {
+  "{\"app\":\"espuki-appflowy\",\"holds\":\"document\",\"version\":8}\nb6d2457904864d63 []\n419d105508ca149b [{\"inserted\":{\"blocks\":[{\"content\":{\"written\":{\"kind\":\"paragraph\",\"text\":[]}},\"id\":\"f5c4ab5e8de6165c-5-0\"}],\"place\":{}}}]\n46b09e706d764efe [{\"edited\":{\"added\":[{\"style\":{},\"text\":\"R\"}],\"at\":0,\"block\":\"f5c4ab5e8de6165c-5-0\",\"removed\":[]}}]\n42765b2f28dabfd6 [{\"edited\":{\"added\":[{\"style\":{},\"text\":\"e\"}],\"at\":1,\"block\":\"f5c4ab5e8de6165c-5-0\",\"removed\":[]}}]\n35a11ebeed34e432 [{\"edited\":{\"added\":[{\"style\":{},\"text\":\"d\"}],\"at\":2,\"block\":\"f5c4ab5e8de6165c-5-0\",\"removed\":[]}}]\n0647bc5363a8b1e9 [{\"edited\":{\"added\":[{\"style\":{\"color\":{\"own\":\"#a34afd\"}},\"text\":\"Red\"}],\"at\":0,\"block\":\"f5c4ab5e8de6165c-5-0\",\"removed\":[{\"style\":{},\"text\":\"Red\"}]}}]\n"
+}.
+
+core {workspace of the eighth version} U8String {
+  "{\"app\":\"espuki-appflowy\",\"holds\":\"workspace\",\"version\":8}\n7d40b471aaf6a95f {\"pages\":[{\"content\":{\"kind\":\"document\",\"name\":\"Getting started\"},\"id\":\"f5c4ab5e8de6165c-1\"}]}\ne94a9d9f2d59003a [{\"inserted\":{\"pages\":[{\"content\":{\"kind\":\"document\",\"name\":\"\"},\"id\":\"f5c4ab5e8de6165c-4\"}],\"place\":{}}}]\nb33668c49698c6d9 [{\"changed\":{\"after\":{\"kind\":\"document\",\"name\":\"Old\"},\"before\":{\"kind\":\"document\",\"name\":\"\"},\"page\":\"f5c4ab5e8de6165c-4\"}}]\ne61d3bb8ae1fdeb4 [{\"trashed\":{\"place\":{},\"time\":{\"milliseconds\":1798252222167,\"offset\":0},\"tree\":{\"content\":{\"kind\":\"document\",\"name\":\"Old\"},\"id\":\"f5c4ab5e8de6165c-4\"}}}]\n0a049bf97d7b9f62 [{\"inserted\":{\"pages\":[{\"content\":{\"kind\":\"grid\",\"name\":\"\"},\"id\":\"f5c4ab5e8de6165c-7\"}],\"place\":{}}},{\"changed\":{\"after\":{\"kind\":\"grid\",\"name\":\"\",\"views\":[{\"id\":\"f5c4ab5e8de6165c-7-6\",\"layout\":\"grid\",\"name\":\"Grid\"}]},\"before\":{\"kind\":\"grid\",\"name\":\"\"},\"page\":\"f5c4ab5e8de6165c-7\"}}]\nac48f02e099469be [{\"changed\":{\"after\":{\"kind\":\"grid\",\"name\":\"\",\"views\":[{\"id\":\"f5c4ab5e8de6165c-7-6\",\"layout\":\"grid\",\"name\":\"Grid\"},{\"id\":\"f5c4ab5e8de6165c-8-0\",\"layout\":\"board\",\"name\":\"Board\"}]},\"before\":{\"kind\":\"grid\",\"name\":\"\",\"views\":[{\"id\":\"f5c4ab5e8de6165c-7-6\",\"layout\":\"grid\",\"name\":\"Grid\"}]},\"page\":\"f5c4ab5e8de6165c-7\"}}]\n"
+}.
+
+core {what the workspace of the eighth version has} U8String {
+  (workspace in the file (workspace of the eighth version)) match [
+    $damaged {_},
+    $kept {
+      _ → kept.
+      kept $value → value.
+      flattened ((trees of value) map {((_ $content) $views) map {_ $name}}) → views.
+      (value $trash) map {(_ $time) match [$none {"no time"}, $some {U8String of (_ $milliseconds)}]} → times.
+      [
+        views separated by " ",
+        times separated by " ",
+        (kept $isOld) match [$true {"old"}, $false {"new"}]
+      ] separated by ", "
+    }
+  ]
+}.
+
 # A database that the app of the third version wrote, before a filter could have others inside, with a changed cell and a new
 # filter.
 core {old database} U8String {
@@ -149,8 +176,8 @@ core {cases} (List of Case) {
     it should "refuse a line that is missing" giving (reading ([lines at 0, "\n", lines at 2, "\n"] separated by "")) as "damaged: Line 2 is not what the app wrote.",
     it should "refuse an empty file" giving (reading "") as "damaged: The first line is not the one of a file of this app.",
     it should "refuse a file that ends before its document" giving (reading ([lines at 0, "\n"] separated by "")) as "damaged: The file ends before what it holds.",
-    it should "refuse a file of a newer app" giving (reading (file with "\"version\":9" in the place of "\"version\":8")) as "damaged: A newer version of the app wrote the file. It has the form 9.",
-    it should "refuse a file of a form that it does not know" giving (reading (file with "\"version\":0" in the place of "\"version\":8")) as "damaged: The app does not know the form of the file, 0.",
+    it should "refuse a file of a newer app" giving (reading (file with "\"version\":10" in the place of "\"version\":9")) as "damaged: A newer version of the app wrote the file. It has the form 10.",
+    it should "refuse a file of a form that it does not know" giving (reading (file with "\"version\":0" in the place of "\"version\":9")) as "damaged: The app does not know the form of the file, 0.",
     it should "refuse the file of a workspace" giving (reading ((whole file of workspace) $text)) as "damaged: The file holds a workspace and not a document.",
     it should "refuse a change that does not fit" giving (reading ([
       (whole file of (first $document)) $text,
@@ -166,6 +193,8 @@ core {cases} (List of Case) {
     it should "read a file of the first version, and write it whole the next time" giving (names in the old file) as "Old: document, Getting started: document (old)",
     it should "read a document of the second version" giving (blocks in the old file (old document)) as "h1 Title\np\nb One\n  x Two\nc Note\n---\ncode a (old)",
     it should "read a document of the sixth version" giving (blocks in the old file (document of the sixth version)) as "h1 See <@a-1:￼> of <$x^2:￼> (old)",
+    it should "read a document of the eighth version" giving (blocks in the old file (document of the eighth version)) as "p <#a34afd:Red> (old)",
+    it should "read a workspace of the eighth version" giving (what the workspace of the eighth version has) as "Grid Board, 1798252222167, old",
     it should "read a database of the third version" giving (what the old database has) as "Shoes, 1 filter, old"
   ]
 }.

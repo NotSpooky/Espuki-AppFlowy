@@ -144,10 +144,11 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
   the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
   read something, all of them stay for another start.
-- The version of the form is 8. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
+- The version of the form is 9. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
   version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, version 5 no
   formulas, version 6 no mentions of blocks, icons or covers of rows, views of a database for one block of a document, or
-  tabs, and version 7 no videos or sounds. Their files open as they are, and the next save writes them in the new form.
+  tabs, version 7 no videos or sounds, and version 8 no opacity of own colors. Their files open as they are, and the next save
+  writes them in the new form.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.
 - Settings, preferences and lists that the app cannot read get another name in the same folder, and the person sees which
@@ -275,6 +276,7 @@ windows, processes or paths.
 | `copy.js` | A button that copies a text |
 | `media.js` | The images and files that the page has, and the ones that it sends |
 | `player.js` | The player of the browser for a video or a sound |
+| `color.js` | A color that a person makes, with its opacity |
 | `viewer.js` | An image over the whole screen, with the others of its gallery |
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
@@ -378,6 +380,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
 | `picture-widget` | What `signs.espuki` gives to `ui/picture.js` |
 | `viewer-words` | The words that `signs.espuki` gives to `ui/viewer.js` |
+| `color-widget` | What `menu_parts.espuki` gives to `ui/color.js` |
 | `player-widget` | What `cell_view.espuki` and `ui/editor.js` give to `ui/player.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |

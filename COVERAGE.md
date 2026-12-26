@@ -53,7 +53,7 @@ The paths in the column "Original" are short:
 | Divider | `package/block_component/divider_block_component` | done | `shortcuts.espuki`, `random.mjs` |
 | Code | `editor/code_block` | done | `editing.espuki`, `blocks.mjs`, `code_colors.espuki`, `code_sheets.espuki`, `browser.mjs`: 66 languages with colors, a guess when the person chooses none, and a button that copies the code |
 | Blocks inside blocks | `package/block_component/base_component` | done | `editing.espuki`, `changes.espuki` |
-| Color of a block | `editor/actions/option/color_option_action.dart` | done | `blocks.espuki`, `blocks.mjs`: the colors with a name, and own colors. An own color has no opacity, which the original lets a person choose |
+| Color of a block | `editor/actions/option/color_option_action.dart` | done | `blocks.espuki`, `blocks.mjs`: the colors with a name, and own colors with their opacity |
 | Alignment and direction of the text | `editor/align_toolbar_item`, `package/block_component/base_component` | done | `blocks.espuki`, `blocks.mjs` |
 | Simple table | `editor/simple_table` | done | `blocks.espuki`, `blocks.mjs`: write, move with the keys, add, duplicate, clear, delete and move rows and columns, header row and column, colors, alignment and width. A table can be inside a list, a quote or a toggle, but not inside another table |
 | Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page |
@@ -71,7 +71,7 @@ The paths in the column "Original" are short:
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
 | Bold, italic, underline, strikethrough, code | `package/editor_component/service/shortcuts/command/markdown_commands.dart` | done | `editing.espuki`, `writing.mjs` |
-| Color of the text and of its background | `editor/desktop_toolbar/color_picker.dart` | done | `exports.espuki`, `writing.mjs`: the colors with a name, and own colors. An own color has no opacity, which the original lets a person choose |
+| Color of the text and of its background | `editor/desktop_toolbar/color_picker.dart` | done | `exports.espuki`, `writing.mjs`: the colors with a name, and own colors with their opacity |
 | Links | `editor/desktop_toolbar/link` | done | `shortcuts.espuki`, `mentions.espuki`, `mentions.mjs`, `safety.espuki`: to addresses and to pages, with a menu to open, copy, change or remove one |
 | Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`: a font of the device, and not the ones of Google, which need its site. The original has no size for a part of a text |
 | Mention of a page, a block or a date | `editor/mention`, `lib/plugins/inline_actions` | done | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. `[[` and `+` only offer pages. A `+` does it at the start of a word and not before a number, while in the original it does it everywhere. "Copy link to block" copies an address, whose paste names the block, also in the document of a row |
@@ -264,7 +264,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 628 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 629 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -272,28 +272,28 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 430 | 68 % |
-| English (GB) (`en-GB`) | 429 | 68 % |
-| العربية (`ar-SA`) | 428 | 68 % |
-| русский (`ru-RU`) | 428 | 68 % |
-| 한국어 (`ko-KR`) | 427 | 68 % |
-| 日本語 (`ja-JP`) | 416 | 66 % |
-| Türkçe (`tr-TR`) | 416 | 66 % |
-| Français (FR) (`fr-FR`) | 414 | 66 % |
-| ไทย (`th-TH`) | 413 | 66 % |
-| Tiếng Việt (`vi-VN`) | 393 | 63 % |
-| українська (`uk-UA`) | 388 | 62 % |
-| Deutsch (`de-DE`) | 387 | 62 % |
-| मराठी (`mr-IN`) | 381 | 61 % |
-| עברית (`he`) | 366 | 58 % |
-| 简体中文 (`zh-CN`) | 353 | 56 % |
-| Español (`es-VE`) | 334 | 53 % |
-| Italiano (`it-IT`) | 320 | 51 % |
-| Français (CA) (`fr-CA`) | 301 | 48 % |
-| Português (`pt-BR`) | 292 | 46 % |
-| Čeština (`cs-CZ`) | 282 | 45 % |
-| Polski (`pl-PL`) | 271 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 247 | 39 % |
+| 繁體中文 (`zh-TW`) | 431 | 69 % |
+| English (GB) (`en-GB`) | 430 | 68 % |
+| العربية (`ar-SA`) | 429 | 68 % |
+| русский (`ru-RU`) | 429 | 68 % |
+| 한국어 (`ko-KR`) | 428 | 68 % |
+| 日本語 (`ja-JP`) | 417 | 66 % |
+| Türkçe (`tr-TR`) | 417 | 66 % |
+| Français (FR) (`fr-FR`) | 415 | 66 % |
+| ไทย (`th-TH`) | 414 | 66 % |
+| Tiếng Việt (`vi-VN`) | 394 | 63 % |
+| українська (`uk-UA`) | 389 | 62 % |
+| Deutsch (`de-DE`) | 388 | 62 % |
+| मराठी (`mr-IN`) | 382 | 61 % |
+| עברית (`he`) | 367 | 58 % |
+| 简体中文 (`zh-CN`) | 354 | 56 % |
+| Español (`es-VE`) | 335 | 53 % |
+| Italiano (`it-IT`) | 321 | 51 % |
+| Français (CA) (`fr-CA`) | 302 | 48 % |
+| Português (`pt-BR`) | 293 | 47 % |
+| Čeština (`cs-CZ`) | 283 | 45 % |
+| Polski (`pl-PL`) | 272 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 248 | 39 % |
 | کوردی سۆرانی (`ckb-KU`) | 233 | 37 % |
 | አማርኛ (`am-ET`) | 228 | 36 % |
 | Português (PT) (`pt-PT`) | 225 | 36 % |

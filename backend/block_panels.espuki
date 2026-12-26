@@ -1,5 +1,7 @@
 # The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
 # callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "rich_text.espuki" only [BackgroundColor].
+
 import "icon_picker.espuki" only [{_ with _ and _ removing _ in _ doing _}].
 
 import "preferences.espuki" only [Preferences].
@@ -19,10 +21,10 @@ import "html/widgets.espuki" only [{widget _ showing _}].
 import "transfers.espuki" only [MediaTarget].
 
 import "menu_parts.espuki" only [
+  {backgrounds called _ now _ for _ in _},
   {copy button for _ called _ in _},
   {choice _ chosen _ sending _},
   {panel called _ as _ around _},
-  {backgrounds called _ for _ in _},
   {doing _},
   {block action _ shown as _ doing _}
 ].
@@ -164,6 +166,10 @@ core {alignment of BlockContent? $content} Alignment? {
   ]
 }.
 
+core {background of BlockContent? $content} BackgroundColor? {
+  (content match [$none {nothing}, $some {written part of _}]) match [$none {nothing}, $some {(_ $style) $background}]
+}.
+
 # For one block, or with nothing for the selected ones.
 core {
   look panel for BlockId? $block having BlockContent? $content with LookChoices $looks in Labels $labels
@@ -191,7 +197,7 @@ core {
     ]) when (looks $hasDirection),
     (group of [
       $h3 [] (labels $backgroundColor),
-      backgrounds called (labels $backgroundColor) for {EditorCommand [$look [$block block, $change (LookChange [$background _])]]} in labels
+      backgrounds called (labels $backgroundColor) now (background of content) for {EditorCommand [$look [$block block, $change (LookChange [$background _])]]} in labels
     ]) when (looks $hasColor),
     depths for block having content in labels,
     widths for block having content in labels
@@ -321,7 +327,7 @@ core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of
           table action (labels $delete) shown as "🗑" at cell doing (TableChange [$rowRemoved nothing])
         ],
         alignments panel (row $alignment) for {EditorCommand [$table [$cell cell, $change (TableChange [$rowAligned _])]]} in labels,
-        backgrounds called ([labels $rowTitle, labels $backgroundColor] separated by ". ") for {EditorCommand [$table [$cell cell, $change (TableChange [$rowColored _])]]} in labels,
+        backgrounds called ([labels $rowTitle, labels $backgroundColor] separated by ". ") now nothing for {EditorCommand [$table [$cell cell, $change (TableChange [$rowColored _])]]} in labels,
         $h3 [] (labels $columnTitle),
         $ul [] [
           (table action (labels $headerColumn) shown as ((shape $hasHeaderColumn) match [$true {"☑"}, $false {"☐"}]) at cell doing (TableChange [$headerColumn (not (shape $hasHeaderColumn))])) when ((spot $column) equals 0),
@@ -337,7 +343,7 @@ core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of
           table action (labels $distributeColumns) shown as "⇹" at cell doing (TableChange [$evened nothing])
         ],
         alignments panel ((column $look) $alignment) for {EditorCommand [$table [$cell cell, $change (TableChange [$columnAligned _])]]} in labels,
-        backgrounds called ([labels $columnTitle, labels $backgroundColor] separated by ". ") for {EditorCommand [$table [$cell cell, $change (TableChange [$columnColored _])]]} in labels
+        backgrounds called ([labels $columnTitle, labels $backgroundColor] separated by ". ") now nothing for {EditorCommand [$table [$cell cell, $change (TableChange [$columnColored _])]]} in labels
       ]
     }
   ]

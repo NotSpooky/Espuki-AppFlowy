@@ -49,11 +49,11 @@ import "block_panels.espuki" only [
 ].
 
 import "menu_parts.espuki" only [
+  {backgrounds called _ now _ for _ in _},
+  {own color called _ now _ for _ in _},
   {copy button for _ called _ in _},
-  {own color called _ for _ in _},
   {choice _ chosen _ sending _},
   {panel called _ as _ around _},
-  {backgrounds called _ for _ in _},
   {text colors in _},
   {doing _},
   {swatch _ with _ called _ doing _}
@@ -435,7 +435,8 @@ core {kinds panel in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {colors panel in Labels $labels} (Html of AppEvent) {
+core {colors panel for (List of TextStyle) $selected in Labels $labels} (Html of AppEvent) {
+  ((length of selected) equals 0) match [$true {plain style}, $false {selected at 0}] → style.
   panel called (labels $color) as "for-selection" around [
     $h3 [] (labels $textColor),
     $div [$class "swatches"] [
@@ -443,11 +444,11 @@ core {colors panel in Labels $labels} (Html of AppEvent) {
       group of ((text colors in labels) map {
         _ → named.
         swatch (named $name) with (["color", word of (named $color)] separated by "-") called (labels $textColor) doing (EditorCommand [$color (named $color)])
-      }),
-      own color called (labels $textColor) for {EditorCommand [$color (TextColor [$own _])]} in labels
+      })
     ],
+    own color called (labels $textColor) now ((style $color) match [$none {nothing}, $some {$own in _}]) for {EditorCommand [$color (TextColor [$own _])]} in labels,
     $h3 [] (labels $backgroundColor),
-    backgrounds called (labels $backgroundColor) for {EditorCommand [$background _]} in labels
+    backgrounds called (labels $backgroundColor) now (style $background) for {EditorCommand [$background _]} in labels
   ]
 }.
 
@@ -714,7 +715,7 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
       ]
     },
     $kinds {kinds panel in labels},
-    $colors {colors panel in labels},
+    $colors {colors panel for (styles of the selection in draft) in labels},
     $letters {letters panel for (styles of the selection in draft) in labels},
     $link {link panel with _ in app},
     $linkMenu {link menu for _ in app},

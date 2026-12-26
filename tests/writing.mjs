@@ -120,6 +120,36 @@ const tests = {
     });
   },
 
+  async 'should give a color that the person makes an opacity, before or after they choose it'() {
+    await inPage(async (page, writer) => {
+      const opacity = 'Text color: Custom color: Opacity';
+      const change = (field, value) => { page.field(field).value = value; page.field(field).dispatch('input'); page.field(field).dispatch('change'); };
+      const openColors = async () => {
+        page.press('Color');
+        await page.until(() => page.has('Text color'), 'the colors');
+      };
+      writer.type('some words');
+      writer.put(0, 5, 0, 10);
+      await page.until(() => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1, 'the toolbar');
+      await openColors();
+      assert.equal(page.field(opacity).value, '100');
+      // Without a color, the opacity waits for one.
+      change(opacity, '50');
+      await page.settled();
+      assert.equal(page.plain(), 'p some words');
+      change('Text color: Custom color', '#a34afd');
+      // The numbers come from the formula of the original (`color_picker.dart`).
+      await page.shows('p some <#a34afd7f:words|>');
+      await openColors();
+      assert.equal(page.field(opacity).value, '50');
+      change(opacity, '20');
+      await page.shows('p some <#a34afd33:words|>');
+      await openColors();
+      change(opacity, '100');
+      await page.shows('p some <#a34afd:words|>');
+    });
+  },
+
   async 'should give a selection letters, a size and a color that the person makes, and take them away again'() {
     await inPage(async (page, writer) => {
       const toolbar = () => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1;
