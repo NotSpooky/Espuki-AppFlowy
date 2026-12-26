@@ -3,6 +3,8 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "types" only [{_ in _}].
+
 import "covers.espuki" only [Look].
 
 import "icons.espuki" only [IconName].
@@ -530,6 +532,30 @@ core {TableEditor $editor with (List of DatabaseOperation) $operations done} Tab
     $database next!,
     $unsaved ((editor $unsaved) followed by operations),
     $gone ((editor $gone) followed by gone)
+  ]
+}.
+
+# The editor that knows that a row has a document. This is no change that a person can undo, so the changes that add or remove the
+# row have it from the start: undo and redo find the row as it is, and its document stays with it.
+core {TableEditor $editor noting the document of RowId $row} TableEditor {
+  editor with [DatabaseOperation [$rowNoted [$row row, $hasDocument true]]] done → noted.
+  {
+    _ → placed.
+    ((placed $id) equals row) match [
+      $true {placed with [$row ((placed $row) with [$hasDocument true])]},
+      $false {placed}
+    ]
+  } → (Block [$input PlacedRow, $result PlacedRow]) corrected.
+  noted with [
+    $history ((noted $history) with each operation after {
+      _ → operation.
+      ($rowAdded in operation) match [
+        $some {DatabaseOperation [$rowAdded (corrected of _)]},
+        $none {
+          ($rowRemoved in operation) match [$some {DatabaseOperation [$rowRemoved (corrected of _)]}, $none {operation}]
+        }
+      ]
+    })
   ]
 }.
 

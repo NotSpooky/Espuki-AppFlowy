@@ -195,16 +195,7 @@ import "blocks.espuki" only [
 
 import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
 
-import "database.espuki" only [
-  Layout,
-  {view _ of _},
-  {look of _},
-  Row,
-  WeekStart,
-  Database,
-  DatabaseOperation,
-  {row _ of _}
-].
+import "database.espuki" only [Layout, {view _ of _}, {look of _}, Row, WeekStart, Database, {row _ of _}].
 
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
@@ -265,6 +256,7 @@ import "moments.espuki" only [{minutes on the clock of _}, TimeFormat, DateForma
 import "table_actions.espuki" only [{_ after _ at _}, {_ after _ with _ at _}].
 
 import "table_editor.espuki" only [
+  {_ noting the document of _},
   {_ with the view _ as _ named _ with _ at _},
   {sight of _},
   {_ again in _ at _},
@@ -276,7 +268,6 @@ import "table_editor.espuki" only [
   {no table panel},
   {_ with the related _ of _ at _},
   {editor of _ of the page _ with _ at _},
-  {_ with _ done},
   GridMessage,
   TableAction,
   TableEditor,
@@ -936,6 +927,23 @@ core {Step $step flushing first} Step {
   ]
 }.
 
+# The files that go away need no flush, which would not find them.
+core {
+  App $app flushing no file that (Block [$input SavedFile, $result Boolean]) $isGone
+} App {
+  (app $unflushed) match [
+    $none {app},
+    $some {
+      _ → unflushed.
+      (unflushed $files) keep {not (isGone of _)} → left.
+      ((length of left) equals 0) match [
+        $true {app with [$unflushed nothing]},
+        $false {app with [$unflushed (unflushed with [$files left])]}
+      ]
+    }
+  ]
+}.
+
 # The files of the documents of the rows that a person deleted go when their database closes, since undo cannot bring the
 # rows back after that.
 core {Step $step leaving the rows of App $app} Step {
@@ -949,10 +957,11 @@ core {Step $step leaving the rows of App $app} Step {
     $false {
       step $app → left.
       rows map {ReminderSource [$page (_ $page), $row (_ $row)]} → sources.
+      left with [
+        $reminders ((left $reminders) keep {not (sources contains (source of ((_ $key) $place)))})
+      ] → known.
       (step with [
-        $app (left with [
-          $reminders ((left $reminders) keep {not (sources contains (source of ((_ $key) $place)))})
-        ])
+        $app (known flushing no file that {($row in _) match [$none {false}, $some {rows contains _}]})
       ]) and then (Task [$forgetRows rows])
     }
   ]
@@ -1533,7 +1542,7 @@ core {PageContent $content noting its document} PageContent {
           (isWritten and (not isNoted)) match [
             $false {content},
             $true {
-              editor with [DatabaseOperation [$rowNoted [$row row, $hasDocument true]]] done → noted.
+              editor noting the document of row → noted.
               PageContent [$database (shown with [$database ((shown $database) with [$editor noted])])]
             }
           ]
@@ -1886,7 +1895,14 @@ core {App $app deleting (List of Trashed) $pages} Step {
   (page in (next $shown)) match [$none {false}, $some {gone contains _}] → wasOpen.
   (wasOpen match [$true {next with [$shown (Shown [$trash nothing])]}, $false {next}]) with tabs of its pages → left.
   left with [$reminders ((left $reminders) keep {not (gone contains (page of _))})] → known.
-  (known alone) and then (Task [$forget gone])
+  known flushing no file that {
+    _ → file.
+    (($page in file) match [
+      $none {($row in file) match [$none {nothing}, $some {_ $page}]},
+      $some {(PageId?) of _}
+    ]) match [$none {false}, $some {gone contains _}]
+  } → forgetting.
+  (forgetting alone) and then (Task [$forget gone])
 }.
 
 # A page moved to the end of another one, which opens so that the person sees where the page went.

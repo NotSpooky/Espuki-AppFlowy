@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { inMenu, newFolder, openPage, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
 
 const program = process.argv[2];
@@ -248,6 +248,66 @@ const tests = {
     assert.equal(page.cell(1, 'Name').querySelector('.cell-input'), field);
     field.parentNode.dispatch('submit');
     await page.until(() => page.rows()[0] === 'zebra||☐', 'the row in its place');
+    await app.stop();
+  },
+
+  async 'should take back a new row after a person wrote in its document, and give it again with the text'() {
+    const { page, app } = await withNew('Grid');
+    page.press('New row');
+    await page.until(() => page.rows().length === 4, 'the new row');
+    page.press('Open as a page', 3);
+    await page.until(() => page.field('Name'), 'the page of the row');
+    page.writer.put(0, 0);
+    page.writer.type('Words');
+    await page.shows('p Words|');
+    const back = async () => {
+      page.all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? node.textContent).startsWith('Back to'))[0].dispatch('click');
+      await page.until(() => page.grid && !page.field('Name'), 'the grid');
+      await page.settled();
+    };
+    await back();
+    page.press('Undo');
+    await page.until(() => page.rows().length === 3, 'no new row');
+    page.press('Redo');
+    await page.until(() => page.rows().length === 4, 'the row again');
+    page.press('Open as a page', 3);
+    await page.until(() => page.outline() === 'p Words', 'the text of the row');
+    await back();
+    await app.stop();
+  },
+
+  async 'should go on after the trash deleted the text of a row that is gone, or a page, right after somebody wrote it'() {
+    const { page, app } = await withNew('Grid');
+    page.press('New row');
+    await page.until(() => page.rows().length === 4, 'the new row');
+    page.press('Open as a page', 3);
+    await page.until(() => page.field('Name'), 'the page of the row');
+    page.writer.put(0, 0);
+    page.writer.type('Words');
+    await page.settled();
+    page.all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? node.textContent).startsWith('Back to'))[0].dispatch('click');
+    await page.until(() => page.grid && !page.field('Name'), 'the grid');
+    page.press('Undo');
+    await page.until(() => page.rows().length === 3, 'no new row');
+    page.press('Trash');
+    await page.until(() => page.has('No pages or spaces in Trash'), 'the trash');
+    // The program makes sure a second later that the disk has the last lines.
+    await new Promise((resolve) => { setTimeout(resolve, 1300); });
+    assert(!page.has('The last changes are not saved.'));
+    await page.add();
+    await page.until(() => page.outline() === 'p', 'a page');
+    page.writer.put(0, 0);
+    page.writer.type('More words');
+    await page.settled();
+    await inMenu(page, 'Untitled', 'Delete');
+    page.press('Trash');
+    await page.until(() => page.offers('Delete All'), 'the page in the trash');
+    page.press('Delete All');
+    await page.until(() => page.has('This action cannot be undone'), 'the question');
+    page.press('Delete All', -1);
+    await page.until(() => page.has('No pages or spaces in Trash'), 'an empty trash');
+    await new Promise((resolve) => { setTimeout(resolve, 1300); });
+    assert(!page.has('The last changes are not saved.'));
     await app.stop();
   },
 
