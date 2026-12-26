@@ -1,10 +1,9 @@
 # The tree of pages: the favorites, the pages of the workspace and the trash. Every action has a button, so nothing needs
 # a pointer that hovers, a right click or a drag.
-import "rich_text.espuki" only [{css of _}, BackgroundColor].
 
 import "optionals" only [{_ has a value}, {_ or _}].
 
-import "signs.espuki" only [{drawing of _}].
+import "signs.espuki" only [{picture of _}, {drawing of _}].
 
 import "table_view.espuki" only [{sign of _}].
 
@@ -18,7 +17,7 @@ import "html/widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
 import "types" only [{_ in _}].
 
-import "page_names.espuki" only [{name of _ in _}, {icon of _}].
+import "page_names.espuki" only [{name of _ in _}].
 
 import "html/html.espuki".
 
@@ -64,7 +63,7 @@ core {
       }
     ])
   ] [
-    $span [$class "page-icon"] [drawing of (icon of content)],
+    $span [$class "page-icon"] [picture of content],
     $span [$class "page-text"] (name of content in labels)
   ]
 }.
@@ -183,12 +182,6 @@ core {favorite PageId $page in App $app} (Item of AppEvent) {
   ]
 }.
 
-# The icon of a space on its color.
-core {sign of the space Page $space} (Html of Never) {
-  ($space in (space $kind)) or (BackgroundColor [$gray nothing]) → color.
-  $span [$class "space-sign", $style [$background (css of color)]] [drawing of (icon of space)]
-}.
-
 # The name of the space whose pages the tree shows, which opens the list of all of them.
 core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
   app $labels → labels.
@@ -203,7 +196,7 @@ core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
     $some {
       (_ of (app $workspace))! $content → content.
       $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [
-        sign of the space content,
+        picture of content,
         $h2 [] (name of content in labels),
         $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
       ]

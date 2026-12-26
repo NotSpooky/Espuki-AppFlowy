@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "colors.espuki" only [OwnColor].
+
 import "site_answers.espuki" only [{key _ of an application}, RequestSecret].
 
 import "photos.espuki" only [Photo, PhotoSearch].
@@ -30,7 +32,15 @@ import "covers.espuki" only [Look, Cover].
 
 import "history.espuki" only [{_ after _ at _}].
 
-import "icons.espuki" only [{any icon of _ in _ by _}, {_ after _}, ChosenIcon, PickerAction, IconPicker].
+import "icons.espuki" only [
+  {any icon of _ in _ by _},
+  {colors for icons},
+  IconName,
+  {_ after _},
+  ChosenIcon,
+  PickerAction,
+  IconPicker
+].
 
 import "texts.espuki" only [{small letters of _}].
 
@@ -176,7 +186,7 @@ import "table_changes.espuki" only [CellChange].
 
 import "written_markdown.espuki" only [{_ in plain letters named by _}, PageNamer].
 
-import "page_names.espuki" only [{name of _ in _}].
+import "page_names.espuki" only [{usual icon of a space}, {name of _ in _}].
 
 import "exchange.espuki" only [
   {blocks in the file _ as _},
@@ -438,10 +448,11 @@ Sum [
   # The forms of a file, and then the file for the person.
   $export (Struct [$page PageId, $file ExportedFile?]),
   $find Finding,
-  # The spaces, one of which the person can choose, the actions of one of them, and its color.
+  # The spaces, one of which the person can choose, the actions of one of them, its color, and one that is not there yet.
   $spaces Nothing,
   $space PageId,
   $spaceColor PageId,
+  $newSpace SpacePlan,
   $deleteSpace PageId,
   # The order of the favorites, for a person who cannot drag them.
   $favorites Nothing,
@@ -454,6 +465,27 @@ Sum [
   $folder FolderQuestion,
   $notifications ReminderList
 ] → Dialog.
+
+# A space that the person describes before the app makes it, with the letters that find its icon while the icons show.
+Struct [$new NewSpace, $search U8String?] → SpacePlan.
+
+core {plan of a new space} SpacePlan {
+  SpacePlan [
+    $new (NewSpace [$name "", $icon (usual icon of a space), $color ((colors for icons) at 0)]),
+    $search nothing
+  ]
+}.
+
+Sum [$icon IconName, $color OwnColor, $search U8String?] → SpaceChoice.
+
+core {SpacePlan $plan after SpaceChoice $choice} SpacePlan {
+  plan $new → new.
+  choice match [
+    $icon {SpacePlan [$new (new with [$icon _]), $search nothing]},
+    $color {plan with [$new (new with [$color _])]},
+    $search {plan with [$search _]}
+  ]
+}.
 
 # Whether to delete a workspace, with what goes away then.
 Struct [$workspace WorkspaceId, $contents WorkspaceContents] → DeletionQuestion.
@@ -625,6 +657,7 @@ Sum [
   $dragged PageId,
   $dropped DropPlace,
   $switchedTree Boolean,
+  $plannedSpace SpaceChoice,
   $addedSpace Nothing,
   $choseSpace PageId?,
   # The next space, and after the last one the first one again.
@@ -934,10 +967,11 @@ core {space after the chosen one in App $app} PageId? {
   ]
 }.
 
-core {App $app adding a space} App {
+core {App $app adding a space as NewSpace $new} App {
   new page 0 after (app $names) → space.
-  (app with [$names ((app $names) after giving 1)]) changing [adding a space space in (app $workspace)] → added.
-  (added remembering ((added $settings) with [$space space])) with [$dialog (Dialog [$rename [$page space, $name ""]])]
+  ((new $name) is blank) match [$true {new with [$name ((app $labels) $usualSpaceName)]}, $false {new}] → named.
+  (app with [$names ((app $names) after giving 1)]) changing [adding a space space as named in (app $workspace)] → added.
+  (added remembering ((added $settings) with [$space space])) without a dialog
 }.
 
 core {place of Shown $shown} Spot? {
@@ -2095,6 +2129,7 @@ core {App $app accepting its dialog} App {
       $spaces,
       $space,
       $spaceColor,
+      $newSpace,
       $deleteSpace,
       $favorites,
       $notifications,
@@ -2112,6 +2147,12 @@ core {App $app searching U8String $text} App {
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
     $workspaceName {app with [$dialog (Dialog [$workspaceName text])]},
+    $newSpace {
+      _ → plan.
+      app with [
+        $dialog (Dialog [$newSpace (plan with [$new ((plan $new) with [$name text])])])
+      ]
+    },
     $workspaceIcon {app with [$dialog (Dialog [$workspaceIcon text])]},
     $folder {app with [$dialog (Dialog [$folder (_ with [$path text, $problem nothing])])]},
     [
@@ -3111,7 +3152,13 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       # On a wide page, the button that opens the tree is there while it is hidden.
       (isOpen and (((app $device) $preferences) $isTreeHidden)) match [$true {next preferring (PreferenceChange [$treeHidden false])}, $false {next}]; _ alone
     },
-    $addedSpace {(app adding a space) alone},
+    $plannedSpace {
+      _ → choice.
+      ($newSpace in (app $dialog)) match [$none {app}, $some {app with [$dialog (Dialog [$newSpace (_ after choice)])]}]; _ alone
+    },
+    $addedSpace {
+      ($newSpace in (app $dialog)) match [$none {app}, $some {app adding a space as (_ $new)}]; _ alone
+    },
     $choseSpace {(app choosing the space _) alone},
     $turnedSpace {(app choosing the space (space after the chosen one in app)) alone},
     $coloredSpace {

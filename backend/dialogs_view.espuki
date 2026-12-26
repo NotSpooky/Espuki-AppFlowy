@@ -1,5 +1,7 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "types" only [{_ in _}].
+
 import "photos_view.espuki" only [{photos for _ in _}].
 
 import "deleting_data.espuki" only [WorkspaceContents].
@@ -13,15 +15,17 @@ import "trails.espuki" only [
   TabNumber
 ].
 
-import "rich_text.espuki" only [{word of _}].
+import "rich_text.espuki" only [BackgroundColor, {word of _}].
 
 import "icon_picker.espuki" only [
+  {icons for _ in _ giving _},
+  {icon colors after none _ with _ chosen in _ giving _},
   {emojis for _ in _ in _ giving _},
   {search field _ called _ sending _},
   {_ with _ and _ removing _ in _ doing _}
 ].
 
-import "icons.espuki" only [{new icon picker}, IconPicker].
+import "icons.espuki" only [DrawnIcon, ChosenIcon, {new icon picker}, IconPicker].
 
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
@@ -29,7 +33,7 @@ import "optionals" only [{_ has a value}].
 
 import "markdown_lines.espuki" only [{_ is blank}].
 
-import "signs.espuki" only [{drawing of _}].
+import "signs.espuki" only [{space sign of _ on _}, {picture of _}, {drawing of _}].
 
 import "moments.espuki" only [{_ as _}].
 
@@ -91,7 +95,7 @@ import "settings_view.espuki" only [
 
 import "page_names.espuki" only [{icon of _}, {name of _ in _}].
 
-import "tree_view.espuki" only [{sign of the space _}, {opening of dialog _}].
+import "tree_view.espuki" only [{opening of dialog _}].
 
 import "workspace.espuki".
 
@@ -251,7 +255,7 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
         (place of workspace)! $content → content.
         $li [$key (U8String of place)] [
           $button [$class "wide", $onclick (AppEvent [$movedInside place])] [
-            $span [$class "action-icon"] [drawing of (icon of content)],
+            $span [$class "action-icon"] [picture of content],
             text (name of content in labels)
           ]
         ]
@@ -428,17 +432,16 @@ core {space PageId? $space in App $app} (Item of AppEvent) {
   app $labels → labels.
   (space equals (chosen space in app)) → isChosen.
   $li [$key (space match [$none {"-"}, $some {U8String of _}])] [
-    $button [
-      $class ["wide", "chosen" when isChosen],
-      $ariaPressed isChosen,
-      $onclick (AppEvent [$choseSpace space])
-    ] (space match [
+    $button [$class "wide", $ariaPressed isChosen, $onclick (AppEvent [$choseSpace space])] ((space match [
       $none {[$span [$class "action-icon"] [drawing of "⌂"], text (labels $noSpace)]},
       $some {
         (_ of (app $workspace))! $content → content.
-        [sign of the space content, text (name of content in labels)]
+        [
+          $span [$class "action-icon"] [picture of content],
+          text (name of content in labels)
+        ]
       }
-    ])
+    ]) followed by [($span [$class "selected"] [drawing of "✓"]) when isChosen])
   ]
 }.
 
@@ -449,7 +452,8 @@ core {spaces in App $app} (Html of AppEvent) {
     $ul [$class "actions"] [
       space nothing in app,
       group of (spaces map {space _ in app}),
-      action (labels $createSpace) shown as "+" sending (AppEvent [$addedSpace nothing])
+      $li [$class "divider", $role "separator"] [],
+      action (labels $createSpace) shown as "+" sending (opening of dialog (Dialog [$newSpace (plan of a new space)]))
     ]
   ]
 }.
@@ -476,17 +480,66 @@ core {menu of the space PageId $space in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {color of the space in Labels $labels} (Html of AppEvent) {
+core {color of the space PageId $space in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (space of (app $workspace)) match [$none {nothing}, $some {$space in ((_ $content) $kind)}]; match [$none {nothing}, $some {$own in _}] → chosen.
   sheet (labels $spaceColor) in labels around [
-    $div [$class "swatches"] ((backgrounds in labels) map {
-      _ → named.
-      $button [
-        $class ["swatch", ["background", word of (named $color)] separated by "-"],
-        $ariaLabel (named $name),
-        $title (named $name),
-        $onclick (AppEvent [$coloredSpace (named $color)])
-      ] ""
-    })
+    icon colors after none false with chosen chosen in labels giving {
+      _ match [$none {closing}, $some {AppEvent [$coloredSpace (BackgroundColor [$own _])]}]
+    }
+  ]
+}.
+
+core {choosing SpaceChoice $choice} AppEvent {AppEvent [$plannedSpace choice]}.
+
+# What the original asks before it makes a space (`create_space_popup.dart`), without who can see it, which needs a server.
+core {new space SpacePlan $plan in Labels $labels} (Html of AppEvent) {
+  plan $new → new.
+  (plan $search) has a value → isChoosing.
+  sheet (labels $createSpace) in labels closed by (closing) as ["new-space"] around [
+    $p [$class "quiet"] (labels $createSpaceHint),
+    $button [
+      $class "space-icon",
+      $ariaLabel (labels $changeIcon),
+      $title (labels $changeIcon),
+      $ariaExpanded isChoosing,
+      $onclick (choosing (SpaceChoice [$search (isChoosing match [$true {nothing}, $false {""}])]))
+    ] [
+      space sign of (ChosenIcon [$drawn (DrawnIcon [$name (new $icon), $color nothing])]) on (U8String of (new $color))
+    ],
+    (plan $search) match [
+      $none {no html},
+      $some {
+        _ → search.
+        $div [$class "space-icons"] [
+          icon colors after none false with (new $color) chosen in labels giving {
+            _ match [
+              $none {choosing (SpaceChoice [$search search])},
+              $some {choosing (SpaceChoice [$color _])}
+            ]
+          },
+          search field search called (labels $searchIcons) sending {choosing (SpaceChoice [$search _])},
+          $div [$class "icon-set"] [icons for search in labels giving {choosing (SpaceChoice [$icon _])}]
+        ]
+      }
+    ],
+    $form [$onsubmit (AppEvent [$addedSpace nothing])] [
+      $label [$class "over-field"] [
+        $span [] (labels $spaceName),
+        $input [
+          $value (new $name),
+          $ariaLabel (labels $spaceName),
+          $placeholder (labels $spaceNameHint),
+          $autofocus true,
+          $autocomplete "off",
+          $oninput (with text {AppEvent [$typedName _]})
+        ] []
+      ],
+      $div [$class "answers"] [
+        $button [$type "button", $onclick (closing)] (labels $cancel),
+        $button [$type "submit", $class "main"] (labels $create)
+      ]
+    ]
   ]
 }.
 
@@ -498,7 +551,7 @@ core {order of the favorites in App $app} (Html of AppEvent) {
       (page of (app $workspace))! $content → content.
       name of content in labels → name.
       $li [$key (U8String of page), $class "option-row"] [
-        $span [$class "choice"] [drawing of (icon of content), $span [] name],
+        $span [$class "choice"] [picture of content, $span [] name],
         arrows for name in labels sending {AppEvent [$shiftedFavorite [$page page, $isUp _]]}
       ]
     })
@@ -635,7 +688,7 @@ core {
       $ariaSelected isChosen,
       $onclick (AppEvent [$openedSpot spot])
     ] [
-      $span [$class "action-icon"] [drawing of (icon of content)],
+      $span [$class "action-icon"] [picture of content],
       $span [$class "found-words"] [
         $span [$class "page-text"] ([
           name of content in labels,
@@ -734,7 +787,8 @@ core {dialog of App $app} (Html of AppEvent) {
     $find {search for _ in app},
     $spaces {spaces in app},
     $space {menu of the space _ in app},
-    $spaceColor {color of the space in labels},
+    $spaceColor {color of the space _ in app},
+    $newSpace {new space _ in labels},
     $deleteSpace {
       question (labels $deleteSpaceQuestion) with (labels $deleteSpaceHint) answered by (labels $deleteSpace) sending (AppEvent [$trashed _]) in labels
     },

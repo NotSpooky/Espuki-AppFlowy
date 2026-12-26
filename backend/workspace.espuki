@@ -4,7 +4,9 @@ import "moments.espuki" only [Moment].
 
 import "covers.espuki" only [{files in the look _}, Look, Cover].
 
-import "icons.espuki" only [ChosenIcon].
+import "icons.espuki" only [ChosenIcon, DrawnIcon, IconName].
+
+import "colors.espuki" only [OwnColor].
 
 import "maps" only [{last value for each key in _}].
 
@@ -363,8 +365,11 @@ core {adding PageId $page as PageKind $kind named U8String $name at PagePlace $p
   ]
 }.
 
+# What a person wants for a space that is not there yet.
+Struct [$name U8String, $icon IconName, $color OwnColor] → NewSpace.
+
 # A new space goes after everything at the top.
-core {adding a space PageId $page in Workspace $workspace} WorkspaceChange {
+core {adding a space PageId $page as NewSpace $new in Workspace $workspace} WorkspaceChange {
   WorkspaceChange [
     $inserted [
       $place (end of nothing in workspace),
@@ -372,9 +377,9 @@ core {adding a space PageId $page in Workspace $workspace} WorkspaceChange {
         PageTree [
           $id page,
           $content (Page [
-            $name "",
-            $icon nothing,
-            $kind (PageKind [$space (BackgroundColor [$purple nothing])]),
+            $name (new $name),
+            $icon (ChosenIcon [$drawn (DrawnIcon [$name (new $icon), $color nothing])]),
+            $kind (PageKind [$space (BackgroundColor [$own (new $color)])]),
             $cover nothing,
             $isLocked false,
             $views []
@@ -386,8 +391,17 @@ core {adding a space PageId $page in Workspace $workspace} WorkspaceChange {
   ]
 }.
 
+# The icon of the set loses its own color, which would hide the one of the space.
 core {giving the space PageId $page BackgroundColor $color in Workspace $workspace} WorkspaceChange {
-  changing page into (((page of workspace)! $content) with [$kind (PageKind [$space color])]) in workspace
+  (page of workspace)! $content → content.
+  (content $icon) match [
+    $none {nothing},
+    $some {
+      _ → icon.
+      icon match [$drawn {ChosenIcon [$drawn (_ with [$color nothing])]}, [$emoji, $file] {icon}]
+    }
+  ] → icon.
+  changing page into (content with [$kind (PageKind [$space color]), $icon icon]) in workspace
 }.
 
 core {favorites with (List of PageId) $after in Workspace $workspace} WorkspaceChange? {

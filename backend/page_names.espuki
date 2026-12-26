@@ -1,5 +1,5 @@
 # How a page shows wherever something names it.
-import "icons.espuki" only [ChosenIcon].
+import "icons.espuki" only [ChosenIcon, DrawnIcon, IconName, {icon named _}].
 
 import "labels.espuki" only [Labels].
 
@@ -9,12 +9,23 @@ import "workspace.espuki" only [Page].
 # @contract editor-messages
 Sum [$sign U8String, $chosen ChosenIcon] → Icon.
 
+# The icon of a new space (`space_icon.dart` of the original).
+core {usual icon of a space} IconName {(icon named "interface_essential/home-3")!}.
+
 core {icon of Page $page} Icon {
   (page $icon) match [
     $some {Icon [$chosen _]},
     $none {
-      Icon [
-        $sign ((page $kind) match [$document {"📄"}, $grid {"▦"}, $board {"▥"}, $calendar {"▤"}, $space {"🗂"}])
+      (page $kind) match [
+        $document {Icon [$sign "📄"]},
+        $grid {Icon [$sign "▦"]},
+        $board {Icon [$sign "▥"]},
+        $calendar {Icon [$sign "▤"]},
+        $space {
+          Icon [
+            $chosen (ChosenIcon [$drawn (DrawnIcon [$name (usual icon of a space), $color nothing])])
+          ]
+        }
       ]
     }
   ]

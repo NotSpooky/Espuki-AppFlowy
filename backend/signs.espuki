@@ -10,7 +10,13 @@ import "icons.espuki" only [IconName, DrawnIcon, ChosenIcon].
 
 import "html/html.espuki".
 
-import "page_names.espuki" only [Icon].
+import "page_names.espuki" only [Icon, {icon of _}].
+
+import "workspace.espuki" only [Page].
+
+import "rich_text.espuki" only [BackgroundColor, {word of _}].
+
+import "types" only [{_ in _}].
 
 import "labels.espuki" only [Labels].
 
@@ -165,6 +171,39 @@ core {drawing of DrawnIcon $icon} (Html of Never) {
   (icon $color) match [
     $none {drawing of the icon (icon $name)},
     $some {$span [$style [$color (U8String of _)]] [drawing of the icon (icon $name)]}
+  ]
+}.
+
+# The color of a space is a strong one, and the sign on it has the color of the page. A space that got its color by a name has the one
+# with that name in `ui/look.css`.
+core {background of a space with BackgroundColor $color} U8String {
+  ($own in color) match [
+    $some {U8String of _},
+    $none {["var(--tile-", word of color, ")"] separated by ""}
+  ]
+}.
+
+# The icon of a space on its color, as in the original. An icon of the set with a color of its own gives it to the space.
+core {space sign of ChosenIcon $icon on U8String $background} (Html of Never) {
+  ($drawn in icon) match [
+    $none {$span [$class "space-sign", $style [$background background]] [drawing of icon]},
+    $some {
+      $span [
+        $class "space-sign",
+        $style [$background ((_ $color) match [$none {background}, $some {U8String of _}])]
+      ] [drawing of the icon (_ $name)]
+    }
+  ]
+}.
+
+# What stands for a page beside its name.
+core {picture of Page $page} (Html of Never) {
+  ($space in (page $kind)) match [
+    $none {drawing of (icon of page)},
+    $some {
+      background of a space with _ → background.
+      (icon of page) match [$chosen {space sign of _ on background}, $sign {drawing of _}]
+    }
   ]
 }.
 

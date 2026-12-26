@@ -235,14 +235,30 @@ const tests = {
     const { page } = now;
     await add(page, 'One');
     page.press('Workspace');
-    await page.until(() => page.offers('Create Space'), 'the spaces');
-    page.press('Create Space');
-    await page.until(() => page.dialog()?.querySelector('input'), 'the name of the space');
-    const field = page.dialog().querySelector('input');
-    field.value = 'Work';
-    field.dispatch('input');
-    field.parentNode.dispatch('submit');
+    await page.until(() => page.offers('Create a new space'), 'the spaces');
+    page.press('Create a new space');
+    // Nothing is there until the person says so.
+    await page.until(() => page.field('Space name'), 'the name of the space');
+    page.fill('Space name', 'Play');
+    page.press('Cancel');
+    await page.until(() => page.dialog() === undefined, 'the page');
+    page.press('Workspace');
+    await page.until(() => page.offers('Create a new space'), 'the spaces again');
+    assert(!page.has('Play'));
+    page.press('Create a new space');
+    await page.until(() => page.field('Space name')?.value === '', 'another space');
+    page.fill('Space name', 'Work');
+    page.press('Change icon');
+    await page.until(() => page.field('Search icons'), 'the icons');
+    page.press('Orange');
+    page.fill('Search icons', 'trash');
+    await page.until(() => page.offers('recycle bin 2'), 'the icons for the word');
+    page.press('recycle bin 2');
+    await page.until(() => !page.offers('recycle bin 2'), 'the chosen icon');
+    page.dialog().querySelector('form').dispatch('submit');
     await page.until(() => page.offers('Work') && page.tree().length === 0, 'the empty space');
+    const tile = (one) => one.all('.space-sign').map((node) => [node.style.background, node.querySelector('use').getAttribute('href')])[0];
+    assert.deepEqual(tile(page), ['#ff8933', '/icons.svg#interface_essential/recycle-bin-2']);
     await page.add();
     await page.until(() => page.field('Page name').value === '', 'the new page');
     page.fill('Page name', 'Plan');
@@ -276,6 +292,7 @@ const tests = {
     await page.until(() => page.tree().join() === 'Plan,One', 'the space of the page');
     now = await again(now, folder);
     assert.deepEqual(now.page.tree(), ['Plan', 'One']);
+    assert.deepEqual(tile(now.page), ['#ff8933', '/icons.svg#interface_essential/recycle-bin-2']);
     // A copy has the pages of the space, and a space goes to the trash with them.
     now.page.press('Manage Space');
     await now.page.until(() => now.page.dialog(), 'the menu of the space');

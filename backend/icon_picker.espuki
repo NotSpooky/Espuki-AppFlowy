@@ -159,10 +159,12 @@ core {name of OwnColor $color in Labels $labels} U8String {
   ]) at (U8String of color); _ or (U8String of color)
 }.
 
+# The colors for icons, and before them none when an icon can do without one.
 core {
-  icon colors with OwnColor? $chosen chosen in Labels $labels giving (Block [$input OwnColor?, $result (Type $event)]) $give
+  icon colors after none Boolean $hasNone with OwnColor? $chosen chosen in Labels $labels giving (Block [$input OwnColor?, $result (Type $event)]) $give
 } (Html of event) {
-  $div [$class "tones", $role "group", $ariaLabel (labels $color)] (([(OwnColor?) of nothing] followed by ((colors for icons) map {(OwnColor?) [$some _]})) map {
+  (hasNone match [$true {[(OwnColor?) of nothing]}, $false {[]}]) → none.
+  $div [$class "tones", $role "group", $ariaLabel (labels $color)] ((none followed by ((colors for icons) map {(OwnColor?) [$some _]})) map {
     _ → color.
     color match [$none {labels $defaultColor}, $some {name of _ in labels}] → name.
     $button [
@@ -236,7 +238,7 @@ core {
       $icons {
         group of [
           search field search called (labels $searchIcons) sending {do of (PickerAction [$searched _])},
-          icon colors with (picker $color) chosen in labels giving {do of (PickerAction [$colored _])},
+          icon colors after none true with (picker $color) chosen in labels giving {do of (PickerAction [$colored _])},
           (recent icons of preferences in tab in labels giving {do of (PickerAction [$chose _])}) when (search equals ""),
           $div [
             $class "icon-set",
