@@ -198,6 +198,7 @@ are corrected now. `tests/browser.mjs` checks most of them again when there is a
 | Cards on a phone had only the borders of their sides, and a box without the name of its field | It has no layout |
 | A grid with a chosen cell had a blue line around its whole area, in pieces | It has no layout |
 | On a phone, a press on the box or on the link of a card opened the row | It has no layout |
+| On a phone, the mark of a day with rows was a list drawn over the number of the day. It is a dot below it, as in the original | It draws nothing |
 | The edge of the sidebar had no height after the new look, so nobody could drag it | It has no layout |
 | With three columns on a page, a drag of one edge changed the width of all of them | No test dragged the edge of a column of a page |
 | A page that went inside a closed one seemed to disappear. The other one opens now | The test opened it before it looked |

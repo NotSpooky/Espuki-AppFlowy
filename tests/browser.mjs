@@ -856,6 +856,19 @@ const tests = {
     await page.becomes(cards, ['', 'Card 2 true,Card 3 false', 'Card 1 false', ''], 'A finger should move the card from its box.');
     await page.click(await page.box("document.querySelectorAll('.group')[2].querySelector('.card .card-title')"));
     await page.until("document.querySelector('.row-window') !== null", 'the row');
+    await close();
+
+    // The day of the event has a dot below its number, and the event is in the list below the month.
+    await page.click('css=button.only-small');
+    await page.until("document.querySelector('.tree.open')?.getBoundingClientRect().left === 0", 'the tree');
+    await page.click('css=.tree li:nth-child(2) .page-name');
+    await page.until("document.querySelector('.day-mark') !== null", 'the day with an event');
+    const [mark, number] = [await page.first('.day-mark'), await page.box("(() => { const range = document.createRange(); range.selectNodeContents([...document.querySelectorAll('.day')].find((day) => day.querySelector('.day-mark')).querySelector('.day-number').lastChild); return range; })()")];
+    assert(mark.top >= number.bottom && mark.right - mark.left === 7 && Math.abs(mark.x - number.x) <= 1, `The dot is at ${JSON.stringify(mark)}, and the number at ${JSON.stringify(number)}.`);
+    await page.click(mark);
+    await page.click(await page.box("document.querySelector('.chosen-day .event .check')"));
+    await page.becomes(() => isTicked('.chosen-day .event'), 'true');
+    assert.equal(await isOpen(), false);
   },
 
   async 'should have nothing over what a person presses'(open) {
