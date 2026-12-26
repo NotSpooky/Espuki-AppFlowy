@@ -567,14 +567,17 @@ core {when of Reminder $reminder in App $app} U8String {
 }.
 
 core {
-  button of U8String $name about U8String $what noting Reminder $reminder as ReminderState $state
+  button of U8String $name shown as U8String $sign about U8String $what noting Reminder $reminder as ReminderState $state
 } (Html of AppEvent) {
   $button [
+    $class "icon",
     $ariaLabel ([name, what] separated by ": "),
+    $title name,
     $onclick (AppEvent [$noted [$reminder (reminder $key), $state state]])
-  ] name
+  ] [drawing of sign]
 }.
 
+# As in the original (`notification_item_v2.dart`): the time, the page and the text, with a dot while nobody read it.
 core {Reminder $reminder in ReminderList $list of App $app} (Item of AppEvent) {
   app $labels → labels.
   (page (page of reminder) in (app $workspace))! → content.
@@ -588,20 +591,21 @@ core {Reminder $reminder in ReminderList $list of App $app} (Item of AppEvent) {
       $class ["wide", "found"],
       $onclick (AppEvent [$openedReminder (reminder $key)])
     ] [
-      $span [$class "action-icon"] [drawing of "⏰"],
+      $span [$class "reminder-sign"] [drawing of "⏰"],
       $span [$class "found-words"] [
-        $span [$class "page-text"] text,
-        $span [$class "excerpt"] ([when of reminder in app, page] separated by " · ")
+        $span [$class "reminder-head"] [$span [] (labels $reminder), $span [$class "quiet"] (when of reminder in app)],
+        $span [$class "reminder-page"] page,
+        $span [$class "page-text"] text
       ]
     ],
-    $div [$class "answers"] [
-      (button of (labels $markAsRead) about text noting reminder as (ReminderState [$read nothing])) when (reminder is unread),
+    $div [$class "reminder-actions"] [
+      (button of (labels $markAsRead) shown as "✔" about text noting reminder as (ReminderState [$read nothing])) when (reminder is unread),
       list match [
         $archived {
-          button of (labels $unarchive) about text noting reminder as (ReminderState [$unread nothing])
+          button of (labels $unarchive) shown as "📤" about text noting reminder as (ReminderState [$unread nothing])
         },
         [$inbox, $unread] {
-          button of (labels $archive) about text noting reminder as (ReminderState [$archived nothing])
+          button of (labels $archive) shown as "🗄" about text noting reminder as (ReminderState [$archived nothing])
         }
       ]
     ]
@@ -642,11 +646,13 @@ core {notifications ReminderList $list of App $app} (Html of AppEvent) {
             $false {
               $div [$class "answers"] [
                 $button [
+                  $class "plain",
                   $onclick (AppEvent [$noted [$reminder nothing, $state (ReminderState [$read nothing])]])
-                ] (labels $markAllAsRead),
+                ] [drawing of "✔", $span [] (labels $markAllAsRead)],
                 $button [
+                  $class "plain",
                   $onclick (AppEvent [$noted [$reminder nothing, $state (ReminderState [$archived nothing])]])
-                ] (labels $archiveAll)
+                ] [drawing of "🗄", $span [] (labels $archiveAll)]
               ]
             }
           ],

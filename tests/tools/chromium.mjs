@@ -6,7 +6,8 @@
 //   await page.click('New page'); await page.type('Hello'); await page.press('Enter');
 //   await page.picture('page.png'); console.log(page.problems); await browser.close();
 //
-// `isPhone` gives a page with touch and without scroll bars that take space, and `isDark` one with the dark theme.
+// `isPhone` gives a page with touch and without scroll bars that take space, `isDark` one with the dark theme, and `isStill`
+// one of a person who wants less movement.
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -50,7 +51,7 @@ export async function openBrowser() {
     socket.send(JSON.stringify({ id: last, method, params, sessionId }));
   });
 
-  async function page(address, { width = 1280, height = 800, isPhone = false, isDark = false, scale = 1 } = {}) {
+  async function page(address, { width = 1280, height = 800, isPhone = false, isDark = false, isStill = false, scale = 1 } = {}) {
     const { browserContextId } = await call('Target.createBrowserContext');
     const { targetId } = await call('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
@@ -69,7 +70,10 @@ export async function openBrowser() {
     await resize();
     // A phone draws no scroll bars that take space.
     if (isPhone) { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setScrollbarsHidden', { hidden: true }); }
-    const dark = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: value ? 'dark' : 'light' }] });
+    const dark = (value) => send('Emulation.setEmulatedMedia', { features: [
+      { name: 'prefers-color-scheme', value: value ? 'dark' : 'light' },
+      { name: 'prefers-reduced-motion', value: isStill ? 'reduce' : 'no-preference' },
+    ] });
     await dark(isDark);
     await send('Page.navigate', { url: address });
 

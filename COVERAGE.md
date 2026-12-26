@@ -335,7 +335,8 @@ original.
 
 `ui/look.css` has every color, size, space, corner, shadow and movement, with the file of the original that each one comes from. These
 are different on purpose. The contrast is the one of the guidelines of the web (WCAG 2.2), which ask for 4.5 to 1 for words, and
-`tests/browser.mjs` checks it in the four themes, light and dark.
+`tests/browser.mjs` checks it in the four themes, light and dark. It also checks that
+nothing moves for a person whose system asks for less movement, and that each sheet on a phone goes from one edge to the other.
 
 | Here | In the original |
 | --- | --- |

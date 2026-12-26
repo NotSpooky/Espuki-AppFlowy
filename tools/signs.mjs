@@ -41,6 +41,7 @@ const icons = {
   '▽': '16x/database_filter', '⇅': '16x/database_sort', '⊞': '16x/group', '⚟': '16x/properties', '🗓': '16x/calendar_layout',
   '▣': '20x/settings_page_workspace', '⛁': '20x/settings_page_database', '🕭': '20x/settings_page_bell', '🌍': '20x/settings_page_earth',
   '⌨': '20x/settings_page_keyboard',
+  '✔': '16x/notification_markAsRead', '🗄': '16x/notification_archive', '📤': '16x/notification_unarchive',
 };
 
 // The shapes of an icon in black. A part that only cuts what is outside of the icon has no use here.

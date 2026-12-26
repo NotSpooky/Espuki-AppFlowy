@@ -575,6 +575,94 @@ const tests = {
     }
   },
 
+  async 'should show each sheet from one edge of a phone to the other'(open) {
+    const page = await open(PHONE);
+    const press = async (name) => {
+      const isThere = await page.run(`(() => { const node = [...document.querySelectorAll('button')].findLast((one) => [one.getAttribute('aria-label') ?? one.textContent.trim(), one.title].includes(${JSON.stringify(name)})); node?.click(); return node !== undefined; })()`);
+      assert(isThere, `There is no button ${name}.`);
+      await page.pause(150);
+    };
+    const check = async (names) => {
+      for (const name of names) {
+        for (const each of name) await press(each);
+        await page.until("document.querySelector('.sheet') !== null", name.join(', '));
+        await page.run(movementsEnd);
+        const [sheet, isWider] = await page.run("(() => { const node = [...document.querySelectorAll('.sheet')].at(-1); const { left, right, bottom } = node.getBoundingClientRect(); return [[left, right, bottom], node.scrollWidth > node.clientWidth]; })()");
+        assert.deepEqual([sheet, isWider], [[0, PHONE.width, PHONE.height], false], `The sheet after ${name.join(', ')}`);
+        // The ones that the settings opened go back to them.
+        for (let presses = 0; presses < 2 && await page.run("document.querySelector('.sheet') !== null"); presses += 1) {
+          await page.press('Escape');
+          await page.pause(150);
+        }
+        await page.until("document.querySelector('.sheet') === null", `no sheet after ${name.join(', ')}`);
+      }
+    };
+    const menu = 'Remove, rename, and more...';
+    await check([
+      ['Add a new page'], [menu], [menu, 'Rename'], [menu, 'Change icon'], [menu, 'Change Cover'], [menu, 'Move to'], [menu, 'Export'], ['Search'], ['Notifications'],
+      ['Workspace'], ['Workspace', 'Create a new space'], ['Switch workspace'], ['Switch workspace', 'Rename workspace'], ['Switch workspace', 'Icon of the workspace'], ['Switch workspace', 'Move the data to another folder'],
+      ['Settings'], ['Settings', 'Manage data'], ['Settings', 'Notifications'], ['Settings', 'Other sites'], ['Settings', 'Shortcuts'], ['Settings', 'Upload theme'], ['Settings', 'Fonts of Google'],
+    ]);
+    await press('Workspace');
+    await press('Create a new space');
+    await press('Create');
+    await page.until("document.querySelector('.sheet') === null", 'the new space');
+    await check([['Manage Space'], ['Manage Space', 'Background color'], ['Manage Space', 'Delete Space']]);
+    await press('New page');
+    await page.until("document.activeElement?.matches('.title-text')", 'the new page');
+    await press(menu);
+    await press('Delete');
+    await press('Trash');
+    await check([['Delete All'], ['Restore All'], ['Delete permanently']]);
+    await press('Add a new page');
+    await press('Board');
+    await page.until("document.querySelectorAll('.card').length === 3", 'the cards');
+    await check([['Filter'], ['Sort'], ['Group by'], ['Properties'], ['Properties', 'Status'], ['Edit View'], ['New view'], ['Group']]);
+  },
+
+  async 'should move nothing for a person who wants less movement'(open) {
+    // The names of the movements that take some time, which the page notes in each picture that it draws.
+    const listen = `(() => {
+      globalThis.moved = new Set();
+      const look = () => {
+        for (const one of document.getAnimations()) if (one.effect.getComputedTiming().endTime > 0) moved.add(one.animationName ?? one.transitionProperty);
+        requestAnimationFrame(look);
+      };
+      look();
+    })()`;
+    const movements = async (options, act) => {
+      const page = await open(options);
+      await page.run(listen);
+      await act(page);
+      const moved = await page.run('[...moved].sort()');
+      await page.close();
+      return moved;
+    };
+    const wide = async (page) => {
+      await page.hover('css=.tree .page-name');
+      await page.click('Settings');
+      await page.pause(300);
+      await page.press('Escape');
+      await page.click('Add a new page');
+      await page.pause(300);
+      await page.press('Escape');
+      await page.hover('css=.document .text');
+      await page.run("(() => { const node = document.querySelector('.document .text'); document.querySelector('.document').focus(); getSelection().selectAllChildren(node); })()");
+      await page.until("document.querySelector('.toolbar.for-letters') !== null", 'the toolbar');
+      await page.pause(300);
+    };
+    const small = async (page) => {
+      await page.click('Open sidebar');
+      await page.pause(300);
+      await page.click('css=.tree > header > .only-small');
+      await page.pause(300);
+    };
+    assert.deepEqual(await movements({}, wide), ['appears', 'background-color', 'menu-appears', 'opacity', 'toolbar-appears']);
+    assert.deepEqual(await movements(PHONE, small), ['appears', 'background-color', 'transform', 'visibility']);
+    assert.deepEqual(await movements({ isStill: true }, wide), []);
+    assert.deepEqual(await movements({ ...PHONE, isStill: true }, small), []);
+  },
+
   async 'should have the toolbar at the bottom and rows as cards on a phone'(open) {
     const desk = await open();
     await desk.add(DOCUMENT, 'Words');
