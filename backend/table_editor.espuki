@@ -40,6 +40,7 @@ import "calendars.espuki" only [
 import "json" only [Json].
 
 import "conversions.espuki" only [
+  {option _ in _},
   {new field of the type _ named _},
   {options of kind _},
   {_ as _ after _},
@@ -67,7 +68,12 @@ import "history.espuki".
 
 import "identifiers.espuki".
 
-import "lists.espuki" only [{_ with _ one place _ among _}, {item before _ in _}, {position in _ of _}].
+import "lists.espuki" only [
+  {_ without the _},
+  {_ with _ one place _ among _},
+  {item before _ in _},
+  {position in _ of _}
+].
 
 import "moments.espuki" only [{first day of the month of _}, Day, Moment, {day of _}].
 
@@ -123,6 +129,8 @@ Sum [
   $clearField FieldId,
   $calculation FieldId,
   $group GroupKey,
+  # The title of a group while a person writes another name for it.
+  $groupName GroupKey,
   $deleteGroup GroupKey,
   # A group of filters by the places of the ones around it, one of its filters, and the fields for a new one.
   $filters (List of NaturalNumber),
@@ -151,7 +159,13 @@ Struct [$group GroupKey, $before RowId?] → CardPlace.
 # A card with the place that it is over.
 Struct [$row RowId, $group GroupKey, $over CardPlace?] → DraggedCard.
 
-Sum [$row RowId, $field FieldId, $card DraggedCard] → Dragged.
+# The side of a group of a board where another group goes.
+Struct [$group GroupKey, $isAfter Boolean] → GroupPlace.
+
+# A group with the place that it is over.
+Struct [$key GroupKey, $over GroupPlace?] → DraggedGroup.
+
+Sum [$row RowId, $field FieldId, $card DraggedCard, $group DraggedGroup] → Dragged.
 
 # What a calendar to pick days is for: a cell, or what a filter compares with.
 Sum [$cell CellPlace, $filter FilterSpot] → PickerPlace.
@@ -199,10 +213,14 @@ Sum [
   # Before a row or a field.
   $droppedOnRow RowId,
   $droppedOnField FieldId,
-  # The card that a person drags is over a place, or goes to the place that shows, or the drag ended without it.
+  # The card or the group that a person drags is over a place, or goes to the place that shows, or the drag ended without it.
   $draggedOver CardPlace,
-  $cardDropped Nothing,
+  $groupDraggedOver GroupPlace,
+  $droppedOnBoard Nothing,
   $dragEnded Nothing,
+  # A person starts to write another name for a group, and ends.
+  $groupNaming GroupKey,
+  $groupNamed Nothing,
   $fieldAdded (Struct [$kind FieldKind, $name U8String, $spot FieldSpot]),
   $fieldNamed (Struct [$field FieldId, $name U8String]),
   $fieldMarked (Struct [$field FieldId, $icon IconName?]),
@@ -1103,7 +1121,7 @@ core {place for the dragged card in TableEditor $editor} CardPlace? {
     $none {nothing},
     $some {
       _ match [
-        [$row, $field] {nothing},
+        [$row, $field, $group] {nothing},
         $card {
           _ → card.
           (first of ((editor $arranged) $groups) where {(_ $key) equals (card $group)}) match [$none {nothing}, $some {(_ $rows) beside (card $row) going up false}] → (RowId?) next.
@@ -1113,6 +1131,46 @@ core {place for the dragged card in TableEditor $editor} CardPlace? {
               _ → place.
               ((place $before) equals ((RowId?) [$some (card $row)])) or ((place $before) equals next) → isBeside.
               (((place $group) equals (card $group)) and isBeside) match [$true {nothing}, $false {place}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Some groups with the one that a person drags where it goes when they let it go.
+core {(List of GroupKey) $keys with DraggedGroup $dragged in its place} (List of GroupKey) {
+  keys without the (dragged $key) → others.
+  ((keys contains (dragged $key)) match [$true {dragged $over}, $false {nothing}]) match [
+    $none {keys},
+    $some {
+      _ → place.
+      (position in others of (place $group)) match [
+        $none {keys},
+        $some {
+          _ → before.
+          (place $isAfter) match [$true {(before plus 1)!}, $false {before}] → count.
+          ((first count of others) followed by [dragged $key]) followed by (others without first count)
+        }
+      ]
+    }
+  ]
+}.
+
+# The option of a group, which gives it its name.
+core {option of GroupKey $key in TableEditor $editor} SelectOption? {
+  (((open view of editor) $settings) $grouping) match [
+    $none {nothing},
+    $some {
+      (field (_ $field) of (editor $database)) match [
+        $none {nothing},
+        $some {
+          (options of kind (kind of (_ $column))) match [
+            $none {nothing},
+            $some {
+              _ → options.
+              ($option in key) match [$none {nothing}, $some {option _ in options}]
             }
           ]
         }

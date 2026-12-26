@@ -159,6 +159,10 @@ export async function openBrowser() {
         await send('Input.setInterceptDrags', { enabled: false });
         await pause(150);
       },
+      // Holds what a person drags at a place for some time, as at an edge where the page scrolls.
+      async holdDragged({ x, y }, time) {
+        for (const end = Date.now() + time; Date.now() < end; await pause(50)) await send('Input.dispatchDragEvent', { type: 'dragOver', x, y, data: dragged });
+      },
       // With a finger, which a person holds on a place until the browser starts to drag what is there.
       async dragAfterHolding(from, to) {
         const finger = (type, { x, y }) => send('Input.emulateTouchFromMouseEvent', { type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });

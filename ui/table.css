@@ -157,13 +157,15 @@ textarea.title-text { display: block; field-sizing: content; }
 .board { flex: 1; min-height: 160px; display: grid; grid-auto-flow: column; justify-content: start; gap: var(--space-m); overflow: auto; }
 
 /* A group has no background, as in the original. */
-.group { width: var(--group); display: flex; flex-direction: column; gap: var(--space-s); padding-bottom: 24px; }
+.group { width: var(--group); display: flex; flex-direction: column; gap: var(--space-s); padding-bottom: 24px; user-select: none; }
 
 .group > header { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--group-head); padding: 0 var(--space-m); }
 
 .group > header .icon { min-width: 20px; min-height: 20px; color: var(--quiet); }
 
 .group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+
+.group-name[role="button"] { cursor: pointer; }
 
 .cards { display: flex; flex-direction: column; gap: var(--space-s); }
 
@@ -172,7 +174,7 @@ textarea.title-text { display: block; field-sizing: content; }
 .card:hover, .event:hover { background: linear-gradient(var(--hover), var(--hover)) var(--surface); }
 
 /* What a person drags is weaker, and shows where it goes, as in the original (ReorderFlexConfig of its package appflowy_board). */
-.card.dragged, .card.going { opacity: 0.4; }
+.card.dragged, .card.going, .group.dragged { opacity: 0.4; }
 
 /* Its group stays as high as it was, so the pointer stays on a board that is only as high as its groups. */
 .card.gone { order: 1; visibility: hidden; }
@@ -182,7 +184,7 @@ textarea.title-text { display: block; field-sizing: content; }
 .going-look { display: contents; }
 
 /* The space over a card is of the card meanwhile, or the way between two of them would be the end of the group. */
-.board:has(.dragged) .card::before { content: ""; position: absolute; inset-inline: 0; inset-block-end: 100%; height: calc(var(--space-s) + 1px); }
+.board:has(.card.dragged) .card::before { content: ""; position: absolute; inset-inline: 0; inset-block-end: 100%; height: calc(var(--space-s) + 1px); }
 
 /* A press anywhere on it opens the row, and its title does it with the keys (`backend/grid_view.espuki`). */
 .card, .event { cursor: pointer; user-select: none; }
@@ -494,6 +496,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   .group { width: min(280px, 82vw); }
 
   .group > header .icon { min-width: 44px; min-height: 44px; }
+
+  .group-name[role="button"] { display: flex; align-items: center; min-width: 44px; min-height: 44px; }
 
   /* A field has its name over a box with its value, as in the pages for phones of the original (doc/readme/mobile_guide_3.png). */
   .property { grid-template-columns: 1fr; margin-bottom: var(--space-l); }

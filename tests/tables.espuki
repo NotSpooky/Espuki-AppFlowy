@@ -284,7 +284,33 @@ core {dragging the first card over CardPlace $place} TableEditor {
   ])) then (TableAction [$draggedOver place])
 }.
 
-core {dropping the first card at CardPlace $place} TableEditor {(dragging the first card over place) then (TableAction [$cardDropped nothing])}.
+core {dropping the first card at CardPlace $place} TableEditor {
+  (dragging the first card over place) then (TableAction [$droppedOnBoard nothing])
+}.
+
+# The letters of some groups with one of them where a drag over the side of another one puts it.
+core {
+  letters after dragging U8String $moved over U8String $target after it Boolean $isAfter
+} U8String {
+  ["a", "b", "c", "d"] map {GroupKey [$url _]} → keys.
+  DraggedGroup [
+    $key (GroupKey [$url moved]),
+    $over (GroupPlace [$group (GroupKey [$url target]), $isAfter isAfter])
+  ] → dragged.
+  (keys with dragged in its place) map {($url in _)!}; separated by ""
+}.
+
+core {TableEditor $editor dragging GroupKey $key over GroupPlace $place} TableEditor {
+  ((editor then (TableAction [$dragged (Dragged [$group (DraggedGroup [$key key, $over nothing])])])) then (TableAction [$groupDraggedOver place])) then (TableAction [$droppedOnBoard nothing])
+}.
+
+core {TableEditor $editor naming the first group U8String $name} TableEditor {
+  ((editor then (TableAction [$groupNaming (option 0)])) then (TableAction [$typed name])) then (TableAction [$groupNamed nothing])
+}.
+
+core {steps to undo in TableEditor $editor} U8String {U8String of (length of ((editor $history) $undo))}.
+
+core {name of the first group of TableEditor $editor} U8String {(option of (option 0) in editor)! $name}.
 
 core {cases of boards} (List of Case) {
   [
@@ -300,7 +326,17 @@ core {cases of boards} (List of Case) {
     ] map {
       (place for the dragged card in (dragging the first card over _)) match [$none {"stays"}, $some {"moves"}]
     }; separated by ",") as "stays,stays",
-    it should "leave the cards when a drag ends without a drop" giving (board of (((dragging the first card over (CardPlace [$group (option 1), $before nothing])) then (TableAction [$dragEnded nothing])) then (TableAction [$cardDropped nothing]))) as " | A,B | C,DA | AE",
+    it should "leave the cards when a drag ends without a drop" giving (board of (((dragging the first card over (CardPlace [$group (option 1), $before nothing])) then (TableAction [$dragEnded nothing])) then (TableAction [$droppedOnBoard nothing]))) as " | A,B | C,DA | AE",
+    it should "put a group after another one" giving (letters after dragging "b" over "d" after it true) as "acdb",
+    it should "put a group before another one" giving (letters after dragging "d" over "b" after it false) as "adbc",
+    it should "leave a group over itself" giving (letters after dragging "b" over "b" after it true) as "abcd",
+    it should "leave the groups when the dragged one is gone" giving (letters after dragging "x" over "b" after it true) as "abcd",
+    it should "move a group with a drag" giving (board of ((board start) dragging (option 2) over (GroupPlace [$group (option 0), $isAfter false]))) as " | AE | A,B | C,DA",
+    it should "move the group without an option too" giving (board of ((board start) dragging (no group) over (GroupPlace [$group (option 2), $isAfter true]))) as "A,B | C,DA | AE | ",
+    it should "make one step to undo of a drag of a group" giving (steps to undo in ((board start) dragging (option 2) over (GroupPlace [$group (option 0), $isAfter false]))) as (U8String of (((length of (((board start) $history) $undo)) plus 1)!)),
+    it should "make no step of a group that stays" giving (steps to undo in ((board start) dragging (option 0) over (GroupPlace [$group (option 1), $isAfter false]))) as (steps to undo in (board start)),
+    it should "give a group another name" giving (name of the first group of ((board start) naming the first group " Next ")) as "Next",
+    it should "keep the name of a group instead of an empty one" giving (name of the first group of ((board start) naming the first group " ")) as (name of the first group of (board start)),
     it should "move a card down in its group" giving (board of ((board start) then (TableAction [$rowShifted [$row (row 0), $isUp false, $group (option 0)]]))) as " | B,A | C,DA | AE",
     it should "add a card to a group" giving (board of (((board start) then (TableAction [$rowAdded [$spot (RowSpot [$atEnd nothing]), $group (option 2), $opens false]])) then (TableAction [
       $wrote [

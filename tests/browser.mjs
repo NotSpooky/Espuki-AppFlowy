@@ -924,6 +924,106 @@ const tests = {
     assert(button.bottom - button.top <= 48 && button.right <= PHONE.width, `The button is at ${JSON.stringify(button)}.`);
   },
 
+  async 'should move a column of a board by its title, and change its name with a press on it'(open) {
+    let page = await open();
+    await page.add(BOARD, 'Work');
+    // The names of the columns from left to right, wherever they are in the page. The one that a person drags is in braces.
+    const columns = () => page.run("[...document.querySelectorAll('.group:has(.cards)')].sort((one, other) => one.getBoundingClientRect().x - other.getBoundingClientRect().x).map((group) => { const name = group.querySelector('.group-name').textContent; return group.matches('.dragged') ? `(${name})` : name; }).join()");
+    const titled = (name) => page.box(`[...document.querySelectorAll('.group-name')].find((title) => title.textContent === '${name}')`);
+    const over = async (name) => { const { x } = await titled(name); return { x, y: 500 }; };
+    const undo = (name = 'Undo') => page.run(`[...document.querySelectorAll('button')].find((node) => node.ariaLabel === '${name}').disabled`);
+    const drag = async (name, to, shown, after) => {
+      await page.drag(await titled(name), to, { whileHeld: () => page.becomes(columns, shown, 'The column should show where it goes.') });
+      await page.becomes(columns, after, 'The column should be where it showed.');
+    };
+    await page.becomes(columns, 'No Status,To Do,Doing,Done');
+    // It takes the place of the column under the pointer, to both sides. The one without a value moves too, as in the original.
+    await drag('To Do', await over('Doing'), 'No Status,Doing,(To Do),Done', 'No Status,Doing,To Do,Done');
+    assert.equal(await page.run("[...document.querySelectorAll('.group')].find((group) => group.textContent.includes('To Do')).querySelectorAll('.card').length"), 3);
+    // One step brings everything back.
+    await page.click('Undo');
+    await page.becomes(columns, 'No Status,To Do,Doing,Done');
+    assert.equal(await undo(), true);
+    await drag('Doing', await over('No Status'), '(Doing),No Status,To Do,Done', 'Doing,No Status,To Do,Done');
+    await drag('No Status', await over('To Do'), 'Doing,To Do,(No Status),Done', 'Doing,To Do,No Status,Done');
+    // Away and back to its own place, which changes nothing.
+    await page.click('Undo');
+    await page.becomes(columns, 'Doing,No Status,To Do,Done');
+    const [own, next] = [await titled('Doing'), await over('No Status')];
+    await page.drag(own, next, { whileHeld: async () => {
+      await page.becomes(columns, 'No Status,(Doing),To Do,Done');
+      await page.holdDragged({ x: own.x, y: 500 }, 300);
+      await page.becomes(columns, '(Doing),No Status,To Do,Done');
+      // The mouse comes up where it is.
+      Object.assign(next, { x: own.x });
+    } });
+    await page.becomes(columns, 'Doing,No Status,To Do,Done');
+    assert.equal(await undo('Redo'), false, 'A change would take what comes after the undo away.');
+    await page.close();
+
+    // The last column is outside of a narrow window. At the edge, the board scrolls to it.
+    page = await open({ width: 900, height: 700 });
+    await page.until("document.querySelectorAll('.card').length === 3", 'the board');
+    const { right } = await page.first('.board');
+    const isOutside = async () => (await titled('Done')).left > right;
+    assert(await isOutside());
+    await page.drag(await titled('Doing'), { x: right - 6, y: 400 }, { whileHeld: async () => {
+      await page.holdDragged({ x: right - 6, y: 400 }, 2500);
+      await page.becomes(columns, 'No Status,To Do,Done,(Doing)', 'The board should scroll to its last column.');
+    } });
+    await page.becomes(columns, 'No Status,To Do,Done,Doing');
+    assert.equal(await isOutside(), false);
+
+    // A press on the title of an option gives a field with the whole name selected.
+    const naming = "document.querySelector('input.group-name')";
+    const press = async (name) => {
+      await page.run(`[...document.querySelectorAll('.group-name')].find((title) => title.textContent === '${name}').scrollIntoView({ inline: 'center' })`);
+      await page.click(await titled(name));
+    };
+    const startNaming = async (name) => {
+      await press(name);
+      await page.until(`document.activeElement === ${naming}`, `the field for the name ${name}`);
+    };
+    await startNaming('Doing');
+    // With the pointer, a person selects letters and moves no column.
+    assert.equal(await page.run(`${naming}.closest('.group').draggable`), false);
+    await page.type('In work');
+    await page.press('Enter');
+    await page.becomes(columns, 'No Status,To Do,Done,In work');
+    // It keeps what a person wrote when they go on somewhere else, and an empty name is none.
+    await startNaming('Done');
+    await page.type('Ready');
+    await page.click('css=.new-group input');
+    await page.becomes(columns, 'No Status,To Do,Ready,In work');
+    await startNaming('Ready');
+    await page.press('Backspace');
+    await page.press('Enter');
+    await page.becomes(columns, 'No Status,To Do,Ready,In work');
+    // With the keys, and never for the column without a value.
+    await page.run("[...document.querySelectorAll('.group-name')].find((title) => title.textContent === 'Ready').focus()");
+    await page.press('Enter');
+    await page.until(`document.activeElement === ${naming}`, 'the field for the name');
+    await page.type('Done');
+    await page.press('Enter');
+    await page.becomes(columns, 'No Status,To Do,Done,In work');
+    await press('No Status');
+    assert.equal(await page.run(`${naming} === null`), true);
+    await page.close();
+
+    // The same with a finger: a press on the title, and a drag after it stays there for a moment.
+    page = await open(PHONE);
+    await page.until("document.querySelectorAll('.card').length === 3", 'the board');
+    await page.run("document.querySelectorAll('.group')[1].scrollIntoView({ inline: 'center' })");
+    const title = await titled('To Do');
+    assert(title.bottom - title.top >= 44, 'The title should be high enough for a finger.');
+    await page.dragAfterHolding(title, { x: (await page.first('.group', 0)).right - 10, y: 500 });
+    await page.becomes(columns, 'To Do,No Status,Done,In work', 'A finger should move the column.');
+    await startNaming('To Do');
+    await page.type('Later');
+    await page.press('Enter');
+    await page.becomes(columns, 'Later,No Status,Done,In work');
+  },
+
   async 'should have nothing over what a person presses'(open) {
     const check = async (page, name, allowed) => {
       await page.run(movementsEnd);
@@ -1146,7 +1246,7 @@ try {
     const open = async (options) => {
       const page = helped(await browser.page(app.line.replace('Open ', ''), options));
       pages.push(page);
-      await page.until("document.querySelector('.app .document, .app .grid') !== null", 'the app');
+      await page.until("document.querySelector('.app .document, .app .grid, .app .board') !== null", 'the app');
       return page;
     };
     // The app stops and starts with the same files.

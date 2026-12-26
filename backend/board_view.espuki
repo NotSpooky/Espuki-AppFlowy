@@ -1,4 +1,6 @@
 # The board of a database: a column for each group with its cards. A card moves with a drag or with its menu.
+import "lists.espuki" only [{position in _ of _}].
+
 import "optionals" only [{_ has a value}].
 
 import "types" only [{_ in _}].
@@ -9,7 +11,7 @@ import "signs.espuki" only [{drawing of _}].
 
 import "named_days.espuki" only [{_ as _ in _}, {month and year of _ in _}].
 
-import "arranging.espuki" only [Group].
+import "arranging.espuki" only [{text of _}, Group].
 
 import "cell_view.espuki".
 
@@ -123,6 +125,51 @@ core {
   ]
 }.
 
+# What a drag over a place for a card does. A group that a person drags goes beside the whole group, which answers then.
+core {placing the dragged card at CardPlace $place in TableEditor $editor} TableEvent? {
+  (the dragged group in editor) match [$none {doing (TableAction [$draggedOver place])}, $some {nothing}]
+}.
+
+core {the dragged group in TableEditor $editor} DraggedGroup? {(editor $dragged) match [$none {nothing}, $some {$group in _}]}.
+
+# The title of a group. A press on the one of an option changes its name, as in the original. Firefox does not drag a `button`.
+core {head of GroupKey $key in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+  title of key in editor in labels → title.
+  doing (TableAction [$groupNaming key]) → naming.
+  doing (TableAction [$groupNamed nothing]) → named.
+  ((editor $panel) equals (TablePanel [$groupName key])) match [
+    $true {
+      $input [
+        $class "group-name",
+        $value (editor $typed),
+        $ariaLabel (labels $rename),
+        $autocomplete "off",
+        $enterkeyhint "done",
+        $autofocus true,
+        $autoselect true,
+        $oninput (with text {doing (TableAction [$typed _])}),
+        $onkeydown [named on key "Enter", named on key "Escape"],
+        $onfocusout named
+      ] []
+    },
+    $false {
+      (option of key in editor) match [
+        $none {$span [$class "group-name"] [title]},
+        $some {
+          $div [
+            $class "group-name",
+            $role "button",
+            $tabindex 0,
+            $title ([labels $rename, _ $name] separated by ": "),
+            $onclick naming,
+            $onkeydown [naming on key "Enter", naming on key " "]
+          ] [title]
+        }
+      ]
+    }
+  ]
+}.
+
 core {
   card RowId $row of Group $group in TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
@@ -148,7 +195,7 @@ core {
     $ondragstart (doing (TableAction [
       $dragged (Dragged [$card (DraggedCard [$row row, $group (group $key), $over nothing])])
     ])),
-    $ondragenter (doing (TableAction [$draggedOver (CardPlace [$group (group $key), $before row])])),
+    $ondragenter (placing the dragged card at (CardPlace [$group (group $key), $before row]) in editor),
     $ondragend (doing (TableAction [$dragEnded nothing])),
     $onclick (doing (TableAction [$rowOpened row])),
     $oncontextmenu (opening (TablePanel [$card [$row row, $group (group $key)]]))
@@ -163,8 +210,36 @@ core {
   ]
 }.
 
+# Where a group shows while a person drags one: its place from the left, and the side of it where the other one goes when the pointer
+# comes to it. The other one takes its place, and it goes to the place that this leaves, as in the original.
+Struct [$order Integer, $isDragged Boolean, $place GroupPlace] → GroupTurn.
+
+core {turn of GroupKey $key among (List of GroupKey) $shown in TableEditor $editor} GroupTurn? {
+  (the dragged group in editor) match [
+    $none {nothing},
+    $some {
+      _ → dragged.
+      shown with dragged in its place → order.
+      (position in order of (dragged $key)) match [
+        # Somebody hid it or took it away meanwhile.
+        $none {nothing},
+        $some {
+          _ → draggedPlace.
+          (position in order of key)! → place.
+          GroupTurn [
+            # What comes after the groups of the board has the order 0.
+            $order ((Integer of place)! minus (Integer of (length of order))!)!,
+            $isDragged (place equals draggedPlace),
+            $place (GroupPlace [$group key, $isAfter (place greater than draggedPlace)])
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
 core {
-  column Group $group of TableEditor $editor with (List of GridField) $fields in Labels $labels
+  column Group $group among (List of GroupKey) $shown of TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
   group $key → key.
   group $rows → rows.
@@ -175,12 +250,26 @@ core {
     $none {nothing},
     $some {((_ $group) equals key) match [$true {_}, $false {nothing}]}
   ] → (CardPlace?) place.
+  turn of key among shown in editor → turn.
   $section [
-    $class "group",
-    $ondragenter (doing (TableAction [$draggedOver (CardPlace [$group key, $before nothing])]))
+    $class ["group", "dragged" when (turn match [$none {false}, $some {_ $isDragged}])],
+    $key (["group ", text of key] separated by ""),
+    $style [$order (turn match [$none {"0"}, $some {U8String of (_ $order)}])],
+    # A person selects letters of its name with the pointer meanwhile.
+    $draggable (not ((editor $panel) equals (TablePanel [$groupName key]))),
+    $ondragstart (doing (TableAction [$dragged (Dragged [$group (DraggedGroup [$key key, $over nothing])])])),
+    $ondragend (doing (TableAction [$dragEnded nothing])),
+    $ondragenter (turn match [
+      $none {
+        placing the dragged card at (CardPlace [$group key, $before nothing]) in editor
+      },
+      $some {
+        (_ $isDragged) match [$true {nothing}, $false {doing (TableAction [$groupDraggedOver (_ $place)])}]
+      }
+    ])
   ] [
     $header [] [
-      $span [$class "group-name"] [title of key in editor in labels],
+      head of key in editor in labels,
       $span [$class "quiet"] (U8String of count),
       $span [$class "space"] [],
       $button [
@@ -243,6 +332,7 @@ core {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   open view of editor → view.
   (editor $arranged) $groups → groups.
   groups keep {_ $isHidden} → hidden.
+  groups keep {not (_ $isHidden)} → shown.
   ((view $settings) $grouping) match [
     $none {
       $div [$class "no-groups"] [$p [] (labels $noGroup), $p [$class "quiet"] (labels $noGroupHint)]
@@ -254,10 +344,10 @@ core {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
         $class ["board", "compact" when ((view $settings) $isCompact)],
         $role "group",
         $ariaLabel ((view $settings) $name),
-        # A card goes to the place that shows, wherever in the board the person lets it go.
-        $ondrop (doing (TableAction [$cardDropped nothing]))
+        # A card or a group goes to the place that shows, wherever in the board the person lets it go.
+        $ondrop (doing (TableAction [$droppedOnBoard nothing]))
       ] [
-        group of ((groups keep {not (_ $isHidden)}) map {column _ of editor with fields in labels}),
+        group of (shown map {column _ among (shown map {_ $key}) of editor with fields in labels}),
         new group of field in editor in labels,
         ((length of hidden) equals 0) match [
           $true {no html},

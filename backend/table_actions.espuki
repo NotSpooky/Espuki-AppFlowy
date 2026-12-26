@@ -230,7 +230,7 @@ core {TableEditor $editor dropping what it drags before RowId $next at Moment $n
         $card {
           (editor with [$dragged nothing]) doing (moving (_ $row) before next in view) at now
         },
-        $field {editor with [$dragged nothing]}
+        [$field, $group] {editor with [$dragged nothing]}
       ]
     }
   ]
@@ -326,7 +326,7 @@ core {
       editor with [$dragged nothing] → ready.
       (editor $dragged) match [
         $none {editor},
-        $some {_ match [$row {ready moving _ to day at now}, [$card, $field] {ready}]}
+        $some {_ match [$row {ready moving _ to day at now}, [$card, $field, $group] {ready}]}
       ]
     },
     $monthShown {editor showing the month of _},
@@ -385,7 +385,7 @@ core {
             $field {
               (editor with [$dragged nothing]) changing its view with (SettingsChange [$dropped [$field _, $before next]]) at now
             },
-            [$row, $card] {editor with [$dragged nothing]}
+            [$row, $card, $group] {editor with [$dragged nothing]}
           ]
         }
       ]
@@ -397,18 +397,52 @@ core {
         $some {
           _ match [
             $card {editor with [$dragged (Dragged [$card (_ with [$over place])])]},
-            [$row, $field] {editor}
+            [$row, $field, $group] {editor}
           ]
         }
       ]
     },
-    $cardDropped {
-      (place for the dragged card in editor) match [
-        $none {editor with [$dragged nothing]},
+    $groupDraggedOver {
+      _ → place.
+      (editor $dragged) match [
+        $none {editor},
         $some {
-          _ → place.
-          ($card in (editor $dragged)!)! → card.
-          editor moving the card of (card $row) from (card $group) to (place $group) before (place $before) at now
+          _ match [
+            $group {editor with [$dragged (Dragged [$group (_ with [$over place])])]},
+            [$row, $field, $card] {editor}
+          ]
+        }
+      ]
+    },
+    $droppedOnBoard {
+      editor with [$dragged nothing] → ready.
+      (editor $dragged) match [
+        $none {editor},
+        $some {
+          _ match [
+            $card {
+              _ → card.
+              (place for the dragged card in editor) match [
+                $none {ready},
+                $some {
+                  editor moving the card of (card $row) from (card $group) to (_ $group) before (_ $before) at now
+                }
+              ]
+            },
+            $group {
+              _ → group.
+              (editor $arranged) $groups → groups.
+              groups keep {not (_ $isHidden)}; map {_ $key} → shown.
+              ((shown with group in its place) equals shown) match [
+                $true {ready},
+                $false {
+                  (groups map {_ $key}) with group in its place → order.
+                  ready changing its view with (SettingsChange [$groupsPlaced order]) at now
+                }
+              ]
+            },
+            [$row, $field] {ready}
+          ]
         }
       ]
     },
@@ -496,6 +530,37 @@ core {
       _ → change.
       panel after change in editor → panel.
       (editor with [$panel panel, $typed ""]) changing its view with change at now
+    },
+    $groupNaming {
+      _ → key.
+      (option of key in editor) match [
+        $none {editor},
+        $some {
+          (editor without what it was writing at now) with [$panel (TablePanel [$groupName key]), $typed (_ $name)]
+        }
+      ]
+    },
+    $groupNamed {
+      editor without a panel → ready.
+      trimmed (editor $typed) → name.
+      ($groupName in (editor $panel)) match [
+        $none {editor},
+        $some {
+          (option of _ in editor) match [
+            $none {ready},
+            $some {
+              _ → option.
+              ((name equals "") or (name equals (option $name))) match [
+                $true {ready},
+                $false {
+                  (((open view of editor) $settings) $grouping)! $field → field.
+                  ready doing (changing field with (KindChange [$optionNamed [$option (option $id), $name name]]) in database) at now
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     $groupRemoved {(editor without a panel) doing (removing the group _ of editor) at now},
     $groupShifted {
@@ -652,7 +717,10 @@ core {subject of TableAction $action} Subject? {
       $droppedOnRow,
       $droppedOnField,
       $draggedOver,
-      $cardDropped,
+      $groupDraggedOver,
+      $droppedOnBoard,
+      $groupNaming,
+      $groupNamed,
       $dragEnded,
       $fieldAdded,
       $fieldTurned,

@@ -490,7 +490,8 @@ const tests = {
     assert.deepEqual(page.board(), ['No Status', 'To Do: Card 1: Card 2: Card 3', 'Doing', 'Done']);
     page.press('Remove, rename, and more...: Card 2');
     await page.until(() => page.dialog(), 'the menu of the card');
-    page.press('Doing');
+    // The title of the group is a button too.
+    page.press('Doing', -1);
     await page.until(() => page.board()[2] === 'Doing: Card 2', 'the card in its new group');
     const card = (name) => page.all((node) => node.getAttribute('class') === 'card' && node.textContent.includes(name))[0];
     card('Card 3').dispatch('dragstart');
