@@ -391,15 +391,16 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/chromium.mjs` | A real Chromium that a test controls, from espuki-html with the waits of `waiting.mjs` |
 | `tests/tools/waiting.mjs` | Waits for what a program or a page does, with a time that is enough for a busy computer |
-| `tests/tools/sites.mjs`, `tests/tools/stand_in_sites.espuki` | A server that stands for all the sites of the internet, and the names that lead to it |
-| `tests/tools/browser_with_sites.espuki`, `tests/tools/site_client.espuki` | The app with those sites, and only its requests |
+| `tests/tools/sites.mjs` | A server that stands for all the sites of the internet |
 | `tests/tools/contrast.mjs` | Whether a person can read the texts of a page, from the contrast of each color with what is behind it |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 
 ## tools
 
-`tools/large.espuki` makes a large workspace in an empty folder, and `tools/measure.mjs` measures the app with it. They
-are not in `tests`, because `espuki test` runs every program there. `tools/icons.mjs` makes the icon set from the file of the
+`tools/large.espuki` makes a large workspace in an empty folder, and `tools/measure.mjs` measures the app with it.
+`tools/browser_with_sites.espuki` is the app with the sites of the tests in the place of the internet, `tools/site_client.espuki`
+only asks them, and `tools/stand_in_sites.espuki` has the names that lead to their server. These programs are not in `tests`,
+because `espuki test` runs every program there. `tools/icons.mjs` makes the icon set from the file of the
 original. `tools/translations.mjs` takes the texts of the other
 languages from the original.
 

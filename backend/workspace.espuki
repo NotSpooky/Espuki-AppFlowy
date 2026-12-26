@@ -439,7 +439,13 @@ core {switching the lock of PageId $page in Workspace $workspace} WorkspaceChang
   changing page into (content with [$isLocked (not (content $isLocked))]) in workspace
 }.
 
-core {PageId $page is locked in Workspace $workspace} Boolean {(page of workspace) match [$none {false}, $some {(_ $content) $isLocked}]}.
+# Whether nobody can change a page: a person locked it, or it is in the trash until somebody restores it.
+core {PageId $page is locked in Workspace $workspace} Boolean {
+  (page of workspace) match [
+    $none {(trashed page in workspace) has a value},
+    $some {(_ $content) $isLocked}
+  ]
+}.
 
 # The images of the covers and the icons, also of the pages in the trash.
 core {files in the workspace Workspace $workspace} (List of FileName) {

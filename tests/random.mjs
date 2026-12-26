@@ -83,13 +83,19 @@ async function pressing(seed) {
   // still open a panel, so nothing is on its way when this presses Close.
   const closed = async () => {
     await page.settled();
-    if (page.dialog()) page.press('Close');
+    // A notice has a button with this name too, before the one of the panel.
+    if (page.dialog()) page.press('Close', -1);
     await page.until(() => !page.dialog(), 'no panel');
   };
   await new Promise((resolve) => { setTimeout(resolve, 200); });
   await closed();
   page.all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? node.textContent).startsWith('Back to'))[0]?.dispatch('click');
   await page.settled();
+  // A press on "Delete" and one that opens the same page can follow each other.
+  if (page.offers('Restore page')) {
+    page.press('Restore page');
+    await page.settled();
+  }
   // An undo of the document can take the block of the grid away, and then the document is what the page shows.
   const isDocument = kind === 'Document' && page.all('.inner-database').length === 0;
   if (!isDocument) {

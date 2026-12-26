@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `1785d64`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `e078df5`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -80,8 +80,8 @@ most expensive ones come first in each section. Each note says what the app need
 
 ## The system
 
-- **The names in a folder.** Nothing in the library lists a folder, and `readdir` of C gives a struct with another form in each
-  system. To delete the files of a workspace, `deleting_data.espuki` runs the program `ls`.
+- **What is in a folder.** `names in folder _` gives the names, and not which ones are links or folders. To delete the files of a
+  workspace, the app has to leave every link, so `deleting_data.espuki` runs the program `ls -F` instead.
 - **A lock for one program, a folder, and a file that is not there yet.** The app calls `flock`, `mkdir` and `fopen` with `x` of
   C, because the library has nothing for them.
 - **Programs that call C only run after `espuki build`.** So `espuki run` and `espuki call` cannot try the app itself,

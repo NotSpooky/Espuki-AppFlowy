@@ -354,6 +354,36 @@ const tests = {
       await page.until(() => page.rows().length === 4, 'one more row, and not three');
     });
   },
+
+  async 'should show a page of the trash under its notice, and change nothing in it'() {
+    const app = await start(program, await newFolder());
+    const page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await page.add();
+    await page.shows('p');
+    page.writer.put(0, 0);
+    await putGrid(page, page.writer);
+    page.all('.inner-database')[0].dispatch('pointermove', { pointerType: 'mouse' });
+    page.press('Click to open menu. Drag to move');
+    await page.until(() => page.offers('Duplicate'), 'the menu of the block');
+    // A quick person opens the page of the block before the program answers that it is gone.
+    const open = page.button('Open as a page');
+    page.press('Delete');
+    open.dispatch('click');
+    await page.until(() => page.has('This page is in Trash'), 'the notice');
+    assert.equal(page.rows().length, 3);
+    assert(page.field('Page name').hasAttribute('readonly'));
+    const before = page.rows();
+    page.press('New row');
+    await page.settled();
+    assert.deepEqual(page.rows(), before);
+    page.press('Restore page');
+    await page.until(() => !page.has('This page is in Trash'), 'the page again');
+    page.press('New row');
+    await page.until(() => page.rows().length === 4, 'another row');
+    page.close();
+    await app.stop();
+  },
 };
 
 process.exit(await runTests(tests) ? 0 : 1);

@@ -66,15 +66,17 @@ check_browser() {
 check_programs() {
   "$espuki" test backend/browser.espuki
   echo $? > "$results/core.status"
-  "$espuki" check tools/large.espuki > "$results/tools.output" 2>&1
-  echo $? > "$results/tools.status"
+  status=0
+  # `espuki test` runs what is in `tests`, and these programs need a folder or a server.
+  for name in large browser_with_sites site_client; do "$espuki" check "tools/$name.espuki" || status=1; done > "$results/tools.output" 2>&1
+  echo $status > "$results/tools.status"
   while read -r name file; do
     "$espuki" build --without-proofs "$file" "$results/$name" > "$results/$name.build" 2>&1 < /dev/null
   done <<PROGRAMS
 browser backend/browser.espuki
 window backend/window.espuki
-sites tests/tools/browser_with_sites.espuki
-client tests/tools/site_client.espuki
+sites tools/browser_with_sites.espuki
+client tools/site_client.espuki
 PROGRAMS
 }
 

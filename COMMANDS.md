@@ -34,7 +34,7 @@ the name of a test, to run only some.
   a minute and a half, until a minute of the clock starts.
 - `node tests/media.mjs /tmp/browser [name]`: images and files, in a document and in a database.
 - `node tests/sites.mjs /tmp/sites /tmp/client [name]`: previews and videos of other sites. It needs two other programs, from
-  `tests/tools/browser_with_sites.espuki` and `tests/tools/site_client.espuki`, and `openssl` for a certificate. Nothing leaves
+  `tools/browser_with_sites.espuki` and `tools/site_client.espuki`, and `openssl` for a certificate. Nothing leaves
   the computer.
 - `node tests/pages.mjs /tmp/browser [name]`: export and import, cover, lock, find and replace.
 - `node tests/archives.mjs /tmp/browser [name]`: ZIP files of Notion, and damaged and hostile ones.

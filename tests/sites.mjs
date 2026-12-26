@@ -1,6 +1,6 @@
 // What the app gets from other sites, against a server of this computer that stands for all of them:
 //
-//   node tests/sites.mjs <program built from tests/tools/browser_with_sites.espuki> <the one from site_client.espuki> [part of a name]
+//   node tests/sites.mjs <program built from tools/browser_with_sites.espuki> <the one from site_client.espuki> [part of a name]
 //
 // Nothing here leaves the computer. No request to a real site is part of the tests.
 
