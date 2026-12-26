@@ -14,7 +14,7 @@ import "optionals" only [{_ or _}, {values in _}, {_ has a value}].
 
 import "markdown_lines.espuki" only [{_ is blank}].
 
-import "drafts.espuki" only [{empty _}].
+import "drafts.espuki" only [{_ doing _}, {empty _}].
 
 import "archives.espuki" only [
   {some names of _},
@@ -195,6 +195,7 @@ import "database.espuki" only [{look of _}, Row, WeekStart, Database, DatabaseOp
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
 import "editor.espuki" only [
+  Copy,
   {_ with the colors of its code},
   BlockIcon,
   Panel,
@@ -394,6 +395,8 @@ Struct [
   $file FileState,
   # What the file of the workspace does not have.
   $unsaved (List of WorkspaceChange),
+  # How many changes the workspace had since the app started. With another number, the tree looks another way.
+  $changes NaturalNumber,
   $settings Settings,
   $savedSettings Settings,
   $shown Shown,
@@ -401,6 +404,8 @@ Struct [
   # The tree over the page, for small screens.
   $isTreeOpen Boolean,
   $dragged Carried?,
+  # The blocks of the last copy, which a person can paste in any document.
+  $copy Copy?,
   # Why the last save failed.
   $problem U8String?,
   # The files with lines that a loss of power could still take away.
@@ -620,12 +625,14 @@ core {first app with Names $names of Device $device} Step {
     $workspace (empty workspace),
     $file (new file),
     $unsaved [],
+    $changes 0,
     $settings (first settings),
     $savedSettings (first settings),
     $shown (Shown [$nothing nothing]),
     $dialog (no dialog),
     $isTreeOpen false,
     $dragged nothing,
+    $copy nothing,
     $problem nothing,
     $unflushed nothing,
     $notice nothing,
@@ -664,12 +671,14 @@ core {
     $workspace (kept $value),
     $file (file after kept),
     $unsaved [],
+    $changes 0,
     $settings settings,
     $savedSettings settings,
     $shown (Shown [$nothing nothing]),
     $dialog (no dialog),
     $isTreeOpen false,
     $dragged nothing,
+    $copy nothing,
     $problem nothing,
     $unflushed nothing,
     $notice nothing,
@@ -886,9 +895,9 @@ core {App $app remembering Settings $settings} App {app with [$settings settings
 
 core {OpenPage $open shown in App $app} App {app with [$shown (Shown [$page open])]}.
 
-core {document from (Kept of Document) $kept with Names $names} OpenDocument {
+core {document from (Kept of Document) $kept with Names $names and Copy? $copy} OpenDocument {
   OpenDocument [
-    $editor (editor of (kept $value) with names),
+    $editor ((editor of (kept $value) with names) with [$copy copy]),
     $file (file after kept),
     $databases [],
     $named []
@@ -917,7 +926,7 @@ core {App $app with the file of PageId $page having U8String $text at Moment $no
       (document in the file text) match [
         $damaged {next without the file of page because _},
         $kept {
-          document from _ with names → document.
+          document from _ with names and (app $copy) → document.
           document with [$editor ((document $editor) with [$leaves isNew])] → ready.
           (OpenPage [$page page, $content (PageContent [$document ready])]) shown in named
         }
@@ -1295,7 +1304,11 @@ core {App $app changing (List of WorkspaceChange) $changes} App {
     step $item → change.
     ((now $workspace) after change) → next.
     assert (next has a value) because "The changes that the app makes fit the workspace that it has.".
-    now with [$workspace next!, $unsaved ((now $unsaved) followed by [change])]
+    now with [
+      $workspace next!,
+      $unsaved ((now $unsaved) followed by [change]),
+      $changes ((now $changes) plus 1)!
+    ]
   }
 }.
 
@@ -1578,16 +1591,11 @@ core {App $app duplicating PageId $page} Step {
   canCopy match [
     $false {app alone},
     $true {
-      names in (tree of page in workspace) → pages.
-      (pages numbered) map {CopiedPage [$page (_ $item), $copy (new page (_ $index) after (app $names))]} → copies.
-      [
-        name shown for (((page of workspace)! $content) $name) in app,
-        (app $labels) $copySuffix
-      ] separated by "" → name.
-      (app with [$names ((app $names) after giving (length of pages))]) changing [duplicating page as copies named name in workspace] → copied.
+      app with a copy of page → made.
+      made $copies → copies.
       # A space has no file.
       copies keep {not ((_ $page) is a space of workspace)} → written.
-      (copied opening ((copies at 0) $copy)) after first (Task [$copy written])
+      ((made $app) opening ((copies at 0) $copy)) after first (Task [$copy written])
     }
   ]
 }.
@@ -1961,7 +1969,10 @@ core {App $app with the document of RowPage $row having U8String? $text} App {
       (document in the file _) match [
         $damaged {next without the document of row because _},
         $kept {
-          next showing (OpenRow [$row (row $row), $content [$document (document from _ with names)]]) of (row $page)
+          next showing (OpenRow [
+            $row (row $row),
+            $content [$document (document from _ with names and (app $copy))]
+          ]) of (row $page)
         }
       ]
     }
@@ -2141,24 +2152,34 @@ core {pages that came Boolean $came with (List of Operation) $operations} (List 
     _ match [
       $inserted {came match [$true {pages in (_ $blocks)}, $false {[]}]},
       $removed {came match [$true {[]}, $false {pages in (_ $blocks)}]},
-      [$moved, $turned, $edited] {[]}
+      # Such as the block of a copy, which first names the same page.
+      $turned {
+        (page in (came match [$true {_ $after}, $false {_ $before}])) match [$none {[]}, $some {[_]}]
+      },
+      [$moved, $edited] {[]}
     ]
   })
 }.
 
-# A page inside the open one goes to the trash with its block, and comes back with it, as in the original. While another
-# block of the document names it, it stays.
-core {App $after following its blocks since App $before} App {
+# What an event did in the open document.
+core {operations in App $after since App $before} (List of Operation) {
   ((page in (after $shown)) equals (page in (before $shown))) match [$true {editor in after}, $false {nothing}] → (Editor?) editor.
   (editor match [$none {[]}, $some {_ $unsaved}]) → operations.
   ((editor in before) match [$none {0}, $some {length of (_ $unsaved)}]) → known.
-  operations without first known → added.
+  operations without first known
+}.
+
+# A page inside the open one goes to the trash with its block, and comes back with it, as in the original. While another
+# block of the document names it, it stays. A page that comes back in another document goes there with its block.
+core {App $after following its blocks since App $before} App {
+  operations in after since before → added.
   pages that came true with added → came.
   pages that came false with added → went.
   (((length of came) equals 0) and ((length of went) equals 0)) match [
     $true {after},
     $false {
-      pages in (trees of (editor! $document)) → there.
+      pages in (trees of ((editor in after)! $document)) → there.
+      page in (after $shown) → holder.
       went keep {
         _ → page.
         (page of (after $workspace)) match [
@@ -2177,7 +2198,125 @@ core {App $after following its blocks since App $before} App {
       back fold from left {
         _ → step.
         step $accumulated → now.
-        (first of ((now $workspace) $trash) where {((_ $tree) $id) equals (step $item)}) match [$none {now}, $some {now changing [restoring _ in (now $workspace)]}]
+        (first of ((now $workspace) $trash) where {((_ $tree) $id) equals (step $item)}) match [
+          $none {now},
+          $some {
+            (now changing [restoring _ in (now $workspace)]) with (step $item) inside holder!
+          }
+        ]
+      }
+    }
+  ]
+}.
+
+core {App $app with PageId $page inside PageId $holder} App {
+  ((page of (app $workspace)) match [$none {true}, $some {(_ $parent) equals holder}]) match [$true {app}, $false {app putting page inside holder}]
+}.
+
+# --- Copies of the pages in a document ---
+
+# A block that came with an event and that names a page.
+Struct [$block BlockId, $page PageId] → PageBlock.
+
+core {page blocks in (List of BlockTree) $trees} (List of PageBlock) {
+  flattened (trees map {
+    _ → tree.
+    ($page in (tree $content)) match [
+      $none {page blocks in (tree $inside)},
+      $some {[PageBlock [$block (tree $id), $page _]]}
+    ]
+  })
+}.
+
+# Whether an event puts copies of blocks in the document, and whether they come from a cut. Undo and redo only bring blocks back.
+Sum [$nothing Nothing, $copied Nothing, $cut Nothing] → Copying.
+
+core {copying of AppEvent $event in App $app} Copying {
+  (($command in event) match [$none {false}, $some {($duplicate in _) has a value}]) → isDuplicate.
+  (($said in event) match [$none {nothing}, $some {value of EditorMessage in _}]) → (EditorMessage?) message.
+  (message match [
+    $none {nothing},
+    $some {($pasted in (_ $action)) match [$none {nothing}, $some {_ $copy}]}
+  ]) → (U8String?) pasted.
+  ((app $copy) match [
+    $none {nothing},
+    $some {
+      _ → copy.
+      (pasted equals (copy $name)) match [$true {copy $isCut}, $false {nothing}]
+    }
+  ]) → (Boolean?) isCut.
+  isDuplicate match [
+    $true {Copying [$copied nothing]},
+    $false {
+      isCut match [
+        $none {Copying [$nothing nothing]},
+        $some {_ match [$true {Copying [$cut nothing]}, $false {Copying [$copied nothing]}]}
+      ]
+    }
+  ]
+}.
+
+core {App $app with a copy of PageId $page} (Struct [$app App, $copies (List of CopiedPage)]) {
+  app $workspace → workspace.
+  names in (tree of page in workspace) → pages.
+  (pages numbered) map {CopiedPage [$page (_ $item), $copy (new page (_ $index) after (app $names))]} → copies.
+  [
+    name shown for (((page of workspace)! $content) $name) in app,
+    (app $labels) $copySuffix
+  ] separated by "" → name.
+  [
+    $app ((app with [$names ((app $names) after giving (length of pages))]) changing [duplicating page as copies named name in workspace]),
+    $copies copies
+  ]
+}.
+
+# A new block that names a page gets a page of its own, as in the original: the copy of a block a copy of the page, and the one of
+# a cut the page itself.
+core {
+  Step $step with a page of its own for PageBlock $added in PageId $holder after a cut Boolean $isCut at Moment $now
+} Step {
+  step $app → app.
+  added $page → page.
+  length of ((pages in (trees of ((editor in app)! $document))) keep {_ equals page}) → count.
+  (page of (app $workspace)) match [
+    $none {step},
+    $some {
+      (count equals 1) and ((_ $parent) equals holder) → isRight.
+      (count equals 1) and isCut → isMoved.
+      (isRight or isMoved) match [
+        $true {step with [$app (app with page inside holder)]},
+        $false {
+          app with a copy of page → copied.
+          ((copied $copies) at 0) $copy → copy.
+          added $block → block.
+          ((copied $app) with copy inside holder) changing its editor with {
+            _ if block is there after {
+              _ doing (Operation [
+                $turned [
+                  $block block,
+                  $before (BlockContent [$page page]),
+                  $after (BlockContent [$page copy])
+                ]
+              ])
+            } at (now $milliseconds)
+          } → next.
+          (step with [$app next]) after first (Task [$copy (copied $copies)])
+        }
+      ]
+    }
+  ]
+}.
+
+core {
+  Step $step with pages of their own for its new blocks since App $before for AppEvent $event at Moment $now
+} Step {
+  copying of event in before → copying.
+  (copying equals (Copying [$nothing nothing])) match [
+    $true {step},
+    $false {
+      (operations in (step $app) since before) map {($inserted in _) match [$none {[]}, $some {page blocks in (_ $blocks)}]} → added.
+      (flattened added) fold from step {
+        (_ $accumulated) with a page of its own for (_ $item) in (page in ((step $app) $shown))! after a cut (copying equals (Copying [$cut nothing])) at now
       }
     }
   ]
@@ -2209,11 +2348,17 @@ core {App $after with one thing over it since App $before} App {
   ]
 }.
 
+# What a person copied stays when they open another document.
+core {App $app with its last copy} App {
+  (editor in app) match [$none {app}, $some {(_ $copy) match [$none {app}, $some {app with [$copy _]}]}]
+}.
+
 core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
-  (((step $app) unless the lock of ready) following its blocks since ready) with one thing over it since ready → next.
-  (step with [$app next]) reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
+  (step with [$app (((step $app) unless the lock of ready) following its blocks since ready)]) with pages of their own for its new blocks since ready for event at moment → followed.
+  ((followed $app) with one thing over it since ready) with its last copy → next.
+  (followed with [$app next]) reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
 }.
 
 core {App $app answering AppEvent $event at Moment $moment} Step {

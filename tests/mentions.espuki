@@ -2,6 +2,8 @@
 # the words are the ones of the original (`lib/plugins/inline_actions/handlers`,
 # `editor_plugins/sub_page/sub_page_transaction_handler.dart`).
 
+import "../backend/known_workspaces.espuki" only [{_ of _}].
+
 import "optionals" only [{_ or _}].
 
 import "../backend/editor_commands.espuki" only [EditorCommand].
@@ -16,7 +18,7 @@ import "../backend/markdown.espuki" only [{trimmed _}].
 
 import "../backend/written_markdown.espuki" only [{plain text of _ named by _}].
 
-import "../backend/document.espuki" only [{document of _}, {trees of _}].
+import "../backend/document.espuki" only [{_ of _}, {document of _}, {trees of _}].
 
 import "../backend/page_names.espuki" only [{name of _ in _}].
 
@@ -26,7 +28,7 @@ import "../backend/drafts.espuki" only [{caret at _ of _}].
 
 import "../backend/editor.espuki" only [EditorAction].
 
-import "../backend/workspace.espuki" only [PageKind, {page _ in _}, {order of _}].
+import "../backend/workspace.espuki" only [{_ of _}, PageKind, {page _ in _}, {order of _}].
 
 import "../backend/identifiers.espuki" only [{block identifier from _}, BlockPlace, {page identifier from _}, PageId].
 
@@ -203,6 +205,22 @@ core {pages of App $app} U8String {
 
 core {App $app choosing Choice $choice there} App {(app choosing choice at (today)) $app}.
 
+core {App $app with an empty document in U8String $name} App {
+  (first of (order of (app $workspace)) where {(name of (page _ in (app $workspace))! in (app $labels)) equals name})! → other.
+  app with the file of other having ((whole file of (document of [
+    BlockTree [
+      $id (block identifier from "b1")!,
+      $content (paragraph written with (no text)),
+      $inside []
+    ]
+  ])!) $text) at (today)
+}.
+
+core {App $app after a paste of U8String $copy} App {
+  (first of (((editor in app)! $document) $top))! → block.
+  app hearing (EditorAction [$pasted [$copy copy, $page [], $text "", $isPlain false]]) with (caret at 0 of block)
+}.
+
 core {block cases} (List of Case) {
   app with the pages ["Open"] → app.
   Choice [
@@ -214,11 +232,30 @@ core {block cases} (List of Case) {
   copied hearing (EditorAction [$pasted [$copy "one", $page [], $text "", $isPlain false]]) with (caret at 0 of block!) → twice.
   added hearing (EditorAction [$backspace nothing]) with (caret at 0 of block!) → gone.
   gone hearing (EditorAction [$undo nothing]) with nothing → back.
+  (page in ((block! of ((editor in added)! $document))! $content))! → named.
+  # A link in Markdown names the page and copies nothing.
+  copied hearing (EditorAction [
+    $pasted [
+      $copy nothing,
+      $page [],
+      $text (["[Inside](page:", U8String of named, " \"page\")"] separated by ""),
+      $isPlain false
+    ]
+  ]) with (caret at 0 of block!) → linked.
+  added hearing (EditorAction [$cut "two"]) with (caret at 0 of block!) → cut.
+  (cut with an empty document in "Getting started") after a paste of "two" → moved.
   [
     it should "put a page inside the open one" giving (pages of added) as "pages: Open, Inside, Getting started trash: ",
     it should "take the page to the trash with its block" giving (pages of gone) as "pages: Open, Getting started trash: Inside",
     it should "bring the page back with its block" giving (pages of back) as "pages: Open, Inside, Getting started trash: ",
-    it should "keep the page while another block names it" giving (pages of (twice hearing (EditorAction [$backspace nothing]) with (caret at 0 of block!))) as "pages: Open, Inside, Getting started trash: "
+    it should "copy the page with its block" giving (pages of twice) as "pages: Open, Inside, Inside (copy), Getting started trash: ",
+    it should "take the copy of the page away with its block" giving (pages of (twice hearing (EditorAction [$undo nothing]) with nothing)) as "pages: Open, Inside, Getting started trash: Inside (copy)",
+    it should "bring the copy back with its block" giving (pages of ((twice hearing (EditorAction [$undo nothing]) with nothing) hearing (EditorAction [$redo nothing]) with nothing)) as (pages of twice),
+    it should "copy a page that a block of another document names" giving (pages of ((copied with an empty document in "Getting started") after a paste of "one")) as "pages: Open, Inside, Getting started, Inside (copy) trash: ",
+    it should "move the page to another document with a cut" giving (pages of moved) as "pages: Open, Getting started, Inside trash: ",
+    it should "copy the page when a person pastes a cut again" giving (pages of (moved after a paste of "two")) as "pages: Open, Getting started, Inside, Inside (copy) trash: ",
+    it should "copy the page when a person duplicates its block" giving (pages of ((added after (AppEvent [$command (EditorCommand [$duplicate block!])]) at (today)) $app)) as "pages: Open, Inside, Inside (copy), Getting started trash: ",
+    it should "keep the page while another block names it" giving (pages of (linked hearing (EditorAction [$backspace nothing]) with (caret at 0 of block!))) as "pages: Open, Inside, Getting started trash: "
   ]
 }.
 

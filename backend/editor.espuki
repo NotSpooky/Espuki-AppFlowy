@@ -233,8 +233,8 @@ Struct [
 
 # --- The state ---
 
-# The blocks of the last copy, and the text that names it.
-Struct [$name U8String, $blocks (List of BlockTree)] → Copy.
+# The blocks of the last copy or cut, and the text that names it.
+Struct [$name U8String, $blocks (List of BlockTree), $isCut Boolean] → Copy.
 
 # The menu of a sign that the person wrote: the place after the sign, and which of its items is the chosen one.
 Struct [$sign Sign, $block BlockId, $from NaturalNumber, $chosen NaturalNumber] → SignMenu.
@@ -872,11 +872,11 @@ core {
   new part around (((inside of block in draft) keep {chosen has _}) map {tree of _ among chosen in draft with texts})
 }.
 
-core {Editor $editor copying as U8String $name} Editor {
+core {Editor $editor copying as U8String $name for a cut Boolean $isCut} Editor {
   selected blocks of editor → blocks.
   ((length of blocks) equals 0) match [
     $true {editor},
-    $false {editor with [$copy (Copy [$name name, $blocks blocks])]}
+    $false {editor with [$copy (Copy [$name name, $blocks blocks, $isCut isCut])]}
   ]
 }.
 
@@ -1275,8 +1275,10 @@ core {
       _ → mark.
       editor turning a draft with {_ toggling mark} at now
     },
-    $copied {editor copying as _},
-    $cut {(editor copying as _) turning a draft with {_ after a cut} at now},
+    $copied {editor copying as _ for a cut false},
+    $cut {
+      (editor copying as _ for a cut true) turning a draft with {_ after a cut} at now
+    },
     $pasted {
       _ → pasted.
       (editor $copy) match [

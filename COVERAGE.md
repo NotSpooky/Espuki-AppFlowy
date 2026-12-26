@@ -61,7 +61,7 @@ The paths in the column "Original" are short:
 | File | `editor/file` | done | `media.espuki`, `media.mjs`. At most 20 MB |
 | Math equation | `editor/math_equation` | done | `formulas.espuki`, `exports.espuki`, `blocks.mjs`, `browser.mjs`: written in TeX and drawn as MathML with a font of the app. A formula that is wrong shows what is wrong, in the language of the app |
 | Outline (table of contents) | `editor/outline` | done | `blocks.espuki`, `blocks.mjs` |
-| Page inside a document | `editor/sub_page` | part | `mentions.espuki`, `mentions.mjs`. A copy of the block names the same page, and the original copies the page |
+| Page inside a document | `editor/sub_page` | done | `mentions.espuki`, `mentions.mjs`: the copy of a block copies its page, and a cut moves it |
 | Database inside a document | `editor/database` | part | `inner.mjs`, `random.mjs`: a new one, or one of another page. It has the views of that page, and the original makes a view of its own for the document |
 
 ## Documents: text

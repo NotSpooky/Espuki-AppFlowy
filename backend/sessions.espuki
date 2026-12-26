@@ -61,10 +61,13 @@ core {App $app shown for number NaturalNumber $number in DataFolder $folder} Ses
   ]
 }.
 
-# Whether the tree that the page drew also fits another state: only the text changed, and no reminder came with it.
+# Whether the tree that the page drew also fits another state: only the text changed, and no page or reminder came with it.
 core {tree of Session $session is the one of App $app after AppEvent $event} Boolean {
   (event is only about the text) and ((session $screen) match [
-    $ready {(number of unread reminders in _) equals (number of unread reminders in app)},
+    $ready {
+      _ → drawn.
+      ((drawn $changes) equals (app $changes)) and ((number of unread reminders in drawn) equals (number of unread reminders in app))
+    },
     [$starting, $refused, $elsewhere, $held] {false}
   ])
 }.

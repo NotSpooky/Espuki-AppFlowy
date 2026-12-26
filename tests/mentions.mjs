@@ -297,6 +297,47 @@ const tests = {
     });
   },
 
+  async 'should copy a page with the block that shows it, also to another document'() {
+    await inPage(async (page, writer) => {
+      page.fill('Page name', 'Outside');
+      await page.until(() => page.tree()[0] === 'Outside', 'the name');
+      writer.type('/new page');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Document'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => page.field('Page name')?.value === '' && page.tree()[1] === ' Untitled', 'the new page');
+      page.fill('Page name', 'Inside');
+      writer.put(0, 0);
+      writer.type('Words');
+      await page.until(() => page.tree()[1] === ' Inside' && page.plain() === 'p Words', 'its text');
+      page.press('Outside');
+      await page.until(() => page.plain() === 'page Inside\np', 'the block of the page');
+      page.all('.page-link')[0].dispatch('pointermove', { pointerType: 'mouse' });
+      page.press('Click to open menu. Drag to move');
+      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      page.press('Duplicate');
+      await page.until(() => page.plain() === 'page Inside\npage Inside (copy)\np', 'the copy');
+      assert.deepEqual(page.tree().slice(0, 3), ['Outside', ' Inside', ' Inside (copy)']);
+      page.press('Inside (copy)');
+      await page.until(() => page.field('Page name')?.value === 'Inside (copy)', 'the page of the copy');
+      assert.equal(page.plain(), 'p Words');
+      // A cut goes to another document with its page.
+      page.press('Outside');
+      await page.until(() => page.plain().startsWith('page Inside'), 'the page around it');
+      const line = page.all('.page-link')[1].parentNode;
+      writer.editor.focus();
+      globalThis.document.selection.setBaseAndExtent(line, 0, line, 0);
+      await page.settled();
+      writer.cut();
+      await page.until(() => page.plain() === 'page Inside\np' && !page.has('Inside (copy)'), 'only one page');
+      page.press('Getting started');
+      await page.until(() => page.outline().startsWith('h1 Welcome'), 'the other document');
+      writer.put(0, 0);
+      writer.paste();
+      await page.until(() => page.outline().includes('page Inside (copy)'), 'the page in the other document');
+      await page.until(() => page.tree().at(-1) === ' Inside (copy)', 'its place in the tree');
+    });
+  },
+
   async 'should have the names of pages from the moment that a document shows'() {
     const folder = await newFolder();
     let app = await start(program, folder);
