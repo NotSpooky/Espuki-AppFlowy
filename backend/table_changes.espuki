@@ -8,13 +8,13 @@ import "reminder_times.espuki" only [{_ with a time _}, ReminderChoice].
 
 import "durations.espuki" only [{duration in _}].
 
-import "conversions.espuki" only [{_ with options _}, {options of kind _}, {option _ in _}].
+import "conversions.espuki" only [{_ with options _}, {options of kind _}, {option _ in _}, {cell in _ for _}].
 
 import "media.espuki" only [FileName].
 
 import "blocks.espuki" only [Attachment].
 
-import "amounts.espuki" only [AmountFormat, {amount in _ as _}].
+import "amounts.espuki" only [AmountFormat].
 
 import "columns.espuki".
 
@@ -355,28 +355,21 @@ Sum [
 ] → CellChange.
 
 core {cell with U8String $text in FieldKind $kind} Cell? {
-  (text equals "") match [
-    $true {nothing},
-    $false {
-      kind match [
-        $text {Cell [$text text]},
-        $url {Cell [$url text]},
-        $number {(amount in text as _) match [$none {nothing}, $some {Cell [$number _]}]},
-        $duration {(duration in text) match [$none {nothing}, $some {Cell [$duration _]}]},
-        [
-          $date,
-          $single,
-          $multiple,
-          $checkbox,
-          $checklist,
-          $media,
-          $relation,
-          $rollup,
-          $created,
-          $modified
-        ] {nothing}
-      ]
-    }
+  kind match [
+    [$text, $url, $number] {cell in text for kind},
+    $duration {(duration in text) match [$none {nothing}, $some {Cell [$duration _]}]},
+    [
+      $date,
+      $single,
+      $multiple,
+      $checkbox,
+      $checklist,
+      $media,
+      $relation,
+      $rollup,
+      $created,
+      $modified
+    ] {nothing}
   ]
 }.
 

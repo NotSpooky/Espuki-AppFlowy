@@ -877,10 +877,7 @@ core {
       succeeded with ([(part (sign dots of the class (inner)) in around)] before rest)
     },
     $group {
-      (group from token until "}" after rest in around); then {
-        _ → read.
-        succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
-      }
+      (group from token until "}" after rest in around); then {_ as one part in around}
     },
     $fraction {
       _ → look.
@@ -948,10 +945,7 @@ core {
     },
     $alphabet {
       _ → alphabet.
-      (argument after rest for token in (around with [$alphabet alphabet])); then {
-        _ → read.
-        succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
-      }
+      (argument after rest for token in (around with [$alphabet alphabet])); then {_ as one part in around}
     },
     $class {
       _ → class.
@@ -1008,10 +1002,7 @@ core {
     },
     $words {
       _ → change.
-      (words argument after rest for token in (around with [$font ((around $font) after change)])); then {
-        _ → read.
-        succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
-      }
+      (words argument after rest for token in (around with [$font ((around $font) after change)])); then {_ as one part in around}
     },
     $frame {
       _ → frame.
@@ -1827,4 +1818,8 @@ core {Token $token unpaired with U8String $partner} (Result of Never or FormulaP
 # What is wrong with a token that nothing expects.
 core {mistake of the lone Token $found} (Result of Never or FormulaProblem) {
   ((found $text) equals "$") match [$true {(FormulaMistake [$dollar nothing]) for found}, $false {misplaced found}]
+}.
+
+core {(Read of (List of FormulaPart)) $read as one part in Surroundings $around} (reading of (List of FormulaPart)) {
+  succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
 }.

@@ -4035,18 +4035,15 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
             $none {app with [$notice nothing]},
             $some {app telling (_ of the site host in labels)}
           ] → told.
+          (told with the preview (preview $description) and the image nothing at (got $block) at now) alone → plain.
           (preview $image) match [
-            $none {
-              (told with the preview (preview $description) and the image nothing at (got $block) at now) alone
-            },
+            $none {plain},
             $some {
               _ → bytes.
               new file 0 as (media type of (first 4096 of bytes)) after (app $names) → file.
               # What is no image, whatever the site says about it, does not stay.
               (file is an image) match [
-                $false {
-                  (told with the preview (preview $description) and the image nothing at (got $block) at now) alone
-                },
+                $false {plain},
                 $true {
                   told after naming something → named.
                   (named with the preview (preview $description) and the image file at (got $block) at now) alone; _ after first (Task [$keepBytes [$file file, $bytes bytes]])
