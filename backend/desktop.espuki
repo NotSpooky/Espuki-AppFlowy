@@ -1,0 +1,121 @@
+# What the desktop of the person shows for the app: a dialog to choose a folder, and messages. Every desktop has a program for it,
+# which works in the same way for the app in a browser and in its window: `kdialog` or `zenity`, and `notify-send`, on Linux, and
+# `osascript` on a Mac.
+import "files.espuki" only [{tell the terminal _}].
+
+import "programs" only [ProgramResult, {run _ with arguments _ and input _}].
+
+import "streams" only [{message of _}].
+
+import "texts" only [{_ with _ replaced by _}].
+
+# A program with what it gets. Nothing goes through a shell, so no text runs as a command.
+Struct [$program U8String, $arguments (List of U8String)] → DesktopProgram.
+
+# How it went: what the program wrote, that the person closed the dialog, or that no program of the list is there.
+Sum [$answer U8String, $closed Nothing, $missing Nothing] → DesktopAnswer.
+
+core {path of DesktopProgram $wanted} FilePath {FilePath of (wanted $program)}.
+
+core {arguments of DesktopProgram $wanted} (List of U8String) {wanted $arguments}.
+
+core {rest of (List of DesktopProgram) $programs} (List of DesktopProgram) {programs without first 1}.
+
+core {answer in ProgramResult $result} DesktopAnswer {
+  (result $end) match [
+    $exited {
+      (_ equals 0) match [
+        # The answer is a line.
+        $true {DesktopAnswer [$answer (((result $output) split by "\n") at 0)]},
+        $false {DesktopAnswer [$closed nothing]}
+      ]
+    },
+    $stopped {DesktopAnswer [$closed nothing]}
+  ]
+}.
+
+core {no program} DesktopAnswer {DesktopAnswer [$missing nothing]}.
+
+core {closed} DesktopAnswer {DesktopAnswer [$closed nothing]}.
+
+# 2 is ENOENT: there is no such program.
+core {SystemError $problem says that it is not there} Boolean {(problem $code) match [$none {false}, $some {_ equals 2}]}.
+
+# Runs the first program of a list that is there.
+shell {ask the first of (List of DesktopProgram) $programs} DesktopAnswer {
+  (first of programs) match [
+    $none {no program},
+    $some {
+      _ → wanted.
+      run (path of wanted) with arguments (arguments of wanted) and input ""; match [
+        $succeeded {answer in _},
+        $failed {
+          _ → problem.
+          (problem says that it is not there) match [
+            $true {ask the first of (rest of programs)},
+            $false {
+              tell the terminal (message of problem).
+              closed
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- A folder ---
+
+core {programs for a folder with the title U8String $title} (List of DesktopProgram) {
+  [
+    DesktopProgram [$program "kdialog", $arguments ["--title", title, "--getexistingdirectory"]],
+    DesktopProgram [
+      $program "zenity",
+      $arguments ["--file-selection", "--directory", ["--title=", title] separated by ""]
+    ],
+    DesktopProgram [
+      $program "osascript",
+      $arguments [
+        "-e",
+        "on run words",
+        "-e",
+        "POSIX path of (choose folder with prompt (item 1 of words))",
+        "-e",
+        "end run",
+        title
+      ]
+    ]
+  ]
+}.
+
+# --- Messages ---
+
+# The title and the text of a message.
+Struct [$title U8String, $text U8String] → DesktopMessage.
+
+# Some desktops read marks such as `<b>` in the text, so these letters go as their names.
+core {U8String $text without marks} U8String {
+  text with "&" replaced by "&amp;"; _ with "<" replaced by "&lt;"; _ with ">" replaced by "&gt;"
+}.
+
+core {programs for DesktopMessage $message} (List of DesktopProgram) {
+  [
+    DesktopProgram [
+      $program "notify-send",
+      $arguments ["--app-name=AppFlowy", "--", message $title, (message $text) without marks]
+    ],
+    DesktopProgram [
+      $program "osascript",
+      $arguments [
+        "-e",
+        "on run words",
+        "-e",
+        "display notification (item 2 of words) with title (item 1 of words)",
+        "-e",
+        "end run",
+        message $title,
+        message $text
+      ]
+    ]
+  ]
+}.

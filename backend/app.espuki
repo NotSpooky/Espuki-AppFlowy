@@ -4,6 +4,14 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "desktop.espuki" only [
+  {ask the first of _},
+  {programs for _},
+  {programs for a folder with the title _},
+  DesktopMessage,
+  DesktopAnswer
+].
+
 import "deleting_data.espuki" only [
   {delete the data in _},
   {used by another program},
@@ -439,6 +447,32 @@ shell {
     $search {
       tell the searching program of home about _ for browser.
       done app
+    },
+    # A person can take minutes for a dialog, and the app goes on meanwhile.
+    $askFolder {
+      _ → title.
+      async {
+        send (folder answer (ask the first of (programs for a folder with the title title))) to browser.
+      }.
+      done app
+    },
+    $say {
+      _ → messages.
+      async {say messages}.
+      done app
+    }
+  ]
+}.
+
+core {folder answer DesktopAnswer $answer} AppEvent {AppEvent [$gotFolder answer]}.
+
+# Without a program for messages, the reminders are still in the page.
+shell {say (List of DesktopMessage) $messages} Nothing {
+  (first of messages) match [
+    $none {nothing},
+    $some {
+      (ask the first of (programs for _)) match [[$answer, $closed, $missing] {nothing}].
+      say (rest of messages)
     }
   ]
 }.

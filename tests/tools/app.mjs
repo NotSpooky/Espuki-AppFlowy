@@ -6,7 +6,7 @@ import http from 'node:http';
 import { createInterface } from 'node:readline';
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,10 +42,26 @@ export function run(program, options) {
 }
 
 // Runs a program of the app, and gives the first line that it prints, or what it says when it ends before that.
-export async function start(program, folder) {
+// The folders of `PATH` with programs of the desktop have others too, so the tests get a folder with the ones that the app needs.
+let ownPath = null;
+async function withoutDesktop() {
+  ownPath ??= programFolder({});
+  return ownPath;
+}
+
+// A folder for `PATH` with `ls` and with some programs as scripts of a shell, by their names.
+export async function programFolder(scripts) {
+  const folder = await newFolder();
+  await symlink('/bin/ls', join(folder, 'ls'));
+  for (const [name, script] of Object.entries(scripts)) await writeFile(join(folder, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  return folder;
+}
+
+export async function start(program, folder, variables = {}) {
   const child = run(program, {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
-    env: { ...process.env, ESPUKI_APPFLOWY_FOLDER: folder },
+    // The tests show no message and no dialog on the desktop of who runs them.
+    env: { ...process.env, PATH: await withoutDesktop(), ESPUKI_APPFLOWY_FOLDER: folder, ...variables },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let errors = '';

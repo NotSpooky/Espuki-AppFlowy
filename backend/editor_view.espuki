@@ -16,7 +16,7 @@ import "optionals" only [{_ has a value}].
 
 import "signs.espuki" only [{viewer words in _}, ViewerWords, {drawing of _}].
 
-import "sheets_view.espuki" only [{reminders with _ for a time _ as _ in _ sending _}].
+import "sheets_view.espuki" only [{switch _ on _ sending _}, {reminders with _ for a time _ as _ in _ sending _}].
 
 import "reminder_times.espuki" only [{_ with the time _}, {morning}].
 
@@ -577,18 +577,9 @@ core {
     $ariaLabel (labels $dateOrReminder)
   ] [
     picker of (dates of named) seen as (place $picker) on today in form and labels sending {doing (EditorCommand [$pickedDay _])} with the focus true,
-    $button [
-      $class "wide",
-      $role "switch",
-      $ariaChecked hasTime,
-      $onclick (doing (EditorCommand [
-        $dated (named with the time (hasTime match [$true {nothing}, $false {(ClockTime?) of (morning)}]))
-      ]))
-    ] [
-      text (labels $includeTime),
-      $span [$class "space"] [],
-      $span [$class "switch", $ariaHidden true] []
-    ],
+    switch (labels $includeTime) on hasTime sending (doing (EditorCommand [
+      $dated (named with the time (hasTime match [$true {nothing}, $false {(ClockTime?) of (morning)}]))
+    ])),
     reminders with (named $reminder) for a time hasTime as (form $times) in labels sending {doing (EditorCommand [$dated (named with [$reminder _])])},
     $button [$class "wide", $onclick (doing (EditorCommand [$dated nothing]))] (labels $removeMention)
   ]

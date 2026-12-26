@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "desktop.espuki" only [DesktopMessage, DesktopAnswer].
+
 import "deleting_data.espuki" only [Deletion].
 
 import "files.espuki" only [FileRange].
@@ -417,7 +419,8 @@ Sum [
 ] → Dialog.
 
 # A path that a person writes: where the open workspace goes, or where another one is.
-Struct [$path U8String, $isMove Boolean, $problem FolderProblem?] → FolderQuestion.
+# Meanwhile the dialog of the system can be open.
+Struct [$path U8String, $isMove Boolean, $problem FolderProblem?, $isAsking Boolean] → FolderQuestion.
 
 # A search over all the pages: its words, the chosen item, and the texts that the last answer gave. The program that reads
 # the files can end, for example when the computer has no memory left for it.
@@ -471,6 +474,8 @@ Struct [
   $reminders (List of Reminder),
   $savedReminders (List of Reminder),
   $came (List of ReminderKey),
+  # The ones that came and that no message of the system has said yet.
+  $toSay (List of ReminderKey),
   $isWaiting Boolean,
   # The view that a person chose in the tree, until the app has the file of its page.
   $wantedView WantedView?,
@@ -600,6 +605,9 @@ Sum [
   $deletedWorkspace WorkspaceId,
   $gaveWorkspaceIcon U8String?,
   $gaveFolder Nothing,
+  # The dialog of the system for a folder, and its answer.
+  $askedFolder Nothing,
+  $gotFolder DesktopAnswer,
   $triedAgain Nothing,
   # The time to flush the files came, or the window closes.
   $flushed Nothing,
@@ -611,6 +619,8 @@ Sum [
   # One reminder that the person read or put away, or all the ones of the inbox.
   $noted (Struct [$reminder ReminderKey?, $state ReminderState]),
   $closedReminders Nothing,
+  # From `ui/notifier.js`.
+  $answeredMessage Json,
   # Takes the workspace from the page that has it, also when that one has changes that it could not save.
   $tookOver Nothing,
   $tookOverAnyway Nothing
@@ -657,7 +667,11 @@ Sum [
   $search FinderMessage,
   # Puts the files of the open workspace in another folder, and looks for a workspace in one.
   $moveData DataFolder,
-  $findWorkspace DataFolder
+  $findWorkspace DataFolder,
+  # Opens the dialog of the system for a folder, with a title.
+  $askFolder U8String,
+  # Messages of the system, one after another.
+  $say (List of DesktopMessage)
 ] → Task.
 
 # The document of a row, and the block there that the person goes to.
@@ -716,6 +730,7 @@ core {first app with Names $names of Device $device} Step {
     $reminders [],
     $savedReminders [],
     $came [],
+    $toSay [],
     $isWaiting false,
     $wantedView nothing,
     $incoming [],
@@ -764,6 +779,7 @@ core {
     $reminders (reminders with each one once),
     $savedReminders reminders,
     $came [],
+    $toSay [],
     $isWaiting false,
     $wantedView nothing,
     $incoming [],
@@ -3105,6 +3121,37 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       (app with the workspaces (((app $device) $known) giving the open one the icon _)) without a dialog; _ alone
     },
     $gaveFolder {app using the folder of its dialog},
+    $askedFolder {
+      ($folder in (app $dialog)) match [
+        $none {app alone},
+        $some {
+          _ → question.
+          (question $isMove) match [$true {(app $labels) $moveFolder}, $false {(app $labels) $openFolder}] → title.
+          (question $isAsking) match [
+            $true {app alone},
+            $false {
+              (app with [$dialog (Dialog [$folder (question with [$isAsking true, $problem nothing])])]) alone; _ and then (Task [$askFolder title])
+            }
+          ]
+        }
+      ]
+    },
+    $gotFolder {
+      _ → answer.
+      ($folder in (app $dialog)) match [
+        # The person closed the question meanwhile.
+        $none {app alone},
+        $some {
+          _ with [$isAsking false] → question.
+          answer match [
+            $answer {question with [$path _]},
+            $closed {question},
+            $missing {question with [$problem (FolderProblem [$noDialog nothing])]}
+          ] → answered.
+          (app with [$dialog (Dialog [$folder answered])]) alone
+        }
+      ]
+    },
     $triedAgain {(app with [$problem nothing]) alone},
     $flushed {app flushing at now},
     $ended {(app alone) leaving the rows of app; _ flushing first},
@@ -3119,7 +3166,8 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       _ → noted.
       (app noting (noted $reminder) as (noted $state)) alone
     },
-    $closedReminders {(app with [$came []]) alone}
+    $closedReminders {(app with [$came []]) alone},
+    $answeredMessage {(value of SystemAnswer in _) match [$none {app alone}, $some {app after _}]}
   ]
 }.
 
@@ -3257,8 +3305,34 @@ core {App $app with the reminders that came at Moment $now} App {
         $reminders ((next $reminders) map {
           (came contains (_ $key)) match [$true {_ in (ReminderState [$unread nothing])}, $false {_}]
         }),
-        $came ((next $came) followed by came)
+        $came ((next $came) followed by came),
+        $toSay ((system messages of next) match [$true {(next $toSay) followed by came}, $false {[]}])
       ]
+    }
+  ]
+}.
+
+# Whether the person wants messages of the system, as in the original until they turn them off.
+core {system messages of App $app} Boolean {not (((app $device) $preferences) $isQuiet)}.
+
+# What `ui/notifier.js` says: a message that the person pressed, and the ones that the browser could not show.
+# @contract system-messages
+Sum [$opened ReminderKey, $told (Struct [$left (List of ReminderKey)])] → SystemAnswer.
+
+# A reminder as the title and the text of a message.
+core {message for Reminder $reminder in Labels $labels} DesktopMessage {DesktopMessage [$title (labels $reminder), $text (reminder $text)]}.
+
+core {App $app after SystemAnswer $answer} Step {
+  answer match [
+    $opened {
+      _ → key.
+      ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
+    },
+    $told {
+      _ $left → left.
+      (reminders in app) keep {left contains (_ $key)}; map {message for _ in (app $labels)} → messages.
+      (app with [$toSay []]) alone → step.
+      ((length of messages) equals 0) match [$true {step}, $false {step and then (Task [$say messages])}]
     }
   ]
 }.

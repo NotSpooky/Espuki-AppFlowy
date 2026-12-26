@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { changeKeptFile } from './tools/kept_files.mjs';
-import { inMenu, inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { inMenu, inNewPage, newFolder, openPage, programFolder, runTests, start } from './tools/app.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -51,6 +51,47 @@ const count = (page) => page.all('.count')[0]?.textContent ?? '';
 async function openList(page) {
   page.press(page.offers('Notifications') ? 'Notifications' : `Notifications${count(page)}`);
   await page.until(() => page.dialog()?.getAttribute('aria-label') === 'Notifications', 'the notifications');
+}
+
+// The next minute, for a reminder five minutes before. Late in a minute it is the one after that, because a reminder whose time is
+// over gives no message.
+const soon = () => clockIn((new Date().getSeconds() < 30 ? 6 : 7) * MINUTE);
+
+// A reminder five minutes before a time.
+async function remind(page, day, time) {
+  await nameDay(page, page.writer, day);
+  page.press('Include time');
+  await page.until(() => page.field('Start time'), 'the field for the time');
+  await write(page, 'Start time', time);
+  await page.until(() => page.plain().endsWith(`@${friendly(day)} ${time}`), 'the time in the text');
+  page.choose('Reminder', '5 mins before');
+  await page.until(() => page.plain().endsWith(`@${friendly(day)} ${time}⏰`), 'the reminder');
+}
+
+const CAME = 'Remember to check this';
+async function hasCome(page) {
+  for (let turn = 0; turn < 24 && !page.has(CAME); turn += 1) await page.until(() => page.has(CAME), 'the reminder').catch(() => {});
+  assert(page.has(CAME));
+}
+
+// A reminder comes, and the program of the desktop does not hear about it.
+async function onlyInPage(prepare) {
+  const { day, time } = soon();
+  const said = join(await newFolder(), 'said');
+  const programs = await programFolder({ 'notify-send': 'echo said >> "$SAID"' });
+  const app = await start(program, await newFolder(), { PATH: programs, SAID: said });
+  const page = await openPage(app.line.replace('Open ', ''));
+  await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+  await prepare(page);
+  await page.add();
+  await page.shows('p');
+  page.writer.put(0, 0);
+  await remind(page, day, time);
+  await hasCome(page);
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  assert.equal(await readFile(said, 'utf8').catch(() => ''), '');
+  page.close();
+  await app.stop();
 }
 
 const tests = {
@@ -122,25 +163,17 @@ const tests = {
   },
 
   async 'should tell the person when the time comes'() {
-    // The next minute, with the reminder five minutes before. Late in a minute it is the one after that, because a reminder whose
-    // time is over gives no message.
-    const { day, time } = clockIn((new Date().getSeconds() < 30 ? 6 : 7) * MINUTE);
-    await inNewPage(program, async (page, writer) => {
-      await nameDay(page, writer, day);
-      page.press('Include time');
-      await page.until(() => page.field('Start time'), 'the field for the time');
-      await write(page, 'Start time', time);
-      await page.until(() => page.plain() === `p @${friendly(day)} ${time}`, 'the time in the text');
-      page.choose('Reminder', '5 mins before');
-      await page.until(() => page.plain() === `p @${friendly(day)} ${time}⏰`, 'the reminder');
+    const { day, time } = soon();
+    await inNewPage(program, async (page) => {
+      await remind(page, day, time);
       page.press('Getting started');
       await page.until(() => page.outline().startsWith('h1 Welcome'), 'another page');
-      assert(!page.has('Remember to check this'));
-      for (let turn = 0; turn < 24 && !page.has('Remember to check this'); turn += 1) await page.until(() => page.has('Remember to check this'), 'the reminder').catch(() => {});
+      assert(!page.has(CAME));
+      await hasCome(page);
       assert.equal(count(page), '1');
       page.press('Open');
       await page.until(() => page.plain() === `p @${friendly(day)} ${time}⏰`, 'the text of the reminder');
-      await page.until(() => !page.has('Remember to check this'), 'no message');
+      await page.until(() => !page.has(CAME), 'no message');
       assert.equal(count(page), '');
     });
   },
@@ -215,6 +248,98 @@ const tests = {
     page.close();
     await app.stop();
   },
+
+  async 'should say a reminder with a program of the desktop when the browser does not'() {
+    const { day, time } = soon();
+    const said = join(await newFolder(), 'said');
+    const programs = await programFolder({ 'notify-send': `for each in "$@"; do echo "$each" >> "$SAID"; done` });
+    const app = await start(program, await newFolder(), { PATH: programs, SAID: said });
+    const page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await page.add();
+    await page.shows('p');
+    page.writer.put(0, 0);
+    page.writer.type('-i <b>1 & 2 ');
+    globalThis.document.hasFocus = () => false;
+    await remind(page, day, time);
+    const text = () => readFile(said, 'utf8').catch(() => '');
+    await hasCome(page);
+    let now = '';
+    for (let turn = 0; turn < 400 && now === ''; turn += 1) { await new Promise((resolve) => { setTimeout(resolve, 10); }); now = await text(); }
+    // The text cannot be an option of the program, and its marks are only letters.
+    assert.deepEqual(now.split('\n'), ['--app-name=AppFlowy', '--', 'Reminder', `-i &lt;b&gt;1 &amp; 2 @${friendly(day)} ${time}`, '']);
+    page.close();
+    await app.stop();
+  },
+
+  async 'should let the browser say a reminder when the person allowed it, and open its page with a press'() {
+    const { day, time } = soon();
+    const shown = [];
+    let isAsked = 0;
+    globalThis.Notification = class {
+      static permission = 'default';
+
+      static async requestPermission() { isAsked += 1; globalThis.Notification.permission = 'granted'; }
+
+      constructor(title, { body }) { this.listeners = {}; this.words = [title, body]; shown.push(this); }
+
+      addEventListener(name, listener) { this.listeners[name] = listener; }
+
+      close() { this.isClosed = true; }
+    };
+    try {
+      const app = await start(program, await newFolder());
+      const page = await openPage(app.line.replace('Open ', ''));
+      await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+      // The browser only asks after a press.
+      page.press('Settings');
+      await page.until(() => page.offers('Enable notifications'), 'the settings');
+      assert.equal(isAsked, 0);
+      for (const isOn of ['false', 'true']) {
+        page.press('Enable notifications');
+        await page.until(() => page.button('Enable notifications').getAttribute('aria-checked') === isOn, 'the other choice');
+      }
+      await page.until(() => isAsked === 1, 'the question of the browser');
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'the page');
+      await page.add();
+      await page.shows('p');
+      page.fill('Page name', 'Trip');
+      page.writer.put(0, 0);
+      page.writer.type('Call ');
+      globalThis.document.hasFocus = () => false;
+      await remind(page, day, time);
+      await hasCome(page);
+      await page.until(() => shown.length === 1, 'the message');
+      assert.deepEqual(shown[0].words, ['Reminder', `Call @${friendly(day)} ${time}`]);
+      page.press('Getting started');
+      await page.until(() => page.outline().startsWith('h1 Welcome'), 'another page');
+      let hasFocus = false;
+      globalThis.focus = () => { hasFocus = true; };
+      shown[0].listeners.click();
+      await page.until(() => page.field('Page name')?.value === 'Trip', 'the page of the reminder');
+      assert(hasFocus && shown[0].isClosed);
+      assert.equal(count(page), '');
+      assert.equal(shown.length, 1);
+      page.close();
+      await app.stop();
+    } finally {
+      delete globalThis.Notification;
+      globalThis.document.hasFocus = () => true;
+    }
+  },
+
+  'should only say a reminder in the page while the person looks at it': () => onlyInPage(async () => { globalThis.document.hasFocus = () => true; }),
+
+  'should only say a reminder in the page when the person turned the messages off': () => onlyInPage(async (page) => {
+    globalThis.document.hasFocus = () => false;
+    page.press('Settings');
+    await page.until(() => page.offers('Enable notifications'), 'the settings');
+    page.press('Enable notifications');
+    await page.until(() => page.button('Enable notifications').getAttribute('aria-checked') === 'false', 'no messages');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'the page');
+  }),
 
   // After somebody changed the file by hand.
   async 'should have a reminder once when the file has it two times'() {

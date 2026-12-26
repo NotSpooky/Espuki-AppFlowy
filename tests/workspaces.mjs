@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { access, chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { newFolder, openPage, programFolder, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
 
 const program = process.argv[2];
@@ -311,6 +311,52 @@ const tests = {
     const kept = Object.keys(await contents(path).catch(() => ({})));
     // The other program wrote its own list of workspaces there.
     assert.deepEqual(kept.filter((file) => /^(pages|rows|files)|^workspace.txt/.test(file)), []);
+    page.close();
+    await app.stop();
+  },
+
+  async 'should take a folder from the dialog of the system'() {
+    const folder = await newFolder();
+    const chosen = join(await newFolder(), 'My notes');
+    // The dialog gives what the test wrote for it, after it noted what the app asked.
+    const programs = await programFolder({ zenity: `for each in "$@"; do echo "$each" >> "$ASKED"; done\n[ -s "$ANSWER" ] && /bin/cat "$ANSWER"` });
+    const [asked, answer] = [join(folder, 'asked'), join(folder, 'answer')];
+    await writeFile(answer, '');
+    const app = await start(program, folder, { PATH: programs, ASKED: asked, ANSWER: answer });
+    const page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await list(page);
+    page.press('Move the data to another folder');
+    await page.until(() => page.offers('Choose a folder'), 'the question');
+    const press = async () => {
+      page.press('Choose a folder');
+      for (let turn = 0; turn < 400 && !(await isThere(asked)); turn += 1) await new Promise((resolve) => { setTimeout(resolve, 5); });
+      await page.settled();
+      await page.until(() => !page.button('Choose a folder').hasAttribute('disabled'), 'the end of the dialog');
+    };
+    // A person who closes the dialog keeps what they wrote.
+    page.fill(PATH, '/somewhere');
+    await page.settled();
+    await press();
+    assert.equal(page.field(PATH).value, '/somewhere');
+    assert.deepEqual((await readFile(asked, 'utf8')).split('\n'), ['--file-selection', '--directory', '--title=Move the data to another folder', '']);
+    await writeFile(answer, `${chosen}\n`);
+    page.press('Choose a folder');
+    await page.until(() => page.field(PATH).value === chosen, 'the folder of the dialog');
+    page.field(PATH).parentNode.dispatch('submit');
+    await page.until(() => page.has('The workspace is in the new folder now.'), 'the notice');
+    assert(await isThere(join(chosen, 'workspace.txt')));
+    page.close();
+    await app.stop();
+  },
+
+  async 'should ask for the path when the computer has no dialog'() {
+    const { app, page } = await open(await newFolder());
+    await list(page);
+    page.press('Open a folder with a workspace');
+    await page.until(() => page.offers('Choose a folder'), 'the question');
+    page.press('Choose a folder');
+    await page.until(() => page.has('This computer has no dialog to choose a folder. Write its path.'), 'why there is none');
     page.close();
     await app.stop();
   },

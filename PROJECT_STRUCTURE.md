@@ -202,6 +202,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `regions.espuki` | The parts of a document that writing does not cross: cells and columns |
 | `block_tables.espuki` | What a person does with rows, columns and cells |
 | `media.espuki` | The names and the types of the images and files of a person |
+| `desktop.espuki` | The dialog to choose a folder and the messages of the desktop, with the programs that it has for them |
 | `deleting_data.espuki` | The files of a workspace that a person deletes: only the ones with a name that the app gave |
 | `transfers.espuki` | Images and files on their way between the page and the disk, in parts |
 | `base64.espuki` | The bytes of those parts as text, faster than the library does it |
@@ -290,6 +291,7 @@ windows, processes or paths.
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
 | `edge.js` | The edge of the tree, which changes its width |
+| `notifier.js` | The messages of the browser for the reminders that come |
 | `keys.js` | The shortcuts of the whole app, and the keys of the calendar where a person picks days |
 | `shortcut.js` | A button of the settings that waits for new keys |
 | `preferences.js` | Gives the letters of the person to the styles, and brings the texts of their language |
@@ -395,6 +397,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `picture-widget` | What `signs.espuki` gives to `ui/picture.js` |
 | `viewer-words` | The words that `signs.espuki` gives to `ui/viewer.js` |
 | `color-widget` | What `menu_parts.espuki` gives to `ui/color.js` |
+| `system-messages` | The reminders that `page_view.espuki` gives to `ui/notifier.js`, and its answers to `state.espuki` |
 | `theme-files` | The messages between `color_themes.espuki` and `ui/theme.js` |
 | `player-widget` | What `cell_view.espuki` and `ui/editor.js` give to `ui/player.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |

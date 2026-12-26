@@ -150,8 +150,8 @@ The paths in the column "Original" are short:
 | Language of the app | `frontend/resources/translations` | part | `preferences.espuki`, `settings.mjs`: 34 languages, also from right to left. "Languages" has how much of the texts each one has |
 | Font, size, width and direction of the documents, colors of the cursor and of the selection | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. The height of the lines is only for phones in the original |
 | Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | part | `preferences.espuki`, `settings.mjs`: for the days in a text, the calendar where a person picks days and new calendars. A field of a database has its own format |
-| Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person writes the path, because a page of a browser cannot choose a folder of the computer |
-| Reminders and notifications | `lib/user/application/reminder`, `lib/workspace/presentation/notifications` | part | `reminders.espuki`, `reminders.mjs`. The choices, the inbox, the unread and the archived ones. They come while the app runs, and the ones that came before show at the next start. They show in the page, not as messages of the system. `@remind` gives a reminder at 9:00 of its day, and the original one a day after this moment. |
+| Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person chooses the folder in the dialog of the system, which `kdialog`, `zenity` or a Mac shows, or writes its path. Nobody has tried it on a Mac |
+| Reminders and notifications | `lib/user/application/reminder`, `lib/workspace/presentation/notifications` | part | `reminders.espuki`, `reminders.mjs`. The choices, the inbox, the unread and the archived ones. They come while the app runs, and the ones that came before show at the next start. While the person does something else, they are messages of the system too: of the browser, when the person allowed it, or of the desktop with `notify-send` or a Mac. A press on a message of the browser opens the page, and one of the desktop only says it. `@remind` gives a reminder at 9:00 of its day, and the original one a day after this moment. |
 
 ## Mobile
 
@@ -264,7 +264,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 643 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 647 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -272,34 +272,34 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 435 | 68 % |
-| English (GB) (`en-GB`) | 434 | 67 % |
-| العربية (`ar-SA`) | 433 | 67 % |
-| русский (`ru-RU`) | 433 | 67 % |
-| 한국어 (`ko-KR`) | 432 | 67 % |
-| 日本語 (`ja-JP`) | 421 | 65 % |
-| Türkçe (`tr-TR`) | 421 | 65 % |
-| Français (FR) (`fr-FR`) | 419 | 65 % |
-| ไทย (`th-TH`) | 418 | 65 % |
-| Tiếng Việt (`vi-VN`) | 398 | 62 % |
-| Deutsch (`de-DE`) | 393 | 61 % |
-| українська (`uk-UA`) | 393 | 61 % |
-| मराठी (`mr-IN`) | 383 | 60 % |
-| עברית (`he`) | 371 | 58 % |
-| 简体中文 (`zh-CN`) | 359 | 56 % |
-| Español (`es-VE`) | 338 | 53 % |
-| Italiano (`it-IT`) | 326 | 51 % |
-| Français (CA) (`fr-CA`) | 306 | 48 % |
-| Português (`pt-BR`) | 298 | 46 % |
-| Čeština (`cs-CZ`) | 288 | 45 % |
-| Polski (`pl-PL`) | 275 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 250 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 237 | 37 % |
-| አማርኛ (`am-ET`) | 230 | 36 % |
-| Português (PT) (`pt-PT`) | 227 | 35 % |
+| 繁體中文 (`zh-TW`) | 437 | 68 % |
+| English (GB) (`en-GB`) | 436 | 67 % |
+| العربية (`ar-SA`) | 435 | 67 % |
+| русский (`ru-RU`) | 435 | 67 % |
+| 한국어 (`ko-KR`) | 434 | 67 % |
+| 日本語 (`ja-JP`) | 423 | 65 % |
+| Türkçe (`tr-TR`) | 423 | 65 % |
+| Français (FR) (`fr-FR`) | 421 | 65 % |
+| ไทย (`th-TH`) | 420 | 65 % |
+| Tiếng Việt (`vi-VN`) | 400 | 62 % |
+| Deutsch (`de-DE`) | 395 | 61 % |
+| українська (`uk-UA`) | 395 | 61 % |
+| मराठी (`mr-IN`) | 383 | 59 % |
+| עברית (`he`) | 373 | 58 % |
+| 简体中文 (`zh-CN`) | 361 | 56 % |
+| Español (`es-VE`) | 340 | 53 % |
+| Italiano (`it-IT`) | 328 | 51 % |
+| Français (CA) (`fr-CA`) | 308 | 48 % |
+| Português (`pt-BR`) | 300 | 46 % |
+| Čeština (`cs-CZ`) | 290 | 45 % |
+| Polski (`pl-PL`) | 277 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 252 | 39 % |
+| کوردی سۆرانی (`ckb-KU`) | 239 | 37 % |
+| አማርኛ (`am-ET`) | 232 | 36 % |
+| Português (PT) (`pt-PT`) | 229 | 35 % |
 | हिन्दी (`hin`) | 208 | 32 % |
 | اردو (`ur`) | 205 | 32 % |
-| Català (`ca-ES`) | 203 | 32 % |
+| Català (`ca-ES`) | 204 | 32 % |
 | فارسی (`fa`) | 195 | 30 % |
 | Euskera (`eu-ES`) | 169 | 26 % |
 | Svenska (`sv-SE`) | 167 | 26 % |

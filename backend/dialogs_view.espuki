@@ -314,7 +314,9 @@ core {question whether to delete WorkspaceId $id in App $app} (Html of AppEvent)
 }.
 
 core {question about a folder that moves Boolean $isMove} AppEvent {
-  opening of dialog (Dialog [$folder (FolderQuestion [$path "", $isMove isMove, $problem nothing])])
+  opening of dialog (Dialog [
+    $folder (FolderQuestion [$path "", $isMove isMove, $problem nothing, $isAsking false])
+  ])
 }.
 
 core {workspaces in App $app} (Html of AppEvent) {
@@ -377,13 +379,19 @@ core {FolderQuestion $question in Labels $labels} (Html of AppEvent) {
       ] [],
       $button [$type "submit", $class "main"] (isMove match [$true {labels $move}, $false {labels $open}])
     ],
+    $button [
+      $class "wide",
+      $disabled (question $isAsking),
+      $onclick (AppEvent [$askedFolder nothing])
+    ] [$span [$class "action-icon"] [drawing of "🗂"], text (labels $chooseFolder)],
     (question $problem) match [
       $none {no html},
       $some {
         $p [$role "alert"] (_ match [
           $notWhole {labels $folderNotWhole},
           $unclear {labels $folderUnclear},
-          $inside {labels $folderInside}
+          $inside {labels $folderInside},
+          $noDialog {labels $noFolderDialog}
         ])
       }
     ]

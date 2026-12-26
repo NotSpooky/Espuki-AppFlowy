@@ -284,6 +284,7 @@ export function openDocument() {
     getElementById: (id) => find(body, (node) => node.getAttribute?.('id') === id),
     body,
     activeElement: body,
+    hasFocus: () => true,
     selection,
     getSelection: () => selection,
     createElement: (name) => new Element(name, HTML),

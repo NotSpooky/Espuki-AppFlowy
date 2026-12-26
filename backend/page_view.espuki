@@ -35,7 +35,7 @@ import "optionals" only [{_ or _}, {_ has a value}].
 
 import "signs.espuki" only [{drawing of _}].
 
-import "reminders.espuki" only [ReminderList].
+import "reminders.espuki" only [ReminderKey, ReminderList].
 
 import "relations.espuki" only [NamedDatabase].
 
@@ -732,6 +732,25 @@ core {notice of App $app} (Html of AppEvent) {
   ]
 }.
 
+# The reminders that came, for the messages of the system (`ui/notifier.js`), and whether the person wants them.
+# @contract system-messages
+Struct [
+  $isOn Boolean,
+  $messages (List of (Struct [$key ReminderKey, $title U8String, $text U8String]))
+] → SystemMessages.
+
+core {system messages in App $app} (Html of AppEvent) {
+  SystemMessages [
+    $isOn (system messages of app),
+    $messages ((reminders in app) keep {(app $toSay) contains (_ $key)}; map {
+      _ → reminder.
+      message for reminder in (app $labels) → message.
+      [$key (reminder $key), $title (message $title), $text (message $text)]
+    })
+  ] → shown.
+  $div [$class "hidden", $ariaHidden true] (widget (url "notifier.js") showing (json from shown) sending Json as {AppEvent [$answeredMessage _]})
+}.
+
 # The reminders that came. One of them opens from here, and several from the list.
 core {message about the reminders of App $app} (Html of AppEvent) {
   app $labels → labels.
@@ -799,6 +818,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
     ],
     dialog of app,
     media of app,
+    system messages in app,
     keys of app,
     preferences of app
   ]
