@@ -872,12 +872,8 @@ core {
 core {menu of row RowId $row in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   panel (labels $rowActions) in labels around [
     $ul [$class "actions"] [
-      (action (labels $openRow) shown as "⤢" sending (doing (TableAction [$rowOpened row]))) when (not ((editor $row) equals row)),
-      action (labels $insertAbove) shown as "⤒" sending (adding a row at (RowSpot [$above row]) in nothing),
-      action (labels $insertBelow) shown as "⤓" sending (adding a row at (RowSpot [$below row]) in nothing),
-      action (labels $duplicate) shown as "⧉" sending (doing (TableAction [$rowDuplicated row])),
-      moves of row in nothing of editor in labels,
-      action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteRow row]))
+      (opening the row row in labels) when (not ((editor $row) equals row)),
+      actions for row in nothing of editor in labels
     ]
   ]
 }.
@@ -888,12 +884,7 @@ core {
   (editor $arranged) $groups; keep {not ((_ $key) equals group)} → others.
   panel (labels $rowActions) in labels around [
     $ul [$class "actions"] [
-      action (labels $openRow) shown as "⤢" sending (doing (TableAction [$rowOpened row])),
-      action (labels $insertAbove) shown as "⤒" sending (adding a row at (RowSpot [$above row]) in group),
-      action (labels $insertBelow) shown as "⤓" sending (adding a row at (RowSpot [$below row]) in group),
-      action (labels $duplicate) shown as "⧉" sending (doing (TableAction [$rowDuplicated row])),
-      moves of row in group of editor in labels,
-      action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteRow row]))
+      opening the row row in labels, actions for row in group of editor in labels
     ],
     $h3 [] (labels $moveToGroup),
     $ul [$class "actions"] (others map {
@@ -1025,4 +1016,21 @@ core {
     $calendar {settings of the calendar of editor in labels},
     $noDay {rows without a day of editor in labels}
   ]
+}.
+
+# What a person can do with a row, wherever its menu is. The rows that they add go in the group, if there is one.
+core {
+  actions for RowId $row in GroupKey? $group of TableEditor $editor in Labels $labels
+} (Item of TableEvent) {
+  group of [
+    action (labels $insertAbove) shown as "⤒" sending (adding a row at (RowSpot [$above row]) in group),
+    action (labels $insertBelow) shown as "⤓" sending (adding a row at (RowSpot [$below row]) in group),
+    action (labels $duplicate) shown as "⧉" sending (doing (TableAction [$rowDuplicated row])),
+    moves of row in group of editor in labels,
+    action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteRow row]))
+  ]
+}.
+
+core {opening the row RowId $row in Labels $labels} (Item of TableEvent) {
+  action (labels $openRow) shown as "⤢" sending (doing (TableAction [$rowOpened row]))
 }.

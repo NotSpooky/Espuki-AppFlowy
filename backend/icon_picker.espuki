@@ -221,6 +221,8 @@ core {
   picker $search → search.
   picker $tab → tab.
   preferences $skinTone → tone.
+  {do of (PickerAction [$searched _])} → (Block [$input U8String, $result event]) searching.
+  (recent icons of preferences in tab in labels giving {do of (PickerAction [$chose _])}) when (search equals "") → recent.
   group of [
     $div [$class "icon-tabs", $role "tablist"] ([IconTab [$emojis nothing], IconTab [$icons nothing], IconTab [$image nothing]] map {
       _ → shown.
@@ -230,17 +232,17 @@ core {
     tab match [
       $emojis {
         group of [
-          search field search called (labels $searchEmoji) sending {do of (PickerAction [$searched _])},
-          skin tones with tone chosen in labels giving {do of (PickerAction [$toned _])},
-          (recent icons of preferences in tab in labels giving {do of (PickerAction [$chose _])}) when (search equals ""),
-          emojis for search in tone in labels giving {do of (PickerAction [$chose (ChosenIcon [$emoji _])])}
+          search field search called (labels $searchEmoji) sending searching,
+            skin tones with tone chosen in labels giving {do of (PickerAction [$toned _])},
+            recent,
+            emojis for search in tone in labels giving {do of (PickerAction [$chose (ChosenIcon [$emoji _])])}
         ]
       },
       $icons {
         group of [
-          search field search called (labels $searchIcons) sending {do of (PickerAction [$searched _])},
+          search field search called (labels $searchIcons) sending searching,
           icon colors after none true with (picker $color) chosen in labels giving {do of (PickerAction [$colored _])},
-          (recent icons of preferences in tab in labels giving {do of (PickerAction [$chose _])}) when (search equals ""),
+          recent,
           $div [
             $class "icon-set",
             $style [$color ((picker $color) match [$none {"inherit"}, $some {U8String of _}])]

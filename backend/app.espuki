@@ -147,6 +147,7 @@ import "workspace.espuki" only [
 ].
 
 import "html:pages.espuki" only [{Page of _}, {send _ to _}].
+import "page_names.espuki" only [{words for _ in _}].
 
 core {workspace file} SavedFile {SavedFile [$workspace nothing]}.
 
@@ -447,7 +448,7 @@ shell {
       ]
     },
     $forgetArriving {
-      (forget (arriving file in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      clean (arriving file in folder).
       done app
     },
     $load {
@@ -510,15 +511,13 @@ shell {
       ((file to keep given) is a font) match [
         $true {
           make the folders (folders down to (path of fonts in home)).
-          result of app after (keep (bytes to keep given) in (place of (file to keep given) in folder or home))
+          saved
         },
-        $false {
-          (note the files (only (file to keep given)) in folder) match [
-            $failed {failed _},
-            $saved {
-              result of app after (keep (bytes to keep given) in (place of (file to keep given) in folder or home))
-            }
-          ]
+        $false {note the files (only (file to keep given)) in folder}
+      ]; match [
+        $failed {failed _},
+        $saved {
+          result of app after (keep (bytes to keep given) in (place of (file to keep given) in folder or home))
         }
       ]
     },
@@ -749,7 +748,7 @@ core {(List of FileName) $files are none} Boolean {(length of files) equals 0}.
 # no undo or copy can need one.
 shell {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
   # The parts of a file that was arriving when the app stopped.
-  (forget (arriving file in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+  clean (arriving file in folder).
   files in the list (read (list of files in folder)) → changed.
   (changed are none) match [
     $true {nothing},
@@ -758,7 +757,7 @@ shell {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
       forget the files (files that search did not find) in folder.
       (search found out) match [
         $true {
-          (forget (list of files in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}]
+          clean (list of files in folder)
         },
         $false {nothing}
       ]
@@ -1340,13 +1339,12 @@ core {choice in AppEvent $event} GoneChoice {
 }.
 
 core {Session $session after FolderProblem $problem} Session {
-  session $labels → labels.
-  problem match [
-    $notWhole {labels $folderNotWhole},
-    $unclear {labels $folderUnclear},
-    $inside {labels $folderInside},
-    $noDialog {labels $noFolderDialog}
-  ]; session still without its files because _
+  session still without its files because (words for problem in (session $labels))
+}.
+
+# Deletes a file that nothing needs any more. When it cannot go, the app only says so in the terminal.
+shell {clean KeptFile $file} Nothing {
+  (forget file) match [$saved {nothing}, $failed {tell the terminal (warning _)}]
 }.
 
 core {Session $session still without its files because U8String $problem} Session {
