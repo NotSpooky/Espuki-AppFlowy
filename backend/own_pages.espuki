@@ -11,7 +11,7 @@ import "icons.espuki" only [{_ as an emoji}, {icon in the text _}, {text of _}].
 
 import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
 
-import "reminder_times.espuki" only [{_ in words}, {text of the moment _}, {moment in _}].
+import "reminder_times.espuki" only [{text of the moment _}, {moment in _}].
 
 import "media.espuki" only [FileName].
 
@@ -51,7 +51,7 @@ import "rich_text.espuki" only [
 
 import "blocks.espuki".
 
-import "written_markdown.espuki" only [PageNamer].
+import "written_markdown.espuki" only [PageNamer, {_ in plain letters named by _}].
 import "algorithms" only [{_ starts with _}].
 import "texts" only [{_ with _ replaced by _}].
 import "texts.espuki" only [{_ with each of _ replaced}].
@@ -168,12 +168,7 @@ core {TextRun $run as html named by PageNamer $name} U8String {
   (style $mention) match [
     $none {lines (run $text)},
     $some {
-      _ match [
-        $page {html (["@", name of _] separated by "")},
-        $block {html (["@", name of (_ $page)] separated by "")},
-        $formula {html _},
-        [$day, $moment] {["@", (moment that (style $mention)! names)! in words] separated by ""}
-      ] → shown.
+      html (_ in plain letters named by name) → shown.
       ((List of Char) of (run $text)) map {shown}; separated by ""
     }
   ] → text.

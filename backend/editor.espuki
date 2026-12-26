@@ -42,13 +42,7 @@ import "block_looks.espuki" only [{_ with the image _ as wide as _}].
 
 import "types" only [{_ in _}].
 
-import "block_actions.espuki" only [
-  Side,
-  {_ choosing _ at _},
-  {_ dropping _ at _ of _},
-  {_ pasting _},
-  {_ with a new paragraph after _}
-].
+import "block_actions.espuki" only [Side, {_ choosing _ at _}, {_ dropping _ at _ of _}, {_ pasting _}].
 
 import "block_tables.espuki" only [
   {_ growing the table _ by a row _},
@@ -104,7 +98,9 @@ import "editing.espuki" only [
   {_ without the selection},
   {pieces of _ in _},
   {range in _},
-  {style of the caret in _}
+  {style of the caret in _},
+  {outermost of _ in _},
+  {_ with a new paragraph after _}
 ].
 
 import "history.espuki".
@@ -891,9 +887,7 @@ core {trees of (List of BlockId) $blocks in Draft $draft} (List of BlockTree) {
 core {
   trees of the outermost (List of BlockId) $blocks in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
 } (List of BlockTree) {
-  set of blocks → chosen.
-  blocks keep {(parent of _ in draft) match [$none {true}, $some {not (chosen has _)}]} → outermost.
-  outermost map {tree of _ among chosen in draft with texts}
+  set of blocks → chosen. (outermost of blocks in draft) map {tree of _ among chosen in draft with texts}
 }.
 
 core {

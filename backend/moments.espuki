@@ -67,8 +67,8 @@ core {day of CalendarDay $date} Day {
   (month at most 2) match [$true {(month plus 9)!}, $false {(month minus 3)!}] → sinceMarch.
   year shared by 400 → era.
   (year minus (era times 400)!)! → inEra.
-  ((((153 times sinceMarch)! plus 2)! divided by 5)! plus (Integer of (date $day)))! → inYear.
-  (((inEra times 365)! plus (inEra divided by 4)!)! minus (inEra divided by 100)!)! → before.
+  ((days before the month sinceMarch) plus (Integer of (date $day)))! → inYear.
+  days before the year inEra of an era → before.
   day number ((((era times 146097)! plus before)! plus inYear)! minus 719469)!
 }.
 
@@ -78,9 +78,9 @@ core {date of Day $day} CalendarDay {
   (days minus (era times 146097)!)! → inEra.
   (((inEra minus (inEra divided by 1460)!)! plus (inEra divided by 36524)!)! minus (inEra divided by 146096)!)! → left.
   (left divided by 365)! → year.
-  (inEra minus (((year times 365)! plus (year divided by 4)!)! minus (year divided by 100)!)!)! → inYear.
+  (inEra minus (days before the year year of an era))! → inYear.
   (((5 times inYear)! plus 2)! divided by 153)! → sinceMarch.
-  ((inYear minus (((153 times sinceMarch)! plus 2)! divided by 5)!)! plus 1)! → number.
+  ((inYear minus (days before the month sinceMarch))! plus 1)! → number.
   (sinceMarch less than 10) match [$true {(sinceMarch plus 3)!}, $false {(sinceMarch minus 9)!}] → month.
   (month at most 2) match [$true {1}, $false {0}] → more.
   CalendarDay [
@@ -371,3 +371,9 @@ core {time written as U8String $text} ClockTime? {
   ] → written.
   time in (half match [$none {written}, $some {[written, _] separated by " "}])
 }.
+
+# How many days are before a year of an era, which has 400 years.
+core {days before the year Integer $year of an era} Integer {(((year times 365)! plus (year divided by 4)!)! minus (year divided by 100)!)!}.
+
+# How many days are before a month of a year that starts in March.
+core {days before the month Integer $sinceMarch} Integer {(((153 times sinceMarch)! plus 2)! divided by 5)!}.

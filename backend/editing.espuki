@@ -75,17 +75,10 @@ core {range of Selection $selection in Document $document} Range? {
       ((anchor $block) of document) match [
         $none {nothing},
         $some {
-          ((anchor $offset) less than (focus $offset)) match [
-            $true {
-              (Range?) [
-                $some (Range [$from (anchor $offset), $until (focus $offset), $blocks [anchor $block]])
-              ]
-            },
-            $false {
-              (Range?) [
-                $some (Range [$from (focus $offset), $until (anchor $offset), $blocks [anchor $block]])
-              ]
-            }
+          Range [
+            $from (minimum of [anchor $offset, focus $offset])!,
+            $until (maximum of [anchor $offset, focus $offset])!,
+            $blocks [anchor $block]
           ]
         }
       ]
@@ -97,27 +90,21 @@ core {range of Selection $selection in Document $document} Range? {
       ((first has a value) and (second has a value)) match [
         $false {nothing},
         $true {
-          (first! less than second!) match [
-            $true {
-              Range [
-                $from (anchor $offset),
-                $until (focus $offset),
-                $blocks (order from first! until (second! plus 1)!)
-              ]
-            },
-            $false {
-              Range [
-                $from (focus $offset),
-                $until (anchor $offset),
-                $blocks (order from second! until (first! plus 1)!)
-              ]
-            }
-          ] → range.
-          range
+          (first! less than second!) match [$true {[anchor, focus]}, $false {[focus, anchor]}] → ends.
+          Range [
+            $from ((ends at 0) $offset),
+            $until ((ends at 1) $offset),
+            $blocks (order from (minimum of [first!, second!])! until ((maximum of [first!, second!])! plus 1)!)
+          ]
         }
       ]
     }
   ]
+}.
+
+# Whether some blocks, and the one that they go into or out of, are of the kinds that Tab moves.
+core {(List of BlockId) $blocks and BlockId $other can be indented in Draft $draft} Boolean {
+  ((kind of other in draft) is indentable) and (blocks all {(kind of _ in draft) is indentable})
 }.
 
 core {range in Draft $draft} Range? {
@@ -312,7 +299,7 @@ core {Draft $draft without the block BlockId $block} Draft {
       before match [
         $some {
           _ → last.
-          left with the caret at (size of ((written last in left)! $text)) of last
+          left with the caret at the end of last
         },
         $none {left with an empty paragraph}
       ]
@@ -573,8 +560,7 @@ core {Draft $draft with enter} Draft {
       focus $offset → offset.
       (written block in start) match [
         $none {
-          start adding (empty paragraph) at (after block in start) → added.
-          (added $draft) with the caret at 0 of (added $block)
+          start with a new paragraph after block
         },
         $some {
           _ → written.
@@ -621,8 +607,7 @@ core {Draft $draft with a new line} Draft {
       ((kind of block in start) match [$none {true}, $some {_ is code}]) match [
         $false {start typing "\n"},
         $true {
-          start adding (empty paragraph) at (after block in start) → added.
-          (added $draft) with the caret at 0 of (added $block)
+          start with a new paragraph after block
         }
       ]
     }
@@ -649,8 +634,7 @@ core {Draft $draft indenting (List of BlockId) $blocks} Draft {
         $none {draft},
         $some {
           _ → before.
-          ((kind of before in draft) is indentable) and (moved all {(kind of _ in draft) is indentable}) → canMove.
-          canMove match [$true {draft moving moved to (last place in before of draft)}, $false {draft}]
+          (moved and before can be indented in draft) match [$true {draft moving moved to (last place in before of draft)}, $false {draft}]
         }
       ]
     }
@@ -666,12 +650,16 @@ core {Draft $draft outdenting (List of BlockId) $blocks} Draft {
         $none {draft},
         $some {
           _ → holder.
-          ((kind of holder in draft) is indentable) and (moved all {(kind of _ in draft) is indentable}) → canMove.
-          canMove match [$true {draft moving moved to (after holder in draft)}, $false {draft}]
+          (moved and holder can be indented in draft) match [$true {draft moving moved to (after holder in draft)}, $false {draft}]
         }
       ]
     }
   ]
+}.
+
+core {Draft $draft with a new paragraph after BlockId $block} Draft {
+  draft adding (empty paragraph) at (after block in draft) → added.
+  (added $draft) with the caret at 0 of (added $block)
 }.
 
 core {code tab} U8String {"  "}.
