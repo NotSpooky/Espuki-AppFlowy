@@ -363,7 +363,7 @@ const tests = {
     };
     const pairs = `(() => {
       const { lowPairs, variables } = contrast;
-      const backgrounds = variables('back-').flatMap((name) => [name + ' over surface', name + ' over raised']);
+      const backgrounds = variables('back-');
       const texts = variables('text-').filter((name) => !['text-font', 'text-size'].includes(name));
       const code = variables('code-').filter((name) => !['code-back', 'code-words'].includes(name));
       return [
@@ -373,7 +373,7 @@ const tests = {
         ...lowPairs(['code-words'], ['code-back']),
         ...lowPairs(texts, ['surface', 'raised', ...backgrounds]),
         ...lowPairs(code, ['code-back', ...backgrounds]),
-        ...(backgrounds.length > 20 && texts.length > 8 && code.length > 8 ? [] : ['The styles have other names.']),
+        ...(backgrounds.length > 10 && texts.length > 8 && code.length > 8 ? [] : ['The styles have other names.']),
       ];
     })()`;
     await inEachTheme('The colors', () => page.run(pairs));
@@ -395,6 +395,7 @@ const tests = {
     await page.until("document.querySelector('dialog select') !== null", 'the settings');
     await screen('The settings');
     // The check finds a text that nobody can read.
+    await page.run(movementsEnd);
     await page.run("document.querySelector('dialog h3').style.color = 'rgb(128 128 128 / 50%)'");
     assert.equal((await page.run('contrast.lowTexts()')).low.length, 1);
   },

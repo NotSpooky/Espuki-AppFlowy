@@ -62,28 +62,35 @@ core {tabs of TableEditor $editor only with ViewId? $only in Labels $labels} (Ht
   ]
 }.
 
-core {tool U8String $name with NaturalNumber $count opening TablePanel $panel} (Html of TableEvent) {
+# A button for something of the open view, as an icon like the ones of the original, and how many of it the view has.
+core {
+  tool U8String $name shown as U8String $sign with NaturalNumber $count opening TablePanel $panel
+} (Html of TableEvent) {
+  count greater than 0 → hasSome.
   $button [
-    $class ["tool-button", "chosen" when (count greater than 0)],
+    $class ["icon", "table-tool", "on" when hasSome],
+    $ariaLabel (hasSome match [$true {[name, " (", U8String of count, ")"] separated by ""}, $false {name}]),
+    $title name,
     $onclick (opening panel)
-  ] ((count equals 0) match [$true {name}, $false {[name, " (", U8String of count, ")"] separated by ""}])
+  ] [drawing of sign, ($span [] (U8String of count)) when hasSome]
 }.
 
 core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (open view of editor) $settings → settings.
   editor $history → history.
   $div [$class "table-tools", $role "toolbar", $ariaLabel ((settings $name))] [
-    tool (labels $filter) with (length of (all filters in (filters of settings))) opening (TablePanel [$filters []]),
-    tool (labels $sort) with (length of (settings $sorts)) opening (TablePanel [$sorts nothing]),
+    tool (labels $filter) shown as "▽" with (length of (all filters in (filters of settings))) opening (TablePanel [$filters []]),
+    tool (labels $sort) shown as "⇅" with (length of (settings $sorts)) opening (TablePanel [$sorts nothing]),
     (settings $layout) match [
       $grid {no html},
-      $board {tool (labels $groupBy) with 0 opening (TablePanel [$grouping nothing])},
+      $board {
+        tool (labels $groupBy) shown as "⊞" with 0 opening (TablePanel [$grouping nothing])
+      },
       $calendar {
-        tool (labels $calendarSettings) with 0 opening (TablePanel [$calendar nothing])
+        tool (labels $calendarSettings) shown as "🗓" with 0 opening (TablePanel [$calendar nothing])
       }
     ],
-    tool (labels $properties) with 0 opening (TablePanel [$properties nothing]),
-    $span [$class "space"] [],
+    tool (labels $properties) shown as "⚟" with 0 opening (TablePanel [$properties nothing]),
     $button [
       $class "icon",
       $ariaLabel (labels $undo),
@@ -103,7 +110,7 @@ core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
       $ariaLabel (labels $editView),
       $title (labels $editView),
       $onclick (opening (TablePanel [$view nothing]))
-    ] [drawing of "⋯"],
+    ] [drawing of "⚙"],
     # On a small screen a new row opens its page, since a card has no space to write.
     $button [
       $class ["main", "only-small", "new-record"],
@@ -121,8 +128,7 @@ core {
   table of TableEditor $editor for page U8String $title only with ViewId? $only beside (List of NamedDatabase) $databases with weeks from WeekStart $start in Labels $labels
 } (Html of TableEvent) {
   group of [
-    tabs of editor only with only in labels,
-    tools of editor in labels,
+    $div [$class "view-bar"] [tabs of editor only with only in labels, tools of editor in labels],
     ((open view of editor) $settings) $layout; match [
       $grid {grid of editor in labels},
       $board {board of editor in labels},

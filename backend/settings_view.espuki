@@ -1,4 +1,12 @@
 # The settings of a person: the look of the app, its language, the letters of the documents, the dates and the shortcuts.
+import "texts" only [{_ has the text _}].
+
+import "dialogs_view.espuki" only [{question about a folder that moves _}].
+
+import "texts.espuki" only [{small letters of _}].
+
+import "known_workspaces.espuki" only [{open one of _}].
+
 import "photos_view.espuki" only [{access key of _}].
 
 import "google_fonts.espuki" only [{google fonts for _}].
@@ -45,6 +53,9 @@ core {closing} AppEvent {AppEvent [$closedDialog nothing]}.
 
 core {preferring PreferenceChange $change} AppEvent {AppEvent [$preferred change]}.
 
+# A part of a page of the settings, under its name.
+core {part U8String $title around (List of (Html of AppEvent)) $parts} (Html of AppEvent) {$section [] [$h3 [] title, group of parts]}.
+
 # --- Looks ---
 
 core {themes in Labels $labels} (List of (Struct [$value Theme, $name U8String])) {
@@ -78,7 +89,7 @@ core {message of ThemeProblem $problem in Labels $labels} U8String {
 }.
 
 core {theme from files after ThemeProblem? $problem in Labels $labels} (Html of AppEvent) {
-  dialog (labels $uploadTheme) in labels closed by (opening of dialog (Dialog [$settings nothing])) around [
+  dialog (labels $uploadTheme) in labels closed by (opening of dialog (settings of the workspace)) around [
     $p [] (labels $uploadThemeHint),
     $p [$class "quiet"] (labels $themeNeedsFiles),
     problem match [
@@ -99,7 +110,7 @@ core {fonts from the web with U8String $letters in App $app} (Html of AppEvent) 
   app $labels → labels.
   (app $device) $preferences → preferences.
   (preferences $ownFonts) map {_ $name} → own.
-  dialog (labels $googleFonts) in labels closed by (opening of dialog (Dialog [$settings nothing])) around [
+  dialog (labels $googleFonts) in labels closed by (opening of dialog (settings of the workspace)) around [
     $input [
       $class "search",
       $value letters,
@@ -200,9 +211,28 @@ core {documents with Preferences $preferences in Labels $labels} (Html of AppEve
   ]
 }.
 
-# --- All of them ---
+# --- The pages ---
 
-core {settings of App $app} (Html of AppEvent) {
+# The two looks and the one of the system, each one with a picture of it.
+core {looks with Theme $chosen in Labels $labels} (Html of AppEvent) {
+  $div [$class "looks", $role "group", $ariaLabel (labels $appearance)] ((themes in labels) map {
+    _ → theme.
+    (theme $value) equals chosen → isChosen.
+    $button [
+      $class ["look", "chosen" when isChosen],
+      $ariaPressed isChosen,
+      $onclick (preferring (PreferenceChange [$theme (theme $value)]))
+    ] [
+      $span [
+        $class ["look-picture", (theme $value) match {U8String of (_ $name)}],
+        $ariaHidden true
+      ] [(drawing of "✓") when isChosen],
+      $span [] (theme $name)
+    ]
+  })
+}.
+
+core {settings of the workspace in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $preferences → preferences.
   (preferences $theme) match [$none {Theme [$system nothing]}, $some {_}] → theme.
@@ -211,35 +241,111 @@ core {settings of App $app} (Html of AppEvent) {
   (preferences $times) match [$none {TimeFormat [$hours24 nothing]}, $some {_}] → times.
   first day of the week in app → start.
   (language in app) $code → code.
-  dialog (labels $settings) in labels closed by (closing) around [
-    $h3 [] (labels $appearance),
-    choice of (labels $theme) among (themes in labels) chosen theme giving {preferring (PreferenceChange [$theme _])},
-    choice of (labels $colorTheme) among (colors with (preferences $ownThemes) in labels) chosen colors giving {preferring (PreferenceChange [$colors _])},
-    $ul [$class "actions"] [
-      action (labels $uploadTheme) shown as "⇪" sending (opening of dialog (Dialog [$theme nothing])),
-      group of ((preferences $ownThemes) map {
-        action ([labels $deleteTheme, U8String of (_ $name)] separated by ": ") shown as "🗑" sending (preferring (PreferenceChange [$themeRemoved (_ $name)]))
-      })
+  group of [
+    part (labels $appearance) around [looks with theme in labels],
+    part (labels $colorTheme) around [
+      $p [$class "quiet"] (labels $colorThemeHint),
+      choice of (labels $colorTheme) among (colors with (preferences $ownThemes) in labels) chosen colors giving {preferring (PreferenceChange [$colors _])},
+      $ul [$class "actions"] [
+        action (labels $uploadTheme) shown as "⇪" sending (opening of dialog (Dialog [$theme nothing])),
+        group of ((preferences $ownThemes) map {
+          action ([labels $deleteTheme, U8String of (_ $name)] separated by ": ") shown as "🗑" sending (preferring (PreferenceChange [$themeRemoved (_ $name)]))
+        })
+      ]
     ],
-    $h3 [] (labels $language),
-    choice of (labels $language) among ((languages) map {(Struct [$value U8String, $name U8String]) [$value (_ $code), $name (_ $name)]}) chosen code giving {preferring (PreferenceChange [$language _])},
-    $p [$class "quiet"] (labels $languageHint),
-    $h3 [] (labels $document),
-    documents with preferences in labels,
-    $h3 [] (labels $datesOfApp),
-    choice of (labels $dateFormat) among (date formats in labels) chosen dates giving {preferring (PreferenceChange [$dates _])},
-    choice of (labels $timeFormat) among (time formats in labels) chosen times giving {preferring (PreferenceChange [$times _])},
-    choice of (labels $startWeekOn) among (starts of the week in labels) chosen start giving {preferring (PreferenceChange [$weekStart _])},
-    $h3 [] (labels $notifications),
-    switch (labels $enableNotifications) on (not (preferences $isQuiet)) sending (preferring (PreferenceChange [$quiet (not (preferences $isQuiet))])),
-    $p [$class "quiet"] (labels $enableNotificationsHint),
-    $h3 [] (labels $otherSites),
-    switch (labels $useOtherSites) on (not (preferences $isAlone)) sending (preferring (PreferenceChange [$alone (not (preferences $isAlone))])),
-    $p [$class "quiet"] (labels $otherSitesHint),
-    $h3 [] "Unsplash",
-    access key of app,
-    $h3 [] (labels $shortcuts),
-    $button [$class "wide", $onclick (opening of dialog (Dialog [$shortcuts nothing]))] (labels $shortcuts)
+    part (labels $document) around [documents with preferences in labels],
+    part (labels $datesOfApp) around [
+      choice of (labels $dateFormat) among (date formats in labels) chosen dates giving {preferring (PreferenceChange [$dates _])},
+      choice of (labels $timeFormat) among (time formats in labels) chosen times giving {preferring (PreferenceChange [$times _])},
+      choice of (labels $startWeekOn) among (starts of the week in labels) chosen start giving {preferring (PreferenceChange [$weekStart _])}
+    ],
+    part (labels $language) around [
+      choice of (labels $language) among ((languages) map {(Struct [$value U8String, $name U8String]) [$value (_ $code), $name (_ $name)]}) chosen code giving {preferring (PreferenceChange [$language _])},
+      $p [$class "quiet"] (labels $languageHint)
+    ]
+  ]
+}.
+
+# Where the files are, and the ways to have them in another place.
+core {settings of the data in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  part (labels $dataFolder) around [
+    $p [$class "path"] (U8String of ((open one of ((app $device) $known)) $folder)),
+    $ul [$class "actions"] [
+      action (labels $moveFolder) shown as "➜" sending (question about a folder that moves true),
+      action (labels $openFolder) shown as "🗂" sending (question about a folder that moves false)
+    ]
+  ]
+}.
+
+core {settings of the notifications in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  ((app $device) $preferences) $isQuiet → isQuiet.
+  $section [] [
+    switch (labels $enableNotifications) on (not isQuiet) sending (preferring (PreferenceChange [$quiet (not isQuiet)])),
+    $p [$class "quiet"] (labels $enableNotificationsHint)
+  ]
+}.
+
+core {settings of other sites in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  ((app $device) $preferences) $isAlone → isAlone.
+  group of [
+    $section [] [
+      switch (labels $useOtherSites) on (not isAlone) sending (preferring (PreferenceChange [$alone (not isAlone)])),
+      $p [$class "quiet"] (labels $otherSitesHint)
+    ],
+    part "Unsplash" around [access key of app]
+  ]
+}.
+
+core {name of SettingsPage $page in Labels $labels} U8String {
+  page match [
+    $workspace {labels $workspace},
+    $data {labels $manageData},
+    $notifications {labels $notifications},
+    $sites {labels $otherSites},
+    $shortcuts {labels $shortcuts}
+  ]
+}.
+
+# One of the pages, with the list of all of them beside it (`settings_dialog.dart` of the original).
+core {settings of App $app at SettingsPage $page} (Html of AppEvent) {
+  app $labels → labels.
+  sheet (labels $settings) in labels closed by (closing) as ["settings-window"] around [
+    $nav [$class "settings-pages", $ariaLabel (labels $settings)] ([
+      (Struct [$page SettingsPage, $sign U8String]) [$page (SettingsPage [$workspace nothing]), $sign "▣"],
+      [$page (SettingsPage [$data nothing]), $sign "⛁"],
+      [$page (SettingsPage [$notifications nothing]), $sign "🕭"],
+      [$page (SettingsPage [$sites nothing]), $sign "🌍"],
+      [$page (SettingsPage [$shortcuts ""]), $sign "⌨"]
+    ] map {
+      _ → item.
+      # The letters of a search are no other page.
+      name of (item $page) in labels → name.
+      name equals (name of page in labels) → isOpen.
+      $button [
+        $class ["wide", "chosen" when isOpen],
+        $key name,
+        $ariaCurrent (isOpen match [$true {"page"}, $false {nothing}]),
+        $onclick (opening of dialog (Dialog [$settings (item $page)]))
+      ] [drawing of (item $sign), text name]
+    }),
+    $div [$class "settings-page", $key (name of page in labels)] [
+      $h2 [] (name of page in labels),
+      page match [
+        $workspace {
+          group of [
+            $p [$class "quiet"] (labels $workspaceSettingsHint),
+            settings of the workspace in app
+          ]
+        },
+        $data {settings of the data in app},
+        $notifications {settings of the notifications in app},
+        $sites {settings of other sites in app},
+        $shortcuts {shortcuts with _ in app}
+      ]
+    ]
   ]
 }.
 
@@ -308,15 +414,26 @@ core {shortcut ShortcutName $name with Preferences $preferences in Labels $label
   ]
 }.
 
-core {shortcuts of App $app} (Html of AppEvent) {
+core {shortcuts with U8String $search in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $preferences → preferences.
-  dialog (labels $shortcuts) in labels closed by (closing) around [
+  small letters of search → wanted.
+  group of [
+    $div [$class "field"] [
+      $input [
+        $type "search",
+        $class "search",
+        $value search,
+        $ariaLabel (labels $searchShortcuts),
+        $placeholder (labels $search),
+        $oninput (with text {opening of dialog (Dialog [$settings (SettingsPage [$shortcuts _])])})
+      ] [],
+      $button [
+        $class "plain",
+        $onclick (preferring (PreferenceChange [$usualShortcuts nothing]))
+      ] [drawing of "↺", $span [] (labels $resetShortcuts)]
+    ],
     $p [$class "quiet"] (labels $notAShortcut),
-    $ul [$class "actions"] ((shortcut names) map {shortcut _ with preferences in labels}),
-    $button [
-      $class "wide",
-      $onclick (preferring (PreferenceChange [$usualShortcuts nothing]))
-    ] (labels $resetShortcuts)
+    $ul [$class "shortcuts"] ((shortcut names) keep {(small letters of (name of _ in labels)) has the text wanted}; map {shortcut _ with preferences in labels})
   ]
 }.

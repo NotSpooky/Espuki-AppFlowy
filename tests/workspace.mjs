@@ -188,7 +188,7 @@ const tests = {
     assert.deepEqual(now.page.tree(), ['Getting started']);
     assert.equal((await pageFiles(folder)).length, 2);
     now.page.press('Trash');
-    await now.page.until(() => now.page.has('Delete permanently'), 'the trash');
+    await now.page.until(() => now.page.offers('Delete permanently'), 'the trash');
     now.page.press('Delete permanently');
     await now.page.until(() => now.page.has('This is irreversible'), 'the question');
     now.page.press('Delete permanently', -1);
@@ -319,8 +319,8 @@ const tests = {
       }
       page.press('Trash');
       await page.until(() => page.has('Delete All'), 'the trash');
-      const days = page.all('.trashed').map((row) => row.querySelector('.excerpt').textContent);
-      assert(days.length === 2 && days.every((words) => /^Deleted on \w{3} \d\d, \d{4} \d\d:\d\d$/.test(words)), days.join());
+      const days = page.all('.trashed').map((row) => row.querySelector('.quiet').textContent);
+      assert(days.length === 2 && days.every((words) => /^\w{3} \d\d, \d{4} \d\d:\d\d$/.test(words)), days.join());
     };
     await add(page, 'One');
     await add(page, 'Two');

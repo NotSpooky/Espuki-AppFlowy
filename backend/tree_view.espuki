@@ -3,7 +3,7 @@
 
 import "optionals" only [{_ has a value}, {_ or _}].
 
-import "signs.espuki" only [{picture of _}, {drawing of _}].
+import "signs.espuki" only [{workspace sign of _ named _}, {picture of _}, {drawing of _}].
 
 import "table_view.espuki" only [{sign of _}].
 
@@ -233,7 +233,7 @@ core {tree of App $app} (Html of AppEvent) {
   app $workspace → workspace.
   workspace $favorites → favorites.
   open one of ((app $device) $known) → known.
-  known $name → name.
+  ((known $name) equals "") match [$true {labels $appName}, $false {known $name}] → name.
   chosen space in app → space.
   (pages inside space of workspace) keep {not (_ is a space of workspace)} → top.
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
@@ -258,8 +258,8 @@ core {tree of App $app} (Html of AppEvent) {
         $title (labels $switchWorkspace),
         $onclick (opening of dialog (Dialog [$workspaces nothing]))
       ] [
-        (known $icon) match [$none {no html}, $some {$span [$class "page-icon", $ariaHidden true] _}],
-        $strong [$class "workspace-name"] ((name equals "") match [$true {labels $appName}, $false {name}]),
+        workspace sign of (known $icon) named name,
+        $strong [$class "workspace-name"] name,
         $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
       ],
       notifications of app,
@@ -267,7 +267,7 @@ core {tree of App $app} (Html of AppEvent) {
         $class "icon",
         $ariaLabel (labels $settings),
         $title (labels $settings),
-        $onclick (opening of dialog (Dialog [$settings nothing]))
+        $onclick (opening of dialog (settings of the workspace))
       ] [drawing of "⚙"]
     ],
     $button [

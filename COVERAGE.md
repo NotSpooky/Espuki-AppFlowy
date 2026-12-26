@@ -267,7 +267,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 700 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 709 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -275,39 +275,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 450 | 64 % |
-| العربية (`ar-SA`) | 447 | 64 % |
-| русский (`ru-RU`) | 447 | 64 % |
-| English (GB) (`en-GB`) | 443 | 63 % |
-| 한국어 (`ko-KR`) | 440 | 63 % |
-| Français (FR) (`fr-FR`) | 432 | 62 % |
-| 日本語 (`ja-JP`) | 429 | 61 % |
-| Türkçe (`tr-TR`) | 428 | 61 % |
-| ไทย (`th-TH`) | 426 | 61 % |
-| Tiếng Việt (`vi-VN`) | 406 | 58 % |
-| українська (`uk-UA`) | 401 | 57 % |
-| Deutsch (`de-DE`) | 400 | 57 % |
-| मराठी (`mr-IN`) | 388 | 55 % |
-| עברית (`he`) | 379 | 54 % |
-| 简体中文 (`zh-CN`) | 372 | 53 % |
-| Español (`es-VE`) | 344 | 49 % |
-| Italiano (`it-IT`) | 331 | 47 % |
-| Français (CA) (`fr-CA`) | 311 | 44 % |
-| Português (`pt-BR`) | 303 | 43 % |
-| Čeština (`cs-CZ`) | 294 | 42 % |
+| 繁體中文 (`zh-TW`) | 458 | 65 % |
+| العربية (`ar-SA`) | 455 | 64 % |
+| русский (`ru-RU`) | 455 | 64 % |
+| English (GB) (`en-GB`) | 451 | 64 % |
+| 한국어 (`ko-KR`) | 448 | 63 % |
+| Français (FR) (`fr-FR`) | 439 | 62 % |
+| 日本語 (`ja-JP`) | 437 | 62 % |
+| Türkçe (`tr-TR`) | 436 | 61 % |
+| ไทย (`th-TH`) | 434 | 61 % |
+| Tiếng Việt (`vi-VN`) | 414 | 58 % |
+| українська (`uk-UA`) | 409 | 58 % |
+| Deutsch (`de-DE`) | 407 | 57 % |
+| मराठी (`mr-IN`) | 394 | 56 % |
+| עברית (`he`) | 386 | 54 % |
+| 简体中文 (`zh-CN`) | 378 | 53 % |
+| Español (`es-VE`) | 345 | 49 % |
+| Italiano (`it-IT`) | 335 | 47 % |
+| Français (CA) (`fr-CA`) | 310 | 44 % |
+| Português (`pt-BR`) | 307 | 43 % |
+| Čeština (`cs-CZ`) | 295 | 42 % |
 | Polski (`pl-PL`) | 281 | 40 % |
-| Bahasa Indonesia (`id-ID`) | 255 | 36 % |
-| کوردی سۆرانی (`ckb-KU`) | 243 | 35 % |
-| አማርኛ (`am-ET`) | 236 | 34 % |
-| Português (PT) (`pt-PT`) | 232 | 33 % |
-| हिन्दी (`hin`) | 211 | 30 % |
-| اردو (`ur`) | 208 | 30 % |
-| Català (`ca-ES`) | 207 | 30 % |
-| فارسی (`fa`) | 199 | 28 % |
-| Euskera (`eu-ES`) | 172 | 25 % |
-| Svenska (`sv-SE`) | 170 | 24 % |
-| Magyar (`hu-HU`) | 169 | 24 % |
-| Ελληνικά (`el-GR`) | 111 | 16 % |
+| Bahasa Indonesia (`id-ID`) | 253 | 36 % |
+| کوردی سۆرانی (`ckb-KU`) | 241 | 34 % |
+| አማርኛ (`am-ET`) | 234 | 33 % |
+| Português (PT) (`pt-PT`) | 229 | 32 % |
+| हिन्दी (`hin`) | 209 | 29 % |
+| Català (`ca-ES`) | 206 | 29 % |
+| اردو (`ur`) | 206 | 29 % |
+| فارسی (`fa`) | 196 | 28 % |
+| Euskera (`eu-ES`) | 169 | 24 % |
+| Svenska (`sv-SE`) | 167 | 24 % |
+| Magyar (`hu-HU`) | 166 | 23 % |
+| Ελληνικά (`el-GR`) | 110 | 16 % |
 
 ## What is different on purpose
 
@@ -344,6 +344,11 @@ are different on purpose. The contrast is the one of the guidelines of the web (
 | A link has a darker or lighter blue | It has the main color, with a contrast of 2.2 on white |
 | The letters of code in a line are a darker red | Their contrast is 3.6 |
 | The colors that a person gives to letters are darker in the light theme and lighter in the dark one. Six of the backgrounds are weaker in the dark theme | Some of them are hard to read together |
+| The letter of a workspace without an icon is darker in six of the eight pairs of colors | Its contrast goes down to 2.2 |
+| The dialog for a new space does not ask who can see it, because there is only one person without a server | It asks |
+| The search has no preview of a page | It shows one beside the list in a wide window |
+| The page of a database can have a cover, from the menu of the page | It has none |
+| The button that deletes something is a darker red | Its letters have a contrast of 3.9 |
 | The bars that scroll always show | They show while something scrolls |
 | On a phone and with a finger, the buttons that need a pointer always show, and are at least 44 pixels high | A phone has other pages, with their actions in menus |
 | The sidebar has the trash at its end | It also has a button for the templates of the website of AppFlowy |

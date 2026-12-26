@@ -109,7 +109,7 @@ const tests = {
     assert.deepEqual(look(), ['', '16px', '1920px']);
     now.page.press('Settings');
     await now.page.until(() => now.page.has('Appearance'), 'the settings');
-    now.page.choose('Theme Mode', 'Dark Mode');
+    now.page.press('Dark');
     now.page.choose('Theme', 'Lavender');
     change(now.page, 'Font Family', 'Noto Serif');
     change(now.page, 'Font Size', '20');
@@ -288,9 +288,7 @@ const tests = {
     const folder = await newFolder();
     let now = await open(folder);
     const openShortcuts = async () => {
-      now.page.press('Settings');
-      await now.page.until(() => now.page.has('Appearance'), 'the settings');
-      now.page.press('Shortcuts');
+      await now.page.openSettings('Shortcuts');
       await now.page.until(() => now.page.all('.shortcut-keys').length === 31, 'the shortcuts');
     };
     await openShortcuts();
@@ -304,6 +302,11 @@ const tests = {
     now.page.press('Reset: Italic');
     await now.page.until(() => keysOf(now.page, 'Italic') === 'Ctrl+I', 'the usual keys');
     assert(!now.page.has('Another shortcut has the same keys'));
+    // The letters of a search leave the ones whose name has them.
+    now.page.fill('Search shortcuts', 'heading');
+    await now.page.until(() => now.page.all('.shortcut-keys').length === 3, 'the shortcuts for headings');
+    now.page.fill('Search shortcuts', '');
+    await now.page.until(() => now.page.all('.shortcut-keys').length === 31, 'all the shortcuts');
     // A letter alone writes, so it is no shortcut.
     record(now.page, 'Change the keys: Undo', { key: 'u' });
     now.page.press('Close');
@@ -331,7 +334,7 @@ const tests = {
     let now = await open(folder);
     now.page.press('Settings');
     await now.page.until(() => now.page.has('Appearance'), 'the settings');
-    now.page.choose('Theme Mode', 'Dark Mode');
+    now.page.press('Dark');
     await now.page.until(() => appOf(now.page).getAttribute('data-theme') === 'dark', 'the dark theme');
     await now.page.leave();
     await now.app.stop();

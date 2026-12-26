@@ -424,6 +424,15 @@ Sum [
 # What a person drags in the window.
 Sum [$page PageId, $tab TabNumber] → Carried.
 
+# The pages of the settings, as in the original. The one of the shortcuts has the letters that find some of them.
+Sum [
+  $workspace Nothing,
+  $data Nothing,
+  $notifications Nothing,
+  $sites Nothing,
+  $shortcuts U8String
+] → SettingsPage.
+
 # What is open over the page. Only one thing can be.
 Sum [
   $nothing Nothing,
@@ -438,13 +447,12 @@ Sum [
   $deleteAll Nothing,
   $restoreAll Nothing,
   $cover Dressed,
-  $settings Nothing,
+  $settings SettingsPage,
   # Where a person brings a theme, and why the app did not take the last one.
   $theme ThemeProblem?,
   # The fonts of Google, with what the person writes to find one.
   $googleFonts U8String,
   $photos PhotoSearch,
-  $shortcuts Nothing,
   # The forms of a file, and then the file for the person.
   $export (Struct [$page PageId, $file ExportedFile?]),
   $find Finding,
@@ -486,6 +494,9 @@ core {SpacePlan $plan after SpaceChoice $choice} SpacePlan {
     $search {plan with [$search _]}
   ]
 }.
+
+# The settings with their first page.
+core {settings of the workspace} Dialog {Dialog [$settings (SettingsPage [$workspace nothing])]}.
 
 # Whether to delete a workspace, with what goes away then.
 Struct [$workspace WorkspaceId, $contents WorkspaceContents] → DeletionQuestion.
@@ -2122,7 +2133,6 @@ core {App $app accepting its dialog} App {
       $theme,
       $googleFonts,
       $photos,
-      $shortcuts,
       $cover,
       $export,
       $find,
@@ -2168,7 +2178,6 @@ core {App $app searching U8String $text} App {
       $theme,
       $googleFonts,
       $photos,
-      $shortcuts,
       $cover,
       $export,
       $spaces,
@@ -3198,7 +3207,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $some {
           (theme after _) match [
             $read {
-              ((app preferring (PreferenceChange [$themeAdded _])) with [$dialog (Dialog [$settings nothing])]) alone
+              ((app preferring (PreferenceChange [$themeAdded _])) with [$dialog (settings of the workspace)]) alone
             },
             $refused {(app with [$dialog (Dialog [$theme _])]) alone}
           ]
@@ -4214,7 +4223,7 @@ core {App $app with the files (List of CameFace) $came of the font FontName $nam
   ] → font.
   app with [$names (names after giving (length of came)), $notice nothing] → later.
   (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}] → before.
-  ((later preferring (PreferenceChange [$fontAdded font])) with [$dialog (Dialog [$settings nothing])]) alone → step.
+  ((later preferring (PreferenceChange [$fontAdded font])) with [$dialog (settings of the workspace)]) alone → step.
   named fold from (step and then (Task [$forgetFonts before])) {
     (_ $accumulated) after first (Task [$keepBytes [$file ((_ $item) $file), $bytes ((_ $item) $bytes)]])
   }

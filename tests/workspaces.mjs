@@ -114,8 +114,8 @@ const tests = {
     await rm(found, { recursive: true });
     // The second one of the list is still there.
     ({ app, page } = await open(home));
-    await page.until(() => page.offers('Open: Workspace'), 'the other workspaces');
-    page.press('Open: Workspace');
+    await page.until(() => page.offers('Open: AppFlowy'), 'the other workspaces');
+    page.press('Open: AppFlowy');
     await page.until(() => page.tree().join() === 'The second', 'the second workspace');
     page.close();
     await app.stop();
@@ -306,7 +306,7 @@ const tests = {
     };
     // The only workspace stays.
     await list(page);
-    assert(!page.offers('Delete workspace: Workspace'));
+    assert(!page.offers('Delete workspace: AppFlowy'));
     page.press('Close');
     await page.until(() => !page.dialog(), 'no list');
     await add('AppFlowy', 'Garden');
@@ -355,7 +355,7 @@ const tests = {
     page.press('Close');
     // The first one goes too, when there is another one, and the preferences stay.
     await add('AppFlowy', 'Office');
-    await remove('Office', 'Workspace');
+    await remove('Office', 'AppFlowy');
     page.press('Delete');
     await page.until(() => page.has('Workspace deleted successfully'), 'the notice about the first one');
     const left = Object.keys(await contents(folder)).filter((name) => !name.startsWith('workspaces/'));

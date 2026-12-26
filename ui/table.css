@@ -5,15 +5,12 @@
  * and `ui/grid.js` gives the others the height that these ones have on average, `--average`.
  * On a small screen a row is a card, as high as its fields need, and a press anywhere on it opens its page. */
 
-.app {
-  --row-height: 36px;
-  --tools: 64px;
-}
+.app { --tools: 64px; }
 
 /* The database takes the whole page, and only the grid or the board scrolls. */
 .app main:has(> .database) { overflow: hidden; }
 
-.app main > .page.database { flex: 1; min-height: 0; --above: 8px; --beside: 24px; width: 100%; max-width: none; margin: 0; }
+.app main > .page.database { flex: 1; min-height: 0; --above: 0px; --beside: var(--database-edge); width: 100%; max-width: none; margin: 0; }
 
 /* A database inside a document. It scrolls when it is taller than most of the page. */
 .inner-database { display: flex; flex-direction: column; min-width: 0; padding: 4px 0; }
@@ -26,23 +23,42 @@
 
 .database-place { flex: 1; min-width: 0; min-height: 48px; }
 
-.views, .table-tools { display: flex; align-items: center; gap: 4px; flex: none; overflow-x: auto; }
+/* The views at the start and what a person does with the open one at the end, over one line. */
+.view-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-m); flex: none; min-height: var(--view-bar); border-bottom: 1px solid var(--line-color); }
 
-.view { border: 0; border-radius: var(--corner-s) var(--corner-s) 0 0; white-space: nowrap; flex: none; }
+.views { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; min-height: calc(var(--view-bar) - 1px); overflow-x: auto; scrollbar-width: none; }
 
-.view.chosen { background: transparent; box-shadow: inset 0 -2px var(--main); font-weight: var(--weight-strong); }
+.view { display: inline-flex; align-items: center; flex: none; position: relative; max-width: 160px; min-height: var(--view-tab); border: 0; padding: 0 var(--space-l); color: var(--quiet); white-space: nowrap; }
 
-.table-tools { padding: 4px 0; border-top: 1px solid var(--edge); }
+.view > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+
+/* A line between two of them, and one below the open one. */
+.view + .view { margin-inline-start: 1px; }
+
+.view + .view::before { content: ""; position: absolute; inset-block: 6px; inset-inline-start: -1px; width: 1px; background: var(--line-color); }
+
+.view.chosen { background: transparent; color: var(--words); font-weight: var(--weight-medium); }
+
+.view.chosen::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: calc((var(--view-bar) - 1px - var(--view-tab)) / -2); height: 2px; background: var(--main); }
+
+.table-tools { display: flex; align-items: center; gap: 2px; flex: none; min-height: calc(var(--view-bar) - 1px); }
+
+.table-tools > .icon { min-width: var(--table-tool); min-height: var(--table-tool); }
+
+/* A view that has filters or an order says how many. */
+.table-tool.on { width: auto; padding: 0 var(--space-xs); color: var(--link); font-size: var(--letters-small); }
+
+.table-tool.on > .sign { margin-inline-end: 2px; }
 
 .tool-button { border: 0; white-space: nowrap; flex: none; }
 
 /* --- The grid --- */
 
-.grid { flex: 1; min-height: 160px; overflow: auto; overflow-anchor: none; border-top: 1px solid var(--edge); position: relative; outline: none; scroll-padding: 40px 0; }
+.grid { flex: 1; min-height: 160px; overflow: auto; overflow-anchor: none; position: relative; outline: none; scroll-padding: 40px 0; }
 
 .grid.compact { --row-height: 32px; }
 
-.board.compact .group { width: 196px; }
+.board.compact { --group: var(--group-small); }
 
 /* The chosen cell shows the focus, and the head shows it while no cell is chosen. */
 .grid:focus-visible:not(:has(.cell.selected)) > .grid-head { box-shadow: inset 0 -2px var(--main); }
@@ -51,17 +67,17 @@
 
 .grid-head, .grid-feet { position: sticky; z-index: 1; background: var(--surface); }
 
-.grid-head { top: 0; border-bottom: 1px solid var(--edge); }
+.grid-head { top: 0; border-bottom: 1px solid var(--line-color); }
 
-.grid-feet { bottom: 0; border-top: 1px solid var(--edge); }
+.grid-feet { bottom: 0; border-top: 1px solid var(--line-color); }
 
-.grid-row { min-height: var(--row-height); border-bottom: 1px solid var(--edge); }
+.grid-row { min-height: var(--row-height); border-bottom: 1px solid var(--line-color); }
 
-.grid-row:hover { background: var(--side); }
+.grid-row:hover { background: color-mix(in srgb, var(--hover) 60%, transparent); }
 
-.grid-field { position: relative; display: flex; min-width: 0; border-inline-end: 1px solid var(--edge); }
+.grid-field { position: relative; display: flex; min-width: 0; border-inline-end: 1px solid var(--line-color); }
 
-.field-name { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 4px 8px; text-align: start; }
+.field-name { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 4px var(--cell-side); text-align: start; }
 
 .field-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -79,11 +95,11 @@
 
 .row-menu { cursor: grab; }
 
-.cell { display: flex; align-items: stretch; min-width: 0; overflow: hidden; border-inline-end: 1px solid var(--edge); }
+.cell { display: flex; align-items: stretch; min-width: 0; overflow: hidden; border-inline-end: 1px solid var(--line-color); }
 
 .cell.selected { box-shadow: inset 0 0 0 2px var(--main); }
 
-.cell-text { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; min-height: 0; border: 0; border-radius: 0; padding: 0 8px; text-align: start; overflow: hidden; white-space: nowrap; }
+.cell-text { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; min-height: 0; border: 0; border-radius: 0; padding: 0 var(--cell-side); text-align: start; overflow: hidden; white-space: nowrap; }
 
 .cell-text:hover { background: transparent; }
 
@@ -91,7 +107,7 @@
 
 .cell-form { display: flex; flex: 1; min-width: 0; }
 
-.cell-input { border: 0; border-radius: 0; min-height: 0; height: 100%; padding: 0 8px; background: transparent; }
+.cell-input { border: 0; border-radius: 0; min-height: 0; height: 100%; padding: 0 var(--cell-side); background: transparent; }
 
 .cell-input:focus { outline: none; }
 
@@ -141,29 +157,32 @@ textarea.title-text { display: block; field-sizing: content; }
 
 /* --- The board --- */
 
-.board { flex: 1; min-height: 160px; display: flex; align-items: flex-start; gap: 12px; overflow: auto; padding: 8px 0 24px; border-top: 1px solid var(--edge); }
+.board { flex: 1; min-height: 160px; display: flex; align-items: flex-start; gap: var(--space-m); overflow: auto; padding: 0 0 24px; }
 
-.group { flex: none; width: 260px; display: flex; flex-direction: column; gap: 6px; background: var(--side); border-radius: 10px; padding: 8px; }
+/* A group has no background, as in the original. */
+.group { flex: none; width: var(--group); display: flex; flex-direction: column; gap: var(--space-s); }
 
-.group > header { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.group > header { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--group-head); padding: 0 var(--space-m); }
 
-.group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-strong); }
+.group > header .icon { min-width: 20px; min-height: 20px; color: var(--quiet); }
 
-.cards { display: flex; flex-direction: column; gap: 6px; }
+.group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
 
-.card { display: flex; flex-wrap: wrap; align-items: flex-start; background: var(--raised); border: 1px solid var(--edge); border-radius: var(--corner-m); }
+.cards { display: flex; flex-direction: column; gap: var(--space-s); }
 
-.card:hover, .event:hover { background: var(--hover); }
+.card { display: flex; flex-wrap: wrap; align-items: flex-start; position: relative; margin: 0 var(--space-xs); background: var(--surface); border: 1px solid var(--card-edge); border-radius: var(--corner-s); box-shadow: var(--card-shadow); }
+
+.card:hover, .event:hover { background: linear-gradient(var(--hover), var(--hover)) var(--surface); }
 
 .card-open, .card-open:hover, .event-open:hover { background: transparent; }
 
-.card-open { flex: 1; min-width: 0; border: 0; padding: 8px 10px; text-align: start; display: flex; flex-direction: column; gap: 4px; }
+.card-open { flex: 1; min-width: 0; min-height: 0; border: 0; padding: var(--space-m); text-align: start; display: flex; flex-direction: column; gap: var(--space-xs); }
 
-.card-title { overflow-wrap: anywhere; font-weight: 500; }
+.card-title { overflow-wrap: anywhere; font-weight: var(--weight-medium); }
 
-.card-field { display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--letters); color: var(--quiet); overflow-wrap: anywhere; }
+.card-field { display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--letters-small); color: var(--quiet); overflow-wrap: anywhere; }
 
-.new-group { background: transparent; padding: 4px 0; }
+.new-group { padding: 7px 0; }
 
 .new-card { color: var(--quiet); }
 
@@ -178,28 +197,30 @@ textarea.title-text { display: block; field-sizing: content; }
 
 .row-window::backdrop { background: var(--behind); }
 
-.row-window > .page { --above: 8px; --beside: 88px; --cover-side: calc(var(--beside) * -1); max-width: none; }
+.row-window > .page { --above: 8px; --beside: 60px; --cover-side: calc(var(--beside) * -1); max-width: none; }
 
-.row-bar.in-window { position: sticky; top: 8px; z-index: 2; justify-content: flex-end; gap: 4px; margin: 0 -76px; pointer-events: none; }
+.row-bar.in-window { position: sticky; top: 8px; z-index: 2; justify-content: flex-end; gap: 4px; margin: 0 -48px; pointer-events: none; }
 
 .row-bar.in-window > button { background: var(--surface); pointer-events: auto; }
 
 /* The bar of the row is over its cover. */
-.row-page { --cover-top: 0px; }
+.row-page { --cover-top: 0px; --cover: var(--row-cover); }
 
 .row-bar .wide { width: auto; flex: 1; }
 
 .properties { display: flex; flex-direction: column; margin: 8px 0; }
 
-.property { display: grid; grid-template-columns: minmax(96px, 180px) 1fr; align-items: center; min-height: 40px; }
+.property { display: grid; grid-template-columns: var(--property-name) 1fr; align-items: center; min-height: var(--property); margin-bottom: var(--space-m); }
+
+.property .wide { min-height: var(--property); padding: var(--space-xs); gap: var(--space-s); color: var(--quiet); }
 
 .value { display: flex; align-items: center; min-width: 0; }
 
-.value .cell-text { flex-wrap: wrap; min-height: 36px; white-space: normal; overflow-wrap: anywhere; }
+.value .cell-text { flex-wrap: wrap; min-height: var(--property); white-space: normal; overflow-wrap: anywhere; }
 
 .value .cell-text:hover, .value .cell-input:hover { background: var(--hover); border-radius: var(--corner-s); }
 
-.value .cell-input { min-height: 36px; }
+.value .cell-input { min-height: var(--property); }
 
 .value .cell-input:focus { box-shadow: 0 0 0 2px var(--main); border-radius: var(--corner-s); }
 
@@ -258,7 +279,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* --- Fingers and small screens --- */
 
 @media (pointer: coarse) {
-  .app { --row-height: 48px; --tools: 92px; }
+  .app { --row-height: 48px; --property: 44px; --tools: 92px; }
 
   .grid.compact { --row-height: 44px; }
 
@@ -271,7 +292,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* --- The calendar --- */
 
-.calendar { flex: 1; min-height: 160px; overflow: auto; border-top: 1px solid var(--edge); padding-bottom: 24px; }
+.calendar { flex: 1; min-height: 160px; overflow: auto; padding-bottom: 24px; }
 
 .month { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 4px 0; }
 
@@ -283,11 +304,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .week-days { color: var(--quiet); font-size: var(--letters-small); text-align: center; padding: 4px 0; }
 
-.days { border-top: 1px solid var(--edge); border-inline-start: 1px solid var(--edge); }
+.days { border-top: 1px solid var(--line-color); border-inline-start: 1px solid var(--line-color); }
 
-.day { position: relative; min-height: 112px; border-bottom: 1px solid var(--edge); border-inline-end: 1px solid var(--edge); padding: 4px; }
+.day { position: relative; min-height: 112px; border-bottom: 1px solid var(--line-color); border-inline-end: 1px solid var(--line-color); padding: 4px; }
 
-.day.weekend { background: var(--side); }
+.day.weekend { background: var(--weekend); }
 
 .day-number { display: block; margin-inline-start: auto; border: 0; border-radius: var(--corner-l); min-height: 24px; min-width: 24px; padding: 0 6px; font-size: var(--letters-small); text-align: center; background: transparent; }
 
@@ -301,9 +322,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .events { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; margin-top: 4px; }
 
-.event { border: 1px solid var(--edge); border-radius: var(--corner-s); background: var(--raised); flex: none; }
+.event { border: 1px solid var(--event-edge); border-radius: var(--corner-s); background: var(--surface); box-shadow: var(--card-shadow); flex: none; font-size: var(--letters-small); }
 
-.event-open { display: flex; flex-direction: column; align-items: start; gap: 2px; width: 100%; border: 0; padding: 4px 8px; text-align: start; background: transparent; overflow: hidden; }
+.event-open { display: flex; flex-direction: column; align-items: start; gap: 2px; width: 100%; min-height: 0; border: 0; padding: var(--space-s); text-align: start; background: transparent; overflow: hidden; }
 
 .event-time { color: var(--quiet); font-size: var(--letters-small); }
 
@@ -361,11 +382,14 @@ button:disabled { opacity: 0.45; cursor: default; }
 
   .chosen-day .event-open { min-height: 44px; padding: 10px 12px; }
 
-  .app main > .page.database { --above: 4px; --beside: 12px; }
+  /* The views have a row of their own there. */
+  .view-bar { flex-direction: column; align-items: stretch; gap: 0; }
 
-  .database .title-text { font-size: 22px; }
+  .view-bar > * { min-height: 44px; }
 
-  .database .title-icon { display: none; }
+  .view { min-height: 40px; }
+
+  .view.chosen::after { inset-block-end: 0; }
 
   .row-window { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
 
@@ -375,8 +399,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 
   /* The names of the fields are in `Properties`, which also opens the menu of each one. */
   .grid-head { display: none; }
-
-  .grid { border-top: 0; }
 
   .grid-space { min-width: 0; }
 
@@ -435,8 +457,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 
   .foot-name { display: inline; color: var(--quiet); }
 
-  .table-tools { padding-inline-end: 0; }
-
   /* The last words of a view can go above the button. */
   .calendar { padding-bottom: 76px; }
 
@@ -447,7 +467,12 @@ button:disabled { opacity: 0.45; cursor: default; }
 
   .group { width: min(280px, 82vw); }
 
-  .property { grid-template-columns: 1fr; padding: 4px 0; }
+  .group > header .icon { min-width: 44px; min-height: 44px; }
+
+  /* A field has its name over a box with its value, as in the pages for phones of the original (doc/readme/mobile_guide_3.png). */
+  .property { grid-template-columns: 1fr; margin-bottom: var(--space-l); }
+
+  .value { min-height: 48px; border: 1px solid var(--edge); border-radius: var(--corner-l); padding: 0 var(--space-xs); }
 
   .value .cell-text, .value .cell-input { min-height: 44px; }
 }

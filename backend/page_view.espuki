@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "sheets_view.espuki" only [{empty place with _ saying _ and _}].
+
 import "known_workspaces.espuki" only [{workspaces to show of _}, {open one of _}].
 
 import "transfers.espuki" only [{progress of _}, MediaWidget].
@@ -132,6 +134,59 @@ core {icon and name of PageId $page in App $app} (Html of Never) {
   ]
 }.
 
+core {
+  icon of Dressed $dressed with Look $look in Labels $labels shown as (Html of Never) $picture as (List of U8String) $classes
+} (Html of AppEvent) {
+  (look $icon) match [$none {labels $addIcon}, $some {labels $changeIcon}] → action.
+  $button [
+    $class classes,
+    $ariaLabel action,
+    $title action,
+    $onclick (opening of dialog (Dialog [$icon [$dressed dressed, $picker (new icon picker)]]))
+  ] [picture]
+}.
+
+core {name field of Page $content with focus Boolean $hasFocus in Labels $labels} (Html of AppEvent) {
+  $form [$onsubmit (AppEvent [$leftTitle nothing])] [
+    $input [
+      $class "title-text",
+      $value (content $name),
+      $readonly (content $isLocked),
+      $ariaLabel (labels $pageName),
+      $placeholder (labels $untitled),
+      $autofocus hasFocus,
+      $autocomplete "off",
+      $oninput (with text {AppEvent [$titled _]}),
+      $onkeydown ((AppEvent [$leftTitle nothing]) on key "ArrowDown")
+    ] []
+  ]
+}.
+
+# The page of a database has its name in the bar, as in the original, unless a row takes all of it.
+core {name of the open page is in the bar of App $app} Boolean {
+  (($page in (app $shown)) match [$none {nothing}, $some {$database in (_ $content)}]) match [
+    $none {false},
+    $some {
+      (_ $database) $editor → editor.
+      ((editor $row) equals nothing) or (not (editor $isRowWhole))
+    }
+  ]
+}.
+
+core {open one PageId $page in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  ((page of (app $workspace))! $content) → content.
+  (name of the open page is in the bar of app) match [
+    $false {$span [$class "here", $ariaCurrent "page"] [icon and name of page in app]},
+    $true {
+      $span [$class ["here", "named"]] [
+        icon of (Dressed [$page page]) with (look of content) in labels shown as (picture of content) as ["icon", "page-icon"],
+        name field of content with focus ((content $name) equals "") in labels
+      ]
+    }
+  ]
+}.
+
 # The pages around the one that is open, which a person can go to, and that one, whose title can be out of sight.
 core {way of PageId $page in App $app} (Html of AppEvent) {
   $nav [$class "way", $ariaLabel ((app $labels) $workspace)] [
@@ -139,7 +194,7 @@ core {way of PageId $page in App $app} (Html of AppEvent) {
       _ → around.
       $button [$key (U8String of around), $onclick (AppEvent [$opened around])] [icon and name of around in app, $span [$class "next"] [drawing of "›"]]
     }),
-    $span [$class "here", $ariaCurrent "page"] [icon and name of page in app]
+    open one page in app
   ]
 }.
 
@@ -242,7 +297,7 @@ core {tabs of App $app} (Html of AppEvent) {
 core {event of ShortcutName $name in App $app} AppEvent? {
   name match [
     $search {AppEvent [$openedSearch nothing]},
-    $settings {opening of dialog (Dialog [$settings nothing])},
+    $settings {opening of dialog (settings of the workspace)},
     $newPage {
       AppEvent [$added [$inside (chosen space in app), $kind (PageKind [$document nothing])]]
     },
@@ -342,11 +397,10 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
   ]
 }.
 
-# What a page or a row has over its title, with the buttons for it. Nobody can change it while the page is locked.
+# The cover of a page or a row, with the button for it. Nobody can change it while the page is locked.
 core {
-  Dressed $dressed over its title with Look $look when locked Boolean $isLocked in Labels $labels
+  cover of Dressed $dressed with Look $look when locked Boolean $isLocked in Labels $labels
 } (Html of AppEvent) {
-  (look $icon) match [$none {labels $addIcon}, $some {labels $changeIcon}] → iconAction.
   group of [
     cover (look $cover) in labels,
     ($button [
@@ -355,36 +409,33 @@ core {
     ] ((look $cover) match [
       $none {group of [drawing of "🏞", text (labels $addCover)]},
       $some {text (labels $changeCover)}
-    ])) when (not isLocked),
-    $button [
-      $class ["title-icon", "of-page" when ((look $icon) has a value)],
-      $ariaLabel iconAction,
-      $title iconAction,
-      $onclick (opening of dialog (Dialog [$icon [$dressed dressed, $picker (new icon picker)]]))
-    ] ((look $icon) match [$none {group of [drawing of "☺", text iconAction]}, $some {drawing of _}])
+    ])) when (not isLocked)
+  ]
+}.
+
+core {
+  Dressed $dressed over its title with Look $look when locked Boolean $isLocked in Labels $labels
+} (Html of AppEvent) {
+  group of [
+    cover of dressed with look when locked isLocked in labels,
+    (look $icon) match [
+      $none {
+        icon of dressed with look in labels shown as (group of [drawing of "☺", text (labels $addIcon)]) as ["title-icon"]
+      },
+      $some {
+        icon of dressed with look in labels shown as (drawing of _) as ["title-icon", "of-page"]
+      }
+    ]
   ]
 }.
 
 core {
   title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
 } (Html of AppEvent) {
-  content $isLocked → isLocked.
   $div [$class "title"] [
-    (Dressed [$page page]) over its title with (look of content) when locked isLocked in labels,
+    (Dressed [$page page]) over its title with (look of content) when locked (content $isLocked) in labels,
     $h1 [$class "hidden"] (name of content in labels),
-    $form [$onsubmit (AppEvent [$leftTitle nothing])] [
-      $input [
-        $class "title-text",
-        $value (content $name),
-        $readonly isLocked,
-        $ariaLabel (labels $pageName),
-        $placeholder (labels $untitled),
-        $autofocus hasFocus,
-        $autocomplete "off",
-        $oninput (with text {AppEvent [$titled _]}),
-        $onkeydown ((AppEvent [$leftTitle nothing]) on key "ArrowDown")
-      ] []
-    ]
+    name field of content with focus hasFocus in labels
   ]
 }.
 
@@ -574,7 +625,19 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
   name of page in labels → name.
   {
     $article [$class ["page", "database"], $key (U8String of id)] [
-      title of page for id with focus ((page $name) equals "") in labels,
+      # A page in the trash has a notice in the place of its name in the bar.
+      (id of (app $workspace)) match [
+        $none {title of page for id with focus false in labels},
+        $some {
+          group of [
+            $h1 [$class "hidden"] name,
+            # The original has no cover here. One that a person chose in the menu of the page shows.
+            ($div [$class "title"] [
+              cover of (Dressed [$page id]) with (look of page) when locked (page $isLocked) in labels
+            ]) when (((look of page) $cover) has a value)
+          ]
+        }
+      ],
       views of (_) called name for the block nothing only with nothing in app
     ]
   } → (Block [$input TableEditor, $result (Html of AppEvent)]) views.
@@ -671,48 +734,54 @@ core {open page OpenPage $open in App $app} (Html of AppEvent) {
   ]
 }.
 
+core {trash button U8String $name shown as U8String $sign sending AppEvent $event} (Html of AppEvent) {
+  $button [$class "icon", $ariaLabel name, $title name, $onclick event] [drawing of sign]
+}.
+
 core {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
   app $labels → labels.
   trashed $tree → tree.
   tree $content → content.
   $li [$key (U8String of (tree $id)), $class "trashed"] [
-    $span [$class "page-icon"] [picture of content],
-    $span [$class "found-words"] [
-      $span [$class "page-text"] (name of content in labels),
-      (trashed $time) match [
-        $none {no html},
-        $some {
-          [
-            labels $deletedOn,
-            (day of _) as (date format of app) in labels,
-            (time of _) as (time format of app)
-          ] → words.
-          $span [$class "excerpt"] (words separated by " ")
-        }
-      ]
+    $span [$class "trashed-name"] [
+      $span [$class "page-icon"] [picture of content],
+      $span [$class "page-text"] (name of content in labels)
     ],
-    $button [$onclick (AppEvent [$restored (tree $id)])] (labels $restore),
-    $button [$onclick (opening of dialog (Dialog [$delete (tree $id)]))] (labels $deletePermanently)
+    $span [$class "quiet"] ((trashed $time) match [
+      $none {""},
+      $some {
+        [
+          (day of _) as (date format of app) in labels,
+          (time of _) as (time format of app)
+        ] → words.
+        words separated by " "
+      }
+    ]),
+    trash button (labels $restore) shown as "↺" sending (AppEvent [$restored (tree $id)]),
+    trash button (labels $deletePermanently) shown as "🗑" sending (opening of dialog (Dialog [$delete (tree $id)]))
   ]
 }.
 
 core {trash of App $app} (Html of AppEvent) {
   app $labels → labels.
   reversed ((app $workspace) $trash) → pages.
+  (length of pages) equals 0 → isEmpty.
   group of [
     bar of app with (no html) and (no html),
-    $article [$class "page"] [
-      $h1 [] (labels $trash),
-      ((length of pages) equals 0) match [
-        $true {
-          group of [$p [] (labels $emptyTrash), $p [$class "quiet"] (labels $emptyTrashHint)]
-        },
+    # The head and the rows of the original (`trash_page.dart`).
+    $article [$class ["page", "trash-page"]] [
+      $header [] [
+        $h1 [] (labels $trash),
+        (group of [
+          $button [$class "plain", $onclick (opening of dialog (Dialog [$restoreAll nothing]))] [drawing of "↺", $span [] (labels $restoreAll)],
+          $button [$class "plain", $onclick (opening of dialog (Dialog [$deleteAll nothing]))] [drawing of "🗑", $span [] (labels $deleteAll)]
+        ]) when (not isEmpty)
+      ],
+      isEmpty match [
+        $true {empty place with "🗑" saying (labels $emptyTrash) and (labels $emptyTrashHint)},
         $false {
           group of [
-            $div [$class "answers"] [
-              $button [$onclick (opening of dialog (Dialog [$restoreAll nothing]))] (labels $restoreAll),
-              $button [$onclick (opening of dialog (Dialog [$deleteAll nothing]))] (labels $deleteAll)
-            ],
+            $div [$class ["trash-head", "quiet"], $ariaHidden true] [$span [] (labels $fileName), $span [] (labels $deletedOn)],
             $ul [$class "trash"] (pages map {trashed page _ in app})
           ]
         }

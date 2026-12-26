@@ -255,6 +255,14 @@ function page(root, streams, told, options, show) {
       return field;
     },
     // The names in the tree, with a space for each page around them.
+    // One of the pages of the settings.
+    async openSettings(name) {
+      this.press('Settings');
+      const item = () => this.dialog()?.querySelector('.settings-pages')?.querySelectorAll('button').find((one) => one.textContent === name);
+      await this.until(() => item() !== undefined, 'the settings');
+      item().dispatch('click');
+      await this.until(() => item()?.getAttribute('aria-current') === 'page', `the page ${name}`);
+    },
     tree() {
       const [nav] = all((node) => node.getAttribute('class')?.startsWith('tree'));
       if (!nav) return [];

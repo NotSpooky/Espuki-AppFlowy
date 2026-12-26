@@ -291,8 +291,7 @@ const tests = {
       const page = await openPage(app.line.replace('Open ', ''));
       await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
       // The browser only asks after a press.
-      page.press('Settings');
-      await page.until(() => page.offers('Enable notifications'), 'the settings');
+      await page.openSettings('Notifications');
       assert.equal(isAsked, 0);
       for (const isOn of ['false', 'true']) {
         page.press('Enable notifications');
@@ -332,8 +331,7 @@ const tests = {
 
   'should only say a reminder in the page when the person turned the messages off': () => onlyInPage(async (page) => {
     globalThis.document.hasFocus = () => false;
-    page.press('Settings');
-    await page.until(() => page.offers('Enable notifications'), 'the settings');
+    await page.openSettings('Notifications');
     page.press('Enable notifications');
     await page.until(() => page.button('Enable notifications').getAttribute('aria-checked') === 'false', 'no messages');
     page.press('Close');

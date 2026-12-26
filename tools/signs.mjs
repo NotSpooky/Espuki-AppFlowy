@@ -38,6 +38,9 @@ const icons = {
   '⤡': '16x/collapse_all_page', B: '20x/toolbar_bold', I: '20x/toolbar_inline_italic', U: '20x/toolbar_underline', S: '20x/type_strikethrough',
   '`': '20x/toolbar_inline_code', '🅰': '20x/toolbar_text_color', 'A↔': '24x/textdirection_auto', Aa: '20x/type_font', '∑': '20x/type_formula', '⟶': '20x/toolbar_link',
   '🏞': '16x/add_cover', '☺': '16x/add_icon',
+  '▽': '16x/database_filter', '⇅': '16x/database_sort', '⊞': '16x/group', '⚟': '16x/properties', '🗓': '16x/calendar_layout',
+  '▣': '20x/settings_page_workspace', '⛁': '20x/settings_page_database', '🕭': '20x/settings_page_bell', '🌍': '20x/settings_page_earth',
+  '⌨': '20x/settings_page_keyboard',
 };
 
 // The shapes of an icon in black. A part that only cuts what is outside of the icon has no use here.

@@ -1,5 +1,9 @@
 # The signs of the buttons and menus. The app draws them itself, so they do not depend on the letters of each computer.
 # `ui/signs.css` has a drawing for each one.
+import "optionals" only [{_ or _}].
+
+import "algorithms" only [{sum of _}].
+
 import "html/widgets.espuki" only [{widget _ showing _}].
 
 import "json_values.espuki" only [{json from _}].
@@ -138,7 +142,17 @@ core {drawn signs} (List of U8String) {
     "⟶",
     "🎥",
     "🏞",
-    "☺"
+    "☺",
+    "▽",
+    "⇅",
+    "⊞",
+    "⚟",
+    "🗓",
+    "▣",
+    "⛁",
+    "🕭",
+    "🌍",
+    "⌨"
   ]
 }.
 
@@ -203,6 +217,22 @@ core {picture of Page $page} (Html of Never) {
     $some {
       background of a space with _ → background.
       (icon of page) match [$chosen {space sign of _ on background}, $sign {drawing of _}]
+    }
+  ]
+}.
+
+# The icon of a workspace, or the first letter of its name in one of eight pairs of colors, the same one each time
+# (`color_generator.dart` of the original).
+core {workspace sign of U8String? $icon named U8String $name} (Html of Never) {
+  icon match [
+    $some {$span [$class "workspace-sign", $ariaHidden true] _},
+    $none {
+      (List of Char) of name → letters.
+      remainder of (sum of (letters map {NaturalNumber of _}))! divided by 8 → number.
+      $span [
+        $class ["workspace-sign", ["pair", U8String of number] separated by "-"],
+        $ariaHidden true
+      ] (U8String of (first 1 of letters))
     }
   ]
 }.

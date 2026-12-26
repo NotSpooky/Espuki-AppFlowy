@@ -44,6 +44,9 @@ core {action U8String $name shown as Icon $icon sending (Type $event) $sent} (It
 
 core {action U8String $name shown as U8String $sign sending (Type $event) $sent} (Item of event) {action name shown as (Icon [$sign sign]) sending sent}.
 
+# A line between the actions of a menu.
+core {divider} (Item of Never) {$li [$class "divider", $role "separator"] []}.
+
 # A menu or a small editor. In a wide window it is beside what opened it.
 core {
   sheet U8String $title in Labels $labels closed by (Type $event) $close around (List of (Html of event)) $parts
@@ -71,6 +74,15 @@ core {
       $title (labels $moveDown),
       $onclick (give of false)
     ] [drawing of "↓"]
+  ]
+}.
+
+# What a place shows while nothing is in it: a sign over its words, as in the original.
+core {empty place with U8String $sign saying U8String $title and U8String $hint} (Html of Never) {
+  $div [$class "empty-place"] [
+    drawing of sign,
+    $p [] title,
+    ($p [$class "quiet"] hint) when (not (hint equals ""))
   ]
 }.
 
@@ -141,13 +153,13 @@ core {
 }.
 
 core {
-  question U8String $title with U8String $hint answered by U8String $answer sending (Type $event) $accept or (event) $close in Labels $labels
+  question U8String $title with U8String $hint answered by U8String $answer that destroys Boolean $isDangerous sending (Type $event) $accept or (event) $close in Labels $labels
 } (Html of event) {
   dialog title in labels closed by close around [
     $p [] hint,
     $div [$class "answers"] [
       $button [$onclick close] (labels $cancel),
-      $button [$class "main", $onclick accept] answer
+      $button [$class ["main", "danger" when isDangerous], $onclick accept] answer
     ]
   ]
 }.

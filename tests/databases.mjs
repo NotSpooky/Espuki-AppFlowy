@@ -750,7 +750,7 @@ const tests = {
     page.press('Remove, rename, and more...: Untitled');
     await page.until(() => page.dialog(), 'the menu of the page');
     page.press('Delete');
-    await page.until(() => page.has('Delete permanently'), 'the page in the trash');
+    await page.until(() => page.offers('Delete permanently'), 'the page in the trash');
     page.press('Trash');
     await page.until(() => page.has('Delete All'), 'the trash');
     page.press('Delete All');

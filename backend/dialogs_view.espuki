@@ -33,7 +33,12 @@ import "optionals" only [{_ has a value}].
 
 import "markdown_lines.espuki" only [{_ is blank}].
 
-import "signs.espuki" only [{space sign of _ on _}, {picture of _}, {drawing of _}].
+import "signs.espuki" only [
+  {workspace sign of _ named _},
+  {space sign of _ on _},
+  {picture of _},
+  {drawing of _}
+].
 
 import "moments.espuki" only [{_ as _}].
 
@@ -87,10 +92,9 @@ import "state.espuki".
 import "sheets_view.espuki".
 
 import "settings_view.espuki" only [
+  {settings of _ at _},
   {fonts from the web with _ in _},
-  {theme from files after _ in _},
-  {settings of _},
-  {shortcuts of _}
+  {theme from files after _ in _}
 ].
 
 import "page_names.espuki" only [{icon of _}, {name of _ in _}].
@@ -110,8 +114,10 @@ core {
 } (Html of AppEvent) {dialog title in labels closed by closing around parts}.
 
 core {
-  question U8String $title with U8String $hint answered by U8String $answer sending AppEvent $event in Labels $labels
-} (Html of AppEvent) {question title with hint answered by answer sending event or closing in labels}.
+  question U8String $title with U8String $hint answered by U8String $answer that destroys Boolean $isDangerous sending AppEvent $event in Labels $labels
+} (Html of AppEvent) {
+  question title with hint answered by answer that destroys isDangerous sending event or closing in labels
+}.
 
 core {menu of PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
@@ -122,20 +128,24 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
       page is a favorite in (app $workspace) → isFavorite.
       sheet (name of content in labels) in labels around [
         $ul [$class "actions"] [
+          # The order of the original (`view_more_action_button.dart`), with what only this app has beside the most similar action.
+          action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as (isFavorite match [$true {"★"}, $false {"☆"}]) sending (AppEvent [$marked page]),
+          divider,
           action (labels $rename) shown as "✎" sending (opening of dialog (Dialog [$rename [$page page, $name (content $name)]])),
           action (labels $changeIcon) shown as "🙂" sending (opening of dialog (Dialog [$icon [$dressed (Dressed [$page page]), $picker (new icon picker)]])),
-          action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as "☆" sending (AppEvent [$marked page]),
-          action (labels $openInTab) shown as "⧉" sending (AppEvent [$openedInTab page]),
+          action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])])),
           action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
+          action (labels $moveTo) shown as "➜" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
           action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp page]),
           action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown page]),
-          action (labels $moveTo) shown as "➜" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
-          action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])])),
           action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
+          action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page]),
+          divider,
           (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when ((whole page page) is in the open document of app),
           (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when ((whole page page) is in the open document of app),
           action (labels $collapseAll) shown as "⤡" sending (AppEvent [$collapsedAll page]),
-          action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page])
+          divider,
+          action (labels $openInTab) shown as "↗" sending (AppEvent [$openedInTab page])
         ]
       ]
     }
@@ -267,11 +277,7 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
 # --- Workspaces ---
 
 core {name of KnownWorkspace $known in Labels $labels} U8String {
-  ((known $name) equals "") match [$true {labels $workspace}, $false {known $name}]
-}.
-
-core {icon of KnownWorkspace $known} (Html of Never) {
-  (known $icon) match [$none {no html}, $some {$span [$class "page-icon", $ariaHidden true] _}]
+  ((known $name) equals "") match [$true {labels $appName}, $false {known $name}]
 }.
 
 core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
@@ -281,16 +287,13 @@ core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
   id equals (all $open) → isOpen.
   name of known in labels → name.
   $li [$key (U8String of id), $class "option-row"] [
-    $button [
-      $class ["wide", "chosen" when isOpen],
-      $ariaPressed isOpen,
-      $onclick (AppEvent [$openedWorkspace id])
-    ] [
-      icon of known,
+    $button [$class "wide", $ariaPressed isOpen, $onclick (AppEvent [$openedWorkspace id])] [
+      workspace sign of (known $icon) named name,
       $span [$class "found-words"] [
         $span [$class "page-text"] name,
         $span [$class "quiet"] (U8String of (known $folder))
-      ]
+      ],
+      ($span [$class "on-sign"] [drawing of "✓"]) when isOpen
     ],
     ($button [
       $class "icon",
@@ -351,8 +354,9 @@ core {workspaces in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $known → known.
   sheet (labels $workspaces) in labels around [
-    $ul [$class "actions"] ((workspaces to show of known) map {item of _ in app}),
     $ul [$class "actions"] [
+      group of ((workspaces to show of known) map {item of _ in app}),
+      divider,
       action (labels $createWorkspace) shown as "+" sending (AppEvent [$addedWorkspace nothing]),
       action (labels $renameWorkspace) shown as "✎" sending (opening of dialog (Dialog [$workspaceName ((open one of known) $name)])),
       action (labels $workspaceIcon) shown as "🙂" sending (opening of dialog (Dialog [$workspaceIcon ""])),
@@ -441,7 +445,7 @@ core {space PageId? $space in App $app} (Item of AppEvent) {
           text (name of content in labels)
         ]
       }
-    ]) followed by [($span [$class "selected"] [drawing of "✓"]) when isChosen])
+    ]) followed by [($span [$class "on-sign"] [drawing of "✓"]) when isChosen])
   ]
 }.
 
@@ -452,7 +456,7 @@ core {spaces in App $app} (Html of AppEvent) {
     $ul [$class "actions"] [
       space nothing in app,
       group of (spaces map {space _ in app}),
-      $li [$class "divider", $role "separator"] [],
+      divider,
       action (labels $createSpace) shown as "+" sending (opening of dialog (Dialog [$newSpace (plan of a new space)]))
     ]
   ]
@@ -472,7 +476,9 @@ core {menu of the space PageId $space in App $app} (Html of AppEvent) {
           action (labels $duplicateSpace) shown as "⧉" sending (AppEvent [$duplicated space]),
           action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp space]),
           action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown space]),
+          divider,
           action (labels $collapsePages) shown as "⤡" sending (AppEvent [$collapsedAll space]),
+          divider,
           action (labels $deleteSpace) shown as "🗑" sending (opening of dialog (Dialog [$deleteSpace space]))
         ]
       ]
@@ -614,9 +620,10 @@ core {nothing in ReminderList $list for Labels $labels} (Html of AppEvent) {
     $unread {[$title (labels $emptyUnread), $hint (labels $emptyUnreadHint)]},
     $archived {[$title (labels $emptyArchived), $hint (labels $emptyArchivedHint)]}
   ] → (Struct [$title U8String, $hint U8String]) said.
-  group of [$p [] (said $title), $p [$class "quiet"] (said $hint)]
+  empty place with "🔔" saying (said $title) and (said $hint)
 }.
 
+# A panel beside the sidebar, as high as the window (`notification_panel.dart` of the original).
 core {notifications ReminderList $list of App $app} (Html of AppEvent) {
   app $labels → labels.
   (reminders in app) shown in list → shown.
@@ -625,8 +632,8 @@ core {notifications ReminderList $list of App $app} (Html of AppEvent) {
     [$list (ReminderList [$unread nothing]), $name (labels $unread)],
     [$list (ReminderList [$archived nothing]), $name (labels $archived)]
   ] → lists.
-  sheet (labels $notifications) in labels around [
-    $div [$class "choices", $role "group", $ariaLabel (labels $notifications)] (lists map {
+  sheet (labels $notifications) in labels closed by (closing) as ["notifications"] around [
+    $div [$class "line-tabs", $role "group", $ariaLabel (labels $notifications)] (lists map {
       $button [
         $ariaPressed ((_ $list) equals list),
         $onclick (AppEvent [$openedDialog (Dialog [$notifications (_ $list)])])
@@ -714,8 +721,9 @@ core {search for Finding $finding in App $app} (Html of AppEvent) {
   length of items → count.
   not (((app $query) has a value) or (finding $isBroken)) → isAnswered.
   isAnswered and ((count equals 0) and (not isEmpty)) → hasNoResult.
-  dialog (labels $search) in labels around [
-    $form [$onsubmit (AppEvent [$choseFound nothing])] [
+  sheet (labels $search) in labels closed by (closing) as ["palette"] around [
+    $form [$class "search-field", $onsubmit (AppEvent [$choseFound nothing])] [
+      drawing of "🔍",
       $input [
         $type "search",
         $class "search",
@@ -740,19 +748,25 @@ core {search for Finding $finding in App $app} (Html of AppEvent) {
     $ul [$class "actions", $id "found", $role "listbox", $ariaLabel (labels $search)] ((items numbered) map {
       found item (_ $item) at (_ $index) chosen ((_ $index) equals (finding $chosen)) in app
     }),
-    $p [$class "quiet", $role "status"] ((finding $isBroken) match [
-      $true {labels $searchBroken},
-      $false {
-        ((app $query) has a value) match [
-          $true {isEmpty match [$true {""}, $false {labels $lookingFor}]},
-          $false {hasNoResult match [$true {labels $noSearchResult}, $false {""}]}
-        ]
-      }
-    ]),
+    $div [$role "status"] [
+      (finding $isBroken) match [
+        $true {$p [$class "quiet"] (labels $searchBroken)},
+        $false {
+          (((app $query) has a value) and (not isEmpty)) match [
+            $true {$p [$class "quiet"] (labels $lookingFor)},
+            $false {(empty place with "🔍" saying (labels $noSearchResult) and "") when hasNoResult}
+          ]
+        }
+      ]
+    ],
     # The search only knows the pages of the tree.
     (hasNoResult and ((length of ((app $workspace) $trash)) greater than 0)) match [
       $true {
-        $button [$type "button", $class "wide", $onclick (AppEvent [$showedTrash nothing])] [drawing of "🗑", text (labels $maybeInTrash)]
+        $button [
+          $type "button",
+          $class ["link-like", "in-trash"],
+          $onclick (AppEvent [$showedTrash nothing])
+        ] (labels $maybeInTrash)
       },
       $false {no html}
     ]
@@ -769,19 +783,18 @@ core {dialog of App $app} (Html of AppEvent) {
     $icon {picker (_ $picker) of an icon for (_ $dressed) in app},
     $move {move (_ $page) with (_ $search) in app},
     $delete {
-      question (labels $deletePermanently) with (labels $deletePermanentlyQuestion) answered by (labels $deletePermanently) sending (AppEvent [$deleted _]) in labels
+      question (labels $deletePermanently) with (labels $deletePermanentlyQuestion) answered by (labels $deletePermanently) that destroys true sending (AppEvent [$deleted _]) in labels
     },
     $deleteAll {
-      question (labels $deleteAllQuestion) with (labels $deleteAllHint) answered by (labels $deleteAll) sending (AppEvent [$deletedAll nothing]) in labels
+      question (labels $deleteAllQuestion) with (labels $deleteAllHint) answered by (labels $deleteAll) that destroys true sending (AppEvent [$deletedAll nothing]) in labels
     },
     $restoreAll {
-      question (labels $restoreAllQuestion) with (labels $restoreAllHint) answered by (labels $restoreAll) sending (AppEvent [$restoredAll nothing]) in labels
+      question (labels $restoreAllQuestion) with (labels $restoreAllHint) answered by (labels $restoreAll) that destroys false sending (AppEvent [$restoredAll nothing]) in labels
     },
-    $settings {settings of app},
+    $settings {settings of app at _},
     $theme {theme from files after _ in (app $labels)},
     $googleFonts {fonts from the web with _ in app},
     $photos {photos for _ in app},
-    $shortcuts {shortcuts of app},
     $cover {cover of _ in labels},
     $export {export with (_ $file) in labels},
     $find {search for _ in app},
@@ -790,7 +803,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $spaceColor {color of the space _ in app},
     $newSpace {new space _ in labels},
     $deleteSpace {
-      question (labels $deleteSpaceQuestion) with (labels $deleteSpaceHint) answered by (labels $deleteSpace) sending (AppEvent [$trashed _]) in labels
+      question (labels $deleteSpaceQuestion) with (labels $deleteSpaceHint) answered by (labels $deleteSpace) that destroys true sending (AppEvent [$trashed _]) in labels
     },
     $favorites {order of the favorites in app},
     $workspaces {workspaces in app},

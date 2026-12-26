@@ -46,6 +46,8 @@ button:hover, .as-button:hover { background: var(--hover); }
 
 button.main { background: var(--main); border-color: var(--main); color: var(--on-main); }
 
+button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+
 button.icon, .as-button.icon { border: 0; min-width: 28px; min-height: 28px; padding: 0; flex: none; }
 
 button.wide, a.wide { display: flex; align-items: center; gap: var(--space-l); width: 100%; min-height: var(--row); border: 0; text-align: start; padding: var(--space-xs) var(--space-m); }
@@ -112,8 +114,13 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 
 .page-icon > .space-sign { --tile: var(--icon); }
 
+/* The icon of a workspace, or its first letter (menu/sidebar/workspace/_sidebar_workspace_icon.dart). */
+.workspace-sign { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: var(--corner-m); font-size: 16px; font-weight: var(--weight-strong); line-height: 1; }
+
+.actions .workspace-sign { width: 36px; height: 36px; border-radius: var(--corner-l); font-size: 18px; }
+
 /* What is on in a list has a sign at its end. */
-.selected { display: inline-flex; margin-inline-start: auto; color: var(--main); }
+.on-sign { display: inline-flex; margin-inline-start: auto; color: var(--main); }
 
 .divider { height: 1px; margin: var(--space-m) 0; background: var(--line-color); }
 
@@ -180,7 +187,7 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 
 .page-name:hover { background: transparent; }
 
-.page-icon { flex: none; display: inline-flex; justify-content: center; min-width: var(--icon); }
+.page-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: var(--icon); }
 
 /* The icon that a page has by itself is quieter than its name. */
 .tree .page-icon > .sign { opacity: 0.6; }
@@ -228,6 +235,17 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 .way > button { flex: 0 10 auto; color: var(--quiet); }
 
 .here { flex: 0 1 auto; }
+
+/* The name of a database, which a person can change there. */
+.here.named { flex: 1 1 auto; padding: 0; gap: 0; }
+
+.here.named > .icon { min-height: 28px; }
+
+.here.named > form { min-width: 0; }
+
+.bar .title-text { width: auto; max-width: 100%; min-width: 60px; min-height: 28px; field-sizing: content; padding: 2px var(--space-s); font-size: inherit; font-weight: inherit; line-height: inherit; border-radius: var(--corner-s); }
+
+.bar .title-text:hover { background: var(--hover); }
 
 .next { display: inline-flex; opacity: 0.6; margin-inline-end: calc(var(--space-s) * -1); }
 
@@ -319,11 +337,9 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 
 .banner.problem { background: var(--back-red); position: sticky; top: 0; z-index: 3; }
 
-.trashed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--edge); }
+.answers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-l); margin: 20px 0 0; }
 
-.trashed .found-words { flex: 1; min-width: 120px; }
-
-.answers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 12px 0; }
+.answers > button { min-height: 36px; padding: 0 var(--space-xl); border-radius: var(--corner-m); }
 
 /* --- The cover, the lock and the search --- */
 
@@ -850,8 +866,18 @@ espuki-widget > button.wide.main { justify-content: center; margin-block: 8px; }
 /* A title that is not there looks lighter than one that is, and its letters are large enough for that. */
 .title-text::placeholder { opacity: 0.8; }
 
-/* The button of a slider goes until both ends of its line. */
-input[type="range"] { padding: 0; }
+/* A slider: a thin line with a round button. The browsers do not agree on the names of its parts. */
+input[type="range"] { appearance: none; min-height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--quiet) 50%, transparent); }
+
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--quiet) 50%, transparent); }
+
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--main); }
+
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 0; border-radius: 50%; background: var(--main); }
+
+input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--main); }
 
 .arriving > progress { flex: 1; min-width: 60px; accent-color: var(--main); }
 
@@ -980,6 +1006,16 @@ input[type="range"] { padding: 0; }
   .title:hover > .title-icon, .title:focus-within > .title-icon { opacity: 1; }
 }
 
+/* The notifications are beside the sidebar. */
+@media (min-width: 721px) {
+  .app .sheet.notifications { width: var(--notifications); max-height: none; margin: 0; inset-inline: var(--tree-part) auto; inset-block: 0; border: 0; border-inline-end: 1px solid var(--line-color); border-radius: 0; box-shadow: var(--shadow); }
+
+  .sheet.notifications::backdrop { background: none; }
+
+  /* The name of the search is in its field, and a press outside or Escape closes it. */
+  .app .sheet.palette > header { display: none; }
+}
+
 /* In a wide window a menu is beside what opened it, on the side with room, and in the middle when nothing did. */
 @media (min-width: 721px) {
   [data-opener] { anchor-name: --opener; }
@@ -1054,11 +1090,151 @@ input[type="range"] { padding: 0; }
   max-height: 80dvh;
 }
 
+/* A question or something large (menu/sidebar/space/shared_widget.dart: ConfirmPopup). */
+.sheet:not(.menu) { padding: 20px; border-radius: var(--corner-xl); }
+
+.sheet:not(.menu) > header > strong { font-size: var(--part-heading); font-weight: var(--weight-strong); }
+
 .sheet::backdrop { background: var(--behind); }
+
+/* --- The settings: their pages at the left, and the open one --- */
+
+.sheet.settings-window { width: min(var(--settings-width), calc(100vw - 48px)); height: max(var(--settings-height), min(560px, calc(100dvh - 48px))); max-width: none; max-height: calc(100dvh - 48px); padding: 0; border-radius: var(--corner-xl); overflow: hidden; }
+
+.settings-window[open] { display: grid; grid-template: minmax(0, 1fr) / var(--settings-pages) minmax(0, 1fr); }
+
+/* The name of the page says enough. */
+.settings-window > header { position: absolute; inset-block-start: var(--space-m); inset-inline-end: var(--space-m); z-index: 1; margin: 0; }
+
+.settings-window > header > strong { display: none; }
+
+.settings-pages { display: flex; flex-direction: column; gap: var(--space-xs); padding: 24px var(--space-l); overflow-y: auto; border-inline-end: 1px solid var(--line-color); }
+
+.settings-pages > button.wide { gap: var(--space-m); padding: var(--space-m); border-radius: var(--corner-m); }
+
+.settings-pages > button.wide.chosen { background: var(--picked); scroll-initial-target: nearest; }
+
+.settings-pages > button > .sign::before { width: var(--tool-icon); height: var(--tool-icon); }
+
+.settings-page { padding: 24px; overflow-y: auto; }
+
+.settings-page > h2 { margin: 0 0 var(--space-xs); padding-inline-end: 32px; font-size: var(--page-heading); font-weight: var(--weight-strong); line-height: 32px; color: var(--words); }
+
+.settings-page > h2 + .quiet { margin: 0; }
+
+.settings-page > section { margin-top: var(--space-l); padding-top: var(--space-l); border-top: 1px solid var(--line-color); }
+
+.settings-page > section > h3 { margin: 0 0 var(--space-l); font-size: var(--part-heading); font-weight: var(--weight-strong); color: var(--words); }
+
+.settings-page > section > .quiet { margin: 0 0 var(--space-m); font-size: var(--letters-small); }
+
+.settings-page .wide { padding-inline: var(--space-xs); }
+
+.settings-page .choice > :is(select, input, .own-color) { flex: 0 1 50%; }
+
+/* A picture of each look, whose colors are the ones of that look and not of the open one. */
+.looks { display: flex; flex-wrap: wrap; gap: var(--space-xl); }
+
+.look, .look:hover, button.look.chosen { display: grid; justify-items: center; gap: var(--space-s); border: 0; padding: 0; background: transparent; }
+
+.look-picture {
+  --light: linear-gradient(#e4e8f5, #e4e8f5) 34px 16px / 40px 5px no-repeat, linear-gradient(#ededee, #ededee) 34px 28px / 46px 4px no-repeat, linear-gradient(#ededee, #ededee) 34px 38px / 34px 4px no-repeat, linear-gradient(90deg, #f7f8fc 26px, #ffffff 26px);
+  --dark: linear-gradient(#59647a, #59647a) 34px 16px / 40px 5px no-repeat, linear-gradient(#363d49, #363d49) 34px 28px / 46px 4px no-repeat, linear-gradient(#363d49, #363d49) 34px 38px / 34px 4px no-repeat, linear-gradient(90deg, #232b38 26px, #1a202c 26px);
+  position: relative;
+  display: block;
+  width: 88px;
+  height: 72px;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-xs);
+  overflow: hidden;
+  background: var(--light);
+}
+
+.look-picture.dark { background: var(--dark); }
+
+.look-picture.system::before { content: ""; position: absolute; inset: 0; background: var(--dark); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+
+.look.chosen > .look-picture { border-color: var(--main); }
+
+.look:hover > .look-picture { border-color: var(--quiet); }
+
+.look-picture > .sign { position: absolute; inset-block-start: 4px; inset-inline-start: 4px; border-radius: 50%; background: var(--main); color: var(--on-main); }
+
+.path { margin: 0 0 var(--space-m); padding: var(--space-m) var(--space-l); border: 1px solid var(--edge); border-radius: var(--corner-m); overflow-wrap: anywhere; user-select: text; }
+
+.plain { display: inline-flex; align-items: center; flex: none; border: 0; }
+
+.shortcuts > .shortcut { margin: 0; padding: var(--space-xs) var(--space-m); border-top: 1px solid var(--line-color); }
+
+/* A place without anything in it. */
+.empty-place { display: grid; justify-items: center; gap: var(--space-xs); padding: 48px var(--space-xl); text-align: center; }
+
+.empty-place > .sign { margin-bottom: var(--space-xs); color: var(--quiet); }
+
+.empty-place > .sign::before { width: 24px; height: 24px; }
+
+.empty-place > p { margin: 0; font-weight: var(--weight-medium); }
+
+.empty-place > .quiet { font-weight: 400; font-size: var(--letters-small); }
+
+/* --- The search over all the pages --- */
+
+.sheet.palette { width: min(var(--palette-width), calc(100vw - 32px)); height: min(var(--palette-height), calc(100dvh - var(--palette-top) - 24px)); max-height: none; margin-top: var(--palette-top); padding: var(--space-xl) var(--space-xl) 0; border-radius: var(--corner-xl); }
+
+.search-field { display: flex; position: relative; margin-bottom: var(--space-m); }
+
+.search-field > .sign { position: absolute; inset-block: 0; inset-inline-start: var(--space-l); align-items: center; color: var(--quiet); }
+
+.search-field > .sign::before { width: 20px; height: 20px; }
+
+.search-field > input { min-height: var(--palette-field); padding-inline: 40px var(--space-l); border-radius: var(--corner-l); font-size: 16px; }
+
+.search-field > input:focus-visible { outline: 0; border-color: var(--main); }
+
+.palette > h2 { padding: var(--space-s) var(--space-m); font-size: var(--letters); }
+
+.palette .found { align-items: center; padding: var(--space-l); border-radius: var(--corner-m); }
+
+.palette .found:has(.excerpt) { align-items: start; }
+
+.palette .action-icon > .sign::before { width: 20px; height: 20px; }
+
+.palette .in-trash { display: block; margin: -40px auto 0; font-size: var(--letters-small); }
+
+/* --- The notifications --- */
+
+.sheet.notifications { height: 100dvh; padding: 14px 0; }
+
+.notifications > header { padding: 0 var(--space-xl); font-size: 16px; }
+
+/* Names over a line, with a stronger one below the open one. */
+.line-tabs { display: flex; gap: var(--space-l); margin: 0 0 14px; padding: 0 var(--space-xl); border-bottom: 1px solid var(--line-color); }
+
+.line-tabs > button { min-height: 32px; border: 0; border-radius: 0; padding: 0 var(--space-xs); color: var(--quiet); }
+
+.line-tabs > button:hover { background: transparent; color: var(--words); }
+
+.line-tabs > button[aria-pressed="true"] { color: var(--words); font-weight: var(--weight-medium); box-shadow: inset 0 -2px var(--main); }
+
+.notifications > .answers, .notifications > .actions { padding: 0 var(--space-m); }
+
+/* --- The trash --- */
+
+.trash-page > header { display: flex; align-items: center; gap: var(--space-s); min-height: 36px; margin-bottom: 32px; }
+
+.trash-page > header > h1 { flex: 1; margin: 0; font-size: 16px; font-weight: var(--weight-strong); }
+
+.trash-head, .trash-page .trashed { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 230px) 1fr auto auto; align-items: center; gap: var(--space-xl); min-height: 42px; border: 0; padding: 0 var(--space-m); border-radius: var(--corner-s); }
+
+.trash-page li.trashed:hover { background: var(--hover); }
+
+.trash-page .trashed > button:first-of-type { grid-column: 4; }
+
+.trashed-name { display: flex; align-items: center; gap: var(--space-s); min-width: 0; }
 
 /* --- A new space (menu/sidebar/space/create_space_popup.dart) --- */
 
-.new-space { width: min(524px, calc(100vw - 32px)); padding: var(--space-xl) 24px; }
+.sheet.new-space { width: min(524px, calc(100vw - 32px)); padding: var(--space-xl) 24px; }
 
 .sheet.new-space > header { position: relative; justify-content: center; font-size: 18px; }
 
@@ -1152,7 +1328,7 @@ button[data-opener], .as-button[data-opener] { background: var(--hover); opacity
   .app { --tree-part: 0px; }
 
   /* The title of the page is right below it. */
-  .here { display: none; }
+  .here:not(.named) { display: none; }
 
   .tree { position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 8; width: min(320px, 88vw); visibility: hidden; transform: translateX(-100%); transition: transform var(--calm), visibility var(--calm); }
 
@@ -1165,6 +1341,39 @@ button[data-opener], .as-button[data-opener] { background: var(--hover); opacity
   .behind-tree { display: block; position: fixed; inset: 0; z-index: 7; background: var(--behind); }
 
   .inside { padding-inline-start: 18px; }
+
+  .sheet.palette, .sheet.notifications { width: 100vw; height: calc(100dvh - 48px); margin: auto 0 0; border-radius: var(--corner-l) var(--corner-l) 0 0; }
+
+  .trash-page > header { flex-wrap: wrap; }
+
+  .trash-page > header > h1 { flex-basis: 100%; }
+
+  .trash-page .trashed { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--space-xs); min-height: 64px; }
+
+  .trash-head { display: none; }
+
+  .trashed-name { grid-column: 1; }
+
+  .trashed > .quiet { grid-area: 2 / 1; padding-inline-start: calc(var(--icon) + var(--space-s)); font-size: var(--letters-small); }
+
+  .trash-page .trashed > button { grid-row: 1 / 3; }
+
+  .trash-page .trashed > button:first-of-type { grid-column: 2; }
+
+  /* The pages of the settings are in a row over the open one. */
+  .sheet.settings-window { width: 100vw; height: calc(100dvh - 48px); border-radius: var(--corner-l) var(--corner-l) 0 0; }
+
+  .settings-window[open] { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+
+  .settings-window > header { position: static; padding: var(--space-m) var(--space-m) 0 var(--space-xl); }
+
+  .settings-window > header > strong { display: block; }
+
+  .settings-pages { flex-direction: row; padding: var(--space-xs) var(--space-l); border-inline-end: 0; border-bottom: 1px solid var(--line-color); overflow: auto hidden; }
+
+  .settings-pages > button.wide { width: auto; flex: none; }
+
+  .settings-page { padding: var(--space-xl); }
 
   .sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: var(--corner-l) var(--corner-l) 0 0; }
 }

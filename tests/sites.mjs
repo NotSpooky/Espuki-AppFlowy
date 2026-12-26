@@ -373,8 +373,8 @@ const tests = {
       assert(!page.root.textContent.includes(KEY));
     }, { variables: sites.variables, async reopen(page) {
       // The key stays, and the page does not get it.
-      page.press('Settings');
-      await page.until(() => page.offers('Remove the access key of Unsplash'), 'the key in the settings');
+      await page.openSettings('Other sites');
+      assert(page.offers('Remove the access key of Unsplash'));
       assert(!JSON.stringify(page.root.textContent).includes(KEY));
       page.press('Remove the access key of Unsplash');
       await page.until(() => page.field('Access key of Unsplash'), 'the place for another key');
@@ -407,8 +407,7 @@ const tests = {
 
   async 'should ask nobody after the person turned the other sites off'() {
     await inPage(async (page, writer, folder, sites) => {
-      page.press('Settings');
-      await page.until(() => page.offers('Get content from other sites'), 'the settings');
+      await page.openSettings('Other sites');
       page.press('Get content from other sites');
       page.press('Close');
       await page.until(() => !page.dialog(), 'no settings');
