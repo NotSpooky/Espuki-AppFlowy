@@ -35,14 +35,14 @@ U8String made by [
   },
   # The value as the app kept it.
   core {key U8String $text from its file} RequestSecret? {
-    (text begins with "Client-ID ") match [
-      $false {nothing},
-      $true {
-        key (U8String of (((List of Char) of text) without first 10)) of an application
-      }
-    ]
+    (text begins with "Client-ID ") match [$false {nothing}, $true {key (letters of the key in text) of an application}]
   }
 ] → RequestSecret.
+
+# The key in the text that the app kept, or the whole text when it is another one.
+core {letters of the key in U8String $text} U8String {
+  (text begins with "Client-ID ") match [$true {((text split by " ") without first 1) separated by " "}, $false {text}]
+}.
 
 Struct [$status NaturalNumber, $headers (Map [$key U8String, $value U8String])] → AnswerHead.
 

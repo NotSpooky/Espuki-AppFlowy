@@ -1,0 +1,65 @@
+# Has the access key of a person for Unsplash and then fails, for `failures.mjs`: after a page gave what is in the variable
+# `GIVEN_KEY`, or without the variable, after the app read the key from its file.
+import "../backend/workspace.espuki" only [{_ of _}].
+
+import "../backend/document.espuki" only [{_ of _}].
+
+import "../backend/known_workspaces.espuki" only [{_ of _}].
+
+import "../backend/deleting_data.espuki" only [{_ of _}].
+
+import "../backend/app.espuki" only [{_ after _ with _ in _ on _}, {kept key in _}].
+
+import "../backend/html/pages.espuki" only [{News of _}, {page hearing _ for visitor _}].
+
+import "../backend/places.espuki" only [{folder of the app}].
+
+import "../backend/search_program.espuki" only [{home in _ with _ on _}, {no finder}, Finder].
+
+import "../backend/sessions.espuki" only [Owner, Session, {new session}, {no owner}].
+
+import "../backend/site_answers.espuki" only [{_ of _}, RequestSecret, SiteRequest].
+
+import "../backend/site_errands.espuki" only [{request for photos of _ with _}].
+
+import "../backend/sites.espuki" only [{the internet}].
+
+import "../backend/state.espuki" only [AppEvent].
+
+core {(U8String?) $text as it is} (Result of (U8String?)) {[$succeeded text]}.
+
+input {given key} (Result of (U8String?)) {(environment variable "GIVEN_KEY") as it is}.
+
+core {start} AppEvent {AppEvent [$started nothing]}.
+
+core {gift of U8String $text} AppEvent {AppEvent [$gavePhotoKey text]}.
+
+core {search with RequestSecret? $key} SiteRequest {request for photos of "trees" with key!}.
+
+core {fail with Session $session after AppEvent $event} Nothing {
+  assert (((session $folder) equals nothing) or (event equals start)) because "The program fails after a page gave the key.".
+}.
+
+core {fail with SiteRequest $request} Nothing {
+  assert ((request $secret) equals nothing) because "The program fails before it asks for photos.".
+}.
+
+shell {main} Nothing {
+  folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
+  queue (Finder?) → finder.
+  put (no finder) in finder.
+  home in folder with finder on (the internet) → home.
+  given key; match [$failed {throw (_ $message)}, $succeeded {_}] → given.
+  given match [
+    $none {fail with (search with (kept key in home))},
+    $some {
+      gift of _ → event.
+      queue Owner → owner.
+      put (no owner) in owner.
+      queue (News of AppEvent) → news.
+      page hearing news for visitor "" → page.
+      (new session) after start with owner in home on page → started.
+      fail with (started after event with owner in home on page) after event
+    }
+  ]
+}.

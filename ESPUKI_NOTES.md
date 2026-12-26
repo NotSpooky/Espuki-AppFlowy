@@ -43,9 +43,12 @@ most expensive ones come first in each section. Each note says what the app need
   "app.espuki" only [{_ has _}].` gives no warning, because both functions have the same words. Three files of this app had such
   imports, and one of them made the check of a small file read the whole app: 10 seconds in the place of 0.3.
 
-- **`$variant in value` for a variant without a value.** The library gives the `Nothing` of the variant as an optional, which is
-  the same as no value. So `($ended in action) has a value` compiles and is always false when `$ended` has the type `Nothing`. The
-  app compares with `equals` or uses a `match`. An assertion in `in`, as it has for a `Result`, would show the mistake.
+- **A secret in another form is not hidden.** `hide text in error messages` hides the text where a report shows it as a text. A
+  report still shows the characters of the text as a list, its bytes as numbers, and a part of the text. After `hide secret in
+  error messages.`, a failure of `core {check (List of Char) $letters} Nothing {assert ((length of letters) less than 3) because
+  "Too long."}.` with `(List of Char) of secret` shows each letter. Here nothing that fails gets the key for Unsplash in such a
+  form. A type whose values no report shows would cover every form, and also the time before the app can hide a text: the
+  library decodes the message of the page first, and its own failures would show it.
 
 ## Slow cases
 

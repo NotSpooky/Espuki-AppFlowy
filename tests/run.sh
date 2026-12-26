@@ -45,6 +45,8 @@ check_page() {
   for test in writing blocks mentions reminders media pages archives workspace workspaces databases calendar inner search settings random strangers; do node "tests/$test.mjs" "$results/browser" || status=1; done
   is_built sites && is_built client || return 1
   node tests/sites.mjs "$results/sites" "$results/client" || status=1
+  is_built failing || return 1
+  node tests/failures.mjs "$results/failing" || status=1
   return $status
 }
 
@@ -68,7 +70,7 @@ check_programs() {
   echo $? > "$results/core.status"
   status=0
   # `espuki test` runs what is in `tests`, and these programs need a folder or a server.
-  for name in large browser_with_sites site_client; do "$espuki" check "tools/$name.espuki" || status=1; done > "$results/tools.output" 2>&1
+  for name in large browser_with_sites site_client failing_with_key; do "$espuki" check "tools/$name.espuki" || status=1; done > "$results/tools.output" 2>&1
   echo $status > "$results/tools.status"
   while read -r name file; do
     "$espuki" build --without-proofs "$file" "$results/$name" > "$results/$name.build" 2>&1 < /dev/null
@@ -77,6 +79,7 @@ browser backend/browser.espuki
 window backend/window.espuki
 sites tools/browser_with_sites.espuki
 client tools/site_client.espuki
+failing tools/failing_with_key.espuki
 PROGRAMS
 }
 

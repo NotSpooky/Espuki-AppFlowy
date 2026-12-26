@@ -351,6 +351,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `google_fonts.espuki`, `photos.espuki` | What the app asks Google for a font and Unsplash for photos, and what it takes from the answers |
 | `site_addresses.espuki`, `site_answers.espuki`, `site_pages.espuki` | Which addresses the app asks, answers in any pieces, and what a page says about itself |
 | `sites.mjs` | Previews, videos, fonts and photos of other sites, with a server of this computer in their place, and what the app refuses |
+| `failures.mjs` | The report of a failure does not have the access key for Unsplash |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |
@@ -403,7 +404,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 
 `tools/large.espuki` makes a large workspace in an empty folder, and `tools/measure.mjs` measures the app with it.
 `tools/browser_with_sites.espuki` is the app with the sites of the tests in the place of the internet, `tools/site_client.espuki`
-only asks them, and `tools/stand_in_sites.espuki` has the names that lead to their server. These programs are not in `tests`,
+only asks them, and `tools/stand_in_sites.espuki` has the names that lead to their server. `tools/failing_with_key.espuki`
+fails while it has the access key for Unsplash. These programs are not in `tests`,
 because `espuki test` runs every program there. `tools/signs.mjs` takes the drawings of the signs and the logo from the icons of the original. `tools/icons.mjs` makes the icon set from the file of the
 original. `tools/translations.mjs` takes the texts of the other
 languages from the original.

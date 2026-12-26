@@ -6,7 +6,7 @@
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
 import "json_values.espuki" only [{json from _}].
 
-import "site_answers.espuki" only [{key _ from its file}, RequestSecret].
+import "site_answers.espuki" only [{letters of the key in _}, {key _ from its file}, RequestSecret].
 
 import "sites.espuki" only [SiteNetwork].
 
@@ -556,18 +556,13 @@ core {key file in Home $home} KeptFile {KeptFile [$folder (home $base), $name "u
 
 core {letters of the secret RequestSecret $key} U8String {U8String of key}.
 
-core {key in FileContent $content} RequestSecret? {content match [[$missing, $problem] {nothing}, $text {key _ from its file}]}.
+core {text in FileContent $content} U8String {content match [[$missing, $problem] {""}, $text {_}]}.
 
-core {letters of the key RequestSecret? $key} U8String {key match [$none {""}, $some {U8String of _}]}.
-
-core {no kept key} RequestSecret? {nothing}.
-
-core {there is RequestSecret? $key} Boolean {key has a value}.
-
+# The report of a failure shows what the functions receive, so the key is hidden before the ones that use it.
 shell {kept key in Home $home} RequestSecret? {
-  read (key file in home); match [$failed {no kept key}, $succeeded {key in _}] → key.
-  (there is key) match [$true {hide (letters of the key key) in error messages}, $false {nothing}].
-  key
+  read (key file in home); match [$failed {""}, $succeeded {text in _}] → written.
+  hide (letters of the key in written) in error messages.
+  key written from its file
 }.
 
 core {site event SiteNews $news} AppEvent {AppEvent [$gotNews news]}.
@@ -1496,10 +1491,15 @@ core {Home $home of the session Session $session} Home {
   home with [$number (session $number), $folder ((session $folder) or (home $base))]
 }.
 
-# What the page shows after an event.
+# The access key for Unsplash that a person gives. It can be a wrong one, with more than the key.
+core {key in AppEvent $event} U8String {($gavePhotoKey in event) or ""}.
+
+# What the page shows after an event. The report of a failure shows the event too, so the key in it is hidden before anything
+# else happens.
 shell {
   Session $session after AppEvent $event with (Queue of Owner) $owner in Home $home on (Page of AppEvent) $page
 } Session {
+  hide (key in event) in error messages.
   moment now → now.
   (take from owner) match [
     $none {throw "The queue with the owner of the workspace is always open."},

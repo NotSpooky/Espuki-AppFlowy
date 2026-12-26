@@ -36,6 +36,8 @@ the name of a test, to run only some.
 - `node tests/sites.mjs /tmp/sites /tmp/client [name]`: previews and videos of other sites. It needs two other programs, from
   `tools/browser_with_sites.espuki` and `tools/site_client.espuki`, and `openssl` for a certificate. Nothing leaves
   the computer.
+- `node tests/failures.mjs /tmp/failing [name]`: the reports of failures do not have the access key for Unsplash. It needs a
+  program from `tools/failing_with_key.espuki`.
 - `node tests/pages.mjs /tmp/browser [name]`: export and import, cover, lock, find and replace.
 - `node tests/archives.mjs /tmp/browser [name]`: ZIP files of Notion, and damaged and hostile ones.
 - `node tests/workspace.mjs /tmp/browser [name]`: pages, crashes, damaged files and full disks.
