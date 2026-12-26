@@ -1104,7 +1104,7 @@ core {
       next match [
         $none {
           # At the end of the group.
-          (first of ((editor $arranged) $groups) where {(_ $key) equals to}) match [
+          (the group to of editor) match [
             $none {[]},
             $some {(last of (_ $rows)) match [$none {[]}, $some {moving row after _ in view}]}
           ]
@@ -1127,7 +1127,7 @@ core {place for the dragged card in TableEditor $editor} CardPlace? {
         [$row, $field, $group] {nothing},
         $card {
           _ → card.
-          (first of ((editor $arranged) $groups) where {(_ $key) equals (card $group)}) match [$none {nothing}, $some {(_ $rows) beside (card $row) going up false}] → (RowId?) next.
+          (the group (card $group) of editor) match [$none {nothing}, $some {(_ $rows) beside (card $row) going up false}] → (RowId?) next.
           (card $over) match [
             $none {nothing},
             $some {
@@ -1631,4 +1631,12 @@ core {TableEditor $editor removing its view at Moment $now} TableEditor {
       ] at now
     }
   ]
+}.
+
+core {the title of GroupKey $key dragged} Dragged {Dragged [$group (DraggedGroup [$key key, $over nothing])]}.
+
+core {the group GroupKey $key of TableEditor $editor} Group? {first of ((editor $arranged) $groups) where {(_ $key) equals key}}.
+
+core {options of the field FieldId $field in TableEditor $editor} (List of SelectOption)? {
+  (field field of (editor $database)) match [$none {nothing}, $some {options of kind (kind of (_ $column))}]
 }.

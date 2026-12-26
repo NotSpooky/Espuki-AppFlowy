@@ -39,7 +39,8 @@ import "icons.espuki" only [
   {_ after _},
   ChosenIcon,
   PickerAction,
-  IconPicker
+  IconPicker,
+  {new icon picker}
 ].
 
 import "texts.espuki" only [{small letters of _}].
@@ -85,7 +86,8 @@ import "reminders.espuki" only [
   ReminderState,
   ReminderKey,
   Reminder,
-  ReminderList
+  ReminderList,
+  {source of the page _}
 ].
 
 import "block_looks.espuki" only [
@@ -818,45 +820,9 @@ core {text of a new page with (List of BlockTree) $trees} U8String {(whole file 
 
 # The app for a person who never used it: a workspace with a page that shows what a page can have, as in the original.
 core {first app with Names $names of Device $device} Step {
-  labels of (device $words) → labels.
+  app with (empty workspace) of (new file) and (first settings) and (names after giving 2) on device → app.
+  app $labels → labels.
   new page 1 after names → page.
-  App [
-    $labels labels,
-    $names (names after giving 2),
-    $device (device with [
-      $known ((device $known) with its open one in ((open one of (device $known)) $folder))
-    ]),
-    $savedDevice device,
-    $workspace (empty workspace),
-    $file (new file),
-    $unsaved [],
-    $changes 0,
-    $settings (first settings),
-    $savedSettings (first settings),
-    $shown (Shown [$nothing nothing]),
-    $dialog (no dialog),
-    $isTreeOpen false,
-    $dragged nothing,
-    $copy nothing,
-    $problem nothing,
-    $unflushed nothing,
-    $notice nothing,
-    $reminders [],
-    $savedReminders [],
-    $came [],
-    $toSay [],
-    $isWaiting false,
-    $wantedView nothing,
-    $incoming [],
-    $archive (empty archive),
-    $today (Day of 0),
-    $upload nothing,
-    $stoppedUpload nothing,
-    $media (no media),
-    $tabs (one tab),
-    $query nothing,
-    $nextQuery 0
-  ] → app.
   (copies of (blocks in the markdown (labels $welcomeText)) with (names for a page after names)) $trees → trees.
   app changing [
     adding page as (PageKind [$document nothing]) named (labels $welcome) inside nothing in (app $workspace)
@@ -868,44 +834,7 @@ core {first app with Names $names of Device $device} Step {
 core {
   app with (Kept of Workspace) $kept and Settings $settings and (List of Reminder) $reminders and Names $names of Device $device
 } Step {
-  labels of (device $words) → labels.
-  App [
-    $labels labels,
-    $names names,
-    $device (device with [
-      $known ((device $known) with its open one in ((open one of (device $known)) $folder))
-    ]),
-    $savedDevice device,
-    $workspace (kept $value),
-    $file (file after kept),
-    $unsaved [],
-    $changes 0,
-    $settings settings,
-    $savedSettings settings,
-    $shown (Shown [$nothing nothing]),
-    $dialog (no dialog),
-    $isTreeOpen false,
-    $dragged nothing,
-    $copy nothing,
-    $problem nothing,
-    $unflushed nothing,
-    $notice nothing,
-    $reminders (reminders with each one once),
-    $savedReminders reminders,
-    $came [],
-    $toSay [],
-    $isWaiting false,
-    $wantedView nothing,
-    $incoming [],
-    $archive (empty archive),
-    $today (Day of 0),
-    $upload nothing,
-    $stoppedUpload nothing,
-    $media (no media),
-    $tabs (one tab),
-    $query nothing,
-    $nextQuery 0
-  ] → app.
+  (app with (kept $value) of (file after kept) and settings and names on device) with [$reminders (reminders with each one once), $savedReminders reminders] → app.
   tabs from (tabs of settings that have a place in (kept $value)) → step.
   (step match [$none {nothing}, $some {_ $spot}]) match [
     $some {app after step},
@@ -1129,7 +1058,7 @@ core {Step $step leaving the rows of App $app} Step {
     $true {step},
     $false {
       step $app → left.
-      rows map {ReminderSource [$page (_ $page), $row (_ $row)]} → sources.
+      rows map {source of _} → sources.
       left with [
         $reminders ((left $reminders) keep {not (sources contains (source of ((_ $key) $place)))})
       ] → known.
@@ -1852,7 +1781,7 @@ core {App $app after the archive message ArchiveMessage $message at Moment $now}
       }; _ alone
     },
     $large {
-      ((app with [$incoming [], $archive (empty archive)]) without a dialog; _ telling ((app $labels) $largeArchive)) alone
+      (app after its import; _ telling ((app $labels) $largeArchive)) alone
     },
     $ended {
       _ → end.
@@ -1874,7 +1803,7 @@ core {
 } Step {
   app $labels → labels.
   app $archive → archive.
-  (app with [$incoming [], $archive (empty archive)]) without a dialog → ready.
+  app after its import → ready.
   pages of archive called (trimmed (title of the file file)) → pages.
   number of pages in pages → count.
   (((app $problem) has a value) or ((archive is too large) or (count equals 0))) match [
@@ -1975,22 +1904,21 @@ core {
         (before with [$app added, $before ((before $before) followed by (made $tasks))])
       } → step.
       # A space is only a place for the pages.
-      length of (placed keep {not (((_ $page) $content) is a space)}) → documents.
-      [labels $importedPages, U8String of documents] separated by ": " → said.
+      placed keep {not (((_ $page) $content) is a space)} → documents.
+      [labels $importedPages, U8String of (length of documents)] separated by ": " → said.
       ((length of leftOut) equals 0) match [
         $true {said},
         $false {
           [said, [labels $leftOutFiles, some names of leftOut] separated by ": "] separated by ". "
         }
       ] → notice.
-      first of (placed keep {not (((_ $page) $content) is a space)}) → first.
-      (first match [
+      (first of documents) match [
         $none {step},
         $some {
           ((step $app) opening (_ $id)) → opened.
           opened with [$before ((step $before) followed by (opened $before))]
         }
-      ]) → last.
+      ] → last.
       last with [$app ((last $app) telling notice)]
     }
   ]
@@ -3089,7 +3017,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
           _ → page.
           (page of (app $workspace)) match [
             $none {app},
-            $some {app with [$dialog (Dialog [$rename [$page page, $name ((_ $content) $name)]])]}
+            $some {app with [$dialog (dialog for the name of page with (_ $content))]}
           ]
         }
       ]; _ alone
@@ -3292,11 +3220,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $ended {(app alone) leaving the rows of app; _ flushing first},
     $closedNotice {(app with [$notice nothing]) alone},
     $waited {(app with the reminders that came at moment) alone},
-    $openedReminder {
-      _ → key.
-      # Its page or its row can be gone since the page of the browser drew it.
-      ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
-    },
+    $openedReminder {app opening the reminder _ if it is there},
     $noted {
       _ → noted.
       (app noting (noted $reminder) as (noted $state)) alone
@@ -3357,7 +3281,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $removedFont {
       _ → name.
-      (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}] → files.
+      files of the font name in app → files.
       (app preferring (PreferenceChange [$fontRemoved name])) alone; _ and then (Task [$forgetFonts files])
     },
     $answeredMessage {(value of SystemAnswer in _) match [$none {app alone}, $some {app after _}]}
@@ -3436,7 +3360,7 @@ core {files with other reminders in App $app} (List of ReminderSource) {
   (pages with open databases in app) keep {
     _ → page.
     ((database of page in app)! $editor) $unsaved; any {_ changes the reminders known of page}
-  }; map {ReminderSource [$page _, $row nothing]} → databases.
+  }; map {source of the page _} → databases.
   (document in app) match [
     $none {databases},
     $some {
@@ -3517,10 +3441,7 @@ core {message for Reminder $reminder in Labels $labels} DesktopMessage {DesktopM
 
 core {App $app after SystemAnswer $answer} Step {
   answer match [
-    $opened {
-      _ → key.
-      ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
-    },
+    $opened {app opening the reminder _ if it is there},
     $told {
       _ $left → left.
       (reminders in app) keep {left contains (_ $key)}; map {message for _ in (app $labels)} → messages.
@@ -3746,12 +3667,11 @@ core {App $app after the answer FinderAnswer $answer} Step {
     $none {next alone},
     $some {
       _ → finding.
+      next with (finding with [$texts (answer $texts), $isBroken false]) → found.
       ((sent match [$none {finding $words}, $some {_ $words}]) equals (finding $words)) match [
-        $true {(next with (finding with [$texts (answer $texts), $isBroken false])) alone},
+        $true {found alone},
         # The person wrote something else in the meantime.
-        $false {
-          (next with (finding with [$texts (answer $texts), $isBroken false])) asking for texts
-        }
+        $false {found asking for texts}
       ]
     }
   ]
@@ -4229,7 +4149,7 @@ core {App $app with the files (List of CameFace) $came of the font FontName $nam
     })
   ] → font.
   app with [$names (names after giving (length of came)), $notice nothing] → later.
-  (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}] → before.
+  files of the font name in app → before.
   ((later preferring (PreferenceChange [$fontAdded font])) with [$dialog (settings of the workspace)]) alone → step.
   named fold from (step and then (Task [$forgetFonts before])) {
     (_ $accumulated) after first (Task [$keepBytes [$file ((_ $item) $file), $bytes ((_ $item) $bytes)]])
@@ -4508,3 +4428,65 @@ core {App $app after a save that failed because U8String $problem} App {
 }.
 
 core {App $app telling U8String $notice} App {app with [$notice notice]}.
+
+core {dialog for the name of PageId $page with Page $content} Dialog {Dialog [$rename [$page page, $name (content $name)]]}.
+
+core {dialog for the icon of Dressed $dressed} Dialog {Dialog [$icon [$dressed dressed, $picker (new icon picker)]]}.
+
+core {files of the font FontName $name in App $app} (List of FileName) {
+  (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}]
+}.
+
+core {the open page of App $app is locked} Boolean {
+  (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]
+}.
+
+core {App $app after its import} App {(app with [$incoming [], $archive (empty archive)]) without a dialog}.
+
+# Its page or its row can be gone since the page of the browser drew it.
+core {App $app opening the reminder ReminderKey $key if it is there} Step {
+  ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
+}.
+
+# The app with a workspace and nothing open.
+core {
+  app with Workspace $workspace of FileState $file and Settings $settings and Names $names on Device $device
+} App {
+  App [
+    $labels (labels of (device $words)),
+    $names names,
+    $device (device with [
+      $known ((device $known) with its open one in ((open one of (device $known)) $folder))
+    ]),
+    $savedDevice device,
+    $workspace workspace,
+    $file file,
+    $unsaved [],
+    $changes 0,
+    $settings settings,
+    $savedSettings settings,
+    $shown (Shown [$nothing nothing]),
+    $dialog (no dialog),
+    $isTreeOpen false,
+    $dragged nothing,
+    $copy nothing,
+    $problem nothing,
+    $unflushed nothing,
+    $notice nothing,
+    $reminders [],
+    $savedReminders [],
+    $came [],
+    $toSay [],
+    $isWaiting false,
+    $wantedView nothing,
+    $incoming [],
+    $archive (empty archive),
+    $today (Day of 0),
+    $upload nothing,
+    $stoppedUpload nothing,
+    $media (no media),
+    $tabs (one tab),
+    $query nothing,
+    $nextQuery 0
+  ]
+}.

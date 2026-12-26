@@ -3,7 +3,12 @@
 
 import "optionals" only [{_ has a value}, {_ or _}].
 
-import "signs.espuki" only [{workspace sign of _ named _}, {picture of _}, {drawing of _}].
+import "signs.espuki" only [
+  {workspace sign of _ named _},
+  {picture of _},
+  {drawing of _},
+  {icon and name of _ in _}
+].
 
 import "table_view.espuki" only [{sign of _}].
 
@@ -57,10 +62,7 @@ core {
         AppEvent [$openedView [$page page, $view (WantedView [$view (_ $id), $hasMenu false])]]
       }
     ])
-  ] [
-    $span [$class "page-icon"] [picture of content],
-    $span [$class "page-text"] (name of content in labels)
-  ]
+  ] [icon and name of content in labels]
 }.
 
 # A place between two pages where a person can leave the one that they drag.
@@ -230,7 +232,7 @@ core {tree of App $app} (Html of AppEvent) {
   app $workspace → workspace.
   workspace $favorites → favorites.
   open one of ((app $device) $known) → known.
-  ((known $name) equals "") match [$true {labels $appName}, $false {known $name}] → name.
+  name of known in labels → name.
   chosen space in app → space.
   (pages inside space of workspace) keep {not (_ is a space of workspace)} → top.
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [

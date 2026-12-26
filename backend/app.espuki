@@ -37,7 +37,7 @@ import "types" only [{_ in _}].
 
 import "optionals" only [{_ has a value}, {_ or _}, {values in _}].
 
-import "reminders.espuki" only [ReminderSource, Reminder].
+import "reminders.espuki" only [ReminderSource, Reminder, {source of _}, {source of the page _}].
 
 import "relations.espuki" only [{_ linking to _ and not to _}].
 
@@ -137,7 +137,14 @@ import "state.espuki".
 
 import "streams" only [{byte list}, {message of _}, {random list of _ bytes}].
 
-import "workspace.espuki" only [{files in the workspace _}, {order of _}, {names in _}, CopiedPage, Workspace].
+import "workspace.espuki" only [
+  {files in the workspace _},
+  {order of _},
+  {names in _},
+  CopiedPage,
+  Workspace,
+  {pages in the trash of _}
+].
 
 import "html:pages.espuki" only [{Page of _}, {send _ to _}].
 
@@ -324,7 +331,7 @@ shell {
               (save (made $text) in (file for row place in folder)) match [
                 $failed {failed _},
                 $saved {
-                  (app with the reminders of the file (made $text) of (file of the row place) at now) copying the rows (rest of rows) for copied with (made $names) in folder at now
+                  (app with the reminders of the file (made $text) of (source of place) at now) copying the rows (rest of rows) for copied with (made $names) in folder at now
                 }
               ]
             }
@@ -376,7 +383,7 @@ shell {
     },
     $createRow {
       _ → created.
-      result of (app with the reminders of the file (created $text) of (file of the row (created $row)) at now) after (save (created $text) in (file for row (created $row) in folder))
+      result of (app with the reminders of the file (created $text) of (source of (created $row)) at now) after (save (created $text) in (file for row (created $row) in folder))
     },
     $copy {app copying _ in folder at now},
     $read {
@@ -395,7 +402,7 @@ shell {
     $readNamed {done (app reading the blocks that its document names in folder)},
     $readRow {
       _ → spot.
-      done ((((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) reading the blocks that its document names in folder) at the block of spot) finding the reminders of (only (file of the row (row of spot))) at now)
+      done ((((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) reading the blocks that its document names in folder) at the block of spot) finding the reminders of (only (source of (row of spot))) at now)
     },
     $forget {
       forget the pages _ in folder.
@@ -588,9 +595,7 @@ core {page of PageSpot $spot} PageId {spot $page}.
 
 core {row of DocumentSpot $spot} RowPage {spot $row}.
 
-core {file of PageSpot $spot} ReminderSource {ReminderSource [$page (spot $page), $row nothing]}.
-
-core {file of the row RowPage $row} ReminderSource {ReminderSource [$page (row $page), $row (row $row)]}.
+core {file of PageSpot $spot} ReminderSource {source of the page (spot $page)}.
 
 core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
 
@@ -620,7 +625,7 @@ Struct [
 
 core {search for (List of FileName) $files in Workspace $workspace} FileSearch {
   files in the workspace workspace → named.
-  (workspace $trash) map {names in (_ $tree)}; flattened _ → trashed.
+  pages in the trash of workspace → trashed.
   FileSearch [
     $files (files keep {not (named contains _)}),
     $pages ((order of workspace) followed by trashed),

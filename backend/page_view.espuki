@@ -40,11 +40,9 @@ import "fonts.espuki" only [OwnFont, FontName].
 
 import "rich_text.espuki" only [{formulas in _}].
 
-import "icons.espuki" only [{new icon picker}].
-
 import "optionals" only [{_ or _}, {_ has a value}].
 
-import "signs.espuki" only [{picture of _}, {drawing of _}].
+import "signs.espuki" only [{picture of _}, {drawing of _}, {icon and name of _ in _}].
 
 import "reminders.espuki" only [ReminderKey, ReminderList].
 
@@ -74,7 +72,7 @@ import "columns.espuki" only [Cell].
 
 import "database.espuki" only [{view _ of _}, {look of _}, {row _ of _}, Database, {cell of _ and _ in _}].
 
-import "dialogs_view.espuki" only [{name of _ in _}, {dialog of _}].
+import "dialogs_view.espuki" only [{dialog of _}].
 
 import "editor.espuki" only [Editor].
 
@@ -133,13 +131,7 @@ core {name of the colors of App $app} U8String {
 
 core {direction of Language $language} U8String {(language $isRightToLeft) match [$true {"rtl"}, $false {"ltr"}]}.
 
-core {icon and name of PageId $page in App $app} (Html of Never) {
-  ((page of (app $workspace))! $content) → content.
-  group of [
-    $span [$class "page-icon"] [picture of content],
-    $span [$class "page-text"] (name of content in (app $labels))
-  ]
-}.
+core {icon and name of PageId $page in App $app} (Html of Never) {icon and name of ((page of (app $workspace))! $content) in (app $labels)}.
 
 core {
   icon of Dressed $dressed with Look $look in Labels $labels shown as (Html of Never) $picture as (List of U8String) $classes
@@ -149,7 +141,7 @@ core {
     $class classes,
     $ariaLabel action,
     $title action,
-    $onclick (opening of dialog (Dialog [$icon [$dressed dressed, $picker (new icon picker)]]))
+    $onclick (opening of dialog (dialog for the icon of dressed))
   ] [picture]
 }.
 
@@ -591,7 +583,7 @@ core {parts of Editor $editor in App $app} (List of (Struct [$name U8String, $pa
 
 core {writing Editor $editor in App $app} (Html of AppEvent) {
   # A locked page only shows its document, and a person can still look for something in it.
-  (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}] → isLocked.
+  the open page of app is locked → isLocked.
   group of [
     search bar of editor in (app $labels),
     document editor in app holding (parts of editor in app),
@@ -738,10 +730,7 @@ core {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
   trashed $tree → tree.
   tree $content → content.
   $li [$key (U8String of (tree $id)), $class "trashed"] [
-    $span [$class "trashed-name"] [
-      $span [$class "page-icon"] [picture of content],
-      $span [$class "page-text"] (name of content in labels)
-    ],
+    $span [$class "trashed-name"] [icon and name of content in labels],
     $span [$class "quiet"] ((trashed $time) match [
       $none {""},
       $some {

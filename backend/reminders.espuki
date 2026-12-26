@@ -14,7 +14,7 @@ import "reminder_times.espuki".
 
 import "moments.espuki" only [ClockMinute, ClockTime, Day].
 
-import "identifiers.espuki" only [BlockId, FieldId, PageId, RowId].
+import "identifiers.espuki" only [BlockId, FieldId, PageId, RowId, RowPage].
 
 import "document.espuki" only [Document, Operation, {_ of _}].
 
@@ -53,7 +53,7 @@ Struct [$page PageId, $row RowId?] → ReminderSource.
 core {source of ReminderPlace $place} ReminderSource {
   place match [
     $text {ReminderSource [$page (_ $page), $row (_ $row)]},
-    $cell {ReminderSource [$page (_ $page), $row nothing]}
+    $cell {source of the page (_ $page)}
   ]
 }.
 
@@ -248,3 +248,7 @@ core {(List of Reminder) $reminders shown in ReminderList $list} (List of Remind
     ]
   }; sorted by {(_ $key) $due}; reversed _
 }.
+
+core {source of the page PageId $page} ReminderSource {ReminderSource [$page page, $row nothing]}.
+
+core {source of RowPage $row} ReminderSource {ReminderSource [$page (row $page), $row (row $row)]}.
