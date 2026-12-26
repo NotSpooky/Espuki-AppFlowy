@@ -308,10 +308,7 @@ const tests = {
     page.press('Restore All', -1);
     await page.until(() => page.tree().join() === 'Two,One,Getting started', 'the pages in the tree');
     await throwAway();
-    page.press('Delete All');
-    await page.until(() => page.has('This action cannot be undone'), 'the question');
-    page.press('Delete All', -1);
-    await page.until(() => page.has('No pages or spaces in Trash'), 'an empty trash');
+    await page.emptyTrash();
     assert.equal((await pageFiles(folder)).length, 1);
     await app.stop();
   },

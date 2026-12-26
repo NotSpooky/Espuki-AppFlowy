@@ -16,10 +16,11 @@ import { linesInSight, painterOfCode } from './code.js';
 import { dayWriter, timeWriter } from './days.js';
 import { fromStart, wayOf } from './direction.js';
 import { between, moveEdges, newEdge } from './edge.js';
+import { make, makeImage, makeSign as sign, outside } from './elements.js';
 import { drawIcon } from './icons.js';
 import { combinationOf } from './keys.js';
 import { count, unitsAfter } from './letters.js';
-import { isKnown, load, release, save, upload } from './media.js';
+import { isKnown, load, release, saveWith, upload } from './media.js';
 import { showPlayer } from './player.js';
 import { familyOf } from './preferences.js';
 import { view } from './viewer.js';
@@ -37,33 +38,19 @@ export function difference(before, after, caret) {
   return { at: start, removed: old.length - start - end, added: next.slice(start, next.length - end).join('') };
 }
 
-const create = (tag, className, parts = []) => {
-  const node = document.createElement(tag);
-  if (className) node.setAttribute('class', className);
-  for (const part of parts) node.insertBefore(part, null);
-  return node;
-};
+const create = (tag, className, parts = []) => make(tag, className ? { class: className } : {}, parts);
 
-// A sign of the app, which `ui/signs.css` draws.
+// A button with a sign or a text. The caret stays in the text.
 // @contract signs
-const sign = (name) => {
-  const node = create('span', 'sign');
-  node.setAttribute('data-sign', name);
-  node.setAttribute('aria-hidden', 'true');
-  return node;
-};
+const button = (className, label, content, tag = 'button') => make(tag, {
+  class: className, ...tag === 'button' && { type: 'button' }, 'aria-label': label, title: label, tabindex: '-1', 'data-keeps-caret': 'true',
+}, [content]);
 
-// A button with a sign or a text.
-const button = (className, label, content, tag = 'button') => {
-  const node = create(tag, className, [typeof content === 'string' ? document.createTextNode(content) : content]);
-  if (tag === 'button') node.setAttribute('type', 'button');
-  node.setAttribute('aria-label', label);
-  node.setAttribute('title', label);
-  // The caret stays in the text.
-  node.setAttribute('tabindex', '-1');
-  node.setAttribute('data-keeps-caret', 'true');
-  return node;
-};
+// Tells which elements come near the window and which ones leave it, in a browser that can. `end` runs after some of them.
+const watch = (hear, end = () => {}) => (globalThis.IntersectionObserver ? new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries) hear(target, isIntersecting);
+  end();
+}, NEAR) : null);
 
 // The name of a kind and its value, as `['heading', 2]`.
 const partsOf = (variant) => (typeof variant === 'string' ? [variant, null] : Object.entries(variant)[0]);
@@ -80,6 +67,8 @@ const MENTION = '\ufffc';
 
 // The parts of a table and of columns. A person writes in the blocks inside them.
 const HOLDERS = new Set(['table', 'row', 'cell', 'columns', 'column']);
+// A table has a menu and a place of its own among the other blocks. The rest of them do not.
+const isPartOfOther = ({ kind }) => HOLDERS.has(kind) && kind !== 'table';
 
 const styleKey = (style = {}) => JSON.stringify(style);
 
@@ -166,23 +155,18 @@ export default function draw(element, first, send, placePart) {
   const allowed = new Set();
   // Images load when they come near the part of the page that the person sees.
   const inSight = new Map();
-  const observer = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => {
-    for (const { isIntersecting, target } of entries) if (isIntersecting) seeNow(target);
-  }, NEAR) : null;
+  const observer = watch((target, isNear) => { if (isNear) seeNow(target); });
   // The drawings of formulas cost time with each change of the document, so only the blocks near the window have them. One that
   // leaves keeps its height, and nothing moves.
-  const formulasNear = globalThis.IntersectionObserver ? new IntersectionObserver((entries) => {
-    for (const { isIntersecting, target } of entries) {
-      const block = blockAt(target);
-      if (isIntersecting && block) {
-        withParts.add(block);
-      } else if (block && withParts.has(block)) {
-        target.style.setProperty('min-height', `${target.getBoundingClientRect().height}px`);
-        withParts.delete(block);
-      }
+  const formulasNear = watch((target, isNear) => {
+    const block = blockAt(target);
+    if (isNear && block) {
+      withParts.add(block);
+    } else if (block && withParts.has(block)) {
+      target.style.setProperty('min-height', `${target.getBoundingClientRect().height}px`);
+      withParts.delete(block);
     }
-    placeParts();
-  }, NEAR) : null;
+  }, () => placeParts());
   // The edges of the columns and of the images, and what each one changes.
   const edges = new WeakMap();
   // The edges of the column of a table that has the pointer on one of them.
@@ -364,13 +348,9 @@ export default function draw(element, first, send, placePart) {
     const frame = create('div', 'picture');
     const show = (address) => {
       frame.replaceChildren();
-      const image = create('img');
-      image.setAttribute('alt', '');
-      image.setAttribute('draggable', 'false');
       // A server that has an image does not learn from which page the person comes.
-      image.setAttribute('referrerpolicy', 'no-referrer');
+      const image = makeImage(address, { referrerpolicy: 'no-referrer' });
       image.addEventListener('error', () => { frame.replaceChildren(); frame.insertBefore(say(labels.noImageShown), null); });
-      image.setAttribute('src', address);
       frame.insertBefore(image, null);
       finish(frame);
     };
@@ -409,19 +389,14 @@ export default function draw(element, first, send, placePart) {
     const words = create('span', 'bookmark-words', [create('span', 'bookmark-title', [document.createTextNode(title ?? address)])]);
     if (description) words.insertBefore(create('span', 'bookmark-text', [document.createTextNode(description)]), null);
     words.insertBefore(create('span', 'bookmark-address', [document.createTextNode(siteName ? `${siteName} · ${address}` : address)]), null);
-    const card = create('a', isLarge ? 'bookmark large' : 'bookmark');
-    for (const [name, value] of Object.entries({ href: address, target: '_blank', rel: 'noopener noreferrer', draggable: 'false', title: labels.openLink })) card.setAttribute(name, value);
+    const card = make('a', { class: isLarge ? 'bookmark large' : 'bookmark', ...outside(address), draggable: 'false', title: labels.openLink });
     if (file) {
       const picture = create('span', 'bookmark-image');
       card.insertBefore(picture, null);
       whenInSight(picture, async () => {
         const source = await load(file);
         if (source === null) { picture.remove(); return; }
-        const image = create('img');
-        image.setAttribute('alt', '');
-        image.setAttribute('draggable', 'false');
-        image.setAttribute('src', source);
-        picture.insertBefore(image, null);
+        picture.insertBefore(makeImage(source), null);
       });
     }
     card.insertBefore(words, null);
@@ -433,8 +408,7 @@ export default function draw(element, first, send, placePart) {
     const frame = still(create('div', 'site-video'));
     const start = button('play-video', `${labels.playVideo}: ${hostOf(address)}`, sign('▶'));
     whenAllowed(start, frame, () => {
-      const player = create('video');
-      for (const [name, value] of Object.entries({ controls: '', autoplay: '', playsinline: '', src: address, 'aria-label': address })) player.setAttribute(name, value);
+      const player = make('video', { controls: '', autoplay: '', playsinline: '', src: address, 'aria-label': address });
       player.addEventListener('error', () => { frame.replaceChildren(); frame.insertBefore(say(labels.noVideo), null); frame.insertBefore(linkTo(address), null); });
       frame.replaceChildren();
       frame.insertBefore(player, null);
@@ -444,11 +418,7 @@ export default function draw(element, first, send, placePart) {
     return [frame];
   }
 
-  function linkTo(address) {
-    const link = create('a', 'address', [document.createTextNode(address)]);
-    for (const [name, value] of Object.entries({ href: address, target: '_blank', rel: 'noopener noreferrer' })) link.setAttribute(name, value);
-    return link;
-  }
+  const linkTo = (address) => make('a', { class: 'address', ...outside(address) }, [address]);
 
   // A gallery: all the images in a grid, or the chosen one large with all of them below it. The button for its images is always
   // there, since a phone has no pointer over it.
@@ -511,11 +481,7 @@ export default function draw(element, first, send, placePart) {
   function drawFile(block, { file, name, size }) {
     const [unit, unitName] = sizes.find(([least]) => size >= least) ?? sizes.at(-1);
     const keep = button('save-file', labels.saveFile, labels.saveFile);
-    keep.addEventListener('click', async () => {
-      const [text] = keep.childNodes;
-      const isSaved = await save(file, name, (percent) => { text.data = `${percent} %`; });
-      text.data = isSaved ? labels.saveFile : labels.noFile;
-    });
+    saveWith(keep, { file, name, label: labels.saveFile, missing: labels.noFile });
     const row = create('div', 'attachment', [
       create('span', 'page-icon', [sign('📎')]),
       create('span', 'file-name', [document.createTextNode(name)]),
@@ -1592,11 +1558,17 @@ export default function draw(element, first, send, placePart) {
     }
   }
 
+  function openMenuOf(block) {
+    activate(block);
+    placeMenus();
+    tell({ opened: block.id });
+  }
+
   // The block that has the buttons beside it.
   function activate(block) {
     if (!block || !blocks.has(block.id)) return;
     // The buttons beside a line are for blocks that a person can move: a cell or a column has none of its own.
-    if (HOLDERS.has(block.kind) && block.kind !== 'table') return;
+    if (isPartOfOther(block)) return;
     const cell = around(block, 'cell');
     if (cell !== activeCell) {
       if (activeCell) {
@@ -1629,7 +1601,7 @@ export default function draw(element, first, send, placePart) {
       return;
     }
     const block = blockAt(event.target);
-    if (!block || (HOLDERS.has(block.kind) && block.kind !== 'table')) return;
+    if (!block || isPartOfOther(block)) return;
     event.preventDefault();
     const box = block.line.getBoundingClientRect();
     const frame = element.getBoundingClientRect();
@@ -1723,11 +1695,9 @@ export default function draw(element, first, send, placePart) {
   // cuts, copies, pastes and corrects the spelling.
   hearText('contextmenu', (event) => {
     const block = blockAt(event.target);
-    if (!block || block.text !== null || (HOLDERS.has(block.kind) && block.kind !== 'table')) return;
+    if (!block || block.text !== null || isPartOfOther(block)) return;
     event.preventDefault();
-    activate(block);
-    placeMenus();
-    tell({ opened: block.id });
+    openMenuOf(block);
   });
   hear(root, 'focusin', (event) => { if (isInPart(event.target)) activate(blockAt(event.target)); });
   hear(root, 'pointermove', (event) => {
@@ -1754,9 +1724,7 @@ export default function draw(element, first, send, placePart) {
     if (!active) return;
     const block = active;
     root.focus({ preventScroll: true });
-    activate(block);
-    placeMenus();
-    tell({ opened: block.id });
+    openMenuOf(block);
   });
   hear(tail, 'click', () => tell('below', { withSelection: false }));
   hear(document, 'selectionchange', selectionChange);

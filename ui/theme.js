@@ -2,6 +2,8 @@
 // colors from them). A file can come from anybody, so a large one stays unread.
 // @contract theme-files
 
+import { make, putFileButton } from './elements.js';
+
 async function read(files, largest) {
   // The program says that a theme has two files.
   if (files.length > 2) return { files: [] };
@@ -20,24 +22,14 @@ async function read(files, largest) {
 }
 
 export default function draw(element, { pick, busy, largest }, send) {
-  const field = document.createElement('input');
-  for (const [name, value] of Object.entries({ type: 'file', accept: '.json', multiple: '', class: 'hidden', 'aria-label': pick })) field.setAttribute(name, value);
-  const button = document.createElement('button');
-  const text = document.createTextNode(pick);
-  button.setAttribute('type', 'button');
-  button.setAttribute('class', 'wide main');
-  button.insertBefore(text, null);
-  button.addEventListener('click', () => field.click());
-  field.addEventListener('change', async () => {
-    const files = [...field.files];
-    if (files.length === 0) return;
+  const button = make('button', { type: 'button', class: 'wide main' }, [pick]);
+  putFileButton(element, button, { name: pick, accept: '.json', multiple: '' }, async (files, field) => {
+    const [text] = button.childNodes;
     text.data = busy;
     send(await read(files, largest));
     // The same files again are another change, after a person corrected them.
     field.value = '';
     text.data = pick;
   });
-  element.insertBefore(button, null);
-  element.insertBefore(field, null);
   return { remove: () => element.replaceChildren() };
 }

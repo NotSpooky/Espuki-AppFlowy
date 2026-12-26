@@ -98,6 +98,19 @@ const cards = (page) => page.all('.bookmark').map((card) => ({
   address: card.querySelector('.bookmark-address').textContent,
 }));
 
+// Shows the address that a person pasted as a bookmark with a title.
+async function bookmark(page, title) {
+  await page.until(() => page.offers('Bookmark'), 'the ways to show it');
+  page.press('Bookmark');
+  await page.until(() => cards(page)[0]?.title === title, 'the preview');
+}
+
+async function openFonts(page) {
+  await page.openSettings();
+  page.press('Fonts of Google');
+  await page.until(() => page.field('Name of a font'), 'the names');
+}
+
 const tests = {
   async 'should ask with encryption and say no more than it has to'() {
     const sites = await world();
@@ -194,9 +207,7 @@ const tests = {
       assert.equal(page.plain(), 'p Before\np <l https://example.com/article:https://example.com/article>');
       writer.press('Enter');
       paste(writer, 'https://example.com/plain');
-      await page.until(() => page.offers('Bookmark'), 'the ways to show it');
-      page.press('Bookmark');
-      await page.until(() => cards(page)[0]?.title === 'Only a title', 'the preview');
+      await bookmark(page, 'Only a title');
       const act = async (name) => {
         await page.openBlockMenu(page.all('.bookmark')[0]);
         page.press(name);
@@ -235,9 +246,7 @@ const tests = {
   async 'should not keep as an image what is none'() {
     await inPage(async (page, writer, folder) => {
       paste(writer, 'https://example.com/liar');
-      await page.until(() => page.offers('Bookmark'), 'the ways to show it');
-      page.press('Bookmark');
-      await page.until(() => cards(page)[0]?.title === 'Liar', 'the preview');
+      await bookmark(page, 'Liar');
       assert.equal(page.all('.bookmark-image').length, 0);
       assert.deepEqual((await readdir(join(folder, 'files'))).filter((name) => /-\d+\./.test(name)), []);
     });
@@ -246,9 +255,7 @@ const tests = {
   async 'should describe a video of YouTube with its title and its image'() {
     await inPage(async (page, writer) => {
       paste(writer, 'https://www.youtube.com/watch?v=abc&t=1');
-      await page.until(() => page.offers('Bookmark'), 'the ways to show it');
-      page.press('Bookmark');
-      await page.until(() => cards(page)[0]?.title === 'A film', 'the preview');
+      await bookmark(page, 'A film');
       assert.deepEqual(cards(page)[0].text, 'Somebody');
     });
   },
@@ -272,10 +279,7 @@ const tests = {
     // The letters after the start of each file, with the look that the page gives them.
     const loaded = () => [...globalThis.document.fonts].map(({ family, bytes, weight, style }) => [family, Buffer.from(bytes).subarray(4).toString(), weight, style].join(' '));
     await inNewPage(async (page, writer, folder) => {
-      page.press('Settings');
-      await page.until(() => page.offers('Fonts of Google'), 'the settings');
-      page.press('Fonts of Google');
-      await page.until(() => page.field('Name of a font'), 'the names');
+      await openFonts(page);
       page.fill('Name of a font', 'lato');
       await page.until(() => page.offers('Lato') && !page.offers('Inter'), 'the names with these letters');
       assert.equal(sites.asked.length, 0);
@@ -314,10 +318,7 @@ const tests = {
 
   async 'should not take as a font what is none'() {
     await inPage(async (page, writer, folder) => {
-      page.press('Settings');
-      await page.until(() => page.offers('Fonts of Google'), 'the settings');
-      page.press('Fonts of Google');
-      await page.until(() => page.field('Name of a font'), 'the names');
+      await openFonts(page);
       page.fill('Name of a font', 'Broken');
       await page.until(() => page.offers('Broken'), 'the name as the person wrote it');
       page.press('Broken');

@@ -23,6 +23,9 @@ export function parts(node, found = []) {
   return found;
 }
 
+// What a person can use in a page: what is open over it, or the page alone.
+export const inFront = (page) => parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
+
 const formOf = (node) => (node === null || node.localName === 'form' ? node : formOf(node.parentNode));
 
 export function use(random, node, others) {

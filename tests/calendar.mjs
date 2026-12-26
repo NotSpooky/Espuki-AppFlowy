@@ -26,6 +26,9 @@ const day = (page, number) => days(page).filter((node) => !node.getAttribute('cl
 const titles = (node) => node.querySelectorAll('.events')[0].querySelectorAll('.card-title').map((title) => title.textContent);
 const all = (page) => days(page).flatMap(titles);
 
+// Presses a day of the month in the panel for a date.
+const pickDay = (page, number) => page.all('.picker-day').filter((node) => !node.getAttribute('class').includes('other-month'))[number - 1].click();
+
 // The page of a row, where a person writes its title and goes back.
 async function name(page, title) {
   await page.until(() => page.field('Title'), 'the page of the row');
@@ -89,7 +92,7 @@ const tests = {
       const cell = () => page.all('.property')[0].querySelector('.value').querySelector('button');
       cell().dispatch('click');
       await page.until(() => page.dialog(), 'the panel of the date');
-      const pick = (number) => page.all('.picker-day').filter((node) => !node.getAttribute('class').includes('other-month'))[number - 1].click();
+      const pick = (number) => pickDay(page, number);
       const looks = (look) => page.all('.picker-day').filter((node) => node.getAttribute('class').includes(look)).map((node) => node.textContent);
       assert.deepEqual(looks('picked'), ['1']);
       page.press('End date');
@@ -136,7 +139,7 @@ const tests = {
       await page.until(() => page.offers('Date'), 'the fields');
       page.press('Date');
       await page.until(() => page.all('.picker').length === 1, 'the calendar of the filter');
-      const pick = (number) => page.all('.picker-day').filter((node) => !node.getAttribute('class').includes('other-month'))[number - 1].click();
+      const pick = (number) => pickDay(page, number);
       pick(12);
       await page.until(() => all(page).join() === 'Middle', 'the rows of one day');
       page.choose('Condition', 'Is between');

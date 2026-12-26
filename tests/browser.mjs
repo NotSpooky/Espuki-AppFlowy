@@ -40,6 +40,31 @@ function helped(page) {
         await page.type(line);
       }
     },
+    // A new calendar with the window of a new row on one of its days.
+    async addEvent() {
+      await page.click('Add a new page');
+      await page.click('css=dialog .actions li:nth-child(4) button');
+      await page.until("document.querySelector('dialog') === null && document.querySelector('.day') !== null", 'the calendar');
+      await page.hover('css=.day:nth-child(12)');
+      await page.click('css=.day:nth-child(12) .new-event');
+      await page.until("document.querySelector('.row-window') !== null", 'the new row');
+    },
+    // Opens a row of a grid, whose button shows under the pointer.
+    async openRow(place) {
+      await page.hover(await page.first('.grid-row', place));
+      await page.click(await page.first('.open-row', place));
+    },
+    // The menu of a sign is right below the caret.
+    async hasMenuBelowCaret(what) {
+      const [caret, menu] = [await page.caret(), await page.first('.panel')];
+      assert(menu.top >= caret.bottom && menu.top - caret.bottom < 12, `The menu of ${what} is at ${menu.top}, and the caret ends at ${caret.bottom}.`);
+      return [caret, menu];
+    },
+    // Drags something and looks at what the page shows before and after the person lets it go.
+    async dragShowing(from, to, read, shown, after) {
+      await page.drag(from, to, { whileHeld: () => this.becomes(read, shown, 'It should show where it goes.') });
+      await this.becomes(read, after, 'It should be where it showed.');
+    },
     // Waits for the program to answer: what a check reads has to become true.
     async becomes(read, expected, what) {
       let given;
@@ -110,8 +135,7 @@ const tests = {
     for (const sign of ['/', '@', ':r']) {
       await page.type(sign);
       await page.until("document.querySelector('.panel') !== null", `the menu of ${sign}`);
-      const [caret, menu] = [await page.caret(), await page.first('.panel')];
-      assert(menu.top >= caret.bottom && menu.top - caret.bottom < 12, `The menu of ${sign} is at ${menu.top}, and the caret ends at ${caret.bottom}.`);
+      const [caret, menu] = await page.hasMenuBelowCaret(sign);
       assert(Math.abs(menu.left - caret.left) < 8 && menu.bottom <= 800);
       if (sign === '/') {
         for (let count = 0; count < 14; count += 1) await page.press('ArrowDown');
@@ -821,12 +845,7 @@ const tests = {
     await page.becomes(cards, ['', 'Card 3 false', 'Card 2 false,Card 1 false', '']);
     assert.equal(await isOpen(), false);
 
-    await page.click('Add a new page');
-    await page.click('css=dialog .actions li:nth-child(4) button');
-    await page.until("document.querySelector('dialog') === null && document.querySelector('.day') !== null", 'the calendar');
-    await page.hover('css=.day:nth-child(12)');
-    await page.click('css=.day:nth-child(12) .new-event');
-    await page.until("document.querySelector('.row-window') !== null", 'the new row');
+    await page.addEvent();
     await addFields('Checkbox');
     await page.until("document.querySelector('.day .event .check') !== null", 'the box of the event');
     // Two quick presses tick the box twice, and the day gets no new row, as it does with two presses beside the event.
@@ -890,10 +909,7 @@ const tests = {
     const cards = () => page.run("[...document.querySelectorAll('.group .cards')].map((group) => [...group.childNodes].filter((card) => card.checkVisibility({ visibilityProperty: true })).map((card) => (card.matches('.going') ? `(${card.textContent})` : card.querySelector('.card-title').textContent)).join())");
     const column = (place) => page.first('.group', place);
     const titled = (name) => page.box(`[...document.querySelectorAll('.card-title')].find((title) => title.textContent === '${name}')`);
-    const drag = async (name, to, shown, after) => {
-      await page.drag(await titled(name), to, { whileHeld: () => page.becomes(cards, shown, 'The card should show where it goes.') });
-      await page.becomes(cards, after, 'The card should be where it showed.');
-    };
+    const drag = async (name, to, shown, after) => page.dragShowing(await titled(name), to, cards, shown, after);
     await page.becomes(cards, ['', 'Card 1,Card 2,Card 3', '', '']);
     const [doing, done] = [await column(2), await column(3)];
     // An empty column, far below its title, and one with a card, far below that card.
@@ -938,10 +954,7 @@ const tests = {
     const titled = (name) => page.box(`[...document.querySelectorAll('.group-name')].find((title) => title.textContent === '${name}')`);
     const over = async (name) => { const { x } = await titled(name); return { x, y: 500 }; };
     const undo = (name = 'Undo') => page.run(`[...document.querySelectorAll('button')].find((node) => node.ariaLabel === '${name}').disabled`);
-    const drag = async (name, to, shown, after) => {
-      await page.drag(await titled(name), to, { whileHeld: () => page.becomes(columns, shown, 'The column should show where it goes.') });
-      await page.becomes(columns, after, 'The column should be where it showed.');
-    };
+    const drag = async (name, to, shown, after) => page.dragShowing(await titled(name), to, columns, shown, after);
     await page.becomes(columns, 'No Status,To Do,Doing,Done');
     // It takes the place of the column under the pointer, to both sides. The one without a value moves too, as in the original.
     await drag('To Do', await over('Doing'), 'No Status,Doing,(To Do),Done', 'No Status,Doing,To Do,Done');
@@ -1110,12 +1123,7 @@ const tests = {
     await page.pause(200);
     assert.deepEqual([await fields(), await page.run("document.activeElement.matches('.cell-input')")], ['Name,Done,Type', true]);
 
-    await page.click('Add a new page');
-    await page.click('css=dialog .actions li:nth-child(4) button');
-    await page.until("document.querySelector('dialog') === null && document.querySelector('.day') !== null", 'the calendar');
-    await page.hover('css=.day:nth-child(12)');
-    await page.click('css=.day:nth-child(12) .new-event');
-    await page.until("document.querySelector('.row-window') !== null", 'the new row');
+    await page.addEvent();
     await page.press('Escape');
     await page.until("document.querySelector('dialog') === null", 'the calendar again');
     const day = () => page.run("[...document.querySelectorAll('.day')].findIndex((each) => each.querySelector('.event') !== null)");
@@ -1190,16 +1198,14 @@ const tests = {
     const page = await open();
     await page.add(GRID, 'Rows');
     const isOpen = () => page.run("[document.querySelector('.row-window')?.open ?? false, document.querySelector('.panel') !== null, document.querySelectorAll('.sheet').length]");
-    await page.hover(await page.first('.grid-row', 0));
-    await page.click(await page.first('.open-row', 0));
+    await page.openRow(0);
     await page.becomes(isOpen, [true, false, 0]);
     // The title has the caret, and Enter goes to the document.
     await page.type('Walk');
     await page.press('Enter');
     await page.type('Water /');
     await page.becomes(isOpen, [true, true, 0]);
-    const [caret, menu] = [await page.caret(), await page.first('.panel')];
-    assert(menu.top >= caret.bottom && menu.top - caret.bottom < 12, `The menu is at ${menu.top}, and the caret ends at ${caret.bottom}.`);
+    await page.hasMenuBelowCaret('/');
     await page.press('Escape');
     await page.becomes(isOpen, [true, false, 0]);
     await page.click(await page.box("document.querySelector('.row-window .row-bar .icon:nth-child(2)')"));
@@ -1210,8 +1216,7 @@ const tests = {
     await page.becomes(isOpen, [false, false, 0]);
     await page.becomes(() => page.run("document.querySelector('.grid-row .cell-text').textContent"), 'Walk');
     // A press beside the window closes it too.
-    await page.hover(await page.first('.grid-row', 0));
-    await page.click(await page.first('.open-row', 0));
+    await page.openRow(0);
     await page.becomes(isOpen, [true, false, 0]);
     await page.click({ x: 20, y: 400 });
     await page.becomes(isOpen, [false, false, 0]);

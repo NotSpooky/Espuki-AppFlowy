@@ -22,6 +22,16 @@ const pasteAt = (writer, text, ...place) => {
   writer.paste(clipboard);
 };
 
+// A document with another one inside, which opens at once and has a name.
+const withPageInside = (act) => inNewPage(async (page, writer) => {
+  page.fill('Page name', 'Outside');
+  await page.until(() => page.tree()[0] === 'Outside', 'the name');
+  await page.insert('new page', 'Document');
+  await page.until(() => page.field('Page name')?.value === '' && page.tree()[1] === ' Untitled', 'the new page');
+  page.fill('Page name', 'Inside');
+  await act(page, writer);
+});
+
 const tests = {
   async 'should name a page with @, and show its new name when it changes'() {
     await inNewPage(async (page, writer) => {
@@ -267,13 +277,7 @@ const tests = {
   },
 
   async 'should put a page in a document, and take it to the trash with its block'() {
-    await inNewPage(async (page, writer) => {
-      page.fill('Page name', 'Outside');
-      await page.until(() => page.tree()[0] === 'Outside', 'the name');
-      await page.insert('new page', 'Document');
-      // The new page opens at once.
-      await page.until(() => page.field('Page name')?.value === '' && page.tree()[1] === ' Untitled', 'the new page');
-      page.fill('Page name', 'Inside');
+    await withPageInside(async (page, writer) => {
       await page.until(() => page.tree()[1] === ' Inside', 'its name');
       page.press('Outside');
       await page.until(() => page.plain() === 'page Inside\np', 'the block of the page');
@@ -291,12 +295,7 @@ const tests = {
   },
 
   async 'should copy a page with the block that shows it, also to another document'() {
-    await inNewPage(async (page, writer) => {
-      page.fill('Page name', 'Outside');
-      await page.until(() => page.tree()[0] === 'Outside', 'the name');
-      await page.insert('new page', 'Document');
-      await page.until(() => page.field('Page name')?.value === '' && page.tree()[1] === ' Untitled', 'the new page');
-      page.fill('Page name', 'Inside');
+    await withPageInside(async (page, writer) => {
       writer.put(0, 0);
       writer.type('Words');
       await page.until(() => page.tree()[1] === ' Inside' && page.plain() === 'p Words', 'its text');

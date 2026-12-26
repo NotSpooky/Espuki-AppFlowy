@@ -80,8 +80,7 @@ const tests = {
   async 'should keep what a person prefers after a restart'() {
     let now = await openNew();
     assert.deepEqual(look(), ['', '16px', '1920px']);
-    now.page.press('Settings');
-    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    await now.page.openSettings();
     now.page.press('Dark');
     now.page.choose('Theme', 'Lavender');
     change(now.page, 'Font Family', 'Noto Serif');
@@ -110,8 +109,7 @@ const tests = {
     const directions = () => now.page.all('.document')[0].querySelectorAll('.line').map((line) => line.getAttribute('dir')).join();
     const colors = () => ['--caret-color', '--selection-color'].map((name) => globalThis.document.documentElement.style.getPropertyValue(name)).join();
     assert.equal(directions(), 'auto,auto');
-    now.page.press('Settings');
-    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    await now.page.openSettings();
     now.page.choose('Text direction', 'Right to left');
     await now.page.until(() => directions() === 'rtl,rtl', 'the lines from the right');
     change(now.page, 'Document cursor color', '#aa0000');
@@ -120,8 +118,7 @@ const tests = {
     now.page.press('Close');
     now = await again(now);
     await now.page.until(() => directions() === 'rtl,rtl' && colors() === '#aa0000,#00aa00', 'the same after a new start');
-    now.page.press('Settings');
-    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    await now.page.openSettings();
     now.page.press('Reset');
     await now.page.until(() => directions() === 'auto,auto' && colors() === ',', 'the usual ones');
     now.page.close();
@@ -130,8 +127,7 @@ const tests = {
 
   async 'should start the weeks of a new calendar with the day that a person chose'() {
     const { app, page } = await openNew();
-    page.press('Settings');
-    await page.until(() => page.has('Appearance'), 'the settings');
+    await page.openSettings();
     page.choose('Start week on', 'Monday');
     await page.until(() => page.field('Font Family') && !page.root.querySelector('[data-waiting]'), 'the answer');
     page.press('Close');
@@ -149,8 +145,7 @@ const tests = {
     await now.page.until(() => now.page.panel('Link to page')?.textContent.includes('Mar 04, 2022'), 'the day in the menu');
     now.page.writer.press('Enter');
     await now.page.until(() => now.page.outline() === 'p @Mar 04, 2022', 'the mention');
-    now.page.press('Settings');
-    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    await now.page.openSettings();
     now.page.choose('Language', 'Deutsch');
     await now.page.until(() => now.page.has('Papierkorb'), 'the texts in German');
     assert.equal(appOf(now.page).getAttribute('lang'), 'de-DE');
@@ -167,8 +162,7 @@ const tests = {
 
   async 'should turn the page around for a language that people write from right to left'() {
     const { app, page } = await openNew();
-    page.press('Settings');
-    await page.until(() => page.has('Appearance'), 'the settings');
+    await page.openSettings();
     page.choose('Language', 'العربية');
     await page.until(() => appOf(page).getAttribute('dir') === 'rtl', 'the page from right to left');
     // To the left, the tree at the right gets wider.
@@ -320,8 +314,7 @@ const tests = {
   async 'should start with new preferences when it cannot read the ones of the disk'() {
     let now = await openNew();
     const { folder } = now.app;
-    now.page.press('Settings');
-    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    await now.page.openSettings();
     now.page.press('Dark');
     await now.page.until(() => appOf(now.page).getAttribute('data-theme') === 'dark', 'the dark theme');
     await leave(now);

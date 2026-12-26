@@ -4,6 +4,8 @@
 // as a whole: each part goes to the browser, which puts them on the disk, and the page waits for the program.
 // @contract media-messages
 
+import { make } from './elements.js';
+
 // The largest file, the size of one that is large, and how many bytes go in each part: the same as in `backend/transfers.espuki`.
 export const LARGEST = 2 * 1024 * 1024 * 1024;
 export const LARGE = 20 * 1024 * 1024;
@@ -155,11 +157,17 @@ export function upload(file, target) {
 export async function save(name, title, tell = null) {
   const address = await load(name, tell);
   if (address === null) return false;
-  const link = document.createElement('a');
-  link.setAttribute('href', address);
-  link.setAttribute('download', title);
-  link.click();
+  make('a', { href: address, download: title }).click();
   return true;
+}
+
+// Lets a button save a file. It says how much of the file is there, and then its own name again or that there is no file.
+export function saveWith(button, { file, name, label, missing }) {
+  button.addEventListener('click', async () => {
+    const [text] = button.childNodes;
+    const isSaved = await save(file, name, (percent) => { text.data = `${percent} %`; });
+    text.data = isSaved ? label : missing;
+  });
 }
 
 export default function draw(element, value, tell) {

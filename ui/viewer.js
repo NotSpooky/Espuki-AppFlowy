@@ -2,29 +2,22 @@
 // It only shows what the page can show already, so the program does not know of it.
 // @contract viewer-words
 
+import { make, makeSignButton } from './elements.js';
 import { load, save } from './media.js';
 
 // The limits of the original (`interactive_image_viewer.dart`), and how much a press changes.
 const [LEAST, MOST, STEP] = [0.5, 5, 0.25];
 
 function buttonOf(label, sign, act) {
-  const button = document.createElement('button');
-  const drawing = document.createElement('span');
-  drawing.setAttribute('class', 'sign');
-  drawing.setAttribute('data-sign', sign);
-  drawing.setAttribute('aria-hidden', 'true');
-  button.insertBefore(drawing, null);
-  for (const [name, value] of Object.entries({ type: 'button', class: 'icon', 'aria-label': label, title: label })) button.setAttribute(name, value);
+  const button = makeSignButton(label, sign);
   button.addEventListener('click', act);
   return button;
 }
 
 // Each image is a file of the workspace, or an address whose image the person asked for.
 export function view(images, first, words) {
-  const box = document.createElement('dialog');
-  const room = document.createElement('div');
-  const image = document.createElement('img');
-  const bar = document.createElement('div');
+  const image = make('img', { draggable: 'false', referrerpolicy: 'no-referrer' });
+  const room = make('div', { class: 'viewer-room' }, [image]);
   const [count, share] = [document.createTextNode(''), document.createTextNode('')];
   let place = first;
   let zoom = 1;
@@ -59,26 +52,17 @@ export function view(images, first, words) {
   const before = buttonOf(words.previousImage, '‹', () => move(-1));
   const after = buttonOf(words.nextImage, '›', () => move(1));
   const keep = buttonOf(words.saveImage, '⤓', () => save(images[place].file, images[place].file));
-  const labelled = (text) => { const node = document.createElement('span'); node.insertBefore(text, null); return node; };
-  const parts = [
+  const labelled = (text) => make('span', {}, [text]);
+  const bar = make('div', { class: 'viewer-bar' }, [
     ...images.length > 1 ? [before, labelled(count), after] : [],
     buttonOf(words.zoomOut, '−', () => resize(zoom - STEP)),
     labelled(share),
     buttonOf(words.zoomIn, '+', () => resize(zoom + STEP)),
     keep,
     buttonOf(words.close, '✕', () => box.close()),
-  ];
-  for (const part of parts) bar.insertBefore(part, null);
-  box.setAttribute('class', 'viewer');
-  box.setAttribute('aria-label', words.image);
-  room.setAttribute('class', 'viewer-room');
-  bar.setAttribute('class', 'viewer-bar');
-  image.setAttribute('draggable', 'false');
-  image.setAttribute('referrerpolicy', 'no-referrer');
+  ]);
+  const box = make('dialog', { class: 'viewer', 'aria-label': words.image }, [room, bar]);
   image.addEventListener('load', () => resize(zoom));
-  room.insertBefore(image, null);
-  box.insertBefore(room, null);
-  box.insertBefore(bar, null);
 
   box.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

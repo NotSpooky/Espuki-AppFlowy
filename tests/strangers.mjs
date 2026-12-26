@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { leave, newFolder, openNew, openPage, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
 import { changeKeptFile } from './tools/kept_files.mjs';
-import { parts, randomFrom, use, write } from './tools/presses.mjs';
+import { inFront, randomFrom, use, write } from './tools/presses.mjs';
 import { zip } from './tools/zip.mjs';
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -74,7 +74,7 @@ async function madeWorkspace(seed) {
   await page.until(() => page.fields().includes('Due'), 'the database');
   await page.settled();
   for (let turn = 0; turn < 60; turn += 1) {
-    const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all((node) => node.localName === 'article')[0]);
+    const found = inFront(page);
     use(random, found[random(found.length)], found.filter((node) => node.getAttribute('draggable') === 'true'));
     await page.apart();
   }
@@ -158,7 +158,7 @@ async function lookAround(random, app, page, seed) {
     await page.settled();
     isAlive();
     for (let press = 0; press < 5; press += 1) {
-      const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
+      const found = inFront(page);
       if (found.length > 0) use(random, found[random(found.length)], found);
       await page.apart();
       isAlive();
@@ -222,7 +222,7 @@ async function withChangedMessages(seeds, share) {
     await page.settled();
     for (let turn = 0; turn < 60; turn += 1) {
       const names = page.all('.page-name');
-      const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all((node) => node.localName === 'article')[0] ?? page.root);
+      const found = inFront(page);
       const kind = random(12);
       if (kind === 0) names[random(names.length)]?.dispatch('click');
       else if (page.dialog() || kind < 6) { if (found.length > 0) use(random, found[random(found.length)], found); }

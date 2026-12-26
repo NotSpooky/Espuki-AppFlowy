@@ -86,6 +86,17 @@ async function onlyInPage(prepare) {
   await app.stop();
 }
 
+// The files of an app that has a reminder of yesterday, which nobody read.
+async function folderWithReminder() {
+  const { app, page } = await openNew();
+  await page.addEmpty();
+  await nameDay(page, page.writer, clockIn(-26 * 60 * MINUTE).day);
+  page.choose('Reminder', 'On day of event (09:00)');
+  await page.until(() => count(page) === '1', 'the unread reminder');
+  await leave({ app, page });
+  return app.folder;
+}
+
 const tests = {
   async 'should show a day with its time'() {
     const { day } = clockIn(0);
@@ -316,16 +327,9 @@ const tests = {
 
   // After somebody changed the file by hand.
   async 'should have a reminder once when the file has it two times'() {
-    const { day } = clockIn(-26 * 60 * MINUTE);
-    let { app, page } = await openNew();
-    const { folder } = app;
-    await page.addEmpty();
-    await nameDay(page, page.writer, day);
-    page.choose('Reminder', 'On day of event (09:00)');
-    await page.until(() => count(page) === '1', 'the unread reminder');
-    await leave({ app, page });
+    const folder = await folderWithReminder();
     await changeKeptFile(join(folder, 'reminders.txt'), ([, reminders]) => { reminders.push({ ...reminders[0], state: 'read' }); });
-    ({ app, page } = await openApp(folder));
+    const { app, page } = await openApp(folder);
     await page.until(() => page.plain().includes('⏰'), 'the page with the reminder');
     // The last one of both counts, so nothing is unread.
     assert.equal(count(page), '');
@@ -341,17 +345,10 @@ const tests = {
   },
 
   async 'should find the reminders again when it cannot read their list'() {
-    const { day } = clockIn(-26 * 60 * MINUTE);
-    let { app, page } = await openNew();
-    const { folder } = app;
-    await page.addEmpty();
-    await nameDay(page, page.writer, day);
-    page.choose('Reminder', 'On day of event (09:00)');
-    await page.until(() => count(page) === '1', 'the unread reminder');
-    await leave({ app, page });
+    const folder = await folderWithReminder();
     const damaged = (await readFile(join(folder, 'reminders.txt'), 'utf8')).replace('unread', 'lost');
     await writeFile(join(folder, 'reminders.txt'), damaged);
-    ({ app, page } = await openApp(folder));
+    const { app, page } = await openApp(folder);
     await page.until(() => page.has('The app could not read your reminders'), 'the notice');
     // The page that opens first is the one with the reminder.
     await page.until(() => count(page) === '1', 'the reminder of the open page');

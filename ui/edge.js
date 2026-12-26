@@ -4,6 +4,7 @@
 // @contract tree-edge
 
 import { wayOf } from './direction.js';
+import { make } from './elements.js';
 
 // How far an arrow moves an edge.
 const STEP = 16;
@@ -12,10 +13,7 @@ export const between = (least, most, value) => Math.min(most, Math.max(least, va
 
 // A new edge, with its name for a person who does not see it and the widths that it can give.
 export function newEdge(name, [least, most], more = '') {
-  const edge = document.createElement('span');
-  const attributes = { class: `edge ${more}`.trim(), role: 'separator', tabindex: '0', title: name, 'aria-orientation': 'vertical', 'aria-label': name, 'aria-valuemin': least, 'aria-valuemax': most };
-  for (const [attribute, value] of Object.entries(attributes)) edge.setAttribute(attribute, String(value));
-  return edge;
+  return make('span', { class: `edge ${more}`.trim(), role: 'separator', tabindex: '0', title: name, 'aria-orientation': 'vertical', 'aria-label': name, 'aria-valuemin': least, 'aria-valuemax': most });
 }
 
 // Lets a person move the edges inside an element. `take` says what one of them changes, or gives `null` for the edge of something else:

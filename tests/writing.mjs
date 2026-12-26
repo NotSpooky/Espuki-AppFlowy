@@ -16,6 +16,8 @@ const styled = (html, text) => {
   return clipboard;
 };
 
+const hasToolbar = (page) => page.until(() => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1, 'the toolbar');
+
 const tests = {
   async 'should keep what a person types at full speed'() {
     await inNewPage(async (page, writer) => {
@@ -103,7 +105,7 @@ const tests = {
       writer.type('second');
       await page.shows('p first\np second|');
       writer.put(0, 2, 1, 3);
-      await page.until(() => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1, 'the toolbar');
+      await hasToolbar(page);
       page.press('Italic');
       await page.shows('p fi<i:rst>\np <i:sec|>ond');
       page.press('Color');
@@ -125,7 +127,7 @@ const tests = {
       };
       writer.type('some words');
       writer.put(0, 5, 0, 10);
-      await page.until(() => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1, 'the toolbar');
+      await hasToolbar(page);
       await openColors();
       assert.equal(page.field(opacity).value, '100');
       // Without a color, the opacity waits for one.
@@ -199,7 +201,7 @@ const tests = {
     await inNewPage(async (page, writer) => {
       writer.type('a link');
       writer.put(0, 2, 0, 6);
-      await page.until(() => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1, 'the toolbar');
+      await hasToolbar(page);
       page.press('Link');
       await page.until(() => page.field('Link'), 'the field');
       page.fill('Link', 'javascript:alert(1)').parentNode.dispatch('submit');
@@ -342,12 +344,7 @@ const tests = {
       await page.shows('p one\nn |');
       writer.type('two');
       await page.shows('p one\nn two|');
-      const grip = page.button('Click to open menu. Drag to move');
-      const [first] = page.all((node) => node.getAttribute('class') === 'line');
-      grip.dispatch('dragstart', { dataTransfer: new Clipboard() });
-      first.dispatch('dragover', { clientY: 21, clientX: 20 });
-      first.dispatch('drop');
-      grip.dispatch('dragend');
+      page.dragToTop();
       await page.shows('n two|\np one');
     });
   },

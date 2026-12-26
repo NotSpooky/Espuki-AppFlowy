@@ -15,6 +15,16 @@ const list = async (page, name = 'AppFlowy') => {
   page.press(name);
   await page.until(() => page.offers('Create workspace'), 'the workspaces');
 };
+// Opens the first workspace of the list.
+const openFirst = async (page, name) => {
+  await list(page, name);
+  page.all('.option-row')[0].querySelector('button').dispatch('click');
+};
+// A new workspace from the open list, which opens at once.
+const create = async (page) => {
+  page.press('Create workspace');
+  await page.until(() => page.tree().join() === 'Getting started' && page.outline().startsWith('h1 Welcome') && !page.dialog(), 'the new workspace');
+};
 // Every file of a folder with its content.
 const contents = async (folder) => {
   const names = (await readdir(folder, { recursive: true, withFileTypes: true })).filter((file) => file.isFile()).map((file) => join(file.parentPath, file.name));
@@ -38,8 +48,7 @@ const tests = {
     page.fill('Page name', 'At home');
     await page.until(() => page.tree().join() === 'At home', 'its name');
     await list(page);
-    page.press('Create workspace');
-    await page.until(() => page.tree().join() === 'Getting started' && !page.dialog(), 'the second workspace');
+    await create(page);
     page.fill('Page name', 'At work');
     await page.until(() => page.tree().join() === 'At work', 'its name');
     await leave({ app, page });
@@ -48,8 +57,7 @@ const tests = {
     ({ app, page } = await openApp(after));
     await page.until(() => page.tree().join() === 'At work', 'the second workspace in its new place');
     assert(!page.has('are not in their folder'));
-    await list(page);
-    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await openFirst(page);
     await page.until(() => page.tree().join() === 'At home', 'the first one in its new place');
     assert(!await isThere(before));
     await leave({ app, page });
@@ -63,12 +71,10 @@ const tests = {
     let { app, page } = await openApp(home);
     await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
     await list(page);
-    page.press('Create workspace');
-    await page.until(() => page.tree().join() === 'Getting started' && !page.dialog(), 'the second workspace');
+    await create(page);
     page.fill('Page name', 'The second');
     await page.until(() => page.tree().join() === 'The second', 'its name');
-    await list(page);
-    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await openFirst(page);
     await page.until(() => page.tree().join() === 'Getting started', 'the first workspace');
     page.fill('Page name', 'The first');
     await page.until(() => page.tree().join() === 'The first', 'its name');
@@ -114,8 +120,7 @@ const tests = {
     page.writer.type('In the first one');
     await page.shows('p In the first one|');
     await list(page);
-    page.press('Create workspace');
-    await page.until(() => page.outline().startsWith('h1 Welcome') && page.tree().length === 1, 'the new workspace');
+    await create(page);
     await list(page);
     page.press('Rename workspace');
     await page.until(() => page.field('Rename workspace'), 'its name');
@@ -272,8 +277,7 @@ const tests = {
     const { folder } = app;
     const add = async (now, title) => {
       await list(page, now);
-      page.press('Create workspace');
-      await page.until(() => page.outline().startsWith('h1 Welcome') && !page.dialog(), 'a new workspace');
+      await create(page);
       await list(page);
       page.press('Rename workspace');
       await page.until(() => page.field('Rename workspace'), 'its name');
@@ -353,12 +357,10 @@ const tests = {
     let { app, page } = await openNew();
     const { folder } = app;
     await list(page);
-    page.press('Create workspace');
-    await page.until(() => page.outline().startsWith('h1 Welcome') && !page.dialog(), 'the new workspace');
+    await create(page);
     const [name] = await readdir(join(folder, 'workspaces'));
     const path = join(folder, 'workspaces', name);
-    await list(page);
-    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await openFirst(page);
     await page.until(() => !page.dialog(), 'the first workspace');
     await leave({ app, page });
     // Another program uses the folder as its own.
@@ -437,10 +439,8 @@ const tests = {
     const { app, page } = await openNew();
     const { folder } = app;
     await list(page);
-    page.press('Create workspace');
-    await page.until(() => page.outline().startsWith('h1 Welcome') && !page.dialog(), 'the new workspace');
-    await list(page);
-    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await create(page);
+    await openFirst(page);
     await page.until(() => !page.dialog(), 'the first workspace');
     await rm(join(folder, 'workspaces'), { recursive: true });
     await list(page);

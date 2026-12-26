@@ -33,6 +33,34 @@ async function option(page, row, name, text) {
 
 const rowFiles = async (folder) => (await readdir(join(folder, 'rows'))).sort();
 
+// Another view of the open database.
+async function addBoard(page) {
+  page.press('New view');
+  await page.until(() => page.dialog(), 'the kinds of view');
+  page.press('Board');
+  await page.until(() => page.board().length > 0, 'the board');
+}
+
+async function addField(page, kind) {
+  page.press('New property');
+  await page.until(() => page.has('Numbers'), 'the types');
+  page.press(kind);
+  await page.until(() => page.fields().includes(kind), `the field ${kind}`);
+}
+
+// A grid with the document of a new row open, after somebody wrote in it.
+async function withWrittenRow() {
+  const now = await withNew('Grid');
+  const { page } = now;
+  page.press('New row');
+  await page.until(() => page.rows().length === 4, 'the new row');
+  page.press('Open as a page', 3);
+  await page.until(() => page.field('Name'), 'the page of the row');
+  page.writer.put(0, 0);
+  page.writer.type('Words');
+  return now;
+}
+
 const tests = {
   // On a slow computer the page can hear a second press before it shows what the first one opened.
   async 'should have only the last thing that two quick presses open'() {
@@ -215,13 +243,7 @@ const tests = {
   },
 
   async 'should take back a new row after a person wrote in its document, and give it again with the text'() {
-    const { page, app } = await withNew('Grid');
-    page.press('New row');
-    await page.until(() => page.rows().length === 4, 'the new row');
-    page.press('Open as a page', 3);
-    await page.until(() => page.field('Name'), 'the page of the row');
-    page.writer.put(0, 0);
-    page.writer.type('Words');
+    const { page, app } = await withWrittenRow();
     await page.shows('p Words|');
     const back = async () => {
       page.goBack();
@@ -240,13 +262,7 @@ const tests = {
   },
 
   async 'should go on after the trash deleted the text of a row that is gone, or a page, right after somebody wrote it'() {
-    const { page, app } = await withNew('Grid');
-    page.press('New row');
-    await page.until(() => page.rows().length === 4, 'the new row');
-    page.press('Open as a page', 3);
-    await page.until(() => page.field('Name'), 'the page of the row');
-    page.writer.put(0, 0);
-    page.writer.type('Words');
+    const { page, app } = await withWrittenRow();
     await page.settled();
     page.goBack();
     await page.until(() => page.grid && !page.field('Name'), 'the grid');
@@ -265,10 +281,7 @@ const tests = {
     await inMenu(page, 'Untitled', 'Delete');
     page.press('Trash');
     await page.until(() => page.offers('Delete All'), 'the page in the trash');
-    page.press('Delete All');
-    await page.until(() => page.has('This action cannot be undone'), 'the question');
-    page.press('Delete All', -1);
-    await page.until(() => page.has('No pages or spaces in Trash'), 'an empty trash');
+    await page.emptyTrash();
     await new Promise((resolve) => { setTimeout(resolve, 2600); });
     assert(!page.has('The last changes are not saved.'));
     await app.stop();
@@ -328,12 +341,7 @@ const tests = {
 
   async 'should write times, and move tasks, sorts and views'() {
     const { page, app } = await withNew('Grid');
-    const add = async (kind) => {
-      page.press('New property');
-      await page.until(() => page.has('Numbers'), 'the types');
-      page.press(kind);
-      await page.until(() => page.fields().includes(kind), `the field ${kind}`);
-    };
+    const add = (kind) => addField(page, kind);
     await add('Time');
     await page.writeInCell(0, 'Time', '90');
     await page.until(() => page.cell(0, 'Time').textContent === '1h 30m', 'the time in hours and minutes');
@@ -360,10 +368,7 @@ const tests = {
     await page.until(() => tasks() === 'Two,One', 'all the tasks');
     page.press('Close');
     await page.until(() => !page.dialog(), 'no panel');
-    page.press('New view');
-    await page.until(() => page.dialog(), 'the kinds of view');
-    page.press('Board');
-    await page.until(() => page.board().length > 0, 'the board');
+    await addBoard(page);
     const views = () => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'view').map((node) => node.childNodes.at(-1).data ?? node.childNodes.at(-1).textContent).join();
     assert.equal(views(), 'Grid,Board');
     page.press('Board');
@@ -382,12 +387,7 @@ const tests = {
       page.press('Close');
       await page.until(() => !page.dialog(), 'no panel');
     };
-    const add = async (kind) => {
-      page.press('New property');
-      await page.until(() => page.has('Numbers'), 'the types');
-      page.press(kind);
-      await page.until(() => page.fields().includes(kind), `the field ${kind}`);
-    };
+    const add = (kind) => addField(page, kind);
     const openField = async (name) => {
       page.press(name);
       await page.until(() => title() === name, `the panel of ${name}`);
@@ -554,10 +554,7 @@ const tests = {
     await rightClick(page.all('.view')[0], 'Edit View');
     await rightClick(page.all('.row').find((node) => node.textContent.includes('Getting started')), 'Getting started');
     // The menu of another view opens the view too.
-    page.press('New view');
-    await page.until(() => page.dialog(), 'the kinds of view');
-    page.press('Board');
-    await page.until(() => page.board().length > 0, 'the board');
+    await addBoard(page);
     page.all('.view')[0].dispatch('contextmenu');
     await page.until(() => page.grid && page.field('View name')?.value === 'Grid', 'the menu of the grid');
     page.press('Close');
@@ -572,10 +569,7 @@ const tests = {
     const { page, app } = await withNew('Grid');
     await page.writeInCell(0, 'Name', 'One');
     await option(page, 0, 'Type', 'Tool');
-    page.press('New view');
-    await page.until(() => page.dialog(), 'the kinds of view');
-    page.press('Board');
-    await page.until(() => page.board().length > 0, 'the board');
+    await addBoard(page);
     assert.deepEqual(page.board(), ['No Type: Untitled: Untitled', 'Tool: One']);
     page.press('Grid');
     await page.until(() => page.grid, 'the grid');

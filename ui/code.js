@@ -29,10 +29,9 @@ function rangesIn(element, from, lines) {
   const whole = texts.map(({ data }) => data).join('');
   const found = [];
   let start = 0;
-  for (let line = 0; line < from; line += 1) {
-    start = whole.indexOf('\n', start) + 1;
-    if (start === 0) return found;
-  }
+  // Whether there is another line, whose start is then the one of what comes next.
+  const goOn = () => { start = whole.indexOf('\n', start) + 1; return start > 0; };
+  for (let line = 0; line < from; line += 1) if (!goOn()) return found;
   // The text with a place, which only goes forward.
   let [now, before] = [0, 0];
   const placeOf = (place) => {
@@ -51,8 +50,7 @@ function rangesIn(element, from, lines) {
       }
       place = end;
     }
-    start = whole.indexOf('\n', start) + 1;
-    if (start === 0) return found;
+    if (!goOn()) return found;
   }
   return found;
 }

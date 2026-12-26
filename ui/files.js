@@ -3,6 +3,7 @@
 
 import { readArchive, TOO_LARGE } from './archive.js';
 import { pasted } from './clipboard.js';
+import { make, makeMenuButton, putFileButton } from './elements.js';
 import { upload } from './media.js';
 
 // The largest file, and how many letters go in one message, since the program takes at most 1 MiB in each one.
@@ -76,48 +77,19 @@ async function read(file, send) {
   for (const part of partsOf(file.name, text)) send({ part });
 }
 
-// A button like the others of a menu, with a sign that `ui/signs.css` draws.
-function button(name, sign) {
-  const made = document.createElement('button');
-  made.setAttribute('type', 'button');
-  made.setAttribute('class', 'wide');
-  const [place, drawing] = [document.createElement('span'), document.createElement('span')];
-  place.setAttribute('class', 'action-icon');
-  drawing.setAttribute('class', 'sign');
-  drawing.setAttribute('data-sign', sign);
-  drawing.setAttribute('aria-hidden', 'true');
-  place.insertBefore(drawing, null);
-  made.insertBefore(place, null);
-  made.insertBefore(document.createTextNode(name), null);
-  return made;
-}
-
 function pick(element, { pick: name, busy, accept }, send) {
-  const field = document.createElement('input');
-  field.setAttribute('type', 'file');
-  field.setAttribute('accept', accept);
-  field.setAttribute('class', 'hidden');
-  field.setAttribute('aria-label', name);
-  const chooser = button(name, '⤒');
-  chooser.addEventListener('click', () => field.click());
-  field.addEventListener('change', () => {
-    const [file] = field.files;
-    if (file === undefined) return;
+  const chooser = makeMenuButton(name, '⤒');
+  putFileButton(element, chooser, { name, accept }, ([file]) => {
     chooser.childNodes[1].data = busy;
     read(file, send);
   });
-  element.insertBefore(chooser, null);
-  element.insertBefore(field, null);
 }
 
 function save(element, { name, type, text, save: label }) {
-  const saver = button(label, '⤓');
+  const saver = makeMenuButton(label, '⤓');
   saver.addEventListener('click', () => {
-    const link = document.createElement('a');
     const address = URL.createObjectURL(new Blob([text], { type }));
-    link.setAttribute('href', address);
-    link.setAttribute('download', name);
-    link.click();
+    make('a', { href: address, download: name }).click();
     // The browser reads the address after this.
     setTimeout(() => URL.revokeObjectURL(address), 60_000);
   });

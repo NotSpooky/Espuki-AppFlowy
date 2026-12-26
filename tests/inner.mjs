@@ -90,12 +90,7 @@ const tests = {
       const { grid } = page;
       // The buttons beside the block are there while a pointer is over its database.
       page.cell(0, 'Name').dispatch('pointermove', { pointerType: 'mouse' });
-      const grip = page.button('Click to open menu. Drag to move');
-      const [first] = page.all((node) => node.getAttribute('class') === 'line');
-      grip.dispatch('dragstart', { dataTransfer: new Clipboard() });
-      first.dispatch('dragover', { clientY: 21, clientX: 20 });
-      first.dispatch('drop');
-      grip.dispatch('dragend');
+      page.dragToTop();
       await page.until(() => page.plain() === 'database\np Before\np', 'the block before the text');
       assert.equal(page.grid, grid);
       assert(page.all('.document')[0].contains(grid));

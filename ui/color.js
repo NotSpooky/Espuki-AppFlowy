@@ -2,17 +2,18 @@
 // (`ColorWidget` in `backend/menu_parts.espuki`). It sends `#a34afd`, or `#a34afd80` for one that shows the page.
 // @contract color-widget
 
+import { make, makeSign } from './elements.js';
+
 // Below this, nobody could read a text in the color.
 const LEAST = 10;
 
 export default function draw(element, first, send) {
-  const swatch = document.createElement('label');
-  const sign = document.createElement('span');
-  const picker = document.createElement('input');
-  const share = document.createElement('label');
+  const picker = make('input', { type: 'color' });
+  const swatch = make('label', { class: 'swatch own-color' }, [makeSign('+'), picker]);
   const name = document.createTextNode('');
-  const slider = document.createElement('input');
+  const slider = make('input', { type: 'range', min: LEAST, max: 100, step: 5 });
   const percent = document.createTextNode('');
+  const share = make('label', { class: 'opacity' }, [make('span', {}, [name]), slider, make('output', {}, [percent])]);
 
   const show = () => { percent.data = `${slider.value} %`; };
   // The slider changes the color that is there. Without one, it waits for the color.
@@ -37,23 +38,9 @@ export default function draw(element, first, send) {
   }
 
   element.setAttribute('class', 'own-color-row');
-  swatch.setAttribute('class', 'swatch own-color');
-  sign.setAttribute('class', 'sign');
-  sign.setAttribute('data-sign', '+');
-  sign.setAttribute('aria-hidden', 'true');
-  picker.setAttribute('type', 'color');
-  share.setAttribute('class', 'opacity');
-  for (const [key, value] of Object.entries({ type: 'range', min: LEAST, max: 100, step: 5 })) slider.setAttribute(key, String(value));
   picker.addEventListener('change', tell);
   slider.addEventListener('input', show);
   slider.addEventListener('change', () => { if (hasColor) tell(); });
-  swatch.insertBefore(sign, null);
-  swatch.insertBefore(picker, null);
-  for (const [tag, text] of [['span', name], [null, slider], ['output', percent]]) {
-    const node = tag === null ? text : document.createElement(tag);
-    if (tag !== null) node.insertBefore(text, null);
-    share.insertBefore(node, null);
-  }
   element.insertBefore(swatch, null);
   element.insertBefore(share, null);
   update(first);

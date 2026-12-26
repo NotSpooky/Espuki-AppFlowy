@@ -10,7 +10,7 @@ import { mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { find, findAll, openDocument, Writer } from './dom.mjs';
+import { Clipboard, find, findAll, openDocument, Writer } from './dom.mjs';
 import { eventually } from './waiting.mjs';
 
 // The program that the tests of a file use, the first argument after its name.
@@ -289,6 +289,22 @@ function page(root, streams, told, options, show) {
       this.press('Click to open menu. Drag to move');
       await this.until(() => this.panel('Actions of the block'), 'the menu of the block');
     },
+    // Moves the block beside the pointer before the first one, with the button beside it.
+    dragToTop() {
+      const grip = this.button('Click to open menu. Drag to move');
+      const [first] = all((node) => node.getAttribute('class') === 'line');
+      grip.dispatch('dragstart', { dataTransfer: new Clipboard() });
+      first.dispatch('dragover', { clientY: 21, clientX: 20 });
+      first.dispatch('drop');
+      grip.dispatch('dragend');
+    },
+    // Deletes what is in the trash, which the page shows.
+    async emptyTrash() {
+      this.press('Delete All');
+      await this.until(() => this.has('This action cannot be undone'), 'the question');
+      this.press('Delete All', -1);
+      await this.until(() => this.has('No pages or spaces in Trash'), 'an empty trash');
+    },
     // From the page of a row to the view where it was.
     goBack() { all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? node.textContent).startsWith('Back to'))[0].dispatch('click'); },
     // Gives some files to the app, as a person who chooses them for a new page.
@@ -318,9 +334,11 @@ function page(root, streams, told, options, show) {
       return field;
     },
     // The names in the tree, with a space for each page around them.
-    // One of the pages of the settings.
+    // The settings, and one of their pages.
     async openSettings(name) {
       this.press('Settings');
+      await this.until(() => this.has('Appearance'), 'the settings');
+      if (name === undefined) return;
       const item = () => this.dialog()?.querySelector('.settings-pages')?.querySelectorAll('button').find((one) => one.textContent === name);
       await this.until(() => item() !== undefined, 'the settings');
       item().dispatch('click');

@@ -291,6 +291,7 @@ espuki-html, and `tauri`, the messages of the window from espuki-tauri. `espuki 
 | --- | --- |
 | `editor.js` | Draws the document, and says what a person typed, selected, pasted or dragged |
 | `code.js` | Paints the colors of code over its text, and finds which lines of it a person sees |
+| `elements.js` | Makes the elements that the other scripts put in the page: buttons, signs, images and what opens a file |
 | `letters.js` | Positions that count characters, as in the program |
 | `logo.svg`, `logo-letters.svg` | The logo of the original: its colors, and its letters, which have the color of the text |
 | `icons.svg` | The drawings of the icon set, the free set "Core Solid" of Streamline (CC BY 4.0) |
