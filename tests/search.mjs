@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { inMenu, inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { eventually } from './tools/waiting.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -197,7 +198,7 @@ const tests = {
       page.press('Close');
       await page.until(() => !page.dialog(), 'no search');
     });
-    for (let turn = 0; turn < 200 && searching(left).length > 0; turn += 1) await new Promise((resolve) => { setTimeout(resolve, 10); });
+    await eventually(() => searching(left).length === 0);
     assert.deepEqual(searching(left), []);
   },
 

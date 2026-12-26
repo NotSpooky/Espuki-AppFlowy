@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { find, findAll, openDocument, Writer } from './dom.mjs';
+import { eventually } from './waiting.mjs';
 
 // The folders of a test go away when it ends, also the ones that it made read-only.
 const folders = new Set();
@@ -265,11 +266,8 @@ function page(root, streams, told, options, show) {
     outline: () => outline(find(root, (node) => node.getAttribute?.('class') === 'document')),
     // The same without the caret.
     plain() { return withoutCaret(this.outline()); },
-    async until(isTrue, what) {
-      for (let turn = 0; turn < 1000; turn += 1) {
-        if (isTrue()) return;
-        await new Promise((resolve) => { setTimeout(resolve, 5); });
-      }
+    async until(isTrue, what, options) {
+      if (await eventually(isTrue, options)) return;
       assert.fail(`This did not happen: ${what}. The page: ${this.outline()}\n${root.textContent.slice(0, 1000)}`);
     },
     async shows(expected) {

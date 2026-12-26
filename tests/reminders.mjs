@@ -9,6 +9,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { changeKeptFile } from './tools/kept_files.mjs';
 import { inMenu, inNewPage, newFolder, openPage, programFolder, runTests, start } from './tools/app.mjs';
+import { eventually } from './tools/waiting.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -69,10 +70,8 @@ async function remind(page, day, time) {
 }
 
 const CAME = 'Remember to check this';
-async function hasCome(page) {
-  for (let turn = 0; turn < 24 && !page.has(CAME); turn += 1) await page.until(() => page.has(CAME), 'the reminder').catch(() => {});
-  assert(page.has(CAME));
-}
+// The minute of a reminder is at most two minutes away.
+const hasCome = (page) => page.until(() => page.has(CAME), 'the reminder', { time: 180_000 });
 
 // A reminder comes, and the program of the desktop does not hear about it.
 async function onlyInPage(prepare) {
@@ -265,7 +264,7 @@ const tests = {
     const text = () => readFile(said, 'utf8').catch(() => '');
     await hasCome(page);
     let now = '';
-    for (let turn = 0; turn < 400 && now === ''; turn += 1) { await new Promise((resolve) => { setTimeout(resolve, 10); }); now = await text(); }
+    await eventually(async () => { now = await text(); return now.endsWith('\n'); });
     // The text cannot be an option of the program, and its marks are only letters.
     assert.deepEqual(now.split('\n'), ['--app-name=AppFlowy', '--', 'Reminder', `-i &lt;b&gt;1 &amp; 2 @${friendly(day)} ${time}`, '']);
     page.close();

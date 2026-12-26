@@ -9,6 +9,7 @@ import { newFolder, outline, run, runTests } from './tools/app.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Clipboard, Writer, find, findAll, openDocument } from './tools/dom.mjs';
+import { eventually } from './tools/waiting.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -53,8 +54,7 @@ async function openWindow(folder) {
     writer: new Writer(root),
     outline: () => outline(find(root, (node) => node.getAttribute?.('class') === 'document')),
     async until(isTrue, what) {
-      for (let turn = 0; turn < 1000 && !isTrue(); turn += 1) await new Promise((resolve) => { setTimeout(resolve, 5); });
-      assert(isTrue(), `This did not happen: ${what}. The page: ${root.textContent.slice(0, 500)}`);
+      assert(await eventually(isTrue), `This did not happen: ${what}. The page: ${root.textContent.slice(0, 500)}`);
     },
     // The window closes, and the program has time to end by itself.
     close: () => new Promise((resolve) => {

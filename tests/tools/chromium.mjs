@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { eventually } from './waiting.mjs';
 
 const pause = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const KEYS = {
@@ -24,11 +25,11 @@ export async function openBrowser() {
   const profile = mkdtempSync(join(tmpdir(), 'chromium-'));
   const child = spawn(process.env.CHROMIUM, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
   let port;
-  for (let turn = 0; port === undefined; turn += 1) {
-    if (turn > 200) throw new Error('Chromium did not start.');
-    await pause(50);
+  const hasStarted = () => {
     try { port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n'); } catch { /* It is starting. */ }
-  }
+    return port !== undefined;
+  };
+  if (!await eventually(hasStarted, { pause: 50 })) throw new Error('Chromium did not start.');
   const socket = new WebSocket(`ws://127.0.0.1:${port[0]}${port[1]}`);
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
   let last = 0;
@@ -95,14 +96,14 @@ export async function openBrowser() {
       const node = seen.find((node) => !placeOf(node).isCovered) ?? seen[0];
       return node ? placeOf(node) : null;
     })()`);
-    const until = async (code, what = code, time = 5000) => {
-      for (const end = Date.now() + time; Date.now() < end; await pause(30)) if (await run(code)) return;
-      throw new Error(`This did not happen: ${what}`);
+    const until = async (code, what = code) => {
+      if (!await eventually(() => run(code), { pause: 30 })) throw new Error(`This did not happen: ${what}`);
     };
     const mouse = (type, x, y, more = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !more.buttons ? 'none' : 'left', clickCount: 1, ...more });
     const where = async (what) => {
-      for (const end = Date.now() + 4000; Date.now() < end; await pause(50)) { const found = await find(what); if (found) return found; }
-      throw new Error(`Nothing to press: ${what}`);
+      let found = null;
+      if (!await eventually(async () => { found = await find(what); return found; }, { pause: 50 })) throw new Error(`Nothing to press: ${what}`);
+      return found;
     };
     return {
       send, run, find, where, until, problems, resize, dark, pause,

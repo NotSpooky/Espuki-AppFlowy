@@ -7,6 +7,7 @@ import { access, chmod, mkdir, readdir, readFile, readlink, rm, symlink, writeFi
 import { join } from 'node:path';
 import { newFolder, openPage, programFolder, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
+import { eventually } from './tools/waiting.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -343,7 +344,7 @@ const tests = {
     await page.until(() => page.offers('Choose a folder'), 'the question');
     const press = async () => {
       page.press('Choose a folder');
-      for (let turn = 0; turn < 400 && !(await isThere(asked)); turn += 1) await new Promise((resolve) => { setTimeout(resolve, 5); });
+      await eventually(() => isThere(asked));
       await page.settled();
       await page.until(() => !page.button('Choose a folder').hasAttribute('disabled'), 'the end of the dialog');
     };

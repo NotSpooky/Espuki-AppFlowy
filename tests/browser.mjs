@@ -564,7 +564,7 @@ try {
     const open = async (options) => {
       const page = helped(await browser.page(app.line.replace('Open ', ''), options));
       pages.push(page);
-      await page.until("document.querySelector('.app .document, .app .grid') !== null", 'the app', 10_000);
+      await page.until("document.querySelector('.app .document, .app .grid') !== null", 'the app');
       return page;
     };
     try {

@@ -8,6 +8,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Clipboard } from './tools/dom.mjs';
 import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { eventually } from './tools/waiting.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -79,7 +80,7 @@ const tests = {
       assert.deepEqual(await sizes(), [300, 400, 500]);
       page.press('Move up: Image 3');
       await page.until(() => small().length === 3, 'the images again');
-      for (let turn = 0; turn < 100 && String(await sizes()) !== '300,500,400'; turn += 1) await new Promise((resolve) => { setTimeout(resolve, 10); });
+      await eventually(async () => String(await sizes()) === '300,500,400');
       assert.deepEqual(await sizes(), [300, 500, 400]);
       page.press('Remove this image: Image 1');
       await page.until(() => page.plain() === 'gallery 2 images\np', 'two images');
