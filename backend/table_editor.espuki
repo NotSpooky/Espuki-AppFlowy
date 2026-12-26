@@ -3,6 +3,8 @@
 #
 # The page only draws the rows around the ones in sight. `ui/grid.js` says which ones those are, and also what a person
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
+import "day_picker.espuki" only [DayAction, PickedDates, {new picker sight}, PickerSight].
+
 import "types" only [{_ in _}].
 
 import "covers.espuki" only [Look].
@@ -145,6 +147,9 @@ Sum [$atStart Nothing, $atEnd Nothing, $above RowId, $below RowId] → RowSpot.
 
 Sum [$row RowId, $field FieldId, $card (Struct [$row RowId, $group GroupKey])] → Dragged.
 
+# What a calendar to pick days is for: a cell, or what a filter compares with.
+Sum [$cell CellPlace, $filter FilterSpot] → PickerPlace.
+
 Sum [
   $said GridMessage,
   $opened TablePanel,
@@ -164,6 +169,7 @@ Sum [
   # Hides the tasks that are done, or shows them again.
   $doneSwitched Nothing,
   $timeShown (Struct [$place CellPlace, $isShown Boolean]),
+  $picked (Struct [$place PickerPlace, $action DayAction]),
   # A press on a row of the database that a cell links to.
   $linked (Struct [$place CellPlace, $elsewhere RowId]),
   $rowAdded (Struct [$spot RowSpot, $group GroupKey?, $opens Boolean]),
@@ -265,6 +271,7 @@ Struct [
   $writing Writing?,
   $panel TablePanel,
   $typed U8String,
+  $picker PickerSight,
   $history (History of DatabaseOperation and CellPlace),
   # What the person was writing in a panel with the last action, such as the name of a field, and whether this action goes
   # on with it. Undo takes back all of its letters at once.
@@ -479,6 +486,7 @@ core {
     $writing nothing,
     $panel (no table panel),
     $typed "",
+    $picker (new picker sight),
     $history (no history of DatabaseOperation and CellPlace),
     $subject nothing,
     $goesOn false,
@@ -737,7 +745,12 @@ core {TableEditor $editor without what it was writing at Moment $now} TableEdito
 
 # Chooses a cell, and opens what writes in it.
 core {TableEditor $editor choosing CellPlace $place at Moment $now} TableEditor {
-  editor without what it was writing at now; _ with [$selected place, $panel (no table panel), $typed ""] → next.
+  editor without what it was writing at now; _ with [
+    $selected place,
+    $panel (no table panel),
+    $typed "",
+    $picker (new picker sight)
+  ] → next.
   (kind at place in (next $database)) match [
     $none {next with [$selected nothing]},
     $some {
@@ -940,6 +953,40 @@ core {TableEditor $editor moving RowId $row to Day $day at Moment $now} TableEdi
 }.
 
 # Another month starts with its first day, and the one of today with today.
+# The dates of what a calendar to pick days is for.
+core {dates at PickerPlace $place of TableEditor $editor} PickedDates {
+  PickedDates [$start nothing, $end nothing, $isRange false] → none.
+  place match [
+    $cell {
+      (dates of (cell of (_ $row) and (_ $field) in (editor $database))) match [
+        $none {none},
+        $some {
+          PickedDates [$start (_ $start), $end (_ $end), $isRange ((_ $end) has a value)]
+        }
+      ]
+    },
+    $filter {
+      (filter at _ in (filters of ((open view of editor) $settings))) match [
+        $none {none},
+        $some {
+          ($date in (_ $condition)) match [
+            $none {none},
+            $some {
+              PickedDates [
+                $start (spot on (_ $value)),
+                $end (spot on (_ $end)),
+                $isRange ((_ $how) equals (DateCondition [$between nothing]))
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {spot on Day? $day} DateSpot? {day match [$none {nothing}, $some {DateSpot [$day _, $time nothing]}]}.
+
 core {TableEditor $editor showing the month of Day $day} TableEditor {
   first day of the month of day → month.
   (editor $arranged) $today → today.

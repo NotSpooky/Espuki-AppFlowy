@@ -9,6 +9,10 @@
 Bounded [$minimum -4000000, $maximum 4000000] → Day.
 
 # The day with a number, or the last one that there is in its direction.
+import "texts" only [{_ with _ replaced by _}, {lowercase of _}, {trimmed _}].
+
+import "algorithms" only [{_ ends with _}, {_ starts with _}].
+
 import "optionals" only [{_ has a value}].
 
 core {day number Integer $number} Day {
@@ -252,21 +256,31 @@ core {
   ]
 }.
 
-# The day in a text such as `March 14, 2022` or `Mar 14, 2022`.
-core {day with the name of a month in U8String $text} Day? {
-  (text split by ",") separated by "" → plain.
-  (plain split by " ") keep {not (_ equals "")} → words.
-  ((length of words) equals 3) match [
-    $false {nothing},
-    $true {
-      words at 0 → name.
-      first of ((month names) numbered) where {((_ $item) equals name) or ((first three letters of (_ $item)) equals name)}; match [
-        $none {nothing},
-        $some {
-          (Integer of (_ $index))! → place.
-          number in (words at 1) of at most 2 digits → day.
-          number in (words at 2) of at most 4 digits → year.
-          ((day equals nothing) or (year equals nothing)) match [$true {nothing}, $false {day day! of month (place plus 1)! of year year!}]
+# The English names of the months, first the whole ones and then the short ones.
+core {all month names} (List of U8String) {(month names) followed by ((month names) map {first three letters of _})}.
+
+# The day in a text such as `March 14, 2022` or `Mar 14, 2022`. The names are the ones of twelve months, one or more times.
+core {
+  day after the name of a month in U8String $text among (List of U8String) $names
+} Day? {
+  assert ((remainder of (length of names) divided by 12) equals 0) because "Each language gives the names of twelve months.".
+  first of (names numbered) where {text starts with ([_ $item, " "] separated by "")}; match [
+    $none {nothing},
+    $some {
+      _ → name.
+      U8String of (((List of Char) of text) without first (length of ((List of Char) of (name $item)))) → rest.
+      (((rest split by ",") separated by " ") split by " ") keep {not (_ equals "")} → numbers.
+      ((length of numbers) equals 2) match [
+        $false {nothing},
+        $true {
+          number in (numbers at 0) of at most 2 digits → day.
+          number in (numbers at 1) of at most 4 digits → year.
+          ((day equals nothing) or (year equals nothing)) match [
+            $true {nothing},
+            $false {
+              day day! of month ((remainder of (Integer of (name $index))! divided by 12) plus 1)! of year year!
+            }
+          ]
         }
       ]
     }
@@ -283,8 +297,36 @@ core {day in U8String $text} Day? {
     day in text between "-" with year at 0 and month at 1 and day at 2,
     day in text between "/" with year at 0 and month at 1 and day at 2,
     day in text between "/" with year at 2 and month at 0 and day at 1,
-    day with the name of a month in text,
+    day after the name of a month in text among (all month names),
     day in text between "/" with year at 2 and month at 1 and day at 0
+  ]
+}.
+
+# The day that a person writes, which can be in the form that the app shows: `3/4/2022` is 3 April where the day goes first. The
+# case of the names does not matter, and `26` is the year 2026.
+core {
+  day written as U8String $text for DateFormat $format among (List of U8String) $names
+} Day? {
+  lowercase of (trimmed text) → letters.
+  first there of [
+    format match [
+      $dayMonthYear {day in letters between "/" with year at 2 and month at 1 and day at 0},
+      [$monthDayYear, $yearMonthDay, $iso, $friendly, $full] {nothing}
+    ],
+    day in letters,
+    day after the name of a month in letters among ((names followed by (all month names)) map {lowercase of _})
+  ]; match [
+    $none {nothing},
+    $some {
+      _ → written.
+      date of written → date.
+      ((date $year) less than 100) match [
+        $true {
+          day (Integer of (date $day)) of month (Integer of (date $month)) of year ((date $year) plus 2000)!
+        },
+        $false {written}
+      ]
+    }
   ]
 }.
 
@@ -315,4 +357,26 @@ core {time in U8String $text} ClockTime? {
       ]
     }
   ]
+}.
+
+# The time that a person writes, also in a short form: `1805`, `6:05pm`, `18.05` or only `18`.
+core {time written as U8String $text} ClockTime? {
+  (((lowercase of text) split by " ") separated by "") with "." replaced by ":" → letters.
+  first of ["am", "pm"] where {letters ends with _} → half.
+  (List of Char) of letters → all.
+  (half match [$none {all}, $some {all without last 2}]) → digits.
+  length of digits → count.
+  # The last two of three or four digits are the minutes.
+  (((count at least 3) and (count at most 4)) and (not (digits contains (Char of ":")))) match [
+    $true {
+      [U8String of (digits without last 2), ":", U8String of (last 2 of digits)] separated by ""
+    },
+    $false {
+      [
+        U8String of digits,
+        (digits contains (Char of ":")) match [$true {""}, $false {":00"}]
+      ] separated by ""
+    }
+  ] → written.
+  time in (half match [$none {written}, $some {[written, _] separated by " "}])
 }.

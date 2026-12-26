@@ -1,4 +1,6 @@
 # What each action of a person does to an open database. `table_editor.espuki` has the parts of the changes.
+import "day_picker.espuki" only [{_ on _ after _}, {new picker sight}, PickedChange].
+
 import "types" only [{_ in _}].
 
 import "texts" only [{trimmed _}].
@@ -145,6 +147,41 @@ core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
 
 core {TableEditor $editor without a panel} TableEditor {editor with [$panel (no table panel), $typed ""]}.
 
+core {
+  TableEditor $editor with PickedChange $change at PickerPlace $place at Moment $now
+} TableEditor {
+  place match [
+    $cell {
+      _ → cell.
+      change match [
+        $day {CellChange [$day _]},
+        $days {CellChange [$days _]},
+        $time {CellChange [$time _]},
+        $range {CellChange [$endShown _]}
+      ] → changed.
+      editor doing (changing cell with changed in (editor $database) at now) at now
+    },
+    $filter {
+      _ → spot.
+      (filter at spot in (filters of ((open view of editor) $settings))) match [$none {nothing}, $some {$date in (_ $condition)}]; match [
+        $none {editor},
+        $some {
+          _ → asked.
+          change match [
+            $day {
+              (_ $isEnd) match [$true {asked with [$end (_ $day)]}, $false {asked with [$value (_ $day)]}]
+            },
+            $days {asked with [$value (_ $start), $end (_ $end)]},
+            # A filter has no times, and its condition says whether it asks for a range.
+            [$time, $range] {asked}
+          ] → changed.
+          editor changing its view with (SettingsChange [$filterSet [$spot spot, $condition (Condition [$date changed])]]) at now
+        }
+      ]
+    }
+  ]
+}.
+
 # A database while some operations change it, with the ones so far.
 Struct [$database Database, $operations (List of DatabaseOperation)] → ChangingDatabase.
 
@@ -206,7 +243,9 @@ core {
   open view of editor → view.
   action match [
     $said {editor after _ at now},
-    $opened {(editor without what it was writing at now) with [$panel _, $typed ""]},
+    $opened {
+      (editor without what it was writing at now) with [$panel _, $typed "", $picker (new picker sight)]
+    },
     $closed {editor without a panel},
     $typed {editor with [$typed _]},
     $chose {editor choosing _ at now},
@@ -265,6 +304,13 @@ core {
       _ → shown.
       (shown $isShown) match [$true {time of now}, $false {nothing}] → (ClockTime?) time.
       editor doing (changing (shown $place) with (CellChange [$timeShown time]) in database at now) at now
+    },
+    $picked {
+      _ → picked.
+      picked $place → place.
+      (editor $picker) on (dates at place of editor) after (picked $action) → step.
+      editor with [$picker (step $sight)] → ready.
+      (step $change) match [$none {ready}, $some {ready with _ at place at now}]
     },
     $linked {
       _ → pressed.
@@ -520,6 +566,7 @@ core {subject of TableAction $action} Subject? {
           $checked,
           $option,
           $day,
+          $days,
           $time,
           $timeShown,
           $endShown,
@@ -578,6 +625,7 @@ core {subject of TableAction $action} Subject? {
       $itemMade,
       $doneSwitched,
       $timeShown,
+      $picked,
       $linked,
       $rowAdded,
       $rowDuplicated,

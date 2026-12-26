@@ -1,0 +1,133 @@
+# What a press or a written text does in the calendar where a person picks days, as in the original
+# (`lib/workspace/presentation/widgets/date_picker/appflowy_date_picker_base.dart`), and in the cell or the filter that it is for.
+import "../backend/columns.espuki".
+
+import "../backend/conversions.espuki" only [{text of _ with _ in _}].
+
+import "../backend/database.espuki".
+
+import "../backend/day_picker.espuki".
+
+import "../backend/moments.espuki".
+
+import "../backend/table_editor.espuki".
+
+import "tools/cases.espuki".
+
+import "tools/sheet.espuki".
+
+import "tools/table_use.espuki".
+
+core {day U8String $text} Day {(day in text)!}.
+
+core {written Day $day} U8String {day as (DateFormat [$iso nothing])}.
+
+# --- The calendar ---
+
+core {month from U8String $day with weeks from WeekStart $start} U8String {
+  days of the picker for (day day) in weeks from start → days.
+  [
+    written (days at 0),
+    written (days at ((length of days) minus 1)!),
+    U8String of (length of days)
+  ] separated by " "
+}.
+
+# The days of a month that are not like the others: `*` for a picked one and `-` for one between them.
+core {marks of PickedDates $dates seen as PickerSight $sight} U8String {
+  dates seen as sight → shown.
+  (days of the picker for (month of sight on dates at (day "2026-05-05")) in weeks from (WeekStart [$monday nothing])) map {
+    _ → day.
+    (look of day among shown) match [
+      $picked {["*", U8String of (Integer of ((date of day) $day))] separated by ""},
+      $between {"-"},
+      $other {""}
+    ]
+  }; separated by ""
+}.
+
+# --- A cell ---
+
+core {test table} TableEditor {
+  grid of (database with [
+    TestField [$name "Name", $kind (FieldKind [$text nothing])],
+    TestField [$name "Date", $kind (FieldKind [$date (test dates)])]
+  ] and rows ["A|1678090778", "B|"])
+}.
+
+core {cell NaturalNumber $row} PickerPlace {PickerPlace [$cell (CellPlace [$row (row row), $field (field 1)])]}.
+
+core {
+  (TableEditor) $editor picking (List of DayAction) $actions in PickerPlace $place
+} TableEditor {
+  actions fold from editor {
+    _ → step.
+    (step $accumulated) then (TableAction [$picked [$place place, $action (step $item)]])
+  }
+}.
+
+core {date of NaturalNumber $row in (TableEditor) $editor} U8String {
+  editor $database → database.
+  text of (row row) with ((row (row row) of database)! $times) in ((field (field 1) of database)! $column)
+}.
+
+core {pressing U8String $text} DayAction {DayAction [$pressed (day text)]}.
+
+core {writing U8String $text at the end Boolean $isEnd} DayAction {DayAction [$wroteDay [$isEnd isEnd, $text text, $day (day in text)]]}.
+
+core {writing the time U8String $text at the end Boolean $isEnd} DayAction {
+  DayAction [$wroteTime [$isEnd isEnd, $text text, $time (time written as text)]]
+}.
+
+core {after (List of DayAction) $actions} U8String {
+  (test table) picking actions in (cell 0) → editor.
+  [
+    date of 0 in editor,
+    marks of (dates at (cell 0) of editor) seen as (editor $picker),
+    ((editor $picker) $unread) match [$none {""}, $some {_ $text}]
+  ] separated by " | "
+}.
+
+# The same after the date got a time and an end four days later.
+core {range} (List of DayAction) {[DayAction [$ranged true], pressing "2023/03/10"]}.
+
+core {month after opening another cell} U8String {
+  (test table) picking [DayAction [$turned (day "2023/05/01")]] in (cell 0) → turned.
+  turned then (TableAction [$opened (TablePanel [$cell (CellPlace [$row (row 1), $field (field 1)])])]) → editor.
+  written (month of (editor $picker) on (dates at (cell 1) of editor) at ((editor $arranged) $today))
+}.
+
+core {cases of a cell} (List of Case) {
+  [
+    it should "show six weeks from the start of the week" giving (month from "2026-08-31" with weeks from (WeekStart [$sunday nothing])) as "2026-07-26 2026-09-05 42",
+    it should "show six weeks also for a short month" giving (month from "2026-02-10" with weeks from (WeekStart [$sunday nothing])) as "2026-02-01 2026-03-14 42",
+    it should "start on Monday when the person chose it" giving (month from "2023-03-19" with weeks from (WeekStart [$monday nothing])) as "2023-02-27 2023-04-09 42",
+    it should "start at the date" giving (after []) as "2023/03/06 | *6 | ",
+    it should "take the day that a person presses" giving (after [pressing "2023/03/14"]) as "2023/03/14 | *14 | ",
+    it should "go to the month of a day of another one" giving (after [pressing "2023/04/02"]) as "2023/04/02 | *2 | ",
+    it should "only show another month when a person turns to it" giving (after [DayAction [$turned (day "2023/05/01")]]) as "2023/03/06 |  | ",
+    it should "make a range from the date to the next day after it gets an end" giving (after (range)) as "2023/03/06 → 2023/03/10 | *6---*10 | ",
+    it should "make a range from the day before the date" giving (after [DayAction [$ranged true], pressing "2023/03/02"]) as "2023/03/02 → 2023/03/06 | *2---*6 | ",
+    it should "change nothing with the first day of another range" giving (after ((range) followed by [pressing "2023/03/20"])) as "2023/03/06 → 2023/03/10 | *20 | ",
+    it should "make another range with its last day" giving (after ((range) followed by [pressing "2023/03/20", pressing "2023/03/18"])) as "2023/03/18 → 2023/03/20 | *18-*20 | ",
+    it should "end the range at the day that a person writes" giving (after ((range) followed by [pressing "2023/03/20", writing "2023/03/22" at the end true])) as "2023/03/20 → 2023/03/22 | *20-*22 | ",
+    it should "turn around a range whose end a person writes before its start" giving (after ((range) followed by [writing "2023/03/01" at the end true])) as "2023/03/01 → 2023/03/06 | *1----*6 | ",
+    it should "take the end away" giving (after ((range) followed by [DayAction [$ranged false]])) as "2023/03/06 | *6 | ",
+    it should "keep a text that is no day until the person corrects it" giving (after [writing "31/02/2023" at the end false]) as "2023/03/06 | *6 | 31/02/2023",
+    it should "forget such a text with a day" giving (after [writing "soon" at the end false, writing "2023/03/08" at the end false]) as "2023/03/08 | *8 | ",
+    it should "keep the times of a range" giving (after ([
+      writing the time "10:30" at the end false,
+      DayAction [$ranged true],
+      writing the time "1215" at the end true
+    ] followed by [pressing "2023/03/08", pressing "2023/03/12", pressing "2023/03/10"])) as "2023/03/10 10:30 → 2023/03/12 12:15 | *10-*12 | ",
+    it should "say that a text is no time" giving (after [
+      writing the time "10:30" at the end false,
+      writing the time "25:00" at the end false
+    ]) as "2023/03/06 10:30 | *6 | 25:00",
+    it should "give a date to an empty cell" giving (date of 1 in ((test table) picking [pressing "2023/03/14"] in (cell 1))) as "2023/03/14",
+    it should "take back a range with one undo" giving (date of 0 in (((test table) picking (range) in (cell 0)) then (TableAction [$undone nothing]))) as "2023/03/06 → 2023/03/06",
+    it should "start again when another cell opens" giving (month after opening another cell) as "2027-01-01"
+  ]
+}.
+
+shell {main} Nothing {check (cases of a cell).}.

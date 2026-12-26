@@ -1,0 +1,171 @@
+# The calendar where a person picks days, the same one for a cell, for a mention in a text and for a filter, as in the original
+# (`lib/workspace/presentation/widgets/date_picker`). Here is what it shows, and what a press or a written text means. Each
+# place does the change that comes from it, and `day_picker_view.espuki` draws it.
+import "optionals" only [{_ has a value}].
+
+import "calendars.espuki" only [{place of _ in a week from _}].
+
+import "columns.espuki" only [DateSpot].
+
+import "database.espuki" only [WeekStart].
+
+import "moments.espuki".
+
+# The dates that a person picks. A range has an end, which can still be missing.
+Struct [$start DateSpot?, $end DateSpot?, $isRange Boolean] → PickedDates.
+
+# What a person wrote in a field that is no day or no time.
+Struct [$isEnd Boolean, $isTime Boolean, $text U8String] → UnreadText.
+
+# What a picker shows besides its dates.
+Struct [
+  # A day of the month that a person turned to, or nothing for the month of the dates.
+  $month Day?,
+  # The first day that a person pressed for a range, until they press the last one. Nothing changes until then.
+  $first Day?,
+  $unread UnreadText?
+] → PickerSight.
+
+core {new picker sight} PickerSight {PickerSight [$month nothing, $first nothing, $unread nothing]}.
+
+# What a person does in a picker. A field says what it read in the text, or nothing for a text that is no day or no time.
+Sum [
+  $turned Day,
+  $pressed Day,
+  $wroteDay (Struct [$isEnd Boolean, $text U8String, $day Day?]),
+  $wroteTime (Struct [$isEnd Boolean, $text U8String, $time ClockTime?]),
+  # Whether the dates are a range.
+  $ranged Boolean
+] → DayAction.
+
+# What changes in the dates. The days of a range are in order.
+Sum [
+  $day (Struct [$isEnd Boolean, $day Day]),
+  $days (Struct [$start Day, $end Day]),
+  $time (Struct [$isEnd Boolean, $time ClockTime]),
+  $range Boolean
+] → PickedChange.
+
+Struct [$sight PickerSight, $change PickedChange?] → PickerStep.
+
+core {range between Day $one and Day $other} PickedChange {
+  ((days from one to other) less than 0) match [
+    $true {PickedChange [$days [$start other, $end one]]},
+    $false {PickedChange [$days [$start one, $end other]]}
+  ]
+}.
+
+core {day of DateSpot? $spot} Day? {spot match [$none {nothing}, $some {_ $day}]}.
+
+core {PickerSight $sight on PickedDates $dates after DayAction $action} PickerStep {
+  sight with [$unread nothing] → ready.
+  action match [
+    $turned {PickerStep [$sight (sight with [$month _]), $change nothing]},
+    $pressed {
+      _ → pressed.
+      ready with [$month pressed] → there.
+      (dates $isRange) match [
+        $false {
+          PickerStep [$sight there, $change (PickedChange [$day [$isEnd false, $day pressed]])]
+        },
+        $true {
+          (sight $first) match [
+            $none {PickerStep [$sight (there with [$first pressed]), $change nothing]},
+            $some {
+              PickerStep [$sight (there with [$first nothing]), $change (range between _ and pressed)]
+            }
+          ]
+        }
+      ]
+    },
+    $wroteDay {
+      _ → wrote.
+      wrote $isEnd → isEnd.
+      (wrote $day) match [
+        $none {
+          PickerStep [
+            $sight (sight with [$unread (UnreadText [$isEnd isEnd, $isTime false, $text (wrote $text)])]),
+            $change nothing
+          ]
+        },
+        $some {
+          _ → written.
+          (isEnd match [$true {sight $first}, $false {nothing}]) match [
+            $none {PickedChange [$day [$isEnd isEnd, $day written]]},
+            # The first day of a range whose last one is this.
+            $some {range between _ and written}
+          ] → change.
+          PickerStep [$sight (ready with [$month written, $first nothing]), $change change]
+        }
+      ]
+    },
+    $wroteTime {
+      _ → wrote.
+      wrote $isEnd → isEnd.
+      (wrote $time) match [
+        $none {
+          PickerStep [
+            $sight (sight with [$unread (UnreadText [$isEnd isEnd, $isTime true, $text (wrote $text)])]),
+            $change nothing
+          ]
+        },
+        $some {
+          PickerStep [$sight ready, $change (PickedChange [$time [$isEnd isEnd, $time _]])]
+        }
+      ]
+    },
+    # With an end, the next press on a day makes a range from the day that was there, as in the original.
+    $ranged {
+      _ → isRange.
+      isRange match [$true {day of (dates $start)}, $false {nothing}] → (Day?) first.
+      PickerStep [$sight (ready with [$first first]), $change (PickedChange [$range isRange])]
+    }
+  ]
+}.
+
+# The dates that the calendar shows. While a person picks a range, that is only its first day.
+core {PickedDates $dates seen as PickerSight $sight} PickedDates {
+  (sight $first) match [
+    $none {dates},
+    $some {
+      _ → first.
+      ((day of (dates $start)) equals first) match [
+        $true {dates},
+        $false {
+          (dates $start) match [$none {nothing}, $some {_ $time}] → (ClockTime?) time.
+          dates with [$start (DateSpot [$day first, $time time]), $end nothing]
+        }
+      ]
+    }
+  ]
+}.
+
+core {month of PickerSight $sight on PickedDates $dates at Day $today} Day {
+  (sight $month) match [$none {(day of (dates $start)) match [$none {today}, $some {_}]}, $some {_}]; first day of the month of _
+}.
+
+# Six weeks, so that every month has the same size: from the start of the week with the first day of the month.
+core {days of the picker for Day $month in weeks from WeekStart $start} (List of Day) {
+  first day of the month of month → first.
+  first moved by (0 minus (place of first in a week from start))! → shown.
+  (0 until 42) map {shown moved by _}
+}.
+
+# How a day of the calendar looks: one of the picked ones, or one between them.
+Sum [$picked Nothing, $between Nothing, $other Nothing] → DayLook.
+
+core {look of Day $day among PickedDates $dates} DayLook {
+  day of (dates $start) → start.
+  (dates $isRange) match [$true {day of (dates $end)}, $false {nothing}] → (Day?) end.
+  ((start equals day) or (end equals day)) match [
+    $true {DayLook [$picked nothing]},
+    $false {
+      ((start has a value) and (end has a value)) match [
+        $false {DayLook [$other nothing]},
+        $true {
+          (((days from start! to day) greater than 0) and ((days from day to end!) greater than 0)) match [$true {DayLook [$between nothing]}, $false {DayLook [$other nothing]}]
+        }
+      ]
+    }
+  ]
+}.

@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "day_picker.espuki" only [{new picker sight}, PickerSight].
+
 import "preferences.espuki" only [ShortcutName].
 
 import "texts" only [{trimmed _}].
@@ -252,7 +254,7 @@ Struct [$block BlockId, $address U8String] → GalleryPanel.
 # The letters of a text that are one link, and a mention of a day.
 Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber, $link LinkAddress] → LinkPlace.
 
-Struct [$block BlockId, $at NaturalNumber, $named NamedMoment] → DayPlace.
+Struct [$block BlockId, $at NaturalNumber, $named NamedMoment, $picker PickerSight] → DayPlace.
 
 # A formula while a person writes it: a whole block, or the letter `at` of a text.
 Struct [$block BlockId, $at NaturalNumber?, $tex U8String] → OpenFormula.
@@ -1208,7 +1210,14 @@ core {
                 [$page, $block] {editor},
                 $formula {editor opening (Panel [$formula (OpenFormula [$block block, $at at, $tex _])])},
                 [$day, $moment] {
-                  editor opening (Panel [$day (DayPlace [$block block, $at at, $named (moment that mention! names)!])])
+                  editor opening (Panel [
+                    $day (DayPlace [
+                      $block block,
+                      $at at,
+                      $named (moment that mention! names)!,
+                      $picker (new picker sight)
+                    ])
+                  ])
                 }
               ]
             }

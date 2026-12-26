@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "day_picker_view.espuki" only [{picker of _ seen as _ on _ in _ and _ sending _ with the focus _}, PickerForm].
+
 import "blocks.espuki" only [Direction].
 
 import "formula_panels.espuki" only [{formula panel for _ in _}].
@@ -24,7 +26,7 @@ import "finding.espuki" only [{place of the match in _ among _}, Match].
 
 import "page_names.espuki" only [Icon, {icon of _}, {name of _ in _}].
 
-import "moments.espuki" only [{time in _}, ClockTime, TimeFormat, {day in _}, {_ as _}, DateFormat].
+import "moments.espuki" only [Day, {time in _}, ClockTime, TimeFormat, {day in _}, {_ as _}, DateFormat].
 
 import "workspace.espuki" only [{_ is locked in _}, {_ of _}, Page, {page _ in _}].
 
@@ -75,7 +77,7 @@ import "editor.espuki" only [
   {draft of _}
 ].
 
-import "editor_commands.espuki" only [EditorCommand, {place _ in _}].
+import "editor_commands.espuki" only [{dates of _}, EditorCommand, {place _ in _}].
 
 import "html/html.espuki".
 
@@ -563,49 +565,29 @@ core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
 
 # Another day for a mention, its time and its reminder.
 core {
-  day panel for DayPlace $place with times as TimeFormat $times in Labels $labels
+  day panel for DayPlace $place in PickerForm $form on Day $today in Labels $labels
 } (Html of AppEvent) {
   place $named → named.
-  named $time → clock.
+  (named $time) has a value → hasTime.
   $div [
-    $class ["panel", "for-selection"],
+    $class ["panel", "for-selection", "day-panel"],
     $role "group",
     $ariaLabel (labels $dateOrReminder)
   ] [
-    $input [
-      $type "date",
-      $value ((named $day) as (DateFormat [$iso nothing])),
-      $ariaLabel (labels $selectDate),
-      $onchange (with text {
-        doing (EditorCommand [$dated ((day in _) match [$none {named}, $some {named with [$day _]}])])
-      })
-    ] [],
+    picker of (dates of named) seen as (place $picker) on today in form and labels sending {doing (EditorCommand [$pickedDay _])} with the focus true,
     $button [
       $class "wide",
       $role "switch",
-      $ariaChecked (clock has a value),
+      $ariaChecked hasTime,
       $onclick (doing (EditorCommand [
-        $dated (named with the time (clock match [$none {(ClockTime?) of (morning)}, $some {nothing}]))
+        $dated (named with the time (hasTime match [$true {nothing}, $false {(ClockTime?) of (morning)}]))
       ]))
     ] [
       text (labels $includeTime),
       $span [$class "space"] [],
       $span [$class "switch", $ariaHidden true] []
     ],
-    clock match [
-      $none {no html},
-      $some {
-        $input [
-          $type "time",
-          $value (_ as (TimeFormat [$hours24 nothing])),
-          $ariaLabel (labels $startTime),
-          $onchange (with text {
-            doing (EditorCommand [$dated ((time in _) match [$none {named}, $some {named with [$time _]}])])
-          })
-        ] []
-      }
-    ],
-    reminders with (named $reminder) for a time (clock has a value) as times in labels sending {doing (EditorCommand [$dated (named with [$reminder _])])},
+    reminders with (named $reminder) for a time hasTime as (form $times) in labels sending {doing (EditorCommand [$dated (named with [$reminder _])])},
     $button [$class "wide", $onclick (doing (EditorCommand [$dated nothing]))] (labels $removeMention)
   ]
 }.
@@ -719,7 +701,15 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     $letters {letters panel for (styles of the selection in draft) in labels},
     $link {link panel with _ in app},
     $linkMenu {link menu for _ in app},
-    $day {day panel for _ with times as (time format of app) in labels},
+    $day {
+      _ → place.
+      PickerForm [
+        $days (date format of app),
+        $times (time format of app),
+        $start (first day of the week in app)
+      ] → form.
+      day panel for place in form on (app $today) in labels
+    },
     $emojis {emojis panel for _ in labels},
     $block {
       _ → block.

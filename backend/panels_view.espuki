@@ -42,7 +42,7 @@ import "labels.espuki" only [{names of amounts}, Labels].
 
 import "lists.espuki" only [{_ without the _}].
 
-import "moments.espuki" only [DateFormat, Day, TimeFormat, {day in _}].
+import "moments.espuki" only [DateFormat, TimeFormat, {day in _}].
 
 import "sheets_view.espuki".
 
@@ -553,22 +553,9 @@ core {
   ]
 }.
 
+# What a filter asks, with a field for what it compares with, or the picker of the days.
 core {
-  day field U8String $name with Day? $day sending (Block [$input Day?, $result TableEvent]) $give
-} (Html of TableEvent) {
-  $label [$class "choice"] [
-    $span [] name,
-    $input [
-      $type "date",
-      $value (day match [$none {""}, $some {html day _}]),
-      $onchange (with text {give of (day in _)})
-    ] []
-  ]
-}.
-
-# What a filter asks, with a field for what it compares with.
-core {
-  condition Condition $condition at FilterSpot $place for (List of SelectOption) $options in Labels $labels
+  condition Condition $condition at FilterSpot $place for (List of SelectOption) $options with (Html of TableEvent) $picker in Labels $labels
 } (Html of TableEvent) {
   condition match [
     $text {
@@ -623,23 +610,9 @@ core {
     },
     $date {
       _ → asked.
-      (asked $how) match {U8String of (_ $name)} → how.
       group of [
         choice of (labels $condition) among (date conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$date (asked with [$how _])])},
-        (["isEmpty", "isNotEmpty"] contains how) match [
-          $true {no html},
-          $false {
-            group of [
-              day field ((how equals "between") match [$true {labels $startDate}, $false {labels $selectDate}]) with (asked $value) sending {setting filter place to (Condition [$date (asked with [$value _])])},
-              (how equals "between") match [
-                $false {no html},
-                $true {
-                  day field (labels $endDate) with (asked $end) sending {setting filter place to (Condition [$date (asked with [$end _])])}
-                }
-              ]
-            ]
-          }
-        ]
+        (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [$true {no html}, $false {picker}]
       ]
     },
     $checkbox {
@@ -711,15 +684,18 @@ core {
   ]
 }.
 
-core {filter at FilterSpot $spot of TableEditor $editor in Labels $labels} (Html of TableEvent) {
-  (group at (spot $path) in (filters of ((open view of editor) $settings))) match [$none {nothing}, $some {first of ((_ $filters) without first (spot $place))}]; match [
+core {
+  filter at FilterSpot $spot of TableEditor $editor with weeks from WeekStart $start in Labels $labels
+} (Html of TableEvent) {
+  (filter at spot in (filters of ((open view of editor) $settings))) match [
     $none {no html},
     $some {
       _ → filter.
       (field (filter $field) of (database seen in editor))! → given.
-      (options of kind (kind of (given $column))) or [] → (List of SelectOption) options.
+      kind of (given $column) → kind.
+      (options of kind kind) or [] → (List of SelectOption) options.
       panel ([labels $filter, name of given in labels] separated by ": ") in labels around [
-        condition (filter $condition) at spot for options in labels,
+        condition (filter $condition) at spot for options with (picker at (PickerPlace [$filter spot]) of editor as (shape of the dates of kind) with weeks from start in labels) in labels,
         $ul [$class "actions"] [
           action (labels $deleteFilter) shown as "🗑" sending (setting (SettingsChange [$filterRemoved spot]))
         ]
@@ -1026,7 +1002,7 @@ core {export of TableEditor $editor as U8String $title in Labels $labels} (Html 
 # --- The open panel ---
 
 core {
-  panel of TableEditor $editor for page U8String $title beside (List of NamedDatabase) $databases in Labels $labels
+  panel of TableEditor $editor for page U8String $title beside (List of NamedDatabase) $databases with weeks from WeekStart $start in Labels $labels
 } (Html of TableEvent) {
   (editor $panel) match [
     $nothing {no html},
@@ -1035,7 +1011,7 @@ core {
       (field (place $field) of (editor $database)) match [
         $none {no html},
         $some {
-          panel (name of _ in labels) in labels around [writer of place in editor beside databases in labels]
+          panel (name of _ in labels) in labels around [writer of place in editor beside databases with weeks from start in labels]
         }
       ]
     },
@@ -1063,7 +1039,7 @@ core {
       asking (labels $deleteGroupQuestion) answered by (labels $delete) sending (TableAction [$groupRemoved _]) in labels
     },
     $filters {filters at _ of editor in labels},
-    $filter {filter at _ of editor in labels},
+    $filter {filter at _ of editor with weeks from start in labels},
     $newFilter {new filter at _ in editor in labels},
     $sorts {sorts of editor in labels},
     $newSort {new sort in editor in labels},

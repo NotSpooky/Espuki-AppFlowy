@@ -93,6 +93,10 @@ core {(List of (Type $item)) $items without the one at NaturalNumber $place} (Li
 }.
 
 # The group at some places, each one inside the one before.
+core {filter at FilterSpot $spot in FilterGroup $group} Filter? {
+  (group at (spot $path) in group) match [$none {nothing}, $some {first of ((_ $filters) without first (spot $place))}]
+}.
+
 core {group at (List of NaturalNumber) $path in FilterGroup $group} FilterGroup? {
   (first of path) match [
     $none {group},
@@ -331,6 +335,8 @@ Sum [
   # On when it was off, and off when it was on.
   $option OptionId,
   $day (Struct [$isEnd Boolean, $day Day]),
+  # Both days of a range.
+  $days (Struct [$start Day, $end Day]),
   $time (Struct [$isEnd Boolean, $time ClockTime]),
   # The time that a date starts to show, or no time.
   $timeShown ClockTime?,
@@ -440,6 +446,15 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
         $none {date of (only spot)},
         $some {date of (_ with {_ with [$day (set $day)]} at the end (set $isEnd))}
       ]
+    },
+    $days {
+      _ → set.
+      (dates of cell) or (only (DateSpot [$day (set $start), $time nothing])) → dates.
+      (dates $end) or (dates $start) → end.
+      date of ((dates with [
+        $start ((dates $start) with [$day (set $start)]),
+        $end (end with [$day (set $end)])
+      ]) in order)
     },
     $time {
       _ → set.

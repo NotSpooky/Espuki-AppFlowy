@@ -3,7 +3,7 @@ import "named_days.espuki" only [{_ as _ in _}].
 
 import "moments.espuki" only [{_ as _}, {time of _}, {day of _}].
 
-import "table_view.espuki" only [{table of _ for page _ only with _ beside _ in _}].
+import "table_view.espuki" only [{table of _ for page _ only with _ beside _ with weeks from _ in _}].
 
 import "cell_view.espuki" only [{doing _}].
 
@@ -77,7 +77,7 @@ import "identifiers.espuki" only [ViewId, BlockId, RowPage, Dressed, PageId, Row
 
 import "labels.espuki" only [Labels].
 
-import "panels_view.espuki" only [{panel of _ for page _ beside _ in _}].
+import "panels_view.espuki" only [{panel of _ for page _ beside _ with weeks from _ in _}].
 
 import "sessions.espuki" only [Session].
 
@@ -381,7 +381,7 @@ core {
   views of TableEditor $editor called U8String $title for the block BlockId? $block only with ViewId? $only in App $app
 } (Html of AppEvent) {
   editor $page → page.
-  (table of editor for page title only with only beside (databases for the panel of editor in app) in (app $labels)) as {AppEvent [$table [$page page, $block block, $event _]]}
+  (table of editor for page title only with only beside (databases for the panel of editor in app) with weeks from (first day of the week in app) in (app $labels)) as {AppEvent [$table [$page page, $block block, $event _]]}
 }.
 
 # The database of a block. Its name opens the page of the database.
@@ -520,7 +520,7 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
       group of [
         head of place in editor with ((Dressed [$row place]) over its title with (look of ((row row of (editor $database))!)) when locked (id is locked in (app $workspace)) in labels) and focus (row of (editor $database) has no title) in labels,
         $div [$key (key of the document row in app)] [(shown $row) in app],
-        (panel of editor for page name beside (databases for the panel of editor in app) in labels) as inTable
+        (panel of editor for page name beside (databases for the panel of editor in app) with weeks from (first day of the week in app) in labels) as inTable
       ] → parts.
       (editor $isRowWhole) match [
         $true {

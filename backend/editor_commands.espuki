@@ -1,6 +1,10 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
+import "columns.espuki" only [DateSpot].
+
+import "day_picker.espuki" only [{_ on _ after _}, PickedDates, DayAction].
+
 import "preferences.espuki" only [ShortcutName].
 
 import "optionals" only [{_ has a value}].
@@ -150,6 +154,7 @@ Sum [
   # Another day for a mention, or none.
   # Another day, time or reminder for the mention of a day, or none of it.
   $dated NamedMoment?,
+  $pickedDay DayAction,
   # The selection as a formula, and the panel where a person writes one.
   $formula Nothing,
   $showFormula BlockId,
@@ -165,6 +170,23 @@ Sum [
 ] → EditorCommand.
 
 core {Editor $editor and back to the text} Editor {(editor opening (no panel)) calling the caret}.
+
+core {dates of NamedMoment $named} PickedDates {
+  PickedDates [
+    $start (DateSpot [$day (named $day), $time (named $time)]),
+    $end nothing,
+    $isRange false
+  ]
+}.
+
+# Another day, time or reminder in a mention.
+core {Editor $editor naming NamedMoment $named at DayPlace $place at Integer $now} Editor {
+  place $block → block.
+  editor if block is there after {
+    _ writing (mention of (naming named)) in block at (place $at) in the place of 1
+  } at now → changed.
+  changed with [$panel (Panel [$day (place with [$named named])])]
+}.
 
 core {
   Editor $editor changing BlockId $block with (Block [$input Draft, $result Draft]) $change at Integer $now
@@ -463,12 +485,29 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
               editor changing block with {_ writing (no text) in block at (place $at) in the place of 1} at now
             },
             # The panel stays, because a person can choose a day, a time and a reminder.
+            $some {editor naming _ at place at now}
+          ]
+        }
+      ]
+    },
+    $pickedDay {
+      _ → action.
+      ($day in (editor $panel)) match [
+        $none {editor},
+        $some {
+          _ → place.
+          place $named → named.
+          (place $picker) on (dates of named) after action → step.
+          place with [$picker (step $sight)] → ready.
+          (step $change) match [
+            $none {editor with [$panel (Panel [$day ready])]},
             $some {
-              _ → chosen.
-              editor if block is there after {
-                _ writing (mention of (naming chosen)) in block at (place $at) in the place of 1
-              } at now → changed.
-              changed with [$panel (Panel [$day (place with [$named chosen])])]
+              _ match [
+                $day {editor naming (named with [$day (_ $day)]) at ready at now},
+                $time {editor naming (named with [$time (_ $time)]) at ready at now},
+                # A mention has only one day.
+                [$days, $range] {editor}
+              ]
             }
           ]
         }

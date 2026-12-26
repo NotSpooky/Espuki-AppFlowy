@@ -1,5 +1,8 @@
-# The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them. A phone has
-# the pickers of the system for dates and times, because these are the fields of HTML.
+# The cells of a database on the page, in a grid, on a card and on the page of a row, with what writes in them.
+import "day_picker.espuki" only [DayAction].
+
+import "day_picker_view.espuki" only [{picker of _ seen as _ on _ in _ and _ sending _ with the focus _}, PickerForm].
+
 import "icons.espuki" only [DrawnIcon, ChosenIcon].
 
 import "page_names.espuki" only [Icon].
@@ -43,7 +46,7 @@ import "columns.espuki".
 
 import "conversions.espuki" only [Field, {options of _ in _}, {options of kind _}, {text of _ with _ in _}].
 
-import "database.espuki" only [Database, {field _ of _}, {row _ of _}].
+import "database.espuki" only [{cell of _ and _ in _}, WeekStart, Database, {field _ of _}, {row _ of _}].
 
 import "html/html.espuki".
 
@@ -51,11 +54,11 @@ import "identifiers.espuki" only [FieldId, PageId, RowId].
 
 import "labels.espuki" only [Labels].
 
-import "moments.espuki" only [ClockTime, Day, {day in _}, {time in _}, {_ as _}, DateFormat, TimeFormat].
+import "moments.espuki" only [{time in _}, {_ as _}].
 
 import "rich_text.espuki" only [LinkAddress, {link to _}].
 
-import "table_changes.espuki" only [KindChange, CellChange].
+import "table_changes.espuki" only [{dates of _}, KindChange, CellChange].
 
 import "table_editor.espuki".
 
@@ -315,51 +318,12 @@ core {
   ]
 }.
 
-core {html day Day $day} U8String {day as (DateFormat [$iso nothing])}.
-
-core {html time ClockTime $time} U8String {time as (TimeFormat [$hours24 nothing])}.
-
-# What a person chose in a field of the browser for a day. An empty field changes nothing: `Clear date` takes the date away.
-core {day from U8String $text at the end Boolean $isEnd of CellPlace $place} TableEvent {
-  (day in text) match [
-    $none {doing (TableAction [$finished nothing])},
-    $some {changing place with (CellChange [$day [$isEnd isEnd, $day _]])}
-  ]
-}.
-
-core {time from U8String $text at the end Boolean $isEnd of CellPlace $place} TableEvent {
-  (time in text) match [
-    $none {doing (TableAction [$finished nothing])},
-    $some {changing place with (CellChange [$time [$isEnd isEnd, $time _]])}
-  ]
-}.
-
+# The calendar for a cell or for a filter.
 core {
-  fields for DateSpot? $spot at the end Boolean $isEnd of CellPlace $place called U8String $dayName and U8String $timeName
+  picker at PickerPlace $place of TableEditor $editor as DateShape $shape with weeks from WeekStart $start in Labels $labels (with the focus Boolean $takesFocus or false)
 } (Html of TableEvent) {
-  $div [$class "date-row"] [
-    $label [] [
-      $span [] dayName,
-      $input [
-        $type "date",
-        $value (spot match [$none {""}, $some {html day (_ $day)}]),
-        $onchange (with text {day from _ at the end isEnd of place})
-      ] []
-    ],
-    (spot match [$none {nothing}, $some {_ $time}]) match [
-      $none {no html},
-      $some {
-        $label [] [
-          $span [] timeName,
-          $input [
-            $type "time",
-            $value (html time _),
-            $onchange (with text {time from _ at the end isEnd of place})
-          ] []
-        ]
-      }
-    ]
-  ]
+  PickerForm [$days (shape $date), $times (shape $time), $start start] → form.
+  picker of (dates at place of editor) seen as (editor $picker) on ((editor $arranged) $today) in form and labels sending {doing (TableAction [$picked [$place place, $action _]])} with the focus takesFocus
 }.
 
 core {switch U8String $name on Boolean $isOn sending TableEvent $event} (Html of TableEvent) {
@@ -371,26 +335,22 @@ core {switch U8String $name on Boolean $isOn sending TableEvent $event} (Html of
 }.
 
 core {
-  dates of CellPlace $place with DateCell? $date and times as TimeFormat $times in Labels $labels
+  dates of CellPlace $place in TableEditor $editor as DateShape $shape with weeks from WeekStart $start in Labels $labels
 } (Html of TableEvent) {
-  date match [$none {nothing}, $some {(_ $start)}] → (DateSpot?) start.
-  date match [$none {nothing}, $some {(_ $end)}] → (DateSpot?) end.
-  (start match [$none {nothing}, $some {(_ $time)}]) → (ClockTime?) time.
+  dates of (cell of (place $row) and (place $field) in (editor $database)) → date.
+  PickerPlace [$cell place] → pickerPlace.
   group of [
-    fields for start at the end false of place called (end match [$none {labels $kindDate}, $some {labels $startDate}]) and (labels $startTime),
-    (end has a value) match [
-      $true {
-        fields for end at the end true of place called (labels $endDate) and (labels $endTime)
-      },
-      $false {no html}
-    ],
-    (date has a value) match [
-      $false {no html},
-      $true {
+    picker at pickerPlace of editor as shape with weeks from start in labels with the focus true,
+    date match [
+      $none {no html},
+      $some {
+        _ → known.
+        (known $end) has a value → isRange.
+        ((known $start) $time) has a value → hasTime.
         group of [
-          switch (labels $endDate) on (end has a value) sending (changing place with (CellChange [$endShown (not (end has a value))])),
-          switch (labels $includeTime) on (time has a value) sending (doing (TableAction [$timeShown [$place place, $isShown (not (time has a value))]])),
-          reminders with (date! $reminder) for a time (time has a value) as times in labels sending {changing place with (CellChange [$reminder _])},
+          switch (labels $endDate) on isRange sending (doing (TableAction [$picked [$place pickerPlace, $action (DayAction [$ranged (not isRange)])]])),
+          switch (labels $includeTime) on hasTime sending (doing (TableAction [$timeShown [$place place, $isShown (not hasTime)]])),
+          reminders with (known $reminder) for a time hasTime as (shape $time) in labels sending {changing place with (CellChange [$reminder _])},
           $button [$class "wide", $onclick (changing place with (CellChange [$cleared nothing]))] (labels $clearDate)
         ]
       }
@@ -632,7 +592,7 @@ core {
 
 # What writes in a cell that is not only a text.
 core {
-  writer of CellPlace $place in TableEditor $editor beside (List of NamedDatabase) $databases in Labels $labels
+  writer of CellPlace $place in TableEditor $editor beside (List of NamedDatabase) $databases with weeks from WeekStart $start in Labels $labels
 } (Html of TableEvent) {
   editor $database → database.
   (field (place $field) of database) match [
@@ -647,9 +607,7 @@ core {
         },
         $none {
           column match [
-            $date {
-              dates of place with ((_ $cells) at (place $row)) and times as ((_ $settings) $time) in labels
-            },
+            $date {dates of place in editor as (_ $settings) with weeks from start in labels},
             $media {
               files of place of (editor $page) with (files of (place $row) in column) in labels
             },

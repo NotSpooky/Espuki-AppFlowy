@@ -238,6 +238,8 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `labels.espuki` | Every text for people, in English |
 | `spoken_languages.espuki` | The languages of the app, and the texts of the one that the person chose |
 | `named_days.espuki` | Days and months in the language of the person |
+| `day_picker.espuki` | The calendar where a person picks days for a cell, a mention or a filter: what a press or a written text does |
+| `day_picker_view.espuki` | Draws that calendar with its fields |
 | `preferences.espuki` | What a person prefers: colors, letters, dates and shortcuts, with their limits |
 | `settings_view.espuki` | The settings and the shortcuts |
 | `json_values.espuki` | The values of the app as JSON and back |
@@ -281,7 +283,7 @@ windows, processes or paths.
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
 | `edge.js` | The edge of the tree, which changes its width |
-| `keys.js` | The shortcuts of the whole app |
+| `keys.js` | The shortcuts of the whole app, and the keys of the calendar where a person picks days |
 | `shortcut.js` | A button of the settings that waits for new keys |
 | `preferences.js` | Gives the letters of the person to the styles, and brings the texts of their language |
 | `translations` | The texts of the other languages, which `tools/translations.mjs` takes from the original |
@@ -332,6 +334,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `searching.espuki` | What the search finds in files, and which files it reads again |
 | `close_words.espuki` | Words with wrong letters, with the case of the original |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
+| `day_picker.espuki` | What a person does in the calendar where they pick days, and what the cell gets |
 | `icons.espuki` | What files and exported pages keep of an icon, the skin of an emoji, and the last icons |
 | `formulas.espuki` | Formulas with the spaces of TeX and the elements of MathML Core, what is wrong in a text, the limits, and 3,000 random texts |
 | `formulas.espuki` in `tests/proofs` | Proofs for all values: which signs have spaces, and that a color adds no other styles |

@@ -94,6 +94,71 @@ const tests = {
     });
   },
 
+  async 'should pick the first and the last day of a row'() {
+    await withCalendar(async (page) => {
+      day(page, 1).querySelector('.new-event').dispatch('click');
+      await page.until(() => page.field('Title'), 'the page of the row');
+      const cell = () => page.all('.property')[0].querySelector('.value').querySelector('button');
+      cell().dispatch('click');
+      await page.until(() => page.dialog(), 'the panel of the date');
+      const pick = (number) => page.all('.picker-day').filter((node) => !node.getAttribute('class').includes('other-month'))[number - 1].click();
+      const looks = (look) => page.all('.picker-day').filter((node) => node.getAttribute('class').includes(look)).map((node) => node.textContent);
+      assert.deepEqual(looks('picked'), ['1']);
+      page.press('End date');
+      await page.until(() => page.field('End date'), 'the field for the end');
+      pick(4);
+      await page.until(() => looks('between').length === 2, 'the days between');
+      assert.deepEqual(looks('picked'), ['1', '4']);
+      const [start, end] = cell().textContent.split(' → ');
+      assert.equal(start, page.field('Select date').value);
+      assert.equal(end, page.field('End date').value);
+      // Another range starts with another first day, and the cell waits for its last one.
+      pick(9);
+      await page.until(() => looks('picked').join() === '9', 'the first day');
+      assert.equal(cell().textContent, `${start} → ${end}`);
+      assert.equal(page.field('End date').value, '');
+      pick(7);
+      await page.until(() => looks('picked').join() === '7,9', 'the days in their order');
+      page.press('Include time');
+      await page.until(() => page.field('End time'), 'the times');
+      const time = page.field('End time');
+      time.value = '2305';
+      time.dispatch('change');
+      await page.until(() => time.value === '23:05', 'the time in the form of the app');
+      assert(cell().textContent.endsWith(' 23:05'));
+      time.value = '25:05';
+      time.dispatch('change');
+      await page.until(() => time.getAttribute('aria-invalid') === 'true', 'a text that is no time');
+      assert(cell().textContent.endsWith(' 23:05'));
+      page.press('End date');
+      await page.until(() => !page.field('End date'), 'one day again');
+      assert(!cell().textContent.includes('→'));
+    });
+  },
+
+  async 'should only show the rows between two days'() {
+    await withCalendar(async (page) => {
+      for (const [number, title] of [[2, 'Early'], [12, 'Middle'], [25, 'Late']]) {
+        day(page, number).querySelector('.new-event').dispatch('click');
+        await name(page, title);
+      }
+      page.press('Filter');
+      await page.until(() => page.dialog(), 'the filters');
+      page.press('Add filter');
+      await page.until(() => page.offers('Date'), 'the fields');
+      page.press('Date');
+      await page.until(() => page.all('.picker').length === 1, 'the calendar of the filter');
+      const pick = (number) => page.all('.picker-day').filter((node) => !node.getAttribute('class').includes('other-month'))[number - 1].click();
+      pick(12);
+      await page.until(() => all(page).join() === 'Middle', 'the rows of one day');
+      page.choose('Condition', 'Is between');
+      await page.until(() => page.field('End date'), 'the field for the last day');
+      pick(20);
+      pick(2);
+      await page.until(() => all(page).join() === 'Early,Middle', 'the rows between two days');
+    });
+  },
+
   async 'should go through the months and keep the day that starts the weeks'() {
     await withCalendar(async (page, folder, app) => {
       const month = () => page.all('.month-name')[0].textContent;

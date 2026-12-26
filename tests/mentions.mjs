@@ -178,10 +178,20 @@ const tests = {
       page.all('[data-mention="day"]')[0].dispatch('click');
       await page.until(() => page.panel('Date'), 'the panel of the day');
       const field = page.field('Select date');
-      assert.equal(field.value, '2026-02-03');
-      field.value = '2026-03-04';
-      field.dispatch('change');
-      await page.until(() => page.plain() === 'p @Mar 04, 2026', 'the other day');
+      assert.equal(field.value, 'Feb 03, 2026');
+      const write = (text) => { field.value = text; field.dispatch('change'); };
+      write('3/4/2026');
+      await page.until(() => page.plain() === 'p @Mar 04, 2026', 'the day that the person wrote');
+      await page.until(() => field.value === 'Mar 04, 2026', 'the day in the form of the app');
+      write('soon');
+      await page.until(() => field.getAttribute('aria-invalid') === 'true', 'a text that is no day');
+      assert.equal(page.plain(), 'p @Mar 04, 2026');
+      page.press('Next Month');
+      await page.until(() => page.all('.picker-month')[0].textContent.startsWith('April 2026'), 'the next month');
+      page.all('.picker-day').find((day) => day.getAttribute('aria-label') === 'Thursday, April 9, 2026').click();
+      await page.until(() => page.plain() === 'p @Apr 09, 2026', 'the day that the person pressed');
+      assert.equal(field.value, 'Apr 09, 2026');
+      assert.equal(field.getAttribute('aria-invalid'), 'false');
     });
   },
 

@@ -31,8 +31,8 @@ export function use(random, node, others) {
     node.value = node.childNodes[random(node.childNodes.length)].getAttribute('value');
     node.dispatch('change');
   } else if (['input', 'textarea'].includes(node.localName)) {
-    const texts = { date: ['2026-02-11', '2027-01-01', ''], time: ['10:35', ''], color: ['#a34afd', '#102030', 'red'] };
-    const type = node.getAttribute('type');
+    const texts = { date: ['2026-02-11', '2027-01-01', '', '10:35', '6 pm', 'soon'], color: ['#a34afd', '#102030', 'red'] };
+    const type = node.parentNode.getAttribute('class') === 'date-field' ? 'date' : node.getAttribute('type');
     const choices = texts[type] ?? ['a', '12.5', 'Done', '', 'x, y', '-3'];
     node.value = choices[random(choices.length)];
     // A person can also close the window of the system without a file.

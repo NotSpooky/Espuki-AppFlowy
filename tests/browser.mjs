@@ -316,6 +316,33 @@ const tests = {
     await page.until("document.querySelector('.viewer') === null", 'no viewer');
   },
 
+  async 'should go from day to day with the keys, also on a small screen'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Days');
+    await page.type('@2026-03-04');
+    await page.until("document.querySelector('.panel')?.textContent.includes('Mar 04, 2026')", 'the menu');
+    await page.press('Enter');
+    await page.click('css=[data-mention="day"]');
+    const focused = () => page.run("document.activeElement.getAttribute('aria-label')");
+    await page.becomes(focused, 'Wednesday, March 4, 2026', 'the day has the focus');
+    for (const [key, name] of [
+      ['ArrowRight', 'Thursday, March 5, 2026'], ['ArrowDown', 'Thursday, March 12, 2026'], ['ArrowLeft', 'Wednesday, March 11, 2026'],
+      ['ArrowUp', 'Wednesday, March 4, 2026'], ['ArrowUp', 'Wednesday, February 25, 2026'], ['ArrowUp', 'Wednesday, February 18, 2026'],
+      ['ArrowUp', 'Wednesday, February 11, 2026'], ['PageDown', 'Wednesday, March 11, 2026'],
+    ]) {
+      await page.press(key);
+      await page.becomes(focused, name, key);
+    }
+    await page.press('Enter');
+    await page.until("document.querySelector('[data-mention=\"day\"]').textContent.includes('Mar 11, 2026')", 'the day of the key');
+    // A finger has room for each day, and nothing goes out of the screen.
+    const phone = await open(PHONE);
+    await phone.click('css=[data-mention="day"]');
+    await phone.until("document.querySelectorAll('.picker-day').length === 42", 'the calendar on the phone');
+    const small = await phone.run("[...document.querySelectorAll('.picker button')].map((node) => node.getBoundingClientRect()).filter(({ width, height, left, right }) => width < 43 || height < 43 || left < 0 || right > innerWidth).length");
+    assert.equal(small, 0);
+  },
+
   async 'should have words that a person can read in each theme, light and dark'(open) {
     const page = await open();
     await page.run(contrastInPage);

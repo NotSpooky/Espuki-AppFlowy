@@ -1,0 +1,162 @@
+# Draws the calendar where a person picks days (`day_picker.espuki`). A person can also write the day and the time, in the form
+# in which the app shows them or in a shorter one, and `ui/keys.js` has the arrows that go from day to day.
+import "optionals" only [{_ or _}].
+
+import "calendars.espuki" only [{first day after the month of _}, {month before the one of _}].
+
+import "columns.espuki" only [DateSpot].
+
+import "database.espuki" only [WeekStart].
+
+import "day_picker.espuki".
+
+import "html/html.espuki".
+
+import "labels.espuki" only [Labels].
+
+import "moments.espuki".
+
+import "named_days.espuki" only [
+  {month and year of _ in _},
+  {names of the months in _},
+  {week day name of _ in _},
+  {_ as _ in _}
+].
+
+import "signs.espuki" only [{drawing of _}].
+
+# How a picker writes its dates, and where its weeks start.
+Struct [$days DateFormat, $times TimeFormat, $start WeekStart] → PickerForm.
+
+# What a field shows: the text that the person has to correct, or its value.
+core {
+  text of the field at the end Boolean $isEnd for a time Boolean $isTime with U8String $value and UnreadText? $unread
+} (Struct [$text U8String, $isUnread Boolean]) {
+  unread match [
+    $none {[$text value, $isUnread false]},
+    $some {
+      (((_ $isEnd) equals isEnd) and ((_ $isTime) equals isTime)) match [
+        $true {[$text (_ $text), $isUnread true]},
+        $false {[$text value, $isUnread false]}
+      ]
+    }
+  ]
+}.
+
+core {
+  field for DateSpot? $spot at the end Boolean $isEnd with UnreadText? $unread and DateSpot $example in PickerForm $form and Labels $labels sending (Block [$input DayAction, $result (Type $event)]) $give
+} (Html of event) {
+  form $times → times.
+  spot match [$none {""}, $some {(_ $day) as (form $days) in labels}] → day.
+  text of the field at the end isEnd for a time false with day and unread → shown.
+  isEnd match [
+    $true {[labels $endDate, labels $endTime]},
+    $false {[labels $selectDate, labels $startTime]}
+  ] → names.
+  $div [$class "date-field"] [
+    $input [
+      $value (shown $text),
+      $ariaLabel (names at 0),
+      $ariaInvalid (shown $isUnread),
+      $placeholder ((example $day) as (form $days) in labels),
+      $autocomplete "off",
+      $enterkeyhint "done",
+      $onchange (with text {
+        give of (DayAction [
+          $wroteDay [
+            $isEnd isEnd,
+            $text _,
+            $day (day written as _ for (form $days) among (names of the months in labels))
+          ]
+        ])
+      })
+    ] [],
+    (spot match [$none {nothing}, $some {_ $time}]) match [
+      $none {no html},
+      $some {
+        text of the field at the end isEnd for a time true with (_ as times) and unread → clock.
+        $input [
+          $class "time-text",
+          $value (clock $text),
+          $ariaLabel (names at 1),
+          $ariaInvalid (clock $isUnread),
+          # Without the letters of AM and PM, digits are enough: `1805`.
+          $inputmode (times match [$hours24 {"numeric"}, $hours12 {"text"}]),
+          $autocomplete "off",
+          $enterkeyhint "done",
+          $onchange (with text {
+            give of (DayAction [$wroteTime [$isEnd isEnd, $text _, $time (time written as _)]])
+          })
+        ] []
+      }
+    ]
+  ]
+}.
+
+core {
+  picker of PickedDates $dates seen as PickerSight $sight on Day $today in PickerForm $form and Labels $labels sending (Block [$input DayAction, $result (Type $event)]) $give (with the focus Boolean $takesFocus or false)
+} (Html of event) {
+  dates seen as sight → shown.
+  month of sight on dates at today → month.
+  days of the picker for month in weeks from (form $start) → days.
+  month and year of month in labels → title.
+  DateSpot [$day today, $time nothing] → example.
+  # Where the arrows start: the picked day, or else today, when the month has it.
+  (first of [day of (shown $start), today, month] where {_ match [$none {false}, $some {(first day of the month of _) equals month}]}) match [$none {month}, $some {_ or month}] → (Day) entry.
+  $div [$class "picker"] [
+    field for (shown $start) at the end false with (sight $unread) and example in form and labels sending give,
+    (dates $isRange) match [
+      $true {
+        field for (shown $end) at the end true with (sight $unread) and example in form and labels sending give
+      },
+      $false {no html}
+    ],
+    $div [$class "picker-month"] [
+      $strong [$ariaLive "polite"] title,
+      $span [$class "space"] [],
+      $button [
+        $class ["icon", "month-before"],
+        $ariaLabel (labels $previousMonth),
+        $title (labels $previousMonth),
+        $onclick (give of (DayAction [$turned (month before the one of month)]))
+      ] [drawing of "‹"],
+      $button [
+        $class ["icon", "month-after"],
+        $ariaLabel (labels $nextMonth),
+        $title (labels $nextMonth),
+        $onclick (give of (DayAction [$turned (first day after the month of month)]))
+      ] [drawing of "›"]
+    ],
+    $div [$class "picker-week", $ariaHidden true] ((first 7 of days) map {$span [] (week day name of _ in (labels $shortWeekDayNames))}),
+    $div [
+      $class "picker-days",
+      $role "group",
+      $ariaLabel title,
+      $tabindex -1,
+      $autofocus takesFocus
+    ] (days map {
+      _ → day.
+      look of day among shown → look.
+      look equals (DayLook [$picked nothing]) → isPicked.
+      day equals today → isToday.
+      $button [
+        $class [
+          "picker-day",
+          "other-month" when (not ((first day of the month of day) equals month)),
+          "today" when isToday,
+          "picked" when isPicked,
+          "between" when (look equals (DayLook [$between nothing]))
+        ],
+        $dataDay (U8String of (Integer of day)),
+        $tabindex ((day equals entry) match [$true {0}, $false {-1}]),
+        $ariaPressed isPicked,
+        $ariaCurrent (isToday match [$true {"date"}, $false {nothing}]),
+        $ariaLabel ([
+          week day name of day in (labels $weekDayNames),
+          day as (DateFormat [$full nothing]) in labels
+        ] separated by ", "),
+        $onclick (give of (DayAction [$pressed day]))
+      ] (U8String of (Integer of ((date of day) $day)))
+    })
+  ]
+}.
