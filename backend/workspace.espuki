@@ -556,14 +556,15 @@ core {moving PageId $page up in Workspace $workspace} WorkspaceChange? {
 core {moving PageId $page down in Workspace $workspace} WorkspaceChange? {
   ((around page in (workspace $pages)) $after) match [
     $none {nothing},
-    $some {
-      moving page to (PagePlace [$parent ((page of workspace)! $parent), $after _]) in workspace
-    }
+    $some {moving page to (place after _ in workspace) in workspace}
   ]
 }.
 
 # The place of a page that a person drops before another one, inside it or after it.
 core {place before PageId $page in Workspace $workspace} PagePlace {place of page in workspace}.
+
+# The place right after a page, in the same page as it.
+core {place after PageId $page in Workspace $workspace} PagePlace {PagePlace [$parent ((page of workspace)! $parent), $after page]}.
 
 # --- Copies ---
 
@@ -587,7 +588,7 @@ core {
   copy of (tree of page in workspace) with names → tree.
   WorkspaceChange [
     $inserted [
-      $place (PagePlace [$parent ((page of workspace)! $parent), $after page]),
+      $place (place after page in workspace),
       $pages [tree with [$content ((tree $content) with [$name name])]]
     ]
   ]

@@ -1,6 +1,6 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `f86be66`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `8e8a81f`
 of Espuki, or a newer one.
 
 ## Libraries

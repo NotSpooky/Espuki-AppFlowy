@@ -239,7 +239,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `finding.espuki` | Find and replace |
 | `pasted_pages.espuki` | A pasted page as blocks |
 | `sign_menus.espuki` | What the menus of `/`, `@`, `:`, `+` and `[[` offer |
-| `page_names.espuki` | The name and the icon that a page shows |
+| `page_names.espuki` | The names and the icons that a page, a workspace and a problem of a folder show |
 | `languages.espuki` | The languages for blocks of code |
 | `code_colors.espuki` | The colors of code: the parts of one line, what it leaves open for the next one, and a guess of the language |
 | `code_languages.espuki` | The languages with colors as data: their comments, texts, words, names and numbers |
