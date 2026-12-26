@@ -23,6 +23,7 @@ import "labels.espuki" only [Labels].
 import "table_editor.espuki".
 
 import "html:html.espuki".
+import "sheets_view.espuki" only [{button _ shown as _ sending _}].
 
 core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}, $calendar {"▤"}]}.
 
@@ -53,12 +54,7 @@ core {tabs of TableEditor $editor only with ViewId? $only in Labels $labels} (Ht
         $span [] ((view $settings) $name)
       ]
     }),
-    ($button [
-      $class "icon",
-      $ariaLabel (labels $newView),
-      $title (labels $newView),
-      $onclick (opening (TablePanel [$newView nothing]))
-    ] [drawing of "+"]) when (only equals nothing)
+    (button (labels $newView) shown as "+" sending (opening (TablePanel [$newView nothing]))) when (only equals nothing)
   ]
 }.
 
@@ -105,12 +101,7 @@ core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
       $disabled ((length of (history $redo)) equals 0),
       $onclick (doing (TableAction [$redone nothing]))
     ] [drawing of "↷"],
-    $button [
-      $class "icon",
-      $ariaLabel (labels $editView),
-      $title (labels $editView),
-      $onclick (opening (TablePanel [$view nothing]))
-    ] [drawing of "⚙"],
+    button (labels $editView) shown as "⚙" sending (opening (TablePanel [$view nothing])),
     # On a small screen a new row opens its page, since a card has no space to write.
     $button [
       $class ["main", "only-small", "new-record"],

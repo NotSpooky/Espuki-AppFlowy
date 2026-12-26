@@ -34,6 +34,7 @@ import "moments.espuki".
 import "table_editor.espuki".
 
 import "html:html.espuki".
+import "sheets_view.espuki" only [{button _ shown as _ sending _}].
 
 core {time of RowId $row in Column $column} (Html of Never) {
   (start of (cell of row in column)) match [
@@ -119,12 +120,7 @@ core {chosen day of FieldId $field in TableEditor $editor in Labels $labels} (Ht
     $header [] [
       $strong [] (day as (DateFormat [$full nothing]) in labels),
       $span [$class "space"] [],
-      $button [
-        $class "icon",
-        $ariaLabel (labels $newEvent),
-        $title (labels $newEvent),
-        $onclick (doing (TableAction [$rowAddedOn day]))
-      ] [drawing of "+"]
+      button (labels $newEvent) shown as "+" sending (doing (TableAction [$rowAddedOn day]))
     ],
     ((length of rows) equals 0) match [
       $true {
@@ -143,23 +139,13 @@ core {way of TableEditor $editor through the months in Labels $labels} (Html of 
   $div [$class "month"] [
     $strong [$class "month-name", $ariaLive "polite"] (month and year of month in labels),
     $span [$class "space"] [],
-    $button [
-      $class "icon",
-      $ariaLabel (labels $previousMonth),
-      $title (labels $previousMonth),
-      $onclick (doing (TableAction [$monthShown (month before the one of month)]))
-    ] [drawing of "‹"],
+    button (labels $previousMonth) shown as "‹" sending (doing (TableAction [$monthShown (month before the one of month)])),
     $button [
       $class "tool-button",
       $title (labels $jumpToday),
       $onclick (doing (TableAction [$monthShown ((editor $arranged) $today)]))
     ] (labels $today),
-    $button [
-      $class "icon",
-      $ariaLabel (labels $nextMonth),
-      $title (labels $nextMonth),
-      $onclick (doing (TableAction [$monthShown (first day after the month of month)]))
-    ] [drawing of "›"],
+    button (labels $nextMonth) shown as "›" sending (doing (TableAction [$monthShown (first day after the month of month)])),
     $button [$class "tool-button", $onclick (opening (TablePanel [$noDay nothing]))] ([labels $noDate, " (", U8String of count, ")"] separated by "")
   ]
 }.

@@ -1,5 +1,9 @@
 # The whole page: the tree beside the page that is open, and what is over them.
-import "sheets_view.espuki" only [{empty place with _ saying _ and _}].
+import "sheets_view.espuki" only [
+  {empty place with _ saying _ and _},
+  {button _ of _ shown as _ sending _},
+  {button _ shown as _ sending _}
+].
 
 import "known_workspaces.espuki" only [{workspaces to show of _}, {open one of _}].
 
@@ -271,18 +275,8 @@ core {tab RestingTab $tab in App $app} (Html of AppEvent) {
       $span [$class "page-icon"] [drawing of (icon of (tab $spot) in app)],
       ($span [$class "tab-text"] name) when (not isPinned)
     ],
-    ($button [
-      $class "icon",
-      $ariaLabel ([labels $tabActions, name] separated by ": "),
-      $title (labels $tabActions),
-      $onclick openMenu
-    ] [drawing of "⋯"]) when isOpen,
-    ($button [
-      $class "icon",
-      $ariaLabel ([labels $closeTab, name] separated by ": "),
-      $title (labels $closeTab),
-      $onclick (AppEvent [$closedTab number])
-    ] [drawing of "✕"]) when (not isPinned)
+    (button (labels $tabActions) of name shown as "⋯" sending openMenu) when isOpen,
+    (button (labels $closeTab) of name shown as "✕" sending (AppEvent [$closedTab number])) when (not isPinned)
   ]
 }.
 
@@ -394,12 +388,7 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
       $title (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]),
       $onclick (AppEvent [$marked page])
     ] [drawing of (isFavorite match [$true {"★"}, $false {"☆"}])],
-    $button [
-      $class "icon",
-      $ariaLabel (labels $moreActions),
-      $title (labels $moreActions),
-      $onclick (opening of dialog (Dialog [$menu page]))
-    ] [drawing of "⋯"]
+    button (labels $moreActions) shown as "⋯" sending (opening of dialog (Dialog [$menu page]))
   ]
 }.
 
@@ -758,10 +747,6 @@ core {open page OpenPage $open in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {trash button U8String $name shown as U8String $sign sending AppEvent $event} (Html of AppEvent) {
-  $button [$class "icon", $ariaLabel name, $title name, $onclick event] [drawing of sign]
-}.
-
 core {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
   app $labels → labels.
   trashed $tree → tree.
@@ -781,8 +766,8 @@ core {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
         words separated by " "
       }
     ]),
-    trash button (labels $restore) shown as "↺" sending (AppEvent [$restored (tree $id)]),
-    trash button (labels $deletePermanently) shown as "🗑" sending (opening of dialog (Dialog [$delete (tree $id)]))
+    button (labels $restore) shown as "↺" sending (AppEvent [$restored (tree $id)]),
+    button (labels $deletePermanently) shown as "🗑" sending (opening of dialog (Dialog [$delete (tree $id)]))
   ]
 }.
 

@@ -38,6 +38,7 @@ import "moments.espuki" only [DateFormat, Day, {_ as _}, {_ moved by _}, {date o
 import "table_editor.espuki".
 
 import "html:html.espuki".
+import "sheets_view.espuki" only [{button _ shown as _ sending _}].
 
 # How many cards a group shows, and how many more each time that the person asks.
 core {cards at once} NaturalNumber {50}.
@@ -276,18 +277,8 @@ core {
       head of key in editor in labels,
       $span [$class "quiet"] (U8String of count),
       $span [$class "space"] [],
-      $button [
-        $class "icon",
-        $ariaLabel (labels $newCard),
-        $title (labels $newCard),
-        $onclick (doing (TableAction [$rowAdded [$spot (RowSpot [$atStart nothing]), $group key, $opens true]]))
-      ] [drawing of "+"],
-      $button [
-        $class "icon",
-        $ariaLabel (labels $group),
-        $title (labels $group),
-        $onclick (opening (TablePanel [$group key]))
-      ] [drawing of "⋯"]
+      button (labels $newCard) shown as "+" sending (doing (TableAction [$rowAdded [$spot (RowSpot [$atStart nothing]), $group key, $opens true]])),
+      button (labels $group) shown as "⋯" sending (opening (TablePanel [$group key]))
     ],
     $div [$class "cards"] (((first limit of rows) map {(RowId?) [$some _]}) followed by [(RowId?) of nothing]; map {
       _ → next.

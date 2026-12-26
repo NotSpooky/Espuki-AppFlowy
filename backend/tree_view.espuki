@@ -28,24 +28,15 @@ import "workspace.espuki".
 import "html:widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
 import "html:html.espuki".
+import "sheets_view.espuki" only [{button _ of _ shown as _ sending _}, {button _ shown as _ sending _}].
 
 core {opening of dialog Dialog $dialog} AppEvent {AppEvent [$openedDialog dialog]}.
 
 # The buttons of a page: add one inside, and the menu.
 core {buttons of PageId $page called U8String $name in Labels $labels} (Html of AppEvent) {
   $span [$class "row-buttons"] [
-    $button [
-      $class "icon",
-      $ariaLabel ([labels $moreActions, name] separated by ": "),
-      $title (labels $moreActions),
-      $onclick (opening of dialog (Dialog [$menu page]))
-    ] [drawing of "⋯"],
-    $button [
-      $class "icon",
-      $ariaLabel ([labels $newPageInside, name] separated by ": "),
-      $title (labels $newPageInside),
-      $onclick (opening of dialog (Dialog [$create page]))
-    ] [drawing of "+"]
+    button (labels $moreActions) of name shown as "⋯" sending (opening of dialog (Dialog [$menu page])),
+    button (labels $newPageInside) of name shown as "+" sending (opening of dialog (Dialog [$create page]))
   ]
 }.
 
@@ -100,12 +91,7 @@ core {
         $span [$class "page-text"] (view $name)
       ],
       $span [$class "row-buttons"] [
-        $button [
-          $class "icon",
-          $ariaLabel ([labels $moreActions, view $name] separated by ": "),
-          $title (labels $moreActions),
-          $onclick menu
-        ] [drawing of "⋯"]
+        button (labels $moreActions) of (view $name) shown as "⋯" sending menu
       ]
     ]
   ]
@@ -270,12 +256,7 @@ core {tree of App $app} (Html of AppEvent) {
         $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
       ],
       notifications of app,
-      $button [
-        $class "icon",
-        $ariaLabel (labels $settings),
-        $title (labels $settings),
-        $onclick (opening of dialog (settings of the workspace))
-      ] [drawing of "⚙"]
+      button (labels $settings) shown as "⚙" sending (opening of dialog (settings of the workspace))
     ],
     $button [
       $class "wide",
@@ -293,12 +274,7 @@ core {tree of App $app} (Html of AppEvent) {
           $section [$ariaLabel (labels $favorites)] [
             $div [$class "section-head"] [
               $h2 [] [$span [$class "star"] [drawing of "★"], text (labels $favorites)],
-              ($button [
-                $class "icon",
-                $ariaLabel (labels $sortFavorites),
-                $title (labels $sortFavorites),
-                $onclick (opening of dialog (Dialog [$favorites nothing]))
-              ] [drawing of "⋯"]) when ((length of favorites) greater than 1)
+              (button (labels $sortFavorites) shown as "⋯" sending (opening of dialog (Dialog [$favorites nothing]))) when ((length of favorites) greater than 1)
             ],
             $ul [] (favorites map {favorite _ in app})
           ]
@@ -310,20 +286,10 @@ core {tree of App $app} (Html of AppEvent) {
           space match [
             $none {no html},
             $some {
-              $button [
-                $class "icon",
-                $ariaLabel (labels $manageSpace),
-                $title (labels $manageSpace),
-                $onclick (opening of dialog (Dialog [$space _]))
-              ] [drawing of "⋯"]
+              button (labels $manageSpace) shown as "⋯" sending (opening of dialog (Dialog [$space _]))
             }
           ],
-          $button [
-            $class "icon",
-            $ariaLabel (labels $newPage),
-            $title (labels $newPage),
-            $onclick (opening of dialog (Dialog [$create space]))
-          ] [drawing of "+"]
+          button (labels $newPage) shown as "+" sending (opening of dialog (Dialog [$create space]))
         ],
         ((length of top) equals 0) match [
           $true {$p [$class "quiet"] (labels $noPages)},

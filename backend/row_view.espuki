@@ -19,6 +19,7 @@ import "labels.espuki" only [Labels].
 import "table_editor.espuki".
 
 import "html:html.espuki".
+import "sheets_view.espuki" only [{button _ shown as _ sending _}].
 
 core {text of CellPlace $place in TableEditor $editor} U8String {
   ((editor $writing) is at place) match [$some {_}, $none {text to write at place in (editor $database)}]
@@ -87,12 +88,7 @@ core {
   bar of RowId $row called U8String $view in the whole page Boolean $isWhole in Labels $labels
 } (Html of TableEvent) {
   [labels $backToView, " ", view] separated by "" → back.
-  $button [
-    $class "icon",
-    $ariaLabel (labels $rowActions),
-    $title (labels $rowActions),
-    $onclick (opening (TablePanel [$row row]))
-  ] [drawing of "⋮"] → actions.
+  button (labels $rowActions) shown as "⋮" sending (opening (TablePanel [$row row])) → actions.
   $div [$class ["row-bar", "in-window" when (not isWhole)]] (isWhole match [
     $true {
       [
@@ -109,12 +105,7 @@ core {
           $onclick (doing (TableAction [$rowWidened nothing]))
         ] [drawing of "⤢"],
         actions,
-        $button [
-          $class "icon",
-          $ariaLabel back,
-          $title back,
-          $onclick (doing (TableAction [$rowLeft nothing]))
-        ] [drawing of "✕"]
+        button back shown as "✕" sending (doing (TableAction [$rowLeft nothing]))
       ]
     }
   ])
