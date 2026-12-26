@@ -21,8 +21,8 @@ espuki build backend/browser.espuki appflowy
 ./appflowy
 ```
 
-It prints an address with a key, which only works on this computer. `Add a new page` offers a document, a grid, a board,
-a calendar, a space, or a file (Markdown, text, HTML, CSV, or a ZIP file of Notion). The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
+It prints an address with a key, which only works on this computer. `New page` adds a document. The `+` beside `Workspace`
+also offers a grid, a board, a calendar, a space, or a file (Markdown, text, HTML, CSV, or a ZIP file of Notion). The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
 
 ## Open it in its window
 
