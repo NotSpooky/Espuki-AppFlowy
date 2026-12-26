@@ -394,6 +394,24 @@ const tests = {
     await page.click('Settings');
     await page.until("document.querySelector('dialog select') !== null", 'the settings');
     await screen('The settings');
+    await page.press('Escape');
+    await page.until("document.querySelector('dialog') === null", 'no settings');
+    await page.click('css=.section-head .space-name');
+    await page.click('Create a new space');
+    await page.until("document.querySelector('.new-space') !== null", 'the new space');
+    await screen('A new space');
+    await page.press('Escape');
+    await page.until("document.querySelector('dialog') === null", 'no new space');
+    await page.click('Notifications');
+    await page.until("document.querySelector('.notifications') !== null", 'the notifications');
+    await screen('The notifications');
+    await page.press('Escape');
+    await page.until("document.querySelector('dialog') === null", 'no notifications');
+    await page.click('css=.tree > footer > button');
+    await page.until("document.querySelector('.trash-page') !== null", 'the trash');
+    await screen('The trash');
+    await page.click('Settings');
+    await page.until("document.querySelector('dialog h3') !== null", 'the settings again');
     // The check finds a text that nobody can read.
     await page.run(movementsEnd);
     await page.run("document.querySelector('dialog h3').style.color = 'rgb(128 128 128 / 50%)'");
