@@ -4,7 +4,7 @@ import "covers.espuki" only [Cover, Look].
 
 import "icons.espuki" only [ChosenIcon, IconName].
 
-import "optionals" only [{values in _}, {_ has a value}].
+import "optionals" only [{all values in _}, {values in _}, {_ has a value}].
 
 import "types" only [{_ in _}].
 
@@ -367,12 +367,11 @@ core {(List of View) $views with RowId $row at (List of RowPlace) $places} (List
   ((places map {_ $view}) are the ones of (views map {_ $id})) match [
     $false {nothing},
     $true {
-      views map {
+      all values in (views map {
         _ → view.
         (first of places where {(_ $view) equals (view $id)})! → place.
         view with row after (place $after)
-      } → placed.
-      (placed all {_ has a value}) match [$true {placed map {_!}}, $false {nothing}]
+      })
     }
   ]
 }.
@@ -487,11 +486,9 @@ core {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
         view $settings → settings.
         ((settings $fields) with (place $shown) after (place $after)) match [$none {nothing}, $some {view with [$settings (settings with [$fields _])]}]
       } → views.
-      (views all {_ has a value}) match [
-        $true {
-          parts with [$fields ((parts $fields) with id as (placed $field)), $views (views map {_!})]
-        },
-        $false {nothing}
+      (all values in views) match [
+        $none {nothing},
+        $some {parts with [$fields ((parts $fields) with id as (placed $field)), $views _]}
       ]
     }
   ]

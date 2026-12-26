@@ -16,7 +16,7 @@ import "colors.espuki" only [{color from _}, OwnColor].
 
 import "icons.espuki" only [{icon named _}, IconName, ChosenIcon].
 
-import "optionals" only [{_ has a value}].
+import "optionals" only [{all values in _}, {_ has a value}].
 
 import "known_workspaces.espuki" only [{data folder at _}, DataFolder].
 
@@ -331,13 +331,7 @@ core {plain value of Type $wanted in Json $given} wanted? {
     },
     $list {
       _ → item.
-      (items of given) match [
-        $none {nothing},
-        $some {
-          _ map {value of item in _} → found.
-          (found all {_ has a value}) match [$true {found map {_!}}, $false {nothing}]
-        }
-      ]
+      (items of given) match [$none {nothing}, $some {all values in (_ map {value of item in _})}]
     },
     $optional {
       _ → inner.

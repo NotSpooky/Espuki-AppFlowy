@@ -15,7 +15,7 @@ import "icons.espuki" only [IconName].
 
 import "maps" only [{last value for each key in _}].
 
-import "optionals" only [{_ has a value}].
+import "optionals" only [{all values in _}, {_ has a value}].
 
 import "blocks.espuki" only [BlockTree].
 
@@ -163,15 +163,15 @@ core {database from KeptDatabase $kept} Database? {
   (areDifferent and (rows all {(length of (_ $cells)) equals (length of fields)})) match [
     $false {nothing},
     $true {
-      (fields numbered) map {column of (_ $item) at (_ $index) in rows} → columns.
-      (columns all {_ has a value}) match [
-        $false {nothing},
-        $true {
+      (all values in ((fields numbered) map {column of (_ $item) at (_ $index) in rows})) match [
+        $none {nothing},
+        $some {
+          _ → columns.
           database of (DatabaseParts [
             $primary (kept $primary),
             $fields (last value for each key in ((fields paired with columns) map {
               _ → pair.
-              [$key ((pair $first) $id), $value (field of (pair $first) with (pair $second)!)]
+              [$key ((pair $first) $id), $value (field of (pair $first) with (pair $second))]
             })),
             $rows (last value for each key in (rows map {[$key (_ $id), $value (_ $row)]})),
             $views (kept $views)

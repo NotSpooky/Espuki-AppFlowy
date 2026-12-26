@@ -9,7 +9,7 @@ import "encodings" only [
   {hexadecimal digits}
 ].
 
-import "optionals" only [{_ or _}, {_ has a value}, {values in _}].
+import "optionals" only [{all values in _}, {_ or _}, {_ has a value}, {values in _}].
 
 import "streams" only [{port number}, {utf8 bytes of _}].
 
@@ -222,9 +222,7 @@ core {U8String $address is of the internet} Boolean {
       (isGiven and (groups all {_ has a value})) and (not (isProtocol or isOther))
     },
     $false {
-      (address split by ".") map {number _ in base ten up to 255} → numbers.
-      values in numbers → four.
-      (((length of numbers) equals 4) and ((length of four) equals 4)) and (four are of the internet)
+      (all values in ((address split by ".") map {number _ in base ten up to 255})) match [$none {false}, $some {((length of _) equals 4) and (_ are of the internet)}]
     }
   ]
 }.
