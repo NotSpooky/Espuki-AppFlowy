@@ -297,6 +297,48 @@ const tests = {
     await page.becomes(doing, []);
     await page.drag('css=.card', await page.first('.group', 2));
     await page.becomes(doing, ['Card 1']);
+
+    // The tabs, whose pinned ones stay before the others.
+    for (const name of ['Rows', 'Drag']) {
+      await page.click(`Remove, rename, and more...: ${name}`);
+      await page.click('Open in a new tab');
+      await page.until(`document.querySelector('.tab.chosen .tab-name')?.ariaLabel === '${name}'`, `the tab of ${name}`);
+    }
+    const tabs = () => page.run("[...document.querySelectorAll('.tab-name')].map((node) => node.ariaLabel)");
+    await page.becomes(tabs, ['Cards', 'Rows', 'Drag']);
+    await page.drag(await page.first('.tab-name', 2), await page.first('.tab-name', 0));
+    await page.becomes(tabs, ['Drag', 'Cards', 'Rows']);
+  },
+
+  async 'should close what is open over the window of a row before the window'(open) {
+    const page = await open();
+    await page.add(GRID, 'Rows');
+    const isOpen = () => page.run("[document.querySelector('.row-window')?.open ?? false, document.querySelector('.panel') !== null, document.querySelectorAll('.sheet').length]");
+    await page.hover(await page.first('.grid-row', 0));
+    await page.click(await page.first('.open-row', 0));
+    await page.becomes(isOpen, [true, false, 0]);
+    // The title has the caret, and Enter goes to the document.
+    await page.type('Walk');
+    await page.press('Enter');
+    await page.type('Water /');
+    await page.becomes(isOpen, [true, true, 0]);
+    const [caret, menu] = [await page.caret(), await page.first('.panel')];
+    assert(menu.top >= caret.bottom && menu.top - caret.bottom < 12, `The menu is at ${menu.top}, and the caret ends at ${caret.bottom}.`);
+    await page.press('Escape');
+    await page.becomes(isOpen, [true, false, 0]);
+    await page.click(await page.box("document.querySelector('.row-window .row-bar .icon:nth-child(2)')"));
+    await page.becomes(isOpen, [true, false, 1]);
+    await page.press('Escape');
+    await page.becomes(isOpen, [true, false, 0]);
+    await page.press('Escape');
+    await page.becomes(isOpen, [false, false, 0]);
+    await page.becomes(() => page.run("document.querySelector('.grid-row .cell-text').textContent"), 'Walk');
+    // A press beside the window closes it too.
+    await page.hover(await page.first('.grid-row', 0));
+    await page.click(await page.first('.open-row', 0));
+    await page.becomes(isOpen, [true, false, 0]);
+    await page.click({ x: 20, y: 400 });
+    await page.becomes(isOpen, [false, false, 0]);
   },
 
   async 'should have the toolbar at the bottom and rows as cards on a phone'(open) {
