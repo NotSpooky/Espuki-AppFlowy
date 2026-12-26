@@ -124,14 +124,23 @@ core {name of the colors of App $app} U8String {
 
 core {direction of Language $language} U8String {(language $isRightToLeft) match [$true {"rtl"}, $false {"ltr"}]}.
 
-# The pages around the one that is open, which a person can go to.
+core {icon and name of PageId $page in App $app} (Html of Never) {
+  ((page of (app $workspace))! $content) → content.
+  group of [
+    $span [$class "page-icon"] [drawing of (icon of content)],
+    $span [$class "page-text"] (name of content in (app $labels))
+  ]
+}.
+
+# The pages around the one that is open, which a person can go to, and that one, whose title can be out of sight.
 core {way of PageId $page in App $app} (Html of AppEvent) {
-  app $workspace → workspace.
-  app $labels → labels.
-  $nav [$class "way", $ariaLabel (labels $workspace)] ((way to page in workspace) map {
-    _ → around.
-    $button [$key (U8String of around), $onclick (AppEvent [$opened around])] (name of ((around of workspace)! $content) in labels)
-  })
+  $nav [$class "way", $ariaLabel ((app $labels) $workspace)] [
+    group of ((way to page in (app $workspace)) map {
+      _ → around.
+      $button [$key (U8String of around), $onclick (AppEvent [$opened around])] [icon and name of around in app, $span [$class "next"] [drawing of "›"]]
+    }),
+    $span [$class "here", $ariaCurrent "page"] [icon and name of page in app]
+  ]
 }.
 
 core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $end} (Html of AppEvent) {
@@ -340,13 +349,19 @@ core {
   (look $icon) match [$none {labels $addIcon}, $some {labels $changeIcon}] → iconAction.
   group of [
     cover (look $cover) in labels,
-    ($button [$class "title-icon", $onclick (opening of dialog (Dialog [$cover dressed]))] ((look $cover) match [$none {labels $addCover}, $some {labels $changeCover}])) when (not isLocked),
+    ($button [
+      $class ["title-icon", "of-cover" when ((look $cover) has a value)],
+      $onclick (opening of dialog (Dialog [$cover dressed]))
+    ] ((look $cover) match [
+      $none {group of [drawing of "🏞", text (labels $addCover)]},
+      $some {text (labels $changeCover)}
+    ])) when (not isLocked),
     $button [
       $class ["title-icon", "of-page" when ((look $icon) has a value)],
       $ariaLabel iconAction,
       $title iconAction,
       $onclick (opening of dialog (Dialog [$icon [$dressed dressed, $picker (new icon picker)]]))
-    ] [(look $icon) match [$none {text iconAction}, $some {drawing of _}]]
+    ] ((look $icon) match [$none {group of [drawing of "☺", text iconAction]}, $some {drawing of _}])
   ]
 }.
 

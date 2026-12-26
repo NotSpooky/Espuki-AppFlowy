@@ -38,10 +38,12 @@ function measuring() {
     return layers.reverse().reduce((under, color) => over(color, under), [255, 255, 255, 1]);
   };
 
-  // The pairs of colors with less than 4.5: each text with each background, both as names of variables of the styles.
+  // The pairs of colors with less than 4.5: each text with each background, both as names of variables of the styles. A background that
+  // lets some light through also says what is below it, as in "hover over side".
   const lowPairs = (texts, backgrounds) => {
     const probe = document.querySelector('.app').appendChild(document.createElement('i'));
-    const colorOf = (name) => { probe.style.color = `var(--${name})`; return partsOf(getComputedStyle(probe).color); };
+    const colorOf = (names) => names.split(' over ').map((name) => { probe.style.color = `var(--${name})`; return partsOf(getComputedStyle(probe).color); })
+      .reduceRight((under, color) => over(color, under), [0, 0, 0, 0]);
     const low = texts.flatMap((text) => backgrounds.map((background) => [text, background, contrast(colorOf(text), colorOf(background))]))
       .filter(([, , ratio]) => ratio < 4.5).map(([text, background, ratio]) => `${text} on ${background}: ${ratio.toFixed(2)}`);
     probe.remove();

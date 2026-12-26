@@ -50,7 +50,7 @@ const items = (page) => page.all('.reminder').map((node) => node.querySelector('
 const count = (page) => page.all('.count')[0]?.textContent ?? '';
 
 async function openList(page) {
-  page.press(page.offers('Notifications') ? 'Notifications' : `Notifications${count(page)}`);
+  page.press(count(page) ? `Notifications: ${count(page)}` : 'Notifications');
   await page.until(() => page.dialog()?.getAttribute('aria-label') === 'Notifications', 'the notifications');
 }
 

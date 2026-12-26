@@ -2,7 +2,8 @@
 
 A workspace app for this computer: a tree of pages, documents made of blocks, and databases as grids, boards and calendars. It is a
 migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with the same features and new code inside.
-The license is the one of the original, AGPL-3.0 (`LICENSE`). The icons in `ui/icons.svg` are the free set "Core Solid" of
+The license is the one of the original, AGPL-3.0 (`LICENSE`). The drawings of the buttons in `ui/signs.css` are icons of the original, with
+its license, without their colors, and the logo in the sidebar is the one of AppFlowy (`tools/signs.mjs`). The icons in `ui/icons.svg` are the free set "Core Solid" of
 [Streamline](https://www.streamlinehq.com), as in the original, with the license
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tools/icons.mjs` made them smaller and took their color away.
 The font of the formulas, `ui/fonts/STIXTwoMath-Regular.woff2`, is [STIX Two Math](https://github.com/stipub/stixfonts) with the

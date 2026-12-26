@@ -91,7 +91,7 @@ const tests = {
     let { page } = now;
     await add(page, 'One');
     // What the tree shows of an icon of the set: its name and its color.
-    const drawn = () => page.all('.page-icon').flatMap((node) => node.querySelectorAll('use').map((use) => [use.getAttribute('href'), use.parentNode.parentNode.style.color ?? '']));
+    const drawn = () => page.all('.row').flatMap((node) => node.querySelectorAll('use').map((use) => [use.getAttribute('href'), use.parentNode.parentNode.style.color ?? '']));
     await inMenu(page, 'One', 'Change icon');
     page.press('Icons');
     await page.until(() => page.field('Search icons'), 'the icons');
@@ -247,6 +247,14 @@ const tests = {
     await page.until(() => page.field('Page name').value === '', 'the new page');
     page.fill('Page name', 'Plan');
     await page.until(() => page.tree().join() === 'Plan', 'the page of the space');
+    // The button of the sidebar gives a document in the open space, without a question.
+    page.press('New page');
+    await page.until(() => page.tree().join() === 'Untitled,Plan', 'a document in the space');
+    assert.equal(page.dialog(), undefined);
+    page.fill('Page name', 'Draft');
+    await page.until(() => page.tree().join() === 'Draft,Plan', 'its name');
+    await inMenu(page, 'Draft', 'Delete');
+    await page.until(() => page.tree().join() === 'Plan', 'one page again');
     // The other pages are where they were, and a page opens its space.
     page.press('Work');
     await page.until(() => page.offers('Pages without a space'), 'the spaces');
@@ -280,7 +288,7 @@ const tests = {
     await now.page.until(() => now.page.has('All the pages of this space go to the trash.'), 'the question');
     now.page.press('Delete Space');
     await now.page.until(() => now.page.offers('Workspace'), 'no space');
-    assert.equal((await pageFiles(folder)).length, 5);
+    assert.equal((await pageFiles(folder)).length, 6);
     await now.app.stop();
   },
 
@@ -319,7 +327,7 @@ const tests = {
     await add(page, 'Two', 'One');
     await add(page, 'Three', 'Two');
     const way = () => page.all((node) => node.getAttribute('class') === 'way')[0].childNodes;
-    assert.deepEqual(way().map((node) => node.textContent), ['One', 'Two']);
+    assert.deepEqual(way().map((node) => node.textContent), ['One', 'Two', 'Three']);
     way()[0].dispatch('click');
     await page.until(() => page.field('Page name').value === 'One', 'the first page');
     await inMenu(page, 'One', 'Collapse all subpages');

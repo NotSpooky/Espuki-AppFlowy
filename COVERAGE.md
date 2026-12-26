@@ -267,7 +267,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 699 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 700 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -275,39 +275,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 449 | 64 % |
-| العربية (`ar-SA`) | 446 | 64 % |
-| русский (`ru-RU`) | 446 | 64 % |
-| English (GB) (`en-GB`) | 442 | 63 % |
-| 한국어 (`ko-KR`) | 439 | 63 % |
-| Français (FR) (`fr-FR`) | 431 | 62 % |
-| 日本語 (`ja-JP`) | 428 | 61 % |
-| Türkçe (`tr-TR`) | 427 | 61 % |
-| ไทย (`th-TH`) | 425 | 61 % |
-| Tiếng Việt (`vi-VN`) | 405 | 58 % |
-| українська (`uk-UA`) | 400 | 57 % |
-| Deutsch (`de-DE`) | 399 | 57 % |
-| मराठी (`mr-IN`) | 387 | 55 % |
-| עברית (`he`) | 378 | 54 % |
-| 简体中文 (`zh-CN`) | 371 | 53 % |
-| Español (`es-VE`) | 343 | 49 % |
-| Italiano (`it-IT`) | 330 | 47 % |
-| Français (CA) (`fr-CA`) | 310 | 44 % |
-| Português (`pt-BR`) | 302 | 43 % |
-| Čeština (`cs-CZ`) | 293 | 42 % |
-| Polski (`pl-PL`) | 280 | 40 % |
-| Bahasa Indonesia (`id-ID`) | 254 | 36 % |
-| کوردی سۆرانی (`ckb-KU`) | 242 | 35 % |
-| አማርኛ (`am-ET`) | 235 | 34 % |
-| Português (PT) (`pt-PT`) | 231 | 33 % |
-| हिन्दी (`hin`) | 210 | 30 % |
-| اردو (`ur`) | 207 | 30 % |
-| Català (`ca-ES`) | 206 | 29 % |
-| فارسی (`fa`) | 198 | 28 % |
-| Euskera (`eu-ES`) | 171 | 24 % |
-| Svenska (`sv-SE`) | 169 | 24 % |
-| Magyar (`hu-HU`) | 168 | 24 % |
-| Ελληνικά (`el-GR`) | 110 | 16 % |
+| 繁體中文 (`zh-TW`) | 450 | 64 % |
+| العربية (`ar-SA`) | 447 | 64 % |
+| русский (`ru-RU`) | 447 | 64 % |
+| English (GB) (`en-GB`) | 443 | 63 % |
+| 한국어 (`ko-KR`) | 440 | 63 % |
+| Français (FR) (`fr-FR`) | 432 | 62 % |
+| 日本語 (`ja-JP`) | 429 | 61 % |
+| Türkçe (`tr-TR`) | 428 | 61 % |
+| ไทย (`th-TH`) | 426 | 61 % |
+| Tiếng Việt (`vi-VN`) | 406 | 58 % |
+| українська (`uk-UA`) | 401 | 57 % |
+| Deutsch (`de-DE`) | 400 | 57 % |
+| मराठी (`mr-IN`) | 388 | 55 % |
+| עברית (`he`) | 379 | 54 % |
+| 简体中文 (`zh-CN`) | 372 | 53 % |
+| Español (`es-VE`) | 344 | 49 % |
+| Italiano (`it-IT`) | 331 | 47 % |
+| Français (CA) (`fr-CA`) | 311 | 44 % |
+| Português (`pt-BR`) | 303 | 43 % |
+| Čeština (`cs-CZ`) | 294 | 42 % |
+| Polski (`pl-PL`) | 281 | 40 % |
+| Bahasa Indonesia (`id-ID`) | 255 | 36 % |
+| کوردی سۆرانی (`ckb-KU`) | 243 | 35 % |
+| አማርኛ (`am-ET`) | 236 | 34 % |
+| Português (PT) (`pt-PT`) | 232 | 33 % |
+| हिन्दी (`hin`) | 211 | 30 % |
+| اردو (`ur`) | 208 | 30 % |
+| Català (`ca-ES`) | 207 | 30 % |
+| فارسی (`fa`) | 199 | 28 % |
+| Euskera (`eu-ES`) | 172 | 25 % |
+| Svenska (`sv-SE`) | 170 | 24 % |
+| Magyar (`hu-HU`) | 169 | 24 % |
+| Ελληνικά (`el-GR`) | 111 | 16 % |
 
 ## What is different on purpose
 
@@ -330,6 +330,23 @@ original.
 | A photo of Unsplash is a copy in the workspace, so a page that opens asks nobody. The rules of Unsplash for apps that many people use want its own address in the page | The address of the photo, which every page that opens asks |
 | The preview of a link comes once, after the person asks for it, and stays in the workspace. Each request says what the site learns, only goes to addresses of the internet, and needs the encryption of Espuki. One switch in the settings turns off everything of other sites | Every page that opens asks the site of each link again, and another service for its icon |
 | In a calendar, a row with an end can go to another day, and its end moves as many days | Nothing happens |
+
+## How it looks
+
+`ui/look.css` has every color, size, space, corner, shadow and movement, with the file of the original that each one comes from. These
+are different on purpose. The contrast is the one of the guidelines of the web (WCAG 2.2), which ask for 4.5 to 1 for words, and
+`tests/browser.mjs` checks it in the four themes, light and dark.
+
+| Here | In the original |
+| --- | --- |
+| The letters on the main color are dark, as on the button of a question | They are white in the light theme, with a contrast of 2.2 |
+| Hints and other quiet words are darker in the light theme and lighter in the dark one | Their contrast is 3.9 and 2.7 |
+| A link has a darker or lighter blue | It has the main color, with a contrast of 2.2 on white |
+| The letters of code in a line are a darker red | Their contrast is 3.6 |
+| The colors that a person gives to letters are darker in the light theme and lighter in the dark one. Six of the backgrounds are weaker in the dark theme | Some of them are hard to read together |
+| The bars that scroll always show | They show while something scrolls |
+| On a phone and with a finger, the buttons that need a pointer always show, and are at least 44 pixels high | A phone has other pages, with their actions in menus |
+| The sidebar has the trash at its end | It also has a button for the templates of the website of AppFlowy |
 
 ## What an export loses
 

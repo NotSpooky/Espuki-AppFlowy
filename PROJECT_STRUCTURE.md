@@ -290,6 +290,7 @@ windows, processes or paths.
 | `editor.js` | Draws the document, and says what a person typed, selected, pasted or dragged |
 | `code.js` | Paints the colors of code over its text, and finds which lines of it a person sees |
 | `letters.js` | Positions that count characters, as in the program |
+| `logo.svg`, `logo-letters.svg` | The logo of the original: its colors, and its letters, which have the color of the text |
 | `icons.svg` | The drawings of the icon set, the free set "Core Solid" of Streamline (CC BY 4.0) |
 | `icons.js` | Draws the icons that a person chose in the document |
 | `clipboard.js` | What goes to the clipboard and what comes from it |
@@ -314,7 +315,8 @@ windows, processes or paths.
 | `save_file.js` | A button that gives the person a file of theirs again |
 | `files.js` | Reads a file that the person imports, and gives them one |
 | `archive.js` | Unpacks a ZIP file, with a limit for everything in it |
-| `app.css` | The themes, and the page for wide and small screens |
+| `look.css` | Every value of the look: colors, letters, spaces, corners, shadows and movements, with the file of the original that has each one |
+| `app.css` | The page for wide and small screens |
 | `table.css` | Grids, boards, the page of a row and the panels |
 | `code.css` | The colors of the parts of code, for the light and dark themes |
 | `signs.css` | The drawings of the signs, in the color of the text |
@@ -400,7 +402,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 `tools/large.espuki` makes a large workspace in an empty folder, and `tools/measure.mjs` measures the app with it.
 `tools/browser_with_sites.espuki` is the app with the sites of the tests in the place of the internet, `tools/site_client.espuki`
 only asks them, and `tools/stand_in_sites.espuki` has the names that lead to their server. These programs are not in `tests`,
-because `espuki test` runs every program there. `tools/icons.mjs` makes the icon set from the file of the
+because `espuki test` runs every program there. `tools/signs.mjs` takes the drawings of the signs and the logo from the icons of the original. `tools/icons.mjs` makes the icon set from the file of the
 original. `tools/translations.mjs` takes the texts of the other
 languages from the original.
 

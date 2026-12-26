@@ -1576,10 +1576,14 @@ export default function draw(element, first, send, placePart) {
     active = block;
     const box = (block.kind === 'table' ? block.node : block.line).getBoundingClientRect();
     handle.style.setProperty('top', `${box.top - element.getBoundingClientRect().top}px`);
+    // They are as high as the first line of the block.
+    const level = block.node.getAttribute('data-level');
+    if (level) handle.setAttribute('data-level', level);
+    else handle.removeAttribute('data-level');
     handle.setAttribute('data-kind', block.kind);
     // In a column, the buttons are beside its blocks and not beside the page.
     const way = wayOf(element);
-    handle.style.setProperty('inset-inline-start', around(block, 'column') ? `${fromStart(element.getBoundingClientRect(), way === 1 ? box.left : box.left + box.width, way) - 48}px` : '');
+    handle.style.setProperty('inset-inline-start', around(block, 'column') ? `calc(${fromStart(element.getBoundingClientRect(), way === 1 ? box.left : box.left + box.width, way)}px - var(--handles))` : '');
   }
 
   function dragOver(event) {

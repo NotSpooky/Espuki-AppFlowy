@@ -74,13 +74,21 @@ core {gap before PageId $page} (Html of AppEvent) {
   $div [$class "gap", $ondrop (AppEvent [$dropped (DropPlace [$before page])])] []
 }.
 
+# A row of the tree goes from one side to the other, and what it has starts further away for each page around it.
+core {start of a row at depth NaturalNumber $depth} U8String {["calc(var(--level) * ", U8String of depth, ")"] separated by ""}.
+
 # A view of the database of a page, which is no page of its own.
 core {
-  view ViewName $view of PageId $page called U8String $around chosen Boolean $isChosen in Labels $labels
+  view ViewName $view of PageId $page at depth NaturalNumber $depth called U8String $around chosen Boolean $isChosen in Labels $labels
 } (Item of AppEvent) {
   AppEvent [$openedView [$page page, $view (WantedView [$view (view $id), $hasMenu true])]] → menu.
   $li [$key (U8String of (view $id))] [
-    $div [$class ["row", "of-view", "chosen" when isChosen], $oncontextmenu menu] [
+    $div [
+      $class ["row", "chosen" when isChosen],
+      $style [$paddingInlineStart (start of a row at depth depth)],
+      $oncontextmenu menu
+    ] [
+      $span [$class ["arrow", "of-view"]] [],
       $button [
         $class "page-name",
         $title ([around, view $name] separated by ": "),
@@ -104,7 +112,7 @@ core {
   ]
 }.
 
-core {page item PageId $page in App $app} (Item of AppEvent) {
+core {page item PageId $page at depth NaturalNumber $depth in App $app} (Item of AppEvent) {
   app $workspace → workspace.
   app $labels → labels.
   (page of workspace)! → placed.
@@ -119,28 +127,38 @@ core {page item PageId $page in App $app} (Item of AppEvent) {
   (isOpen and (views any {shown equals (_ $id)})) → hasChosenView.
   isShown and (not hasChosenView) → isChosen.
   (isOpen match [$true {labels $collapse}, $false {labels $expand}]) → action.
+  ((length of inside) plus (length of views))! greater than 0 → hasInside.
   $li [$key (U8String of page)] [
     (gap before page) when ((dragged page in app) has a value),
     $div [
       $class ["row", "chosen" when isChosen],
+      $style [$paddingInlineStart (start of a row at depth depth)],
       $draggable true,
       $ondragstart (AppEvent [$dragged page]),
       $ondrop (AppEvent [$dropped (DropPlace [$inside page])]),
       $oncontextmenu (opening of dialog (Dialog [$menu page]))
     ] [
-      $button [
-        $class ["icon", "arrow"],
-        $ariaExpanded isOpen,
-        $ariaLabel ([action, name] separated by ": "),
-        $title action,
-        $onclick (AppEvent [$expanded page])
-      ] [drawing of (isOpen match [$true {"▾"}, $false {"▸"}])],
+      # As in the original, a page with nothing inside only has the place of the arrow.
+      hasInside match [
+        $true {
+          $button [
+            $class ["icon", "arrow"],
+            $ariaExpanded isOpen,
+            $ariaLabel ([action, name] separated by ": "),
+            $title action,
+            $onclick (AppEvent [$expanded page])
+          ] [drawing of (isOpen match [$true {"▾"}, $false {"▸"}])]
+        },
+        $false {$span [$class "arrow"] []}
+      ],
       row of page as content chosen isChosen in labels,
       buttons of page called name in labels
     ],
-    (isOpen and (((length of inside) plus (length of views))! greater than 0)) match [
+    (isOpen and hasInside) match [
       $true {
-        $ul [] ((views map {view _ of page called name chosen (shown equals (_ $id)) in labels}) followed by (inside map {page item _ in app}))
+        $ul [] ((views map {
+          view _ of page at depth (depth plus 1)! called name chosen (shown equals (_ $id)) in labels
+        }) followed by (inside map {page item _ at depth (depth plus 1)! in app}))
       },
       $false {no html}
     ]
@@ -158,6 +176,7 @@ core {favorite PageId $page in App $app} (Item of AppEvent) {
       $ondrop (AppEvent [$droppedOnFavorite page]),
       $oncontextmenu (opening of dialog (Dialog [$menu page]))
     ] [
+      $span [$class "arrow"] [],
       row of page as content chosen ((page in (app $shown)) equals page) in labels,
       buttons of page called (name of content in labels) in labels
     ]
@@ -176,14 +195,17 @@ core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
   opening of dialog (Dialog [$spaces nothing]) → choosing.
   space match [
     $none {
-      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [$h2 [] (labels $workspace), $span [$ariaHidden true] [drawing of "▾"]]
+      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [
+        $h2 [] (labels $workspace),
+        $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
+      ]
     },
     $some {
       (_ of (app $workspace))! $content → content.
       $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [
         sign of the space content,
         $h2 [] (name of content in labels),
-        $span [$ariaHidden true] [drawing of "▾"]
+        $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
       ]
     }
   ]
@@ -202,15 +224,15 @@ core {edge of the tree in App $app} (Html of AppEvent) {
 
 # The button of the notifications, with how many the person did not read.
 core {notifications of App $app} (Html of AppEvent) {
+  (app $labels) $notifications → name.
   number of unread reminders in app → count.
+  count greater than 0 → hasUnread.
   $button [
-    $class "wide",
+    $class "icon",
+    $ariaLabel (hasUnread match [$true {[name, U8String of count] separated by ": "}, $false {name}]),
+    $title name,
     $onclick (opening of dialog (Dialog [$notifications (ReminderList [$inbox nothing])]))
-  ] [
-    drawing of "🔔",
-    text ((app $labels) $notifications),
-    ($span [$class "count"] (U8String of count)) when (count greater than 0)
-  ]
+  ] [drawing of "🔔", ($span [$class "count"] (U8String of count)) when hasUnread]
 }.
 
 core {tree of App $app} (Html of AppEvent) {
@@ -223,15 +245,7 @@ core {tree of App $app} (Html of AppEvent) {
   (pages inside space of workspace) keep {not (_ is a space of workspace)} → top.
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
     $header [] [
-      $button [
-        $class "space-name",
-        $title (labels $switchWorkspace),
-        $onclick (opening of dialog (Dialog [$workspaces nothing]))
-      ] [
-        (known $icon) match [$none {no html}, $some {$span [$class "page-icon", $ariaHidden true] _}],
-        $strong [$class "workspace-name"] ((name equals "") match [$true {labels $appName}, $false {name}]),
-        $span [$ariaHidden true] [drawing of "▾"]
-      ],
+      $span [$class "logo", $role "img", $ariaLabel (labels $appName)] [],
       $button [
         $class ["icon", "only-small"],
         $ariaLabel (labels $closeTree),
@@ -239,68 +253,90 @@ core {tree of App $app} (Html of AppEvent) {
         $onclick (AppEvent [$switchedTree false])
       ] [drawing of "✕"],
       $button [
-        $class ["icon", "not-small"],
+        $class ["icon", "not-small", "quiet-button"],
         $ariaLabel (labels $closeTree),
         $title (labels $closeTree),
         $onclick (AppEvent [$preferred (PreferenceChange [$treeHidden true])])
       ] [drawing of "«"]
+    ],
+    $div [$class "workspace-row"] [
+      $button [
+        $class "space-name",
+        $title (labels $switchWorkspace),
+        $onclick (opening of dialog (Dialog [$workspaces nothing]))
+      ] [
+        (known $icon) match [$none {no html}, $some {$span [$class "page-icon", $ariaHidden true] _}],
+        $strong [$class "workspace-name"] ((name equals "") match [$true {labels $appName}, $false {name}]),
+        $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
+      ],
+      notifications of app,
+      $button [
+        $class "icon",
+        $ariaLabel (labels $settings),
+        $title (labels $settings),
+        $onclick (opening of dialog (Dialog [$settings nothing]))
+      ] [drawing of "⚙"]
     ],
     $button [
       $class "wide",
       $title (labels $searchHint),
       $onclick (AppEvent [$openedSearch nothing])
     ] [drawing of "🔍", text (labels $search)],
-    ((length of favorites) greater than 0) match [
-      $false {no html},
-      $true {
-        $section [$ariaLabel (labels $favorites)] [
-          $div [$class "section-head"] [
-            $h2 [] (labels $favorites),
-            ($button [
-              $class "icon",
-              $ariaLabel (labels $sortFavorites),
-              $title (labels $sortFavorites),
-              $onclick (opening of dialog (Dialog [$favorites nothing]))
-            ] [drawing of "⋯"]) when ((length of favorites) greater than 1)
+    $button [
+      $class "wide",
+      $onclick (AppEvent [$added [$inside space, $kind (PageKind [$document nothing])]])
+    ] [$span [$class "new-page"] [drawing of "+"], text (labels $newDocument)],
+    $div [$class "tree-pages"] [
+      ((length of favorites) greater than 0) match [
+        $false {no html},
+        $true {
+          $section [$ariaLabel (labels $favorites)] [
+            $div [$class "section-head"] [
+              $h2 [] [$span [$class "star"] [drawing of "★"], text (labels $favorites)],
+              ($button [
+                $class "icon",
+                $ariaLabel (labels $sortFavorites),
+                $title (labels $sortFavorites),
+                $onclick (opening of dialog (Dialog [$favorites nothing]))
+              ] [drawing of "⋯"]) when ((length of favorites) greater than 1)
+            ],
+            $ul [] (favorites map {favorite _ in app})
+          ]
+        }
+      ],
+      $section [$class "workspace", $ariaLabel (labels $workspace)] [
+        $div [$class "section-head"] [
+          head of the pages of space in app,
+          space match [
+            $none {no html},
+            $some {
+              $button [
+                $class "icon",
+                $ariaLabel (labels $manageSpace),
+                $title (labels $manageSpace),
+                $onclick (opening of dialog (Dialog [$space _]))
+              ] [drawing of "⋯"]
+            }
           ],
-          $ul [] (favorites map {favorite _ in app})
-        ]
-      }
-    ],
-    $section [$class "workspace", $ariaLabel (labels $workspace)] [
-      $div [$class "section-head"] [
-        head of the pages of space in app,
-        space match [
-          $none {no html},
-          $some {
-            $button [
-              $class "icon",
-              $ariaLabel (labels $manageSpace),
-              $title (labels $manageSpace),
-              $onclick (opening of dialog (Dialog [$space _]))
-            ] [drawing of "⋯"]
-          }
+          $button [
+            $class "icon",
+            $ariaLabel (labels $newPage),
+            $title (labels $newPage),
+            $onclick (opening of dialog (Dialog [$create space]))
+          ] [drawing of "+"]
         ],
-        $button [
-          $class "icon",
-          $ariaLabel (labels $newPage),
-          $title (labels $newPage),
-          $onclick (opening of dialog (Dialog [$create space]))
-        ] [drawing of "+"]
-      ],
-      ((length of top) equals 0) match [
-        $true {$p [$class "quiet"] (labels $noPages)},
-        $false {$ul [] (top map {page item _ in app})}
-      ],
-      ($div [
-        $class ["gap", "end"],
-        $ondrop (AppEvent [$dropped (DropPlace [$atEnd nothing])])
-      ] []) when ((dragged page in app) has a value)
+        ((length of top) equals 0) match [
+          $true {$p [$class "quiet"] (labels $noPages)},
+          $false {$ul [] (top map {page item _ at depth 0 in app})}
+        ],
+        ($div [
+          $class ["gap", "end"],
+          $ondrop (AppEvent [$dropped (DropPlace [$atEnd nothing])])
+        ] []) when ((dragged page in app) has a value)
+      ]
     ],
     $footer [] [
-      notifications of app,
-      $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [drawing of "🗑", text (labels $trash)],
-      $button [$class "wide", $onclick (opening of dialog (Dialog [$settings nothing]))] [drawing of "⚙", text (labels $settings)]
+      $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [drawing of "🗑", text (labels $trash)]
     ],
     edge of the tree in app
   ]

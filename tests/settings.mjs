@@ -106,7 +106,7 @@ const tests = {
   async 'should keep what a person prefers after a restart'() {
     const folder = await newFolder();
     let now = await open(folder);
-    assert.deepEqual(look(), ['', '16px', '800px']);
+    assert.deepEqual(look(), ['', '16px', '1920px']);
     now.page.press('Settings');
     await now.page.until(() => now.page.has('Appearance'), 'the settings');
     now.page.choose('Theme Mode', 'Dark Mode');
@@ -121,7 +121,7 @@ const tests = {
     now.page.press('Settings');
     await now.page.until(() => now.page.has('Appearance'), 'the settings again');
     now.page.press('Reset');
-    await now.page.until(() => look().join() === ',16px,800px', 'the letters of the app');
+    await now.page.until(() => look().join() === ',16px,1920px', 'the letters of the app');
     assert.equal(appOf(now.page).getAttribute('data-theme'), 'dark');
     await now.app.stop();
   },

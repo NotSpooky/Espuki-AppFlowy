@@ -12,9 +12,12 @@ import { contrastInPage } from './tools/contrast.mjs';
 const [program, chosen = ''] = process.argv.slice(2);
 assert(program, 'Write the path of the program.');
 
+// What moves or changes its color is as it stays after this.
+const movementsEnd = 'Promise.allSettled(document.getAnimations().map((one) => one.finished)).then(() => null)';
+
 // The functions of `chromium.mjs` with what these tests ask the page again and again.
 function helped(page) {
-  const box = (code) => page.run(`(() => { const box = (${code}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.left, top: box.top, right: box.right, bottom: box.bottom }; })()`);
+  const box = (code) => page.run(`${movementsEnd}.then(() => { const box = (${code}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: box.left, top: box.top, right: box.right, bottom: box.bottom }; })`);
   const texts = (selector) => page.run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((node) => node.textContent)`);
   return {
     ...page,
@@ -173,7 +176,8 @@ const tests = {
         if (!await page.run("document.querySelector('dialog.menu') !== null")) continue;
         count += 1;
         const [button, menu] = [await page.box("document.querySelector('[data-opener]')"), await page.first('dialog')];
-        assert(menu.right - menu.left === 320 && menu.left >= 0 && menu.right <= width && menu.bottom <= 800, `The menu of ${name} goes from ${menu.left} to ${menu.right}.`);
+        const oneLine = await page.run("[...document.querySelectorAll('dialog .actions .wide')].every((node) => node.getBoundingClientRect().height < 40)");
+        assert(menu.right - menu.left >= 200 && oneLine && menu.left >= 0 && menu.right <= width && menu.bottom <= 800, `The menu of ${name} goes from ${menu.left} to ${menu.right}.`);
         assert(menu.top >= button.bottom - 1 && menu.top - button.bottom < 12, `The menu of ${name} is at ${menu.top}, and the button ends at ${button.bottom}.`);
         await page.press('Escape');
         await page.until("document.querySelector('dialog') === null", 'no menu');
@@ -351,6 +355,7 @@ const tests = {
       for (const colors of ['usual', 'dandelion', 'lemonade', 'lavender']) {
         for (const theme of ['light', 'dark']) {
           await page.run(`Object.assign(document.querySelector('.app').dataset, { colors: '${colors}', theme: '${theme}' })`);
+          await page.run(movementsEnd);
           assert.deepEqual(await check(), [], `${what} in the theme ${colors}, ${theme}`);
         }
       }
@@ -358,17 +363,17 @@ const tests = {
     };
     const pairs = `(() => {
       const { lowPairs, variables } = contrast;
-      const backgrounds = variables('back-');
+      const backgrounds = variables('back-').flatMap((name) => [name + ' over surface', name + ' over raised']);
       const texts = variables('text-').filter((name) => !['text-font', 'text-size'].includes(name));
       const code = variables('code-').filter((name) => !['code-back', 'code-words'].includes(name));
       return [
-        ...lowPairs(['words', 'quiet', 'link'], ['surface', 'side', 'raised', 'hover', 'chosen', ...backgrounds]),
-        ...lowPairs(['tree-words', 'tree-quiet'], ['tree', 'tree-hover', 'tree-chosen']),
+        ...lowPairs(['words', 'quiet', 'link'], ['surface', 'side', 'raised', 'box', 'hover over surface', 'hover over side', 'hover over raised', 'picked over surface', 'picked over raised', ...backgrounds]),
+        ...lowPairs(['tree-words', 'tree-quiet'], ['tree', 'tree-hover over tree', 'tree-chosen over tree']),
         ...lowPairs(['on-main'], ['main']),
         ...lowPairs(['code-words'], ['code-back']),
         ...lowPairs(texts, ['surface', 'raised', ...backgrounds]),
         ...lowPairs(code, ['code-back', ...backgrounds]),
-        ...(backgrounds.length > 10 && texts.length > 8 && code.length > 8 ? [] : ['The styles have other names.']),
+        ...(backgrounds.length > 20 && texts.length > 8 && code.length > 8 ? [] : ['The styles have other names.']),
       ];
     })()`;
     await inEachTheme('The colors', () => page.run(pairs));
@@ -417,6 +422,7 @@ const tests = {
       for (const isDark of [false, true]) {
         await page.dark(isDark);
         await page.pause(100);
+        await page.run(movementsEnd);
         const { count, low } = await page.run('contrast.lowTexts()');
         assert(count > 10, what);
         assert.deepEqual(low, [], `${what}, ${isDark ? 'dark' : 'light'}`);
@@ -526,6 +532,28 @@ const tests = {
     await page.becomes(isOpen, [true, false, 0]);
     await page.click({ x: 20, y: 400 });
     await page.becomes(isOpen, [false, false, 0]);
+  },
+
+  async 'should show the cover of a page from one side to the other and up to the bar'(open) {
+    const first = await open();
+    await first.run("[...document.querySelectorAll('.title-icon')].find((node) => node.textContent === 'Add Cover').click()");
+    await first.until("document.querySelector('.cover-choice') !== null", 'the covers');
+    await first.run("document.querySelector('.cover-choice').click()");
+    await first.until("document.querySelector('.title > .cover') !== null", 'the cover');
+    await first.close();
+    for (const [width, isPhone] of [[1280, false], [2400, false], [390, true]]) {
+      const page = await open({ width, height: 800, isPhone });
+      await page.until("document.querySelector('.title > .cover') !== null", 'the cover');
+      for (const isHidden of width > 720 ? [false, true] : [false]) {
+        const isLike = `(document.querySelector('.without-tree') !== null) === ${isHidden}`;
+        if (width > 720 && !await page.run(isLike)) await page.run(`document.querySelector('${isHidden ? '.tree .quiet-button' : '.bar > .icon'}').click()`);
+        await page.until(width > 720 ? isLike : 'true', 'the tree');
+        const [cover, main, bar] = [await page.first('.title > .cover'), await page.first('.app main'), await page.first('.bar')];
+        assert(cover.left <= main.left && cover.right >= main.left + await page.run("document.querySelector('.app main').clientWidth"), `The cover goes from ${cover.left} to ${cover.right}, and the page from ${main.left} to ${main.right}.`);
+        assert(Math.abs(cover.top - bar.bottom) < 1, `The cover starts at ${cover.top}, and the bar ends at ${bar.bottom}.`);
+      }
+      await page.close();
+    }
   },
 
   async 'should have the toolbar at the bottom and rows as cards on a phone'(open) {
