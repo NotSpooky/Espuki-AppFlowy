@@ -28,7 +28,11 @@ import "workspace.espuki".
 import "html:widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
 import "html:html.espuki".
-import "sheets_view.espuki" only [{button _ of _ shown as _ sending _}, {button _ shown as _ sending _}].
+import "sheets_view.espuki" only [
+  {button _ of _ shown as _ sending _},
+  {button _ shown as _ sending _},
+  {button _ shown as _ as _ sending _}
+].
 
 core {opening of dialog Dialog $dialog} AppEvent {AppEvent [$openedDialog dialog]}.
 
@@ -232,18 +236,8 @@ core {tree of App $app} (Html of AppEvent) {
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
     $header [] [
       $span [$class "logo", $role "img", $ariaLabel (labels $appName)] [],
-      $button [
-        $class ["icon", "only-small"],
-        $ariaLabel (labels $closeTree),
-        $title (labels $closeTree),
-        $onclick (AppEvent [$switchedTree false])
-      ] [drawing of "✕"],
-      $button [
-        $class ["icon", "not-small", "quiet-button"],
-        $ariaLabel (labels $closeTree),
-        $title (labels $closeTree),
-        $onclick (AppEvent [$preferred (PreferenceChange [$treeHidden true])])
-      ] [drawing of "«"]
+      button (labels $closeTree) shown as "✕" as ["icon", "only-small"] sending (AppEvent [$switchedTree false]),
+      button (labels $closeTree) shown as "«" as ["icon", "not-small", "quiet-button"] sending (AppEvent [$preferred (PreferenceChange [$treeHidden true])])
     ],
     $div [$class "workspace-row"] [
       $button [

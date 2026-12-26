@@ -3,7 +3,9 @@ import "sheets_view.espuki" only [
   {empty place with _ saying _ and _},
   {button _ of _ shown as _ sending _},
   {button _ shown as _ sending _},
-  {button _ beside _ as _ sending _}
+  {button _ beside _ as _ sending _},
+  {button _ shown as _ as _ sending _},
+  {button _ shown as _ unless _ sending _}
 ].
 
 import "known_workspaces.espuki" only [{workspaces to show of _}, {open one of _}].
@@ -212,26 +214,9 @@ core {way of PageId $page in App $app} (Html of AppEvent) {
 core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $end} (Html of AppEvent) {
   app $labels → labels.
   $header [$class "bar"] [
-    $button [
-      $class ["icon", "only-small" when (not (((app $device) $preferences) $isTreeHidden))],
-      $ariaLabel (labels $openTree),
-      $title (labels $openTree),
-      $onclick (AppEvent [$switchedTree true])
-    ] [drawing of "☰"],
-    $button [
-      $class "icon",
-      $ariaLabel (labels $goBack),
-      $title (labels $goBack),
-      $disabled ((length of (((app $tabs) $trail) $back)) equals 0),
-      $onclick (AppEvent [$wentBack nothing])
-    ] [drawing of "‹"],
-    $button [
-      $class "icon",
-      $ariaLabel (labels $goForward),
-      $title (labels $goForward),
-      $disabled ((length of (((app $tabs) $trail) $forward)) equals 0),
-      $onclick (AppEvent [$wentForward nothing])
-    ] [drawing of "›"],
+    button (labels $openTree) shown as "☰" as ["icon", "only-small" when (not (((app $device) $preferences) $isTreeHidden))] sending (AppEvent [$switchedTree true]),
+    button (labels $goBack) shown as "‹" unless ((length of (((app $tabs) $trail) $back)) equals 0) sending (AppEvent [$wentBack nothing]),
+    button (labels $goForward) shown as "›" unless ((length of (((app $tabs) $trail) $forward)) equals 0) sending (AppEvent [$wentForward nothing]),
     middle,
     $span [$class "space"] [],
     end

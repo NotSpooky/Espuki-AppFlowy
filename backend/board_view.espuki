@@ -8,8 +8,6 @@ import "types" only [{_ in _}].
 
 import "cover_view.espuki" only [{cover _ in _}].
 
-import "signs.espuki" only [{drawing of _}].
-
 import "named_days.espuki" only [{_ as _ in _}, {month and year of _ in _}].
 
 import "arranging.espuki" only [{text of _}, Group].
@@ -38,7 +36,11 @@ import "moments.espuki" only [DateFormat, Day, {_ as _}, {_ moved by _}, {date o
 import "table_editor.espuki".
 
 import "html:html.espuki".
-import "sheets_view.espuki" only [{button _ shown as _ sending _}, {button _ beside _ as _ sending _}].
+import "sheets_view.espuki" only [
+  {button _ shown as _ sending _},
+  {button _ beside _ as _ sending _},
+  {button _ of _ shown as _ as _ sending _}
+].
 
 # How many cards a group shows, and how many more each time that the person asks.
 core {cards at once} NaturalNumber {50}.
@@ -206,12 +208,7 @@ core {
     $oncontextmenu (opening (TablePanel [$card [$row row, $group (group $key)]]))
   ] [
     look of the card row in database with fields and the focus (editor has just moved (Dragged [$card (DraggedCard [$row row, $group (group $key), $over nothing])])) in labels,
-    $button [
-      $class ["icon", "card-menu"],
-      $ariaLabel ([labels $moreActions, title] separated by ": "),
-      $title (labels $moreActions),
-      $onclick (opening (TablePanel [$card [$row row, $group (group $key)]]))
-    ] [drawing of "⋯"]
+    button (labels $moreActions) of title shown as "⋯" as ["icon", "card-menu"] sending (opening (TablePanel [$card [$row row, $group (group $key)]]))
   ]
 }.
 

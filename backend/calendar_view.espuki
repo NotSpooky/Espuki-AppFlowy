@@ -1,8 +1,3 @@
-# The month of a calendar with the rows of each day. On a wide screen the days have their rows, which a person drags from
-# one to another. On a small one a day only shows that it has some, and the rows of the chosen day are in a list below, as
-# in the original. The day of a row is also a property on its page, for a person who cannot drag.
-import "signs.espuki" only [{drawing of _}].
-
 import "named_days.espuki" only [
   {month name of _ in _},
   {month and year of _ in _},
@@ -34,7 +29,7 @@ import "moments.espuki".
 import "table_editor.espuki".
 
 import "html:html.espuki".
-import "sheets_view.espuki" only [{button _ shown as _ sending _}].
+import "sheets_view.espuki" only [{button _ shown as _ sending _}, {button _ of _ shown as _ as _ sending _}].
 
 core {time of RowId $row in Column $column} (Html of Never) {
   (start of (cell of row in column)) match [
@@ -102,12 +97,7 @@ core {day Day $day of FieldId $field in TableEditor $editor in Labels $labels} (
       text (U8String of (Integer of (date $day)))
     ],
     ($span [$class "day-mark", $ariaHidden true] []) when ((length of rows) greater than 0),
-    $button [
-      $class ["icon", "new-event"],
-      $ariaLabel ([labels $newEvent, name] separated by ": "),
-      $title (labels $newEvent),
-      $onclick (doing (TableAction [$rowAddedOn day]))
-    ] [drawing of "+"],
+    button (labels $newEvent) of name shown as "+" as ["icon", "new-event"] sending (doing (TableAction [$rowAddedOn day])),
     $div [$class "events"] (rows map {event _ on day in the month true of field in editor in labels})
   ]
 }.

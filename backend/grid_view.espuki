@@ -27,7 +27,7 @@ import "table_editor.espuki".
 import "html:html.espuki".
 
 import "html:widgets.espuki" only [{widget _ showing _ sending _ as _}].
-import "sheets_view.espuki" only [{button _ beside _ as _ sending _}].
+import "sheets_view.espuki" only [{button _ beside _ as _ sending _}, {button _ shown as _ as _ sending _}].
 
 # What `ui/grid.js` needs: the rows that the page has, how many there are, the chosen cell and its text for the clipboard.
 # @contract grid-messages
@@ -255,12 +255,7 @@ core {
         $title (labels $rowActions),
         $onclick (opening (TablePanel [$row row]))
       ] [drawing of "⋮"],
-      $button [
-        $class ["icon", "open-row"],
-        $ariaLabel (labels $openRow),
-        $title (labels $openRow),
-        $onclick (doing (TableAction [$rowOpened row]))
-      ] [drawing of "⤢"]
+      button (labels $openRow) shown as "⤢" as ["icon", "open-row"] sending (doing (TableAction [$rowOpened row]))
     ],
     group of (fields map {cell _ in row of editor in labels})
   ]
@@ -346,12 +341,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
     $div [$class "grid-head", $role "row"] [
       $div [$class "row-tools"] [],
       group of (fields map {head _ of editor in labels}),
-      $button [
-        $class "new-field",
-        $ariaLabel (labels $newProperty),
-        $title (labels $newProperty),
-        $onclick (opening (TablePanel [$newField (FieldSpot [$atEnd nothing])]))
-      ] [drawing of "+"]
+      button (labels $newProperty) shown as "+" as "new-field" sending (opening (TablePanel [$newField (FieldSpot [$atEnd nothing])]))
     ],
     space of (drawn $first) rows,
     group of ((rows from (drawn $first) until end) map {row _ of editor with fields in labels}),

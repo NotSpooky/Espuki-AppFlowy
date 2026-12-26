@@ -21,9 +21,8 @@ import "named_days.espuki" only [
   {_ as _ in _}
 ].
 
-import "signs.espuki" only [{drawing of _}].
-
 import "html:html.espuki".
+import "sheets_view.espuki" only [{button _ shown as _ as _ sending _}].
 
 # How a picker writes its dates, and where its weeks start.
 Struct [$days DateFormat, $times TimeFormat, $start WeekStart] → PickerForm.
@@ -110,18 +109,8 @@ core {
     $div [$class "picker-month"] [
       $strong [$ariaLive "polite"] title,
       $span [$class "space"] [],
-      $button [
-        $class ["icon", "month-before"],
-        $ariaLabel (labels $previousMonth),
-        $title (labels $previousMonth),
-        $onclick (give of (DayAction [$turned (month before the one of month)]))
-      ] [drawing of "‹"],
-      $button [
-        $class ["icon", "month-after"],
-        $ariaLabel (labels $nextMonth),
-        $title (labels $nextMonth),
-        $onclick (give of (DayAction [$turned (first day after the month of month)]))
-      ] [drawing of "›"]
+      button (labels $previousMonth) shown as "‹" as ["icon", "month-before"] sending (give of (DayAction [$turned (month before the one of month)])),
+      button (labels $nextMonth) shown as "›" as ["icon", "month-after"] sending (give of (DayAction [$turned (first day after the month of month)]))
     ],
     $div [$class "picker-week", $ariaHidden true] ((first 7 of days) map {$span [] (week day name of _ in (labels $shortWeekDayNames))}),
     $div [

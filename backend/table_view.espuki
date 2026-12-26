@@ -23,7 +23,11 @@ import "labels.espuki" only [Labels].
 import "table_editor.espuki".
 
 import "html:html.espuki".
-import "sheets_view.espuki" only [{button _ shown as _ sending _}, {button _ beside _ as _ sending _}].
+import "sheets_view.espuki" only [
+  {button _ shown as _ sending _},
+  {button _ beside _ as _ sending _},
+  {button _ shown as _ unless _ sending _}
+].
 
 core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}, $calendar {"▤"}]}.
 
@@ -87,20 +91,8 @@ core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
       }
     ],
     tool (labels $properties) shown as "⚟" with 0 opening (TablePanel [$properties nothing]),
-    $button [
-      $class "icon",
-      $ariaLabel (labels $undo),
-      $title (labels $undo),
-      $disabled ((length of (history $undo)) equals 0),
-      $onclick (doing (TableAction [$undone nothing]))
-    ] [drawing of "↶"],
-    $button [
-      $class "icon",
-      $ariaLabel (labels $redo),
-      $title (labels $redo),
-      $disabled ((length of (history $redo)) equals 0),
-      $onclick (doing (TableAction [$redone nothing]))
-    ] [drawing of "↷"],
+    button (labels $undo) shown as "↶" unless ((length of (history $undo)) equals 0) sending (doing (TableAction [$undone nothing])),
+    button (labels $redo) shown as "↷" unless ((length of (history $redo)) equals 0) sending (doing (TableAction [$redone nothing])),
     button (labels $editView) shown as "⚙" sending (opening (TablePanel [$view nothing])),
     # On a small screen a new row opens its page, since a card has no space to write.
     button (labels $newRow) beside "+" as ["main", "only-small", "new-record"] sending (doing ((settings $layout) match [
