@@ -6,6 +6,8 @@ import "optionals" only [{_ has a value}, {_ or _}].
 
 import "signs.espuki" only [{drawing of _}].
 
+import "table_view.espuki" only [{sign of _}].
+
 import "reminders.espuki" only [ReminderList].
 
 import "preferences.espuki" only [PreferenceChange, {usual width of the tree}].
@@ -54,7 +56,11 @@ core {
   $button [
     $class "page-name",
     $ariaCurrent (isChosen match [$true {"page"}, $false {nothing}]),
-    $onclick (AppEvent [$opened page])
+    # A page with several views opens at the first one, also when the person sees another one now.
+    $onclick (first of (content $views); match [
+      $none {AppEvent [$opened page]},
+      $some {AppEvent [$openedView [$page page, $view (_ $id)]]}
+    ])
   ] [
     $span [$class "page-icon"] [drawing of (icon of content)],
     $span [$class "page-text"] (name of content in labels)
@@ -66,6 +72,25 @@ core {gap before PageId $page} (Html of AppEvent) {
   $div [$class "gap", $ondrop (AppEvent [$dropped (DropPlace [$before page])])] []
 }.
 
+# A view of the database of a page, which is no page of its own.
+core {
+  view ViewName $view of PageId $page called U8String $around chosen Boolean $isChosen
+} (Item of AppEvent) {
+  $li [$key (U8String of (view $id))] [
+    $div [$class ["row", "of-view", "chosen" when isChosen]] [
+      $button [
+        $class "page-name",
+        $title ([around, view $name] separated by ": "),
+        $ariaCurrent (isChosen match [$true {"page"}, $false {nothing}]),
+        $onclick (AppEvent [$openedView [$page page, $view (view $id)]])
+      ] [
+        $span [$class "page-icon"] [drawing of (sign of (view $layout))],
+        $span [$class "page-text"] (view $name)
+      ]
+    ]
+  ]
+}.
+
 core {page item PageId $page in App $app} (Item of AppEvent) {
   app $workspace → workspace.
   app $labels → labels.
@@ -73,8 +98,13 @@ core {page item PageId $page in App $app} (Item of AppEvent) {
   placed $content → content.
   placed $inside → inside.
   ((app $settings) $expanded) contains page → isOpen.
-  (page in (app $shown)) equals page → isChosen.
+  (page in (app $shown)) equals page → isShown.
   name of content in labels → name.
+  # The page stands for its first view, as in the original.
+  (content $views) without first 1 → views.
+  isShown match [$true {open view in app}, $false {nothing}] → shown.
+  (isOpen and (views any {shown equals (_ $id)})) → hasChosenView.
+  isShown and (not hasChosenView) → isChosen.
   (isOpen match [$true {labels $collapse}, $false {labels $expand}]) → action.
   $li [$key (U8String of page)] [
     (gap before page) when ((dragged page in app) has a value),
@@ -95,7 +125,12 @@ core {page item PageId $page in App $app} (Item of AppEvent) {
       row of page as content chosen isChosen in labels,
       buttons of page called name in labels
     ],
-    (isOpen and ((length of inside) greater than 0)) match [$true {$ul [] (inside map {page item _ in app})}, $false {no html}]
+    (isOpen and (((length of inside) plus (length of views))! greater than 0)) match [
+      $true {
+        $ul [] ((views map {view _ of page called name chosen (shown equals (_ $id))}) followed by (inside map {page item _ in app}))
+      },
+      $false {no html}
+    ]
   ]
 }.
 

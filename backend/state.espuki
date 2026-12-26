@@ -454,6 +454,8 @@ Struct [
   $savedReminders (List of Reminder),
   $came (List of ReminderKey),
   $isWaiting Boolean,
+  # The view that a person chose in the tree, until the app has the file of its page.
+  $wantedView ViewId?,
   # The parts of a file that the page is sending, and what it unpacked of a ZIP file.
   $incoming (List of U8String),
   $archive Archive,
@@ -505,6 +507,8 @@ Sum [
   $media Json,
   $opened PageId,
   $openedSpot PageSpot,
+  # A view of a database in the tree of pages.
+  $openedView (Struct [$page PageId, $view ViewId]),
   $openedInTab PageId,
   $choseTab TabNumber,
   $closedTab TabNumber,
@@ -682,6 +686,7 @@ core {first app with Names $names of Device $device} Step {
     $savedReminders [],
     $came [],
     $isWaiting false,
+    $wantedView nothing,
     $incoming [],
     $archive (empty archive),
     $today (Day of 0),
@@ -728,6 +733,7 @@ core {
     $savedReminders reminders,
     $came [],
     $isWaiting false,
+    $wantedView nothing,
     $incoming [],
     $archive (empty archive),
     $today (Day of 0),
@@ -1007,6 +1013,42 @@ core {App $app with the file of PageId $page having U8String $text at Moment $no
       ]
     }
   ]
+}.
+
+# The app at the view that the person chose in the tree, after it read the file of its page. A view that is gone since then
+# changes nothing.
+core {App $app at the view of the tree at Moment $now} App {
+  app with [$wantedView nothing] → next.
+  (app $wantedView) match [
+    $none {app},
+    $some {
+      _ → view.
+      (page in (app $shown)) match [
+        $none {next},
+        $some {(next doing (TableAction [$viewOpened view]) in the database of _ at now) $app}
+      ]
+    }
+  ]
+}.
+
+# The tree has the names of the views of each open database as they are now.
+core {App $app naming its views} App {
+  (pages with open databases in app) fold from app {
+    _ → step.
+    step $accumulated → before.
+    step $item → page.
+    ((((database of page in before)! $editor) $database) $views) map {
+      _ → view.
+      view $settings → settings.
+      ViewName [$id (view $id), $name (settings $name), $layout (settings $layout)]
+    } → views.
+    (naming views of page in (before $workspace)) match [$none {before}, $some {before changing [_]}]
+  }
+}.
+
+# The view of the database of the open page that a person sees.
+core {open view in App $app} ViewId? {
+  (database in app) match [$none {nothing}, $some {((_ $database) $editor) $view}]
 }.
 
 # The app at a place of the page that it opened, when the place is still there.
@@ -2642,7 +2684,7 @@ core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
   (step with [
-    $app (((step $app) unless the lock of ready) following its blocks since ready at moment)
+    $app ((((step $app) unless the lock of ready) following its blocks since ready at moment) naming its views)
   ]) with pages of their own for its new blocks since ready for event at moment → followed.
   (((followed $app) with one thing over it since ready) with its last copy) with the views of its blocks at moment → next.
   (followed with [$app next]) reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
@@ -2737,6 +2779,24 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       _ → spot.
       # What a search found can be gone since then.
       ((page (spot $page) in (app $workspace)) has a value) match [$true {app opening spot}, $false {app alone}]
+    },
+    $openedView {
+      _ → wanted.
+      wanted $page → page.
+      ((page page in (app $workspace)) has a value) match [
+        $false {app alone},
+        $true {
+          ((page in (app $shown)) equals page) match [
+            $true {
+              (app with [$isTreeOpen false]) doing (TableAction [$viewOpened (wanted $view)]) in the database of page at moment
+            },
+            $false {
+              app opening page → step.
+              step with [$app ((step $app) with [$wantedView (wanted $view)])]
+            }
+          ]
+        }
+      ]
     },
     $openedInTab {app opening _ in a new tab},
     $choseTab {app after ((app $tabs) opening _ at (place of (app $shown)))},

@@ -32,7 +32,7 @@ import "forests.espuki" only [
   {names inside _ in _}
 ].
 
-import "identifiers.espuki" only [PageId].
+import "identifiers.espuki" only [PageId, ViewId].
 
 import "lists.espuki" only [{item before _ in _}, {_ are different}].
 
@@ -46,6 +46,9 @@ Sum [
   $space BackgroundColor
 ] → PageKind.
 
+# A view of a database, as the tree shows it.
+Struct [$id ViewId, $name U8String, $layout Layout] → ViewName.
+
 Struct [
   # The name as the person wrote it. An empty one shows as "Untitled".
   $name U8String,
@@ -53,7 +56,9 @@ Struct [
   $kind PageKind,
   $cover Cover?,
   # Whether nobody can change what it has until somebody unlocks it.
-  $isLocked Boolean
+  $isLocked Boolean,
+  # The views of a database, which its file has too. The app corrects them each time that the page is open.
+  $views (List of ViewName)
 ] → Page.
 
 # How the database of a new page shows its rows, or nothing for a document.
@@ -339,7 +344,14 @@ core {adding PageId $page as PageKind $kind named U8String $name at PagePlace $p
       $pages [
         PageTree [
           $id page,
-          $content (Page [$name name, $icon nothing, $kind kind, $cover nothing, $isLocked false]),
+          $content (Page [
+            $name name,
+            $icon nothing,
+            $kind kind,
+            $cover nothing,
+            $isLocked false,
+            $views []
+          ]),
           $inside []
         ]
       ]
@@ -360,7 +372,8 @@ core {adding a space PageId $page in Workspace $workspace} WorkspaceChange {
             $icon nothing,
             $kind (PageKind [$space (BackgroundColor [$purple nothing])]),
             $cover nothing,
-            $isLocked false
+            $isLocked false,
+            $views []
           ]),
           $inside []
         ]
@@ -441,6 +454,22 @@ core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChang
   workspace $favorites → before.
   (before contains page) match [$true {before keep {not (_ equals page)}}, $false {before followed by [page]}] → after.
   WorkspaceChange [$favored [$before before, $after after]]
+}.
+
+# The page with the views that its database has now, or nothing when it has them already.
+core {naming (List of ViewName) $views of PageId $page in Workspace $workspace} WorkspaceChange? {
+  (page of workspace) match [
+    $none {nothing},
+    $some {
+      _ $content → before.
+      ((before $views) equals views) match [
+        $true {nothing},
+        $false {
+          WorkspaceChange [$changed [$page page, $before before, $after (before with [$views views])]]
+        }
+      ]
+    }
+  ]
 }.
 
 core {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceChange {

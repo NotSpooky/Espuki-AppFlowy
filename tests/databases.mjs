@@ -502,6 +502,47 @@ const tests = {
     await app.stop();
   },
 
+  async 'should show the other views of a database in the tree, and open them there'() {
+    const { folder, ...now } = await withNew('Grid');
+    let { page, app } = now;
+    page.fill('Page name', 'Tasks');
+    for (const [kind, isThere] of [['Board', () => page.board().length > 0], ['Calendar', () => page.all('.calendar').length > 0]]) {
+      page.press('New view');
+      await page.until(() => page.dialog(), 'the kinds of view');
+      page.press(kind);
+      await page.until(isThere, `the ${kind}`);
+    }
+    const tree = () => page.tree().join();
+    const chosen = () => page.all((node) => node.getAttribute('class')?.startsWith('row') && node.getAttribute('class').includes('chosen')).map((row) => row.querySelector('.page-text').textContent).join();
+    // The page stands for all of them while they do not show.
+    assert.equal(chosen(), 'Tasks');
+    page.press('Show the pages inside: Tasks');
+    await page.until(() => tree() === 'Tasks, Board, Calendar,Getting started', 'the views in the tree');
+    assert.equal(chosen(), 'Calendar');
+    page.press('Getting started');
+    await page.until(() => page.outline().includes('Welcome'), 'the other page');
+    page.press('Board');
+    await page.until(() => page.board().length > 0 && chosen() === 'Board', 'the page at the board');
+    // The view that is open has a menu, where a person names it.
+    page.press('Board', -1);
+    await page.until(() => page.field('View name'), 'the menu of the view');
+    page.fill('View name', 'By type');
+    await page.until(() => tree() === 'Tasks, By type, Calendar,Getting started', 'the new name in the tree');
+    page.press('Tasks');
+    await page.until(() => page.grid && chosen() === 'Tasks', 'the first view');
+    ({ page, app } = await again({ page, app }, folder));
+    await page.until(() => tree() === 'Tasks, By type, Calendar,Getting started', 'the views after a new start');
+    page.press('By type');
+    await page.until(() => page.board().length > 0, 'the board again');
+    page.press('By type', -1);
+    await page.until(() => page.field('View name'), 'the menu of the view');
+    page.press('Delete view');
+    await page.until(() => page.has('Are you sure you want to delete this view?'), 'the question');
+    page.press('Delete view');
+    await page.until(() => tree() === 'Tasks, Calendar,Getting started', 'one view less');
+    await app.stop();
+  },
+
   async 'should give a row an icon and a cover, which its title and its card show'() {
     const now = await withNew('Board');
     let { page, app } = now;

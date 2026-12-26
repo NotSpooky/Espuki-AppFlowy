@@ -131,7 +131,7 @@ The paths in the column "Original" are short:
 | Filters, with all or any of them | `rust/flowy-database2/src/services/filter` | done | `arranging.espuki`, `databases.mjs`: also groups of filters inside others, up to three deep. The original has the groups in its code, and its app shows one list |
 | Sorts by several fields | `rust/flowy-database2/src/services/sort` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs`: also their order |
 | Calculations below a column | `rust/flowy-database2/src/services/calculations` | done | `arranging.espuki`, `databases.mjs` |
-| Several views of one database | `lib/plugins/database/tab_bar` | part | `tables.espuki`, `databases.mjs`. Grids, boards and calendars, and their order. The views are not in the tree of pages |
+| Several views of one database | `lib/plugins/database/tab_bar` | done | `tables.espuki`, `databases.mjs`. Grids, boards and calendars, and their order. The page opens at the first one, and the others are below it in the tree of pages, as in the original. A person names or deletes a view with its tab |
 | Board: groups by options, checkbox, address and date | `rust/flowy-database2/src/services/group` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs` |
 | Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title |
 | Groups: add, rename, move, hide and show | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | part | `tables.espuki`, `databases.mjs`. Deleting an option takes its group away and keeps the cards |
