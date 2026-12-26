@@ -38,7 +38,7 @@ import "transfers.espuki" only [MediaTarget].
 
 import "json_values.espuki" only [{json from _}].
 
-import "blocks.espuki" only [Attachment].
+import "blocks.espuki" only [ByteCount, Attachment].
 
 import "media.espuki" only [FileName, {_ is an image}, {_ is a video or a sound}].
 
@@ -424,6 +424,8 @@ core {file Attachment $file of CellPlace $place in Labels $labels} (Item of Tabl
     ($div [$class "player"] (widget (url "player.js") showing (json from (PlayerWidget [
       $file (file $file),
       $name (file $name),
+      $size (file $size),
+      $start (labels $loadFile),
       $loading (labels $loadingFile),
       $missing (labels $noFile),
       $refused (labels $noPlayer)
@@ -461,6 +463,9 @@ core {file Attachment $file of CellPlace $place in Labels $labels} (Item of Tabl
 Struct [
   $file FileName,
   $name U8String,
+  $size ByteCount,
+  # The button that asks for the bytes of a large file.
+  $start U8String,
   $loading U8String,
   $missing U8String,
   $refused U8String

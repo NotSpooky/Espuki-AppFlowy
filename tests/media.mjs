@@ -3,6 +3,7 @@
 //   node tests/media.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Clipboard } from './tools/dom.mjs';
@@ -260,9 +261,56 @@ const tests = {
 
   async 'should refuse a file that is too large'() {
     await inPage(async (page, writer, folder) => {
-      writer.paste(copiedFile('large.bin', Buffer.alloc(20 * 1024 * 1024 + 1)));
+      const large = new File(['x'], 'large.bin');
+      Object.defineProperty(large, 'size', { value: 2 * 1024 ** 3 + 1 });
+      const clipboard = new Clipboard();
+      clipboard.files = [large];
+      writer.paste(clipboard);
       await page.until(() => page.has('The file is too large.'), 'the notice');
       assert.deepEqual(await files(folder), []);
+    });
+  },
+
+  async 'should show how much of a large file arrived, and play it after a press'() {
+    const film = Buffer.concat([Buffer.from([0, 0, 0, 32]), Buffer.from('ftypisom'), randomBytes(24 * 1024 * 1024)]);
+    await inPage(async (page, writer, folder) => {
+      writer.type('Look');
+      await page.shows('p Look|');
+      writer.paste(copiedFile('film.mp4', film));
+      const shown = new Set();
+      await page.until(() => {
+        const [banner] = page.all('.arriving');
+        if (banner) shown.add(banner.textContent);
+        return page.plain() === 'p Look\nfile film.mp4\np';
+      }, 'the file');
+      assert(shown.size > 5 && [...shown].every((text) => /^film\.mp4\d+ %Cancel$/.test(text)), [...shown].join());
+      assert.equal(page.all('.arriving').length, 0);
+      const [name] = await files(folder);
+      assert(film.equals(await readFile(join(folder, 'files', name))));
+      assert(page.has('24 MB'));
+      // Nothing takes the bytes until the person asks for them.
+      assert.equal(page.all('video').length, 0);
+      page.press('Load: film.mp4');
+      await page.until(() => page.all('video').length === 1, 'the video');
+      const blob = await fetchBlob(page.all('video')[0].getAttribute('src'));
+      assert(film.equals(Buffer.from(await blob.arrayBuffer())));
+    });
+  },
+
+  async 'should end a large file when the person cancels it, and take the next one'() {
+    await inPage(async (page, writer, folder) => {
+      writer.type('Look');
+      await page.shows('p Look|');
+      writer.paste(copiedFile('film.mp4', Buffer.alloc(60 * 1024 * 1024, 7)));
+      await page.until(() => page.all('.arriving').length === 1, 'the file on its way');
+      page.press('Cancel');
+      await page.until(() => page.all('.arriving').length === 0, 'the end of it');
+      writer.paste(copiedFile('small.bin', Buffer.from('small')));
+      await page.until(() => page.plain() === 'p Look\nfile small.bin\np', 'the next file');
+      assert(!page.has('The app cannot read'), page.root.textContent);
+      const names = await readdir(join(folder, 'files'));
+      assert(!names.includes('arriving'), names.join());
+      assert.equal((await files(folder)).length, 1);
     });
   },
 

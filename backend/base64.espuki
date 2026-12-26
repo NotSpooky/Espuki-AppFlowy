@@ -1,0 +1,57 @@
+# Base64 for the files that travel between the page and the program (`transfers.espuki`). The functions of the library
+# (`encodings`) do the same and take about seven times as long, because they make a list for each group of three bytes, and here
+# that is most of the time of a large file (`ESPUKI_NOTES.md`).
+import "streams" only [{byte}, {byte list}, {text from _}, {utf8 bytes of _}].
+
+# The characters of base64 as the bytes of their text, by their values.
+core {base64 letters} (byte list) {
+  utf8 bytes of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+}.
+
+# The value of each byte that is a character of base64, by its number, and 64 for any other one.
+core {base64 values} (List of NaturalNumber) {
+  (NaturalNumber of 0) until 256; map {
+    _ → code.
+    (first of ((base64 letters) numbered) where {(NaturalNumber of (_ $item)) equals code}) match [$none {64}, $some {_ $index}]
+  }
+}.
+
+# The bytes that a text writes in base64, or nothing when it is no such text.
+core {bytes in the base64 U8String $text} (byte list)? {
+  utf8 bytes of text → letters.
+  length of letters → count.
+  # `=` at the end, for each byte that the last group does not have.
+  count of (last 2 of letters) where {_ equals 61} → missing.
+  (letters without last missing) map {(base64 values) at (NaturalNumber of _)} → values.
+  (((remainder of count divided by 4) equals 0) and (values all {_ less than 64})) match [
+    $false {nothing},
+    $true {
+      (NaturalNumber of 0) until (((count divided by 4) times 3)! minus missing)!; map {
+        _ → place.
+        # Each byte has the end of one character and the start of the next one.
+        (place plus (place divided by 3))! → letter.
+        remainder of place divided by 3 → turn.
+        ((values at letter) times (((List of NaturalNumber) of [4, 16, 64]) at turn))! bitwise and 255 → high.
+        (values at (letter plus 1)!) divided by (((List of NaturalNumber) of [16, 4, 1]) at turn) → low.
+        ((byte) of (high plus low)!)!
+      }
+    }
+  ]
+}.
+
+core {base64 of (byte list) $bytes} U8String {
+  length of bytes → count.
+  (remainder of (3 minus (remainder of count divided by 3))! divided by 3) → missing.
+  # A byte before the first one and after the last one, so that every character has two.
+  (((byte list) of [0]) followed by bytes) followed by [0, 0, 0] → around.
+  ((((count plus missing)! divided by 3) times 4)! minus missing)! → letters.
+  (NaturalNumber of 0) until letters; map {
+    _ → letter.
+    (letter minus (letter divided by 4))! → place.
+    remainder of letter divided by 4 → turn.
+    ((NaturalNumber of (around at place)) times (((List of NaturalNumber) of [64, 16, 4, 1]) at turn))! bitwise and 63 → high.
+    (NaturalNumber of (around at (place plus 1)!)) divided by (((List of NaturalNumber) of [4, 16, 64, 256]) at turn) → low.
+    (base64 letters) at (high plus low)!
+  } → written.
+  [(text from written)!, U8String of (first missing of ((List of Char) of "=="))] separated by ""
+}.

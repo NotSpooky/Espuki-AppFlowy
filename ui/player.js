@@ -2,10 +2,22 @@
 // a document (`ui/editor.js`). It plays nothing until the person starts it.
 // @contract player-widget
 
-import { load, typeOf } from './media.js';
+import { LARGE, load, typeOf } from './media.js';
 
-// Puts the player in its place, or says why there is none. A file of another type leaves the place empty.
-export async function showPlayer(place, { file, name, loading, missing, refused }) {
+// Puts the player in its place, or says why there is none. A file of another type leaves the place empty. A large one waits for a
+// press, because the page needs all of its bytes.
+export async function showPlayer(place, { file, name, size, start, loading, missing, refused }) {
+  if (size > LARGE) {
+    await new Promise((resolve) => {
+      const button = document.createElement('button');
+      button.setAttribute('type', 'button');
+      button.setAttribute('aria-label', `${start}: ${name}`);
+      button.insertBefore(document.createTextNode(start), null);
+      button.addEventListener('click', resolve);
+      place.replaceChildren();
+      place.insertBefore(button, null);
+    });
+  }
   const say = (words) => {
     const line = document.createElement('p');
     line.setAttribute('class', 'quiet');
@@ -14,7 +26,7 @@ export async function showPlayer(place, { file, name, loading, missing, refused 
     place.insertBefore(line, null);
   };
   say(loading);
-  const address = await load(file);
+  const address = await load(file, (percent) => say(`${loading} ${percent} %`));
   if (address === null) { say(missing); return; }
   const put = (kind) => {
     const player = document.createElement(kind);

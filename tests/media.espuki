@@ -1,5 +1,7 @@
 # Images and files: what a file is by its first bytes, the names that the app makes, the parts that arrive, and the names in
 # what the disk gets. The signs come from the specifications of the formats, and the rest are the promises of the app.
+import "../backend/files.espuki" only [FileRange].
+
 import "../backend/rich_text.espuki" only [{plain _}].
 
 import "../backend/json_values.espuki" only [{json from _}].
@@ -76,44 +78,77 @@ core {name cases} (List of Case) {
 
 # --- Parts ---
 
-core {part U8String $data first Boolean $isFirst} UploadPart {
+# A part of the upload 7.
+core {part U8String $data at NaturalNumber $place} UploadPart {
   UploadPart [
     $target (MediaTarget [$cover (Dressed [$page (page identifier from "a")!])]),
     $name "a",
+    $upload 7,
+    $size 3000000000,
+    $place place,
     $data data,
-    $isFirst isFirst,
     $isLast false
   ]
 }.
+
+core {small UploadPart $part} UploadPart {part with [$size 1000]}.
 
 core {arrived (Result of Arrival or UploadProblem) $result} U8String {
   result match [
     $failed {_ match {U8String of (_ $name)}},
     $succeeded {
-      [U8String of ((_ $upload) $size), U8String of (length of (_ $bytes))] separated by " "
+      [
+        U8String of ((_ $upload) $arrived),
+        U8String of ((_ $upload) $parts),
+        U8String of (length of (_ $bytes))
+      ] separated by " "
     }
   ]
 }.
 
-core {after NaturalNumber $size bytes} Upload? {Upload [$size size, $start []]}.
+# Two parts of an upload are there.
+core {upload NaturalNumber $number after NaturalNumber $arrived bytes} Upload? {
+  Upload [$number number, $name "a", $parts 2, $arrived arrived, $size 1000, $start []]
+}.
+
+core {percent of NaturalNumber $arrived bytes among NaturalNumber $size} U8String {
+  (progress of (Upload [$number 7, $name "a", $parts 2, $arrived arrived, $size size, $start []])) match [$none {"none"}, $some {U8String of _}]
+}.
 
 core {part cases} (List of Case) {
   [
-    it should "count the bytes of the parts" giving (arrived ((part "BwcH" first false) after (after 9 bytes))) as "12 3",
-    it should "start again with a first part" giving (arrived ((part "BwcH" first true) after (after 9 bytes))) as "3 3",
-    it should "take an empty file" giving (arrived ((part "" first true) after nothing)) as "0 0",
-    it should "refuse a part without its start" giving (arrived ((part "BwcH" first false) after nothing)) as "broken",
-    it should "refuse what is not in base64" giving (arrived ((part "Bwc?" first true) after nothing)) as "broken",
-    it should "take exactly the largest file" giving (arrived ((part "BwcH" first false) after (after 20971517 bytes))) as "20971520 3",
-    it should "refuse one byte more" giving (arrived ((part "BwcH" first false) after (after 20971518 bytes))) as "large"
+    it should "count the bytes and the parts" giving (arrived ((small (part "BwcH" at 2)) after (upload 7 after 9 bytes))) as "12 3 3",
+    it should "start again with a first part" giving (arrived ((small (part "BwcH" at 0)) after (upload 7 after 9 bytes))) as "3 1 3",
+    it should "take an empty file" giving (arrived ((small (part "" at 0)) after nothing)) as "0 1 0",
+    it should "refuse a part without its start" giving (arrived ((small (part "BwcH" at 2)) after nothing)) as "broken",
+    it should "refuse a part that is not the next one" giving ([
+      arrived ((small (part "BwcH" at 1)) after (upload 7 after 9 bytes)),
+      arrived ((small (part "BwcH" at 3)) after (upload 7 after 9 bytes)),
+      arrived ((small (part "BwcH" at 2)) after (upload 6 after 9 bytes))
+    ] separated by " ") as "broken broken broken",
+    it should "refuse what is not in base64" giving (arrived ((small (part "Bwc?" at 0)) after nothing)) as "broken",
+    it should "take exactly the largest file" giving (arrived ((small (part "BwcH" at 2)) after (upload 7 after 2147483645 bytes))) as "2147483648 3 3",
+    it should "refuse one byte more" giving (arrived ((small (part "BwcH" at 2)) after (upload 7 after 2147483646 bytes))) as "large",
+    it should "refuse a file that says that it is larger" giving (arrived ((part "BwcH" at 0) after nothing)) as "large",
+    it should "say how much of a large file is there" giving ([
+      percent of 10 bytes among 20971519,
+      percent of 0 bytes among 20971520,
+      percent of 1073741824 bytes among 2147483648,
+      percent of 9 bytes among 0,
+      percent of 30000000 bytes among 20971520
+    ] separated by " ") as "none 0 50 none 100"
   ]
 }.
 
-# The parts of a file, as the page puts them together.
+# The first three parts of a file with some bytes, as the page puts them together.
 core {places of a file with NaturalNumber $size bytes} U8String {
-  (0 until (Integer of size)!) map {(byte) of 7} → bytes.
   (file name from "a.png")! → file.
-  (0 through 2) map {part (NaturalNumber of _)! of file with bytes} → parts.
+  ((List of NaturalNumber) of [0, 1, 2]) map {
+    _ → place.
+    (minimum of [size, (place times 360000)!])! → start.
+    (minimum of [Integer of 360000, ((Integer of size)! minus (Integer of start)!)!])! → left.
+    part place of file with (FileRange [$bytes ((0 until left) map {(byte) of 7}), $size size])
+  } → parts.
   parts map {
     [U8String of (_ $place), (_ $isLast) match [$true {"last"}, $false {"more"}]] separated by " "
   }; separated by ", "
@@ -121,8 +156,9 @@ core {places of a file with NaturalNumber $size bytes} U8String {
 
 core {sending cases} (List of Case) {
   [
-    it should "say which part is the last one" giving (places of a file with 240000 bytes) as "0 more, 1 last, 2 last",
-    it should "go on for one byte" giving (places of a file with 240001 bytes) as "0 more, 1 more, 2 last"
+    it should "say which part is the last one" giving (places of a file with 720000 bytes) as "0 more, 1 last, 2 last",
+    it should "go on for one byte" giving (places of a file with 720001 bytes) as "0 more, 1 more, 2 last",
+    it should "send an empty file" giving (places of a file with 0 bytes) as "0 last, 1 last, 2 last"
   ]
 }.
 

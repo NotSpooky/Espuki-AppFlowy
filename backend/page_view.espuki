@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "transfers.espuki" only [{progress of _}, MediaWidget].
+
 import "color_themes.espuki" only [OwnTheme].
 
 import "named_days.espuki" only [{_ as _ in _}].
@@ -57,7 +59,7 @@ import "json_values.espuki" only [{json from _}].
 
 import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
 
-import "json" only [Json, {json null}].
+import "json" only [Json].
 
 import "columns.espuki" only [Cell].
 
@@ -367,11 +369,37 @@ core {
   ]
 }.
 
-# What a person writes in a document, with its menus.
 # The images and files on their way between the page and the program. The page always has it.
 core {media of App $app} (Html of AppEvent) {
-  ((app $media) $sending) match [$none {json null}, $some {_ $message}] → message.
-  $div [$class "hidden", $ariaHidden true] (widget (url "media.js") showing message sending Json as {AppEvent [$media _]})
+  MediaWidget [
+    $part (((app $media) $sending) match [$none {nothing}, $some {_ $part}]),
+    $taken ((app $upload) match [$none {nothing}, $some {[$upload (_ $number), $parts (_ $parts)]}]),
+    $stopped (app $stoppedUpload)
+  ] → shown.
+  $div [$class "hidden", $ariaHidden true] (widget (url "media.js") showing (json from shown) sending Json as {AppEvent [$media _]})
+}.
+
+# How much of a large file arrived, with a way to end it.
+core {arriving file of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $upload) match [
+    $none {no html},
+    $some {
+      _ → upload.
+      (progress of upload) match [
+        $none {no html},
+        $some {
+          _ → percent.
+          $div [$class ["banner", "arriving"]] [
+            $span [$class "file-name"] (upload $name),
+            $progress [$max 100, $value percent, $ariaLabel (upload $name)] [],
+            $span [] ([U8String of percent, " %"] separated by ""),
+            $button [$onclick (AppEvent [$cancelledUpload nothing])] (labels $cancel)
+          ]
+        }
+      ]
+    }
+  ]
 }.
 
 # The databases that a field can link to, which only the panels show.
@@ -754,6 +782,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
     $main [] [
       tabs of app,
       problem of app,
+      arriving file of app,
       notice of app,
       message about the reminders of app,
       (app $shown) match [

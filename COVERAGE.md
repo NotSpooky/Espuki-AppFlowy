@@ -60,7 +60,7 @@ The paths in the column "Original" are short:
 | Image | `editor/image` | done | `media.espuki`, `media.mjs`: chosen, pasted, dropped or with an address, with its width and alignment. An image of the internet loads when the person asks for it |
 | Image over the whole screen | `lib/workspace/presentation/widgets/image_viewer` | done | `media.mjs`, `browser.mjs`: with a button or a double press, larger and smaller, with the other images of a gallery. Also the images of a cell |
 | Gallery of photos | `editor/image/multi_image_block_component` | done | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, or with an address, their order, a large one with the others below it or a grid |
-| File | `editor/file` | done | `media.espuki`, `media.mjs`, `browser.mjs`. At most 20 MB. A video or a sound plays in the page and in the panel of a cell |
+| File | `editor/file` | done | `media.espuki`, `media.mjs`, `browser.mjs`. At most 2 GB. A file of 20 MB or more shows how much of it arrived, and a video or a sound of that size waits for a press, because the page needs all of its bytes. A video or a sound plays in the page and in the panel of a cell |
 | Math equation | `editor/math_equation` | done | `formulas.espuki`, `exports.espuki`, `blocks.mjs`, `browser.mjs`: written in TeX and drawn as MathML with a font of the app. A formula that is wrong shows what is wrong, in the language of the app |
 | Outline (table of contents) | `editor/outline` | done | `blocks.espuki`, `blocks.mjs` |
 | Page inside a document | `editor/sub_page` | done | `mentions.espuki`, `mentions.mjs`: the copy of a block copies its page, and a cut moves it |
@@ -237,10 +237,10 @@ What the app does in another way than the original:
   them out and does not say so.
 - It reads the callouts of Notion. In the original they are text with `<aside>` around it.
 - A folder without any page inside does not come over. The original makes empty pages of them.
-- It says which files it left out: damaged ones, ones with a password, and ones of more than 20 MB.
+- It says which files it left out: damaged ones, ones with a password, texts of more than 20 MB and other files of more than 2 GB.
 
 A file cannot write anywhere, because its paths are only names: the app gives each page and image a name of its own. The
-page unpacks each file up to the size that it says and at most 20 MB. A whole import, with the ZIP files inside it, has at
+page unpacks each file up to the size that it says and up to the limit for its kind. A whole import, with the ZIP files inside it, has at
 most 20,000 files, 4 GiB and 100 million letters, and one with more stops with a message. An import takes about 5 ms for
 each page, since the disk confirms every one.
 
@@ -264,7 +264,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 635 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 636 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -276,10 +276,10 @@ original.
 | English (GB) (`en-GB`) | 431 | 68 % |
 | العربية (`ar-SA`) | 430 | 68 % |
 | русский (`ru-RU`) | 430 | 68 % |
-| 한국어 (`ko-KR`) | 429 | 68 % |
+| 한국어 (`ko-KR`) | 429 | 67 % |
 | 日本語 (`ja-JP`) | 418 | 66 % |
 | Türkçe (`tr-TR`) | 418 | 66 % |
-| Français (FR) (`fr-FR`) | 416 | 66 % |
+| Français (FR) (`fr-FR`) | 416 | 65 % |
 | ไทย (`th-TH`) | 415 | 65 % |
 | Tiếng Việt (`vi-VN`) | 395 | 62 % |
 | Deutsch (`de-DE`) | 390 | 61 % |

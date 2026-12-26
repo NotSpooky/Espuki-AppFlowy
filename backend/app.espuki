@@ -45,7 +45,13 @@ import "search_program.espuki" only [
 
 import "searching.espuki" only [SearchedFile].
 
-import "transfers.espuki" only [{files in the database _}, {files in _}, {files in the text _}].
+import "transfers.espuki" only [
+  {start of the part _},
+  {bytes in a part},
+  {files in the database _},
+  {files in _},
+  {files in the text _}
+].
 
 import "media.espuki" only [{file name from _}, FileName].
 
@@ -91,7 +97,7 @@ import "sessions.espuki".
 
 import "state.espuki".
 
-import "streams" only [{byte list}, {message of _}, {random list of _ bytes}].
+import "streams" only [{message of _}, {random list of _ bytes}].
 
 import "workspace.espuki" only [{files in the workspace _}, {order of _}, {names in _}, CopiedPage, Workspace].
 
@@ -393,9 +399,14 @@ shell {
         }
       ]
     },
+    $forgetArriving {
+      (forget (arriving file in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      done app
+    },
     $load {
-      _ → file.
-      done (app with the media file having (bytes of (read bytes of (file for media file in folder))))
+      _ → wanted.
+      read (bytes in a part) bytes of (file for media (wanted $file) in folder) from (start of the part (wanted $place)) → range.
+      done (app with the part wanted having (what range has))
     },
     $moveData {
       _ → wanted.
@@ -428,7 +439,7 @@ core {file of the row RowPage $row} ReminderSource {ReminderSource [$page (row $
 
 core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
 
-core {bytes of (Result of (byte list)) $read} (byte list)? {read match [$failed {nothing}, $succeeded {_}]}.
+core {what (Result of FileRange) $read has} FileRange? {read match [$failed {nothing}, $succeeded {_}]}.
 
 # --- Images and files ---
 
@@ -577,6 +588,8 @@ core {(List of FileName) $files are none} Boolean {(length of files) equals 0}.
 # Deletes the files that changed places since the last start and that nothing needs now. This happens before a page opens, when
 # no undo or copy can need one.
 shell {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
+  # The parts of a file that was arriving when the app stopped.
+  (forget (arriving file in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
   files in the list (read (list of files in folder)) → changed.
   (changed are none) match [
     $true {nothing},
@@ -730,7 +743,8 @@ shell {
   App $before then Step $step in Home $home on (Page of AppEvent) $page at Moment $now
 } App {
   ((step $app) doing all of (step $before) in home on page at now) match [
-    $failed {before waiting to save because _ on page},
+    # A part of a file that the disk did not take is not there for the next one.
+    $failed {(before without its upload) waiting to save because _ on page},
     $done {
       _ → changed.
       saving changed at now → saving.

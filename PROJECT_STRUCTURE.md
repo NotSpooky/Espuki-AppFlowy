@@ -91,6 +91,9 @@ which answers with revisions: steps that change some blocks.
 - Only the blocks that changed travel, so a letter costs the same in a document of 10 blocks and in one of 10,000.
 - An image, a video or a sound goes to the page in parts through a widget of its own (`ui/media.js`), when it comes near the part of the page
   that the person sees.
+- A file can have 2 GB, and nobody has all of it in the memory. The page sends at most four parts more than the program says that
+  it has, the program reads each part from its place on the disk, and the browser gets each one at once and puts it on the disk when
+  it needs to.
 - The databases of a document are parts of the page that the widget of the document holds. `ui/editor.js` puts each one
   inside its block and leaves the keys, the pastes and the selections there to it. The editor says which blocks the page
   shows, and the app reads the databases that it does not have.
@@ -200,6 +203,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `block_tables.espuki` | What a person does with rows, columns and cells |
 | `media.espuki` | The names and the types of the images and files of a person |
 | `transfers.espuki` | Images and files on their way between the page and the disk, in parts |
+| `base64.espuki` | The bytes of those parts as text, faster than the library does it |
 | `rich_text.espuki` | Texts with styles, colors and links |
 | `identifiers.espuki` | The names of pages, blocks, rows, fields, views and options |
 | `lists.espuki` | The splice, which every change of an order or a text is, and what else lists need |
@@ -323,6 +327,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `blocks.espuki` | Tables, columns and how blocks look, with the results of the original |
 | `exports.espuki` | What the app exports and reads again: the results of the original, and many random documents |
 | `media.espuki` | What a file is by its first bytes, the names and the parts of files |
+| `base64.espuki` | The base64 of the app is the one of the library |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |

@@ -1,0 +1,34 @@
+# The base64 of the files is the one of the library, which has the examples of RFC 4648.
+import "optionals" only [{_ has a value}].
+
+import "../backend/base64.espuki".
+
+import "encodings" only [{base64 text of _}].
+
+import "streams" only [{byte}, {byte list}].
+
+import "tools/cases.espuki".
+
+import "tools/chance.espuki".
+
+core {any bytes of NaturalNumber $seed} (byte list) {
+  (0 until ((chance seed) below 70)) map {((byte) of ((chance ((seed times 100)! plus _)!) below 256))!}
+}.
+
+core {seeds that differ among NaturalNumber $count} NaturalNumber {
+  count of (0 until count) where {
+    any bytes of _ → bytes.
+    base64 text of bytes → text.
+    not (((base64 of bytes) equals text) and ((bytes in the base64 text) equals bytes))
+  }
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "write and read what the library does" giving (U8String of (seeds that differ among 500)) as "0",
+    it should "refuse a text that is no base64" giving (U8String of (count of ["a", "ab", "abc", "ab=c", "abc!", "ab c", "ábcd", "====", "abcde==="] where {(bytes in the base64 _) has a value})) as "0",
+    it should "take a text without bytes" giving (U8String of (length of (bytes in the base64 "")!)) as "0"
+  ]
+}.
+
+shell {main} Nothing {check (cases).}.

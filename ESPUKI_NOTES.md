@@ -59,6 +59,12 @@ most expensive ones come first in each section. Each note says what the app need
 
   Each value is read twice: `json value of _` goes through all the tokens, and `integer of _` or `field _ of _` goes
   through them again. In the profile, `_ at _ is one of _` alone takes 13% of the time.
+- **Base64.** `bytes from base64 _` takes 13 ms for 120 KB and `base64 text of _` 5 ms, because they make a list for each three
+  bytes, and the first one writes the text again to compare it. `backend/base64.espuki` computes each byte from its two characters
+  in one `map` over a table, and takes 2 ms and 1 ms. It is a third of a page of code, which the library could have.
+- **`json of _` for a long text.** A text of 480,000 letters without anything to escape takes between 7 and 25 ms, and reading it
+  again 2 ms. A part of a file goes through it twice, once in the value of its widget and once in the message for the page, so a
+  file goes to the page at 12 MB each second and comes from it at 50 MB.
 - **`sha256 of _`.** 8 MB take 0.3 seconds, and the C library behind Python takes 0.004. The app needs it for each line of its
   files, so it is a third of the time to open a large one: `sha256 of (utf8 bytes of text)`.
 

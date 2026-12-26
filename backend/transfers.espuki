@@ -22,17 +22,19 @@ import "identifiers.espuki" only [Dressed, PageId, BlockId].
 
 import "media.espuki".
 
-import "encodings" only [{bytes from base64 _}, {base64 text of _}].
+import "base64.espuki" only [{bytes in the base64 _}, {base64 of _}].
 
-import "json" only [JsonText].
+import "files.espuki" only [FileRange].
 
-import "json_values.espuki" only [{json from _}].
+# The largest file that a person can add: 2 GiB. The page keeps what it shows in the memory of the browser, which puts large
+# files on the disk.
+core {largest file} NaturalNumber {2147483648}.
 
-# The largest file that a person can add: 20 MiB. The page keeps the images that it shows in its memory.
-core {largest file} NaturalNumber {20971520}.
+# From this size on, a person sees how much of a file arrived, and the page only takes the bytes to play one after a press.
+core {large file} NaturalNumber {20971520}.
 
 # How many bytes go in a part. A multiple of three is a whole number of groups in base64.
-core {bytes in a part} NaturalNumber {120000}.
+core {bytes in a part} NaturalNumber {360000}.
 
 # --- From the page to the disk ---
 
@@ -55,9 +57,12 @@ Sum [
 Struct [
   $target MediaTarget,
   $name U8String,
+  # The number that the page gave to the file, and how many bytes all of it has.
+  $upload NaturalNumber,
+  $size NaturalNumber,
+  $place NaturalNumber,
   # In base64.
   $data U8String,
-  $isFirst Boolean,
   $isLast Boolean
 ] → UploadPart.
 
@@ -73,8 +78,16 @@ Sum [
   $unreadable Nothing
 ] → MediaMessage.
 
-# A file that is arriving: how much of it there is, and its first bytes, which say what it is.
-Struct [$size NaturalNumber, $start (byte list)] → Upload.
+# A file that is arriving: its number and its name, how many parts and bytes of it are there and how many bytes it has, and its
+# first bytes, which say what it is.
+Struct [
+  $number NaturalNumber,
+  $name U8String,
+  $parts NaturalNumber,
+  $arrived NaturalNumber,
+  $size NaturalNumber,
+  $start (byte list)
+] → Upload.
 
 Struct [$upload Upload, $bytes (byte list)] → Arrival.
 
@@ -82,24 +95,51 @@ Sum [$large Nothing, $broken Nothing] → UploadProblem.
 
 # A part of a file after the ones before it. The page checks the size too, but anybody can write a message.
 core {UploadPart $part after Upload? $before} (Result of Arrival or UploadProblem) {
-  (part $isFirst) match [$true {Upload [$size 0, $start []]}, $false {before}] → (Upload?) known.
-  bytes from base64 (part $data) → decoded.
-  ((known equals nothing) or (decoded equals nothing)) match [
-    $true {[$failed (UploadProblem [$broken nothing])]},
-    $false {
+  ((part $place) equals 0) match [
+    $true {
+      Upload [
+        $number (part $upload),
+        $name (part $name),
+        $parts 0,
+        $arrived 0,
+        $size (part $size),
+        $start []
+      ]
+    },
+    $false {before}
+  ] → (Upload?) known.
+  known match [
+    $none {false},
+    $some {((_ $number) equals (part $upload)) and ((_ $parts) equals (part $place))}
+  ] → isNext.
+  (isNext match [$true {bytes in the base64 (part $data)}, $false {nothing}]) match [
+    $none {[$failed (UploadProblem [$broken nothing])]},
+    $some {
+      _ → bytes.
       known! → upload.
-      decoded! → bytes.
-      ((upload $size) plus (length of bytes))! → size.
-      (size greater than (largest file)) match [
+      ((upload $arrived) plus (length of bytes))! → arrived.
+      ((arrived greater than (largest file)) or ((upload $size) greater than (largest file))) match [
         $true {[$failed (UploadProblem [$large nothing])]},
         $false {
-          (part $isFirst) match [$true {first 4000 of bytes}, $false {upload $start}] → start.
-          [
-            $succeeded (Arrival [$upload (Upload [$size size, $start start]), $bytes bytes])
-          ]
+          upload with [
+            $parts ((upload $parts) plus 1)!,
+            $arrived arrived,
+            $start (((part $place) equals 0) match [$true {first 4000 of bytes}, $false {upload $start}])
+          ] → next.
+          [$succeeded (Arrival [$upload next, $bytes bytes])]
         }
       ]
     }
+  ]
+}.
+
+# How much of a large file is there, from 0 to 100, or nothing for a small one, which arrives at once.
+core {progress of Upload $upload} NaturalNumber? {
+  ((upload $size) at least (large file)) match [
+    $true {
+      ((minimum of [upload $arrived, upload $size])! times 100)! divided by (upload $size)
+    },
+    $false {nothing}
   ]
 }.
 
@@ -111,39 +151,54 @@ Struct [
   $file FileName,
   # What the browser calls the type of the file.
   $type U8String,
+  # How many bytes all of the file has.
+  $size NaturalNumber,
   $place NaturalNumber,
   $isLast Boolean,
   $isMissing Boolean,
   $data U8String
 ] → MediaPart.
 
-# A file that goes to the page, with the message for the part that the page waits for.
+# What the page has to know about its files: the part that it waits for, how many parts of the file that is arriving are there,
+# and the last file that the program does not want any more. The page waits for this, so that a large file is never in the
+# memory of the page or of the program as a whole.
+# @contract media-messages
 Struct [
-  $file FileName,
-  $bytes (byte list),
-  $place NaturalNumber,
-  $isLast Boolean,
-  $message JsonText
-] → Sending.
+  $part MediaPart?,
+  $taken (Struct [$upload NaturalNumber, $parts NaturalNumber])?,
+  $stopped NaturalNumber?
+] → MediaWidget.
 
-core {part NaturalNumber $place of FileName $file with (byte list) $bytes} Sending {
-  (place times (bytes in a part))! → start.
-  first (bytes in a part) of (bytes without first start) → part.
-  (start plus (bytes in a part))! at least (length of bytes) → isLast.
-  json from (MediaPart [
+# A file that goes to the page, with the part that the page waits for.
+Struct [$file FileName, $place NaturalNumber, $isLast Boolean, $part MediaPart] → Sending.
+
+core {start of the part NaturalNumber $place} NaturalNumber {(place times (bytes in a part))!}.
+
+core {part NaturalNumber $place of FileName $file with FileRange $read} Sending {
+  ((start of the part place) plus (length of (read $bytes)))! at least (read $size) → isLast.
+  MediaPart [
     $file file,
     $type (web type of (type of file)),
+    $size (read $size),
     $place place,
     $isLast isLast,
     $isMissing false,
-    $data (base64 text of part)
-  ]) → message.
-  Sending [$file file, $bytes bytes, $place place, $isLast isLast, $message message]
+    $data (base64 of (read $bytes))
+  ] → part.
+  Sending [$file file, $place place, $isLast isLast, $part part]
 }.
 
 core {FileName $file missing} Sending {
-  json from (MediaPart [$file file, $type "", $place 0, $isLast true, $isMissing true, $data ""]) → message.
-  Sending [$file file, $bytes [], $place 0, $isLast true, $message message]
+  MediaPart [
+    $file file,
+    $type "",
+    $size 0,
+    $place 0,
+    $isLast true,
+    $isMissing true,
+    $data ""
+  ] → part.
+  Sending [$file file, $place 0, $isLast true, $part part]
 }.
 
 # The files that the page waits for: the one on its way, and the next ones.

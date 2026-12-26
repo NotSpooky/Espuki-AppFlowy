@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "files.espuki" only [FileRange].
+
 import "color_themes.espuki" only [{theme after _}, ThemeMessage, ThemeProblem].
 
 import "formula_parts.espuki" only [{showing _}].
@@ -473,6 +475,8 @@ Struct [
   $today Day,
   # A file that is arriving from the page, and the ones on their way to it.
   $upload Upload?,
+  # The number of the last file of the page that the app does not want any more.
+  $stoppedUpload NaturalNumber?,
   $media MediaQueue,
   $tabs Tabs,
   # The query on its way to the searching program, and the number of the next one. There is never more than one on its way.
@@ -515,6 +519,8 @@ Sum [
   # A message of `ui/files.js`, and one of `ui/media.js`.
   $file Json,
   $media Json,
+  # Ends the file that is arriving.
+  $cancelledUpload Nothing,
   $opened PageId,
   $openedSpot PageSpot,
   # A view of a database in the tree of pages.
@@ -609,6 +615,8 @@ core {AppEvent $event is only about the text} Boolean {
 
 # --- Tasks ---
 
+Struct [$file FileName, $place NaturalNumber] → WantedPart.
+
 # What has to happen on the disk for an event, in this order: files of pages that the workspace will name, the page to
 # open, and the files that the workspace does not name any more.
 Sum [
@@ -634,8 +642,10 @@ Sum [
   # A part of a file of a person, and then the name for the whole of it.
   $receive (Struct [$bytes (byte list), $isFirst Boolean]),
   $keep FileName,
-  # Reads a file for the page.
-  $load FileName,
+  # Deletes the parts of a file that does not go on.
+  $forgetArriving Nothing,
+  # Reads a part of a file for the page.
+  $load WantedPart,
   $search FinderMessage,
   # Puts the files of the open workspace in another folder, and looks for a workspace in one.
   $moveData DataFolder,
@@ -704,6 +714,7 @@ core {first app with Names $names of Device $device} Step {
     $archive (empty archive),
     $today (Day of 0),
     $upload nothing,
+    $stoppedUpload nothing,
     $media (no media),
     $tabs (one tab),
     $query nothing,
@@ -751,6 +762,7 @@ core {
     $archive (empty archive),
     $today (Day of 0),
     $upload nothing,
+    $stoppedUpload nothing,
     $media (no media),
     $tabs (one tab),
     $query nothing,
@@ -2816,6 +2828,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $media {
       (value of MediaMessage in _) match [$none {app alone}, $some {app moving files after _ at moment}]
     },
+    $cancelledUpload {(app without its upload) alone; _ and then (Task [$forgetArriving nothing])},
     $opened {app opening _},
     $openedSpot {
       _ → spot.
@@ -3529,16 +3542,24 @@ core {App $app loading the next file} Step {
       _ → file.
       (app with [
         $media (MediaQueue [$sending nothing, $next (((app $media) $next) without first 1)])
-      ]) alone; _ and then (Task [$load file])
+      ]) alone; _ and then (Task [$load (WantedPart [$file file, $place 0])])
     }
   ]
 }.
 
 core {App $app sending Sending $sending} App {app with [$media ((app $media) with [$sending sending])]}.
 
-# The app after it read a file for the page.
-core {App $app with the media FileName $file having (byte list)? $bytes} App {
-  app sending (bytes match [$none {file missing}, $some {part 0 of file with _}])
+# The app after it read a part of a file for the page.
+core {App $app with the part WantedPart $wanted having FileRange? $read} App {
+  app sending (read match [
+    $none {(wanted $file) missing},
+    $some {part (wanted $place) of (wanted $file) with _}
+  ])
+}.
+
+# The app when the file that is arriving does not go on. The page can still have parts of it on their way.
+core {App $app without its upload} App {
+  (app $upload) match [$none {app}, $some {app with [$upload nothing, $stoppedUpload (_ $number)]}]
 }.
 
 core {App $app moving files after MediaMessage $message at Moment $now} Step {
@@ -3572,7 +3593,7 @@ core {App $app moving files after MediaMessage $message at Moment $now} Step {
               (sending $isLast) match [
                 $true {app loading the next file},
                 $false {
-                  (app sending (part ((got $place) plus 1)! of (sending $file) with (sending $bytes))) alone
+                  app alone; _ and then (Task [$load (WantedPart [$file (got $file), $place ((got $place) plus 1)!])])
                 }
               ]
             }
@@ -3581,8 +3602,10 @@ core {App $app moving files after MediaMessage $message at Moment $now} Step {
       ]
     },
     $part {app receiving _ at now},
-    $large {((app with [$upload nothing]) telling (labels $largeMedia)) alone},
-    $unreadable {((app with [$upload nothing]) telling (labels $unreadableFile)) alone}
+    $large {((app without its upload) telling (labels $largeMedia)) alone},
+    $unreadable {
+      ((app without its upload) telling (labels $unreadableFile)) alone; _ and then (Task [$forgetArriving nothing])
+    }
   ]
 }.
 
@@ -3591,20 +3614,23 @@ core {App $app receiving UploadPart $part at Moment $now} Step {
   app with [$upload nothing] → without.
   (part after (app $upload)) match [
     $failed {
-      _ match [
-        $large {(without telling (labels $largeMedia)) alone},
-        $broken {(without telling (labels $unreadableFile)) alone}
+      ((app $stoppedUpload) equals (part $upload)) match [
+        $true {app alone},
+        $false {
+          _ match [$large {labels $largeMedia}, $broken {labels $unreadableFile}] → problem.
+          ((without with [$stoppedUpload (part $upload)]) telling problem) alone; _ and then (Task [$forgetArriving nothing])
+        }
       ]
     },
     $succeeded {
       _ → arrival.
       arrival $upload → upload.
-      Task [$receive [$bytes (arrival $bytes), $isFirst (part $isFirst)]] → keeping.
+      Task [$receive [$bytes (arrival $bytes), $isFirst ((part $place) equals 0)]] → keeping.
       (part $isLast) match [
         $false {(app with [$upload upload]) alone; _ after first keeping},
         $true {
           new file 0 as (media type of (upload $start)) after (app $names) → file.
-          Attachment [$file file, $name (part $name), $size (byte count of (upload $size))] → attachment.
+          Attachment [$file file, $name (part $name), $size (byte count of (upload $arrived))] → attachment.
           ((part $target) wants an image) and (not (file is an image)) → isWrong.
           isWrong match [
             $true {(without telling (labels $noImage)) alone},

@@ -425,12 +425,16 @@ export default function draw(element, first, send, placePart) {
 
   const shares = ({ whole, widths, moved }) => Math.min(100, Math.max(10, Math.round(((widths[0] + moved) * 100) / whole)));
 
-  const sizes = [[1024 * 1024, 'MB'], [1024, 'KB'], [1, 'B']];
+  const sizes = [[1024 ** 3, 'GB'], [1024 ** 2, 'MB'], [1024, 'KB'], [1, 'B']];
 
   function drawFile(block, { file, name, size }) {
     const [unit, unitName] = sizes.find(([least]) => size >= least) ?? sizes.at(-1);
     const keep = button('save-file', labels.saveFile, labels.saveFile);
-    keep.addEventListener('click', async () => { if (!(await save(file, name))) keep.childNodes[0].data = labels.noFile; });
+    keep.addEventListener('click', async () => {
+      const [text] = keep.childNodes;
+      const isSaved = await save(file, name, (percent) => { text.data = `${percent} %`; });
+      text.data = isSaved ? labels.saveFile : labels.noFile;
+    });
     const row = create('div', 'attachment', [
       create('span', 'page-icon', [sign('📎')]),
       create('span', 'file-name', [document.createTextNode(name)]),
@@ -439,7 +443,7 @@ export default function draw(element, first, send, placePart) {
     ]);
     if (!isKnown(file)) return [row];
     const player = create('div', 'player');
-    whenInSight(player, () => showPlayer(player, { file, name, loading: labels.loadingFile, missing: labels.noFile, refused: labels.noPlayer }));
+    whenInSight(player, () => showPlayer(player, { file, name, size, start: labels.loadFile, loading: labels.loadingFile, missing: labels.noFile, refused: labels.noPlayer }));
     return [player, row];
   }
 

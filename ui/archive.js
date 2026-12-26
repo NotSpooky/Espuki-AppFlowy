@@ -2,14 +2,18 @@
 // with their paths, which it uses as names, so a file of a stranger cannot write anywhere. One that has more than it says is
 // left out before it fills the memory, and an import that is too large as a whole stops.
 
+import { LARGEST as LARGEST_FILE } from './media.js';
+
 const MiB = 1024 * 1024;
 // What one import can have, together with the ZIP files inside it: files, bytes after unpacking them, and letters in its texts,
 // which are as many as the program takes (`archives.espuki`).
 const MOST = { files: 20_000, bytes: 4096 * MiB, letters: 100_000_000 };
-// The largest size of a file, and of a ZIP file inside this one, which is how Notion splits what is large.
-const LARGEST = 20 * MiB;
+// The largest size of a text, and of a ZIP file inside this one, which is how Notion splits what is large.
+const LARGEST_TEXT = 20 * MiB;
 const LARGEST_INSIDE = 1024 * MiB;
 const MOST_FOLDERS = 60;
+// What is unpacked goes to the browser in pieces of this size, which can put them on the disk.
+const PIECE = 8 * MiB;
 
 // The import stops with this error, and with any other one it only leaves a file out.
 export const TOO_LARGE = new Error('The ZIP file has more than the app can import.');
@@ -65,8 +69,9 @@ async function unpack(blob, { isSecret, method, code, packed, size, start }, lim
   if (head.byteLength < 30 || head.getUint32(0, true) !== LOCAL) throw new Error('The file is damaged.');
   const from = start + 30 + head.getUint16(26, true) + head.getUint16(28, true);
   const data = blob.slice(from, from + packed).stream();
-  const parts = [];
-  let [length, left] = [0, 0xffffffff];
+  const pieces = [];
+  let parts = [];
+  let [length, waiting, left] = [0, 0, 0xffffffff];
   const reader = (method === 0 ? data : data.pipeThrough(new DecompressionStream('deflate-raw'))).getReader();
   try {
     for (let { done, value } = await reader.read(); !done; { done, value } = await reader.read()) {
@@ -75,13 +80,17 @@ async function unpack(blob, { isSecret, method, code, packed, size, start }, lim
       spend(budget, 'bytes', value.length);
       for (const byte of value) left = (left >>> 8) ^ TABLE[(left ^ byte) & 255];
       parts.push(value);
+      waiting += value.length;
+      if (waiting < PIECE) continue;
+      pieces.push(new Blob(parts));
+      [parts, waiting] = [[], 0];
     }
   } finally {
     // Nothing unpacks the rest of a file that is left out. This fails when the file itself was the problem.
     reader.cancel().catch(() => {});
   }
   if (length !== size || ((left ^ 0xffffffff) >>> 0) !== code) throw new Error('The file is damaged.');
-  return new Blob(parts);
+  return new Blob([...pieces, ...parts]);
 }
 
 const nameOf = (path) => path.split('/').at(-1);
@@ -122,14 +131,14 @@ export async function readArchive(file, giveText, giveFile, most = MOST) {
   let words = '';
   for (const { path, entry, blob } of files.filter((each) => isText(each.path))) {
     await trying(path, async () => {
-      const text = (await (await unpack(blob, entry, LARGEST, budget)).text()).toWellFormed();
+      const text = (await (await unpack(blob, entry, LARGEST_TEXT, budget)).text()).toWellFormed();
       spend(budget, 'letters', text.length);
       words += plain(text);
       giveText(path.replace(/\.markdown$/i, '.md'), text);
     });
   }
   for (const { path, entry, blob } of files.filter((each) => !isText(each.path) && words.includes(nameOf(each.path)))) {
-    await trying(path, async () => giveFile(path, new File([await unpack(blob, entry, LARGEST, budget)], nameOf(path))));
+    await trying(path, async () => giveFile(path, new File([await unpack(blob, entry, LARGEST_FILE, budget)], nameOf(path))));
   }
   return leftOut;
 }

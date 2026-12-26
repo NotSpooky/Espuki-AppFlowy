@@ -72,22 +72,39 @@ core {files that DataFile $copied names in (byte list) $bytes} (Result of (List 
 
 core {(List of DataFile) $files and (List of DataFile) $more} (List of DataFile) {files followed by more}.
 
-core {(byte list) $bytes are the ones of (Result of (byte list)) $read} Boolean {read match [$failed {false}, $succeeded {_ equals bytes}]}.
-
 core {another content in KeptFile $file} U8String {["The copy ", path of file, " is not like the file."] separated by ""}.
 
-# A new file with some bytes, which the app then reads again.
-shell {put a copy (byte list) $bytes in KeptFile $file} SaveResult {
-  (create file) match [
-    $failed {failure _},
-    $saved {
-      (receive bytes as the first true in file) match [
+# How many bytes of a file are in the memory at once.
+core {bytes at once} NaturalNumber {4194304}.
+
+core {FileRange $range from NaturalNumber $start is the last one} Boolean {(start plus (length of (range $bytes)))! at least (range $size)}.
+
+core {start after FileRange $range from NaturalNumber $start} NaturalNumber {(start plus (length of (range $bytes)))!}.
+
+core {bytes in FileRange $range} (byte list) {range $bytes}.
+
+core {NaturalNumber $start is the start} Boolean {start equals 0}.
+
+# Whether a part of a file ends before the file does, which happens when the disk cannot read the rest.
+core {FileRange $range goes on} Boolean {(length of (range $bytes)) greater than 0}.
+
+shell {
+  copy the bytes of KeptFile $source to KeptFile $target from NaturalNumber $start
+} SaveResult {
+  read (bytes at once) bytes of source from start; match [
+    $failed {failure (_ $message)},
+    $succeeded {
+      _ → range.
+      (receive (bytes in range) as the first (start is the start) in target) match [
         $failed {failure _},
         $saved {
-          (flush file) match [
-            $failed {failure _},
-            $saved {
-              (bytes are the ones of (read bytes of file)) match [$true {saved}, $false {failure (another content in file)}]
+          (range from start is the last one) match [
+            $true {saved},
+            $false {
+              (range goes on) match [
+                $true {copy the bytes of source to target from (start after range from start)},
+                $false {failure (another content in source)}
+              ]
             }
           ]
         }
@@ -95,6 +112,57 @@ shell {put a copy (byte list) $bytes in KeptFile $file} SaveResult {
     }
   ]
 }.
+
+core {(Result of FileRange) $one is like (Result of FileRange) $other} Boolean {
+  one match [
+    $failed {false},
+    $succeeded {
+      _ → range.
+      other match [$failed {false}, $succeeded {_ equals range}]
+    }
+  ]
+}.
+
+core {(Result of FileRange) $read from NaturalNumber $start has the end} Boolean {read match [$failed {true}, $succeeded {_ from start is the last one}]}.
+
+core {start after the read (Result of FileRange) $read from NaturalNumber $start} NaturalNumber {read match [$failed {start}, $succeeded {start after _ from start}]}.
+
+shell {
+  compare the bytes of KeptFile $source and KeptFile $target from NaturalNumber $start
+} SaveResult {
+  read (bytes at once) bytes of source from start → range.
+  (range is like (read (bytes at once) bytes of target from start)) match [
+    $false {failure (another content in target)},
+    $true {
+      (range from start has the end) match [
+        $true {saved},
+        $false {
+          compare the bytes of source and target from (start after the read range from start)
+        }
+      ]
+    }
+  ]
+}.
+
+# A new file with the bytes of another one, which the app then reads again.
+shell {put a copy of KeptFile $source in KeptFile $target} SaveResult {
+  (create target) match [
+    $failed {failure _},
+    $saved {
+      (copy the bytes of source to target from 0) match [
+        $failed {failure _},
+        $saved {
+          (flush target) match [$failed {failure _}, $saved {compare the bytes of source and target from 0}]
+        }
+      ]
+    }
+  ]
+}.
+
+# The bytes of a file that can name others. The rest are only copied, and one of them can be large.
+input {bytes with names of DataFile $wanted at KeptFile $file} (Result of (byte list)) {wanted match [[$page, $row] {read bytes of file}, [$media, $other] {no names}]}.
+
+core {no names} (Result of (byte list)) {[$succeeded []]}.
 
 core {(List of DataFile) $done and DataFile $file too} (List of DataFile) {done followed by [file]}.
 
@@ -118,7 +186,7 @@ shell {
               _ match [
                 $false {copy (rest of files) from from to to after done},
                 $true {
-                  (read bytes of source) match [
+                  (bytes with names of next at source) match [
                     $failed {failure (_ $message)},
                     $succeeded {
                       _ → bytes.
@@ -126,7 +194,7 @@ shell {
                         $failed {failure (_ $message)},
                         $succeeded {
                           _ → named.
-                          (put a copy bytes in (file next in to)) match [
+                          (put a copy of source in (file next in to)) match [
                             $failed {failure _},
                             $saved {copy (named and (rest of files)) from from to to after (done and next too)}
                           ]

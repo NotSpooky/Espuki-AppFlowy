@@ -159,6 +159,36 @@ core {bytes or a problem (Result of (byte list) or SystemError) $read} (Result o
 
 core {no bytes because SystemError $problem} (Result of (byte list)) {[$failed (error of problem)]}.
 
+# A part of a file, and how many bytes the whole file has.
+Struct [$bytes (byte list), $size NaturalNumber] → FileRange.
+
+# `$end` and `$place` are what the system said about going to both places: 0 when it did.
+core {
+  part of a file with (byte list) $bytes of Integer $size after the ways (integer32) $end and (integer32) $place
+} (Result of FileRange) {
+  ((size less than 0) or (not ((end equals 0) and (place equals 0)))) match [
+    $true {
+      [
+        $failed (ValidationError [$message "The system did not say how large a file is."])
+      ]
+    },
+    $false {[$succeeded (FileRange [$bytes bytes, $size (NaturalNumber of size)!])]}
+  ]
+}.
+
+core {offset of NaturalNumber $start} Integer {(Integer of start)!}.
+
+input {
+  read NaturalNumber $count bytes at CAddress $memory from NaturalNumber $start of the open CAddress $file
+} (Result of FileRange) {
+  # 2 is SEEK_END and 0 is SEEK_SET: the size is the place of the end.
+  call "fseek" of (file system) with [file, Integer of 0, (integer32) of 2] giving integer32 → end.
+  call "ftell" of (file system) with [file] giving Integer → size.
+  call "fseek" of (file system) with [file, offset of start, (integer32) of 0] giving integer32 → place.
+  call "fread" of (file system) with [memory, NaturalNumber of 1, count, file] giving NaturalNumber → got.
+  part of a file with (read got of natural8 at memory) of size after the ways end and place
+}.
+
 input {read bytes of KeptFile $file} (Result of (byte list)) {
   open file (file path file) to read; match [
     $failed {no bytes because _},
@@ -166,6 +196,25 @@ input {read bytes of KeptFile $file} (Result of (byte list)) {
       _ → stream.
       all bytes of stream → bytes.
       close stream; match [$failed {no bytes because _}, $succeeded {bytes or a problem bytes}]
+    }
+  ]
+}.
+
+# Some bytes of a file from a place on, without the rest of it in the memory.
+input {read NaturalNumber $count bytes of KeptFile $file from NaturalNumber $start} (Result of FileRange) {
+  file handle of (path of file) as "rbe"; match [
+    $failed {failed with _},
+    $succeeded {
+      _ → opened.
+      try {
+        new memory of count bytes; match [
+          $failed {failed with _},
+          $succeeded {
+            _ → memory.
+            try {read count bytes at memory from start of the open opened} finally {free memory at memory.}
+          }
+        ]
+      } finally {ended handle opened; match [$failed {nothing}, $succeeded {nothing}].}
     }
   ]
 }.
