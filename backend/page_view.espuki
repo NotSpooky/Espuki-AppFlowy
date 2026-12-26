@@ -146,8 +146,14 @@ core {
   ] [picture]
 }.
 
-core {name field of Page $content with focus Boolean $hasFocus in Labels $labels} (Html of AppEvent) {
-  $form [$onsubmit (AppEvent [$leftTitle nothing])] [
+# The field of another page is another one, so it gets the focus when both have no name yet.
+core {
+  name field of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
+} (Html of AppEvent) {
+  $form [
+    $key (["name of ", U8String of page] separated by ""),
+    $onsubmit (AppEvent [$leftTitle nothing])
+  ] [
     $input [
       $class "title-text",
       $value (content $name),
@@ -181,7 +187,7 @@ core {open one PageId $page in App $app} (Html of AppEvent) {
     $true {
       $span [$class ["here", "named"]] [
         icon of (Dressed [$page page]) with (look of content) in labels shown as (picture of content) as ["icon", "page-icon"],
-        name field of content with focus ((content $name) equals "") in labels
+        name field of content for page with focus ((content $name) equals "") in labels
       ]
     }
   ]
@@ -435,7 +441,7 @@ core {
   $div [$class "title"] [
     (Dressed [$page page]) over its title with (look of content) when locked (content $isLocked) in labels,
     $h1 [$class "hidden"] (name of content in labels),
-    name field of content with focus hasFocus in labels
+    name field of content for page with focus hasFocus in labels
   ]
 }.
 
@@ -499,7 +505,25 @@ core {
   views of TableEditor $editor called U8String $title for the block BlockId? $block only with ViewId? $only in App $app
 } (Html of AppEvent) {
   editor $page → page.
-  (table of editor for page title only with only beside (databases for the panel of editor in app) with weeks from (first day of the week in app) in (app $labels)) as {AppEvent [$table [$page page, $block block, $event _]]}
+  (group of [
+    table of editor for page title only with only beside (databases for the panel of editor in app) with weeks from (first day of the week in app) in (app $labels),
+    keys for the changes in app
+  ]) as {AppEvent [$table [$page page, $block block, $event _]]}
+}.
+
+# The keys that take back and repeat a change of a database, which are the ones of a document too.
+# @contract undo-keys
+Struct [[$undo, $redo] (List of U8String)] → UndoKeys.
+
+core {keys for the changes in App $app} (Html of TableEvent) {
+  bound keys in ((app $device) $preferences) → bound.
+  UndoKeys [
+    $undo ((bound keep {(_ $name) equals (ShortcutName [$undo nothing])}) map {_ $keys}),
+    $redo ((bound keep {(_ $name) equals (ShortcutName [$redo nothing])}) map {_ $keys})
+  ] → shown.
+  $div [$class "hidden", $ariaHidden true] (widget (url "undo.js") showing shown sending Boolean as {
+    doing (_ match [$true {TableAction [$undone nothing]}, $false {TableAction [$redone nothing]}])
+  })
 }.
 
 # The database of a block. Its name opens the page of the database.

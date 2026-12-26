@@ -864,7 +864,9 @@ const tests = {
     const { right, y } = await page.first('.card');
     await page.dragAfterHolding(await page.box(first), { x: right - 5, y });
     await page.becomes(cards, ['', 'Card 2 true,Card 3 false', 'Card 1 false', ''], 'A finger should move the card from its box.');
-    await page.click(await page.box("document.querySelectorAll('.group')[2].querySelector('.card .card-title')"));
+    // It has the focus, so the board shows all of it.
+    await page.becomes(() => page.run('document.activeElement.textContent'), 'Card 2');
+    await page.click(await page.box("document.activeElement"));
     await page.until("document.querySelector('.row-window') !== null", 'the row');
     await close();
 
@@ -905,6 +907,10 @@ const tests = {
     const before = await undo();
     await drag('Card 2', await titled('Card 1'), ['', '', 'Card 3,Card 2,Card 1', ''], ['', '', 'Card 3,Card 2,Card 1', '']);
     assert.deepEqual(await undo(), before);
+    // The place that shows is a new element under the pointer, and takes a card at once, also when the browser did not say yet that the
+    // pointer is there.
+    await page.drag(await titled('Card 1'), await titled('Card 3'), { steps: 2, whileHeld: () => page.becomes(cards, ['', '', '(Card 1),Card 3,Card 2', '']) });
+    await page.becomes(cards, ['', '', 'Card 1,Card 3,Card 2', ''], 'A quick drop should move the card.');
     // Each column is as high as the highest one, also when that one is higher than the window.
     await page.run("document.querySelector('.card').style.height = '2000px'");
     const heights = await page.run("[...document.querySelectorAll('.group')].map((group) => group.getBoundingClientRect().height)");
@@ -1022,6 +1028,118 @@ const tests = {
     await page.type('Later');
     await page.press('Enter');
     await page.becomes(columns, 'Later,No Status,Done,In work');
+  },
+
+  async 'should take back and repeat a change with the same keys in each view, from what a person moved'(open) {
+    const page = await open();
+    const focused = () => page.run("[document.activeElement.className.split(' ').at(-1), document.activeElement.textContent].join(' ')");
+    const undo = () => page.press('z', { control: true });
+    // Every key: back, again, back, again.
+    const goBackAndForth = async (read, before, after) => {
+      await page.becomes(read, after);
+      for (const [key, options, expected] of [['z', {}, before], ['z', { shift: true }, after], ['z', {}, before], ['y', {}, after]]) {
+        await page.press(key, { control: true, ...options });
+        await page.becomes(read, expected, `After Ctrl${options.shift ? '+Shift' : ''}+${key}`);
+      }
+    };
+    const box = (code) => page.box(code);
+    const named = (selector, name) => box(`[...document.querySelectorAll('${selector}')].find((node) => node.textContent === '${name}')`);
+
+    await page.add(BOARD, 'Work');
+    const cards = () => page.run("[...document.querySelectorAll('.group .cards')].map((group) => [...group.querySelectorAll('.card-title')].map((title) => title.textContent).join())");
+    const doing = await page.first('.group', 2);
+    await page.drag(await named('.card-title', 'Card 1'), { x: doing.x, y: 400 });
+    await page.becomes(focused, 'card-open Card 1', 'The moved card should have the focus.');
+    // The card is another element after each step, and the keys go on.
+    await goBackAndForth(cards, ['', 'Card 1,Card 2,Card 3', '', ''], ['', 'Card 2,Card 3', 'Card 1', '']);
+    const columns = () => page.run("[...document.querySelectorAll('.group-name')].map((title) => title.textContent).join()");
+    await page.drag(await named('.group-name', 'Doing'), await page.first('.group', 1));
+    await page.becomes(focused, 'group-name Doing', 'The title of the moved column should have the focus.');
+    await goBackAndForth(columns, 'No Status,To Do,Doing,Done', 'No Status,Doing,To Do,Done');
+    await page.drag(await named('.group-name', 'No Status'), await page.first('.group', 1));
+    await page.becomes(focused, 'group-name No Status');
+    await goBackAndForth(columns, 'No Status,Doing,To Do,Done', 'Doing,No Status,To Do,Done');
+    // A new name, and the focus on its title after Enter.
+    await page.click(await named('.group-name', 'Doing'));
+    await page.until("document.activeElement.matches('input.group-name')", 'the field for the name');
+    await page.type('In work');
+    // In the field, the keys are for its letters.
+    await undo();
+    assert.equal(await columns(), ',No Status,To Do,Done');
+    await page.press('a', { control: true });
+    await page.type('Next');
+    await page.press('Enter');
+    await page.becomes(focused, 'group-name Next');
+    await goBackAndForth(columns, 'Doing,No Status,To Do,Done', 'Next,No Status,To Do,Done');
+    // On an empty place of the board, nothing has the focus. In the tree, the keys are not for the board.
+    await page.click({ x: doing.x, y: 700 });
+    assert.equal(await page.run('document.activeElement === document.body'), true);
+    await undo();
+    await page.becomes(columns, 'Doing,No Status,To Do,Done');
+    await page.press('y', { control: true });
+    await page.becomes(columns, 'Next,No Status,To Do,Done');
+    await page.run("document.querySelector('.tree .page-name').focus()");
+    await undo();
+    await page.pause(200);
+    assert.equal(await columns(), 'Next,No Status,To Do,Done');
+
+    // The title of a new page has the focus, also when the page before has no name either.
+    await page.click('Add a new page');
+    await page.click(`css=dialog .actions li:nth-child(${BOARD}) button`);
+    await page.until("document.querySelector('dialog') === null && document.activeElement?.matches('.title-text')", 'the page without a name');
+    await page.add(GRID, 'Rows');
+    for (const [place, name] of ['a', 'b'].entries()) {
+      await page.click(await box(`document.querySelectorAll('.grid-row')[${place}].querySelector('.cell-text')`));
+      await page.type(name);
+      await page.press('Enter');
+    }
+    const rows = () => page.run("[...document.querySelectorAll('.grid-row')].map((node) => node.querySelector('.cell-text')?.textContent).join()");
+    await page.becomes(rows, 'a,b,');
+    await page.hover(await page.first('.grid-row', 1));
+    await page.drag(await page.first('.row-menu', 1), await page.first('.grid-row', 0));
+    await page.becomes(() => page.run("document.activeElement.closest('.grid-row')?.querySelector('.cell-text').textContent"), 'b', 'The moved row should have the focus.');
+    await goBackAndForth(rows, 'a,b,', 'b,a,');
+    const fields = () => page.run("[...document.querySelectorAll('.field-text')].map((node) => node.textContent).join()");
+    await page.drag(await page.first('.grid-field', 2), await page.first('.grid-field', 1));
+    await page.becomes(focused, 'field-name Done');
+    await goBackAndForth(fields, 'Name,Type,Done', 'Name,Done,Type');
+    // A cell that a person writes in keeps the keys, and the grid has them again after that.
+    await page.click(await box("document.querySelectorAll('.grid-row')[2].querySelector('.cell-text')"));
+    await page.type('cd');
+    await undo();
+    await page.pause(200);
+    assert.deepEqual([await fields(), await page.run("document.activeElement.matches('.cell-input')")], ['Name,Done,Type', true]);
+
+    await page.click('Add a new page');
+    await page.click('css=dialog .actions li:nth-child(4) button');
+    await page.until("document.querySelector('dialog') === null && document.querySelector('.day') !== null", 'the calendar');
+    await page.hover('css=.day:nth-child(12)');
+    await page.click('css=.day:nth-child(12) .new-event');
+    await page.until("document.querySelector('.row-window') !== null", 'the new row');
+    await page.press('Escape');
+    await page.until("document.querySelector('dialog') === null", 'the calendar again');
+    const day = () => page.run("[...document.querySelectorAll('.day')].findIndex((each) => each.querySelector('.event') !== null)");
+    await page.drag('css=.day .event', await page.first('.day', 13));
+    await page.becomes(focused, 'card-open Untitled');
+    await goBackAndForth(day, 11, 13);
+
+    // In a document, the keys are for the text or for the board, where the person is.
+    await page.add(DOCUMENT, 'Words');
+    await page.type('Before');
+    await page.press('Enter');
+    await choose(page, 'board');
+    await page.until("document.querySelectorAll('.document .card').length === 3", 'the board in the document');
+    const third = await page.first('.group', 2);
+    await page.drag(await named('.card-title', 'Card 1'), { x: third.x, y: third.bottom - 5 });
+    await goBackAndForth(cards, ['', 'Card 1,Card 2,Card 3', '', ''], ['', 'Card 2,Card 3', 'Card 1', '']);
+    assert.equal((await page.blocks())[0], 'Before');
+    await page.click('css=.document .text');
+    await page.press('End');
+    await page.type('!');
+    await page.becomes(async () => (await page.blocks())[0], 'Before!');
+    await undo();
+    await page.becomes(async () => (await page.blocks())[0].startsWith('Before!'), false, 'The document should take back its own change.');
+    assert.deepEqual(await cards(), ['', 'Card 2,Card 3', 'Card 1', '']);
   },
 
   async 'should have nothing over what a person presses'(open) {

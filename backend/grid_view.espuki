@@ -94,7 +94,7 @@ core {title of the row RowId $row in Database $database in Labels $labels} (Html
 # What a card says of a row: its title, and the other fields that have something. A press anywhere on the card opens the row, and the
 # title does it with the keys. Only a box does something else, as in the original, so it always shows.
 core {
-  face of RowId $row in Database $database with (List of GridField) $fields in Labels $labels
+  face of RowId $row in Database $database with (List of GridField) $fields and the focus Boolean $hasFocus in Labels $labels
 } (Html of TableEvent) {
   ((row row of database)! $times) → times.
   doing (TableAction [$rowOpened row]) → opening.
@@ -104,6 +104,7 @@ core {
       $class "card-open",
       $role "button",
       $tabindex 0,
+      $autofocus hasFocus,
       $onkeydown [opening on key "Enter", opening on key " "]
     ] [title of the row row in database in labels],
     group of (fields map {
@@ -133,7 +134,7 @@ core {name of Field $field in Labels $labels} U8String {
   ((field $name) equals "") match [$true {labels $untitled}, $false {field $name}]
 }.
 
-core {head GridField $given in Labels $labels} (Html of TableEvent) {
+core {head GridField $given of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
   name of (given $field) in labels → name.
   $div [
@@ -146,6 +147,7 @@ core {head GridField $given in Labels $labels} (Html of TableEvent) {
   ] [
     $button [
       $class "field-name",
+      $autofocus (editor has just moved (Dragged [$field id])),
       $title name,
       $onclick (opening (TablePanel [$field id])),
       $oncontextmenu (opening (TablePanel [$field id]))
@@ -241,6 +243,7 @@ core {
         $class ["icon", "row-menu", "as-button"],
         $role "button",
         $tabindex 0,
+        $autofocus (editor has just moved (Dragged [$row row])),
         $draggable true,
         $onkeydown [
           (opening (TablePanel [$row row])) on key "Enter",
@@ -341,7 +344,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   ] [
     $div [$class "grid-head", $role "row"] [
       $div [$class "row-tools"] [],
-      group of (fields map {head _ in labels}),
+      group of (fields map {head _ of editor in labels}),
       $button [
         $class "new-field",
         $ariaLabel (labels $newProperty),

@@ -5,7 +5,7 @@ import "types" only [{_ in _}].
 
 import "texts" only [{trimmed _}].
 
-import "optionals" only [{_ has a value}].
+import "optionals" only [{_ or _}, {_ has a value}].
 
 import "columns.espuki".
 
@@ -70,9 +70,7 @@ core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor
     $widened {
       _ → widened.
       editor changing its view with (SettingsChange [$widened [$field (widened $field), $width (widened $width)]]) at now
-    },
-    $undo {editor undoing at now},
-    $redo {editor redoing at now}
+    }
   ]
 }.
 
@@ -778,6 +776,45 @@ core {TableAction $action is about what Database $database has} Boolean {
   hasRows and hasFields
 }.
 
+# What a person lets go with an action: what they dragged, in the group where it is then, or the title of a group after a key.
+core {what TableEditor $editor lets go with TableAction $action} Dragged? {
+  action equals (TableAction [$droppedOnBoard nothing]) → isOnBoard.
+  [
+    ($droppedOnRow in action) has a value,
+    ($droppedOnField in action) has a value,
+    ($droppedOnDay in action) has a value,
+    isOnBoard,
+    action equals (TableAction [$dragEnded nothing])
+  ] any {_} → isDrop.
+  isDrop match [
+    $true {
+      (editor $dragged) match [
+        # The browser says that the drag ended after the drop too.
+        $none {editor $moved},
+        $some {
+          _ → dragged.
+          dragged match [
+            [$row, $field] {dragged},
+            $group {Dragged [$group (_ with [$over nothing])]},
+            $card {
+              _ → card.
+              (isOnBoard match [$true {place for the dragged card in editor}, $false {nothing}]) → (CardPlace?) place.
+              place match [$none {card $group}, $some {_ $group}] → group.
+              Dragged [$card (card with [$group group, $over nothing])]
+            }
+          ]
+        }
+      ]
+    },
+    $false {
+      ((($groupNamed in action) or false) match [$true {$groupName in (editor $panel)}, $false {nothing}]) match [
+        $none {nothing},
+        $some {Dragged [$group (DraggedGroup [$key _, $over nothing])]}
+      ]
+    }
+  ]
+}.
+
 core {
   TableEditor $editor after TableAction $action with LayoutWords $words at Moment $now
 } TableEditor {
@@ -786,7 +823,7 @@ core {
     $true {
       subject of action → subject.
       (subject has a value) and (subject equals (editor $subject)) → goesOn.
-      (editor with [$goesOn goesOn]) acting on action with words at now → next.
+      (editor with [$goesOn goesOn, $moved (what editor lets go with action)]) acting on action with words at now → next.
       # An action that changed nothing has no change that the next one could go on with.
       goesOn or ((length of (next $unsaved)) greater than (length of (editor $unsaved))) → hasChanged.
       next with [$goesOn false, $subject (hasChanged match [$true {subject}, $false {nothing}])]

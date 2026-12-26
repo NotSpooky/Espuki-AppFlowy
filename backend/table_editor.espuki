@@ -102,9 +102,7 @@ Sum [
   $wrote U8String,
   $pasted U8String,
   $cleared Nothing,
-  $widened (Struct [$field FieldId, $width NaturalNumber]),
-  $undo Nothing,
-  $redo Nothing
+  $widened (Struct [$field FieldId, $width NaturalNumber])
 ] → GridMessage.
 
 # --- What a person does ---
@@ -218,9 +216,9 @@ Sum [
   $groupDraggedOver GroupPlace,
   $droppedOnBoard Nothing,
   $dragEnded Nothing,
-  # A person starts to write another name for a group, and ends.
+  # A person starts to write another name for a group, and ends, with the focus on the title again after a key.
   $groupNaming GroupKey,
-  $groupNamed Nothing,
+  $groupNamed Boolean,
   $fieldAdded (Struct [$kind FieldKind, $name U8String, $spot FieldSpot]),
   $fieldNamed (Struct [$field FieldId, $name U8String]),
   $fieldMarked (Struct [$field FieldId, $icon IconName?]),
@@ -316,6 +314,8 @@ Struct [
   $row RowId?,
   $isRowWhole Boolean,
   $dragged Dragged?,
+  # What a person has just let go, which gets the focus, so that the keys go on from there.
+  $moved Dragged?,
   # The removed rows that had a document, whose files go when the database closes.
   $gone (List of RowId)
 ] → TableEditor.
@@ -525,6 +525,7 @@ core {
     $row nothing,
     $isRowWhole false,
     $dragged nothing,
+    $moved nothing,
     $gone []
   ]; _ arranged at now
 }.
@@ -1114,6 +1115,8 @@ core {
     }
   ]
 }.
+
+core {TableEditor $editor has just moved Dragged $part} Boolean {(editor $moved) equals ((Dragged?) [$some part])}.
 
 # Where the card that a person drags goes when they let it go, or nothing when it stays where it is.
 core {place for the dragged card in TableEditor $editor} CardPlace? {

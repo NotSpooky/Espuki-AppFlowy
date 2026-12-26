@@ -43,6 +43,10 @@ most expensive ones come first in each section. Each note says what the app need
   "app.espuki" only [{_ has _}].` gives no warning, because both functions have the same words. Three files of this app had such
   imports, and one of them made the check of a small file read the whole app: 10 seconds in the place of 0.3.
 
+- **`$variant in value` for a variant without a value.** The library gives the `Nothing` of the variant as an optional, which is
+  the same as no value. So `($ended in action) has a value` compiles and is always false when `$ended` has the type `Nothing`. The
+  app compares with `equals` or uses a `match`. An assertion in `in`, as it has for a `Result`, would show the mistake.
+
 ## Slow cases
 
 - **Reading many small values of a JSON text.** The app opens a database of 10,000 rows and 20 fields in about 1.2
@@ -101,9 +105,9 @@ most expensive ones come first in each section. Each note says what the app need
   (`ui/media.js`) in both directions, and the page makes the address of each image itself.
 - **Dragging inside the page.** `$ondrop` works for elements of the page, but nothing says which one was dragged. The app
   keeps it in the state from `$ondragstart`.
-- **An optional value inside `$style`.** Any attribute can have an optional value, which leaves it out when it is missing.
-  `$style [$order given]` compiles with a `U8String?` too, but the program stops with an assertion when `given` is
-  nothing. The app gives the usual value of CSS instead.
+- **A drop on an element that has just appeared.** When the program answers to `$ondragenter` with an element under the pointer, such
+  as the card where it goes, the browser refuses a drop there until the next `dragover`. The library only cancels `dragover` for the
+  elements with `$ondrop`, and not `dragenter`, as the specification of HTML asks for. The app does it for a board (`ui/drops.js`).
 
 ## Tools
 

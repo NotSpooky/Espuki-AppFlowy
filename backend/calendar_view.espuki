@@ -12,7 +12,10 @@ import "named_days.espuki" only [
 
 import "types" only [{_ in _}].
 
-import "grid_view.espuki" only [{face of _ in _ with _ in _}, {fields of a card in _ placed by _}].
+import "grid_view.espuki" only [
+  {face of _ in _ with _ and the focus _ in _},
+  {fields of a card in _ placed by _}
+].
 
 import "columns.espuki" only [{cell of _ in _}, Column].
 
@@ -50,8 +53,9 @@ core {time of RowId $row in Column $column} (Html of Never) {
   ]
 }.
 
+# An event is in the month and in the list of its day, and a page shows one of them. The one in the month can get the focus.
 core {
-  event RowId $row on Day $day of FieldId $field in TableEditor $editor in Labels $labels
+  event RowId $row on Day $day in the month Boolean $isInMonth of FieldId $field in TableEditor $editor in Labels $labels
 } (Html of TableEvent) {
   editor $database → database.
   $div [
@@ -65,7 +69,7 @@ core {
     $oncontextmenu (opening (TablePanel [$row row]))
   ] [
     time of row in ((field field of database)! $column),
-    face of row in database with (fields of a card in editor placed by field) in labels
+    face of row in database with (fields of a card in editor placed by field) and the focus (isInMonth and (editor has just moved (Dragged [$row row]))) in labels
   ]
 }.
 
@@ -103,7 +107,7 @@ core {day Day $day of FieldId $field in TableEditor $editor in Labels $labels} (
       $title (labels $newEvent),
       $onclick (doing (TableAction [$rowAddedOn day]))
     ] [drawing of "+"],
-    $div [$class "events"] (rows map {event _ on day of field in editor in labels})
+    $div [$class "events"] (rows map {event _ on day in the month true of field in editor in labels})
   ]
 }.
 
@@ -126,7 +130,9 @@ core {chosen day of FieldId $field in TableEditor $editor in Labels $labels} (Ht
       $true {
         group of [$p [] (labels $noEvents), $p [$class "quiet"] (labels $noEventsHint)]
       },
-      $false {group of (rows map {event _ on day of field in editor in labels})}
+      $false {
+        group of (rows map {event _ on day in the month false of field in editor in labels})
+      }
     ]
   ]
 }.

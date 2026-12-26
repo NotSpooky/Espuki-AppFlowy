@@ -326,6 +326,26 @@ const tests = {
     await new Promise((resolve) => { setTimeout(resolve, 100); });
     writer.press('z', { ctrlKey: true });
     await now.page.until(() => now.page.plain() === 'p one', 'plain letters');
+    // The keys that take back a change are the same ones in a database.
+    await openShortcuts();
+    record(now.page, 'Change the keys: Undo', { key: 'u', ctrlKey: true, altKey: true });
+    await now.page.until(() => keysOf(now.page, 'Undo') === 'Ctrl+Alt+U', 'the other keys');
+    now.page.press('Close');
+    await now.page.until(() => !now.page.dialog(), 'no settings');
+    now.page.press('Add a new page');
+    await now.page.until(() => now.page.dialog(), 'the kinds of page');
+    now.page.press('Grid');
+    const box = () => now.page.rows()[0]?.at(-1);
+    await now.page.until(() => now.page.grid && box() === '☐', 'the grid');
+    now.page.cell(0, 'Done').querySelector('.check').dispatch('click');
+    await now.page.until(() => box() === '☑', 'the ticked box');
+    now.page.grid.focus();
+    now.page.key('z', { ctrlKey: true });
+    now.page.key('y', { ctrlKey: true });
+    now.page.key('u', { ctrlKey: true, altKey: true });
+    await now.page.until(() => box() === '☐', 'the box as before');
+    now.page.key('y', { ctrlKey: true });
+    await now.page.until(() => box() === '☑', 'the ticked box again');
     await now.app.stop();
   },
 

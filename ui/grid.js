@@ -151,12 +151,8 @@ export default function draw(element, first, send) {
       say(event, 'entered');
     } else if (isInput(target)) {
       // The other keys write in the field, and Shift with Enter gives a new line.
-    } else if (isCommand && key.toLowerCase() === 'z') {
-      say(event, event.shiftKey ? 'redo' : 'undo');
-    } else if (isCommand && key.toLowerCase() === 'y') {
-      say(event, 'redo');
     } else if (isCommand || event.altKey) {
-      // The browser has its own shortcuts.
+      // The browser has its own shortcuts, and `ui/undo.js` the ones of every view.
     } else if (key in DIRECTIONS) {
       const isSide = key === 'ArrowLeft' || key === 'ArrowRight';
       // The program calls the cell before another one `left`.

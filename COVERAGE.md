@@ -199,6 +199,8 @@ are corrected now. `tests/browser.mjs` checks most of them again when there is a
 | A grid with a chosen cell had a blue line around its whole area, in pieces | It has no layout |
 | On a phone, a press on the box or on the link of a card opened the row | It has no layout |
 | On a phone, the button for a new row of a board in a document had about one letter in each line | It has no layout |
+| A card that a person let go at the moment in which its place showed went back | The tests waited between the two |
+| After a new database without a name, the title of the next one did not have the focus | The tests give each page a name |
 | A card that a person let go far below the title of an empty column went back, because the column was only as high as its cards | It has no layout |
 | On a phone, the mark of a day with rows was a list drawn over the number of the day. It is a dot below it, as in the original | It draws nothing |
 | The edge of the sidebar had no height after the new look, so nobody could drag it | It has no layout |
@@ -328,7 +330,7 @@ original.
 | A link in Markdown with an address that is not safe stays as text | It becomes a link |
 | On a small screen the rows of a grid are cards that open the page of the row | They are rows that move sideways |
 | A text that a spreadsheet would run as a formula leaves the app with a `'` before it. A spreadsheet can show the sign, and this app takes it away when it reads the file | It leaves as it is |
-| Undo and redo work for every change of a database | Databases have no undo |
+| Undo and redo work for every change of a database, with the same keys in a grid, a board and a calendar | Databases have no undo |
 | A link to a deleted row shows nowhere, comes back when somebody undoes the deletion, and goes with the next change of the cell | The cell keeps the link |
 | A CSV file has the titles of the linked rows | It has their identifiers |
 | A video or a sound of the person plays in the page, when its first bytes say that it is one | It is a file that opens in another program |

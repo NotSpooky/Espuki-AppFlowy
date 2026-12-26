@@ -184,7 +184,7 @@ export async function openBrowser() {
       async press(key, { control = false, shift = false, alt = false } = {}) {
         const [code, text] = KEYS[key] ?? [key.toUpperCase().charCodeAt(0), control || alt ? undefined : key];
         const given = { key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: code, modifiers: (alt ? 1 : 0) + (control ? 2 : 0) + (shift ? 8 : 0) };
-        await send('Input.dispatchKeyEvent', { type: 'keyDown', ...given, ...control ? { commands: { a: ['selectAll'], c: ['copy'], x: ['cut'], v: ['paste'] }[key] ?? [] } : { text } });
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', ...given, ...control ? { commands: { a: ['selectAll'], c: ['copy'], x: ['cut'], v: ['paste'], z: [shift ? 'redo' : 'undo'] }[key] ?? [] } : { text } });
         await send('Input.dispatchKeyEvent', { type: 'keyUp', ...given });
         await pause(80);
       },

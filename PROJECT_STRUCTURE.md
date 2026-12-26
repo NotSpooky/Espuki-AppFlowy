@@ -307,6 +307,8 @@ windows, processes or paths.
 | `fonts.js` | The fonts that came from Google, once something of the page uses them |
 | `notifier.js` | The messages of the browser for the reminders that come |
 | `keys.js` | The shortcuts of the whole app, and the keys of the calendar where a person picks days |
+| `drops.js` | Lets a board take a card at once where it shows it |
+| `undo.js` | The keys that take back and repeat the changes of a database, in all of its views |
 | `shortcut.js` | A button of the settings that waits for new keys |
 | `preferences.js` | Gives the letters of the person to the styles, and brings the texts of their language |
 | `translations` | The texts of the other languages, which `tools/translations.mjs` takes from the original |
@@ -425,6 +427,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `player-widget` | What `cell_view.espuki` and `ui/editor.js` give to `ui/player.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |
+| `undo-keys` | What `page_view.espuki` gives to `ui/undo.js` |
 | `shortcut-recorder` | What `settings_view.espuki` gives to `ui/shortcut.js` |
 | `language-words` | What `page_view.espuki` gives to `ui/preferences.js`, and the texts of a language that it sends back |
 | `save-widget` | What `cell_view.espuki` gives to `ui/save_file.js` |

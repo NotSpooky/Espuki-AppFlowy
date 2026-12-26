@@ -305,12 +305,28 @@ core {TableEditor $editor dragging GroupKey $key over GroupPlace $place} TableEd
 }.
 
 core {TableEditor $editor naming the first group U8String $name} TableEditor {
-  ((editor then (TableAction [$groupNaming (option 0)])) then (TableAction [$typed name])) then (TableAction [$groupNamed nothing])
+  ((editor then (TableAction [$groupNaming (option 0)])) then (TableAction [$typed name])) then (TableAction [$groupNamed true])
 }.
 
 core {steps to undo in TableEditor $editor} U8String {U8String of (length of ((editor $history) $undo))}.
 
 core {name of the first group of TableEditor $editor} U8String {(option of (option 0) in editor)! $name}.
+
+# The group of the card that has the focus.
+core {place of the moved card in TableEditor $editor} U8String {
+  (editor $moved) match [
+    $none {"nowhere"},
+    $some {
+      ($card in _) match [
+        $none {"no card"},
+        $some {
+          _ $group → group.
+          [option 0, option 1, option 2] map {_ equals group}; map {_ match [$true {"x"}, $false {"-"}]}; separated by ""
+        }
+      ]
+    }
+  ]
+}.
 
 core {cases of boards} (List of Case) {
   [
@@ -327,6 +343,10 @@ core {cases of boards} (List of Case) {
       (place for the dragged card in (dragging the first card over _)) match [$none {"stays"}, $some {"moves"}]
     }; separated by ",") as "stays,stays",
     it should "leave the cards when a drag ends without a drop" giving (board of (((dragging the first card over (CardPlace [$group (option 1), $before nothing])) then (TableAction [$dragEnded nothing])) then (TableAction [$droppedOnBoard nothing]))) as " | A,B | C,DA | AE",
+    it should "give the focus to a card in the group where it went" giving (place of the moved card in (dropping the first card at (CardPlace [$group (option 1), $before nothing]))) as "-x-",
+    it should "keep it when the browser says that the drag ended" giving (place of the moved card in ((dropping the first card at (CardPlace [$group (option 1), $before nothing])) then (TableAction [$dragEnded nothing]))) as "-x-",
+    it should "give the focus to a card that stayed" giving (place of the moved card in ((dragging the first card over (CardPlace [$group (option 1), $before nothing])) then (TableAction [$dragEnded nothing]))) as "x--",
+    it should "give the focus to nothing after another action" giving (place of the moved card in ((dropping the first card at (CardPlace [$group (option 1), $before nothing])) then (TableAction [$typed "a"]))) as "nowhere",
     it should "put a group after another one" giving (letters after dragging "b" over "d" after it true) as "acdb",
     it should "put a group before another one" giving (letters after dragging "d" over "b" after it false) as "adbc",
     it should "leave a group over itself" giving (letters after dragging "b" over "b" after it true) as "abcd",

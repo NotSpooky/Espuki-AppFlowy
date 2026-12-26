@@ -1,4 +1,6 @@
 # The board of a database: a column for each group with its cards. A card moves with a drag or with its menu.
+import "html/widgets.espuki" only [{widget _ showing _}].
+
 import "lists.espuki" only [{position in _ of _}].
 
 import "optionals" only [{_ has a value}].
@@ -22,7 +24,7 @@ import "columns.espuki".
 import "database.espuki".
 
 import "grid_view.espuki" only [
-  {face of _ in _ with _ in _},
+  {face of _ in _ with _ and the focus _ in _},
   GridField,
   {fields of a card in _ placed by _},
   {name of _ in _}
@@ -101,11 +103,11 @@ core {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of 
 }.
 
 core {
-  look of the card RowId $row in Database $database with (List of GridField) $fields in Labels $labels
+  look of the card RowId $row in Database $database with (List of GridField) $fields and the focus Boolean $hasFocus in Labels $labels
 } (Html of TableEvent) {
   group of [
     ((row row of database)! $cover) match [$none {no html}, $some {$div [$class "card-cover"] [cover _ in labels]}],
-    $div [$class "card-text"] [face of row in database with fields in labels]
+    $div [$class "card-text"] [face of row in database with fields and the focus hasFocus in labels]
   ]
 }.
 
@@ -120,7 +122,7 @@ core {
     $ondragenter (doing (TableAction [$draggedOver place]))
   ] [
     $div [$class "going-look", $inert true] [
-      look of the card (($card in (editor $dragged)!)! $row) in (editor $database) with fields in labels
+      look of the card (($card in (editor $dragged)!)! $row) in (editor $database) with fields and the focus false in labels
     ]
   ]
 }.
@@ -136,7 +138,9 @@ core {the dragged group in TableEditor $editor} DraggedGroup? {(editor $dragged)
 core {head of GroupKey $key in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   title of key in editor in labels → title.
   doing (TableAction [$groupNaming key]) → naming.
-  doing (TableAction [$groupNamed nothing]) → named.
+  # After a key, the focus goes back to the title.
+  doing (TableAction [$groupNamed true]) → named.
+  editor has just moved (Dragged [$group (DraggedGroup [$key key, $over nothing])]) → hasFocus.
   ((editor $panel) equals (TablePanel [$groupName key])) match [
     $true {
       $input [
@@ -149,17 +153,18 @@ core {head of GroupKey $key in TableEditor $editor in Labels $labels} (Html of T
         $autoselect true,
         $oninput (with text {doing (TableAction [$typed _])}),
         $onkeydown [named on key "Enter", named on key "Escape"],
-        $onfocusout named
+        $onfocusout (doing (TableAction [$groupNamed false]))
       ] []
     },
     $false {
       (option of key in editor) match [
-        $none {$span [$class "group-name"] [title]},
+        $none {$span [$class "group-name", $tabindex -1, $autofocus hasFocus] [title]},
         $some {
           $div [
             $class "group-name",
             $role "button",
             $tabindex 0,
+            $autofocus hasFocus,
             $title ([labels $rename, _ $name] separated by ": "),
             $onclick naming,
             $onkeydown [naming on key "Enter", naming on key " "]
@@ -200,7 +205,7 @@ core {
     $onclick (doing (TableAction [$rowOpened row])),
     $oncontextmenu (opening (TablePanel [$card [$row row, $group (group $key)]]))
   ] [
-    look of the card row in database with fields in labels,
+    look of the card row in database with fields and the focus (editor has just moved (Dragged [$card (DraggedCard [$row row, $group (group $key), $over nothing])])) in labels,
     $button [
       $class ["icon", "card-menu"],
       $ariaLabel ([labels $moreActions, title] separated by ": "),
@@ -254,7 +259,7 @@ core {
   $section [
     $class ["group", "dragged" when (turn match [$none {false}, $some {_ $isDragged}])],
     $key (["group ", text of key] separated by ""),
-    $style [$order (turn match [$none {"0"}, $some {U8String of (_ $order)}])],
+    $style [$order (turn match [$none {nothing}, $some {_ $order}])],
     # A person selects letters of its name with the pointer meanwhile.
     $draggable (not ((editor $panel) equals (TablePanel [$groupName key]))),
     $ondragstart (doing (TableAction [$dragged (Dragged [$group (DraggedGroup [$key key, $over nothing])])])),
@@ -347,6 +352,7 @@ core {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
         # A card or a group goes to the place that shows, wherever in the board the person lets it go.
         $ondrop (doing (TableAction [$droppedOnBoard nothing]))
       ] [
+        $div [$class "hidden", $ariaHidden true] (widget (url "drops.js") showing nothing),
         group of (shown map {column _ among (shown map {_ $key}) of editor with fields in labels}),
         new group of field in editor in labels,
         ((length of hidden) equals 0) match [
