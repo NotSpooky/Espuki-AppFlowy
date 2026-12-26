@@ -1193,7 +1193,8 @@ core {InnerDatabase $inner for (List of DatabaseBlock) $blocks at Moment $now} I
   ]
 }.
 
-# The database with the views that new blocks of the document need.
+# The database with the views that new blocks of the document need. A locked one gets none, and its block shows the ones that are
+# there.
 core {
   OpenDatabase $open with the views (List of LinkedView) $wanted of App $app at Moment $now
 } OpenDatabase {
@@ -1203,7 +1204,8 @@ core {
     step $item → linked.
     current $editor → editor.
     (page (linked $page) in (app $workspace)) → (Page?) page.
-    ((not ((linked $page) equals (editor $page))) or ((page equals nothing) or ((view (linked $view) of (editor $database)) has a value))) match [
+    (page match [$none {true}, $some {_ $isLocked}]) or ((view (linked $view) of (editor $database)) has a value) → isDone.
+    ((not ((linked $page) equals (editor $page))) or isDone) match [
       $true {current},
       $false {
         (layout of (page! $kind)) or (Layout [$grid nothing]) → layout.

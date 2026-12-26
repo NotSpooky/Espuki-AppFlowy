@@ -194,7 +194,21 @@ const tests = {
     // The page of the database has them beside its own.
     page.press('Things');
     await page.until(() => page.field('Page name')?.value === 'Things', 'the page of the database');
-    assert.deepEqual(page.all('.view').map((view) => view.textContent), ['Grid', 'View of Things', 'View of Things']);
+    const all = ['Grid', 'View of Things', 'View of Things'];
+    assert.deepEqual(page.all('.view').map((view) => view.textContent), all);
+    // While the page is locked, another document does not give it one more, and shows the ones that are there.
+    page.press('Remove, rename, and more...');
+    await page.until(() => page.dialog(), 'the menu of the page');
+    page.press('Lock page');
+    await page.until(() => page.all('.locked').length === 1 && !page.dialog(), 'the lock');
+    await page.add();
+    await page.until(() => parts().length === 0 && page.outline() === 'p', 'another document');
+    page.writer.put(0, 0);
+    page.writer.type('/things');
+    await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid: Things'), 'the menu');
+    page.writer.press('Enter');
+    await page.until(() => parts().length === 1 && parts()[0].querySelector('.grid-row'), 'the database');
+    assert.deepEqual(views(parts()[0]), all);
     page.close();
     await app.stop();
   },
