@@ -1,4 +1,8 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "named_days.espuki" only [{_ as _ in _}].
+
+import "moments.espuki" only [{_ as _}, {time of _}, {day of _}].
+
 import "table_view.espuki" only [{table of _ for page _ only with _ beside _ in _}].
 
 import "cell_view.espuki" only [{doing _}].
@@ -31,7 +35,14 @@ import "reminders.espuki" only [ReminderList].
 
 import "relations.espuki" only [NamedDatabase].
 
-import "preferences.espuki" only [{usual page width}, {usual text size}, {bound keys in _}, ShortcutName].
+import "preferences.espuki" only [
+  {usual page width},
+  {usual text size},
+  {bound keys in _},
+  {_ is of the text},
+  ShortcutName,
+  PreferenceChange
+].
 
 import "spoken_languages.espuki" only [{language of _}, {english}, Language].
 
@@ -103,7 +114,7 @@ core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $en
   app $labels → labels.
   $header [$class "bar"] [
     $button [
-      $class ["icon", "only-small"],
+      $class ["icon", "only-small" when (not (((app $device) $preferences) $isTreeHidden))],
       $ariaLabel (labels $openTree),
       $title (labels $openTree),
       $onclick (AppEvent [$switchedTree true])
@@ -194,7 +205,7 @@ core {tabs of App $app} (Html of AppEvent) {
 
 # --- Shortcuts of the whole app ---
 
-# What a shortcut does outside of the text. The ones of the document go to `ui/editor.js`.
+# What a shortcut of the whole app does. The ones of the text go to `ui/editor.js`.
 core {event of ShortcutName $name in App $app} AppEvent? {
   name match [
     $search {AppEvent [$openedSearch nothing]},
@@ -205,6 +216,16 @@ core {event of ShortcutName $name in App $app} AppEvent? {
     $back {AppEvent [$wentBack nothing]},
     $forward {AppEvent [$wentForward nothing]},
     $switchTheme {AppEvent [$switchedTheme nothing]},
+    $closeTab {AppEvent [$closedTab ((app $tabs) $number)]},
+    $previousTab {AppEvent [$turnedTab true]},
+    $nextTab {AppEvent [$turnedTab false]},
+    $sidebar {
+      AppEvent [
+        $preferred (PreferenceChange [$treeHidden (not (((app $device) $preferences) $isTreeHidden))])
+      ]
+    },
+    $renamePage {AppEvent [$renamedOpen nothing]},
+    $nextSpace {AppEvent [$turnedSpace nothing]},
     [
       $bold,
       $italic,
@@ -212,6 +233,16 @@ core {event of ShortcutName $name in App $app} AppEvent? {
       $strikethrough,
       $code,
       $formula,
+      $highlight,
+      $link,
+      $emoji,
+      $paragraph,
+      $heading1,
+      $heading2,
+      $heading3,
+      $alignLeft,
+      $alignCenter,
+      $alignRight,
       $undo,
       $redo,
       $find
@@ -221,7 +252,7 @@ core {event of ShortcutName $name in App $app} AppEvent? {
 
 # @contract app-keys
 core {keys of App $app} (Html of AppEvent) {
-  (bound keys in ((app $device) $preferences)) keep {(event of (_ $name) in app) has a value} → bound.
+  (bound keys in ((app $device) $preferences)) keep {not ((_ $name) is of the text)} → bound.
   $div [$class "hidden", $ariaHidden true] (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
     (first of (bound without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {(event of (_ $name) in app)!}]
   })
@@ -564,12 +595,26 @@ core {open page OpenPage $open in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {trashed page Trashed $trashed in Labels $labels} (Item of AppEvent) {
+core {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
+  app $labels → labels.
   trashed $tree → tree.
   tree $content → content.
   $li [$key (U8String of (tree $id)), $class "trashed"] [
     $span [$class "page-icon"] [drawing of (icon of content)],
-    $span [$class "page-text"] (name of content in labels),
+    $span [$class "found-words"] [
+      $span [$class "page-text"] (name of content in labels),
+      (trashed $time) match [
+        $none {no html},
+        $some {
+          [
+            labels $deletedOn,
+            (day of _) as (date format of app) in labels,
+            (time of _) as (time format of app)
+          ] → words.
+          $span [$class "excerpt"] (words separated by " ")
+        }
+      ]
+    ],
     $button [$onclick (AppEvent [$restored (tree $id)])] (labels $restore),
     $button [$onclick (opening of dialog (Dialog [$delete (tree $id)]))] (labels $deletePermanently)
   ]
@@ -592,7 +637,7 @@ core {trash of App $app} (Html of AppEvent) {
               $button [$onclick (opening of dialog (Dialog [$restoreAll nothing]))] (labels $restoreAll),
               $button [$onclick (opening of dialog (Dialog [$deleteAll nothing]))] (labels $deleteAll)
             ],
-            $ul [$class "trash"] (pages map {trashed page _ in labels})
+            $ul [$class "trash"] (pages map {trashed page _ in app})
           ]
         }
       ]
@@ -672,7 +717,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   app $labels → labels.
   language of ((app $device) $words) → language.
   $div [
-    $class "app",
+    $class ["app", "without-tree" when (((app $device) $preferences) $isTreeHidden)],
     $dataTheme (name of the theme of app),
     $dataColors (name of the colors of app),
     $lang (language $code),

@@ -101,6 +101,7 @@ import "known_workspaces.espuki" only [
 ].
 
 import "trails.espuki" only [
+  {_ opening the tab to the left _ at _},
   {_ moving _ to the place of _ at _},
   {tab beside _ to the left _ in _},
   {_ switching the pin of _ at _},
@@ -224,7 +225,7 @@ import "editor.espuki" only [
   EditorMessage
 ].
 
-import "editor_commands.espuki" only [{_ and back to the text}, {_ after _ at _}, EditorCommand].
+import "editor_commands.espuki" only [{command of _ in _}, {_ and back to the text}, {_ after _ at _}, EditorCommand].
 
 import "identifiers.espuki" only [
   {new view _ after _},
@@ -255,7 +256,7 @@ import "kept.espuki".
 
 import "labels.espuki" only [Labels].
 
-import "lists.espuki" only [{_ without the _}].
+import "lists.espuki" only [{position in _ of _}, {_ without the _}].
 
 import "markdown.espuki" only [{blocks in the markdown _}].
 
@@ -508,6 +509,8 @@ Sum [
   $choseTab TabNumber,
   $closedTab TabNumber,
   $closedOtherTabs TabNumber,
+  # The tab to the left of the open one opens, or the one to the right.
+  $turnedTab Boolean,
   $pinnedTab TabNumber,
   $shiftedTab (Struct [$tab TabNumber, $isLeft Boolean]),
   $draggedTab TabNumber,
@@ -528,6 +531,8 @@ Sum [
   $leftTitle Nothing,
   $openedDialog Dialog,
   $closedDialog Nothing,
+  # The open page gets a dialog for its name.
+  $renamedOpen Nothing,
   $typedName U8String,
   $acceptedName Nothing,
   $searched U8String,
@@ -551,6 +556,8 @@ Sum [
   $switchedTree Boolean,
   $addedSpace Nothing,
   $choseSpace PageId?,
+  # The next space, and after the last one the first one again.
+  $turnedSpace Nothing,
   $coloredSpace BackgroundColor,
   $droppedOnFavorite PageId,
   $shiftedFavorite (Struct [$page PageId, $isUp Boolean]),
@@ -787,6 +794,25 @@ core {chosen space in App $app} PageId? {
   space match [
     $none {nothing},
     $some {(_ is a space of (app $workspace)) match [$true {space}, $false {nothing}]}
+  ]
+}.
+
+core {space after the chosen one in App $app} PageId? {
+  # The pages without a space are the first ones, when there are some.
+  app $workspace → workspace.
+  spaces of workspace → spaces.
+  (pages inside nothing of workspace) any {not (_ is a space of workspace)} → hasOthers.
+  spaces map {(PageId?) of _} → named.
+  hasOthers match [$true {[(PageId?) of nothing] followed by named}, $false {named}] → places.
+  chosen space in app → chosen.
+  ((length of places) equals 0) match [
+    $true {nothing},
+    $false {
+      (position in places of chosen) match [
+        $none {places at 0},
+        $some {places at (remainder of (_ plus 1)! divided by (length of places))}
+      ]
+    }
   ]
 }.
 
@@ -1791,12 +1817,12 @@ core {App $app duplicating PageId $page} Step {
   ]
 }.
 
-core {App $app throwing away PageId $page} Step {
+core {App $app throwing away PageId $page at Moment $now} Step {
   ((page of (app $workspace)) has a value) match [
     $false {(app without a dialog) alone},
     $true {
       names in (tree of page in (app $workspace)) → gone.
-      ((app without a dialog) with gone collapsed) changing [trashing page in (app $workspace)] → next.
+      ((app without a dialog) with gone collapsed) changing [trashing page in (app $workspace) at now] → next.
       next alone
     }
   ]
@@ -2430,7 +2456,7 @@ core {operations in App $after since App $before} (List of Operation) {
 
 # A page inside the open one goes to the trash with its block, and comes back with it, as in the original. While another
 # block of the document names it, it stays. A page that comes back in another document goes there with its block.
-core {App $after following its blocks since App $before} App {
+core {App $after following its blocks since App $before at Moment $moment} App {
   operations in after since before → added.
   pages that came true with added → came.
   pages that came false with added → went.
@@ -2452,7 +2478,7 @@ core {App $after following its blocks since App $before} App {
       } → back.
       gone fold from after {
         _ → step.
-        (step $accumulated) changing [trashing (step $item) in ((step $accumulated) $workspace)]
+        (step $accumulated) changing [trashing (step $item) in ((step $accumulated) $workspace) at moment]
       } → left.
       back fold from left {
         _ → step.
@@ -2615,7 +2641,9 @@ core {App $app with its last copy} App {
 core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
-  (step with [$app (((step $app) unless the lock of ready) following its blocks since ready)]) with pages of their own for its new blocks since ready for event at moment → followed.
+  (step with [
+    $app (((step $app) unless the lock of ready) following its blocks since ready at moment)
+  ]) with pages of their own for its new blocks since ready for event at moment → followed.
   (((followed $app) with one thing over it since ready) with its last copy) with the views of its blocks at moment → next.
   (followed with [$app next]) reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
 }.
@@ -2636,6 +2664,13 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
             $openedPage {
               _ → spot.
               (((spot $page) of (app $workspace)) has a value) match [$true {changed opening spot}, $false {changed alone}]
+            },
+            $pressed {
+              _ → shortcut.
+              (changed changing its editor with {
+                _ → editor.
+                (command of shortcut in editor) match [$none {editor}, $some {editor after _ at now}]
+              }) alone
             },
             [
               $looked,
@@ -2662,7 +2697,6 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
               $opened,
               $openedLink,
               $openedFormula,
-              $turnedFormula,
               $placed,
               $sawCode,
               $openedIcon,
@@ -2674,7 +2708,6 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
               $widened,
               $shared,
               $sized,
-              $soughtText,
               $leftUp,
               $below
             ] {changed alone}
@@ -2708,6 +2741,9 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $openedInTab {app opening _ in a new tab},
     $choseTab {app after ((app $tabs) opening _ at (place of (app $shown)))},
     $closedTab {app with the tabs of ((app $tabs) closing _ at (place of (app $shown)))},
+    $turnedTab {
+      app after ((app $tabs) opening the tab to the left _ at (place of (app $shown)))
+    },
     $closedOtherTabs {
       app with the tabs of ((app $tabs) closing all but _ at (place of (app $shown)))
     },
@@ -2779,6 +2815,18 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $leftTitle {(app changing its editor with {_ entered from the title}) alone},
     $openedDialog {(app with [$dialog _]) alone},
     $closedDialog {(app without a dialog) alone},
+    $renamedOpen {
+      (page in (app $shown)) match [
+        $none {app},
+        $some {
+          _ → page.
+          (page of (app $workspace)) match [
+            $none {app},
+            $some {app with [$dialog (Dialog [$rename [$page page, $name ((_ $content) $name)]])]}
+          ]
+        }
+      ]; _ alone
+    },
     [$typedName, $searched] {(app searching _) asking for texts},
     $acceptedName {(app accepting its dialog) alone},
     $pickedIcon {(app after _ at moment) alone},
@@ -2806,7 +2854,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       (app if page is there after {(switching the mark of page in _) as a try}) alone
     },
     $duplicated {(app without a dialog) duplicating _},
-    $trashed {app throwing away _},
+    $trashed {app throwing away _ at moment},
     $restored {
       (trashed _ in (app $workspace)) match [$none {app}, $some {app restoring [_]}]; _ alone
     },
@@ -2847,9 +2895,15 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       ] → next.
       (next with [$dragged nothing]) alone
     },
-    $switchedTree {(app with [$isTreeOpen _]) alone},
+    $switchedTree {
+      _ → isOpen.
+      app with [$isTreeOpen isOpen] → next.
+      # On a wide page, the button that opens the tree is there while it is hidden.
+      (isOpen and (((app $device) $preferences) $isTreeHidden)) match [$true {next preferring (PreferenceChange [$treeHidden false])}, $false {next}]; _ alone
+    },
     $addedSpace {(app adding a space) alone},
     $choseSpace {(app choosing the space _) alone},
+    $turnedSpace {(app choosing the space (space after the chosen one in app)) alone},
     $coloredSpace {
       _ → color.
       ($spaceColor in (app $dialog)) match [

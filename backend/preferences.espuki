@@ -25,12 +25,28 @@ Sum [
   $back Nothing,
   $forward Nothing,
   $switchTheme Nothing,
+  $closeTab Nothing,
+  $previousTab Nothing,
+  $nextTab Nothing,
+  $sidebar Nothing,
+  $renamePage Nothing,
+  $nextSpace Nothing,
   $bold Nothing,
   $italic Nothing,
   $underline Nothing,
   $strikethrough Nothing,
   $code Nothing,
   $formula Nothing,
+  $highlight Nothing,
+  $link Nothing,
+  $emoji Nothing,
+  $paragraph Nothing,
+  $heading1 Nothing,
+  $heading2 Nothing,
+  $heading3 Nothing,
+  $alignLeft Nothing,
+  $alignCenter Nothing,
+  $alignRight Nothing,
   $undo Nothing,
   $redo Nothing,
   $find Nothing
@@ -44,19 +60,36 @@ core {shortcut names} (List of ShortcutName) {
     ShortcutName [$back nothing],
     ShortcutName [$forward nothing],
     ShortcutName [$switchTheme nothing],
+    ShortcutName [$closeTab nothing],
+    ShortcutName [$previousTab nothing],
+    ShortcutName [$nextTab nothing],
+    ShortcutName [$sidebar nothing],
+    ShortcutName [$renamePage nothing],
+    ShortcutName [$nextSpace nothing],
     ShortcutName [$bold nothing],
     ShortcutName [$italic nothing],
     ShortcutName [$underline nothing],
     ShortcutName [$strikethrough nothing],
     ShortcutName [$code nothing],
     ShortcutName [$formula nothing],
+    ShortcutName [$highlight nothing],
+    ShortcutName [$link nothing],
+    ShortcutName [$emoji nothing],
+    ShortcutName [$paragraph nothing],
+    ShortcutName [$heading1 nothing],
+    ShortcutName [$heading2 nothing],
+    ShortcutName [$heading3 nothing],
+    ShortcutName [$alignLeft nothing],
+    ShortcutName [$alignCenter nothing],
+    ShortcutName [$alignRight nothing],
     ShortcutName [$undo nothing],
     ShortcutName [$redo nothing],
     ShortcutName [$find nothing]
   ]
 }.
 
-# The keys of the original, in the form of `ui/keys.js`: `Ctrl`, `Alt` and `Shift` in this order, and then the key.
+# The keys of the original, in the form of `ui/keys.js`: `Ctrl`, `Alt` and `Shift` in this order, and then the key. There, the ones
+# of the theme also align a text to the left, so here that has other ones.
 core {usual keys of ShortcutName $name} (List of U8String) {
   name match [
     $search {["Ctrl+P"]},
@@ -65,15 +98,72 @@ core {usual keys of ShortcutName $name} (List of U8String) {
     $back {["Ctrl+["]},
     $forward {["Ctrl+]"]},
     $switchTheme {["Ctrl+Shift+L"]},
+    $closeTab {["Ctrl+W"]},
+    $previousTab {["Ctrl+PageUp"]},
+    $nextTab {["Ctrl+PageDown"]},
+    $sidebar {["Ctrl+\\", "Ctrl+."]},
+    $renamePage {["F2"]},
+    $nextSpace {["Ctrl+O"]},
     $bold {["Ctrl+B"]},
     $italic {["Ctrl+I"]},
     $underline {["Ctrl+U"]},
     $strikethrough {["Ctrl+Shift+S"]},
     $code {["Ctrl+E"]},
     $formula {["Ctrl+Shift+E"]},
+    $highlight {["Ctrl+Shift+H"]},
+    $link {["Ctrl+K"]},
+    $emoji {["Ctrl+Alt+E"]},
+    $paragraph {["Ctrl+Shift+B"]},
+    $heading1 {["Ctrl+Shift+T"]},
+    $heading2 {["Ctrl+Shift+G"]},
+    $heading3 {["Ctrl+Shift+J"]},
+    $alignLeft {["Ctrl+Alt+Shift+L"]},
+    $alignCenter {["Ctrl+Shift+C"]},
+    $alignRight {["Ctrl+Shift+R"]},
     $undo {["Ctrl+Z"]},
     $redo {["Ctrl+Shift+Z", "Ctrl+Y"]},
     $find {["Ctrl+F"]}
+  ]
+}.
+
+# Whether a shortcut needs the text of a document. The other ones work everywhere.
+core {ShortcutName $name is of the text} Boolean {
+  name match [
+    [
+      $search,
+      $settings,
+      $newPage,
+      $back,
+      $forward,
+      $switchTheme,
+      $closeTab,
+      $previousTab,
+      $nextTab,
+      $sidebar,
+      $renamePage,
+      $nextSpace
+    ] {false},
+    [
+      $bold,
+      $italic,
+      $underline,
+      $strikethrough,
+      $code,
+      $formula,
+      $highlight,
+      $link,
+      $emoji,
+      $paragraph,
+      $heading1,
+      $heading2,
+      $heading3,
+      $alignLeft,
+      $alignCenter,
+      $alignRight,
+      $undo,
+      $redo,
+      $find
+    ] {true}
   ]
 }.
 
@@ -95,6 +185,8 @@ Struct [
   $times TimeFormat?,
   $weekStart WeekStart?,
   $treeWidth NaturalNumber?,
+  # Whether the tree is away on a wide page. On a small one it is over the page while a person needs it.
+  $isTreeHidden Boolean,
   # Only the ones that are not the usual ones.
   $shortcuts (List of ChosenShortcut),
   # The last emojis and icons that the person chose, the last one first, and the skin tone of the emojis.
@@ -114,6 +206,7 @@ core {no preferences} Preferences {
     $times nothing,
     $weekStart nothing,
     $treeWidth nothing,
+    $isTreeHidden false,
     $shortcuts [],
     $recentIcons [],
     $skinTone nothing
@@ -131,6 +224,7 @@ Sum [
   $times TimeFormat,
   $weekStart WeekStart,
   $treeWidth NaturalNumber,
+  $treeHidden Boolean,
   $shortcut ChosenShortcut,
   # What the app decides again.
   $usualShortcut ShortcutName,
@@ -182,6 +276,7 @@ core {Preferences $preferences after PreferenceChange $change} Preferences {
     $times {preferences with [$times _]},
     $weekStart {preferences with [$weekStart _]},
     $treeWidth {preferences with [$treeWidth (_ from 200 to 560)]},
+    $treeHidden {preferences with [$isTreeHidden _]},
     $shortcut {
       _ → chosen.
       preferences without the keys of (chosen $name) → left.

@@ -1,5 +1,7 @@
 # The workspace: the tree of pages, the favorites and the trash, with the changes that a person makes there. The rules are
 # the ones of the original (`rust-lib/flowy-folder/src/manager.rs`).
+import "moments.espuki" only [Moment].
+
 import "covers.espuki" only [{files in the look _}, Look, Cover].
 
 import "icons.espuki" only [ChosenIcon].
@@ -73,8 +75,8 @@ Struct [$id PageId, $content Page, $inside (List of PageTree)] → PageTree.
 
 Struct [$parent PageId?, $after PageId?] → PagePlace.
 
-# A page in the trash with the ones inside it, and where it was.
-Struct [$tree PageTree, $place PagePlace] → Trashed.
+# A page in the trash with the ones inside it, where it was, and when it went there. The files before version 8 have no time.
+Struct [$tree PageTree, $place PagePlace, $time Moment?] → Trashed.
 
 # A change of the workspace. Each one has what was there before, as the operations of a document.
 Sum [
@@ -441,9 +443,13 @@ core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChang
   WorkspaceChange [$favored [$before before, $after after]]
 }.
 
-core {trashing PageId $page in Workspace $workspace} WorkspaceChange {
+core {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceChange {
   WorkspaceChange [
-    $trashed (Trashed [$tree (tree of page in workspace), $place (place of page in workspace)])
+    $trashed (Trashed [
+      $tree (tree of page in workspace),
+      $place (place of page in workspace),
+      $time now
+    ])
   ]
 }.
 

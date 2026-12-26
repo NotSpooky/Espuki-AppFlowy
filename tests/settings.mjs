@@ -136,6 +136,78 @@ const tests = {
     await app.stop();
   },
 
+  async 'should turn, align and mark a text with the keys of the original'() {
+    const { app, page } = await open(await newFolder());
+    await write(page);
+    const { writer } = page;
+    const both = { ctrlKey: true, shiftKey: true };
+    writer.type('Plans');
+    await page.shows('p Plans|');
+    writer.press('T', both);
+    await page.shows('h1 Plans|');
+    writer.press('G', both);
+    await page.shows('h2 Plans|');
+    // The same keys again take the heading away.
+    writer.press('G', both);
+    await page.shows('p Plans|');
+    writer.press('J', both);
+    await page.shows('h3 Plans|');
+    writer.press('B', both);
+    await page.shows('p Plans|');
+    const line = () => page.all('.block')[0].getAttribute('data-align');
+    writer.press('R', both);
+    await page.until(() => line() === 'right', 'the text at the right');
+    writer.press('C', both);
+    await page.until(() => line() === 'center', 'the text in the middle');
+    writer.press('L', { ...both, altKey: true });
+    await page.until(() => line() === 'left', 'the text at the left');
+    // A link needs letters.
+    writer.press('k', { ctrlKey: true });
+    await page.settled();
+    assert.equal(page.panel('Link'), undefined);
+    writer.put(0, 0, 0, 5);
+    await page.settled();
+    writer.press('H', both);
+    await page.shows('p <background-yellow:Plans|>');
+    writer.press('H', both);
+    await page.shows('p Plans|');
+    writer.press('k', { ctrlKey: true });
+    await page.until(() => page.panel('Link'), 'the panel of the link');
+    writer.press('Escape');
+    writer.put(0, 5);
+    writer.press('e', { ctrlKey: true, altKey: true });
+    await page.until(() => page.panel('Emoji'), 'the emojis');
+    page.close();
+    await app.stop();
+  },
+
+  async 'should go through the tabs and the spaces, name a page and hide the tree with the keys of the original'() {
+    const folder = await newFolder();
+    let { app, page } = await open(folder);
+    const isHidden = () => appOf(page).getAttribute('class').includes('without-tree');
+    page.key('\\', { ctrlKey: true });
+    await page.until(isHidden, 'no tree');
+    // It stays away after a new start, and the button of the bar brings it back.
+    page.close();
+    await app.stop();
+    ({ app, page } = await open(folder));
+    await page.until(isHidden, 'no tree after a new start');
+    page.press('Open sidebar');
+    await page.until(() => !isHidden(), 'the tree');
+    page.press('Close sidebar', 1);
+    await page.until(isHidden, 'no tree again');
+    page.key('.', { ctrlKey: true });
+    await page.until(() => !isHidden(), 'the tree again');
+    page.key('F2');
+    await page.until(() => page.field('Page name', 0) && page.dialog(), 'the dialog for the name');
+    page.dialog().querySelector('input').value = 'Home';
+    page.dialog().querySelector('input').dispatch('input');
+    page.dialog().querySelector('form').dispatch('submit');
+    await page.until(() => page.tree().includes('Home') && !page.dialog(), 'the new name');
+    page.close();
+    await app.stop();
+  },
+
   async 'should do what a person chose for some keys, and nothing for the old ones'() {
     const folder = await newFolder();
     let now = await open(folder);
@@ -143,7 +215,7 @@ const tests = {
       now.page.press('Settings');
       await now.page.until(() => now.page.has('Appearance'), 'the settings');
       now.page.press('Shortcuts');
-      await now.page.until(() => now.page.all('.shortcut-keys').length === 15, 'the shortcuts');
+      await now.page.until(() => now.page.all('.shortcut-keys').length === 31, 'the shortcuts');
     };
     await openShortcuts();
     assert.equal(keysOf(now.page, 'Bold'), 'Ctrl+B');

@@ -252,6 +252,11 @@ const tests = {
     await page.until(() => page.offers('Pages without a space'), 'the spaces');
     page.press('Pages without a space');
     await page.until(() => page.tree().join() === 'One,Getting started', 'the pages without a space');
+    // The keys go to the next space, and then to the pages without one again.
+    page.key('o', { ctrlKey: true });
+    await page.until(() => page.tree().join() === 'Plan', 'the next space');
+    page.key('o', { ctrlKey: true });
+    await page.until(() => page.tree().join() === 'One,Getting started', 'the pages without a space again');
     await inMenu(page, 'One', 'Move to');
     await page.until(() => page.dialog()?.textContent.includes('Work'), 'the places');
     page.dialog().querySelectorAll('button').find((button) => button.textContent.endsWith('Work')).dispatch('click');
@@ -289,6 +294,8 @@ const tests = {
       }
       page.press('Trash');
       await page.until(() => page.has('Delete All'), 'the trash');
+      const days = page.all('.trashed').map((row) => row.querySelector('.excerpt').textContent);
+      assert(days.length === 2 && days.every((words) => /^Deleted on \w{3} \d\d, \d{4} \d\d:\d\d$/.test(words)), days.join());
     };
     await add(page, 'One');
     await add(page, 'Two');

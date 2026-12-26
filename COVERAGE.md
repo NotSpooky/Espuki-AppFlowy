@@ -26,7 +26,7 @@ The paths in the column "Original" are short:
 | Move a page to another place or page | `move_nested_view` in `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`: by dragging, and with the menu |
 | Duplicate a page with the ones inside | `duplicate_view` in `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`. The copy goes right after the page |
 | Favorites | `lib/workspace/presentation/home/menu/sidebar/favorites` | done | `workspace.espuki`, `workspace.mjs`: also their order, by dragging or in a list |
-| Trash: restore, delete, restore all, delete all | `lib/plugins/trash` | part | `workspace.espuki`, `workspace.mjs`. No dates in the list |
+| Trash: restore, delete, restore all, delete all | `lib/plugins/trash` | done | `workspace.espuki`, `workspace.mjs`: with the day and the time when each page went there. The original shows that moment twice, as the one of the last change and as the one of the creation |
 | Banner of a page that is in the trash | `lib/plugins/document/presentation/banner.dart` | done | `workspace.mjs` |
 | Way to a page above its title | `lib/workspace/presentation/widgets/view_title_bar.dart` | done | `workspace.mjs` |
 | Collapse all the pages inside one | `lib/workspace/presentation/home/menu/view/view_action_type.dart` | done | `workspace.mjs` |
@@ -37,6 +37,7 @@ The paths in the column "Original" are short:
 | Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | done | `searching.espuki`, `close_words.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. When nothing has the words, it forgives a wrong letter in names, as the original does, and also in texts, where the original does not. Pages in the trash are not there, as in the original, and an empty result leads to the trash |
 | Icons from the icon set in a color, or an image | `lib/shared/icon_emoji_picker` | done | `icons.espuki`, `workspace.mjs`, `media.mjs`: for pages, spaces and callouts. The words that find an icon are in English, as in the original |
 | More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | part | `known_workspaces.espuki`, `workspaces.mjs`: add, open, rename and take out of the list. A workspace has no icon, and the app deletes none: its files stay in their folder |
+| Hide the sidebar | `lib/workspace/presentation/home/home_layout.dart` | done | `settings.mjs`: with a button or with `Ctrl+\`, also after a new start |
 | Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`: by dragging or with the arrows |
 
 ## Documents: blocks
@@ -96,7 +97,7 @@ The paths in the column "Original" are short:
 | Find and replace | `editor/find_and_replace` | done | `pages.mjs`: with or without the same capital letters, one by one or all at once |
 | Cover of a page | `editor/header/document_cover_widget.dart` | part | `pages.mjs`: a color, a gradient or an image of the person. No photos of Unsplash, which need its site |
 | Menu of the right click | `editor/context_menu`, `lib/plugins/database/tab_bar` | done | `blocks.mjs`, `databases.mjs`: pages, rows, cards, fields, views and blocks without a text. A text keeps the menu of the browser, which cuts, copies, pastes and corrects the spelling |
-| Shortcuts that a person can change | `lib/workspace/presentation/settings/pages/settings_shortcuts_view.dart` | part | `preferences.espuki`, `settings.mjs`: 14 shortcuts, with a warning when two have the same keys. The other keys of the text and the ones of a grid stay as they are |
+| Shortcuts that a person can change | `lib/workspace/presentation/settings/pages/settings_shortcuts_view.dart` | done | `preferences.espuki`, `settings.mjs`: 31 shortcuts, with a warning when two have the same keys. `Ctrl+Shift+L` changes the theme, and in the original it also aligns a text to the left, which has `Ctrl+Alt+Shift+L` here. The keys that move the caret, delete a word or copy are the ones of the browser. A browser keeps `Ctrl+W` for its own tabs, and the window gives it to the app |
 
 ## Files
 
@@ -261,7 +262,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 602 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 609 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -269,38 +270,38 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 411 | 68 % |
-| English (GB) (`en-GB`) | 410 | 68 % |
-| العربية (`ar-SA`) | 409 | 68 % |
-| русский (`ru-RU`) | 409 | 68 % |
-| 한국어 (`ko-KR`) | 408 | 68 % |
-| 日本語 (`ja-JP`) | 397 | 66 % |
-| Türkçe (`tr-TR`) | 397 | 66 % |
-| Français (FR) (`fr-FR`) | 395 | 66 % |
-| ไทย (`th-TH`) | 394 | 65 % |
-| Tiếng Việt (`vi-VN`) | 374 | 62 % |
-| українська (`uk-UA`) | 369 | 61 % |
-| Deutsch (`de-DE`) | 368 | 61 % |
-| मराठी (`mr-IN`) | 364 | 60 % |
-| עברית (`he`) | 353 | 59 % |
-| 简体中文 (`zh-CN`) | 340 | 56 % |
-| Español (`es-VE`) | 321 | 53 % |
-| Italiano (`it-IT`) | 308 | 51 % |
-| Français (CA) (`fr-CA`) | 288 | 48 % |
-| Português (`pt-BR`) | 279 | 46 % |
-| Čeština (`cs-CZ`) | 272 | 45 % |
-| Polski (`pl-PL`) | 261 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 237 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 221 | 37 % |
-| አማርኛ (`am-ET`) | 218 | 36 % |
-| Português (PT) (`pt-PT`) | 215 | 36 % |
-| Català (`ca-ES`) | 198 | 33 % |
-| हिन्दी (`hin`) | 196 | 33 % |
-| اردو (`ur`) | 194 | 32 % |
-| فارسی (`fa`) | 184 | 31 % |
-| Euskera (`eu-ES`) | 167 | 28 % |
-| Magyar (`hu-HU`) | 164 | 27 % |
-| Svenska (`sv-SE`) | 164 | 27 % |
+| 繁體中文 (`zh-TW`) | 412 | 68 % |
+| English (GB) (`en-GB`) | 411 | 67 % |
+| العربية (`ar-SA`) | 410 | 67 % |
+| русский (`ru-RU`) | 410 | 67 % |
+| 한국어 (`ko-KR`) | 409 | 67 % |
+| 日本語 (`ja-JP`) | 398 | 65 % |
+| Türkçe (`tr-TR`) | 398 | 65 % |
+| Français (FR) (`fr-FR`) | 396 | 65 % |
+| ไทย (`th-TH`) | 395 | 65 % |
+| Tiếng Việt (`vi-VN`) | 375 | 62 % |
+| українська (`uk-UA`) | 370 | 61 % |
+| Deutsch (`de-DE`) | 369 | 61 % |
+| मराठी (`mr-IN`) | 365 | 60 % |
+| עברית (`he`) | 354 | 58 % |
+| 简体中文 (`zh-CN`) | 341 | 56 % |
+| Español (`es-VE`) | 322 | 53 % |
+| Italiano (`it-IT`) | 309 | 51 % |
+| Français (CA) (`fr-CA`) | 289 | 47 % |
+| Português (`pt-BR`) | 280 | 46 % |
+| Čeština (`cs-CZ`) | 273 | 45 % |
+| Polski (`pl-PL`) | 262 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 238 | 39 % |
+| کوردی سۆرانی (`ckb-KU`) | 222 | 36 % |
+| አማርኛ (`am-ET`) | 219 | 36 % |
+| Português (PT) (`pt-PT`) | 216 | 35 % |
+| Català (`ca-ES`) | 199 | 33 % |
+| हिन्दी (`hin`) | 197 | 32 % |
+| اردو (`ur`) | 195 | 32 % |
+| فارسی (`fa`) | 185 | 30 % |
+| Euskera (`eu-ES`) | 168 | 28 % |
+| Magyar (`hu-HU`) | 165 | 27 % |
+| Svenska (`sv-SE`) | 165 | 27 % |
 | Ελληνικά (`el-GR`) | 99 | 16 % |
 
 ## What is different on purpose

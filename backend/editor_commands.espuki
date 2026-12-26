@@ -1,6 +1,10 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
+import "preferences.espuki" only [ShortcutName].
+
+import "optionals" only [{_ has a value}].
+
 import "fonts.espuki" only [TextSize, FontName].
 
 import "icons.espuki" only [{new icon picker}].
@@ -34,6 +38,7 @@ import "block_actions.espuki" only [
 import "block_tables.espuki" only [TableChange, {_ after tab back _}].
 
 import "blocks.espuki" only [
+  Alignment,
   {new _ around _},
   ImageSource,
   Picture,
@@ -80,6 +85,10 @@ import "rich_text.espuki" only [
 Sum [
   # The toolbar
   $mark Mark,
+  # The usual background of a text that a person marks, or none.
+  $highlight Nothing,
+  # A heading, or a paragraph again.
+  $heading HeadingLevel,
   $showKinds Nothing,
   $showColors Nothing,
   $showLink Nothing,
@@ -131,7 +140,8 @@ Sum [
   $replacedAll Nothing,
   $closedFind Nothing,
   $showIcon BlockId,
-  # An emoji where the caret is.
+  # The emojis, and one of them where the caret is.
+  $showEmojis Nothing,
   $emoji U8String,
   # A page for the link of the selection, and what the menu over a link does.
   $linkedPage PageId,
@@ -181,6 +191,23 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $mark {
       _ → mark.
       (editor turning a draft with {_ toggling mark} at now) calling the caret
+    },
+    $highlight {
+      (styles of the selection in (draft of editor)) all {(_ $background) has a value} → isMarked.
+      isMarked match [$true {nothing}, $false {BackgroundColor [$yellow nothing]}] → (BackgroundColor?) color.
+      editor after (EditorCommand [$background color]) at now
+    },
+    $heading {
+      _ → level.
+      TextKind [$heading level] → kind.
+      draft of editor → draft.
+      ((editor $selection) match [$none {nothing}, $some {(written ((_ $focus) $block) in draft)}]) match [
+        $none {editor},
+        $some {
+          ((_ $kind) equals kind) match [$true {TextKind [$paragraph nothing]}, $false {kind}] → next.
+          editor after (EditorCommand [$kind next]) at now
+        }
+      ]
     },
     $showKinds {editor opening (Panel [$kinds nothing])},
     $showColors {editor opening (Panel [$colors nothing])},
@@ -355,6 +382,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
         }
       ]
     },
+    $showEmojis {editor opening (Panel [$emojis ""])},
     $showFind {editor with a search},
     $sought {
       _ → letters.
@@ -489,4 +517,52 @@ core {web address in U8String $text} LinkAddress? {
       ((address begins with "https://") or (address begins with "http://")) match [$true {link}, $false {nothing}]
     }
   ]
+}.
+
+# --- Shortcuts ---
+
+# What a shortcut of the text does. The others are of the whole app (`page_view.espuki`). A link needs letters, or a link to change.
+core {command of ShortcutName $name in Editor $editor} EditorCommand? {
+  name match [
+    $bold {EditorCommand [$mark (Mark [$bold nothing])]},
+    $italic {EditorCommand [$mark (Mark [$italic nothing])]},
+    $underline {EditorCommand [$mark (Mark [$underline nothing])]},
+    $strikethrough {EditorCommand [$mark (Mark [$strikethrough nothing])]},
+    $code {EditorCommand [$mark (Mark [$code nothing])]},
+    $formula {EditorCommand [$formula nothing]},
+    $highlight {EditorCommand [$highlight nothing]},
+    $link {
+      (editor $selection) match [$none {false}, $some {not (_ is a caret)}] → hasLetters.
+      (hasLetters or (not ((address in editor) equals ""))) match [$true {EditorCommand [$showLink nothing]}, $false {nothing}]
+    },
+    $emoji {EditorCommand [$showEmojis nothing]},
+    $paragraph {EditorCommand [$kind (TextKind [$paragraph nothing])]},
+    $heading1 {EditorCommand [$heading (HeadingLevel of 1)]},
+    $heading2 {EditorCommand [$heading (HeadingLevel of 2)]},
+    $heading3 {EditorCommand [$heading (HeadingLevel of 3)]},
+    $alignLeft {looking at (Alignment [$left nothing])},
+    $alignCenter {looking at (Alignment [$center nothing])},
+    $alignRight {looking at (Alignment [$right nothing])},
+    $undo {EditorCommand [$undo nothing]},
+    $redo {EditorCommand [$redo nothing]},
+    $find {EditorCommand [$showFind nothing]},
+    [
+      $search,
+      $settings,
+      $newPage,
+      $back,
+      $forward,
+      $switchTheme,
+      $closeTab,
+      $previousTab,
+      $nextTab,
+      $sidebar,
+      $renamePage,
+      $nextSpace
+    ] {nothing}
+  ]
+}.
+
+core {looking at Alignment $alignment} EditorCommand {
+  EditorCommand [$look [$block nothing, $change (LookChange [$alignment alignment])]]
 }.

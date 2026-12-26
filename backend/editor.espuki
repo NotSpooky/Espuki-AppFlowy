@@ -5,6 +5,8 @@
 # with every keyboard and input method. It then says what changed. Everything else that a person does goes to this file,
 # which answers with steps for the page. A person can type while an answer is on its way, so each message says which
 # revision the page has, and `rebased` moves its positions over what the page has not seen.
+import "preferences.espuki" only [ShortcutName].
+
 import "texts" only [{trimmed _}].
 
 import "code_sheets.espuki" only [{sheet for _ of _ in _ after _}, CodeSheet, CodeSight].
@@ -83,7 +85,6 @@ import "document.espuki" only [
 import "drafts.espuki".
 
 import "editing.espuki" only [
-  {_ turning the selection into a formula},
   {_ writing _},
   {first written in _ of _},
   Mark,
@@ -191,9 +192,8 @@ Sum [
   # A press on a link, on the mention of a day or on a formula, by the place of its letter, and on a page or on the mention of a
   # block.
   $openedLink (Struct [$block BlockId, $at NaturalNumber]),
-  # A press on a formula that is a block, and the shortcut that makes one of the selection.
+  # A press on a formula that is a block.
   $openedFormula BlockId,
-  $turnedFormula Nothing,
   $openedPage PageSpot,
   # The blocks with a database, or with formulas near the window. The app draws a part of the page for each one.
   $placed (List of BlockId),
@@ -214,8 +214,8 @@ Sum [
   $shared (List of SharedWidth),
   # The same for an image.
   $sized (Struct [$block BlockId, $width PictureWidth]),
-  # Ctrl+F.
-  $soughtText Nothing,
+  # The keys of a shortcut (`preferences.espuki`).
+  $pressed ShortcutName,
   # From the first line to the title.
   $leftUp Nothing,
   # A press below the last block.
@@ -1315,9 +1315,8 @@ core {
       editor opening the menu of the letter ((place $at) of (place $block) rebased from seen in editor) of (place $block)
     },
     $openedFormula {editor opening the formula of _},
-    $turnedFormula {editor turning a draft with {_ turning the selection into a formula} at now},
-    # The app opens it (`state.espuki`).
-    $openedPage {editor},
+    # The app opens it and does what the shortcut says (`state.espuki`).
+    [$openedPage, $pressed] {editor},
     $placed {editor with [$placed (_ once each)]},
     $sawCode {editor with [$sights _]},
     $openedIcon {
@@ -1360,7 +1359,6 @@ core {
       _ → sized.
       editor if (sized $block) is there after {_ with the image (sized $block) as wide as (sized $width)} at now
     },
-    $soughtText {editor with a search},
     $leftUp {editor going to the title},
     $below {
       (editor turning a draft with {_ with a place to write at its end} at now) calling the caret

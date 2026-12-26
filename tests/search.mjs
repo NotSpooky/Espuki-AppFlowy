@@ -223,7 +223,17 @@ const tests = {
       await page.until(() => tabs().join() === 'Two*,Trash', 'the tab of the page');
       page.press('One');
       await page.until(() => tabs().join() === 'One*,Trash', 'another page in the tab');
-      page.press('Close tab: Trash');
+      page.key('PageDown', { ctrlKey: true });
+      await page.until(() => tabs().join() === 'One,Trash*', 'the tab to the right');
+      // After the last one there is none.
+      page.key('PageDown', { ctrlKey: true });
+      await page.settled();
+      assert.equal(tabs().join(), 'One,Trash*');
+      page.key('PageUp', { ctrlKey: true });
+      await page.until(() => tabs().join() === 'One*,Trash', 'the tab to the left');
+      page.key('PageDown', { ctrlKey: true });
+      await page.until(() => tabs().join() === 'One,Trash*', 'the tab to the right again');
+      page.key('w', { ctrlKey: true });
       await page.until(() => tabs().length === 0, 'one tab');
       assert.equal(title(page), 'One');
     });

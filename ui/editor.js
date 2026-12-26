@@ -1230,7 +1230,6 @@ export default function draw(element, first, send, placePart) {
   // --- Keys ---
 
   // What the shortcuts of the person do. The names are the ones of `backend/preferences.espuki`.
-  const actions = { undo: 'undo', redo: 'redo', find: 'soughtText', bold: { marked: 'bold' }, italic: { marked: 'italic' }, underline: { marked: 'underline' }, strikethrough: { marked: 'strikethrough' }, code: { marked: 'code' }, formula: 'turnedFormula' };
   // What the browser itself does with some keys, also when they are the shortcut of nothing.
   const OF_THE_BROWSER = new Set(['Ctrl+B', 'Ctrl+I', 'Ctrl+U', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y']);
 
@@ -1308,7 +1307,7 @@ export default function draw(element, first, send, placePart) {
     const combination = combinationOf(event);
     const bound = (shown.keys ?? []).find(({ keys }) => keys === combination);
     if (bound) {
-      stop(actions[bound.name]);
+      stop({ pressed: bound.name });
     } else if (key === 'Tab') {
       stop(event.shiftKey ? 'backTab' : 'tab');
     } else if ((key === 'ArrowUp' || key === (wayOf(element) === 1 ? 'ArrowLeft' : 'ArrowRight')) && !isCommand && !event.shiftKey && !event.altKey && isAtTop(key)) {
