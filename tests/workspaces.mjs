@@ -309,7 +309,11 @@ const tests = {
     assert(!page.offers('Delete workspace: AppFlowy'));
     page.press('Close');
     await page.until(() => !page.dialog(), 'no list');
+    const letter = () => page.all('.workspace-row')[0].querySelector('.workspace-sign');
+    // The numbers of the letters add up to 818 and to 593, and the original has eight pairs of colors.
+    assert.deepEqual([letter().textContent, letter().getAttribute('class')], ['A', 'workspace-sign pair-2']);
     await add('AppFlowy', 'Garden');
+    assert.deepEqual([letter().textContent, letter().getAttribute('class')], ['G', 'workspace-sign pair-1']);
     await page.add('Grid');
     await page.until(() => page.all('.grid-row').length === 3, 'a grid');
     await add('Garden', 'House');
