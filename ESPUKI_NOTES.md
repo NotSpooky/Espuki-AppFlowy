@@ -10,9 +10,7 @@ most expensive ones come first in each section. Each note says what the app need
 - **Asking for a variant.** `$link in value` gives an optional, so `has a value` answers whether a value has that variant, but
   not for a variant with `Nothing`, where both answers look the same. `kind equals (FieldKind [$text nothing])` answers it
   there, and the compiler checks the name. This app found that late and asked for the name of a kind in lists of texts,
-  and the new kind for files was missing in one of these lists, which no check could see. A variant with an optional has the
-  same problem: with `Sum [$numbered Integer?, $plain Nothing] → Kind.`, `$numbered in (Kind [$numbered nothing])` is
-  `$none` and not `$some $none`, so a numbered item without a number looks like no numbered item.
+  and the new kind for files was missing in one of these lists, which no check could see.
 - **Literals for a named range.** After `Bounded [$minimum 1, $maximum 6] → Level.`, the call `signs for 2` does not find
   `signs for Level $level`. The code writes `signs for (Level of 2)`.
 - **Literals for a type that a function makes.** This does not compile, and with `(List of (Named Integer)) of [...]` neither
