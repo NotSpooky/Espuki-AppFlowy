@@ -25,7 +25,7 @@ import "icon_picker.espuki" only [
   {_ with _ and _ removing _ in _ doing _}
 ].
 
-import "icons.espuki" only [DrawnIcon, ChosenIcon, IconPicker].
+import "icons.espuki" only [IconPicker].
 
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
@@ -117,6 +117,18 @@ core {
   question title with hint answered by answer that destroys isDangerous sending event or closing in labels
 }.
 
+core {change of the icon of PageId $page in Labels $labels} (Item of AppEvent) {
+  action (labels $changeIcon) shown as "🙂" sending (opening of dialog (dialog for the icon of (Dressed [$page page])))
+}.
+
+# Up and down among the pages beside it.
+core {moves of PageId $page in Labels $labels} (Item of AppEvent) {
+  group of [
+    action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp page]),
+    action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown page])
+  ]
+}.
+
 core {menu of PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   (page of (app $workspace)) match [
@@ -130,12 +142,11 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
           action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as (isFavorite match [$true {"★"}, $false {"☆"}]) sending (AppEvent [$marked page]),
           divider,
           action (labels $rename) shown as "✎" sending (opening of dialog (dialog for the name of page with content)),
-          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (dialog for the icon of (Dressed [$page page]))),
+          change of the icon of page in labels,
           action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])])),
           action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
           action (labels $moveTo) shown as "➜" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
-          action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp page]),
-          action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown page]),
+          moves of page in labels,
           action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
           action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page]),
           divider,
@@ -442,11 +453,10 @@ core {menu of the space PageId $space in App $app} (Html of AppEvent) {
       sheet (name of content in labels) in labels around [
         $ul [$class "actions"] [
           action (labels $renameSpace) shown as "✎" sending (opening of dialog (dialog for the name of space with content)),
-          action (labels $changeIcon) shown as "🙂" sending (opening of dialog (dialog for the icon of (Dressed [$page space]))),
+          change of the icon of space in labels,
           action (labels $spaceColor) shown as "🎨" sending (opening of dialog (Dialog [$spaceColor space])),
           action (labels $duplicateSpace) shown as "⧉" sending (AppEvent [$duplicated space]),
-          action (labels $moveUp) shown as "↑" sending (AppEvent [$movedUp space]),
-          action (labels $moveDown) shown as "↓" sending (AppEvent [$movedDown space]),
+          moves of space in labels,
           divider,
           action (labels $collapsePages) shown as "⤡" sending (AppEvent [$collapsedAll space]),
           divider,
@@ -482,7 +492,7 @@ core {new space SpacePlan $plan in Labels $labels} (Html of AppEvent) {
       $ariaExpanded isChoosing,
       $onclick (choosing (SpaceChoice [$search (isChoosing match [$true {nothing}, $false {""}])]))
     ] [
-      space sign of (ChosenIcon [$drawn (DrawnIcon [$name (new $icon), $color nothing])]) on (U8String of (new $color))
+      space sign of (icon of new) on (U8String of (new $color))
     ],
     (plan $search) match [
       $none {no html},

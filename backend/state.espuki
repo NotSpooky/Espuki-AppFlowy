@@ -2525,18 +2525,22 @@ core {App $app choosing Choice $choice at Moment $now} Step {
       ($linked in choice) match [
         $some {(app linking the database of _ at now) alone},
         $none {
-          (app changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)}) alone
+          (app putting choice in its document at now) alone
         }
       ]
     }
   ]
 }.
 
+core {App $app putting Choice $choice in its document at Moment $now} App {
+  app changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)}
+}.
+
 # Puts a database in the document, in a view that it gets for that, as in the original.
 core {App $app linking the database of PageId $page at Moment $now} App {
   LinkedView [$page page, $view (new view 0 after (app $names))] → linked.
   Choice [$blocks [new (BlockContent [$linked linked]) around []]] → choice.
-  (app after naming something) changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)} → next.
+  (app after naming something) putting choice in its document at now → next.
   (document in next) match [
     $none {next},
     $some {next with (_ with [$wanted ((_ $wanted) followed by [linked])])}
@@ -2557,7 +2561,7 @@ core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
     $true {Choice [$blocks [new (link to the page page as (wanted $kind)) around []]]},
     $false {Choice [$mention (Mention [$page page])]}
   ] → choice.
-  (holder match [$none {added}, $some {added with _ expanded}]) changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)} → changed.
+  (holder match [$none {added}, $some {added with _ expanded}]) putting choice in its document at now → changed.
   (changed alone) after first (Task [$create [$page page, $text text]]) → step.
   ((wanted $isBlock) and (not ((wanted $kind) is a database))) match [
     $true {
@@ -4021,6 +4025,12 @@ core {SiteProblem $problem of the site U8String $host in Labels $labels} U8Strin
   [words, host, more] separated by ""
 }.
 
+# The name of a new file for what a site sent as an image. What is no image, whatever the site says about it, does not stay.
+core {file for the image (byte list) $bytes in App $app} FileName? {
+  new file 0 as (media type of (first 4096 of bytes)) after (app $names) → file.
+  (file is an image) match [$true {file}, $false {nothing}]
+}.
+
 core {App $app after the news SiteNews $news at Moment $now} Step {
   app $labels → labels.
   news match [
@@ -4040,11 +4050,10 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
             $none {plain},
             $some {
               _ → bytes.
-              new file 0 as (media type of (first 4096 of bytes)) after (app $names) → file.
-              # What is no image, whatever the site says about it, does not stay.
-              (file is an image) match [
-                $false {plain},
-                $true {
+              (file for the image bytes in app) match [
+                $none {plain},
+                $some {
+                  _ → file.
                   told after naming something → named.
                   (named with the preview (preview $description) and the image file at (got $block) at now) alone; _ after first (Task [$keepBytes [$file file, $bytes bytes]])
                 }
@@ -4081,10 +4090,10 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
         $failed {(app telling (_ of the photos in labels)) alone},
         $succeeded {
           _ → bytes.
-          new file 0 as (media type of (first 4096 of bytes)) after (app $names) → file.
-          (file is an image) match [
-            $false {(app telling ((SiteProblem [$garbled nothing]) of the photos in labels)) alone},
-            $true {
+          (file for the image bytes in app) match [
+            $none {(app telling ((SiteProblem [$garbled nothing]) of the photos in labels)) alone},
+            $some {
+              _ → file.
               Attachment [
                 $file file,
                 $name ((got $photo) $author),
