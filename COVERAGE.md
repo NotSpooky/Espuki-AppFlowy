@@ -98,7 +98,8 @@ The paths in the column "Original" are short:
 | Undo and redo | `package/../history/undo_manager.dart` | done | `changes.espuki`, `writing.mjs` |
 | Title of the page above the document | `editor/header/cover_title.dart` | done | `writing.mjs` |
 | Find and replace | `editor/find_and_replace` | done | `pages.mjs`: with or without the same capital letters, one by one or all at once |
-| Cover of a page | `editor/header/document_cover_widget.dart` | part | `pages.mjs`: a color, a gradient or an image of the person. No photos of Unsplash, which need its site |
+| Cover of a page | `editor/header/document_cover_widget.dart` | done | `pages.mjs`, `sites.mjs`: a color, a gradient, an image of the person or a photo of Unsplash |
+| Photos of Unsplash | `editor/image/unsplash_image_widget.dart` | done | `photos.espuki`, `sites.mjs`: 18 photos with some words, or any ones, for a cover, a document or a gallery, with the name of who made each one. They need an access key of the person. The app never uses the ones of the original. Only a server of the tests stood for Unsplash |
 | Menu of the right click | `editor/context_menu`, `lib/plugins/database/tab_bar` | done | `blocks.mjs`, `databases.mjs`: pages, rows, cards, fields, views and blocks without a text. A text keeps the menu of the browser, which cuts, copies, pastes and corrects the spelling |
 | Shortcuts that a person can change | `lib/workspace/presentation/settings/pages/settings_shortcuts_view.dart` | done | `preferences.espuki`, `settings.mjs`: 31 shortcuts, with a warning when two have the same keys. `Ctrl+Shift+L` changes the theme, and in the original it also aligns a text to the left, which has `Ctrl+Alt+Shift+L` here. The keys that move the caret, delete a word or copy are the ones of the browser. A browser keeps `Ctrl+W` for its own tabs, and the window gives it to the app |
 
@@ -266,7 +267,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 687 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 698 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -274,37 +275,37 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 448 | 65 % |
-| العربية (`ar-SA`) | 445 | 65 % |
-| русский (`ru-RU`) | 445 | 65 % |
-| English (GB) (`en-GB`) | 441 | 64 % |
-| 한국어 (`ko-KR`) | 438 | 64 % |
-| Français (FR) (`fr-FR`) | 431 | 63 % |
-| 日本語 (`ja-JP`) | 427 | 62 % |
-| Türkçe (`tr-TR`) | 426 | 62 % |
-| ไทย (`th-TH`) | 424 | 62 % |
-| Tiếng Việt (`vi-VN`) | 404 | 59 % |
-| українська (`uk-UA`) | 399 | 58 % |
-| Deutsch (`de-DE`) | 398 | 58 % |
-| मराठी (`mr-IN`) | 386 | 56 % |
-| עברית (`he`) | 377 | 55 % |
-| 简体中文 (`zh-CN`) | 371 | 54 % |
-| Español (`es-VE`) | 342 | 50 % |
-| Italiano (`it-IT`) | 330 | 48 % |
-| Français (CA) (`fr-CA`) | 310 | 45 % |
-| Português (`pt-BR`) | 302 | 44 % |
-| Čeština (`cs-CZ`) | 293 | 43 % |
-| Polski (`pl-PL`) | 280 | 41 % |
-| Bahasa Indonesia (`id-ID`) | 254 | 37 % |
+| 繁體中文 (`zh-TW`) | 449 | 64 % |
+| العربية (`ar-SA`) | 446 | 64 % |
+| русский (`ru-RU`) | 446 | 64 % |
+| English (GB) (`en-GB`) | 442 | 63 % |
+| 한국어 (`ko-KR`) | 439 | 63 % |
+| Français (FR) (`fr-FR`) | 431 | 62 % |
+| 日本語 (`ja-JP`) | 428 | 61 % |
+| Türkçe (`tr-TR`) | 427 | 61 % |
+| ไทย (`th-TH`) | 425 | 61 % |
+| Tiếng Việt (`vi-VN`) | 405 | 58 % |
+| українська (`uk-UA`) | 400 | 57 % |
+| Deutsch (`de-DE`) | 399 | 57 % |
+| मराठी (`mr-IN`) | 387 | 55 % |
+| עברית (`he`) | 378 | 54 % |
+| 简体中文 (`zh-CN`) | 371 | 53 % |
+| Español (`es-VE`) | 343 | 49 % |
+| Italiano (`it-IT`) | 330 | 47 % |
+| Français (CA) (`fr-CA`) | 310 | 44 % |
+| Português (`pt-BR`) | 302 | 43 % |
+| Čeština (`cs-CZ`) | 293 | 42 % |
+| Polski (`pl-PL`) | 280 | 40 % |
+| Bahasa Indonesia (`id-ID`) | 254 | 36 % |
 | کوردی سۆرانی (`ckb-KU`) | 242 | 35 % |
 | አማርኛ (`am-ET`) | 235 | 34 % |
-| Português (PT) (`pt-PT`) | 231 | 34 % |
-| हिन्दी (`hin`) | 210 | 31 % |
+| Português (PT) (`pt-PT`) | 231 | 33 % |
+| हिन्दी (`hin`) | 210 | 30 % |
 | اردو (`ur`) | 207 | 30 % |
 | Català (`ca-ES`) | 206 | 30 % |
-| فارسی (`fa`) | 198 | 29 % |
-| Euskera (`eu-ES`) | 171 | 25 % |
-| Svenska (`sv-SE`) | 169 | 25 % |
+| فارسی (`fa`) | 198 | 28 % |
+| Euskera (`eu-ES`) | 171 | 24 % |
+| Svenska (`sv-SE`) | 169 | 24 % |
 | Magyar (`hu-HU`) | 168 | 24 % |
 | Ελληνικά (`el-GR`) | 110 | 16 % |
 
@@ -326,6 +327,7 @@ original.
 | A CSV file has the titles of the linked rows | It has their identifiers |
 | A video or a sound of the person plays in the page, when its first bytes say that it is one | It is a file that opens in another program |
 | An image of the internet shows its address and a button, and loads when the person presses it, because its server learns who opened the page | It loads at once |
+| A photo of Unsplash is a copy in the workspace, so a page that opens asks nobody. The rules of Unsplash for apps that many people use want its own address in the page | The address of the photo, which every page that opens asks |
 | The preview of a link comes once, after the person asks for it, and stays in the workspace. Each request says what the site learns, only goes to addresses of the internet, and needs the encryption of Espuki. One switch in the settings turns off everything of other sites | Every page that opens asks the site of each link again, and another service for its icon |
 | In a calendar, a row with an end can go to another day, and its end moves as many days | Nothing happens |
 

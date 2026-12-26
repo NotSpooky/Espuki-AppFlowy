@@ -1,0 +1,64 @@
+# What the app asks Unsplash, and what it takes from an answer in the form of its public documentation.
+import "../backend/photos.espuki".
+
+import "../backend/site_addresses.espuki" only [{text of _}].
+
+import "tools/cases.espuki".
+
+core {asked for U8String $words} U8String {text of (address for photos of words)}.
+
+core {photo U8String $small and U8String $regular counted at U8String $counter} U8String {
+  [
+    "{\"alt_description\":null,\"urls\":{\"small\":\"",
+    small,
+    "\",\"regular\":\"",
+    regular,
+    "\"},\"user\":{\"name\":\"Ada\",\"links\":{\"html\":\"https://unsplash.com/@ada\"}},\"links\":{\"download_location\":\"",
+    counter,
+    "\"}}"
+  ] separated by ""
+}.
+
+core {good photo} U8String {
+  photo "https://images.unsplash.com/a?w=400" and "https://images.unsplash.com/a?w=1080" counted at "https://api.unsplash.com/photos/a/download"
+}.
+
+core {taken from U8String $answer} U8String {
+  (photos in answer) match [
+    $none {"no photos"},
+    $some {
+      _ map {
+        _ → photo.
+        [
+          photo $words,
+          photo $author,
+          (photo $page) match [$none {"-"}, $some {text of _}],
+          text of (photo $large)
+        ] separated by "|"
+      }; separated by "\n"
+    }
+  ]
+}.
+
+core {cases} (List of Case) {
+  "|Ada|https://unsplash.com/@ada|https://images.unsplash.com/a?w=1080" → read.
+  [
+    it should "ask for photos with some words" giving (asked for " snow & ice ") as "https://api.unsplash.com/search/photos?query=snow%20%26%20ice&orientation=landscape&per_page=18",
+    it should "ask for any photos without words" giving (asked for " ") as "https://api.unsplash.com/photos/random?count=18&orientation=landscape",
+    it should "read the photos of a search" giving (taken from (["{\"total\":1,\"results\":[", good photo, "]}"] separated by "")) as read,
+    it should "read any photos" giving (taken from (["[", good photo, "]"] separated by "")) as read,
+    it should "take no photo from another site" giving (taken from ([
+      "[",
+      photo "https://example.com/a" and "https://images.unsplash.com/a" counted at "https://api.unsplash.com/d",
+      ",",
+      photo "https://images.unsplash.com/a" and "https://localhost/a" counted at "https://api.unsplash.com/d",
+      ",",
+      photo "https://images.unsplash.com/a" and "https://images.unsplash.com/a" counted at "https://example.com/d",
+      "]"
+    ] separated by "")) as "",
+    it should "find no photos in a problem" giving (taken from "{\"errors\":[\"Rate Limit Exceeded\"]}") as "no photos",
+    it should "find no photos in another text" giving (taken from "Rate Limit Exceeded") as "no photos"
+  ]
+}.
+
+shell {main} Nothing {check (cases).}.

@@ -1,6 +1,10 @@
 # What a person can want from a site, and what comes back: for now the preview of a link. The state gives an errand only after an
 # action of the person, and the answer comes later as an event.
 
+import "transfers.espuki" only [MediaTarget].
+
+import "photos.espuki" only [{photos in _}, {address for photos of _}, Photo].
+
 import "google_fonts.espuki" only [{faces in _}, {address of _ in four forms _}, {_ are a font}, GoogleFace].
 
 import "fonts.espuki" only [FontName].
@@ -13,7 +17,7 @@ import "optionals" only [{_ or _}].
 
 import "site_addresses.espuki" only [SiteAddress, {site address in _}, {text of _}].
 
-import "site_answers.espuki" only [SiteAnswer, SiteRequest, {_ of _}].
+import "site_answers.espuki" only [RequestSecret, SiteAnswer, SiteRequest, {_ of _}].
 
 import "site_pages.espuki" only [
   PageDescription,
@@ -28,10 +32,16 @@ import "streams" only [{byte list}].
 
 import "texts" only [{lowercase of _}, {_ has the text _}].
 
+# A photo that the person chose, and where it goes.
+Struct [$photo Photo, $target MediaTarget] → ChosenPhoto.
+
 Sum [
   $preview (Struct [$block BlockId, $address SiteAddress]),
   # A font of Google.
-  $font FontName
+  $font FontName,
+  # Photos of Unsplash with some words, or any ones, and one of them for a place.
+  $photos U8String,
+  $photo ChosenPhoto
 ] → SiteErrand.
 
 # A file of a font as it came.
@@ -42,7 +52,15 @@ Struct [$description PageDescription, $image (byte list)?, $imageProblem SitePro
 
 Sum [
   $preview (Struct [$block BlockId, $host U8String, $result (Result of SitePreview or SiteProblem)]),
-  $font (Struct [$name FontName, $result (Result of (List of CameFace) or SiteProblem)])
+  $font (Struct [$name FontName, $result (Result of (List of CameFace) or SiteProblem)]),
+  $photos (Result of (List of Photo) or SiteProblem),
+  $photo (Struct [
+    $photo Photo,
+    $target MediaTarget,
+    $result (Result of (byte list) or SiteProblem)
+  ]),
+  # The file with the access key is gone.
+  $needsKey Nothing
 ] → SiteNews.
 
 # --- Previews ---
@@ -240,6 +258,48 @@ core {
   news of the font FontName $name with (Result of (List of CameFace) or SiteProblem) $result
 } SiteNews {SiteNews [$font [$name name, $result result]]}.
 
+# --- Photos ---
+
+core {SiteAddress $address with the key RequestSecret $key} SiteRequest {
+  SiteRequest [$address address, $limit 2000000, $isPartEnough false, $secret key]
+}.
+
+core {request for photos of U8String $words with RequestSecret $key} SiteRequest {(address for photos of words) with the key key}.
+
+# Another answer than photos is one that the app cannot read.
+core {photos after (site answer) $got} SiteNews {
+  got match [
+    $failed {SiteNews [$photos [$failed _]]},
+    $succeeded {
+      (photos in (letters of a page (_ $bytes))) match [
+        $none {SiteNews [$photos [$failed (garbled answer)]]},
+        $some {SiteNews [$photos [$succeeded _]]}
+      ]
+    }
+  ]
+}.
+
+core {counter of ChosenPhoto $wanted with RequestSecret $key} SiteRequest {((wanted $photo) $counter) with the key key}.
+
+core {image of ChosenPhoto $wanted} SiteRequest {image request to ((wanted $photo) $large)}.
+
+core {ChosenPhoto $wanted after (site answer) $got} SiteNews {
+  got match [$failed {[$failed _]}, $succeeded {[$succeeded (_ $bytes)]}] → (Result of (byte list) or SiteProblem) result.
+  SiteNews [$photo [$photo (wanted $photo), $target (wanted $target), $result result]]
+}.
+
+core {no key} SiteNews {SiteNews [$needsKey nothing]}.
+
+core {no answer after SiteProblem $problem} (site answer) {[$failed problem]}.
+
+# Unsplash wants to know which photo a person takes, and only then the app gets the photo.
+shell {photo ChosenPhoto $wanted with RequestSecret $key on SiteNetwork $network} SiteNews {
+  ask (counter of wanted with key) on network; match [
+    $failed {wanted after (no answer after _)},
+    $succeeded {wanted after (ask (image of wanted) on network)}
+  ]
+}.
+
 # --- All the errands ---
 
 core {
@@ -250,7 +310,8 @@ core {block of the preview (Struct [$block BlockId, $address SiteAddress]) $want
 
 core {address of the preview (Struct [$block BlockId, $address SiteAddress]) $wanted} SiteAddress {wanted $address}.
 
-shell {news of SiteErrand $errand on SiteNetwork $network} SiteNews {
+# The key is the one of the person for Unsplash, if there is one.
+shell {news of SiteErrand $errand with RequestSecret? $key on SiteNetwork $network} SiteNews {
   errand match [
     $preview {
       _ → wanted.
@@ -260,6 +321,17 @@ shell {news of SiteErrand $errand on SiteNetwork $network} SiteNews {
     $font {
       _ → name.
       news of the font name with (font name in four forms true on network)
+    },
+    $photos {
+      _ → words.
+      key match [
+        $none {no key},
+        $some {photos after (ask (request for photos of words with _) on network)}
+      ]
+    },
+    $photo {
+      _ → wanted.
+      key match [$none {no key}, $some {photo wanted with _ on network}]
     }
   ]
 }.

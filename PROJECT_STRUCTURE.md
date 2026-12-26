@@ -152,6 +152,9 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
   formulas, version 6 no mentions of blocks, icons or covers of rows, views of a database for one block of a document, or
   tabs, version 7 no videos or sounds, version 8 no opacity of own colors or own color themes, and version 9 no pages or videos of other sites in a document. Their files open as they are, and the next save
   writes them in the new form.
+- `fonts` has the files of the fonts that came from Google, and `unsplash.txt` the access key of the person for Unsplash, which only
+  the person can read. The page never gets the key, no other file has it, and error messages hide it. Both are beside the first
+  workspace too, and a copy of a workspace for another folder does not have them.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.
 - Settings, preferences and lists that the app cannot read get another name in the same folder, and the person sees which
@@ -213,6 +216,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `site_pages.espuki` | What a page says about itself: a title, a description, a name and the address of an image |
 | `site_errands.espuki` | What a person can want from a site, and what comes back |
 | `google_fonts.espuki` | The names of the fonts of Google, the address that lists the files of one, and what the list says |
+| `photos.espuki`, `photos_view.espuki` | The search of photos of Unsplash with the key of the person, and its dialog |
 | `site_panels.espuki` | The panels for the address of a page or a video of another site |
 | `rich_text.espuki` | Texts with styles, colors and links |
 | `identifiers.espuki` | The names of pages, blocks, rows, fields, views and options |
@@ -341,9 +345,9 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `media.espuki` | What a file is by its first bytes, the names and the parts of files |
 | `base64.espuki` | The base64 of the app is the one of the library |
 | `deleting_data.espuki` | Which files go with a deleted workspace, and which ones never do |
-| `google_fonts.espuki` | What the app asks Google for a font, and which files it takes |
+| `google_fonts.espuki`, `photos.espuki` | What the app asks Google for a font and Unsplash for photos, and what it takes from the answers |
 | `site_addresses.espuki`, `site_answers.espuki`, `site_pages.espuki` | Which addresses the app asks, answers in any pieces, and what a page says about itself |
-| `sites.mjs` | Previews, videos and fonts of other sites, with a server of this computer in their place, and what the app refuses |
+| `sites.mjs` | Previews, videos, fonts and photos of other sites, with a server of this computer in their place, and what the app refuses |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |

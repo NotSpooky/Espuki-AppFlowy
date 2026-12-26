@@ -1,0 +1,101 @@
+# The photos of Unsplash: what the app asks its public interface, with the access key of the person, and what it takes from the answers.
+# `site_errands.espuki` asks, and `photos_view.espuki` shows them. The key is only in its own file and in the requests.
+
+import "html/addresses.espuki" only [{_ as a part of an address}].
+
+import "json" only [Json, {items of _}, {json value of _}, {members of _}, {text of _}].
+
+import "optionals" only [{_ or _}, {values in _}].
+
+import "site_addresses.espuki" only [SiteAddress, {site address in _}, {text of _}].
+
+import "texts" only [{trimmed _}].
+
+import "transfers.espuki" only [MediaTarget].
+
+# A photo of a search: what it shows, who made it, their page, a small copy, the one for a document, and the address that counts how many
+# people took it, which Unsplash asks for.
+Struct [
+  $words U8String,
+  $author U8String,
+  $page SiteAddress?,
+  $small SiteAddress,
+  $large SiteAddress,
+  $counter SiteAddress
+] → Photo.
+
+# The dialog that searches photos for a place. Nothing goes to Unsplash until the person asks for it.
+Struct [
+  $target MediaTarget,
+  $words U8String,
+  $isAsking Boolean,
+  $photos (List of Photo)?
+] → PhotoSearch.
+
+# The words that a person looks for, or none for any photos.
+core {address for photos of U8String $words} SiteAddress {
+  trimmed words → wanted.
+  (wanted equals "") match [
+    $true {"https://api.unsplash.com/photos/random?count=18&orientation=landscape"},
+    $false {
+      [
+        "https://api.unsplash.com/search/photos?query=",
+        (first 200 of ((List of Char) of wanted); U8String of _) as a part of an address,
+        "&orientation=landscape&per_page=18"
+      ] separated by ""
+    }
+  ]; site address in _ → address.
+  address!
+}.
+
+core {member U8String $name of Json? $object} Json? {
+  object match [
+    $none {nothing},
+    $some {(members of _) match [$none {nothing}, $some {_ at name}]}
+  ]
+}.
+
+core {text U8String $name of Json? $object} U8String {(member name of object) match [$none {""}, $some {(text of _) or ""}]}.
+
+# An address of Unsplash at one of its sites. Any other one does not count.
+core {address in U8String $text at (List of U8String) $hosts} SiteAddress? {
+  (site address in text) match [
+    $none {nothing},
+    $some {(hosts contains (_ $host)) match [$true {_}, $false {nothing}]}
+  ]
+}.
+
+core {photo in Json $item} Photo? {
+  (Json?) [$some item] → given.
+  member "urls" of given → addresses.
+  member "user" of given → author.
+  ["images.unsplash.com", "plus.unsplash.com"] → sites.
+  address in (text "small" of addresses) at sites → small.
+  address in (text "regular" of addresses) at sites → large.
+  address in (text "download_location" of (member "links" of given)) at ["api.unsplash.com"] → counter.
+  (((small equals nothing) or (large equals nothing)) or (counter equals nothing)) match [
+    $true {nothing},
+    $false {
+      Photo [
+        $words (text "alt_description" of given),
+        $author (text "name" of author),
+        $page (address in (text "html" of (member "links" of author)) at ["unsplash.com"]),
+        $small small!,
+        $large large!,
+        $counter counter!
+      ]
+    }
+  ]
+}.
+
+# The photos of an answer: a search has them in `results`, and any photos are only a list. Nothing means that it is another answer.
+core {photos in U8String $answer} (List of Photo)? {
+  (json value of answer) match [
+    $failed {nothing},
+    $succeeded {
+      _ → value.
+      (member "results" of ((Json?) [$some value])) or value → list.
+      (items of list) match [$none {nothing}, $some {values in (_ map {photo in _})}]
+    }
+  ]
+}.

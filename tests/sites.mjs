@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Clipboard } from './tools/dom.mjs';
@@ -49,7 +49,22 @@ Object.assign(pages, {
   'fonts.gstatic.com/s/page.ttf': () => answer('<html>'),
 });
 
-const world = () => startSites(({ host, target }) => pages[host + target]?.() ?? answer('no', { status: '404 Not Found' }));
+const photo = (id, author) => ({
+  id, alt_description: `Trees ${id}`, urls: { small: `https://images.unsplash.com/${id}?w=400`, regular: `https://images.unsplash.com/${id}?w=1080` },
+  user: { name: author, links: { html: `https://unsplash.com/@${id}` } }, links: { download_location: `https://api.unsplash.com/photos/${id}/download?ixid=1` },
+});
+const json = (value) => answer(JSON.stringify(value), { type: 'application/json' });
+const KEY = 'aRealLookingKey_of-the-tests-12345';
+// Unsplash answers only with the right key.
+const withKey = (give) => ({ headers }) => (headers.authorization === `Client-ID ${KEY}` ? give() : answer('{"errors":["OAuth error"]}', { status: '401 Unauthorized' }));
+Object.assign(pages, {
+  'api.unsplash.com/search/photos?query=two%20trees&orientation=landscape&per_page=18': withKey(() => json({ total: 2, results: [photo('one', 'Ada'), photo('two', 'Bo'), { id: 'broken' }, { ...photo('bad', 'X'), urls: { small: 'https://example.com/a', regular: 'https://example.com/b' } }] })),
+  'api.unsplash.com/photos/random?count=18&orientation=landscape': withKey(() => json([photo('one', 'Ada')])),
+  'api.unsplash.com/photos/one/download?ixid=1': withKey(() => json({ url: 'x' })),
+  'images.unsplash.com/one?w=1080': () => answer(pixel, { type: 'image/jpeg' }),
+});
+
+const world = () => startSites((request) => pages[request.host + request.target]?.(request) ?? answer('no', { status: '404 Not Found' }));
 
 async function inPage(act) {
   const sites = await world();
@@ -60,6 +75,21 @@ function paste(writer, text) {
   const clipboard = new Clipboard();
   clipboard.setData('text/plain', text);
   writer.paste(clipboard);
+}
+
+// The search of photos from the menu of an empty line, with a key.
+async function openPhotos(page, writer, key) {
+  writer.type('/image');
+  await page.until(() => page.panel('Blocks')?.textContent.includes('Image'), 'the menu');
+  await page.settled();
+  writer.press('Enter');
+  await page.until(() => page.offers('Unsplash'), 'the panel of the image');
+  page.press('Unsplash');
+  await page.until(() => page.field('Access key of Unsplash'), 'the place for the key');
+  const field = page.field('Access key of Unsplash');
+  field.value = key;
+  field.dispatch('change');
+  await page.until(() => page.field('Search photos'), 'the search');
 }
 
 const cards = (page) => page.all('.bookmark').map((card) => ({
@@ -300,6 +330,78 @@ const tests = {
       await page.until(() => page.offers('Fonts of Google'), 'the settings again');
       page.press('Close', -1);
       await page.until(() => !page.dialog(), 'no settings');
+    });
+  },
+
+  async 'should search photos of Unsplash with the key of the person, which nothing else gets'() {
+    const sites = await world();
+    const folders = [];
+    await inNewPage(program, async (page, writer, folder) => {
+      folders.push(folder);
+      page.press('Add Cover');
+      await page.until(() => page.offers('Unsplash'), 'the ways to choose a cover');
+      page.press('Unsplash');
+      await page.until(() => page.field('Access key of Unsplash'), 'the place for the key');
+      assert(page.has('Photos of Unsplash need an access key of your own.'));
+      const give = (key) => { const field = page.field('Access key of Unsplash'); field.value = key; field.dispatch('change'); };
+      give('no key');
+      await page.until(() => page.has('This is not an access key of Unsplash.'), 'what is wrong');
+      give(KEY);
+      await page.until(() => page.field('Search photos'), 'the search');
+      await page.settled();
+      assert.equal(sites.asked.length, 0);
+      page.fill('Search photos', 'two trees');
+      page.field('Search photos').parentNode.dispatch('submit');
+      await page.until(() => page.all('.photo').length > 0, 'the photos');
+      assert.deepEqual(page.all('.photo').map((node) => node.querySelector('figcaption').textContent), ['Photo by Ada', 'Photo by Bo']);
+      assert.equal(page.all('.photo')[0].querySelector('img').getAttribute('src'), 'https://images.unsplash.com/one?w=400');
+      page.press('Trees one');
+      await page.until(() => page.has('Photo by Ada, Unsplash'), 'the photo as the cover');
+      assert.deepEqual(sites.asked.map(({ host, target, headers }) => [host, target, 'authorization' in headers]), [
+        ['api.unsplash.com', '/search/photos?query=two%20trees&orientation=landscape&per_page=18', true],
+        ['api.unsplash.com', '/photos/one/download?ixid=1', true],
+        ['images.unsplash.com', '/one?w=1080', false],
+      ]);
+      const kept = (await readdir(join(folder, 'files'))).filter((name) => name.endsWith('.png'));
+      assert.equal(kept.length, 1);
+      // The key is in its file, which only the person can read, and nowhere else.
+      assert.equal((await stat(join(folder, 'unsplash.txt'))).mode & 0o777, 0o600);
+      for (const name of await readdir(folder, { recursive: true })) {
+        const path = join(folder, name);
+        if (name !== 'unsplash.txt' && (await stat(path)).isFile()) assert(!(await readFile(path)).includes(KEY), name);
+      }
+      assert(!page.root.textContent.includes(KEY));
+    }, { variables: sites.variables, async reopen(page) {
+      // The key stays, and the page does not get it.
+      page.press('Settings');
+      await page.until(() => page.offers('Remove the access key of Unsplash'), 'the key in the settings');
+      assert(!JSON.stringify(page.root.textContent).includes(KEY));
+      page.press('Remove the access key of Unsplash');
+      await page.until(() => page.field('Access key of Unsplash'), 'the place for another key');
+      await eventually(async () => !(await readdir(folders[0])).includes('unsplash.txt'));
+      assert(!(await readdir(folders[0])).includes('unsplash.txt'));
+    } });
+    sites.close();
+  },
+
+  async 'should put a photo of Unsplash in a document'() {
+    await inPage(async (page, writer, folder, sites) => {
+      await openPhotos(page, writer, KEY);
+      page.field('Search photos').parentNode.dispatch('submit');
+      await page.until(() => page.offers('Trees one'), 'any photos');
+      page.press('Trees one');
+      await page.until(() => /^image .+\.png\np$/.test(page.plain()) || page.plain() === 'image blob\np', 'the photo in the document');
+      assert.deepEqual(sites.asked.map(({ target }) => target), ['/photos/random?count=18&orientation=landscape', '/photos/one/download?ixid=1', '/one?w=1080']);
+    });
+  },
+
+  async 'should say when Unsplash refuses the key'() {
+    await inPage(async (page, writer, folder, sites) => {
+      await openPhotos(page, writer, 'another-key-123456');
+      page.field('Search photos').parentNode.dispatch('submit');
+      await page.until(() => page.has('Unsplash refused the access key'), 'the reason');
+      assert(!page.has('another-key-123456'));
+      assert.equal(sites.asked.length, 1);
     });
   },
 

@@ -1,5 +1,7 @@
 # The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
 # callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "photos.espuki" only [PhotoSearch].
+
 import "site_panels.espuki" only [{actions for _ of _ as _ in _}, {actions for _ of _ in _}].
 
 import "rich_text.espuki" only [BackgroundColor].
@@ -49,7 +51,7 @@ import "labels.espuki" only [Labels].
 
 import "editor.espuki" only [GalleryPanel, BlockIcon, MediaPanel, BlockSearch].
 
-import "state.espuki" only [AppEvent].
+import "state.espuki" only [Dialog, AppEvent].
 
 import "blocks.espuki" only [
   ImageSource,
@@ -415,6 +417,17 @@ core {
   ]))
 }.
 
+core {button for photos at MediaTarget $target} (Html of AppEvent) {
+  $button [
+    $class "wide",
+    $onclick (AppEvent [
+      $openedDialog (Dialog [
+        $photos (PhotoSearch [$target target, $words "", $isAsking false, $photos nothing])
+      ])
+    ])
+  ] [$span [$class "action-icon"] [drawing of "🖼"], text "Unsplash"]
+}.
+
 core {field for the image address U8String $address in Labels $labels} (Html of AppEvent) {
   $form [$class "field", $onsubmit (doing (EditorCommand [$embedded nothing]))] [
     $input [
@@ -434,6 +447,7 @@ core {media panel for MediaPanel $panel in Labels $labels} (Html of AppEvent) {
   isImage match [$true {labels $image}, $false {labels $file}] → name.
   $div [$class ["panel", "for-block"], $role "group", $ariaLabel name] [
     picker of an image isImage called (isImage match [$true {labels $pickImage}, $false {labels $pickFile}]) for (MediaTarget [$block [$block (panel $block), $isImage isImage]]) in labels,
+    (button for photos at (MediaTarget [$block [$block (panel $block), $isImage true]])) when isImage,
     (field for the image address (panel $address) in labels) when isImage,
     $p [$class "quiet"] (labels $mediaHint)
   ]
@@ -484,6 +498,7 @@ core {panel for GalleryPanel $open in Draft $draft and Labels $labels} (Html of 
         $ariaLabel (labels $imagesOfGallery)
       ] [
         picker of an image true called (labels $addImages) for (MediaTarget [$gallery block]) in labels,
+        button for photos at (MediaTarget [$gallery block]),
         field for the image address (open $address) in labels,
         $div [$class "options"] [
           option (labels $browserLayout) shown as "▭" chosen (not (gallery $isGrid)) doing (EditorCommand [$gallery [$block block, $change (GalleryChange [$grid false])]]),

@@ -1,5 +1,7 @@
 # What the program asks a site and what the site answers, as the bytes of HTTP/1.1 (RFC 9112). Each request has its own
 # connection, so an answer ends at the latest when the site closes it. `sites.espuki` sends and receives the bytes.
+import "rich_text.espuki" only [{_ begins with _}].
+
 import "site_answers.espuki" only [RequestSecret].
 
 import "algorithms" only [{position of _ in _}].
@@ -30,6 +32,15 @@ U8String made by [
     (List of Char) of text → letters.
     (((length of letters) at least 10) and ((length of letters) at most 200)) and (letters all {allowed contains _}) → isKey.
     isKey match [$true {RequestSecret of ("Client-ID " joined with text)}, $false {nothing}]
+  },
+  # The value as the app kept it.
+  core {key U8String $text from its file} RequestSecret? {
+    (text begins with "Client-ID ") match [
+      $false {nothing},
+      $true {
+        key (U8String of (((List of Char) of text) without first 10)) of an application
+      }
+    ]
   }
 ] → RequestSecret.
 

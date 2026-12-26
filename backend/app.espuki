@@ -4,9 +4,11 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "site_answers.espuki" only [{key _ from its file}, RequestSecret].
+
 import "sites.espuki" only [SiteNetwork].
 
-import "site_errands.espuki" only [{news of _ on _}, SiteNews].
+import "site_errands.espuki" only [{news of _ with _ on _}, SiteNews].
 
 import "desktop.espuki" only [
   {ask the first of _},
@@ -470,8 +472,18 @@ shell {
     # The answer of a site can take some seconds.
     $askSite {
       _ → errand.
-      async {send (site event (news of errand on (network of home))) to browser.}.
+      async {
+        send (site event (news of errand with (kept key in home) on (network of home))) to browser.
+      }.
       done app
+    },
+    $keepKey {
+      _ match [
+        $none {result of app after (forget (key file in home))},
+        $some {
+          result of app after (keep the secret (letters of the secret _) in (key file in home))
+        }
+      ]
     },
     $forgetFonts {
       forget fonts _ in home.
@@ -528,6 +540,25 @@ shell {forget fonts (List of FileName) $files in Home $home} Nothing {
       forget fonts (rest of files) in home
     }
   ]
+}.
+
+# The access key for Unsplash is beside the workspaces, in a file that only the person can read.
+core {key file in Home $home} KeptFile {KeptFile [$folder (home $base), $name "unsplash.txt"]}.
+
+core {letters of the secret RequestSecret $key} U8String {U8String of key}.
+
+core {key in FileContent $content} RequestSecret? {content match [[$missing, $problem] {nothing}, $text {key _ from its file}]}.
+
+core {letters of the key RequestSecret? $key} U8String {key match [$none {""}, $some {U8String of _}]}.
+
+core {no kept key} RequestSecret? {nothing}.
+
+core {there is RequestSecret? $key} Boolean {key has a value}.
+
+shell {kept key in Home $home} RequestSecret? {
+  read (key file in home); match [$failed {no kept key}, $succeeded {key in _}] → key.
+  (there is key) match [$true {hide (letters of the key key) in error messages}, $false {nothing}].
+  key
 }.
 
 core {site event SiteNews $news} AppEvent {AppEvent [$gotNews news]}.

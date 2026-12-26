@@ -1,5 +1,9 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "site_answers.espuki" only [{key _ of an application}, RequestSecret].
+
+import "photos.espuki" only [Photo, PhotoSearch].
+
 import "fonts.espuki" only [FontFace, OwnFont, FontName].
 
 import "site_addresses.espuki" only [{site address in _}].
@@ -8,7 +12,7 @@ import "site_pages.espuki" only [PageDescription].
 
 import "sites.espuki" only [SiteProblem].
 
-import "site_errands.espuki" only [CameFace, SiteErrand, SiteNews].
+import "site_errands.espuki" only [ChosenPhoto, CameFace, SiteErrand, SiteNews].
 
 import "desktop.espuki" only [DesktopMessage, DesktopAnswer].
 
@@ -429,6 +433,7 @@ Sum [
   $theme ThemeProblem?,
   # The fonts of Google, with what the person writes to find one.
   $googleFonts U8String,
+  $photos PhotoSearch,
   $shortcuts Nothing,
   # The forms of a file, and then the file for the person.
   $export (Struct [$page PageId, $file ExportedFile?]),
@@ -662,6 +667,12 @@ Sum [
   # A font of Google that the app does not have yet, and one that it no longer needs.
   $wantedFont FontName,
   $removedFont FontName,
+  # The access key for Unsplash, which only goes to its file, and a search there.
+  $gavePhotoKey U8String,
+  $removedPhotoKey Nothing,
+  $soughtPhotos U8String,
+  $askedPhotos Nothing,
+  $chosePhoto Photo,
   # Takes the workspace from the page that has it, also when that one has changes that it could not save.
   $tookOver Nothing,
   $tookOverAnyway Nothing
@@ -718,6 +729,8 @@ Sum [
   # Writes a file of the person whose bytes came from a site.
   $keepBytes (Struct [$file FileName, $bytes (byte list)]),
   $forgetFonts (List of FileName),
+  # Writes the access key for Unsplash, or deletes it.
+  $keepKey RequestSecret?,
   # Messages of the system, one after another.
   $say (List of DesktopMessage)
 ] → Task.
@@ -2072,6 +2085,7 @@ core {App $app accepting its dialog} App {
       $settings,
       $theme,
       $googleFonts,
+      $photos,
       $shortcuts,
       $cover,
       $export,
@@ -2110,6 +2124,7 @@ core {App $app searching U8String $text} App {
       $settings,
       $theme,
       $googleFonts,
+      $photos,
       $shortcuts,
       $cover,
       $export,
@@ -3233,6 +3248,48 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         }
       ]
     },
+    $gavePhotoKey {
+      (key _ of an application) match [
+        $none {(app telling ((app $labels) $wrongPhotoKey)) alone},
+        $some {
+          _ → key.
+          (((app preferring (PreferenceChange [$photoKey true])) with [$notice nothing]) alone) after first (Task [$keepKey key])
+        }
+      ]
+    },
+    $removedPhotoKey {
+      (app preferring (PreferenceChange [$photoKey false])) alone; _ and then (Task [$keepKey nothing])
+    },
+    $soughtPhotos {
+      _ → words.
+      (app searching photos with {_ with [$words words]}) alone
+    },
+    $askedPhotos {
+      ($photos in (app $dialog)) match [
+        $none {app alone},
+        $some {
+          _ → search.
+          ((search $isAsking) or (app asks no site)) match [
+            $true {app alone},
+            $false {
+              (app searching photos with {_ with [$isAsking true]}) alone; _ and then (Task [$askSite (SiteErrand [$photos (search $words)])])
+            }
+          ]
+        }
+      ]
+    },
+    $chosePhoto {
+      _ → photo.
+      ($photos in (app $dialog)) match [
+        $none {app alone},
+        $some {
+          _ → search.
+          (app telling ([(app $labels) $askingPhoto, photo $author] separated by "")) alone; _ and then (Task [
+            $askSite (SiteErrand [$photo (ChosenPhoto [$photo photo, $target (search $target)])])
+          ])
+        }
+      ]
+    },
     $removedFont {
       _ → name.
       (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}] → files.
@@ -4026,8 +4083,61 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
         },
         $succeeded {app with the files _ of the font name}
       ]
+    },
+    $photos {
+      _ → result.
+      app searching photos with {_ with [$isAsking false]} → waited.
+      result match [
+        $failed {(waited telling (_ of the photos in labels)) alone},
+        $succeeded {
+          _ → photos.
+          ((waited searching photos with {_ with [$photos photos]}) with [$notice nothing]) alone
+        }
+      ]
+    },
+    $photo {
+      _ → got.
+      (got $result) match [
+        $failed {(app telling (_ of the photos in labels)) alone},
+        $succeeded {
+          _ → bytes.
+          new file 0 as (media type of (first 4096 of bytes)) after (app $names) → file.
+          (file is an image) match [
+            $false {(app telling ((SiteProblem [$garbled nothing]) of the photos in labels)) alone},
+            $true {
+              Attachment [
+                $file file,
+                $name ((got $photo) $author),
+                $size (byte count of (length of bytes))
+              ] → attachment.
+              app without a dialog; _ with [$names ((app $names) after giving 1)]; _ placing attachment at (got $target) at now → placed.
+              (placed telling ([labels $photoBy, " ", (got $photo) $author, ", Unsplash"] separated by "")) alone; _ after first (Task [$keepBytes [$file file, $bytes bytes]])
+            }
+          ]
+        }
+      ]
+    },
+    $needsKey {
+      ((app searching photos with {_ with [$isAsking false]}) preferring (PreferenceChange [$photoKey false])) telling (labels $photoKeyHint); _ alone
     }
   ]
+}.
+
+# Unsplash refuses a wrong key, and a right one after its number of requests for an hour.
+core {SiteProblem $problem of the photos in Labels $labels} U8String {
+  (problem match [
+    $refused {((List of NaturalNumber) of [401, 403]) contains _},
+    [$unknown, $private, $unreachable, $weak, $late, $tooLarge, $garbled, $lost] {false}
+  ]) match [
+    $true {labels $photoKeyRefused},
+    $false {problem of the site "api.unsplash.com" in labels}
+  ]
+}.
+
+core {
+  App $app searching photos with (Block [$input PhotoSearch, $result PhotoSearch]) $change
+} App {
+  ($photos in (app $dialog)) match [$none {app}, $some {app with [$dialog (Dialog [$photos (change of _)])]}]
 }.
 
 # The app with the files of a font that came, which are on the disk before the preferences name them.

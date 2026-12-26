@@ -1,0 +1,97 @@
+# The dialog that searches photos of Unsplash, and the place for the access key, which is the one of the person. The page only knows
+# whether there is a key.
+import "html/html.espuki".
+
+import "labels.espuki" only [Labels].
+
+import "photos.espuki" only [Photo, PhotoSearch].
+
+import "sheets_view.espuki" only [{action _ shown as _ sending _}, {dialog _ in _ closed by _ around _}].
+
+import "site_addresses.espuki" only [{text of _}].
+
+import "state.espuki" only [App, AppEvent, {_ asks no site}].
+
+# The field sends the key once, when the person ends it, and never shows it again.
+core {access key of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (((app $device) $preferences) $hasPhotoKey) match [
+    $true {
+      $ul [$class "actions"] [
+        action (labels $removePhotoKey) shown as "🗑" sending (AppEvent [$removedPhotoKey nothing])
+      ]
+    },
+    $false {
+      group of [
+        $input [
+          $type "password",
+          $class "search",
+          $ariaLabel (labels $photoKey),
+          $placeholder (labels $photoKey),
+          $autocomplete "off",
+          $spellcheck "false",
+          $onchange (with text {AppEvent [$gavePhotoKey _]})
+        ] [],
+        $p [$class "quiet"] (labels $photoKeyHint)
+      ]
+    }
+  ]
+}.
+
+core {photo Photo $photo in Labels $labels} (Html of AppEvent) {
+  ((photo $words) equals "") match [$true {labels $photo}, $false {photo $words}] → words.
+  $figure [$class "photo"] [
+    $button [$ariaLabel words, $title words, $onclick (AppEvent [$chosePhoto photo])] [
+      $img [
+        $src (url (text of (photo $small))),
+        $alt "",
+        $loading "lazy",
+        $referrerpolicy "no-referrer"
+      ] []
+    ],
+    $figcaption [] [
+      text ([labels $photoBy, " "] separated by ""),
+      (photo $page) match [
+        $none {text (photo $author)},
+        $some {
+          $a [$href (url (text of _)), $target "_blank", $rel "noopener noreferrer"] (photo $author)
+        }
+      ]
+    ]
+  ]
+}.
+
+core {photos for PhotoSearch $search in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  ((app $device) $preferences) $hasPhotoKey → hasKey.
+  (app asks no site) match [$true {labels $sitesAreOff}, $false {labels $photosHint}] → hint.
+  dialog "Unsplash" in labels closed by (AppEvent [$closedDialog nothing]) around [
+    (access key of app) when (not hasKey),
+    ($form [$class "field", $onsubmit (AppEvent [$askedPhotos nothing])] [
+      $input [
+        $value (search $words),
+        $ariaLabel (labels $searchPhotos),
+        $placeholder (labels $searchPhotos),
+        $autofocus true,
+        $autocomplete "off",
+        $oninput (with text {AppEvent [$soughtPhotos _]})
+      ] [],
+      $button [
+        $type "submit",
+        $class "main",
+        $disabled ((search $isAsking) or (app asks no site))
+      ] (labels $search)
+    ]) when hasKey,
+    ($p [$class "quiet"] hint) when hasKey,
+    (search $photos) match [
+      $none {no html},
+      $some {
+        _ → photos.
+        ((length of photos) equals 0) match [
+          $true {$p [$role "status"] (labels $noPhotos)},
+          $false {$div [$class "photos"] (photos map {photo _ in labels})}
+        ]
+      }
+    ]
+  ]
+}.

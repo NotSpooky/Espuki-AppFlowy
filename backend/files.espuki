@@ -259,6 +259,35 @@ input {existence of KeptFile $file} (Result of Boolean) {
   ]
 }.
 
+# The permissions 0600: only the person can read the file.
+core {private file} natural32 {384}.
+
+input {file made private U8String $path} (Result of integer32) {
+  number (call "chmod" of (file system) with [bytes of terminated text path, private file] giving integer32)
+}.
+
+# Puts a secret in a new file, which nobody else can read, also before the secret is there.
+shell {keep the secret U8String $text in KeptFile $file} SaveResult {
+  hide text in error messages.
+  (forget file) match [
+    $failed {failure _},
+    $saved {
+      (create file) match [
+        $failed {failure _},
+        $saved {
+          (file made private (path of file)) → privacy.
+          (privacy is success) match [
+            $false {refusal to "protect" file},
+            $true {
+              (receive (utf8 bytes of text) as the first true in file) match [$failed {failure _}, $saved {flush file}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
 # Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
 shell {flush KeptFile $file} SaveResult {
   open file (file path file) to read; match [
