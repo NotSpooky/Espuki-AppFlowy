@@ -615,12 +615,21 @@ const tests = {
     await page.until(() => tree() === 'Tasks, By type, Calendar,Getting started', 'the views after a new start');
     page.press('By type');
     await page.until(() => page.board().length > 0, 'the board again');
-    page.press('By type', -1);
-    await page.until(() => page.field('View name'), 'the menu of the view');
+    // The menu in the tree opens the page at the view from any other page, and the right click does too.
+    page.press('Getting started');
+    await page.until(() => page.outline().includes('Welcome'), 'the other page');
+    page.press('Remove, rename, and more...: Calendar');
+    await page.until(() => page.all('.calendar').length > 0 && page.field('View name')?.value === 'Calendar', 'the calendar with its menu');
+    page.fill('View name', 'Days');
+    await page.until(() => tree() === 'Tasks, By type, Days,Getting started', 'the other name in the tree');
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no menu');
+    page.all('.row').find((row) => row.textContent.includes('By type')).dispatch('contextmenu');
+    await page.until(() => page.board().length > 0 && page.field('View name')?.value === 'By type', 'the board with its menu');
     page.press('Delete view');
     await page.until(() => page.has('Are you sure you want to delete this view?'), 'the question');
     page.press('Delete view');
-    await page.until(() => tree() === 'Tasks, Calendar,Getting started', 'one view less');
+    await page.until(() => tree() === 'Tasks, Days,Getting started', 'one view less');
     await app.stop();
   },
 

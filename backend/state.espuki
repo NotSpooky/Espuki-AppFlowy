@@ -414,6 +414,16 @@ Struct [
   $isBroken Boolean
 ] → Finding.
 
+# A view in the tree, which opens with its menu when the person wants to name it, delete it or change something else there.
+Struct [$view ViewId, $hasMenu Boolean] → WantedView.
+
+core {showing WantedView $wanted} TableAction {
+  (wanted $hasMenu) match [
+    $true {TableAction [$viewMenu (wanted $view)]},
+    $false {TableAction [$viewOpened (wanted $view)]}
+  ]
+}.
+
 Struct [
   $labels Labels,
   $names Names,
@@ -449,7 +459,7 @@ Struct [
   $came (List of ReminderKey),
   $isWaiting Boolean,
   # The view that a person chose in the tree, until the app has the file of its page.
-  $wantedView ViewId?,
+  $wantedView WantedView?,
   # The parts of a file that the page is sending, and what it unpacked of a ZIP file.
   $incoming (List of U8String),
   $archive Archive,
@@ -502,7 +512,7 @@ Sum [
   $opened PageId,
   $openedSpot PageSpot,
   # A view of a database in the tree of pages.
-  $openedView (Struct [$page PageId, $view ViewId]),
+  $openedView (Struct [$page PageId, $view WantedView]),
   $openedInTab PageId,
   $choseTab TabNumber,
   $closedTab TabNumber,
@@ -1038,7 +1048,7 @@ core {App $app at the view of the tree at Moment $now} App {
       _ → view.
       (page in (app $shown)) match [
         $none {next},
-        $some {(next doing (TableAction [$viewOpened view]) in the database of _ at now) $app}
+        $some {(next doing (showing view) in the database of _ at now) $app}
       ]
     }
   ]
@@ -2810,7 +2820,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $true {
           ((page in (app $shown)) equals page) match [
             $true {
-              (app with [$isTreeOpen false]) doing (TableAction [$viewOpened (wanted $view)]) in the database of page at moment
+              (app with [$isTreeOpen false]) doing (showing (wanted $view)) in the database of page at moment
             },
             $false {
               app opening page → step.

@@ -59,7 +59,9 @@ core {
     # A page with several views opens at the first one, also when the person sees another one now.
     $onclick (first of (content $views); match [
       $none {AppEvent [$opened page]},
-      $some {AppEvent [$openedView [$page page, $view (_ $id)]]}
+      $some {
+        AppEvent [$openedView [$page page, $view (WantedView [$view (_ $id), $hasMenu false])]]
+      }
     ])
   ] [
     $span [$class "page-icon"] [drawing of (icon of content)],
@@ -74,18 +76,29 @@ core {gap before PageId $page} (Html of AppEvent) {
 
 # A view of the database of a page, which is no page of its own.
 core {
-  view ViewName $view of PageId $page called U8String $around chosen Boolean $isChosen
+  view ViewName $view of PageId $page called U8String $around chosen Boolean $isChosen in Labels $labels
 } (Item of AppEvent) {
+  AppEvent [$openedView [$page page, $view (WantedView [$view (view $id), $hasMenu true])]] → menu.
   $li [$key (U8String of (view $id))] [
-    $div [$class ["row", "of-view", "chosen" when isChosen]] [
+    $div [$class ["row", "of-view", "chosen" when isChosen], $oncontextmenu menu] [
       $button [
         $class "page-name",
         $title ([around, view $name] separated by ": "),
         $ariaCurrent (isChosen match [$true {"page"}, $false {nothing}]),
-        $onclick (AppEvent [$openedView [$page page, $view (view $id)]])
+        $onclick (AppEvent [
+          $openedView [$page page, $view (WantedView [$view (view $id), $hasMenu false])]
+        ])
       ] [
         $span [$class "page-icon"] [drawing of (sign of (view $layout))],
         $span [$class "page-text"] (view $name)
+      ],
+      $span [$class "row-buttons"] [
+        $button [
+          $class "icon",
+          $ariaLabel ([labels $moreActions, view $name] separated by ": "),
+          $title (labels $moreActions),
+          $onclick menu
+        ] [drawing of "⋯"]
       ]
     ]
   ]
@@ -127,7 +140,7 @@ core {page item PageId $page in App $app} (Item of AppEvent) {
     ],
     (isOpen and (((length of inside) plus (length of views))! greater than 0)) match [
       $true {
-        $ul [] ((views map {view _ of page called name chosen (shown equals (_ $id))}) followed by (inside map {page item _ in app}))
+        $ul [] ((views map {view _ of page called name chosen (shown equals (_ $id)) in labels}) followed by (inside map {page item _ in app}))
       },
       $false {no html}
     ]

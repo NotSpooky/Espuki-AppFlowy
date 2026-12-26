@@ -108,7 +108,7 @@ The paths in the column "Original" are short:
 | Import Markdown, text and HTML | `rust/flowy-folder/src/share/import.rs` | done | `exports.espuki`, `pasting.espuki`, `pages.mjs`. CSV is under "Databases" |
 | Import of Notion (ZIP) | `rust/flowy-folder/src/share/import.rs`, `collab-importer` | done | `archives.espuki` and `archives.mjs`, with the trees, names and types of the original's tests. See "Data from other programs" |
 | Export Markdown, HTML, text | `rust/flowy-document/src/parser`, `lib/workspace/application/export` | done | `exports.espuki`, `pages.mjs`. "What an export loses" has the rest. Nobody has tried the download in the window |
-| Open the data of the original | `rust/flowy-user/src/migrations` | not yet | The app imports what the original exports. "Data from other programs" has the work that a reader needs |
+| Open the data of the original | `rust/flowy-user/src/migrations` | not yet | The app imports what the original exports. "Data from other programs" has the work that a reader needs. It is not decided yet whether to write it |
 
 ## Databases
 
@@ -132,7 +132,7 @@ The paths in the column "Original" are short:
 | Filters, with all or any of them | `rust/flowy-database2/src/services/filter` | done | `arranging.espuki`, `databases.mjs`: also groups of filters inside others, up to three deep. The original has the groups in its code, and its app shows one list |
 | Sorts by several fields | `rust/flowy-database2/src/services/sort` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs`: also their order |
 | Calculations below a column | `rust/flowy-database2/src/services/calculations` | done | `arranging.espuki`, `databases.mjs` |
-| Several views of one database | `lib/plugins/database/tab_bar` | done | `tables.espuki`, `databases.mjs`. Grids, boards and calendars, and their order. The page opens at the first one, and the others are below it in the tree of pages, as in the original. A person names or deletes a view with its tab |
+| Several views of one database | `lib/plugins/database/tab_bar` | done | `tables.espuki`, `databases.mjs`. Grids, boards and calendars, and their order. The page opens at the first one, and the others are below it in the tree of pages, as in the original. The menu of a view, on its tab or in the tree, names, moves or deletes it |
 | Board: groups by options, checkbox, address and date | `rust/flowy-database2/src/services/group` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs` |
 | Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title |
 | Groups: add, rename, move, hide, show and delete with the cards | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | done | `tables.espuki`, `databases.mjs`. Undo brings a group and its cards back at once |
@@ -259,7 +259,8 @@ library for shared documents. A reader in Espuki is about 2,200 to 2,700 lines a
 | Reading a folder or a ZIP file in the program instead of in the page | 200 to 700 |
 
 The largest risk is `yrs`: an update that arrives in another order must give the same document, and only the library itself
-could tell whether it does. A program of the original that exports a whole workspace would be much less work, and safer.
+could tell whether it does. A program of the original that exports a whole workspace would be much less work, and safer. Whether to
+write the reader is an open question.
 
 ## Languages
 
