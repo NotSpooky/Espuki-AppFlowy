@@ -721,6 +721,42 @@ const tests = {
     assert.deepEqual(await seen(), []);
   },
 
+  async 'should tick the box of a card with a finger, and open its row with a press beside it'(open) {
+    const desk = await open();
+    await desk.add(GRID, 'Rows');
+    await desk.click('css=.grid-field:nth-child(3) .field-name');
+    await desk.click('Property type: Select');
+    await desk.click('URL');
+    await desk.press('Escape');
+    await desk.until("document.querySelector('dialog') === null", 'the grid');
+    await desk.click('css=.grid-row .cell.url .cell-text');
+    await desk.type('appflowy.com');
+    await desk.press('Enter');
+    await desk.until("document.querySelector('.way-out') !== null", 'the link');
+    await desk.close();
+    const page = await open(PHONE);
+    await page.until("document.querySelectorAll('.grid-row').length === 3", 'the rows');
+    const boxes = () => page.run("[...document.querySelectorAll('.grid-row .check')].map((node) => node.ariaChecked)");
+    const isOpen = () => page.run("document.querySelector('.row-window') !== null");
+    await page.click(await page.first('.grid-row .check .box', 1));
+    await page.becomes(boxes, ['false', 'true', 'false'], 'The box should be ticked.');
+    // The name before the box is part of it, and both are high enough for a finger.
+    const cell = await page.first('.grid-row .cell.checkbox', 1);
+    assert(cell.bottom - cell.top >= 44 && cell.right - cell.left >= 44);
+    for (const place of [{ x: cell.left + 2, y: cell.y }, { x: cell.x, y: cell.bottom - 2 }]) {
+      const before = await boxes();
+      await page.click(place);
+      await page.becomes(async () => (await boxes())[1], before[1] === 'true' ? 'false' : 'true', 'The other state of the box');
+    }
+    assert.equal(await isOpen(), false);
+    // The link goes to its address, and not to the row.
+    const link = await page.first('.way-out');
+    assert(await page.run(`document.elementFromPoint(${link.x}, ${link.y}).closest('.way-out')?.href === 'https://appflowy.com/'`), 'A press on the sign of the link should be on the link.');
+    await page.click({ x: cell.right + 60, y: cell.y });
+    await page.becomes(isOpen, true, 'A press beside the box should open the row.');
+    assert.deepEqual(await boxes(), ['false', 'true', 'false']);
+  },
+
   async 'should have nothing over what a person presses'(open) {
     const check = async (page, name, allowed) => {
       await page.run(movementsEnd);
@@ -760,8 +796,8 @@ const tests = {
       await small.click(`css=.tree li:nth-child(${place}) .page-name`);
       await small.until("document.querySelector('.tree.open') === null", 'the page');
       await small.pause(300);
-      // A press on a row of a grid opens it, also on its box and beside its menu.
-      await check(small, `the page ${place} of a phone`, '.grid-row *');
+      // A press on a card opens its row, and its box and its menu are over that.
+      await check(small, `the page ${place} of a phone`, '.open-row');
     }
   },
 

@@ -173,7 +173,7 @@ phones is not part of this repository yet, because `espuki-tauri` starts the bac
 | Slide a page to see its actions | `page_item/mobile_slide_action_button.dart` | not yet | |
 | Style of a page: cover, icon, font, spacing | `editor/page_style` of the plugins | not yet | |
 | Search | `search` | part | `search.mjs`. No check looks at the styles |
-| Databases on a small screen: sheets for fields, cells and rows | `database` | part | `databases.mjs` uses the page of a row and the button for a new one with a keyboard on a screen, and `browser.mjs` looks at the cards. Nobody has tried a real phone |
+| Databases on a small screen: sheets for fields, cells and rows | `database` | part | `databases.mjs` uses the page of a row and the button for a new one with a keyboard on a screen, and `browser.mjs` looks at the cards and ticks a box on one with a finger. Nobody has tried a real phone |
 | Settings: appearance, language, font | `setting` | part | `settings.mjs`. No check looks at the styles |
 | Notifications | `notifications` | later | They need the server for what happens on other devices |
 
@@ -197,6 +197,7 @@ are corrected now. `tests/browser.mjs` checks most of them again when there is a
 | The signs of the buttons were letters and emojis of each computer. The app draws them now (`ui/signs.css`) | It draws nothing |
 | Cards on a phone had only the borders of their sides, and a box without the name of its field | It has no layout |
 | A grid with a chosen cell had a blue line around its whole area, in pieces | It has no layout |
+| On a phone, a press on the box or on the link of a card opened the row | It has no layout |
 | The edge of the sidebar had no height after the new look, so nobody could drag it | It has no layout |
 | With three columns on a page, a drag of one edge changed the width of all of them | No test dragged the edge of a column of a page |
 | A page that went inside a closed one seemed to disappear. The other one opens now | The test opened it before it looked |
