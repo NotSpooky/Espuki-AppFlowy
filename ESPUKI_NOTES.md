@@ -1,6 +1,6 @@
 # Notes about Espuki
 
-Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `6d96102`. The
+Where the language, its libraries or its tools got in the way of this app, with the compiler of the commit `44c584a`. The
 most expensive ones come first in each section. Each note says what the app needed, an example, and what it does now.
 
 ## Language
@@ -62,10 +62,11 @@ most expensive ones come first in each section. Each note says what the app need
 - **`sha256 of _`.** 8 MB take 0.3 seconds, and the C library behind Python takes 0.004. The app needs it for each line of its
   files, so it is a third of the time to open a large one: `sha256 of (utf8 bytes of text)`.
 
-- **A table in a long text.** Core with only literals runs while the program is compiled, up to 1,000,000 steps. Splitting a text
-  of 40 KB into the 1,870 emojis with their names needs more, so the program did it again at each use, and only a note of the
-  compiler said it. `backend/emoji_names.espuki` has a call for each one now (`emoji "😀" called "grinning face"`), and the
-  compiler computes them all. The icons of the set (`icons.espuki`) still are in a text, which is split at each use.
+- **A table in a long text (solved in `44c584a`).** A function without parameters can now take 5,000,000 steps while the program is
+  compiled, so the icons of the set (`icon groups` in `icons.espuki`), which are in one text, are a constant without a change
+  here. Before, the limit was 1,000,000, the program split the text again at each use, and only a note of the compiler said it.
+  `backend/emoji_names.espuki` has a call for each of its 1,870 emojis since then (`emoji "😀" called "grinning face"`), and it
+  stays like that: `tools/emojis.mjs` writes it, and a text would not be simpler.
 - **The first item of a slice in a loop.** `markdown_lines.espuki` looked for the next place of a sign with `first of (places
   without first (boundary in places where {_ less than start}))`, for a list inside a map of a struct. A line with 100,000 of
   `**a ` took 8 seconds, and 0.3 seconds with `places at found` in its place, so the slice seems to copy the rest of the list
