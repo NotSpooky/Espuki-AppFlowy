@@ -159,6 +159,20 @@ export async function openBrowser() {
         await send('Input.setInterceptDrags', { enabled: false });
         await pause(150);
       },
+      // With a finger, which a person holds on a place until the browser starts to drag what is there.
+      async dragAfterHolding(from, to) {
+        const finger = (type, { x, y }) => send('Input.emulateTouchFromMouseEvent', { type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
+        dragged = null;
+        await send('Input.setInterceptDrags', { enabled: true });
+        await send('Emulation.setEmitTouchEventsForMouse', { enabled: true, configuration: 'mobile' });
+        await finger('mousePressed', from);
+        if (!await eventually(() => dragged !== null, { pause: 50 })) throw new Error('The browser started no drag.');
+        for (const type of ['dragEnter', 'dragOver', 'drop']) await send('Input.dispatchDragEvent', { type, ...to, data: dragged });
+        await finger('mouseReleased', to);
+        await send('Emulation.setEmitTouchEventsForMouse', { enabled: false });
+        await send('Input.setInterceptDrags', { enabled: false });
+        await pause(150);
+      },
       async wheel(x, y, deltaY) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY }); await pause(200); },
       // Letters as keys of a keyboard. `put` gives the whole text at once, as a paste or a keyboard on a screen does.
       async type(text) { for (const letter of text) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: letter, text: letter }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: letter }); } await pause(80); },

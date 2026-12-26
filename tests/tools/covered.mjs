@@ -10,7 +10,7 @@ function looking(allowed) {
   const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.querySelector('.panel') ?? document.querySelector('.tree.open') ?? document.querySelector('.app');
   const covered = [];
   let count = 0;
-  for (const node of top.querySelectorAll('button, a, input, textarea, select, summary, [role="button"], [role="separator"][tabindex], [draggable="true"]')) {
+  for (const node of top.querySelectorAll('button, a, input, textarea, select, summary, [role="button"], [role="checkbox"], [role="separator"][tabindex], [draggable="true"]')) {
     node.scrollIntoView({ block: 'center', inline: 'center' });
     const box = node.getBoundingClientRect();
     if (!node.checkVisibility({ visibilityProperty: true }) || node.closest('.hidden') || (allowed !== '' && node.matches(allowed))) continue;

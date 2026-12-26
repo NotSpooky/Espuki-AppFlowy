@@ -50,23 +50,23 @@ core {time of RowId $row in Column $column} (Html of Never) {
   ]
 }.
 
-core {event RowId $row of FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+core {
+  event RowId $row on Day $day of FieldId $field in TableEditor $editor in Labels $labels
+} (Html of TableEvent) {
   editor $database → database.
   fields that show in editor → fields.
   $div [
     $class "event",
     $key (U8String of row),
     $draggable true,
-    $ondragstart (doing (TableAction [$dragged (Dragged [$row row])]))
+    $ondragstart (doing (TableAction [$dragged (Dragged [$row row])])),
+    $onclick (doing (TableAction [$rowOpened row])),
+    # Two presses are not for the day around it, which would get a new row.
+    $ondblclick (doing (TableAction [$dayChosen day])),
+    $oncontextmenu (opening (TablePanel [$row row]))
   ] [
-    $button [
-      $class "event-open",
-      $onclick (doing (TableAction [$rowOpened row])),
-      $oncontextmenu (opening (TablePanel [$row row]))
-    ] [
-      time of row in ((field field of database)! $column),
-      face of row in database with (fields keep {not ((_ $id) equals field)}) in labels
-    ]
+    time of row in ((field field of database)! $column),
+    face of row in database with (fields keep {not ((_ $id) equals field)}) in labels
   ]
 }.
 
@@ -104,7 +104,7 @@ core {day Day $day of FieldId $field in TableEditor $editor in Labels $labels} (
       $title (labels $newEvent),
       $onclick (doing (TableAction [$rowAddedOn day]))
     ] [drawing of "+"],
-    $div [$class "events"] (rows map {event _ of field in editor in labels})
+    $div [$class "events"] (rows map {event _ on day of field in editor in labels})
   ]
 }.
 
@@ -127,7 +127,7 @@ core {chosen day of FieldId $field in TableEditor $editor in Labels $labels} (Ht
       $true {
         group of [$p [] (labels $noEvents), $p [$class "quiet"] (labels $noEventsHint)]
       },
-      $false {group of (rows map {event _ of field in editor in labels})}
+      $false {group of (rows map {event _ on day of field in editor in labels})}
     ]
   ]
 }.

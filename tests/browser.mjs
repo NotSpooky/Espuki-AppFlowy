@@ -757,6 +757,107 @@ const tests = {
     assert.deepEqual(await boxes(), ['false', 'true', 'false']);
   },
 
+  async 'should tick the box of a card of a board or a calendar, and open or drag the card from everywhere else'(open) {
+    let page = await open();
+    const addBox = async () => {
+      await page.click('Add a new field');
+      await page.click('Checkbox');
+      await page.until("document.querySelector('.property .check') !== null", 'the box of the row');
+      for (let presses = 0; presses < 3 && await page.run("document.querySelector('dialog') !== null"); presses += 1) {
+        await page.press('Escape');
+        await page.pause(150);
+      }
+    };
+    const boxOf = (card) => `document.querySelectorAll('${card} .check')[0]`;
+    const isTicked = (card) => page.run(`${boxOf(card)}.ariaChecked`);
+    const isOpen = () => page.run("document.querySelector('.row-window') !== null");
+    const close = async () => {
+      await page.press('Escape');
+      await page.until("document.querySelector('dialog') === null", 'the cards again');
+    };
+    const cards = () => page.run("[...document.querySelectorAll('.group .cards')].map((group) => [...group.querySelectorAll('.card')].map((card) => `${card.querySelector('.card-title').textContent} ${card.querySelector('.check').ariaChecked}`).join())");
+
+    await page.add(BOARD, 'Work');
+    // A press on another field opens the row.
+    await page.click('css=.card .card-field');
+    await page.until("document.querySelector('.row-window') !== null", 'the row');
+    await addBox();
+    await page.until("document.querySelectorAll('.card .check').length === 3", 'a box on each card');
+    await page.click(await page.box(`${boxOf('.card')}.querySelector('.box')`));
+    await page.becomes(cards, ['', 'Card 1 true,Card 2 false,Card 3 false', '', ''], 'The first box should be ticked.');
+    assert.equal(await isOpen(), false);
+
+    // The card and its box are two stops for the keys, one after the other, and no one is inside another one.
+    assert.equal(await page.run("document.querySelectorAll(':is(button, [role=\"button\"], [role=\"checkbox\"]) :is(button, [role=\"button\"], [role=\"checkbox\"])').length"), 0);
+    const stop = () => page.run('[document.activeElement.role, document.activeElement.ariaLabel ?? document.activeElement.textContent]');
+    await page.run("document.querySelector('.card .card-open').focus()");
+    assert.deepEqual(await stop(), ['button', 'Card 1']);
+    await page.press('Tab');
+    assert.deepEqual(await stop(), ['checkbox', 'Checkbox']);
+    await page.press(' ');
+    await page.becomes(() => isTicked('.card'), 'false', 'The key should tick the box again.');
+    assert.deepEqual(await stop(), ['checkbox', 'Checkbox']);
+    await page.press('Tab', { shift: true });
+    await page.press('Enter');
+    await page.until("document.querySelector('.row-window') !== null", 'the row');
+    await close();
+    assert.deepEqual(await stop(), ['button', 'Card 1']);
+
+    // A drag moves the card and leaves its box as it is, from the box and from the title.
+    await page.drag(await page.box(boxOf('.card')), await page.first('.group', 2));
+    await page.becomes(cards, ['', 'Card 2 false,Card 3 false', 'Card 1 false', '']);
+    // On another card, it goes before that one.
+    await page.drag(await page.first('.card .card-title'), await page.box("document.querySelectorAll('.group')[2].querySelector('.card')"));
+    await page.becomes(cards, ['', 'Card 3 false', 'Card 2 false,Card 1 false', '']);
+    assert.equal(await isOpen(), false);
+
+    await page.click('Add a new page');
+    await page.click('css=dialog .actions li:nth-child(4) button');
+    await page.until("document.querySelector('dialog') === null && document.querySelector('.day') !== null", 'the calendar');
+    await page.hover('css=.day:nth-child(12)');
+    await page.click('css=.day:nth-child(12) .new-event');
+    await page.until("document.querySelector('.row-window') !== null", 'the new row');
+    await addBox();
+    await page.until("document.querySelector('.day .event .check') !== null", 'the box of the event');
+    // Two quick presses tick the box twice, and the day gets no new row, as it does with two presses beside the event.
+    const box = await page.box(boxOf('.day .event'));
+    await page.click(box);
+    await page.becomes(() => isTicked('.day .event'), 'true');
+    await page.click(box, { clickCount: 2 });
+    await page.becomes(() => isTicked('.day .event'), 'false');
+    assert.equal(await page.run("document.querySelectorAll('.day .event').length"), 1);
+    assert.equal(await isOpen(), false);
+    await page.drag(box, await page.first('.day', 13));
+    await page.becomes(() => page.run("[...document.querySelectorAll('.day')].map((day, place) => (day.querySelector('.event') ? place : null)).filter((place) => place !== null)"), [13], 'The event should be on the other day.');
+    assert.equal(await isTicked('.day .event'), 'false');
+    await page.click('css=.day .event .card-title');
+    await page.until("document.querySelector('.row-window') !== null", 'the row of the event');
+    await close();
+    // The next start opens the last page.
+    await page.add(DOCUMENT, 'Last');
+    await page.close();
+
+    page = await open(PHONE);
+    await page.click('css=button.only-small');
+    await page.until("document.querySelector('.tree.open')?.getBoundingClientRect().left === 0", 'the tree');
+    await page.click('css=.tree li:nth-child(3) .page-name');
+    await page.until("document.querySelector('.card') !== null", 'the board');
+    await page.run("document.querySelectorAll('.group')[2].scrollIntoView({ inline: 'end' })");
+    const touched = await page.box(boxOf('.card'));
+    assert(touched.bottom - touched.top >= 44 && touched.right - touched.left >= 44, 'The box should be high enough for a finger.');
+    const first = "document.querySelectorAll('.group')[2].querySelector('.card .check')";
+    await page.click(await page.box(first));
+    await page.becomes(cards, ['', 'Card 3 false', 'Card 2 true,Card 1 false', ''], 'A finger should tick the box.');
+    assert.equal(await isOpen(), false);
+    // The card of the group before is in the window too.
+    await page.run("document.querySelectorAll('.group')[2].scrollIntoView({ inline: 'center' })");
+    const { right, y } = await page.first('.card');
+    await page.dragAfterHolding(await page.box(first), { x: right - 5, y });
+    await page.becomes(cards, ['', 'Card 2 true,Card 3 false', 'Card 1 false', ''], 'A finger should move the card from its box.');
+    await page.click(await page.box("document.querySelectorAll('.group')[2].querySelector('.card .card-title')"));
+    await page.until("document.querySelector('.row-window') !== null", 'the row');
+  },
+
   async 'should have nothing over what a person presses'(open) {
     const check = async (page, name, allowed) => {
       await page.run(movementsEnd);

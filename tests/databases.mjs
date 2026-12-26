@@ -96,7 +96,7 @@ const tests = {
     await write(page, 0, 'Name', 'One "thing", = 1');
     await write(page, 1, 'Name', 'Two');
     await option(page, 1, 'Type', 'Tool');
-    page.cell(2, 'Done').querySelector('button').dispatch('click');
+    page.cell(2, 'Done').querySelector('.check').dispatch('click');
     await page.until(() => page.rows()[2] === '||☑', 'the checked box');
     page.press('New row', -1);
     await page.until(() => page.rows().length === 4 && page.cell(3, 'Name').querySelector('.cell-input'), 'a new row with the field of its title');
@@ -315,7 +315,7 @@ const tests = {
     const now = await withNew('Grid');
     const { page, folder } = now;
     for (const [row, name] of ['apple', 'banana', 'cherry'].entries()) await write(page, row, 'Name', name);
-    page.cell(2, 'Done').querySelector('button').dispatch('click');
+    page.cell(2, 'Done').querySelector('.check').dispatch('click');
     await page.until(() => page.rows()[2] === 'cherry||☑', 'the checked box');
     const title = () => page.dialog()?.getAttribute('aria-label');
     // A filter for the text of a name, from the panel of its group.

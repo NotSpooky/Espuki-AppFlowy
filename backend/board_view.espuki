@@ -94,7 +94,6 @@ core {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of 
   ]
 }.
 
-# The texts of a card: the title, and the other fields that have something.
 core {
   card RowId $row of Group $group in TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
@@ -107,19 +106,12 @@ core {
     $key (U8String of row),
     $draggable true,
     $ondragstart (doing (TableAction [$dragged (Dragged [$card [$row row, $group (group $key)]])])),
-    $ondrop (doing (TableAction [$droppedInGroup [$group (group $key), $before row]]))
+    $ondrop (doing (TableAction [$droppedInGroup [$group (group $key), $before row]])),
+    $onclick (doing (TableAction [$rowOpened row])),
+    $oncontextmenu (opening (TablePanel [$card [$row row, $group (group $key)]]))
   ] [
-    ((row row of database)! $cover) match [
-      $none {no html},
-      $some {
-        $div [$class "card-cover", $onclick (doing (TableAction [$rowOpened row]))] [cover _ in labels]
-      }
-    ],
-    $button [
-      $class "card-open",
-      $onclick (doing (TableAction [$rowOpened row])),
-      $oncontextmenu (opening (TablePanel [$card [$row row, $group (group $key)]]))
-    ] [face of row in database with fields in labels],
+    ((row row of database)! $cover) match [$none {no html}, $some {$div [$class "card-cover"] [cover _ in labels]}],
+    $div [$class "card-text"] [face of row in database with fields in labels],
     $button [
       $class ["icon", "card-menu"],
       $ariaLabel ([labels $moreActions, title] separated by ": "),

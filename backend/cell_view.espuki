@@ -154,14 +154,20 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
   ]
 }.
 
-core {box at CellPlace $place checked Boolean $isChecked called U8String $name} (Html of TableEvent) {
-  $button [
-    $class "check",
+# The box of a cell, with its name beside it when nothing else says it. Firefox does not drag a `button`, and a card moves with a
+# drag from its box too.
+core {
+  box at CellPlace $place checked Boolean $isChecked called U8String $name with the name beside it Boolean $showsName
+} (Html of TableEvent) {
+  $div [
+    $class ["check", "as-button"],
     $role "checkbox",
+    $tabindex 0,
     $ariaChecked isChecked,
     $ariaLabel name,
+    $onkeydown ((doing (TableAction [$switched place])) on key " "),
     $onclick (doing (TableAction [$switched place]))
-  ] [drawn box checked isChecked]
+  ] [drawn box checked isChecked, ($span [] name) when showsName]
 }.
 
 # The address of a cell, if a click on it is safe.

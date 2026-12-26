@@ -12,10 +12,12 @@ export function randomFrom(seed) {
   };
 }
 
+const isPressed = (node) => node.localName === 'button' || node.getAttribute?.('role') === 'checkbox';
+
 // Everything in a part of the page that a person can press, write in or drag.
 export function parts(node, found = []) {
   for (const child of node.childNodes) {
-    if (['button', 'input', 'select', 'textarea'].includes(child.localName) || child.getAttribute?.('draggable') === 'true') found.push(child);
+    if (isPressed(child) || ['input', 'select', 'textarea'].includes(child.localName) || child.getAttribute?.('draggable') === 'true') found.push(child);
     if (child.localName !== undefined) parts(child, found);
   }
   return found;
@@ -24,7 +26,7 @@ export function parts(node, found = []) {
 const formOf = (node) => (node === null || node.localName === 'form' ? node : formOf(node.parentNode));
 
 export function use(random, node, others) {
-  if (node.localName === 'button') {
+  if (isPressed(node)) {
     node.dispatch('click');
     if (node.getAttribute('type') === 'submit') formOf(node).dispatch('submit');
   } else if (node.localName === 'select') {
@@ -42,6 +44,8 @@ export function use(random, node, others) {
     if (type in texts || type === 'number' || random(2) === 0) node.dispatch('change');
     if (random(2) === 0) node.dispatch('focusout');
     if (random(3) === 0) formOf(node)?.dispatch('submit');
+  } else if (random(3) === 0) {
+    node.dispatch('click');
   } else {
     node.dispatch('dragstart', { dataTransfer: new Clipboard() });
     others[random(others.length)].dispatch('drop');

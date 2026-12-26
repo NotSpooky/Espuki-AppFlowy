@@ -75,25 +75,51 @@ core {icon of the row RowId $row in Database $database} (Html of Never) {
   ((row row of database)! $icon) match [$none {no html}, $some {$span [$class "row-icon"] [drawing of _]}]
 }.
 
-# The texts of a row on a card: its title, and the other fields that have something.
+core {RowId $row is ticked in Column $column} Boolean {(cell of row in column) equals (Cell [$checkbox true])}.
+
+# The title of a row, for a list or a card.
+core {title of the row RowId $row in Database $database in Labels $labels} (Html of Never) {
+  ((row row of database)! $times) → times.
+  text of row with times in ((field (database $primary) of database)! $column) → title.
+  $strong [$class ["card-title", "quiet" when (title equals "")]] [
+    icon of the row row in database,
+    text ((title equals "") match [$true {labels $untitled}, $false {title}])
+  ]
+}.
+
+# What a card says of a row: its title, and the other fields that have something. A press anywhere on the card opens the row, and the
+# title does it with the keys. Only a box does something else, as in the original, so it always shows.
 core {
   face of RowId $row in Database $database with (List of GridField) $fields in Labels $labels
-} (Html of Never) {
-  database $primary → primary.
+} (Html of TableEvent) {
   ((row row of database)! $times) → times.
-  text of row with times in ((field primary of database)! $column) → title.
+  doing (TableAction [$rowOpened row]) → opening.
   group of [
-    $strong [$class ["card-title", "quiet" when (title equals "")]] [
-      icon of the row row in database,
-      text ((title equals "") match [$true {labels $untitled}, $false {title}])
-    ],
+    # Firefox does not drag a `button`.
+    $div [
+      $class "card-open",
+      $role "button",
+      $tabindex 0,
+      $onkeydown [opening on key "Enter", opening on key " "]
+    ] [title of the row row in database in labels],
     group of (fields map {
       _ → given.
+      given $id → id.
       given $seen → column.
-      text of row with times in column → words.
-      (((given $id) equals primary) or (words equals "")) match [
+      ((kind of column) equals (FieldKind [$checkbox nothing])) → isBox.
+      (((text of row with times in column) equals "") and (not isBox)) → isEmpty.
+      ((id equals (database $primary)) or isEmpty) match [
         $true {no html},
-        $false {$span [$class "card-field"] [shown cell of row in column of database]}
+        $false {
+          $div [$class "card-field"] [
+            isBox match [
+              $true {
+                box at (CellPlace [$row row, $field id]) checked (row is ticked in column) called (name of (given $field) in labels) with the name beside it true
+              },
+              $false {shown cell of row in column of database}
+            ]
+          ]
+        }
       ]
     })
   ]
@@ -148,7 +174,7 @@ core {
   (place $field) equals (database $primary) → isTitle.
   ((kind of column) equals (FieldKind [$checkbox nothing])) match [
     $true {
-      box at place checked ((cell of row in column) equals (Cell [$checkbox true])) called name
+      box at place checked (row is ticked in column) called name with the name beside it false
     },
     $false {
       group of [

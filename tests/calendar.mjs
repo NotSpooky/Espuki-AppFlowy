@@ -76,7 +76,7 @@ const tests = {
       await page.until(() => titles(day(page, 8)).length === 1, 'the row a week later');
       assert.deepEqual(titles(day(page, 1)), []);
       // A person who cannot drag changes the date on the page of the row.
-      day(page, 8).querySelector('.event-open').dispatch('click');
+      day(page, 8).querySelector('.card-open').dispatch('click');
       await page.until(() => page.field('Title'), 'the page of the row');
       page.all('.property')[0].querySelector('.value').querySelector('button').dispatch('click');
       await page.until(() => page.dialog(), 'the panel of the date');
