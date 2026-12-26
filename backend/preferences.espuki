@@ -2,7 +2,7 @@
 # preference that the person did not choose is nothing, and the app decides it.
 import "color_themes.espuki" only [OwnTheme, ThemeName].
 
-import "fonts.espuki" only [{font named _}, FontName].
+import "fonts.espuki" only [OwnFont, {font named _}, FontName].
 
 import "emojis.espuki" only [SkinTone].
 
@@ -187,6 +187,8 @@ Struct [
   $theme Theme?,
   $colors ColorTheme?,
   $ownThemes (List of OwnTheme),
+  # The ones that came from Google, whose files are beside the workspaces.
+  $ownFonts (List of OwnFont),
   # The code of a language of `spoken_languages.espuki`.
   $language U8String?,
   # The name of a family of letters that the device has.
@@ -220,6 +222,7 @@ core {no preferences} Preferences {
     $theme nothing,
     $colors nothing,
     $ownThemes [],
+    $ownFonts [],
     $language nothing,
     $font nothing,
     $textSize nothing,
@@ -244,6 +247,8 @@ Sum [
   $theme Theme,
   $colors ColorTheme,
   $themeAdded OwnTheme,
+  $fontAdded OwnFont,
+  $fontRemoved FontName,
   $themeRemoved ThemeName,
   $language U8String,
   $font U8String,
@@ -286,6 +291,12 @@ core {usual width of the tree} NaturalNumber {268}.
 core {Preferences $preferences without the keys of ShortcutName $name} Preferences {
   preferences with [$shortcuts ((preferences $shortcuts) keep {not ((_ $name) equals name)})]
 }.
+
+core {Preferences $preferences without the own font FontName $name} Preferences {
+  preferences with [$ownFonts ((preferences $ownFonts) keep {not ((_ $name) equals name)})]
+}.
+
+core {own font FontName $name of Preferences $preferences} OwnFont? {first of (preferences $ownFonts) where {(_ $name) equals name}}.
 
 core {Preferences $preferences without the theme ThemeName $name} Preferences {
   preferences with [$ownThemes ((preferences $ownThemes) keep {not ((_ $name) equals name)})]
@@ -334,6 +345,19 @@ core {Preferences $preferences after PreferenceChange $change} Preferences {
       _ → name.
       preferences without the theme name → left.
       ((left $colors) equals (ColorTheme [$own name])) match [$true {left with [$colors nothing]}, $false {left}]
+    },
+    # The new one is the font of the documents.
+    $fontAdded {
+      _ → added.
+      (preferences without the own font (added $name)) with [
+        $ownFonts (((preferences without the own font (added $name)) $ownFonts) followed by [added]),
+        $font (added $name)
+      ]
+    },
+    $fontRemoved {
+      _ → name.
+      preferences without the own font name → left.
+      ((left $font) equals name) match [$true {left with [$font nothing]}, $false {left}]
     },
     $language {preferences with [$language _]},
     $font {preferences with [$font (font named _)]},

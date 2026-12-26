@@ -3,6 +3,7 @@
 // @contract language-words
 
 import { dayWords } from './days.js';
+import { offer, use } from './fonts.js';
 
 // The name of a family can have spaces, but `system-ui` is no name.
 export const familyOf = (font) => (/^[a-z-]+$/i.test(font) ? font : `"${font}"`);
@@ -38,8 +39,10 @@ export default function draw(element, first, send) {
     }
   }
 
-  function update({ language: wanted = null, font = null, textSize, pageWidth, caretColor = null, selectionColor = null, theme = null }) {
+  function update({ language: wanted = null, font = null, textSize, pageWidth, caretColor = null, selectionColor = null, theme = null, fonts = [] }) {
     paint(theme);
+    offer(fonts);
+    use(font);
     chosen('--text-font', font === null ? null : familyOf(font));
     chosen('--caret-color', caretColor);
     chosen('--selection-color', selectionColor);

@@ -11,6 +11,7 @@
 // @contract editor-messages
 
 import { copied, pasted } from './clipboard.js';
+import { use } from './fonts.js';
 import { linesInSight, painterOfCode } from './code.js';
 import { dayWriter, timeWriter } from './days.js';
 import { fromStart, wayOf } from './direction.js';
@@ -243,7 +244,10 @@ export default function draw(element, first, send, placePart) {
     if (classes.length > 0) node.setAttribute('class', [node.getAttribute('class'), ...classes].join(' '));
     if (style.color?.own) node.style.setProperty('color', style.color.own);
     if (style.background?.own) node.style.setProperty('background', style.background.own);
-    if (style.font) node.style.setProperty('font-family', familyOf(style.font));
+    if (style.font) {
+      use(style.font);
+      node.style.setProperty('font-family', familyOf(style.font));
+    }
     if (style.size) node.style.setProperty('font-size', `${style.size}px`);
   }
 

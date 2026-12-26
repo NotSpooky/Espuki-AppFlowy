@@ -1,4 +1,6 @@
 # The settings of a person: the look of the app, its language, the letters of the documents, the dates and the shortcuts.
+import "google_fonts.espuki" only [{google fonts for _}].
+
 import "json" only [Json].
 
 import "color_themes.espuki" only [{largest file of a theme}, ThemePicker, ThemeProblem, OwnTheme].
@@ -89,6 +91,34 @@ core {theme from files after ThemeProblem? $problem in Labels $labels} (Html of 
   ]
 }.
 
+# --- Fonts of Google ---
+
+core {fonts from the web with U8String $letters in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $device) $preferences → preferences.
+  (preferences $ownFonts) map {_ $name} → own.
+  dialog (labels $googleFonts) in labels closed by (opening of dialog (Dialog [$settings nothing])) around [
+    $input [
+      $class "search",
+      $value letters,
+      $ariaLabel (labels $searchFonts),
+      $placeholder (labels $searchFonts),
+      $autofocus true,
+      $autocomplete "off",
+      $spellcheck "false",
+      $oninput (with text {opening of dialog (Dialog [$googleFonts _])})
+    ] [],
+    $p [$class "quiet"] ((app asks no site) match [$true {labels $sitesAreOff}, $false {labels $googleFontsHint}]),
+    ($ul [$class ["actions", "fonts"]] ((google fonts for letters) map {
+      _ → name.
+      action (U8String of name) shown as ((own contains name) match [$true {"✓"}, $false {"⤓"}]) sending ((own contains name) match [
+        $true {preferring (PreferenceChange [$font (U8String of name)])},
+        $false {AppEvent [$wantedFont name]}
+      ])
+    })) when (not (app asks no site))
+  ]
+}.
+
 # --- Documents ---
 
 # A number that a person changes by dragging, or with the arrows. A text that is no number leaves it as it was.
@@ -149,7 +179,13 @@ core {documents with Preferences $preferences in Labels $labels} (Html of AppEve
         $onchange (with text {preferring (PreferenceChange [$font _])})
       ] []
     ],
-    $datalist [$id "known-fonts"] ((known fonts) map {$option [$value (U8String of _)] (U8String of _)}),
+    $datalist [$id "known-fonts"] (((known fonts) followed by ((preferences $ownFonts) map {_ $name})) map {$option [$value (U8String of _)] (U8String of _)}),
+    $ul [$class "actions"] [
+      action (labels $googleFonts) shown as "⤓" sending (opening of dialog (Dialog [$googleFonts ""])),
+      group of ((preferences $ownFonts) map {
+        action ([labels $deleteFont, U8String of (_ $name)] separated by ": ") shown as "🗑" sending (AppEvent [$removedFont (_ $name)])
+      })
+    ],
     slider (labels $textSize) at ((preferences $textSize) or (usual text size)) from 8 to 24 by 1 sending {PreferenceChange [$textSize _]},
     slider (labels $pageWidth) at ((preferences $pageWidth) or (usual page width)) from 480 to 1920 by 40 sending {PreferenceChange [$pageWidth _]},
     color (labels $caretColor) at (preferences $caretColor) sending {PreferenceChange [$caretColor _]},

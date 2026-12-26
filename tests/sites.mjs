@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { Clipboard } from './tools/dom.mjs';
 import { inNewPage, runTests } from './tools/app.mjs';
 import { page as answer, sentTo, startSites } from './tools/sites.mjs';
+import { eventually } from './tools/waiting.mjs';
 
 const [, , program, client] = process.argv;
 assert(program && client, 'Write the paths of both programs.');
@@ -35,6 +36,19 @@ const pages = {
   'example.com/away': () => sentTo('https://inside.example.com/secret'),
   'www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=abc%26t=1': () => answer(JSON.stringify({ title: 'A film', author_name: 'Somebody', thumbnail_url: 'https://example.com/pictures/one.png', html: '<iframe></iframe>' }), { type: 'application/json' }),
 };
+// Fonts for the tests: Node.js cannot draw letters, so their bytes only start as the ones of a font.
+const letters = (start) => Buffer.concat([Buffer.from([0, 1, 0, 0]), Buffer.from(start)]);
+const face = (weight, style, name) => `@font-face { font-family: 'Lato'; font-style: ${style}; font-weight: ${weight}; src: url(https://fonts.gstatic.com/s/${name}.ttf) format('truetype'); }\n`;
+Object.assign(pages, {
+  'fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400;1,700&display=swap': () => answer(face(400, 'normal', 'plain') + face(700, 'normal', 'bold'), { type: 'text/css' }),
+  'fonts.googleapis.com/css2?family=Lobster:ital,wght@0,400;0,700;1,400;1,700&display=swap': () => answer('no', { status: '400 Bad Request' }),
+  'fonts.googleapis.com/css2?family=Lobster&display=swap': () => answer(face(400, 'normal', 'plain'), { type: 'text/css' }),
+  'fonts.googleapis.com/css2?family=Broken:ital,wght@0,400;0,700;1,400;1,700&display=swap': () => answer(face(400, 'normal', 'page'), { type: 'text/css' }),
+  'fonts.gstatic.com/s/plain.ttf': () => answer(letters('plain'), { type: 'font/ttf' }),
+  'fonts.gstatic.com/s/bold.ttf': () => answer(letters('bold'), { type: 'font/ttf' }),
+  'fonts.gstatic.com/s/page.ttf': () => answer('<html>'),
+});
+
 const world = () => startSites(({ host, target }) => pages[host + target]?.() ?? answer('no', { status: '404 Not Found' }));
 
 async function inPage(act) {
@@ -222,6 +236,70 @@ const tests = {
       assert.equal(page.all('video')[0].getAttribute('src'), 'https://video.example.com/film.mp4');
       // The page asks for a video by itself, and the program never does.
       assert.equal(sites.asked.length, 0);
+    });
+  },
+
+  async 'should get a font of Google once, when the person chooses it'() {
+    const sites = await world();
+    // The letters after the start of each file, with the look that the page gives them.
+    const loaded = () => [...globalThis.document.fonts].map(({ family, bytes, weight, style }) => [family, Buffer.from(bytes).subarray(4).toString(), weight, style].join(' '));
+    await inNewPage(program, async (page, writer, folder) => {
+      page.press('Settings');
+      await page.until(() => page.offers('Fonts of Google'), 'the settings');
+      page.press('Fonts of Google');
+      await page.until(() => page.field('Name of a font'), 'the names');
+      page.fill('Name of a font', 'lato');
+      await page.until(() => page.offers('Lato') && !page.offers('Inter'), 'the names with these letters');
+      assert.equal(sites.asked.length, 0);
+      page.press('Lato');
+      await page.until(() => page.field('Font Family')?.value === 'Lato', 'the font in the settings');
+      assert.deepEqual(sites.asked.map(({ host }) => host), ['fonts.googleapis.com', 'fonts.gstatic.com', 'fonts.gstatic.com']);
+      await page.until(() => loaded().length === 2, 'the letters in the page');
+      assert.deepEqual(loaded(), ['Lato plain 400 normal', 'Lato bold 700 normal']);
+      assert.equal((await readdir(join(folder, 'fonts'))).length, 2);
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no settings');
+    }, { variables: sites.variables, async reopen(page) {
+      await page.settled();
+      assert.equal(sites.asked.length, 3);
+    } });
+    sites.close();
+  },
+
+  async 'should get a font with only one form, and delete it again'() {
+    await inPage(async (page, writer, folder, sites) => {
+      page.press('Settings');
+      await page.until(() => page.offers('Fonts of Google'), 'the settings');
+      page.press('Fonts of Google');
+      await page.until(() => page.offers('Lobster'), 'the names');
+      page.press('Lobster');
+      await page.until(() => page.field('Font Family')?.value === 'Lobster', 'the font in the settings');
+      assert.equal(sites.asked.length, 3);
+      page.press('Delete font: Lobster');
+      await page.until(() => page.field('Font Family').value === '', 'the usual font');
+      await eventually(async () => (await readdir(join(folder, 'fonts'))).length === 0);
+      assert.deepEqual(await readdir(join(folder, 'fonts')), []);
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no settings');
+    });
+  },
+
+  async 'should not take as a font what is none'() {
+    await inPage(async (page, writer, folder) => {
+      page.press('Settings');
+      await page.until(() => page.offers('Fonts of Google'), 'the settings');
+      page.press('Fonts of Google');
+      await page.until(() => page.field('Name of a font'), 'the names');
+      page.fill('Name of a font', 'Broken');
+      await page.until(() => page.offers('Broken'), 'the name as the person wrote it');
+      page.press('Broken');
+      await page.until(() => page.has('The app cannot read what this site sent: Broken (fonts.googleapis.com)'), 'the reason');
+      assert(!(await readdir(folder)).includes('fonts'));
+      // The first one is the one of the notice.
+      page.press('Close', -1);
+      await page.until(() => page.offers('Fonts of Google'), 'the settings again');
+      page.press('Close', -1);
+      await page.until(() => !page.dialog(), 'no settings');
     });
   },
 

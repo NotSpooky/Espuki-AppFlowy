@@ -44,6 +44,7 @@ import "spoken_languages.espuki" only [{labels of _}, {no words}, LanguageWords]
 import "moving_data.espuki" only [{move the data of _ from _ to _}].
 
 import "kept_files.espuki" only [
+  {file for font _ in _},
   {arriving file in _},
   {file for _ in _},
   {file for media _ in _},
@@ -81,7 +82,7 @@ import "transfers.espuki" only [
   {files in the text _}
 ].
 
-import "media.espuki" only [{file name from _}, FileName].
+import "media.espuki" only [{_ is a font}, {file name from _}, FileName].
 
 import "document.espuki" only [{document of _}, {trees of _}].
 
@@ -433,7 +434,7 @@ shell {
     },
     $load {
       _ → wanted.
-      read (bytes in a part) bytes of (file for media (wanted $file) in folder) from (start of the part (wanted $place)) → range.
+      read (bytes in a part) bytes of (place of (wanted $file) in folder or home) from (start of the part (wanted $place)) → range.
       done (app with the part wanted having (what range has))
     },
     $moveData {
@@ -472,14 +473,23 @@ shell {
       async {send (site event (news of errand on (network of home))) to browser.}.
       done app
     },
+    $forgetFonts {
+      forget fonts _ in home.
+      done app
+    },
     $keepBytes {
       _ → given.
-      (note the files (only (file to keep given)) in folder) match [
-        $failed {failed _},
-        $saved {
-          (receive (bytes to keep given) as the first true in (file for media (file to keep given) in folder)) match [
+      ((file to keep given) is a font) match [
+        $true {
+          make the folders (folders down to (path of fonts in home)).
+          result of app after (keep (bytes to keep given) in (place of (file to keep given) in folder or home))
+        },
+        $false {
+          (note the files (only (file to keep given)) in folder) match [
             $failed {failed _},
-            $saved {result of app after (flush (file for media (file to keep given) in folder))}
+            $saved {
+              result of app after (keep (bytes to keep given) in (place of (file to keep given) in folder or home))
+            }
           ]
         }
       ]
@@ -493,6 +503,32 @@ shell {
 }.
 
 core {folder answer DesktopAnswer $answer} AppEvent {AppEvent [$gotFolder answer]}.
+
+# Where a file is that the page wants: in the open workspace, or beside all of them when it is a font.
+core {place of FileName $file in DataFolder $folder or Home $home} KeptFile {
+  (file is a font) match [
+    $true {file for font file in (home $base)},
+    $false {file for media file in folder}
+  ]
+}.
+
+core {path of fonts in Home $home} U8String {[U8String of (home $base), "fonts"] separated by "/"}.
+
+# The whole of a new file, which is on the disk when this ends.
+shell {keep (byte list) $bytes in KeptFile $file} SaveResult {
+  (receive bytes as the first true in file) match [$failed {failure _}, $saved {flush file}]
+}.
+
+# A font that stays, because the system refuses to delete it, does no harm.
+shell {forget fonts (List of FileName) $files in Home $home} Nothing {
+  (first of files) match [
+    $none {nothing},
+    $some {
+      (forget (place of _ in (home $folder) or home)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      forget fonts (rest of files) in home
+    }
+  ]
+}.
 
 core {site event SiteNews $news} AppEvent {AppEvent [$gotNews news]}.
 

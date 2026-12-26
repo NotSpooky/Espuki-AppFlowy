@@ -1,0 +1,115 @@
+# The fonts of Google, which the app gets when a person chooses one: the names that it offers, the address that has the list of the files
+# of a font, and what that list says. `site_errands.espuki` brings the files, which then stay on this computer.
+#
+# The request is the one of the public documentation of the service (CSS API v2). A client without a name that it knows gets whole
+# files of TrueType, and any other one gets parts of each font in WOFF2, for some letters each. Both work here.
+import "algorithms" only [{_ taken while _}].
+
+import "fonts.espuki" only [FontWeight, FontName, {font named _}].
+
+import "optionals" only [{_ or _}, {values in _}].
+
+import "site_addresses.espuki" only [SiteAddress, {site address in _}].
+
+import "streams" only [{byte list}].
+
+import "texts" only [{_ has the text _}, {lowercase of _}, {trimmed _}].
+
+# A file of a font: how thick its letters are, whether they lean, which letters it has when not all of them, and its address.
+Struct [$weight FontWeight, $isItalic Boolean, $range U8String?, $address SiteAddress] → GoogleFace.
+
+# --- The names ---
+
+# Some that many people use, for every kind of text. A person can also write the name of any other one.
+core {names of google fonts} (List of FontName) {
+  "Abril Fatface,Alegreya,Alegreya Sans,Amatic SC,Anton,Archivo,Archivo Narrow,Arimo,Arvo,Asap,Assistant,Atkinson Hyperlegible,Barlow,Barlow Condensed,Bebas Neue,Be Vietnam Pro,Bitter,Cabin,Cairo,Cardo,Catamaran,Caveat,Chivo,Comfortaa,Comic Neue,Cormorant Garamond,Courier Prime,Crimson Pro,Crimson Text,DM Mono,DM Sans,DM Serif Display,Dancing Script,Domine,Dosis,EB Garamond,Exo 2,Figtree,Fira Code,Fira Sans,Fjalla One,Frank Ruhl Libre,Fraunces,Gelasio,Heebo,Hind,IBM Plex Mono,IBM Plex Sans,IBM Plex Serif,Inconsolata,Indie Flower,Instrument Sans,Inter,Inter Tight,JetBrains Mono,Josefin Sans,Jost,Kalam,Kanit,Karla,Lato,Lexend,Libre Baskerville,Libre Franklin,Lilita One,Literata,Lobster,Lora,Manrope,Merriweather,Merriweather Sans,Montserrat,Mukta,Mulish,Nanum Gothic,Neuton,Noto Naskh Arabic,Noto Sans,Noto Sans Arabic,Noto Sans Hebrew,Noto Sans JP,Noto Sans KR,Noto Sans Mono,Noto Sans SC,Noto Sans TC,Noto Sans Thai,Noto Serif,Noto Serif JP,Nunito,Nunito Sans,Old Standard TT,Open Sans,Orbitron,Oswald,Outfit,Oxygen,PT Mono,PT Sans,PT Serif,Pacifico,Patrick Hand,Playfair Display,Plus Jakarta Sans,Poppins,Prompt,Public Sans,Quicksand,Raleway,Red Hat Display,Roboto,Roboto Condensed,Roboto Flex,Roboto Mono,Roboto Slab,Rubik,Sarabun,Satisfy,Shadows Into Light,Signika,Slabo 27px,Sora,Source Code Pro,Source Sans 3,Source Serif 4,Space Grotesk,Space Mono,Spectral,Tajawal,Teko,Tinos,Titillium Web,Ubuntu,Ubuntu Mono,Urbanist,Varela Round,Vollkorn,Work Sans,Yanone Kaffeesatz,Zilla Slab" split by "," → names.
+  names map {(font named _)!}
+}.
+
+# The names with some letters, and the letters themselves when they are the name of another font.
+core {google fonts for U8String $letters} (List of FontName) {
+  lowercase of (trimmed letters) → wanted.
+  (names of google fonts) keep {(lowercase of (U8String of _)) has the text wanted} → found.
+  (font named (trimmed letters)) match [
+    $none {found},
+    $some {
+      _ → own.
+      (found any {(lowercase of (U8String of _)) equals wanted}) match [$true {found}, $false {found followed by [own]}]
+    }
+  ]
+}.
+
+# --- What Google answers ---
+
+# The address with the list of the files, in the four forms that a document can show, or only in the usual one, because a font
+# without one of them has no list for the four.
+core {address of FontName $name in four forms Boolean $isWhole} SiteAddress {
+  ((U8String of name) split by " ") separated by "+" → family.
+  isWhole match [$true {":ital,wght@0,400;0,700;1,400;1,700"}, $false {""}] → forms.
+  (site address in (["https://fonts.googleapis.com/css2?family=", family, forms, "&display=swap"] separated by ""))!
+}.
+
+core {value of U8String $property in U8String $rule} U8String? {
+  (rule split by ";") map {_ split by ":"} → parts.
+  (first of parts where {(lowercase of (trimmed (_ at 0))) equals property}) match [$none {nothing}, $some {trimmed ((_ without first 1) separated by ":")}]
+}.
+
+# The address in `url(https://...) format('truetype')`. The files of Google are only at one site.
+core {file in U8String $source} SiteAddress? {
+  source split by "url(" → parts.
+  ((length of parts) greater than 1) match [
+    $false {nothing},
+    $true {
+      (List of Char) of "'\" " → quotes.
+      (((List of Char) of (parts at 1)) taken while {not (_ equals (Char of ")"))}) keep {not (quotes contains _)}; U8String of _ → address.
+      (site address in address) match [
+        $none {nothing},
+        $some {((_ $host) equals "fonts.gstatic.com") match [$true {_}, $false {nothing}]}
+      ]
+    }
+  ]
+}.
+
+core {face in U8String $rule} GoogleFace? {
+  ((value of "src" in rule) match [$none {nothing}, $some {file in _}]) match [
+    $none {nothing},
+    $some {
+      _ → address.
+      ((value of "font-weight" in rule) or "400") split by " " → weights.
+      ((NaturalNumber from (weights at 0)) match [
+        $none {nothing},
+        $some {(FontWeight of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
+      ]) → (FontWeight?) weight.
+      GoogleFace [
+        $weight (weight or (FontWeight of 400)),
+        $isItalic (((value of "font-style" in rule) or "normal") equals "italic"),
+        $range (value of "unicode-range" in rule),
+        $address address
+      ]
+    }
+  ]
+}.
+
+# The files that a list of Google names, at most 60 of them. A font with more has many letters, and the first ones of the list are
+# not the ones of Latin.
+core {faces in U8String $sheet} (List of GoogleFace) {
+  (sheet split by "@font-face") without first 1 → rules.
+  values in (rules map {
+    _ split by "{" → parts.
+    ((length of parts) greater than 1) match [$false {nothing}, $true {face in (((parts at 1) split by "}") at 0)}]
+  }) → faces.
+  last 60 of faces
+}.
+
+# Whether some bytes are the start of a file with a font: TrueType, OpenType, WOFF or WOFF2.
+core {(byte list) $bytes are a font} Boolean {
+  [
+    [0, 1, 0, 0],
+    [116, 114, 117, 101],
+    [79, 84, 84, 79],
+    [119, 79, 70, 70],
+    [119, 79, 70, 50]
+  ] → starts.
+  (first 4 of bytes) map {Integer of _} → start.
+  starts any {_ equals start}
+}.

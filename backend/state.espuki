@@ -1,12 +1,14 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "fonts.espuki" only [FontFace, OwnFont, FontName].
+
 import "site_addresses.espuki" only [{site address in _}].
 
 import "site_pages.espuki" only [PageDescription].
 
 import "sites.espuki" only [SiteProblem].
 
-import "site_errands.espuki" only [SiteErrand, SiteNews].
+import "site_errands.espuki" only [CameFace, SiteErrand, SiteNews].
 
 import "desktop.espuki" only [DesktopMessage, DesktopAnswer].
 
@@ -99,7 +101,14 @@ import "spoken_languages.espuki" only [
   LanguageWords
 ].
 
-import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
+import "preferences.espuki" only [
+  {own font _ of _},
+  {no preferences},
+  {_ after _},
+  Theme,
+  PreferenceChange,
+  Preferences
+].
 
 import "known_workspaces.espuki" only [
   {_ of _},
@@ -175,7 +184,13 @@ import "exchange.espuki" only [
   ExportedFile
 ].
 
-import "media.espuki" only [{new file _ as _ after _}, {media type of _}, {_ is an image}, FileName].
+import "media.espuki" only [
+  MediaType,
+  {new file _ as _ after _},
+  {media type of _},
+  {_ is an image},
+  FileName
+].
 
 import "streams" only [{byte list}].
 
@@ -412,6 +427,8 @@ Sum [
   $settings Nothing,
   # Where a person brings a theme, and why the app did not take the last one.
   $theme ThemeProblem?,
+  # The fonts of Google, with what the person writes to find one.
+  $googleFonts U8String,
   $shortcuts Nothing,
   # The forms of a file, and then the file for the person.
   $export (Struct [$page PageId, $file ExportedFile?]),
@@ -642,6 +659,9 @@ Sum [
   $answeredMessage Json,
   # What a site answered.
   $gotNews SiteNews,
+  # A font of Google that the app does not have yet, and one that it no longer needs.
+  $wantedFont FontName,
+  $removedFont FontName,
   # Takes the workspace from the page that has it, also when that one has changes that it could not save.
   $tookOver Nothing,
   $tookOverAnyway Nothing
@@ -697,6 +717,7 @@ Sum [
   $askSite SiteErrand,
   # Writes a file of the person whose bytes came from a site.
   $keepBytes (Struct [$file FileName, $bytes (byte list)]),
+  $forgetFonts (List of FileName),
   # Messages of the system, one after another.
   $say (List of DesktopMessage)
 ] → Task.
@@ -2050,6 +2071,7 @@ core {App $app accepting its dialog} App {
       $restoreAll,
       $settings,
       $theme,
+      $googleFonts,
       $shortcuts,
       $cover,
       $export,
@@ -2087,6 +2109,7 @@ core {App $app searching U8String $text} App {
       $restoreAll,
       $settings,
       $theme,
+      $googleFonts,
       $shortcuts,
       $cover,
       $export,
@@ -3200,6 +3223,21 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $closedReminders {(app with [$came []]) alone},
     $gotNews {app after the news _ at moment},
+    $wantedFont {
+      _ → name.
+      app $labels → labels.
+      (app asks no site) match [
+        $true {(app telling (labels $sitesAreOff)) alone},
+        $false {
+          (app telling ([labels $askingFont, U8String of name] separated by "")) alone; _ and then (Task [$askSite (SiteErrand [$font name])])
+        }
+      ]
+    },
+    $removedFont {
+      _ → name.
+      (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}] → files.
+      (app preferring (PreferenceChange [$fontRemoved name])) alone; _ and then (Task [$forgetFonts files])
+    },
     $answeredMessage {(value of SystemAnswer in _) match [$none {app alone}, $some {app after _}]}
   ]
 }.
@@ -3978,8 +4016,49 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
           ]
         }
       ]
+    },
+    $font {
+      _ → got.
+      got $name → name.
+      (got $result) match [
+        $failed {
+          (app telling (_ of the site ([U8String of name, " (fonts.googleapis.com)"] separated by "") in labels)) alone
+        },
+        $succeeded {app with the files _ of the font name}
+      ]
     }
   ]
+}.
+
+# The app with the files of a font that came, which are on the disk before the preferences name them.
+core {App $app with the files (List of CameFace) $came of the font FontName $name} Step {
+  app $names → names.
+  (came numbered) map {
+    [
+      $face ((_ $item) $face),
+      $bytes ((_ $item) $bytes),
+      $file (new file (_ $index) as (MediaType [$font nothing]) after names)
+    ]
+  } → named.
+  OwnFont [
+    $name name,
+    $faces (named map {
+      _ → each.
+      each $face → face.
+      FontFace [
+        $file (each $file),
+        $weight (face $weight),
+        $isItalic (face $isItalic),
+        $range (face $range)
+      ]
+    })
+  ] → font.
+  app with [$names (names after giving (length of came)), $notice nothing] → later.
+  (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}] → before.
+  ((later preferring (PreferenceChange [$fontAdded font])) with [$dialog (Dialog [$settings nothing])]) alone → step.
+  named fold from (step and then (Task [$forgetFonts before])) {
+    (_ $accumulated) after first (Task [$keepBytes [$file ((_ $item) $file), $bytes ((_ $item) $bytes)]])
+  }
 }.
 
 core {

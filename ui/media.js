@@ -46,10 +46,21 @@ export function load(name, tell = null) {
   return file.promise;
 }
 
+// The bytes of a file, for what takes no address. The page does not keep them after that.
+export async function bytesOfFile(name) {
+  const address = await load(name);
+  if (address === null) return null;
+  const { blob } = files.get(name);
+  const bytes = await blob.arrayBuffer();
+  URL.revokeObjectURL(address);
+  files.delete(name);
+  return bytes;
+}
+
 // Frees the files that nothing shows any more.
 export function release(isShown) {
   for (const [name, file] of files) {
-    if (!file.address || isShown(name)) continue;
+    if (!file.address || name.endsWith('.font') || isShown(name)) continue;
     URL.revokeObjectURL(file.address);
     files.delete(name);
   }
@@ -85,7 +96,8 @@ function receive({ part = null, taken: nowTaken = null, stopped: nowStopped = nu
     file.parts.push(new Blob([bytesOf(data)]));
     if (size > 0) for (const tell of file.listeners) tell(Math.floor((Math.min((place + 1) * PART, size) * 100) / size));
     if (isLast) {
-      file.address = URL.createObjectURL(new Blob(file.parts, { type }));
+      file.blob = new Blob(file.parts, { type });
+      file.address = URL.createObjectURL(file.blob);
       file.type = type;
       file.parts = [];
       file.resolve(file.address);

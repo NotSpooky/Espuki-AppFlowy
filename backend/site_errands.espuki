@@ -1,6 +1,10 @@
 # What a person can want from a site, and what comes back: for now the preview of a link. The state gives an errand only after an
 # action of the person, and the answer comes later as an event.
 
+import "google_fonts.espuki" only [{faces in _}, {address of _ in four forms _}, {_ are a font}, GoogleFace].
+
+import "fonts.espuki" only [FontName].
+
 import "identifiers.espuki" only [BlockId].
 
 import "json" only [{text of _}, {members of _}, Json, {json value of _}].
@@ -24,13 +28,21 @@ import "streams" only [{byte list}].
 
 import "texts" only [{lowercase of _}, {_ has the text _}].
 
-Sum [$preview (Struct [$block BlockId, $address SiteAddress])] → SiteErrand.
+Sum [
+  $preview (Struct [$block BlockId, $address SiteAddress]),
+  # A font of Google.
+  $font FontName
+] → SiteErrand.
+
+# A file of a font as it came.
+Struct [$face GoogleFace, $bytes (byte list)] → CameFace.
 
 # What a page said about itself, with the bytes of its image, or why the image did not come.
 Struct [$description PageDescription, $image (byte list)?, $imageProblem SiteProblem?] → SitePreview.
 
 Sum [
-  $preview (Struct [$block BlockId, $host U8String, $result (Result of SitePreview or SiteProblem)])
+  $preview (Struct [$block BlockId, $host U8String, $result (Result of SitePreview or SiteProblem)]),
+  $font (Struct [$name FontName, $result (Result of (List of CameFace) or SiteProblem)])
 ] → SiteNews.
 
 # --- Previews ---
@@ -143,6 +155,91 @@ shell {preview of SiteAddress $address on SiteNetwork $network} (Result of SiteP
   ]
 }.
 
+# --- Fonts ---
+
+core {list request for FontName $name in four forms Boolean $isWhole} SiteRequest {
+  SiteRequest [
+    $address (address of name in four forms isWhole),
+    $limit 1000000,
+    $isPartEnough false,
+    $secret nothing
+  ]
+}.
+
+core {file request for GoogleFace $face} SiteRequest {
+  SiteRequest [
+    $address (face $address),
+    $limit 20000000,
+    $isPartEnough false,
+    $secret nothing
+  ]
+}.
+
+core {faces in SiteAnswer $answer} (List of GoogleFace) {faces in (letters of a page (answer $bytes))}.
+
+# A list without files, which an answer that is not the one of Google can be.
+core {garbled answer} SiteProblem {SiteProblem [$garbled nothing]}.
+
+core {no font because SiteProblem $problem} (Result of (List of CameFace) or SiteProblem) {[$failed problem]}.
+
+core {font of (List of CameFace) $faces} (Result of (List of CameFace) or SiteProblem) {[$succeeded faces]}.
+
+core {(List of CameFace) $came with GoogleFace $face as SiteAnswer $answer} (List of CameFace) {came followed by [CameFace [$face face, $bytes (answer $bytes)]]}.
+
+core {SiteAnswer $answer has a font} Boolean {(answer $bytes) are a font}.
+
+core {rest of (List of GoogleFace) $faces} (List of GoogleFace) {faces without first 1}.
+
+# Brings one file after another. A font without one of its files would show other letters, so it needs all of them.
+shell {
+  files of (List of GoogleFace) $faces on SiteNetwork $network after (List of CameFace) $came
+} (Result of (List of CameFace) or SiteProblem) {
+  (first of faces) match [
+    $none {font of came},
+    $some {
+      _ → face.
+      ask (file request for face) on network; match [
+        $failed {no font because _},
+        $succeeded {
+          _ → answer.
+          (answer has a font) match [
+            $false {no font because (garbled answer)},
+            $true {files of (rest of faces) on network after (came with face as answer)}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {there are some of (List of GoogleFace) $faces} Boolean {(length of faces) greater than 0}.
+
+# Google refuses the four forms of a font that does not have all of them.
+core {SiteProblem $problem is about the four forms Boolean $isWhole} Boolean {isWhole and (problem equals (SiteProblem [$refused 400]))}.
+
+shell {font FontName $name in four forms Boolean $isWhole on SiteNetwork $network} (Result of (List of CameFace) or SiteProblem) {
+  ask (list request for name in four forms isWhole) on network; match [
+    $failed {
+      _ → problem.
+      (problem is about the four forms isWhole) match [
+        $true {font name in four forms false on network},
+        $false {no font because problem}
+      ]
+    },
+    $succeeded {
+      faces in _ → faces.
+      (there are some of faces) match [
+        $true {files of faces on network after []},
+        $false {no font because (garbled answer)}
+      ]
+    }
+  ]
+}.
+
+core {
+  news of the font FontName $name with (Result of (List of CameFace) or SiteProblem) $result
+} SiteNews {SiteNews [$font [$name name, $result result]]}.
+
 # --- All the errands ---
 
 core {
@@ -159,6 +256,10 @@ shell {news of SiteErrand $errand on SiteNetwork $network} SiteNews {
       _ → wanted.
       preview of (address of the preview wanted) on network → result.
       news of the preview at (block of the preview wanted) from (address of the preview wanted) result
+    },
+    $font {
+      _ → name.
+      news of the font name with (font name in four forms true on network)
     }
   ]
 }.

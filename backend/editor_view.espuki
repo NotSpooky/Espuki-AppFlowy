@@ -13,7 +13,7 @@ import "formula_panels.espuki" only [{formula panel for _ in _}].
 
 import "code_sheets.espuki" only [{colors of _}, ColoredCode].
 
-import "fonts.espuki" only [{text sizes}, {known fonts}, {font named _}].
+import "fonts.espuki" only [FontName, {text sizes}, {known fonts}, {font named _}].
 
 import "icon_picker.espuki" only [{emojis for _ in _ in _ giving _}].
 
@@ -475,7 +475,11 @@ core {colors panel for (List of TextStyle) $selected in Labels $labels} (Html of
 }.
 
 # The letters and the size of the selected text. What all of it has is the chosen one.
-core {letters panel for (List of TextStyle) $selected in Labels $labels} (Html of AppEvent) {
+# The fonts of the app are also the ones that came from Google.
+core {
+  letters panel for (List of TextStyle) $selected with (List of FontName) $own in Labels $labels
+} (Html of AppEvent) {
+  (known fonts) followed by own → fonts.
   ((length of selected) equals 0) match [$true {[plain style]}, $false {selected}] → styles.
   (styles at 0) $font → font.
   styles all {(_ $font) equals font} → isOneFont.
@@ -483,7 +487,7 @@ core {letters panel for (List of TextStyle) $selected in Labels $labels} (Html o
     $h3 [] (labels $fontFamily),
     $div [$class "options"] [
       option (labels $usualFont) shown as (labels $usualFont) chosen (isOneFont and (font equals nothing)) doing (EditorCommand [$font nothing]),
-      group of ((known fonts) map {
+      group of (fonts map {
         _ → known.
         isOneFont and (font equals known) → isChosen.
         $button [
@@ -501,7 +505,7 @@ core {letters panel for (List of TextStyle) $selected in Labels $labels} (Html o
         $none {""},
         $some {
           _ → name.
-          (isOneFont and (not ((known fonts) contains name))) match [$true {U8String of name}, $false {""}]
+          (isOneFont and (not (fonts contains name))) match [$true {U8String of name}, $false {""}]
         }
       ]),
       $ariaLabel (labels $otherFont),
@@ -709,7 +713,9 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     },
     $kinds {kinds panel in labels},
     $colors {colors panel for (styles of the selection in draft) in labels},
-    $letters {letters panel for (styles of the selection in draft) in labels},
+    $letters {
+      letters panel for (styles of the selection in draft) with ((((app $device) $preferences) $ownFonts) map {_ $name}) in labels
+    },
     $link {link panel with _ in app},
     $linkMenu {link menu for _ in app},
     $day {

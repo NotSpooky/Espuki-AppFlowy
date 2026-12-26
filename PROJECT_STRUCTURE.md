@@ -212,6 +212,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `sites.espuki` | The connection to a site: its name, its encryption, its limits, and the other addresses where it sends the app |
 | `site_pages.espuki` | What a page says about itself: a title, a description, a name and the address of an image |
 | `site_errands.espuki` | What a person can want from a site, and what comes back |
+| `google_fonts.espuki` | The names of the fonts of Google, the address that lists the files of one, and what the list says |
 | `site_panels.espuki` | The panels for the address of a page or a video of another site |
 | `rich_text.espuki` | Texts with styles, colors and links |
 | `identifiers.espuki` | The names of pages, blocks, rows, fields, views and options |
@@ -298,6 +299,7 @@ windows, processes or paths.
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
 | `edge.js` | The edge of the tree, which changes its width |
+| `fonts.js` | The fonts that came from Google, once something of the page uses them |
 | `notifier.js` | The messages of the browser for the reminders that come |
 | `keys.js` | The shortcuts of the whole app, and the keys of the calendar where a person picks days |
 | `shortcut.js` | A button of the settings that waits for new keys |
@@ -339,8 +341,9 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `media.espuki` | What a file is by its first bytes, the names and the parts of files |
 | `base64.espuki` | The base64 of the app is the one of the library |
 | `deleting_data.espuki` | Which files go with a deleted workspace, and which ones never do |
+| `google_fonts.espuki` | What the app asks Google for a font, and which files it takes |
 | `site_addresses.espuki`, `site_answers.espuki`, `site_pages.espuki` | Which addresses the app asks, answers in any pieces, and what a page says about itself |
-| `sites.mjs` | Previews and videos of other sites, with a server of this computer in their place, and what the app refuses |
+| `sites.mjs` | Previews, videos and fonts of other sites, with a server of this computer in their place, and what the app refuses |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |

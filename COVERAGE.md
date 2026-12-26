@@ -75,7 +75,7 @@ The paths in the column "Original" are short:
 | Links | `editor/desktop_toolbar/link` | done | `shortcuts.espuki`, `mentions.espuki`, `mentions.mjs`, `safety.espuki`: to addresses and to pages, with a menu to open, copy, change or remove one |
 | Preview of a link, embedded link | `editor/link_preview`, `editor/link_embed` | part | `sites.mjs`, `site_pages.espuki`: a pasted address offers "URL", "Bookmark", "Embed" and "Video", and the menu of the block changes between them, reloads, and writes another address. The program asks the site, once and only then, and keeps the texts and a copy of the image. No mention of a link inside a text |
 | Video with an address | `editor/video` | done | `sites.mjs`: the address of a video file, which loads when the person plays it. A video of YouTube shows its title and its image, and opens there |
-| Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`: a font of the device, and not the ones of Google, which need its site. The original has no size for a part of a text |
+| Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`, `sites.mjs`: a font of the device, or one of Google that the app has. The original has no size for a part of a text |
 | Mention of a page, a block or a date | `editor/mention`, `lib/plugins/inline_actions` | done | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. `[[` and `+` only offer pages. A `+` does it at the start of a word and not before a number, while in the original it does it everywhere. "Copy link to block" copies an address, whose paste names the block, also in the document of a row |
 | Math equation in a text | `editor/inline_math_equation` | done | `editing.espuki`, `mentions.mjs`, `browser.mjs`: from the selected letters and back, with a button and Ctrl+Shift+E |
 | Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The emojis of the icons |
@@ -150,7 +150,7 @@ The paths in the column "Original" are short:
 | Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | done | `settings.mjs` checks that the choice stays, and `browser.mjs` that a person can read the words in each theme, light and dark |
 | Other color themes, own themes | `packages/flowy_infra/lib/colorscheme`, `lib/workspace/presentation/settings/widgets/theme_upload` | done | `settings.mjs`, `color_themes.espuki`, `browser.mjs`: the three of the original, with darker words where its yellow and violet are hard to read, and own ones from the two files of a theme of the original. The app takes ten colors from the files, refuses anything else in their place, and moves them until a person can read every word |
 | Language of the app | `frontend/resources/translations` | part | `preferences.espuki`, `settings.mjs`: 34 languages, also from right to left. "Languages" has how much of the texts each one has |
-| Font, size, width and direction of the documents, colors of the cursor and of the selection | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. The height of the lines is only for phones in the original |
+| Font, size, width and direction of the documents, colors of the cursor and of the selection | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and any one of Google (`google_fonts.espuki`, `sites.mjs`): a list has 140 names, and a person can write another one. The app gets the files once, when the person chooses the font, and keeps them. Only a server of the tests stood for Google. The height of the lines is only for phones in the original |
 | Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | part | `preferences.espuki`, `settings.mjs`: for the days in a text, the calendar where a person picks days and new calendars. A field of a database has its own format |
 | Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person chooses the folder in the dialog of the system, which `kdialog`, `zenity` or a Mac shows, or writes its path. Nobody has tried it on a Mac |
 | Reminders and notifications | `lib/user/application/reminder`, `lib/workspace/presentation/notifications` | part | `reminders.espuki`, `reminders.mjs`. The choices, the inbox, the unread and the archived ones. They come while the app runs, and the ones that came before show at the next start. While the person does something else, they are messages of the system too: of the browser, when the person allowed it, or of the desktop with `notify-send` or a Mac. A press on a message of the browser opens the page, and one of the desktop only says it. `@remind` gives a reminder at 9:00 of its day, and the original one a day after this moment. |
@@ -266,7 +266,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 682 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 687 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -274,19 +274,19 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 448 | 66 % |
+| 繁體中文 (`zh-TW`) | 448 | 65 % |
 | العربية (`ar-SA`) | 445 | 65 % |
 | русский (`ru-RU`) | 445 | 65 % |
-| English (GB) (`en-GB`) | 441 | 65 % |
+| English (GB) (`en-GB`) | 441 | 64 % |
 | 한국어 (`ko-KR`) | 438 | 64 % |
 | Français (FR) (`fr-FR`) | 431 | 63 % |
-| 日本語 (`ja-JP`) | 427 | 63 % |
+| 日本語 (`ja-JP`) | 427 | 62 % |
 | Türkçe (`tr-TR`) | 426 | 62 % |
 | ไทย (`th-TH`) | 424 | 62 % |
 | Tiếng Việt (`vi-VN`) | 404 | 59 % |
-| українська (`uk-UA`) | 399 | 59 % |
+| українська (`uk-UA`) | 399 | 58 % |
 | Deutsch (`de-DE`) | 398 | 58 % |
-| मराठी (`mr-IN`) | 386 | 57 % |
+| मराठी (`mr-IN`) | 386 | 56 % |
 | עברית (`he`) | 377 | 55 % |
 | 简体中文 (`zh-CN`) | 371 | 54 % |
 | Español (`es-VE`) | 342 | 50 % |
@@ -305,7 +305,7 @@ original.
 | فارسی (`fa`) | 198 | 29 % |
 | Euskera (`eu-ES`) | 171 | 25 % |
 | Svenska (`sv-SE`) | 169 | 25 % |
-| Magyar (`hu-HU`) | 168 | 25 % |
+| Magyar (`hu-HU`) | 168 | 24 % |
 | Ελληνικά (`el-GR`) | 110 | 16 % |
 
 ## What is different on purpose

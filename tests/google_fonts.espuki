@@ -1,0 +1,64 @@
+# The address that the app asks Google for a font, and the files that it takes from the answer. The answers have the form of the public
+# documentation of the service, with one rule for each file.
+import "../backend/fonts.espuki" only [{font named _}].
+
+import "../backend/google_fonts.espuki".
+
+import "../backend/site_addresses.espuki" only [{text of _}].
+
+import "optionals" only [{_ or _}].
+
+import "tools/cases.espuki".
+
+core {asked for U8String $name in four forms Boolean $isWhole} U8String {text of (address of (font named name)! in four forms isWhole)}.
+
+core {files of U8String $sheet} U8String {
+  (faces in sheet) map {
+    _ → face.
+    [
+      U8String of (Integer of (face $weight)),
+      (face $isItalic) match [$true {"italic"}, $false {"upright"}],
+      text of (face $address),
+      (face $range) or "all"
+    ] separated by " "
+  }; separated by "\n"
+}.
+
+core {offered for U8String $letters} U8String {(google fonts for letters) map {U8String of _}; separated by ", "}.
+
+core {cases} (List of Case) {
+  [
+    it should "ask for the four forms of a document" giving (asked for "Open Sans" in four forms true) as "https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap",
+    it should "ask for the usual form alone" giving (asked for "Lobster" in four forms false) as "https://fonts.googleapis.com/css2?family=Lobster&display=swap",
+    it should "read the files of a client without a name" giving (files of "@font-face {
+  font-family: 'Open Sans';
+  font-style: italic;
+  font-weight: 700;
+  font-stretch: normal;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/opensans/v44/a.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Open Sans';
+  font-style: normal;
+  font-weight: 400;
+  src: url(https://fonts.gstatic.com/s/opensans/v44/b.ttf) format('truetype');
+}
+") as "700 italic https://fonts.gstatic.com/s/opensans/v44/a.ttf all\n400 upright https://fonts.gstatic.com/s/opensans/v44/b.ttf all",
+    it should "read the letters of each part of a font" giving (files of "/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  src: url('https://fonts.gstatic.com/s/inter/v20/c.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131;
+}") as "400 upright https://fonts.gstatic.com/s/inter/v20/c.woff2 U+0000-00FF, U+0131",
+    it should "take files of no other site" giving (files of "@font-face { src: url(https://example.com/a.ttf); } @font-face { src: url(data:font/ttf;base64,AAAA); } @font-face { src: local('Arial'); }") as "",
+    it should "find nothing in what is no list" giving (files of "<html><body>Sorry</body></html>") as "",
+    it should "offer the names with some letters, and the letters as another name" giving (offered for " mono b") as "mono b",
+    it should "offer a name that it knows only once" giving (offered for "open sans") as "Open Sans",
+    it should "offer the ones that have the letters anywhere" giving (offered for "baskerville") as "Libre Baskerville, baskerville"
+  ]
+}.
+
+shell {main} Nothing {check (cases).}.

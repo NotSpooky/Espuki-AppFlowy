@@ -25,7 +25,7 @@ import "document.espuki" only [{_ of _}].
 
 import "formula_panels.espuki" only [{drawing of the formula _ as a block _ in _}].
 
-import "fonts.espuki" only [FontName].
+import "fonts.espuki" only [OwnFont, FontName].
 
 import "rich_text.espuki" only [{formulas in _}].
 
@@ -289,7 +289,8 @@ Struct [
   $pageWidth NaturalNumber,
   $caretColor OwnColor?,
   $selectionColor OwnColor?,
-  $theme OwnTheme?
+  $theme OwnTheme?,
+  $fonts (List of OwnFont)
 ] → PreferencesWidget.
 
 core {preferences of App $app} (Html of AppEvent) {
@@ -303,7 +304,8 @@ core {preferences of App $app} (Html of AppEvent) {
     $pageWidth ((preferences $pageWidth) or (usual page width)),
     $caretColor (preferences $caretColor),
     $selectionColor (preferences $selectionColor),
-    $theme (own theme in preferences)
+    $theme (own theme in preferences),
+    $fonts (preferences $ownFonts)
   ] → wanted.
   $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.

@@ -276,7 +276,14 @@ export function openDocument() {
     },
   };
   globalThis.CSSStyleSheet = class { replaceSync() {} };
+  // A font of the page, which nobody draws here.
+  globalThis.FontFace = class {
+    constructor(family, bytes, { weight, style }) { Object.assign(this, { family, bytes, weight, style }); }
+
+    load() { return Promise.resolve(this); }
+  };
   globalThis.document = {
+    fonts: new Set(),
     adoptedStyleSheets: [],
     documentElement: new Element('html', HTML),
     title: 'AppFlowy',
