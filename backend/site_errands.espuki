@@ -26,11 +26,12 @@ import "site_pages.espuki" only [
   {letters of a page _}
 ].
 
-import "sites.espuki" only [SiteNetwork, SiteProblem, {ask _ on _}, {site answer}].
+import "sites.espuki" only [SiteNetwork, SiteProblem, {ask _ on _}, {site answer}, {no answer because _}].
 
 import "streams" only [{byte list}].
 
 import "texts" only [{lowercase of _}, {_ has the text _}, {_ with _ replaced by _}].
+import "lists.espuki" only [{rest of _}].
 
 # A photo that the person chose, and where it goes.
 Struct [$photo Photo, $target MediaTarget] → ChosenPhoto.
@@ -206,8 +207,6 @@ core {(List of CameFace) $came with GoogleFace $face as SiteAnswer $answer} (Lis
 
 core {SiteAnswer $answer has a font} Boolean {(answer $bytes) are a font}.
 
-core {rest of (List of GoogleFace) $faces} (List of GoogleFace) {faces without first 1}.
-
 # Brings one file after another. A font without one of its files would show other letters, so it needs all of them.
 shell {
   files of (List of GoogleFace) $faces on SiteNetwork $network after (List of CameFace) $came
@@ -290,12 +289,10 @@ core {ChosenPhoto $wanted after (site answer) $got} SiteNews {
 
 core {no key} SiteNews {SiteNews [$needsKey nothing]}.
 
-core {no answer after SiteProblem $problem} (site answer) {[$failed problem]}.
-
 # Unsplash wants to know which photo a person takes, and only then the app gets the photo.
 shell {photo ChosenPhoto $wanted with RequestSecret $key on SiteNetwork $network} SiteNews {
   ask (counter of wanted with key) on network; match [
-    $failed {wanted after (no answer after _)},
+    $failed {wanted after (no answer because _)},
     $succeeded {wanted after (ask (image of wanted) on network)}
   ]
 }.

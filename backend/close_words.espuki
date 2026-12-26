@@ -1,3 +1,5 @@
+import "rich_text.espuki" only [{least of _ and _}].
+
 # Words that a person wrote with a wrong letter, for the search. The names of pages forgive two changes in the original
 # (`flowy-search-pub/src/tantivy_state.rs`), also while the last letters are missing, and two letters in the wrong order are one change.
 
@@ -10,8 +12,6 @@ core {most changes in NaturalNumber $size letters} NaturalNumber {
 # make the letters until there from the first ones of the other word.
 Struct [$row (List of NaturalNumber), $before (List of NaturalNumber), $last Char?] → ChangeRows.
 
-core {least NaturalNumber $one or NaturalNumber $other} NaturalNumber {(one less than other) match [$true {one}, $false {other}]}.
-
 core {ChangeRows $rows after Char $letter in (List of Char) $word} ChangeRows {
   rows $row → above.
   rows $before → twoAbove.
@@ -22,8 +22,8 @@ core {ChangeRows $rows after Char $letter in (List of Char) $word} ChangeRows {
     (step $item) $item → other.
     (above at place) → corner.
     (other equals letter) match [$true {corner}, $false {(corner plus 1)!}] → same.
-    least (((above at (place plus 1)!) plus 1)!) or (((row at place) plus 1)!) → shifted.
-    least same or shifted → leastPlain.
+    least of (((above at (place plus 1)!) plus 1)!) and (((row at place) plus 1)!) → shifted.
+    least of same and shifted → leastPlain.
     # Two letters in the wrong order.
     ((place greater than 0) and ((length of twoAbove) greater than 0)) match [
       $false {false},
@@ -31,7 +31,7 @@ core {ChangeRows $rows after Char $letter in (List of Char) $word} ChangeRows {
     ] → isSwapped.
     row followed by [
       isSwapped match [
-        $true {least leastPlain or ((twoAbove at (place minus 1)!) plus 1)!},
+        $true {least of leastPlain and ((twoAbove at (place minus 1)!) plus 1)!},
         $false {leastPlain}
       ]
     ]

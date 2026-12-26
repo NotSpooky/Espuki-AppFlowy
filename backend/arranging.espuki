@@ -40,7 +40,7 @@ import "moments.espuki" only [
   {first day of the year of _}
 ].
 
-import "algorithms" only [{_ starts with _}].
+import "algorithms" only [{_ starts with _}, {sum of _}].
 
 import "texts.espuki" only [{_ is a digit}].
 
@@ -674,8 +674,6 @@ core {
 
 core {RowId $row is empty in Column $column of Database $database} Boolean {(text of row with (times of row in database) in column) equals ""}.
 
-core {total of (List of LargeInteger) $numbers} LargeInteger {numbers fold from (LargeInteger of 0) {(_ $accumulated) plus (_ $item)}}.
-
 # A number with two decimals, as the original shows the results.
 core {LargeInteger $digits with NaturalNumber $places places as a result} U8String {plain text of (digits with places places shared by 1)}.
 
@@ -692,12 +690,12 @@ core {
     $countEmpty {U8String of (length of (rows keep {_ is empty in column of database}))},
     $countNonEmpty {U8String of (length of (rows keep {not (_ is empty in column of database)}))},
     $sum {
-      (count equals 0) match [$true {""}, $false {(total of numbers) with places places as a result}]
+      (count equals 0) match [$true {""}, $false {(sum of numbers) with places places as a result}]
     },
     $average {
       (count equals 0) match [
         $true {""},
-        $false {plain text of ((total of numbers) with places places shared by count)}
+        $false {plain text of ((sum of numbers) with places places shared by count)}
       ]
     },
     $min {

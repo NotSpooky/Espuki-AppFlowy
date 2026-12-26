@@ -22,6 +22,7 @@ import "streams" only [{byte list}, {text from _}].
 import "transfers.espuki" only [{files in the text _}].
 
 import "workspace.espuki" only [Workspace, {all pages of _}, {files in the workspace _}].
+import "lists.espuki" only [{rest of _}].
 
 # A file to copy. A page and a row can name other files, which come after them.
 Sum [$page PageId, $row RowPage, $media FileName, $other KeptFile] → DataFile.
@@ -34,8 +35,6 @@ core {file DataFile $wanted in DataFolder $folder} KeptFile {
     $other {_ with [$folder folder]}
   ]
 }.
-
-core {rest of (List of DataFile) $files} (List of DataFile) {files without first 1}.
 
 core {names of files in (byte list) $bytes} (List of DataFile) {
   (text from bytes) match [$none {[]}, $some {(files in the text _) map {DataFile [$media _]}}]
