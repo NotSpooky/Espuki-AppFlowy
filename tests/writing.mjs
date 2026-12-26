@@ -9,11 +9,6 @@ import assert from 'node:assert/strict';
 import { Clipboard } from './tools/dom.mjs';
 import { inNewPage, runTests } from './tools/app.mjs';
 
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
-const inPage = (act, options) => inNewPage(program, act, options);
-
 const styled = (html, text) => {
   const clipboard = new Clipboard();
   clipboard.setData('text/html', html);
@@ -23,7 +18,7 @@ const styled = (html, text) => {
 
 const tests = {
   async 'should keep what a person types at full speed'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Hello, wörld 😀 and more');
       await page.shows('p Hello, wörld 😀 and more|');
       writer.press('Enter');
@@ -36,14 +31,14 @@ const tests = {
   },
 
   async 'should join the two halves of an emoji'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       for (const half of '😀'.split('')) writer.type([half]);
       await page.shows('p 😀|');
     });
   },
 
   async 'should turn Markdown into blocks while the person goes on typing'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('# Title');
       writer.press('Enter');
       writer.type('- one');
@@ -55,7 +50,7 @@ const tests = {
   },
 
   async 'should do the same with a keyboard on the screen'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('[] ');
       writer.compose(['T', 'Ta', 'Task']);
       writer.press('Enter');
@@ -74,7 +69,7 @@ const tests = {
   },
 
   async 'should not change a text while the person composes a letter in it'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('#');
       writer.compose([' ', ' に', ' にほ'], { end: false });
       await new Promise((resolve) => { setTimeout(resolve, 200); });
@@ -85,7 +80,7 @@ const tests = {
   },
 
   async 'should choose a block in the menu with the keys'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('/');
       await page.until(() => page.has('Heading 1'), 'the menu');
       writer.press('ArrowDown');
@@ -102,7 +97,7 @@ const tests = {
   },
 
   async 'should put styles on a selection of several blocks'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('first');
       writer.press('Enter');
       writer.type('second');
@@ -121,7 +116,7 @@ const tests = {
   },
 
   async 'should give a color that the person makes an opacity, before or after they choose it'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       const opacity = 'Text color: Custom color: Opacity';
       const change = (field, value) => { page.field(field).value = value; page.field(field).dispatch('input'); page.field(field).dispatch('change'); };
       const openColors = async () => {
@@ -151,7 +146,7 @@ const tests = {
   },
 
   async 'should give a selection letters, a size and a color that the person makes, and take them away again'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       const toolbar = () => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1;
       const choose = (field, value) => { page.field(field).value = value; page.field(field).dispatch('change'); };
       writer.type('some words');
@@ -201,7 +196,7 @@ const tests = {
   },
 
   async 'should give a selection a link, and refuse one that runs code'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('a link');
       writer.put(0, 2, 0, 6);
       await page.until(() => page.all((node) => node.getAttribute('class') === 'toolbar for-letters').length === 1, 'the toolbar');
@@ -221,7 +216,7 @@ const tests = {
   },
 
   async 'should undo and redo each step'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('one');
       await page.shows('p one|');
       await new Promise((resolve) => { setTimeout(resolve, 80); });
@@ -245,7 +240,7 @@ const tests = {
   },
 
   async 'should copy blocks with their kinds and styles'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('- one *it*');
       writer.press('Enter');
       writer.type('two');
@@ -267,7 +262,7 @@ const tests = {
   },
 
   async 'should paste a page of another program without its code'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.paste(styled(
         '<html><head><style>p { color: red }</style></head><body><!-- a --><h2 onclick="alert(1)">Title</h2><p>Some <b>bold</b>\n   text<script>alert(1)</script></p><ul><li>One<ul><li>Two</li></ul></li></ul><p><a href="javascript:alert(1)">bad</a> <a href="https://appflowy.com">good</a></p></body></html>',
         'nothing',
@@ -277,7 +272,7 @@ const tests = {
   },
 
   async 'should paste Markdown, plain text and code'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.paste(styled('', '# Title\n- One'));
       await page.shows('h1 Title\nb One|');
       writer.press('Enter');
@@ -294,7 +289,7 @@ const tests = {
   },
 
   async 'should tick tasks and close toggles'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('[] task');
       await page.shows('t task|');
       page.press('Done');
@@ -311,7 +306,7 @@ const tests = {
   },
 
   async 'should move, copy, turn and delete a block with its menu'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('one');
       writer.press('Enter');
       writer.type('two');
@@ -338,7 +333,7 @@ const tests = {
   },
 
   async 'should add a block with the button beside another one, and drag it'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('one');
       await page.shows('p one|');
       page.press('Click to add below');
@@ -358,7 +353,7 @@ const tests = {
   },
 
   async 'should go between the title and the document'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       const title = page.fill('Page name', 'My page');
       await page.until(() => page.tree()[0] === 'My page', 'the name in the tree');
       title.focus();
@@ -375,7 +370,7 @@ const tests = {
   },
 
   async 'should delete a selection of blocks before composed letters'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('first');
       writer.press('Enter');
       writer.type('second');

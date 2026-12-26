@@ -13,6 +13,10 @@ import { fileURLToPath } from 'node:url';
 import { find, findAll, openDocument, Writer } from './dom.mjs';
 import { eventually } from './waiting.mjs';
 
+// The program that the tests of a file use, the first argument after its name.
+export const program = process.argv[2];
+assert(program, 'Write the path of the program.');
+
 // The folders of a test go away when it ends, also the ones that it made read-only.
 const folders = new Set();
 
@@ -42,7 +46,6 @@ export function run(program, options) {
   return child;
 }
 
-// Runs a program of the app, and gives the first line that it prints, or what it says when it ends before that.
 // The folders of `PATH` with programs of the desktop have others too, so the tests get a folder with the ones that the app needs.
 let ownPath = null;
 async function withoutDesktop() {
@@ -58,7 +61,8 @@ export async function programFolder(scripts) {
   return folder;
 }
 
-export async function start(program, folder, variables = {}) {
+// Runs the app over the files of a folder, and gives its address, or what it says when it ends before that.
+export async function start(folder, variables = {}) {
   const child = run(program, {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     // The tests show no message and no dialog on the desktop of who runs them.
@@ -73,7 +77,7 @@ export async function start(program, folder, variables = {}) {
   });
   const ended = new Promise((resolve) => { child.once('exit', resolve); });
   child.once('exit', (status, signal) => { if (signal === null) console.error(`The program ended with ${status}. ${errors}`); });
-  return { line, errors: () => errors, pid: child.pid, stop(signal = 'SIGKILL') { child.kill(signal); return ended; } };
+  return { address: line.replace('Open ', ''), folder, variables, errors: () => errors, pid: child.pid, stop(signal = 'SIGKILL') { child.kill(signal); return ended; } };
 }
 
 // The pages of the tests are of one browser, which has the cookies of each site.
@@ -185,32 +189,52 @@ export async function inMenu(page, name, action) {
   await page.until(() => !page.has('Collapse all subpages'), 'no menu');
 }
 
+// The app over the files of a folder, with a page that shows it. The options are the ones of `openPage`.
+export async function openApp(folder, { variables, ...options } = {}) {
+  const app = await start(folder, variables);
+  const page = await openPage(app.address, options);
+  await page.until(() => page.root.textContent !== '' && !page.has('Opening...'), 'the app');
+  return { app, page };
+}
+
+// The app of a person who never used it.
+export async function openNew(options) {
+  const now = await openApp(await newFolder(), options);
+  await now.page.until(() => now.page.outline().startsWith('h1 Welcome'), 'the first page');
+  return now;
+}
+
+// The person leaves the page, and then the app stops.
+export async function leave({ app, page }) {
+  await page.leave();
+  await app.stop();
+}
+
+// The same, and then the app starts again with the same files.
+export async function again(now, options) {
+  await leave(now);
+  return openApp(now.app.folder, { variables: now.app.variables, ...options });
+}
+
 // Opens the app with a new empty page, does something there, and checks that a new page of the browser gets from the disk
 // what this one shows.
-export async function inNewPage(program, act, { variables, reopen = async () => {}, ...options } = {}) {
-  const folder = await newFolder();
-  const app = await start(program, folder, variables);
-  const shown = await openPage(app.line.replace('Open ', ''), options);
-  await shown.until(() => shown.outline().startsWith('h1 Welcome'), 'the first page');
-  await shown.add();
-  await shown.shows('p');
-  shown.writer.put(0, 0);
+export async function inNewPage(act, { reopen = async () => {}, ...options } = {}) {
+  const { app, page } = await openNew(options);
+  await page.addEmpty();
   try {
-    await act(shown, shown.writer, folder);
-    await shown.leave();
-    const before = withoutCaret(shown.outline());
-    await app.stop();
-    const again = await start(program, folder, variables);
-    const reopened = await openPage(again.line.replace('Open ', ''));
-    await reopened.until(() => reopened.outline() !== '', 'the page after the app started again');
+    await act(page, page.writer, app.folder);
+    await leave({ app, page });
+    const before = withoutCaret(page.outline());
+    const next = await openApp(app.folder, { variables: app.variables });
+    await next.page.until(() => next.page.outline() !== '', 'the page after the app started again');
     // The program draws the parts of the document in a second answer.
-    await reopened.settled();
-    assert.equal(withoutCaret(reopened.outline()), before);
-    await reopen(reopened);
-    reopened.close();
-    await again.stop();
+    await next.page.settled();
+    assert.equal(withoutCaret(next.page.outline()), before);
+    await reopen(next.page);
+    next.page.close();
+    await next.app.stop();
   } finally {
-    shown.close();
+    page.close();
     await app.stop();
   }
 }
@@ -246,6 +270,45 @@ function page(root, streams, told, options, show) {
       // The page under the dialog can have a button with the same name, such as the view of a grid.
       this.press(kind, -1);
       await this.until(() => all((node) => node.localName === 'dialog').length === 0, 'the new page');
+    },
+    // A new document with the caret in its empty line.
+    async addEmpty() {
+      await this.add();
+      await this.shows('p');
+      this.writer.put(0, 0);
+    },
+    // Writes a `/` and some letters where the caret is, and takes the first block that the menu offers for them.
+    async insert(letters, name) {
+      this.writer.type(`/${letters}`);
+      await this.until(() => this.panel('Blocks')?.textContent.includes(name), 'the menu');
+      this.writer.press('Enter');
+    },
+    // The menu of the block with something, which the button beside it opens.
+    async openBlockMenu(node) {
+      node.dispatch('pointermove', { pointerType: 'mouse' });
+      this.press('Click to open menu. Drag to move');
+      await this.until(() => this.panel('Actions of the block'), 'the menu of the block');
+    },
+    // From the page of a row to the view where it was.
+    goBack() { all((node) => node.localName === 'button' && (node.getAttribute('aria-label') ?? node.textContent).startsWith('Back to'))[0].dispatch('click'); },
+    // Gives some files to the app, as a person who chooses them for a new page.
+    async importFiles(...files) {
+      this.press('Add a new page');
+      const field = () => all((node) => node.getAttribute('type') === 'file')[0];
+      await this.until(field, 'the field for a file');
+      const chosen = field();
+      chosen.files = files;
+      chosen.dispatch('change');
+    },
+    // Writes in a cell as a person with a keyboard: a press, the letters and Enter.
+    async writeInCell(row, name, text) {
+      const field = () => this.cell(row, name).querySelector('.cell-input');
+      this.cell(row, name).querySelector('button').dispatch('click');
+      await this.until(field, `the field of ${name}`);
+      field().value = text;
+      field().dispatch('input');
+      field().parentNode.dispatch('submit');
+      await this.until(() => !field(), `the text in ${name}`);
     },
     field: (label) => all((node) => ['input', 'textarea'].includes(node.localName) && node.getAttribute('aria-label') === label)[0],
     fill(label, text) {

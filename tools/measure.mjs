@@ -12,9 +12,9 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { newFolder, openPage, start } from '../tests/tools/app.mjs';
+import { newFolder, openPage, program, start } from '../tests/tools/app.mjs';
 
-const [program, large, size] = process.argv.slice(2);
+const [, large, size] = process.argv.slice(2);
 
 const median = (times) => [...times].sort((first, second) => first - second)[Math.floor(times.length / 2)];
 const shown = (time) => `${time.toFixed(1)} ms`;
@@ -45,9 +45,9 @@ function memoryOf(pid) {
 }
 
 async function measure(name, folder, isLarge) {
-  const app = await start(program, folder);
+  const app = await start(folder);
   const before = performance.now();
-  const page = await openPage(app.line.replace('Open ', ''));
+  const page = await openPage(app.address);
   await until(() => page.writer.editor && page.writer.texts.length > (isLarge ? 9999 : 0));
   console.log(`${name}\n  open: ${shown(performance.now() - before)}`);
   const { writer } = page;
@@ -84,9 +84,9 @@ async function measure(name, folder, isLarge) {
 
 // A grid is ready when it has some rows, and the program has answered when the page changed.
 async function measureGrid(folder) {
-  const app = await start(program, folder);
+  const app = await start(folder);
   const before = performance.now();
-  const page = await openPage(app.line.replace('Open ', ''));
+  const page = await openPage(app.address);
   await until(() => page.grid && page.rows().length > 0);
   console.log(`A grid of 10,000 rows and 20 fields\n  open: ${shown(performance.now() - before)}`);
   await new Promise((resolve) => { setTimeout(resolve, 500); });
@@ -139,9 +139,9 @@ async function measureGrid(folder) {
 }
 
 async function measureCalendar(folder) {
-  const app = await start(program, folder);
+  const app = await start(folder);
   const before = performance.now();
-  const page = await openPage(app.line.replace('Open ', ''));
+  const page = await openPage(app.address);
   const month = () => page.all('.month-name')[0]?.textContent;
   await until(month);
   console.log(`A calendar of 10,000 rows\n  open: ${shown(performance.now() - before)}`);
@@ -158,8 +158,8 @@ async function measureSearch(folder) {
   const [first] = names;
   const model = await readFile(join(folder, 'pages', `${first}.txt`), 'utf8');
   await Promise.all(names.slice(2).map((name) => writeFile(join(folder, 'pages', `${name}.txt`), model)));
-  const app = await start(program, folder);
-  const page = await openPage(app.line.replace('Open ', ''));
+  const app = await start(folder);
+  const page = await openPage(app.address);
   await until(() => page.writer.editor && page.writer.texts.length > 39);
   await new Promise((resolve) => { setTimeout(resolve, 500); });
   const { writer } = page;
@@ -203,9 +203,9 @@ async function measureImages(folder) {
   await mkdir(join(folder, 'files'), { recursive: true });
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   await Promise.all(names.map((name) => writeFile(join(folder, 'files', name), Buffer.concat([signature, Buffer.alloc(200_000, 1)]))));
-  const app = await start(program, folder);
+  const app = await start(folder);
   const before = performance.now();
-  const page = await openPage(app.line.replace('Open ', ''));
+  const page = await openPage(app.address);
   await until(() => page.writer.editor && page.writer.texts.length > 199);
   console.log(`A document with ${names.length} images of 200 KB\n  open: ${shown(performance.now() - before)}`);
   const { writer } = page;

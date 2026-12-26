@@ -1359,10 +1359,10 @@ const browser = await openBrowser();
 try {
   for (const [name, test] of Object.entries(tests).filter(([each]) => each.includes(chosen))) {
     const folder = await newFolder();
-    let app = await start(program, folder);
+    let app = await start(folder);
     const pages = [];
     const open = async (options) => {
-      const page = helped(await browser.page(app.line.replace('Open ', ''), options));
+      const page = helped(await browser.page(app.address, options));
       pages.push(page);
       await page.until("document.querySelector('.app .document, .app .grid, .app .board') !== null", 'the app');
       return page;
@@ -1370,7 +1370,7 @@ try {
     // The app stops and starts with the same files.
     const again = async () => {
       await app.stop();
-      app = await start(program, folder);
+      app = await start(folder);
     };
     try {
       await test(open, again);

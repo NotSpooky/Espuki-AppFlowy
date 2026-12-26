@@ -14,8 +14,8 @@ import { inNewPage, runTests } from './tools/app.mjs';
 import { page as answer, sentTo, startSites } from './tools/sites.mjs';
 import { eventually } from './tools/waiting.mjs';
 
-const [, , program, client] = process.argv;
-assert(program && client, 'Write the paths of both programs.');
+const client = process.argv[3];
+assert(client, 'Write the paths of both programs.');
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -68,7 +68,7 @@ const world = () => startSites((request) => pages[request.host + request.target]
 
 async function inPage(act) {
   const sites = await world();
-  try { await inNewPage(program, (page, writer, folder) => act(page, writer, folder, sites), { variables: sites.variables }); } finally { sites.close(); }
+  try { await inNewPage((page, writer, folder) => act(page, writer, folder, sites), { variables: sites.variables }); } finally { sites.close(); }
 }
 
 function paste(writer, text) {
@@ -170,7 +170,7 @@ const tests = {
 
   async 'should show the preview again without asking anybody'() {
     const sites = await world();
-    await inNewPage(program, async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       paste(writer, 'https://example.com/article');
       await page.until(() => page.offers('Embed'), 'the ways to show it');
       page.press('Embed');
@@ -198,9 +198,7 @@ const tests = {
       page.press('Bookmark');
       await page.until(() => cards(page)[0]?.title === 'Only a title', 'the preview');
       const act = async (name) => {
-        page.all('.bookmark')[0].dispatch('pointermove', { pointerType: 'mouse' });
-        page.press('Click to open menu. Drag to move');
-        await page.until(() => page.offers(name), 'the menu of the block');
+        await page.openBlockMenu(page.all('.bookmark')[0]);
         page.press(name);
       };
       await act('Convert to Embed');
@@ -273,7 +271,7 @@ const tests = {
     const sites = await world();
     // The letters after the start of each file, with the look that the page gives them.
     const loaded = () => [...globalThis.document.fonts].map(({ family, bytes, weight, style }) => [family, Buffer.from(bytes).subarray(4).toString(), weight, style].join(' '));
-    await inNewPage(program, async (page, writer, folder) => {
+    await inNewPage(async (page, writer, folder) => {
       page.press('Settings');
       await page.until(() => page.offers('Fonts of Google'), 'the settings');
       page.press('Fonts of Google');
@@ -336,7 +334,7 @@ const tests = {
   async 'should search photos of Unsplash with the key of the person, which nothing else gets'() {
     const sites = await world();
     const folders = [];
-    await inNewPage(program, async (page, writer, folder) => {
+    await inNewPage(async (page, writer, folder) => {
       folders.push(folder);
       page.press('Add Cover');
       await page.until(() => page.offers('Unsplash'), 'the ways to choose a cover');

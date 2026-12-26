@@ -8,11 +8,8 @@ import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { changeKeptFile } from './tools/kept_files.mjs';
-import { inMenu, inNewPage, newFolder, openPage, programFolder, runTests, start } from './tools/app.mjs';
+import { again, inMenu, inNewPage, leave, newFolder, openApp, openNew, programFolder, runTests } from './tools/app.mjs';
 import { eventually } from './tools/waiting.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
 
 const MINUTE = 60_000;
 const two = (number) => `${number}`.padStart(2, '0');
@@ -78,13 +75,9 @@ async function onlyInPage(prepare) {
   const { day, time } = soon();
   const said = join(await newFolder(), 'said');
   const programs = await programFolder({ 'notify-send': 'echo said >> "$SAID"' });
-  const app = await start(program, await newFolder(), { PATH: programs, SAID: said });
-  const page = await openPage(app.line.replace('Open ', ''));
-  await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+  const { app, page } = await openNew({ variables: { PATH: programs, SAID: said } });
   await prepare(page);
-  await page.add();
-  await page.shows('p');
-  page.writer.put(0, 0);
+  await page.addEmpty();
   await remind(page, day, time);
   await hasCome(page);
   await new Promise((resolve) => { setTimeout(resolve, 500); });
@@ -96,7 +89,7 @@ async function onlyInPage(prepare) {
 const tests = {
   async 'should show a day with its time'() {
     const { day } = clockIn(0);
-    await inNewPage(program, async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await nameDay(page, writer, day);
       page.press('Include time');
       await page.until(() => page.field('Start time'), 'the field for the time');
@@ -109,10 +102,7 @@ const tests = {
 
   async 'should list a reminder that already came, and open its text'() {
     const { day } = clockIn(-26 * 60 * MINUTE);
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    let { app, page } = await openNew();
     await page.add();
     await page.shows('p');
     page.fill('Page name', 'Plans');
@@ -132,10 +122,7 @@ const tests = {
     page.all('.reminder')[0].querySelector('.found').dispatch('click');
     await page.until(() => page.outline().includes('Call'), 'the text of the reminder');
     await page.until(() => count(page) === '', 'nothing unread');
-    await page.leave();
-    await app.stop();
-    app = await start(program, folder);
-    page = await openPage(app.line.replace('Open ', ''));
+    ({ app, page } = await again({ app, page }));
     await page.until(() => page.outline().includes('Call'), 'the page after the app started again');
     assert.equal(count(page), '');
     await openList(page);
@@ -163,7 +150,7 @@ const tests = {
 
   async 'should tell the person when the time comes'() {
     const { day, time } = soon();
-    await inNewPage(program, async (page) => {
+    await inNewPage(async (page) => {
       await remind(page, day, time);
       page.press('Getting started');
       await page.until(() => page.outline().startsWith('h1 Welcome'), 'another page');
@@ -178,10 +165,7 @@ const tests = {
   },
 
   async 'should remind of the date of a row, with the choices that fit it'() {
-    const folder = await newFolder();
-    const app = await start(program, folder);
-    const page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    const { app, page } = await openNew();
     await page.add('Calendar');
     await page.until(() => page.all('.today').length === 1, 'the calendar');
     page.all('.today')[0].parentNode.querySelector('.new-event').dispatch('click');
@@ -214,9 +198,7 @@ const tests = {
 
   async 'should know the reminders of a copy before somebody opens it, also in the documents of rows'() {
     const { day } = clockIn(-26 * 60 * MINUTE);
-    const app = await start(program, await newFolder());
-    const page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    const { app, page } = await openNew();
     const remind = async (text) => {
       page.writer.put(0, 0);
       page.writer.type(text);
@@ -252,12 +234,8 @@ const tests = {
     const { day, time } = soon();
     const said = join(await newFolder(), 'said');
     const programs = await programFolder({ 'notify-send': `for each in "$@"; do echo "$each" >> "$SAID"; done` });
-    const app = await start(program, await newFolder(), { PATH: programs, SAID: said });
-    const page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
-    await page.add();
-    await page.shows('p');
-    page.writer.put(0, 0);
+    const { app, page } = await openNew({ variables: { PATH: programs, SAID: said } });
+    await page.addEmpty();
     page.writer.type('-i <b>1 & 2 ');
     globalThis.document.hasFocus = () => false;
     await remind(page, day, time);
@@ -287,9 +265,7 @@ const tests = {
       close() { this.isClosed = true; }
     };
     try {
-      const app = await start(program, await newFolder());
-      const page = await openPage(app.line.replace('Open ', ''));
-      await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+      const { app, page } = await openNew();
       // The browser only asks after a press.
       await page.openSettings('Notifications');
       assert.equal(isAsked, 0);
@@ -341,21 +317,15 @@ const tests = {
   // After somebody changed the file by hand.
   async 'should have a reminder once when the file has it two times'() {
     const { day } = clockIn(-26 * 60 * MINUTE);
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
-    await page.add();
-    await page.shows('p');
-    page.writer.put(0, 0);
+    let { app, page } = await openNew();
+    const { folder } = app;
+    await page.addEmpty();
     await nameDay(page, page.writer, day);
     page.choose('Reminder', 'On day of event (09:00)');
     await page.until(() => count(page) === '1', 'the unread reminder');
-    await page.leave();
-    await app.stop();
+    await leave({ app, page });
     await changeKeptFile(join(folder, 'reminders.txt'), ([, reminders]) => { reminders.push({ ...reminders[0], state: 'read' }); });
-    app = await start(program, folder);
-    page = await openPage(app.line.replace('Open ', ''));
+    ({ app, page } = await openApp(folder));
     await page.until(() => page.plain().includes('⏰'), 'the page with the reminder');
     // The last one of both counts, so nothing is unread.
     assert.equal(count(page), '');
@@ -372,22 +342,16 @@ const tests = {
 
   async 'should find the reminders again when it cannot read their list'() {
     const { day } = clockIn(-26 * 60 * MINUTE);
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
-    await page.add();
-    await page.shows('p');
-    page.writer.put(0, 0);
+    let { app, page } = await openNew();
+    const { folder } = app;
+    await page.addEmpty();
     await nameDay(page, page.writer, day);
     page.choose('Reminder', 'On day of event (09:00)');
     await page.until(() => count(page) === '1', 'the unread reminder');
-    await page.leave();
-    await app.stop();
+    await leave({ app, page });
     const damaged = (await readFile(join(folder, 'reminders.txt'), 'utf8')).replace('unread', 'lost');
     await writeFile(join(folder, 'reminders.txt'), damaged);
-    app = await start(program, folder);
-    page = await openPage(app.line.replace('Open ', ''));
+    ({ app, page } = await openApp(folder));
     await page.until(() => page.has('The app could not read your reminders'), 'the notice');
     // The page that opens first is the one with the reminder.
     await page.until(() => count(page) === '1', 'the reminder of the open page');

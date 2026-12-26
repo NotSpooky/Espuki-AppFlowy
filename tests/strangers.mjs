@@ -9,14 +9,11 @@
 import assert from 'node:assert/strict';
 import { cp, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { leave, newFolder, openNew, openPage, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
 import { changeKeptFile } from './tools/kept_files.mjs';
 import { parts, randomFrom, use, write } from './tools/presses.mjs';
 import { zip } from './tools/zip.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const document = `# All
@@ -68,15 +65,9 @@ const files = [
 // A workspace with every kind of block, and a database that somebody changed at random.
 async function madeWorkspace(seed) {
   const random = randomFrom(seed);
-  const folder = await newFolder();
-  const app = await start(program, folder);
-  const page = await openPage(app.line.replace('Open ', ''));
-  await page.until(() => page.outline() !== '', 'the first page');
-  page.press('Add a new page');
-  const field = () => page.all((node) => node.getAttribute('type') === 'file')[0];
-  await page.until(field, 'the field for a file');
-  field().files = [new File([zip(files)], 'All.zip')];
-  field().dispatch('change');
+  const { app, page } = await openNew();
+  const { folder } = app;
+  await page.importFiles(new File([zip(files)], 'All.zip'));
   await page.until(() => page.has('Imported pages'), 'the import');
   await page.until(() => page.tree().includes('T'), 'the pages');
   page.press('T');
@@ -87,8 +78,7 @@ async function madeWorkspace(seed) {
     use(random, found[random(found.length)], found.filter((node) => node.getAttribute('draggable') === 'true'));
     await page.apart();
   }
-  await page.leave();
-  await app.stop();
+  await leave({ app, page });
   return folder;
 }
 
@@ -187,8 +177,8 @@ async function withChangedFiles(seeds) {
     const random = randomFrom(seed);
     const folder = await copyOf(made);
     const file = await changeFile(random, folder);
-    const app = await start(program, folder).catch((problem) => assert.fail(`The program did not start with the seed ${seed} and another ${file}. ${problem.message}`));
-    const page = await openPage(app.line.replace('Open ', ''));
+    const app = await start(folder).catch((problem) => assert.fail(`The program did not start with the seed ${seed} and another ${file}. ${problem.message}`));
+    const page = await openPage(app.address);
     try { if (await lookAround(random, app, page, seed)) refused += 1; } catch (problem) { throw new Error(`Seed ${seed}, with another ${file}. ${problem.message}`); }
     page.close();
     await app.stop();
@@ -209,7 +199,7 @@ async function withChangedMessages(seeds, share) {
   for (const seed of seeds) {
     const random = randomFrom(seed);
     const folder = await copyOf(made);
-    const app = await start(program, folder);
+    const app = await start(folder);
     // The place of the element, what happened there and what the page tells about it. The number and the version stay.
     let messages = 0;
     const change = (event) => {
@@ -222,7 +212,7 @@ async function withChangedMessages(seeds, share) {
       if (twist(100) < share) changed(twist, twist(4) > 0 && typeof detail === 'object' ? detail : told);
       Object.assign(event, told);
     };
-    const page = await openPage(app.line.replace('Open ', ''), { change });
+    const page = await openPage(app.address, { change });
     const isAlive = () => {
       assert.equal(app.errors(), '', `The program failed with the seed ${seed}.`);
       // A page that says other things than what happened there gets answers that do not fit.

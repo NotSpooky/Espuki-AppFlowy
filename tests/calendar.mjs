@@ -4,21 +4,11 @@
 //   node tests/calendar.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { newFolder, openPage, runTests, start } from './tools/app.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
-async function open(folder) {
-  const app = await start(program, folder);
-  const page = await openPage(app.line.replace('Open ', ''));
-  await page.until(() => page.root.textContent !== '' && !page.has('Opening...'), 'the app');
-  return { app, page };
-}
+import { again, openNew, runTests } from './tools/app.mjs';
 
 async function withCalendar(act) {
-  const folder = await newFolder();
-  const { app, page } = await open(folder);
+  const { app, page } = await openNew();
+  const { folder } = app;
   try {
     await page.add('Calendar');
     await page.until(() => days(page).length >= 28, 'the calendar');
@@ -51,15 +41,13 @@ const tests = {
       const today = page.all('.today')[0].parentNode;
       today.querySelector('.new-event').dispatch('click');
       await name(page, 'hello world');
-      const again = () => page.all('.today')[0].parentNode;
-      assert.deepEqual(titles(again()), ['hello world']);
+      const latest = () => page.all('.today')[0].parentNode;
+      assert.deepEqual(titles(latest()), ['hello world']);
       // A double press on the day does the same.
-      again().dispatch('dblclick');
+      latest().dispatch('dblclick');
       await name(page, 'second');
-      assert.deepEqual(titles(again()), ['hello world', 'second']);
-      await page.leave();
-      await app.stop();
-      const next = await open(folder);
+      assert.deepEqual(titles(latest()), ['hello world', 'second']);
+      const next = await again({ app, page });
       await next.page.until(() => days(next.page).length > 0, 'the calendar after a new start');
       assert.deepEqual(all(next.page), ['hello world', 'second']);
       next.page.close();
@@ -177,9 +165,7 @@ const tests = {
       await page.until(() => page.dialog(), 'the settings');
       page.choose('Start week on', 'Monday');
       await page.until(() => first() === 'Monday', 'the weeks from Monday');
-      await page.leave();
-      await app.stop();
-      const next = await open(folder);
+      const next = await again({ app, page });
       await next.page.until(() => next.page.all('.week-days').length > 0, 'the calendar after a new start');
       assert.equal(next.page.all('.week-days')[0].querySelector('.not-small').textContent, 'Monday');
       next.page.close();

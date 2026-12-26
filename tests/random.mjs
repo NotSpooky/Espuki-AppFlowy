@@ -6,20 +6,15 @@
 // A failure gives its seed, and the same seed does the same again.
 
 import assert from 'node:assert/strict';
-import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { leave, openApp, openNew, runTests } from './tools/app.mjs';
 import { parts, randomFrom, use, write } from './tools/presses.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
 
 const withoutCaret = (outline) => outline.replaceAll('|', '').replace(/ $/gm, '');
 
 async function round(seed) {
   const random = randomFrom(seed);
-  const folder = await newFolder();
-  const app = await start(program, folder);
-  const page = await openPage(app.line.replace('Open ', ''));
-  await page.until(() => page.outline() !== '', 'the first page');
+  const { app, page } = await openNew();
+  const { folder } = app;
   const { writer } = page;
   writer.put(0, 0);
   for (let turn = 0; turn < 150; turn += 1) {
@@ -28,11 +23,9 @@ async function round(seed) {
     if (random(4) === 0) await new Promise((resolve) => { setTimeout(resolve, random(12)); });
   }
   await page.until(() => !writer.editor.parentNode.hasAttribute('data-waiting'), 'the last answer');
-  await page.leave();
-  await app.stop();
+  await leave({ app, page });
   const shown = withoutCaret(page.outline());
-  const next = await start(program, folder);
-  const reopened = await openPage(next.line.replace('Open ', ''));
+  const { app: next, page: reopened } = await openApp(folder);
   await reopened.until(() => reopened.outline() !== '', 'the page again');
   const kept = withoutCaret(reopened.outline());
   reopened.close();
@@ -42,25 +35,19 @@ async function round(seed) {
 
 async function pressing(seed) {
   const random = randomFrom(seed);
-  const folder = await newFolder();
-  const app = await start(program, folder);
-  const page = await openPage(app.line.replace('Open ', ''));
-  await page.until(() => page.outline() !== '', 'the first page');
+  const { app, page } = await openNew();
+  const { folder } = app;
   const kind = ['Grid', 'Board', 'Document', 'Calendar'][seed % 4];
   await page.add(kind);
   if (kind === 'Document') {
     page.writer.put(0, 0);
-    page.writer.type('/grid');
-    await page.until(() => page.panel('Blocks')?.textContent.includes('Grid'), 'the menu');
-    page.writer.press('Enter');
+    await page.insert('grid', 'Grid');
     await page.until(() => page.grid, 'the grid in the document');
     // The same database in a view of its own, below.
     page.all('.tail')[0].dispatch('click');
     await page.until(() => page.writer.texts.length === 1, 'a paragraph below');
     page.writer.put(0, 0);
-    page.writer.type('/untitled');
-    await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid'), 'the databases');
-    page.writer.press('Enter');
+    await page.insert('untitled', 'Linked Grid');
     await page.until(() => page.all('.inner-database').length === 2 && page.all('.grid-row').length === 6, 'both views');
   }
   const views = () => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'view');
@@ -114,10 +101,8 @@ async function pressing(seed) {
   const inside = (shown) => shown.all('.inner-database').flatMap((part) => ['.grid-row', '.card'].flatMap((name) => part.querySelectorAll(name).map((node) => node.textContent)));
   const seen = (shown) => (isDocument ? [withoutCaret(shown.outline())] : shown.all('.inner-database').length > 0 ? inside(shown) : shown.grid ? shown.rows() : [...shown.board(), ...days(shown)]).join('\n');
   const shown = seen(page);
-  await page.leave();
-  await app.stop();
-  const next = await start(program, folder);
-  const reopened = await openPage(next.line.replace('Open ', ''));
+  await leave({ app, page });
+  const { app: next, page: reopened } = await openApp(folder);
   await reopened.until(() => (isDocument && reopened.outline() !== '') || reopened.grid || reopened.board().length > 0 || days(reopened).length > 0 || reopened.has('No group by property') || reopened.has('Hidden Groups') || reopened.has('The calendar needs a property with dates'), 'the page again');
   assert.equal(seen(reopened), shown, `The page and the disk differ with the seed ${seed}.`);
   reopened.close();

@@ -10,11 +10,6 @@ import { resolveObjectURL } from 'node:buffer';
 import { Clipboard } from './tools/dom.mjs';
 import { inNewPage, runTests } from './tools/app.mjs';
 
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
-const inPage = (act, options) => inNewPage(program, act, options);
-
 const written = '<h1>Title</h1><p>a <b>bold</b> <a href="https://appflowy.com">link</a></p><ul><li>One<ul><li>Two</li></ul></li></ul>'
   + '<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td><p>2</p><p>3</p></td></tr></table><img src="https://appflowy.com/a.png"><blockquote>Said</blockquote>';
 
@@ -64,7 +59,7 @@ async function importFile(page, name, text) {
 
 const tests = {
   async 'should give the same document after it exports and imports a page of HTML'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       page.fill('Page name', 'My <page>');
       await pasteAll(page, writer);
       const before = page.outline();
@@ -77,7 +72,7 @@ const tests = {
   },
 
   async 'should export and import Markdown and text'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       page.fill('Page name', 'Notes');
       await pasteAll(page, writer);
       const markdown = await exported(page, 'Markdown', 'Notes.md');
@@ -94,7 +89,7 @@ const tests = {
   },
 
   async 'should find words and replace them'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('One two');
       writer.press('Enter');
       writer.type('TWO and two');
@@ -125,7 +120,7 @@ const tests = {
   },
 
   async 'should keep a document and its undo when the person opens the open page again'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('One');
       writer.press('Enter');
       writer.type('Two');
@@ -142,7 +137,7 @@ const tests = {
   },
 
   async 'should change nothing in a locked page until somebody unlocks it'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Words');
       await page.shows('p Words|');
       await inMenu(page, 'Lock page');
@@ -163,7 +158,7 @@ const tests = {
   },
 
   async 'should give a page a cover'() {
-    await inPage(async (page) => {
+    await inNewPage(async (page) => {
       page.press('Add Cover');
       await page.until(() => page.offers('Gradient 2'), 'the covers');
       page.press('Gradient 2');

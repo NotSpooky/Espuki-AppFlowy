@@ -5,13 +5,8 @@
 
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { inMenu, inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { again, inMenu, inNewPage, openNew, runTests } from './tools/app.mjs';
 import { eventually } from './tools/waiting.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
-const inPage = (act, options) => inNewPage(program, act, options);
 
 const HINT = 'Search the pages and their contents';
 const openSearch = async (page) => {
@@ -43,7 +38,7 @@ const tabsOf = (page) => page.all('.tab').map((tab) => {
 
 const tests = {
   async 'should find pages by their names and by their words, and go to the block'() {
-    await inPage(async (page, writer, folder) => {
+    await inNewPage(async (page, writer, folder) => {
       page.fill('Page name', 'Shopping');
       writer.type('Milk');
       writer.press('Enter');
@@ -84,7 +79,7 @@ const tests = {
   },
 
   async 'should find a row and its document in a database'() {
-    await inPage(async (page) => {
+    await inNewPage(async (page) => {
       await page.add('Grid');
       await named(page, 'Tasks');
       page.press('Open as a page', 0);
@@ -110,7 +105,7 @@ const tests = {
   },
 
   async 'should forgive a wrong letter when nothing has the word'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       page.fill('Page name', 'Shopping');
       writer.type('Green shoes for the party');
       await page.until(() => !page.isWaiting, 'the text on the disk');
@@ -133,7 +128,7 @@ const tests = {
   },
 
   async 'should show the trash when nothing has the words and a page is there'() {
-    await inPage(async (page) => {
+    await inNewPage(async (page) => {
       await page.add();
       await named(page, 'Old plans');
       await inMenu(page, 'Old plans', 'Delete');
@@ -150,7 +145,7 @@ const tests = {
   },
 
   async 'should start the search again after its program stops'() {
-    await inPage(async (page, writer, folder) => {
+    await inNewPage(async (page, writer, folder) => {
       writer.type('Green shoes');
       await openSearch(page);
       page.fill(HINT, 'shoes');
@@ -165,7 +160,7 @@ const tests = {
   },
 
   async 'should go on when the program stops while the person goes on typing'() {
-    await inPage(async (page, writer, folder) => {
+    await inNewPage(async (page, writer, folder) => {
       writer.type('Green shoes');
       await openSearch(page);
       // The program ends at another moment of the typing in each round.
@@ -191,7 +186,7 @@ const tests = {
 
   async 'should not leave its program behind'() {
     let left;
-    await inPage(async (page, writer, folder) => {
+    await inNewPage(async (page, writer, folder) => {
       left = folder;
       await openSearch(page);
       await page.until(() => searching(folder).length === 1, 'the program');
@@ -203,7 +198,7 @@ const tests = {
   },
 
   async 'should go back and forward, and keep pages in tabs'() {
-    await inPage(async (page) => {
+    await inNewPage(async (page) => {
       const tabs = () => tabsOf(page);
       page.fill('Page name', 'One');
       await page.add();
@@ -241,10 +236,7 @@ const tests = {
   },
 
   async 'should pin tabs, change their order, and have them again after a new start'() {
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline() !== '', 'the first page');
+    let { app, page } = await openNew();
     const tabs = () => tabsOf(page).join(' ');
     for (const name of ['One', 'Two']) {
       await page.add();
@@ -285,10 +277,7 @@ const tests = {
     assert.deepEqual(page.tree(), ['Two', 'One', 'Getting started']);
     page.press('One', -1);
     await page.until(() => tabs() === 'Getting started^ One* Two', 'the open tab');
-    await page.leave();
-    await app.stop();
-    app = await start(program, folder);
-    page = await openPage(app.line.replace('Open ', ''));
+    ({ app, page } = await again({ app, page }));
     await page.until(() => title(page) === 'One', 'the page of the open tab');
     assert.equal(tabs(), 'Getting started^ One* Two');
     page.press('Actions of the tab: One');

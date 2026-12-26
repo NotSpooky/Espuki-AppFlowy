@@ -3,19 +3,12 @@
 //   node tests/mentions.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { again, inNewPage, openNew, runTests } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
-const inPage = (act, options) => inNewPage(program, act, options);
 
 // Copies the address of a block with its menu, and pastes it at a place of the document.
 const copyAddress = async (page, words) => {
-  page.all('.text').find((node) => node.textContent === words).dispatch('pointermove', { pointerType: 'mouse' });
-  page.press('Click to open menu. Drag to move');
-  await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+  await page.openBlockMenu(page.all('.text').find((node) => node.textContent === words));
   page.press('Copy link to block');
   await page.until(() => page.offers('Copied'), 'the copy');
   const address = page.copiedText;
@@ -31,7 +24,7 @@ const pasteAt = (writer, text, ...place) => {
 
 const tests = {
   async 'should name a page with @, and show its new name when it changes'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('See @getting');
       await page.until(() => page.panel('Link to page')?.textContent.includes('Getting started'), 'the pages');
       writer.press('Enter');
@@ -52,7 +45,7 @@ const tests = {
   },
 
   async 'should name a page with [[ and with +, and leave a sum alone'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('See [[getting');
       await page.until(() => page.panel('Link to page')?.textContent.includes('Getting started'), 'the pages');
       // Nothing but pages.
@@ -72,7 +65,7 @@ const tests = {
   },
 
   async 'should offer every page when some have the same name'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       for (const count of [1, 2]) {
         await page.add();
         await page.until(() => page.field('Page name')?.value === '', 'a new page');
@@ -91,10 +84,7 @@ const tests = {
   },
 
   async 'should name a block, show its letters as they are now, and go to it'() {
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline() !== '', 'the first page');
+    let { app, page } = await openNew();
     await page.add();
     await page.shows('p');
     page.fill('Page name', 'Plans');
@@ -120,10 +110,7 @@ const tests = {
     await page.until(() => page.plain() === 'p [Plans - First line!]', 'the page and the letters');
     page.fill('Page name', 'Other');
     await page.until(() => page.tree().includes('Other'), 'its name');
-    await page.leave();
-    await app.stop();
-    app = await start(program, folder);
-    page = await openPage(app.line.replace('Open ', ''));
+    ({ app, page } = await again({ app, page }));
     await page.until(() => page.outline() !== '', 'the document');
     assert.equal(page.plain(), 'p [Plans - First line!]');
     page.all('.mention')[0].dispatch('click');
@@ -143,7 +130,7 @@ const tests = {
   },
 
   async 'should name a block in the document of a row'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       page.fill('Page name', 'Outside');
       await page.until(() => page.tree().includes('Outside'), 'its name');
       await page.add('Grid');
@@ -170,7 +157,7 @@ const tests = {
   },
 
   async 'should name a day, and change it'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('@2026-02-03');
       await page.until(() => page.panel('Link to page')?.textContent.includes('Feb 03, 2026'), 'the day');
       writer.press('Enter');
@@ -196,7 +183,7 @@ const tests = {
   },
 
   async 'should make a formula of the selected letters, change it and take it back'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Of x^2 and more');
       writer.put(0, 3, 0, 6);
       await page.until(() => page.offers('Create equation'), 'the toolbar');
@@ -225,7 +212,7 @@ const tests = {
   },
 
   async 'should not bother people who write a sign for something else'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Note: a :) and me@');
       await page.shows('p Note: a :) and me@|');
       assert(!page.panel('Emoji'));
@@ -240,7 +227,7 @@ const tests = {
   // Some emojis are the same letters as signs that the app draws.
   async 'should show an emoji of the person as it is, and not as a sign'() {
     const isPlain = (node) => node.querySelector('.sign') === null;
-    await inNewPage(program, async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type(':slight smile');
       await page.until(() => page.panel('Emoji')?.textContent.includes('🙂'), 'the emoji in the menu');
       assert(isPlain(page.panel('Emoji')));
@@ -269,7 +256,7 @@ const tests = {
   },
 
   async 'should put an emoji in with its name'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Go :rocke');
       await page.until(() => page.panel('Emoji')?.textContent.includes('🚀'), 'the emoji');
       writer.press('Enter');
@@ -280,21 +267,17 @@ const tests = {
   },
 
   async 'should put a page in a document, and take it to the trash with its block'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       page.fill('Page name', 'Outside');
       await page.until(() => page.tree()[0] === 'Outside', 'the name');
-      writer.type('/new page');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Document'), 'the menu');
-      writer.press('Enter');
+      await page.insert('new page', 'Document');
       // The new page opens at once.
       await page.until(() => page.field('Page name')?.value === '' && page.tree()[1] === ' Untitled', 'the new page');
       page.fill('Page name', 'Inside');
       await page.until(() => page.tree()[1] === ' Inside', 'its name');
       page.press('Outside');
       await page.until(() => page.plain() === 'page Inside\np', 'the block of the page');
-      page.all('.page-link')[0].dispatch('pointermove', { pointerType: 'mouse' });
-      page.press('Click to open menu. Drag to move');
-      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      await page.openBlockMenu(page.all('.page-link')[0]);
       page.press('Delete');
       await page.until(() => !page.tree().includes(' Inside'), 'no page in the tree');
       page.press('Undo');
@@ -308,12 +291,10 @@ const tests = {
   },
 
   async 'should copy a page with the block that shows it, also to another document'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       page.fill('Page name', 'Outside');
       await page.until(() => page.tree()[0] === 'Outside', 'the name');
-      writer.type('/new page');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Document'), 'the menu');
-      writer.press('Enter');
+      await page.insert('new page', 'Document');
       await page.until(() => page.field('Page name')?.value === '' && page.tree()[1] === ' Untitled', 'the new page');
       page.fill('Page name', 'Inside');
       writer.put(0, 0);
@@ -321,9 +302,7 @@ const tests = {
       await page.until(() => page.tree()[1] === ' Inside' && page.plain() === 'p Words', 'its text');
       page.press('Outside');
       await page.until(() => page.plain() === 'page Inside\np', 'the block of the page');
-      page.all('.page-link')[0].dispatch('pointermove', { pointerType: 'mouse' });
-      page.press('Click to open menu. Drag to move');
-      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      await page.openBlockMenu(page.all('.page-link')[0]);
       page.press('Duplicate');
       await page.until(() => page.plain() === 'page Inside\npage Inside (copy)\np', 'the copy');
       assert.deepEqual(page.tree().slice(0, 3), ['Outside', ' Inside', ' Inside (copy)']);
@@ -349,22 +328,13 @@ const tests = {
   },
 
   async 'should have the names of pages from the moment that a document shows'() {
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
-    await page.add();
-    await page.shows('p');
-    page.writer.put(0, 0);
+    let { app, page } = await openNew();
+    await page.addEmpty();
     page.writer.type('See @Getting');
     await page.until(() => page.panel('Link to page')?.textContent.includes('Getting started'), 'the page in the menu');
     page.writer.press('Enter');
     await page.until(() => page.plain() === 'p See [Getting started]', 'the mention');
-    await page.leave();
-    await app.stop();
-    app = await start(program, folder);
-    // The page cannot ask for anything in time.
-    page = await openPage(app.line.replace('Open ', ''), { delay: 400 });
+    ({ app, page } = await again({ app, page }, { delay: 400 }));
     await page.until(() => page.outline() !== '', 'the document');
     assert.equal(page.plain(), 'p See [Getting started]');
     page.close();
@@ -372,7 +342,7 @@ const tests = {
   },
 
   async 'should do things with a link from its menu'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Go to appflowy');
       await page.shows('p Go to appflowy|');
       writer.put(0, 6, 0, 14);

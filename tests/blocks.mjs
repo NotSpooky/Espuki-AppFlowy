@@ -9,18 +9,11 @@ import assert from 'node:assert/strict';
 import { Clipboard } from './tools/dom.mjs';
 import { inNewPage, runTests } from './tools/app.mjs';
 
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
-const inPage = (act, options) => inNewPage(program, act, options);
-
 const small = 'table 160 160\n  row\n    cell\n      p A\n    cell\n      p B\n  row\n    cell\n      p\n    cell\n      p';
 
 // A table with two letters in its first row, from the menu of `/`.
 async function addTable(page, writer) {
-  writer.type('/table');
-  await page.until(() => page.panel('Blocks')?.textContent.includes('Table'), 'the menu');
-  writer.press('Enter');
+  await page.insert('table', 'Table');
   await page.shows('table 160 160\n  row\n    cell\n      p |\n    cell\n      p\n  row\n    cell\n      p\n    cell\n      p');
   writer.type('A');
   writer.press('Tab');
@@ -32,7 +25,7 @@ const cells = (page) => page.all('.block').filter((node) => node.getAttribute('d
 
 const tests = {
   async 'should write in a table and move with the keys'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await addTable(page, writer);
       await page.shows(small.replace('p B', 'p B|'));
       writer.press('ArrowDown');
@@ -48,7 +41,7 @@ const tests = {
   },
 
   async 'should put a table inside a list'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('- Fruit');
       writer.press('Enter');
       writer.press('Tab');
@@ -63,7 +56,7 @@ const tests = {
   },
 
   async 'should write a formula in its dialog, and show what is wrong with one'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('/formula');
       await page.until(() => page.has('Math Equation'), 'the menu');
       writer.press('Enter');
@@ -104,7 +97,7 @@ const tests = {
   },
 
   async 'should change rows and columns with the menu of a cell'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await addTable(page, writer);
       const menu = () => cells(page)[1].querySelector('.cell-menu').click();
       menu();
@@ -126,7 +119,7 @@ const tests = {
   },
 
   async 'should close the menu of a cell when the row or the column of the cell goes away'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await addTable(page, writer);
       for (const [title, left] of [['Row', 2], ['Column', 1]]) {
         cells(page)[0].querySelector('.cell-menu').click();
@@ -140,10 +133,8 @@ const tests = {
   },
 
   async 'should move rows and columns of a table by dragging them'() {
-    await inPage(async (page, writer) => {
-      writer.type('/table');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Table'), 'the menu');
-      writer.press('Enter');
+    await inNewPage(async (page, writer) => {
+      await page.insert('table', 'Table');
       await page.until(() => writer.texts.length >= 4, 'the table');
       for (const [place, letters] of ['a', 'b', 'c', 'd'].entries()) {
         writer.put(place, 0);
@@ -180,7 +171,7 @@ const tests = {
   },
 
   async 'should change the width of a column with the pointer'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await addTable(page, writer);
       const edge = cells(page)[0].querySelector('.edge');
       edge.dispatch('pointerdown', { clientX: 100, pointerId: 1 });
@@ -192,7 +183,7 @@ const tests = {
   },
 
   async 'should put blocks beside each other with the pointer, and again below'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('One');
       writer.press('Enter');
       writer.type('Two');
@@ -214,7 +205,7 @@ const tests = {
   },
 
   async 'should open the menu of a block without a text with the right click, and leave a text to the browser'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Words');
       writer.press('Enter');
       writer.type('--- ');
@@ -229,10 +220,8 @@ const tests = {
   },
 
   async 'should list the headings, also while a person writes them'() {
-    await inPage(async (page, writer) => {
-      writer.type('/toc');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Outline'), 'the menu');
-      writer.press('Enter');
+    await inNewPage(async (page, writer) => {
+      await page.insert('toc', 'Outline');
       await page.until(() => page.outline().startsWith('outline'), 'the outline');
       assert(page.all('.outline')[0].textContent.includes('Add headings to create a table of contents.'));
       writer.type('# First');
@@ -246,7 +235,7 @@ const tests = {
   },
 
   async 'should choose the language of some code and copy it'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('```');
       await page.shows('code |');
       writer.type('let x = 1');
@@ -262,10 +251,8 @@ const tests = {
   },
 
   async 'should change the icon of a callout'() {
-    await inPage(async (page, writer) => {
-      writer.type('/callout');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Callout'), 'the menu');
-      writer.press('Enter');
+    await inNewPage(async (page, writer) => {
+      await page.insert('callout', 'Callout');
       await page.shows('c |');
       page.all('.callout-icon')[0].click();
       await page.until(() => page.panel('Change icon'), 'the icons');
@@ -277,7 +264,7 @@ const tests = {
   },
 
   async 'should change how a block looks, and keep it when it is another kind'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Words');
       await page.shows('p Words|');
       await page.until(() => page.offers('Color and alignment'), 'the toolbar');

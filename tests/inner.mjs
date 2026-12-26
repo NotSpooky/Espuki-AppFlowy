@@ -3,31 +3,13 @@
 //   node tests/inner.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { again, inNewPage, openNew, runTests } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
-const inPage = (act, options) => inNewPage(program, act, options);
 
 // Puts a new grid in the open document and waits until it has its rows.
 async function putGrid(page, writer) {
-  writer.type('/grid');
-  await page.until(() => page.panel('Blocks')?.textContent.includes('Grid'), 'the menu');
-  writer.press('Enter');
+  await page.insert('grid', 'Grid');
   await page.until(() => page.grid && page.rows().length === 3, 'the grid in the document');
-}
-
-// Writes in a cell with a press, the letters and Enter.
-async function write(page, row, name, text) {
-  page.cell(row, name).querySelector('button').dispatch('click');
-  await page.until(() => page.cell(row, name).querySelector('.cell-input'), `the field of ${name}`);
-  const field = page.cell(row, name).querySelector('.cell-input');
-  field.value = text;
-  field.dispatch('input');
-  field.parentNode.dispatch('submit');
-  await page.until(() => page.cell(row, name).textContent.includes(text), `the text in ${name}`);
 }
 
 // The blocks that have a database in them.
@@ -35,10 +17,7 @@ const shownPlaces = (page) => page.all('.inner-database').map((part) => part.clo
 
 const tests = {
   async 'should write in a database of a document, and keep it'() {
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline() !== '', 'the first page');
+    let { app, page } = await openNew();
     await page.add();
     page.press('Untitled');
     page.writer.put(0, 0);
@@ -46,8 +25,8 @@ const tests = {
     page.writer.press('Enter');
     await putGrid(page, page.writer);
     assert.equal(shownPlaces(page).length, 1);
-    await write(page, 0, 'Name', 'Shoes');
-    await write(page, 1, 'Name', 'Socks');
+    await page.writeInCell(0, 'Name', 'Shoes');
+    await page.writeInCell(1, 'Name', 'Socks');
     // The document and the database go on with their own changes and their own undo.
     page.writer.put(0, 6);
     page.writer.type(' them');
@@ -55,10 +34,7 @@ const tests = {
     page.press('Undo');
     await page.until(() => page.rows()[1].startsWith('|'), 'the row without its name');
     assert(page.plain().startsWith('p Before them'));
-    await page.leave();
-    await app.stop();
-    app = await start(program, folder);
-    page = await openPage(app.line.replace('Open ', ''));
+    ({ app, page } = await again({ app, page }));
     await page.until(() => page.grid && page.rows()[0]?.startsWith('Shoes'), 'the database again');
     assert.equal(page.rows()[1][0], '|');
     page.close();
@@ -66,7 +42,7 @@ const tests = {
   },
 
   async 'should leave the keys and the pastes in a database to it'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Before');
       writer.press('Enter');
       await putGrid(page, writer);
@@ -106,11 +82,11 @@ const tests = {
   },
 
   async 'should take a database along when somebody drags its block'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       writer.type('Before');
       writer.press('Enter');
       await putGrid(page, writer);
-      await write(page, 0, 'Name', 'Shoes');
+      await page.writeInCell(0, 'Name', 'Shoes');
       const { grid } = page;
       // The buttons beside the block are there while a pointer is over its database.
       page.cell(0, 'Name').dispatch('pointermove', { pointerType: 'mouse' });
@@ -123,12 +99,10 @@ const tests = {
       await page.until(() => page.plain() === 'database\np Before\np', 'the block before the text');
       assert.equal(page.grid, grid);
       assert(page.all('.document')[0].contains(grid));
-      await write(page, 1, 'Name', 'Socks');
+      await page.writeInCell(1, 'Name', 'Socks');
       // Without its block and with it again. Undo takes back changes that come at once together.
       await new Promise((resolve) => { setTimeout(resolve, 100); });
-      page.cell(0, 'Name').dispatch('pointermove', { pointerType: 'mouse' });
-      page.press('Click to open menu. Drag to move');
-      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      await page.openBlockMenu(page.cell(0, 'Name'));
       page.press('Delete');
       await page.until(() => page.plain() === 'p Before\np' && !page.grid, 'no database');
       page.press('Undo');
@@ -137,10 +111,7 @@ const tests = {
   },
 
   async 'should show a database in two views of the document, each one with its own look'() {
-    const folder = await newFolder();
-    let app = await start(program, folder);
-    let page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline() !== '', 'the first page');
+    let { app, page } = await openNew();
     await page.add('Grid');
     await page.until(() => page.grid && page.rows().length === 3, 'the grid');
     page.fill('Page name', 'Things');
@@ -152,9 +123,7 @@ const tests = {
     const { writer } = page;
     const parts = () => page.all('.inner-database');
     const link = async (count) => {
-      writer.type('/things');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid: Things'), 'the menu');
-      writer.press('Enter');
+      await page.insert('things', 'Linked Grid: Things');
       await page.until(() => parts().length === count && parts().at(-1).querySelectorAll('.grid-row').length === 3, `the view ${count}`);
     };
     writer.put(0, 0);
@@ -186,10 +155,7 @@ const tests = {
     await page.until(() => cardsOf(parts()[1]).includes('Shoes'), 'the card with the title');
     // The card has each letter at once, and the row gets the text when the writing ends.
     await page.until(() => rowsOf(parts()[0])[0] === 'Shoes', 'the row with the title');
-    await page.leave();
-    await app.stop();
-    app = await start(program, folder);
-    page = await openPage(app.line.replace('Open ', ''));
+    ({ app, page } = await again({ app, page }));
     await page.until(() => parts().length === 2 && parts()[0].querySelector('.grid') && parts()[1].querySelector('.board'), 'both views after a new start');
     assert.deepEqual(rowsOf(parts()[0]), ['Shoes', '', '']);
     // The page of the database has them beside its own.
@@ -205,9 +171,7 @@ const tests = {
     await page.add();
     await page.until(() => parts().length === 0 && page.outline() === 'p', 'another document');
     page.writer.put(0, 0);
-    page.writer.type('/things');
-    await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid: Things'), 'the menu');
-    page.writer.press('Enter');
+    await page.insert('things', 'Linked Grid: Things');
     await page.until(() => parts().length === 1 && parts()[0].querySelector('.grid-row'), 'the database');
     assert.deepEqual(views(parts()[0]), all);
     page.close();
@@ -215,20 +179,13 @@ const tests = {
   },
 
   async 'should only have the rows in sight of a long database'() {
-    await inPage(async (page, writer) => {
-      page.press('Add a new page');
-      const field = () => page.all((node) => node.getAttribute('type') === 'file')[0];
-      await page.until(field, 'the field for a file');
-      const chosen = field();
-      chosen.files = [new File([['Name', ...Array.from({ length: 5000 }, (_, place) => `Row ${place}`)].join('\n')], 'Long.csv')];
-      chosen.dispatch('change');
+    await inNewPage(async (page, writer) => {
+      await page.importFiles(new File([['Name', ...Array.from({ length: 5000 }, (_, place) => `Row ${place}`)].join('\n')], 'Long.csv'));
       await page.until(() => page.grid && page.tree().includes('Long'), 'the page of the file');
       page.press('Untitled');
       await page.until(() => !page.grid, 'the document');
       writer.put(0, 0);
-      writer.type('/long');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid: Long'), 'the databases');
-      writer.press('Enter');
+      await page.insert('long', 'Linked Grid: Long');
       await page.until(() => page.grid && page.rows().length > 0, 'the database');
       page.grid.scrollTop = 36 * 3000;
       page.grid.dispatch('scroll', { bubbles: false });
@@ -238,7 +195,7 @@ const tests = {
   },
 
   async 'should show at once what changes in another database that a field links to'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await putGrid(page, writer);
       const grids = () => page.all('.inner-database');
       const cell = (grid, row, name) => {
@@ -260,9 +217,7 @@ const tests = {
       page.all('.tail')[0].dispatch('click');
       await page.until(() => writer.texts.length === 1, 'a paragraph below');
       writer.put(0, 0);
-      writer.type('/grid');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Grid'), 'the menu');
-      writer.press('Enter');
+      await page.insert('grid', 'Grid');
       await page.until(() => grids().length === 2 && grids().every((grid) => grid.querySelectorAll('.grid-row').length === 3), 'both grids');
       const orders = () => grids().find((grid) => cell(grid, 0, 'Name').textContent === '');
       const products = () => grids().find((grid) => cell(grid, 0, 'Name').textContent !== '');
@@ -299,9 +254,9 @@ const tests = {
   },
 
   async 'should open a row on the page of its database'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await putGrid(page, writer);
-      await write(page, 0, 'Name', 'Shoes');
+      await page.writeInCell(0, 'Name', 'Shoes');
       page.all('.grid-row')[0].querySelectorAll('button').find((button) => button.querySelector('.sign')?.getAttribute('data-sign') === '⤢').dispatch('click');
       await page.until(() => page.field('Name')?.value === 'Shoes', 'the page of the row');
       page.press('Back to Grid');
@@ -313,23 +268,19 @@ const tests = {
   },
 
   async 'should show the database of another page, which stays when its block goes'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await page.add('Grid');
       await page.until(() => page.grid && page.rows().length === 3, 'the page of a grid');
       page.fill('Page name', 'Tasks');
-      await write(page, 0, 'Name', 'Shoes');
+      await page.writeInCell(0, 'Name', 'Shoes');
       page.press('Untitled');
       await page.until(() => !page.grid, 'the document');
       writer.put(0, 0);
-      writer.type('/linked grid');
-      await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid: Tasks'), 'the databases');
-      writer.press('Enter');
+      await page.insert('linked grid', 'Linked Grid: Tasks');
       await page.until(() => page.grid && page.rows()[0]?.startsWith('Shoes'), 'the database');
-      await write(page, 1, 'Name', 'Socks');
+      await page.writeInCell(1, 'Name', 'Socks');
       const [block] = shownPlaces(page);
-      page.all(`[data-block="${block}"]`)[0].querySelector('.line').dispatch('pointermove', { pointerType: 'mouse' });
-      page.press('Click to open menu. Drag to move');
-      await page.until(() => page.panel('Actions of the block'), 'the menu of the block');
+      await page.openBlockMenu(page.all(`[data-block="${block}"]`)[0].querySelector('.line'));
       page.press('Delete');
       await page.until(() => !page.grid, 'no database');
       page.press('Tasks');
@@ -340,7 +291,7 @@ const tests = {
   },
 
   async 'should not change a database in a locked page'() {
-    await inPage(async (page, writer) => {
+    await inNewPage(async (page, writer) => {
       await putGrid(page, writer);
       page.press('Remove, rename, and more...');
       await page.until(() => page.offers('Lock page'), 'the menu of the page');
@@ -356,16 +307,10 @@ const tests = {
   },
 
   async 'should show a page of the trash under its notice, and change nothing in it'() {
-    const app = await start(program, await newFolder());
-    const page = await openPage(app.line.replace('Open ', ''));
-    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
-    await page.add();
-    await page.shows('p');
-    page.writer.put(0, 0);
+    const { app, page } = await openNew();
+    await page.addEmpty();
     await putGrid(page, page.writer);
-    page.all('.inner-database')[0].dispatch('pointermove', { pointerType: 'mouse' });
-    page.press('Click to open menu. Drag to move');
-    await page.until(() => page.offers('Duplicate'), 'the menu of the block');
+    await page.openBlockMenu(page.all('.inner-database')[0]);
     // A quick person opens the page of the block before the program answers that it is gone.
     const open = page.button('Open as a page');
     page.press('Delete');

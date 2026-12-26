@@ -6,28 +6,20 @@
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { leave, newFolder, openApp, runTests } from './tools/app.mjs';
 import { zip } from './tools/zip.mjs';
 import { readArchive, TOO_LARGE } from '../ui/archive.js';
 
 // WebKit has this since its version 27 only, and the page has to work without it.
 delete ReadableStream.prototype[Symbol.asyncIterator];
 
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
-
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 // Opens the app, imports a file and gives what the app says about it.
 async function imported(folder, name, bytes) {
-  const app = await start(program, folder);
-  const page = await openPage(app.line.replace('Open ', ''));
+  const { app, page } = await openApp(folder);
   await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
-  page.press('Add a new page');
-  const field = () => page.all((node) => node.getAttribute('type') === 'file')[0];
-  await page.until(field, 'the field for a file');
-  field().files = [new File([bytes], name)];
-  field().dispatch('change');
+  await page.importFiles(new File([bytes], name));
   const said = () => page.all('.banner').map((node) => node.textContent.replace(/Close$/, '')).join(' ');
   await page.until(() => said() !== '', 'the end of the import');
   await page.settled();
@@ -100,11 +92,9 @@ const tests = {
     const now = await imported(folder, 'Export.zip', zip(wrapped(notion)));
     assert.equal(now.said, 'Imported pages: 3');
     await checkNotion(now, folder);
-    await now.page.leave();
-    await now.app.stop();
+    await leave(now);
     // Everything is on the disk too.
-    const app = await start(program, folder);
-    const page = await openPage(app.line.replace('Open ', ''));
+    const { app, page } = await openApp(folder);
     await page.until(() => page.tree().includes('Plans'), 'the tree');
     await checkNotion({ app, page }, folder);
     await app.stop();

@@ -6,10 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
-import { newFolder, run, runTests } from './tools/app.mjs';
-
-const program = process.argv[2];
-assert(program, 'Write the path of the program.');
+import { newFolder, program, run, runTests } from './tools/app.mjs';
 
 const KEY = 'aRealLookingKey_of-the-tests-12345';
 
