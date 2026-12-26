@@ -292,7 +292,8 @@ import "identifiers.espuki" only [
   RowId,
   {_ after giving _},
   {names from _},
-  {new page _ after _}
+  {new page _ after _},
+  {_ after naming something}
 ].
 
 import "json" only [Json].
@@ -987,7 +988,7 @@ core {space after the chosen one in App $app} PageId? {
 core {App $app adding a space as NewSpace $new} App {
   new page 0 after (app $names) → space.
   ((new $name) is blank) match [$true {new with [$name ((app $labels) $usualSpaceName)]}, $false {new}] → named.
-  (app with [$names ((app $names) after giving 1)]) changing [adding a space space as named in (app $workspace)] → added.
+  (app after naming something) changing [adding a space space as named in (app $workspace)] → added.
   (added remembering ((added $settings) with [$space space])) without a dialog
 }.
 
@@ -1166,7 +1167,7 @@ core {
 core {App $app with the file of PageId $page having U8String $text at Moment $now} App {
   app remembering that page is open → next.
   names for a page after (next $names) → names.
-  next with [$names ((next $names) after giving 1)] → named.
+  next after naming something → named.
   page page in (next $workspace) → content.
   # A page without a name starts in its title, as in the original.
   (content match [$none {false}, $some {(_ $name) equals ""}]) → isNew.
@@ -1667,7 +1668,7 @@ core {
         $damaged {app with (inner database of page with [$damaged _]) in its document},
         $kept {
           database from _ of the page page with (names for a page after (app $names)) at now → database.
-          (app with [$names ((app $names) after giving 1)]) with database of page
+          (app after naming something) with database of page
         }
       ]
     }
@@ -1782,7 +1783,7 @@ core {
   App $app adding a page as PageKind $kind named U8String $name inside PageId? $parent with file U8String $text
 } Step {
   new page 0 after (app $names) → page.
-  ((app without a dialog) with [$names ((app $names) after giving 1)]) changing [adding page as kind named name inside parent in (app $workspace)] → added.
+  ((app without a dialog) after naming something) changing [adding page as kind named name inside parent in (app $workspace)] → added.
   ((parent match [$none {added}, $some {added with _ expanded}]) opening page) after first (Task [$create [$page page, $text text]])
 }.
 
@@ -1792,7 +1793,7 @@ core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment 
     $true {app alone},
     $false {
       names for a page after ((app $names) after giving 1) → names.
-      (app with [$names ((app $names) after giving 1)]) adding a page as kind named "" inside parent with file (file text for kind with names in app at now)
+      (app after naming something) adding a page as kind named "" inside parent with file (file text for kind with names in app at now)
     }
   ]
 }.
@@ -1812,7 +1813,7 @@ core {App $app importing U8String $text named U8String $file at Moment $now} Ste
       (database in the csv text named ((app $labels) $grid) with names at now) match [
         $none {((ready without a dialog) telling ((app $labels) $noCsv)) alone},
         $some {
-          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$grid nothing]) named title inside (chosen space in app) with file ((whole file of (_ $database)) $text)
+          (ready after naming something) adding a page as (PageKind [$grid nothing]) named title inside (chosen space in app) with file ((whole file of (_ $database)) $text)
         }
       ]
     },
@@ -1821,7 +1822,7 @@ core {App $app importing U8String $text named U8String $file at Moment $now} Ste
         $none {((ready without a dialog) telling ((app $labels) $noImport)) alone},
         $some {
           (copies of _ with names) $trees → trees.
-          (ready with [$names ((app $names) after giving 1)]) adding a page as (PageKind [$document nothing]) named title inside (chosen space in app) with file (text of a new page with trees)
+          (ready after naming something) adding a page as (PageKind [$document nothing]) named title inside (chosen space in app) with file (text of a new page with trees)
         }
       ]
     }
@@ -2459,7 +2460,7 @@ core {App $app showing OpenRow $row of PageId $page} App {
 # The app with the page of a row, after it read the file of its document. A row without a file has an empty document, which
 # goes to the disk when somebody writes in it.
 core {App $app with the document of RowPage $row having U8String? $text} App {
-  app with [$names ((app $names) after giving 1)] → next.
+  app after naming something → next.
   names for a page after (app $names) → names.
   text match [
     $none {
@@ -2609,7 +2610,7 @@ core {App $app choosing Choice $choice at Moment $now} Step {
 core {App $app linking the database of PageId $page at Moment $now} App {
   LinkedView [$page page, $view (new view 0 after (app $names))] → linked.
   Choice [$blocks [new (BlockContent [$linked linked]) around []]] → choice.
-  (app with [$names ((app $names) after giving 1)]) changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)} → next.
+  (app after naming something) changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)} → next.
   (document in next) match [
     $none {next},
     $some {next with (_ with [$wanted ((_ $wanted) followed by [linked])])}
@@ -2622,7 +2623,7 @@ core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
   new page 0 after (app $names) → page.
   names for a page after (app $names) → names.
   file text for (wanted $kind) with names in app at now → text.
-  app with [$names ((app $names) after giving 1)] → named.
+  app after naming something → named.
   named changing [
     adding page as (wanted $kind) named (wanted $name) inside holder in (app $workspace)
   ] → added.
@@ -3234,7 +3235,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $none {
           new workspace 0 after (app $names) → id.
           (app $device) $known → known.
-          ((app with [$names ((app $names) after giving 1)]) with the workspaces (known and id in (folder for a new workspace id beside known))) without a dialog; _ alone
+          ((app after naming something) with the workspaces (known and id in (folder for a new workspace id beside known))) without a dialog; _ alone
         }
       ]
     },
@@ -3659,7 +3660,7 @@ core {App $app with a workspace found Boolean $isFound in DataFolder $folder} Ap
     },
     $true {
       new workspace 0 after (app $names) → id.
-      ((app with [$names ((app $names) after giving 1)]) with the workspaces ((((app $device) $known) and id in folder) with its open one in folder)) without a dialog
+      ((app after naming something) with the workspaces ((((app $device) $known) and id in folder) with its open one in folder)) without a dialog
     }
   ]
 }.
@@ -3955,7 +3956,7 @@ core {App $app receiving UploadPart $part at Moment $now} Step {
             $true {(without telling (labels $noImage)) alone},
             $false {
               # The task that keeps the file goes after the one with its last part.
-              (without with [$names ((app $names) after giving 1)]) placing attachment at (part $target) at now; _ alone; _ after first (Task [$keep file]); _ after first keeping
+              (without after naming something) placing attachment at (part $target) at now; _ alone; _ after first (Task [$keep file]); _ after first keeping
             }
           ]
         }
@@ -4129,7 +4130,7 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
                   (told with the preview (preview $description) and the image nothing at (got $block) at now) alone
                 },
                 $true {
-                  told with [$names ((told $names) after giving 1)] → named.
+                  told after naming something → named.
                   (named with the preview (preview $description) and the image file at (got $block) at now) alone; _ after first (Task [$keepBytes [$file file, $bytes bytes]])
                 }
               ]
@@ -4174,7 +4175,7 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
                 $name ((got $photo) $author),
                 $size (byte count of (length of bytes))
               ] → attachment.
-              app without a dialog; _ with [$names ((app $names) after giving 1)]; _ placing attachment at (got $target) at now → placed.
+              app without a dialog; _ after naming something; _ placing attachment at (got $target) at now → placed.
               (placed telling ([labels $photoBy, " ", (got $photo) $author, ", Unsplash"] separated by "")) alone; _ after first (Task [$keepBytes [$file file, $bytes bytes]])
             }
           ]
