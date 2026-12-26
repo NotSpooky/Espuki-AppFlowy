@@ -37,7 +37,7 @@ import "json_values.espuki" only [{json from _}].
 
 import "blocks.espuki" only [Attachment].
 
-import "media.espuki" only [FileName, {_ is an image}].
+import "media.espuki" only [FileName, {_ is an image}, {_ is a video or a sound}].
 
 import "columns.espuki".
 
@@ -461,6 +461,13 @@ core {
 # A file of a cell: what it is, a copy of it for the person, and the end of it.
 core {file Attachment $file of CellPlace $place in Labels $labels} (Item of TableEvent) {
   $li [$class "cell-file", $key (U8String of (file $file))] [
+    ($div [$class "player"] (widget (url "player.js") showing (json from (PlayerWidget [
+      $file (file $file),
+      $name (file $name),
+      $loading (labels $loadingFile),
+      $missing (labels $noFile),
+      $refused (labels $noPlayer)
+    ])))) when ((file $file) is a video or a sound),
     ((file $file) is an image) match [
       $true {
         widget (url "picture.js") showing (json from (PictureWidget [$file (file $file), $missing (labels $noImageShown)]))
@@ -482,6 +489,17 @@ core {file Attachment $file of CellPlace $place in Labels $labels} (Item of Tabl
     ] [drawing of "✕"]
   ]
 }.
+
+# A video or a sound that `ui/player.js` plays, and what it says while the file is on its way, when it is not there and when the
+# browser cannot play it.
+# @contract player-widget
+Struct [
+  $file FileName,
+  $name U8String,
+  $loading U8String,
+  $missing U8String,
+  $refused U8String
+] → PlayerWidget.
 
 # A file of the person that `ui/save_file.js` gives them again.
 # @contract save-widget

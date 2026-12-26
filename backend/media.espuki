@@ -1,6 +1,6 @@
 # Images and files of a person. The app keeps a copy of each one in the folder `files` of the workspace, with a name that it
 # makes. What a file is comes from its first bytes and never from its name, and the app never opens or runs one: an image
-# shows as an image, also when it is an SVG, and any other file can only be saved again.
+# shows as an image, also when it is an SVG, the browser plays a video or a sound, and any other file can only be saved again.
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
 import "identifiers.espuki" only [Names, {_ is an identifier}, {name _ after _}].
@@ -19,6 +19,15 @@ Sum [
   $avif Nothing,
   $bmp Nothing,
   $svg Nothing,
+  $mp4 Nothing,
+  $mov Nothing,
+  $webm Nothing,
+  $mp3 Nothing,
+  $m4a Nothing,
+  $aac Nothing,
+  $ogg Nothing,
+  $wav Nothing,
+  $flac Nothing,
   # Anything else.
   $file Nothing
 ] → MediaType.
@@ -32,6 +41,15 @@ core {media types} (List of MediaType) {
     MediaType [$avif nothing],
     MediaType [$bmp nothing],
     MediaType [$svg nothing],
+    MediaType [$mp4 nothing],
+    MediaType [$mov nothing],
+    MediaType [$webm nothing],
+    MediaType [$mp3 nothing],
+    MediaType [$m4a nothing],
+    MediaType [$aac nothing],
+    MediaType [$ogg nothing],
+    MediaType [$wav nothing],
+    MediaType [$flac nothing],
     MediaType [$file nothing]
   ]
 }.
@@ -53,9 +71,16 @@ core {type of FileName $file} MediaType {
   (first of (media types) where {(end for _) equals (parts at 1)})!
 }.
 
-core {FileName $file is an image} Boolean {not ((type of file) equals (MediaType [$file nothing]))}.
+core {FileName $file is an image} Boolean {(web type of (type of file)) begins with "image/"}.
 
-# What the browser calls the type of an image. The page never says another type, so nothing runs as code.
+# Whether the browser has a player for a file. It can still lack what a video needs.
+core {FileName $file is a video or a sound} Boolean {
+  web type of (type of file) → type.
+  (type begins with "video/") or (type begins with "audio/")
+}.
+
+# What the browser calls the type of a file. The page never says another type, so nothing runs as code.
+# @contract media-messages
 core {web type of MediaType $type} U8String {
   type match [
     $png {"image/png"},
@@ -65,6 +90,15 @@ core {web type of MediaType $type} U8String {
     $avif {"image/avif"},
     $bmp {"image/bmp"},
     $svg {"image/svg+xml"},
+    $mp4 {"video/mp4"},
+    $mov {"video/quicktime"},
+    $webm {"video/webm"},
+    $mp3 {"audio/mpeg"},
+    $m4a {"audio/mp4"},
+    $aac {"audio/aac"},
+    $ogg {"audio/ogg"},
+    $wav {"audio/wav"},
+    $flac {"audio/flac"},
     $file {"application/octet-stream"}
   ]
 }.
@@ -84,6 +118,22 @@ Struct [$type MediaType, $parts (List of SignPart)] → FileSign.
 core {letters U8String $letters at NaturalNumber $place} SignPart {
   SignPart [$place place, $bytes (((List of Char) of letters) map {NaturalNumber of _})]
 }.
+
+# The names of the song come first, in one of the three versions of ID3, or the first part of the sound: MPEG 1 or 2, layer 3.
+core {starts of mp3 files} (List of (List of NaturalNumber)) {
+  [
+    [73, 68, 51, 2],
+    [73, 68, 51, 3],
+    [73, 68, 51, 4],
+    [255, 251],
+    [255, 250],
+    [255, 243],
+    [255, 242]
+  ]
+}.
+
+# The first part of the sound, in both versions of its form (ADTS).
+core {starts of aac files} (List of (List of NaturalNumber)) {[[255, 241], [255, 249]]}.
 
 core {file signs} (List of FileSign) {
   [
@@ -106,8 +156,49 @@ core {file signs} (List of FileSign) {
     FileSign [
       $type (MediaType [$bmp nothing]),
       $parts [letters "BM" at 0, SignPart [$place 6, $bytes [0, 0, 0, 0]]]
+    ],
+    FileSign [$type (MediaType [$mov nothing]), $parts [letters "ftypqt  " at 4]],
+    FileSign [$type (MediaType [$m4a nothing]), $parts [letters "ftypM4A " at 4]],
+    FileSign [$type (MediaType [$m4a nothing]), $parts [letters "ftypM4B " at 4]],
+    FileSign [
+      $type (MediaType [$webm nothing]),
+      # The rest of the head of Matroska comes in any order, and one of its parts says that the file is a WebM.
+      $parts [SignPart [$place 0, $bytes [26, 69, 223, 163]]]
+    ],
+    FileSign [$type (MediaType [$ogg nothing]), $parts [letters "OggS" at 0]],
+    FileSign [$type (MediaType [$flac nothing]), $parts [letters "fLaC" at 0]],
+    FileSign [
+      $type (MediaType [$wav nothing]),
+      $parts [letters "RIFF" at 0, letters "WAVE" at 8]
     ]
-  ]
+  ] followed by (flattened [
+    # The first name of an MP4 says who made its form (ISO/IEC 14496-12).
+    [
+      "isom",
+      "iso2",
+      "iso3",
+      "iso4",
+      "iso5",
+      "iso6",
+      "mp41",
+      "mp42",
+      "avc1",
+      "M4V ",
+      "MSNV",
+      "dash"
+    ] map {
+      FileSign [
+        $type (MediaType [$mp4 nothing]),
+        $parts [letters (["ftyp", _] separated by "") at 4]
+      ]
+    },
+    (starts of mp3 files) map {
+      FileSign [$type (MediaType [$mp3 nothing]), $parts [SignPart [$place 0, $bytes _]]]
+    },
+    (starts of aac files) map {
+      FileSign [$type (MediaType [$aac nothing]), $parts [SignPart [$place 0, $bytes _]]]
+    }
+  ])
 }.
 
 core {(byte list) $bytes have SignPart $part} Boolean {
@@ -123,7 +214,11 @@ core {U8String $text is a drawing} Boolean {
 
 core {media type of (byte list) $start} MediaType {
   (first of (file signs) where {(_ $parts) all {start have _}}) match [
-    $some {_ $type},
+    $some {
+      _ $type → type.
+      (type equals (MediaType [$webm nothing])) and (not ((letters at the start of (first 64 of start)) has the text "webm")) → isOther.
+      isOther match [$true {MediaType [$file nothing]}, $false {type}]
+    },
     $none {
       ((letters at the start of (first 4000 of start)) is a drawing) match [$true {MediaType [$svg nothing]}, $false {MediaType [$file nothing]}]
     }

@@ -42,6 +42,12 @@ export function release(isShown) {
   }
 }
 
+// What the program calls the type of a file that the page has.
+export const typeOf = (name) => files.get(name)?.type ?? '';
+
+// Whether the app knows what a file is. The name of any other one ends in `file`.
+export const isKnown = (name) => !name.endsWith('.file');
+
 function receive(part) {
   if (!part) return;
   const { file: name, type, place, isLast = false, isMissing = false, data } = part;
@@ -61,6 +67,7 @@ function receive(part) {
     file.parts.push(Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0)));
     if (isLast) {
       file.address = URL.createObjectURL(new Blob(file.parts, { type }));
+      file.type = type;
       file.parts = [];
       file.resolve(file.address);
     }

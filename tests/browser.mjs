@@ -246,6 +246,39 @@ const tests = {
     await page.becomes(() => coloredInSight(page), 0, 'The other document should have no colors.');
   },
 
+  async 'should play a sound of the person without its keys going to the text'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Music');
+    await page.type('A song');
+    // Four seconds of silence, with the head of a WAV before them.
+    await page.run(`(() => {
+      const view = new DataView(new ArrayBuffer(32044));
+      const word = (place, text) => [...text].forEach((letter, index) => view.setUint8(place + index, letter.charCodeAt(0)));
+      word(0, 'RIFF'); word(8, 'WAVEfmt '); word(36, 'data');
+      for (const [place, value] of [[4, 32036], [16, 16], [24, 8000], [28, 8000], [40, 32000]]) view.setUint32(place, value, true);
+      for (const [place, value] of [[20, 1], [22, 1], [32, 1], [34, 8]]) view.setUint16(place, value, true);
+      for (let place = 44; place < 32044; place += 1) view.setUint8(place, 128);
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File([view.buffer], 'song.wav'));
+      document.querySelector('.document').dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    })()`);
+    const sound = "document.querySelector('.player audio')";
+    await page.until(`${sound}?.readyState > 0`, 'the player');
+    assert.equal(await page.run(`${sound}.duration`), 4);
+    await page.run(`${sound}.focus()`);
+    await page.press(' ');
+    await page.until(`!${sound}.paused && ${sound}.currentTime > 0`, 'the sound');
+    await page.press('Backspace');
+    await page.press('x');
+    assert.deepEqual(await page.blocks(), ['A song', 'file', '']);
+    // What a person writes beside it does not stop it.
+    await page.click('css=.document .text');
+    await page.press('End');
+    await page.type(' of mine');
+    await page.becomes(page.blocks, ['A song of mine', 'file', ''], 'The text should have the letters.');
+    assert.equal(await page.run(`${sound}.paused`), false);
+  },
+
   async 'should only color the lines of long code that a person sees'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Long');

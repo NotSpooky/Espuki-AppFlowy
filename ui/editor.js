@@ -17,7 +17,8 @@ import { fromStart, wayOf } from './direction.js';
 import { drawIcon } from './icons.js';
 import { combinationOf } from './keys.js';
 import { count, unitsAfter } from './letters.js';
-import { load, release, save, upload } from './media.js';
+import { isKnown, load, release, save, upload } from './media.js';
+import { showPlayer } from './player.js';
 import { familyOf } from './preferences.js';
 
 // What changed from one text to another, when the caret is at a position of the new one: the change ends at the caret, so
@@ -409,12 +410,16 @@ export default function draw(element, first, send, placePart) {
     const [unit, unitName] = sizes.find(([least]) => size >= least) ?? sizes.at(-1);
     const keep = button('save-file', labels.saveFile, labels.saveFile);
     keep.addEventListener('click', async () => { if (!(await save(file, name))) keep.childNodes[0].data = labels.noFile; });
-    return create('div', 'attachment', [
+    const row = create('div', 'attachment', [
       create('span', 'page-icon', [sign('📎')]),
       create('span', 'file-name', [document.createTextNode(name)]),
       create('span', 'quiet', [document.createTextNode(`${Math.round((size / unit) * 10) / 10} ${unitName}`)]),
       keep,
     ]);
+    if (!isKnown(file)) return [row];
+    const player = create('div', 'player');
+    whenInSight(player, () => showPlayer(player, { file, name, loading: labels.loadingFile, missing: labels.noFile, refused: labels.noPlayer }));
+    return [player, row];
   }
 
   // Images of a person that they paste or drop go after a block, and other files too.
@@ -439,7 +444,7 @@ export default function draw(element, first, send, placePart) {
     },
     image: (block, picture) => [drawImage(block, picture)],
     gallery: (block, gallery) => [drawGallery(block, gallery)],
-    file: (block, file) => [drawFile(block, file)],
+    file: (block, file) => drawFile(block, file),
     page: (block, page) => {
       const link = button('page-link', labels.openPage, '');
       drawPageName(link, keyOf({ page }));
@@ -928,9 +933,10 @@ export default function draw(element, first, send, placePart) {
     return runs;
   }
 
-  // Whether something is in a database inside the document. The keys, the pastes and the selections there are not for the text.
+  // Whether something is in a database inside the document, or in a player. The keys, the pastes and the selections there are not
+  // for the text.
   function isInPart(node) {
-    for (let at = node; at && at !== root; at = at.parentNode) if (at.getAttribute?.('class') === 'database-place') return true;
+    for (let at = node; at && at !== root; at = at.parentNode) if (['database-place', 'player'].includes(at.getAttribute?.('class'))) return true;
     return false;
   }
 

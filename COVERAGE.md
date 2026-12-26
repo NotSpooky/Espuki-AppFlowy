@@ -58,7 +58,7 @@ The paths in the column "Original" are short:
 | Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page |
 | Image | `editor/image` | done | `media.espuki`, `media.mjs`: chosen, pasted, dropped or with an address, with its width and alignment. An image of the internet loads when the person asks for it |
 | Gallery of photos | `editor/image/multi_image_block_component` | part | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, their order, a large one with the others below it or a grid. Nothing shows one over the whole screen, and an image of the internet cannot go in |
-| File | `editor/file` | done | `media.espuki`, `media.mjs`. At most 20 MB |
+| File | `editor/file` | done | `media.espuki`, `media.mjs`, `browser.mjs`. At most 20 MB. A video or a sound plays in the page and in the panel of a cell |
 | Math equation | `editor/math_equation` | done | `formulas.espuki`, `exports.espuki`, `blocks.mjs`, `browser.mjs`: written in TeX and drawn as MathML with a font of the app. A formula that is wrong shows what is wrong, in the language of the app |
 | Outline (table of contents) | `editor/outline` | done | `blocks.espuki`, `blocks.mjs` |
 | Page inside a document | `editor/sub_page` | done | `mentions.espuki`, `mentions.mjs`: the copy of a block copies its page, and a cut moves it |
@@ -216,6 +216,9 @@ do without is older. These parts have another way in an older browser:
 | Menus beside what opened them (anchor positions) | 27 | They open in the middle of the window |
 | A press beside a menu closes it (`closedby`) | 27.3 | Escape and the button to close it do |
 
+A video or a sound only plays when the browser knows its form. WebKit on Linux needs the plugins of GStreamer for it. Without
+them, the page says that the device cannot play the file, and the person can still save it.
+
 Firefox shows the colors of code and the places that a search found since 140. An older one shows the text without them.
 
 `tests/archives.mjs` runs without the shorter way to read a stream, which WebKit only has since 27.
@@ -258,7 +261,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 600 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 602 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -266,7 +269,7 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 411 | 69 % |
+| 繁體中文 (`zh-TW`) | 411 | 68 % |
 | English (GB) (`en-GB`) | 410 | 68 % |
 | العربية (`ar-SA`) | 409 | 68 % |
 | русский (`ru-RU`) | 409 | 68 % |
@@ -274,20 +277,20 @@ original.
 | 日本語 (`ja-JP`) | 397 | 66 % |
 | Türkçe (`tr-TR`) | 397 | 66 % |
 | Français (FR) (`fr-FR`) | 395 | 66 % |
-| ไทย (`th-TH`) | 394 | 66 % |
+| ไทย (`th-TH`) | 394 | 65 % |
 | Tiếng Việt (`vi-VN`) | 374 | 62 % |
-| українська (`uk-UA`) | 369 | 62 % |
+| українська (`uk-UA`) | 369 | 61 % |
 | Deutsch (`de-DE`) | 368 | 61 % |
-| मराठी (`mr-IN`) | 364 | 61 % |
+| मराठी (`mr-IN`) | 364 | 60 % |
 | עברית (`he`) | 353 | 59 % |
-| 简体中文 (`zh-CN`) | 340 | 57 % |
-| Español (`es-VE`) | 321 | 54 % |
+| 简体中文 (`zh-CN`) | 340 | 56 % |
+| Español (`es-VE`) | 321 | 53 % |
 | Italiano (`it-IT`) | 308 | 51 % |
 | Français (CA) (`fr-CA`) | 288 | 48 % |
-| Português (`pt-BR`) | 279 | 47 % |
+| Português (`pt-BR`) | 279 | 46 % |
 | Čeština (`cs-CZ`) | 272 | 45 % |
-| Polski (`pl-PL`) | 261 | 44 % |
-| Bahasa Indonesia (`id-ID`) | 237 | 40 % |
+| Polski (`pl-PL`) | 261 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 237 | 39 % |
 | کوردی سۆرانی (`ckb-KU`) | 221 | 37 % |
 | አማርኛ (`am-ET`) | 218 | 36 % |
 | Português (PT) (`pt-PT`) | 215 | 36 % |
@@ -298,7 +301,7 @@ original.
 | Euskera (`eu-ES`) | 167 | 28 % |
 | Magyar (`hu-HU`) | 164 | 27 % |
 | Svenska (`sv-SE`) | 164 | 27 % |
-| Ελληνικά (`el-GR`) | 99 | 17 % |
+| Ελληνικά (`el-GR`) | 99 | 16 % |
 
 ## What is different on purpose
 
@@ -316,6 +319,7 @@ original.
 | Undo and redo work for every change of a database | Databases have no undo |
 | A link to a deleted row shows nowhere, comes back when somebody undoes the deletion, and goes with the next change of the cell | The cell keeps the link |
 | A CSV file has the titles of the linked rows | It has their identifiers |
+| A video or a sound of the person plays in the page, when its first bytes say that it is one | It is a file that opens in another program |
 | An image of the internet shows its address and a button, and loads when the person presses it, because its server learns who opened the page | It loads at once |
 | In a calendar, a row with an end can go to another day, and its end moves as many days | Nothing happens |
 
@@ -339,7 +343,7 @@ These parts are left out. Each one needs something that this repository does not
 
 | Feature | Original | What it would need |
 | --- | --- | --- |
-| Video | `editor/video` | A player for the addresses of other sites, which learn who opened the page. For files of the person, larger parts and reading from the middle of a file |
+| Video with an address | `editor/video` | A player for the addresses of other sites, which learn who opened the page. The original here only has the name of the block |
 | Preview of a link, embedded link | `editor/link_preview`, `editor/link_embed` | A request to the site of each link, which learns who wrote it, and a way to refuse addresses of the own network |
 
 ## Later, with a server in Espuki

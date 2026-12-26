@@ -27,12 +27,30 @@ core {type cases} (List of Case) {
     it should "know a PNG" giving (type of the bytes (bytes from the codes "137 80 78 71 13 10 26 10 0 0 0 13")) as "png",
     it should "know a JPEG" giving (type of the bytes (bytes from the codes "255 216 255 224 0 16")) as "jpg",
     it should "know both versions of GIF" giving ([type of the text "GIF87a…", type of the text "GIF89a…"] separated by " ") as "gif gif",
-    it should "know a WebP and no other RIFF" giving ([type of the text "RIFFabcdWEBPVP8 ", type of the text "RIFFabcdWAVEfmt "] separated by " ") as "webp file",
+    it should "know a WebP and no other RIFF" giving ([type of the text "RIFFabcdWEBPVP8 ", type of the text "RIFFabcdAVI LIST"] separated by " ") as "webp file",
     it should "know an AVIF" giving (type of the bytes ((bytes from the codes "0 0 0 32") followed by (utf8 bytes of "ftypavif"))) as "avif",
     it should "know a BMP and no text that starts like one" giving ([
       type of the bytes (bytes from the codes "66 77 60 0 0 0 0 0 0 0 54"),
       type of the text "BMW is a brand"
     ] separated by " ") as "bmp file",
+    # The starts of files that `ffmpeg` made.
+    it should "know the videos that a browser plays" giving ([
+      type of the bytes (bytes from the codes "0 0 0 32 102 116 121 112 105 115 111 109 0 0 2 0"),
+      type of the bytes (bytes from the codes "0 0 0 20 102 116 121 112 113 116 32 32 0 0 2 0"),
+      type of the bytes (bytes from the codes "26 69 223 163 159 66 134 129 1 66 247 129 1 66 242 129 4 66 243 129 8 66 130 132 119 101 98 109")
+    ] separated by " ") as "mp4 mov webm",
+    it should "not take another file of Matroska for a WebM" giving (type of the bytes (bytes from the codes "26 69 223 163 163 66 134 129 1 66 247 129 1 66 242 129 4 66 243 129 8 66 130 136 109 97 116 114 111 115 107 97")) as "file",
+    it should "not take a photo in a form like the one of MP4 for a video" giving (type of the bytes ((bytes from the codes "0 0 0 24") followed by (utf8 bytes of "ftypheic"))) as "file",
+    it should "know sounds" giving ([
+      type of the bytes (bytes from the codes "73 68 51 4 0 0 0 0 0 34"),
+      type of the bytes (bytes from the codes "255 251 80 196 0 0"),
+      type of the bytes ((bytes from the codes "0 0 0 28") followed by (utf8 bytes of "ftypM4A ")),
+      type of the bytes (bytes from the codes "255 241 80 64 33 63"),
+      type of the text "OggS",
+      type of the text "RIFFabcdWAVEfmt ",
+      type of the text "fLaC"
+    ] separated by " ") as "mp3 mp3 m4a aac ogg wav flac",
+    it should "take a text in UTF-16 for no sound" giving (type of the bytes (bytes from the codes "255 254 65 0")) as "file",
     it should "know an SVG, also after a comment" giving ([
       type of the text "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
       type of the text "<?xml version=\"1.0\"?>\n<!-- a <b> -->\n<svg/>",

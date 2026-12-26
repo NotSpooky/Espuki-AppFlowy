@@ -89,7 +89,7 @@ which answers with revisions: steps that change some blocks.
   `editor.espuki` moves its positions over the changes that the page had not seen.
 - The page draws the answers when the program has answered everything and nobody composes a letter.
 - Only the blocks that changed travel, so a letter costs the same in a document of 10 blocks and in one of 10,000.
-- An image goes to the page in parts through a widget of its own (`ui/media.js`), when it comes near the part of the page
+- An image, a video or a sound goes to the page in parts through a widget of its own (`ui/media.js`), when it comes near the part of the page
   that the person sees.
 - The databases of a document are parts of the page that the widget of the document holds. `ui/editor.js` puts each one
   inside its block and leaves the keys, the pastes and the selections there to it. The editor says which blocks the page
@@ -139,15 +139,15 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - The document of a row gets a file when somebody writes in it, and that file is saved before the database that names it.
   The files of deleted rows go when the database closes, because undo can bring a row back until then.
 - An image or a file of the person is a copy with a name that the app makes. Its type comes from its first bytes, and a
-  file of another type is only a file to save again. The app never runs or opens one, and an SVG only shows as an image.
+  file of another type is only a file to save again. The app never runs or opens one, and an SVG only shows as an image. The
+  browser plays a video or a sound, from the memory of the page (`ui/player.js`).
 - `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
   the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
   read something, all of them stay for another start.
-- The version of the form is 7. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
+- The version of the form is 8. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
   version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, version 5 no
-  formulas, and version 6 no mentions of blocks, icons or covers of rows, views of a database for one block of a document, or
-  tabs.
-  Their files open as they are, and the next save writes them in the new form.
+  formulas, version 6 no mentions of blocks, icons or covers of rows, views of a database for one block of a document, or
+  tabs, and version 7 no videos or sounds. Their files open as they are, and the next save writes them in the new form.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.
 - Settings, preferences and lists that the app cannot read get another name in the same folder, and the person sees which
@@ -273,6 +273,7 @@ windows, processes or paths.
 | `grid.js` | The rows in sight, the keys, the clipboard and the edges of the columns of a grid |
 | `copy.js` | A button that copies a text |
 | `media.js` | The images and files that the page has, and the ones that it sends |
+| `player.js` | The player of the browser for a video or a sound |
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
 | `edge.js` | The edge of the tree, which changes its width |
@@ -371,9 +372,10 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | --- | --- |
 | `editor-messages` | The messages between `editor.espuki`, `code_sheets.espuki`, `ui/editor.js` and `ui/code.js`, and how `json_values.espuki` writes them |
 | `grid-messages` | The messages between `table_editor.espuki`, `grid_view.espuki` and `ui/grid.js` |
-| `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file |
+| `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file, and the types of `media.espuki` |
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
 | `picture-widget` | What `signs.espuki` gives to `ui/picture.js` |
+| `player-widget` | What `cell_view.espuki` and `ui/editor.js` give to `ui/player.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |
 | `shortcut-recorder` | What `settings_view.espuki` gives to `ui/shortcut.js` |

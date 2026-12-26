@@ -17,7 +17,7 @@ const inPage = (act, options) => inNewPage(program, act, options);
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const picture = (size = pixel.length) => Buffer.concat([pixel, Buffer.alloc(size - pixel.length, 7)]);
 
-const files = async (folder) => (await readdir(join(folder, 'files'))).filter((name) => /\.(png|jpg|gif|webp|avif|bmp|svg|file)$/.test(name));
+const files = async (folder) => (await readdir(join(folder, 'files'))).filter((name) => /\.(png|jpg|gif|webp|avif|bmp|svg|mp4|webm|wav|file)$/.test(name));
 
 // What a person pastes when they copied a file or a part of the screen.
 function copiedFile(name, bytes) {
@@ -150,6 +150,49 @@ const tests = {
     }
   },
 
+  async 'should play a video and a sound of the person, and say when the browser cannot'() {
+    const film = Buffer.concat([Buffer.from([0, 0, 0, 32]), Buffer.from('ftypisom'), Buffer.alloc(200_000, 7)]);
+    await inPage(async (page, writer, folder) => {
+      writer.type('Look');
+      await page.shows('p Look|');
+      writer.paste(copiedFile('film.txt', film));
+      await page.until(() => page.all('video').length === 1, 'the video');
+      assert.equal(page.plain(), 'p Look\nfile film.txt\np');
+      const [video] = page.all('video');
+      const blob = await fetchBlob(video.getAttribute('src'));
+      assert.equal(blob.type, 'video/mp4');
+      assert.deepEqual(Buffer.from(await blob.arrayBuffer()), film);
+      // It waits for the person, who hears its name.
+      assert(video.hasAttribute('controls') && !video.hasAttribute('autoplay'));
+      assert.equal(video.getAttribute('aria-label'), 'film.txt');
+      assert.match((await files(folder))[0], /\.mp4$/);
+      // The keys there are for the player, and not for the text.
+      const before = page.outline();
+      video.dispatch('keydown', { key: 'Backspace', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false });
+      await page.settled();
+      assert.equal(page.outline(), before);
+      video.dispatch('error');
+      assert.equal(page.all('video').length, 0);
+      assert(page.has('This device cannot play the file.'));
+      writer.paste(copiedFile('song.wav', Buffer.from('RIFFabcdWAVEfmt ')));
+      await page.until(() => page.all('audio').length === 1, 'the sound');
+      assert.equal(page.all('audio')[0].getAttribute('aria-label'), 'song.wav');
+    });
+  },
+
+  async 'should show a sound in a file for videos without the place of a picture'() {
+    await inPage(async (page, writer) => {
+      writer.paste(copiedFile('voice.webm', Buffer.concat([Buffer.from([26, 69, 223, 163, 159]), Buffer.from('webm')])));
+      await page.until(() => page.all('video').length === 1, 'the player');
+      const [video] = page.all('video');
+      const address = video.getAttribute('src');
+      video.videoWidth = 0;
+      video.dispatch('loadedmetadata');
+      assert.equal(page.all('video').length, 0);
+      assert.equal(page.all('audio')[0].getAttribute('src'), address);
+    });
+  },
+
   async 'should refuse a page that says that it is an image, and take it as a file'() {
     const bytes = Buffer.from('<!doctype html><script>alert(1)</script><svg></svg>');
     await inPage(async (page, writer, folder) => {
@@ -228,9 +271,13 @@ const tests = {
       await page.until(() => page.dialog().querySelector('img'), 'the image in the panel');
       await pick(page, 'Choose a file', 'notes.txt', Buffer.from('Some notes'));
       await page.until(() => cell().textContent.includes('notes.txt'), 'the other file');
+      await pick(page, 'Choose a file', 'song.wav', Buffer.from('RIFFabcdWAVEfmt '));
+      await page.until(() => page.dialog().querySelector('audio'), 'the sound in the panel');
+      page.press('Delete: song.wav');
+      await page.until(() => !cell().textContent.includes('song.wav'), 'no sound');
       page.press('Delete: cat.png');
       await page.until(() => !cell().textContent.includes('cat.png'), 'one file less');
-      assert.equal((await files(folder)).length, 2);
+      assert.equal((await files(folder)).length, 3);
       await page.leave();
       await app.stop();
       app = await start(program, folder);
