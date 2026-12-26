@@ -1,5 +1,7 @@
 # What a person prefers on this device, for all of their workspaces: colors, letters, dates, the language and the shortcuts. A
 # preference that the person did not choose is nothing, and the app decides it.
+import "color_themes.espuki" only [OwnTheme, ThemeName].
+
 import "fonts.espuki" only [{font named _}, FontName].
 
 import "emojis.espuki" only [SkinTone].
@@ -16,8 +18,14 @@ import "blocks.espuki" only [Direction].
 
 Sum [$system Nothing, $light Nothing, $dark Nothing] → Theme.
 
-# The themes with colors of the original (`packages/flowy_infra/lib/colorscheme`).
-Sum [$usual Nothing, $dandelion Nothing, $lemonade Nothing, $lavender Nothing] → ColorTheme.
+# The themes with colors of the original (`packages/flowy_infra/lib/colorscheme`), and the ones that a person brought in files.
+Sum [
+  $usual Nothing,
+  $dandelion Nothing,
+  $lemonade Nothing,
+  $lavender Nothing,
+  $own ThemeName
+] → ColorTheme.
 
 # --- Shortcuts ---
 
@@ -178,6 +186,7 @@ Struct [$name ShortcutName, $keys U8String] → ChosenShortcut.
 Struct [
   $theme Theme?,
   $colors ColorTheme?,
+  $ownThemes (List of OwnTheme),
   # The code of a language of `spoken_languages.espuki`.
   $language U8String?,
   # The name of a family of letters that the device has.
@@ -206,6 +215,7 @@ core {no preferences} Preferences {
   Preferences [
     $theme nothing,
     $colors nothing,
+    $ownThemes [],
     $language nothing,
     $font nothing,
     $textSize nothing,
@@ -227,6 +237,8 @@ core {no preferences} Preferences {
 Sum [
   $theme Theme,
   $colors ColorTheme,
+  $themeAdded OwnTheme,
+  $themeRemoved ThemeName,
   $language U8String,
   $font U8String,
   $textSize NaturalNumber,
@@ -267,6 +279,26 @@ core {Preferences $preferences without the keys of ShortcutName $name} Preferenc
   preferences with [$shortcuts ((preferences $shortcuts) keep {not ((_ $name) equals name)})]
 }.
 
+core {Preferences $preferences without the theme ThemeName $name} Preferences {
+  preferences with [$ownThemes ((preferences $ownThemes) keep {not ((_ $name) equals name)})]
+}.
+
+# The theme of the person that the app shows, if it shows one of them.
+core {own theme in Preferences $preferences} OwnTheme? {
+  (preferences $colors) match [
+    $none {nothing},
+    $some {
+      _ match [
+        $own {
+          _ → name.
+          first of (preferences $ownThemes) where {(_ $name) equals name}
+        },
+        [$usual, $dandelion, $lemonade, $lavender] {nothing}
+      ]
+    }
+  ]
+}.
+
 # Whether a combination can be a shortcut: a letter alone writes, and some keys always have the same work.
 core {keys U8String $keys can be a shortcut} Boolean {
   keys split by "+" → parts.
@@ -281,6 +313,20 @@ core {Preferences $preferences after PreferenceChange $change} Preferences {
   change match [
     $theme {preferences with [$theme _]},
     $colors {preferences with [$colors _]},
+    # In the place of the one with its name, if there is one, and the person sees it at once.
+    $themeAdded {
+      _ → theme.
+      preferences without the theme (theme $name) → left.
+      left with [
+        $colors (ColorTheme [$own (theme $name)]),
+        $ownThemes ((left $ownThemes) followed by [theme])
+      ]
+    },
+    $themeRemoved {
+      _ → name.
+      preferences without the theme name → left.
+      ((left $colors) equals (ColorTheme [$own name])) match [$true {left with [$colors nothing]}, $false {left}]
+    },
     $language {preferences with [$language _]},
     $font {preferences with [$font (font named _)]},
     # The limits of the original (`editor_style.dart`, `font_size_stepper.dart`).

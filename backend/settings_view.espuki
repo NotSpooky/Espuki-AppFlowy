@@ -1,4 +1,8 @@
 # The settings of a person: the look of the app, its language, the letters of the documents, the dates and the shortcuts.
+import "json" only [Json].
+
+import "color_themes.espuki" only [{largest file of a theme}, ThemePicker, ThemeProblem, OwnTheme].
+
 import "fonts.espuki" only [{known fonts}].
 
 import "optionals" only [{_ or _}].
@@ -47,12 +51,41 @@ core {themes in Labels $labels} (List of (Struct [$value Theme, $name U8String])
   ]
 }.
 
-core {colors in Labels $labels} (List of (Struct [$value ColorTheme, $name U8String])) {
-  [
+core {colors with (List of OwnTheme) $own in Labels $labels} (List of (Struct [$value ColorTheme, $name U8String])) {
+  (List of (Struct [$value ColorTheme, $name U8String])) of [
     [$value (ColorTheme [$usual nothing]), $name (labels $usualColors)],
     [$value (ColorTheme [$dandelion nothing]), $name (labels $dandelion)],
     [$value (ColorTheme [$lemonade nothing]), $name (labels $lemonade)],
     [$value (ColorTheme [$lavender nothing]), $name (labels $lavender)]
+  ] → known.
+  known followed by (own map {
+    (Struct [$value ColorTheme, $name U8String]) [$value (ColorTheme [$own (_ $name)]), $name (U8String of (_ $name))]
+  })
+}.
+
+# Why the app did not take a theme.
+core {message of ThemeProblem $problem in Labels $labels} U8String {
+  problem match [
+    $files {labels $themeNeedsFiles},
+    $large {[_, ": ", labels $themeTooLarge] separated by ""},
+    $unreadable {[_, ": ", labels $themeUnreadable] separated by ""},
+    $color {[_ $file, ": ", labels $themeWrongColor, " ", _ $name] separated by ""}
+  ]
+}.
+
+core {theme from files after ThemeProblem? $problem in Labels $labels} (Html of AppEvent) {
+  dialog (labels $uploadTheme) in labels closed by (opening of dialog (Dialog [$settings nothing])) around [
+    $p [] (labels $uploadThemeHint),
+    $p [$class "quiet"] (labels $themeNeedsFiles),
+    problem match [
+      $none {no html},
+      $some {$p [$class "warning", $role "alert"] (message of _ in labels)}
+    ],
+    widget (url "theme.js") showing (json from (ThemePicker [
+      $pick (labels $pickTheme),
+      $busy (labels $themeLoading),
+      $largest (largest file of a theme)
+    ])) sending Json as {AppEvent [$broughtTheme _]}
   ]
 }.
 
@@ -143,7 +176,13 @@ core {settings of App $app} (Html of AppEvent) {
   dialog (labels $settings) in labels closed by (closing) around [
     $h3 [] (labels $appearance),
     choice of (labels $theme) among (themes in labels) chosen theme giving {preferring (PreferenceChange [$theme _])},
-    choice of (labels $colorTheme) among (colors in labels) chosen colors giving {preferring (PreferenceChange [$colors _])},
+    choice of (labels $colorTheme) among (colors with (preferences $ownThemes) in labels) chosen colors giving {preferring (PreferenceChange [$colors _])},
+    $ul [$class "actions"] [
+      action (labels $uploadTheme) shown as "⤒" sending (opening of dialog (Dialog [$theme nothing])),
+      group of ((preferences $ownThemes) map {
+        action ([labels $deleteTheme, U8String of (_ $name)] separated by ": ") shown as "🗑" sending (preferring (PreferenceChange [$themeRemoved (_ $name)]))
+      })
+    ],
     $h3 [] (labels $language),
     choice of (labels $language) among ((languages) map {(Struct [$value U8String, $name U8String]) [$value (_ $code), $name (_ $name)]}) chosen code giving {preferring (PreferenceChange [$language _])},
     $p [$class "quiet"] (labels $languageHint),

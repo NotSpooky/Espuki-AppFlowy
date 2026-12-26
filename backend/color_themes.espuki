@@ -1,0 +1,334 @@
+# Color themes that a person brings in two files, one for light and one for dark, in the form of the original
+# (`packages/flowy_infra/lib/plugins/service/models/flowy_dynamic_plugin.dart`): a JSON object with names of colors. The files can
+# come from anybody. The app takes ten colors from them and nothing else, and moves the pale ones until a person can read
+# every word: with them, the contrast is at least 4.5 to 1, as `tests/browser.mjs` checks for the themes of the app.
+import "streams" only [{utf8 bytes of _}].
+
+import "algorithms" only [{_ starts with _}, {_ ends with _}].
+
+import "colors.espuki" only [{color from _}, OwnColor].
+
+import "encodings" only [{bytes from hexadecimal _}, {encoded byte}, {hexadecimal text of _}].
+
+import "json" only [{json value of _}, {members of _}, {text of _}].
+
+import "math".
+
+import "optionals" only [{_ or _}].
+
+import "texts" only [{trimmed _}].
+
+# --- A theme ---
+
+# The name that the files have before `.light.json` and `.dark.json`.
+U8String made by [
+  core {theme named U8String $text} ThemeName? {
+    ((List of Char) of text) keep {(NaturalNumber of _) at least 32} → printed.
+    trimmed (U8String of (first 40 of ((List of Char) of (trimmed (U8String of printed))))) → name.
+    (name equals "") match [$true {nothing}, $false {ThemeName of name}]
+  }
+] → ThemeName.
+
+# The colors of the styles (`ui/app.css`), for light or for dark. The tree can have any color, so it has its own words.
+Struct [
+  $surface OwnColor,
+  $side OwnColor,
+  $raised OwnColor,
+  $edge OwnColor,
+  $hover OwnColor,
+  $chosen OwnColor,
+  $words OwnColor,
+  $quiet OwnColor,
+  $link OwnColor,
+  $main OwnColor,
+  $onMain OwnColor,
+  $tree OwnColor,
+  $treeWords OwnColor,
+  $treeQuiet OwnColor,
+  $treeHover OwnColor,
+  $treeChosen OwnColor
+] → ThemeColors.
+
+Struct [$name ThemeName, $light ThemeColors, $dark ThemeColors] → OwnTheme.
+
+# --- The files ---
+
+Struct [$name U8String, $text U8String] → ThemeFile.
+
+# In bytes, for each of both files.
+core {largest file of a theme} NaturalNumber {65536}.
+
+# What `ui/theme.js` needs to read both files, and what it sends: the files, or the name of one that is too large or that the
+# browser cannot read as a text.
+# @contract theme-files
+Struct [$pick U8String, $busy U8String, $largest NaturalNumber] → ThemePicker.
+
+# @contract theme-files
+Sum [$files (List of ThemeFile), $large U8String, $unreadable U8String] → ThemeMessage.
+
+# Why some files are no theme.
+Sum [
+  # A theme has a file for light and one for dark.
+  $files Nothing,
+  $large U8String,
+  $unreadable U8String,
+  # The name of a file, and the one of a color that is not one.
+  $color (Struct [$file U8String, $name U8String])
+] → ThemeProblem.
+
+core {Type $value or a theme problem} Type {Sum [$read value, $refused ThemeProblem]}.
+
+# --- Colors ---
+
+# Red, green and blue.
+Struct [$red (encoded byte), $green (encoded byte), $blue (encoded byte)] → Paint.
+
+core {white} Paint {Paint [$red 255, $green 255, $blue 255]}.
+
+core {black} Paint {Paint [$red 0, $green 0, $blue 0]}.
+
+core {written Paint $paint} OwnColor {
+  (color from (["#", hexadecimal text of [paint $red, paint $green, paint $blue]] separated by ""))!
+}.
+
+# The part of a color that is another one, from 0 to 1.
+core {(encoded byte) $channel mixed with (encoded byte) $other for Float64 $part} (encoded byte) {
+  ((exact Float64 of (Integer of channel)) mul (1.0 sub part)) add ((exact Float64 of (Integer of other)) mul part) → sum.
+  ((encoded byte) of (Integer of (rounded sum)!))!
+}.
+
+core {Paint $paint mixed with Paint $other for Float64 $part} Paint {
+  Paint [
+    $red ((paint $red) mixed with (other $red) for part),
+    $green ((paint $green) mixed with (other $green) for part),
+    $blue ((paint $blue) mixed with (other $blue) for part)
+  ]
+}.
+
+core {light of (encoded byte) $channel} Float64 {
+  (exact Float64 of (Integer of channel)) div 255.0 → share.
+  (share at most 0.04045) match [
+    $true {share div 12.92},
+    $false {((share add 0.055) div 1.055) to the power 2.4}
+  ]
+}.
+
+# How much light a color gives, from 0 for black to 1 for white, and the contrast of two colors, as the guidelines of the web
+# define them (WCAG 2.2, 1.4.3).
+core {luminance of Paint $paint} Float64 {
+  (((light of (paint $red)) mul 0.2126) add ((light of (paint $green)) mul 0.7152)) add ((light of (paint $blue)) mul 0.0722)
+}.
+
+core {contrast of Paint $one and Paint $other} Float64 {
+  luminance of one → first.
+  luminance of other → second.
+  ((larger of first and second) add 0.05) div ((smaller of first and second) add 0.05)
+}.
+
+# The closest color that is good enough, on the way to black or to white.
+core {
+  Paint $paint moved to Paint $end until (Block [$input Paint, $result Boolean]) $isGood
+} Paint {
+  (0 through 20) map {paint mixed with end for ((exact Float64 of _) div 20.0)}; first of _ where {isGood of _}; match [$none {end}, $some {_}]
+}.
+
+# Black or white, whichever a person reads better on a color.
+core {ink for Paint $paint} Paint {
+  ((contrast of paint and (black)) less than (contrast of paint and (white))) match [$true {white}, $false {black}]
+}.
+
+core {Paint $paint can be read on (List of Paint) $backgrounds} Boolean {backgrounds all {(contrast of paint and _) at least 4.5}}.
+
+# --- What the styles need ---
+
+# The colors that the app takes from a file. The others of the original have no place in its styles.
+Struct [
+  $surface Paint,
+  $weekend Paint,
+  $input Paint,
+  $hover Paint,
+  $border Paint,
+  $text Paint,
+  $hint Paint,
+  $primary Paint,
+  $onPrimary Paint,
+  $sidebar Paint
+] → GivenColors.
+
+# A page has more colors for words and for backgrounds than a theme gives. They go with a page that is at least as light as
+# its darkest colored line, or as dark as its lightest one: 0.755 and 0.055 are the light of those.
+core {Paint $paint as a background for dark Boolean $isDark} Paint {
+  isDark match [
+    $true {paint moved to (black) until {(luminance of _) at most 0.055}},
+    $false {paint moved to (white) until {(luminance of _) at least 0.755}}
+  ]
+}.
+
+# With these, the contrast with every one of those backgrounds is more than 4.5.
+core {Paint $paint as words for dark Boolean $isDark} Paint {
+  isDark match [
+    $true {paint moved to (white) until {(luminance of _) at least 0.445}},
+    $false {paint moved to (black) until {(luminance of _) at most 0.125}}
+  ]
+}.
+
+core {theme colors from GivenColors $given for dark Boolean $isDark} ThemeColors {
+  (given $surface) as a background for dark isDark → surface.
+  given $primary → primary.
+  # The part of a chosen thing that has the main color, as in the other themes of the app.
+  isDark match [$true {0.22}, $false {0.3}] → part.
+  given $sidebar → tree.
+  ink for tree → ink.
+  # Something chosen in the tree goes to the color of the words, or away from it when they could not be read on it.
+  ((contrast of tree and ink) at least 7.0) match [
+    $true {ink},
+    $false {(ink equals (black)) match [$true {white}, $false {black}]}
+  ] → shade.
+  tree mixed with shade for 0.08 → treeHover.
+  tree mixed with shade for 0.16 → treeChosen.
+  [tree, treeHover, treeChosen] → treeBackgrounds.
+  ThemeColors [
+    $surface (written surface),
+    $side (written ((given $weekend) as a background for dark isDark)),
+    $raised (written ((given $input) as a background for dark isDark)),
+    $edge (written (given $border)),
+    $hover (written ((given $hover) as a background for dark isDark)),
+    $chosen (written ((surface mixed with primary for part) as a background for dark isDark)),
+    $words (written ((given $text) as words for dark isDark)),
+    $quiet (written ((given $hint) as words for dark isDark)),
+    $link (written (primary as words for dark isDark)),
+    $main (written primary),
+    $onMain (written ((given $onPrimary) moved to (ink for primary) until {_ can be read on [primary]})),
+    $tree (written tree),
+    $treeWords (written ((given $text) moved to ink until {_ can be read on treeBackgrounds})),
+    $treeQuiet (written ((given $hint) moved to ink until {_ can be read on treeBackgrounds})),
+    $treeHover (written treeHover),
+    $treeChosen (written treeChosen)
+  ]
+}.
+
+# --- Reading ---
+
+# A color of a file, such as `0xff00bcf0`, whose first two digits are how much it covers what is behind it.
+core {paint in U8String $text over Paint $behind} Paint? {
+  (List of Char) of text → letters.
+  ((text starts with "0x") and ((length of letters) equals 10)) match [
+    $false {nothing},
+    $true {
+      (bytes from hexadecimal (U8String of (letters without first 2))) match [
+        $none {nothing},
+        $some {
+          _ → bytes.
+          Paint [$red (bytes at 1), $green (bytes at 2), $blue (bytes at 3)] → paint.
+          behind mixed with paint for ((exact Float64 of (Integer of (bytes at 0))) div 255.0)
+        }
+      ]
+    }
+  ]
+}.
+
+# The names of the colors in a file, in the order of `GivenColors`, and the ones of the original for a file that does not have
+# them (`default_colorscheme.dart`), for light and for dark.
+core {names and usual colors} (List of (Struct [$name U8String, $light U8String, $dark U8String])) {
+  [
+    [$name "surface", $light "0xffffffff", $dark "0xff1a202c"],
+    [$name "calendarWeekendBGColor", $light "0xfffbfbfc", $dark "0xff131720"],
+    [$name "input", $light "0xffffffff", $dark "0xff282e3a"],
+    [$name "hoverBG3", $light "0xfff2f2f2", $dark "0xff363d49"],
+    [$name "borderColor", $light "0xffededee", $dark "0xff3a3f49"],
+    [$name "text", $light "0xff333333", $dark "0xffbbc3cd"],
+    [$name "hint", $light "0xff828282", $dark "0xff59647a"],
+    [$name "primary", $light "0xff00bcf0", $dark "0xff00bcf0"],
+    [$name "onPrimary", $light "0xffffffff", $dark "0xff131720"],
+    [$name "sidebarBg", $light "0xfff7f8fc", $dark "0xff232b38"]
+  ]
+}.
+
+core {colors in ThemeFile $file for dark Boolean $isDark} (ThemeColors or a theme problem) {
+  file $name → name.
+  ((length of (utf8 bytes of (file $text))) greater than (largest file of a theme)) match [
+    $true {[$refused (ThemeProblem [$large name])]},
+    $false {
+      (json value of (file $text)) match [$failed {nothing}, $succeeded {members of _}]; match [
+        $none {[$refused (ThemeProblem [$unreadable name])]},
+        $some {
+          _ → members.
+          # What is behind the first color, the one of the page.
+          isDark match [$true {black}, $false {white}] → end.
+          (names and usual colors) fold from [$paints ((List of Paint) of []), $wrong ((U8String?) of nothing)] {
+            _ → step.
+            step $accumulated → before.
+            (step $item) $name → wanted.
+            (first of (before $paints)) or end → behind.
+            (members at wanted) match [
+              $none {isDark match [$true {(step $item) $dark}, $false {(step $item) $light}]},
+              $some {(text of _) or ""}
+            ] → written.
+            (paint in written over behind) match [
+              $some {before with [$paints ((before $paints) followed by [_])]},
+              $none {
+                before with [
+                  $paints ((before $paints) followed by [end]),
+                  $wrong ((before $wrong) match [$none {wanted}, $some {_}])
+                ]
+              }
+            ]
+          } → found.
+          (found $wrong) match [
+            $some {[$refused (ThemeProblem [$color [$file name, $name _]])]},
+            $none {
+              found $paints → paints.
+              [
+                $read (theme colors from (GivenColors [
+                  $surface (paints at 0),
+                  $weekend (paints at 1),
+                  $input (paints at 2),
+                  $hover (paints at 3),
+                  $border (paints at 4),
+                  $text (paints at 5),
+                  $hint (paints at 6),
+                  $primary (paints at 7),
+                  $onPrimary (paints at 8),
+                  $sidebar (paints at 9)
+                ]) for dark isDark)
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The theme of two files, in any order: `Forest.light.json` and `Forest.dark.json`.
+core {theme in (List of ThemeFile) $files} (OwnTheme or a theme problem) {
+  first of files where {(_ $name) ends with ".light.json"} → lightFile.
+  first of files where {(_ $name) ends with ".dark.json"} → darkFile.
+  lightFile match [
+    $none {nothing},
+    $some {theme named (U8String of (((List of Char) of (_ $name)) without last 11))}
+  ] → (ThemeName?) name.
+  (((length of files) equals 2) and ((not (darkFile equals nothing)) and (not (name equals nothing)))) match [
+    $false {[$refused (ThemeProblem [$files nothing])]},
+    $true {
+      (colors in lightFile! for dark false) match [
+        $refused {[$refused _]},
+        $read {
+          _ → light.
+          (colors in darkFile! for dark true) match [
+            $refused {[$refused _]},
+            $read {[$read (OwnTheme [$name name!, $light light, $dark _])]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {theme after ThemeMessage $message} (OwnTheme or a theme problem) {
+  message match [
+    $files {theme in _},
+    $large {[$refused (ThemeProblem [$large _])]},
+    $unreadable {[$refused (ThemeProblem [$unreadable _])]}
+  ]
+}.

@@ -147,7 +147,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - The version of the form is 9. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
   version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, version 5 no
   formulas, version 6 no mentions of blocks, icons or covers of rows, views of a database for one block of a document, or
-  tabs, version 7 no videos or sounds, and version 8 no opacity of own colors. Their files open as they are, and the next save
+  tabs, version 7 no videos or sounds, and version 8 no opacity of own colors or own color themes. Their files open as they are, and the next save
   writes them in the new form.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.
@@ -240,6 +240,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `named_days.espuki` | Days and months in the language of the person |
 | `day_picker.espuki` | The calendar where a person picks days for a cell, a mention or a filter: what a press or a written text does |
 | `day_picker_view.espuki` | Draws that calendar with its fields |
+| `color_themes.espuki` | Color themes from the files of a person: only colors, which it moves until a person can read the words |
 | `preferences.espuki` | What a person prefers: colors, letters, dates and shortcuts, with their limits |
 | `settings_view.espuki` | The settings and the shortcuts |
 | `json_values.espuki` | The values of the app as JSON and back |
@@ -279,6 +280,7 @@ windows, processes or paths.
 | `media.js` | The images and files that the page has, and the ones that it sends |
 | `player.js` | The player of the browser for a video or a sound |
 | `color.js` | A color that a person makes, with its opacity |
+| `theme.js` | A button that reads the files of a color theme |
 | `viewer.js` | An image over the whole screen, with the others of its gallery |
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
@@ -329,6 +331,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `arranging.espuki` | Filters, sorts, groups and calculations, with the grid and the results of the original |
 | `conversions.espuki` | Another type for a field, with the results of the original |
 | `known_workspaces.espuki` | The list of workspaces, and paths that are no folder |
+| `color_themes.espuki` | What the app takes from the files of a theme and what it refuses, and 300 random themes that a person can read |
 | `preferences.espuki` | The limits of the preferences, shortcuts with the same keys, and texts in other languages |
 | `trails.espuki` | Tabs, and the ways back and forward |
 | `searching.espuki` | What the search finds in files, and which files it reads again |
@@ -385,6 +388,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `picture-widget` | What `signs.espuki` gives to `ui/picture.js` |
 | `viewer-words` | The words that `signs.espuki` gives to `ui/viewer.js` |
 | `color-widget` | What `menu_parts.espuki` gives to `ui/color.js` |
+| `theme-files` | The messages between `color_themes.espuki` and `ui/theme.js` |
 | `player-widget` | What `cell_view.espuki` and `ui/editor.js` give to `ui/player.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |

@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "color_themes.espuki" only [OwnTheme].
+
 import "named_days.espuki" only [{_ as _ in _}].
 
 import "moments.espuki" only [{_ as _}, {time of _}, {day of _}].
@@ -38,6 +40,7 @@ import "relations.espuki" only [NamedDatabase].
 import "colors.espuki" only [OwnColor].
 
 import "preferences.espuki" only [
+  {own theme in _},
   {usual page width},
   {usual text size},
   {bound keys in _},
@@ -97,7 +100,22 @@ core {name of the theme of App $app} U8String {
 }.
 
 core {name of the colors of App $app} U8String {
-  (((app $device) $preferences) $colors) match [$none {"usual"}, $some {_ match {U8String of (_ $name)}}]
+  (app $device) $preferences → preferences.
+  (preferences $colors) match [
+    $none {"usual"},
+    $some {
+      _ match [
+        # Its colors come from `ui/preferences.js`.
+        $own {
+          ((own theme in preferences) has a value) match [$true {"own"}, $false {"usual"}]
+        },
+        $usual {"usual"},
+        $dandelion {"dandelion"},
+        $lemonade {"lemonade"},
+        $lavender {"lavender"}
+      ]
+    }
+  ]
 }.
 
 core {direction of Language $language} U8String {(language $isRightToLeft) match [$true {"rtl"}, $false {"ltr"}]}.
@@ -268,7 +286,8 @@ Struct [
   $textSize NaturalNumber,
   $pageWidth NaturalNumber,
   $caretColor OwnColor?,
-  $selectionColor OwnColor?
+  $selectionColor OwnColor?,
+  $theme OwnTheme?
 ] → PreferencesWidget.
 
 core {preferences of App $app} (Html of AppEvent) {
@@ -281,7 +300,8 @@ core {preferences of App $app} (Html of AppEvent) {
     $textSize ((preferences $textSize) or (usual text size)),
     $pageWidth ((preferences $pageWidth) or (usual page width)),
     $caretColor (preferences $caretColor),
-    $selectionColor (preferences $selectionColor)
+    $selectionColor (preferences $selectionColor),
+    $theme (own theme in preferences)
   ] → wanted.
   $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.

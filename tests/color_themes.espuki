@@ -1,0 +1,177 @@
+# What the app takes from the files of a color theme, which can come from anybody.
+import "algorithms" only [{_ repeated _}, {_ without repeats}, {_ plus _}].
+
+import "../backend/color_themes.espuki".
+
+import "../backend/colors.espuki" only [OwnColor].
+
+import "../backend/json_values.espuki" only [{json from _}].
+
+import "tools/cases.espuki".
+
+import "tools/chance.espuki".
+
+core {files with U8String $light and U8String $dark} (List of ThemeFile) {
+  [
+    ThemeFile [$name "Forest.light.json", $text light],
+    ThemeFile [$name "Forest.dark.json", $text dark]
+  ]
+}.
+
+# The name of a theme with some of its colors, or why it is none.
+core {result of (List of ThemeFile) $files} U8String {
+  (theme in files) match [
+    $read {
+      _ → theme.
+      theme $light → light.
+      [
+        U8String of (theme $name),
+        U8String of (light $surface),
+        U8String of (light $main),
+        U8String of ((theme $dark) $main)
+      ] separated by " "
+    },
+    $refused {
+      _ match [
+        $files {"files"},
+        $large {["large", _] separated by " "},
+        $unreadable {["unreadable", _] separated by " "},
+        $color {["no color", _ $file, _ $name] separated by " "}
+      ]
+    }
+  ]
+}.
+
+core {light file U8String $text} U8String {result of (files with text and "{}")}.
+
+# --- Colors of any kind ---
+
+core {any color of NaturalNumber $seed} U8String {
+  (0 until 8) map {
+    _ → place.
+    U8String of ((List of Char) of [
+      ((List of Char) of "0123456789ABCDEF") at ((chance ((seed times 8)! plus (NaturalNumber of place)!)!) below 16)
+    ])
+  }; separated by "" → digits.
+  ["\"0x", digits, "\""] separated by ""
+}.
+
+core {any file of NaturalNumber $seed} U8String {
+  [
+    "surface",
+    "calendarWeekendBGColor",
+    "input",
+    "hoverBG3",
+    "borderColor",
+    "text",
+    "hint",
+    "primary",
+    "onPrimary",
+    "sidebarBg"
+  ]; numbered; map {
+    _ → name.
+    ["\"", name $item, "\":", any color of ((seed times 10)! plus (name $index))!] separated by ""
+  }; separated by "," → members.
+  ["{", members, "}"] separated by ""
+}.
+
+core {paint of OwnColor $color} Paint {
+  (List of Char) of (U8String of color) → letters.
+  (paint in (["0xff", U8String of (letters without first 1)] separated by "") over (white))!
+}.
+
+core {(List of OwnColor) $words can be read on (List of OwnColor) $backgrounds} Boolean {
+  backgrounds map {paint of _} → behind.
+  words all {(paint of _) can be read on behind}
+}.
+
+core {ThemeColors $colors can be read} Boolean {
+  [colors $words, colors $quiet, colors $link] can be read on [colors $surface, colors $side, colors $raised, colors $hover, colors $chosen] → onPage.
+  [colors $treeWords, colors $treeQuiet] can be read on [colors $tree, colors $treeHover, colors $treeChosen] → inTree.
+  (onPage and inTree) and ([colors $onMain] can be read on [colors $main])
+}.
+
+core {themes that nobody can read among NaturalNumber $count} NaturalNumber {
+  count of (0 until count) where {
+    _ → seed.
+    (theme in (files with (any file of (seed times 2)!) and (any file of ((seed times 2)! plus 1)!))) match [
+      $refused {true},
+      $read {not (((_ $light) can be read) and ((_ $dark) can be read))}
+    ]
+  }
+}.
+
+# --- The cases ---
+
+core {everything in (List of ThemeFile) $files} U8String {(theme in files) match [$read {(json from _) $text}, $refused {"refused"}]}.
+
+core {cases} (List of Case) {
+  [
+    # The colors that a file does not have are the ones of the original (`FlowyColorScheme.fromJsonSoft`).
+    it should "take the colors of the original for the ones that are missing" giving (light file "{}") as "Forest #ffffff #00bcf0 #00bcf0",
+    it should "take the colors of both files in any order" giving (result of [
+      ThemeFile [$name "Forest.dark.json", $text "{\"primary\":\"0xff112233\"}"],
+      ThemeFile [
+        $name "Forest.light.json",
+        $text "{\"primary\":\"0xFFAABBCC\",\"surface\":\"0xfffefefe\"}"
+      ]
+    ]) as "Forest #fefefe #aabbcc #112233",
+    it should "put a color that is not opaque over the page" giving (light file "{\"primary\":\"0x33000000\"}") as "Forest #ffffff #cccccc #00bcf0",
+    it should "make a dark page of the light theme lighter" giving (light file "{\"surface\":\"0xff000000\"}") as "Forest #e6e6e6 #00bcf0 #00bcf0",
+    it should "only take colors" giving (everything in (files with "{\"image\":\"url(https://example.com/x.png)\",\"red\":\"red\",\"name\":{\"a\":[]}}" and "{}")) as (everything in (files with "{}" and "{}")),
+    it should "ask for both files" giving ([
+      result of [],
+      result of [ThemeFile [$name "Forest.light.json", $text "{}"]],
+      result of [
+        ThemeFile [$name "A.light.json", $text "{}"],
+        ThemeFile [$name "B.light.json", $text "{}"]
+      ],
+      result of ((files with "{}" and "{}") followed by (files with "{}" and "{}")),
+      result of [
+        ThemeFile [$name "forest.json", $text "{}"],
+        ThemeFile [$name "Forest.dark.json", $text "{}"]
+      ],
+      result of [
+        ThemeFile [$name " .light.json", $text "{}"],
+        ThemeFile [$name "Forest.dark.json", $text "{}"]
+      ]
+    ] separated by " ") as "files files files files files files",
+    it should "refuse what is no color" giving (([
+      "\"red\"",
+      "\"0xff12345\"",
+      "\"0xff12345g\"",
+      "\"0xff123456;}\"",
+      "\"#123456\"",
+      "4278190080",
+      "null",
+      "[\"0xff123456\"]"
+    ] map {light file (["{\"text\":", _, "}"] separated by "")}) without repeats; separated by "|") as "no color Forest.light.json text",
+    it should "refuse what is no object of JSON" giving (([
+      "",
+      "{",
+      "[]",
+      "\"0xff123456\"",
+      "{\"text\":\"0xff123456\"} x",
+      ("[" repeated 60000) separated by ""
+    ] map {light file _}) without repeats; separated by "|") as "unreadable Forest.light.json",
+    it should "refuse a file with more than 64 KiB" giving ([
+      light file (["{}", (" " repeated 65534) separated by ""] separated by ""),
+      light file (["{}", (" " repeated 65535) separated by ""] separated by "")
+    ] separated by "|") as "Forest #ffffff #00bcf0 #00bcf0|large Forest.light.json",
+    it should "shorten a name without its signs of control" giving (result of [
+      ThemeFile [
+        $name (["\u{1}\n ", ("a" repeated 50) separated by "", ".light.json"] separated by ""),
+        $text "{}"
+      ],
+      ThemeFile [$name "Forest.dark.json", $text "{}"]
+    ]) as (["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", " #ffffff #00bcf0 #00bcf0"] separated by ""),
+    # The guidelines of the web say that #767676 is the lightest gray for words on white.
+    it should "know which gray a person can read on white" giving ([
+      (Paint [$red 118, $green 118, $blue 118]) can be read on [white],
+      (Paint [$red 119, $green 119, $blue 119]) can be read on [white]
+    ] map {_ match [$true {"yes"}, $false {"no"}]}; separated by " ") as "yes no",
+    it should "give words that a person can read, whatever the colors of the files are" giving (U8String of (themes that nobody can read among 300)) as "0"
+  ]
+}.
+
+shell {main} Nothing {check (cases).}.

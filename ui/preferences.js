@@ -10,6 +10,8 @@ export const familyOf = (font) => (/^[a-z-]+$/i.test(font) ? font : `"${font}"`)
 export default function draw(element, first, send) {
   const { style } = document.documentElement;
   let language = null;
+  // The variables with the colors of a theme of the person.
+  let painted = [];
 
   async function bring(code) {
     let answer;
@@ -26,7 +28,18 @@ export default function draw(element, first, send) {
 
   const chosen = (name, value) => { if (value === null) style.removeProperty(name); else style.setProperty(name, value); };
 
-  function update({ language: wanted = null, font = null, textSize, pageWidth, caretColor = null, selectionColor = null }) {
+  // Each color of the theme for light with the one for dark: `--own-surface`.
+  function paint(theme) {
+    for (const name of painted) style.removeProperty(name);
+    painted = Object.keys(theme?.light ?? {}).map((color) => `--own-${color}`);
+    for (const name of painted) {
+      const color = name.slice('--own-'.length);
+      style.setProperty(name, `light-dark(${theme.light[color]}, ${theme.dark[color]})`);
+    }
+  }
+
+  function update({ language: wanted = null, font = null, textSize, pageWidth, caretColor = null, selectionColor = null, theme = null }) {
+    paint(theme);
     chosen('--text-font', font === null ? null : familyOf(font));
     chosen('--caret-color', caretColor);
     chosen('--selection-color', selectionColor);
@@ -42,6 +55,7 @@ export default function draw(element, first, send) {
     update,
     remove() {
       language = null;
+      paint(null);
       for (const name of ['--text-font', '--text-size', '--page-width', '--caret-color', '--selection-color']) style.removeProperty(name);
     },
   };

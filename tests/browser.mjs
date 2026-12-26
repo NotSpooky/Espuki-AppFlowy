@@ -363,7 +363,7 @@ const tests = {
       const code = variables('code-').filter((name) => !['code-back', 'code-words'].includes(name));
       return [
         ...lowPairs(['words', 'quiet', 'link'], ['surface', 'side', 'raised', 'hover', 'chosen', ...backgrounds]),
-        ...lowPairs(['words'], ['tree']),
+        ...lowPairs(['tree-words', 'tree-quiet'], ['tree', 'tree-hover', 'tree-chosen']),
         ...lowPairs(['on-main'], ['main']),
         ...lowPairs(['code-words'], ['code-back']),
         ...lowPairs(texts, ['surface', 'raised', ...backgrounds]),
@@ -392,6 +392,45 @@ const tests = {
     // The check finds a text that nobody can read.
     await page.run("document.querySelector('dialog h3').style.color = 'rgb(128 128 128 / 50%)'");
     assert.equal((await page.run('contrast.lowTexts()')).low.length, 1);
+  },
+
+  async 'should have words that a person can read in a theme from files with any colors'(open) {
+    const page = await open();
+    await page.run(contrastInPage);
+    // The colors of the page and of the words in the wrong file, a dark tree on a light page and the opposite, and pale words.
+    const files = [
+      { surface: '0xff202020', text: '0xffffff00', hint: '0xffeeeeee', primary: '0xffffe0e0', onPrimary: '0xffffffff', sidebarBg: '0xff102040', hoverBG3: '0xff000000' },
+      { surface: '0xfff0f0f0', text: '0xff101010', hint: '0xff404040', primary: '0xff400000', onPrimary: '0xff300000', sidebarBg: '0xffffe8c0', input: '0xffffffff' },
+    ];
+    await page.click('Settings');
+    await page.click('Upload theme');
+    await page.until("document.querySelector('dialog input[type=file]') !== null", 'the place for the files');
+    await page.run(`(() => {
+      const data = new DataTransfer();
+      for (const [place, colors] of ${JSON.stringify(files)}.entries()) data.items.add(new File([JSON.stringify(colors)], place === 0 ? 'Odd.light.json' : 'Odd.dark.json'));
+      const field = document.querySelector('dialog input[type=file]');
+      field.files = data.files;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await page.until("document.querySelector('.app').dataset.colors === 'own'", 'the theme');
+    const inBoth = async (what) => {
+      for (const isDark of [false, true]) {
+        await page.dark(isDark);
+        await page.pause(100);
+        const { count, low } = await page.run('contrast.lowTexts()');
+        assert(count > 10, what);
+        assert.deepEqual(low, [], `${what}, ${isDark ? 'dark' : 'light'}`);
+      }
+    };
+    await inBoth('The settings');
+    await page.press('Escape');
+    await page.until("document.querySelector('dialog') === null", 'the page');
+    await inBoth('The first page');
+    await page.hover('css=.tree .page-text');
+    await inBoth('The tree under the pointer');
+    await page.add(BOARD, 'Tasks');
+    await page.until("document.querySelectorAll('.card').length === 3", 'the cards');
+    await inBoth('A board');
   },
 
   async 'should only color the lines of long code that a person sees'(open) {

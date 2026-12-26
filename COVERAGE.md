@@ -146,10 +146,10 @@ The paths in the column "Original" are short:
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
 | Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | done | `settings.mjs` checks that the choice stays, and `browser.mjs` that a person can read the words in each theme, light and dark |
-| Other color themes, own themes | `packages/flowy_infra/lib/colorscheme`, `lib/workspace/presentation/settings/widgets/theme_upload` | part | `settings.mjs`: the three of the original, with darker words where its yellow and violet are hard to read. No files with own themes |
+| Other color themes, own themes | `packages/flowy_infra/lib/colorscheme`, `lib/workspace/presentation/settings/widgets/theme_upload` | done | `settings.mjs`, `color_themes.espuki`, `browser.mjs`: the three of the original, with darker words where its yellow and violet are hard to read, and own ones from the two files of a theme of the original. The app takes ten colors from the files, refuses anything else in their place, and moves them until a person can read every word |
 | Language of the app | `frontend/resources/translations` | part | `preferences.espuki`, `settings.mjs`: 34 languages, also from right to left. "Languages" has how much of the texts each one has |
 | Font, size, width and direction of the documents, colors of the cursor and of the selection | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. The height of the lines is only for phones in the original |
-| Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | part | `preferences.espuki`, `settings.mjs`: for the days in a text and for new calendars. A field of a database has its own format |
+| Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | part | `preferences.espuki`, `settings.mjs`: for the days in a text, the calendar where a person picks days and new calendars. A field of a database has its own format |
 | Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person writes the path, because a page of a browser cannot choose a folder of the computer |
 | Reminders and notifications | `lib/user/application/reminder`, `lib/workspace/presentation/notifications` | part | `reminders.espuki`, `reminders.mjs`. The choices, the inbox, the unread and the archived ones. They come while the app runs, and the ones that came before show at the next start. They show in the page, not as messages of the system. `@remind` gives a reminder at 9:00 of its day, and the original one a day after this moment. |
 
@@ -264,7 +264,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 629 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 638 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -272,39 +272,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 431 | 69 % |
-| English (GB) (`en-GB`) | 430 | 68 % |
-| العربية (`ar-SA`) | 429 | 68 % |
-| русский (`ru-RU`) | 429 | 68 % |
-| 한국어 (`ko-KR`) | 428 | 68 % |
-| 日本語 (`ja-JP`) | 417 | 66 % |
-| Türkçe (`tr-TR`) | 417 | 66 % |
-| Français (FR) (`fr-FR`) | 415 | 66 % |
-| ไทย (`th-TH`) | 414 | 66 % |
-| Tiếng Việt (`vi-VN`) | 394 | 63 % |
-| українська (`uk-UA`) | 389 | 62 % |
-| Deutsch (`de-DE`) | 388 | 62 % |
-| मराठी (`mr-IN`) | 382 | 61 % |
-| עברית (`he`) | 367 | 58 % |
-| 简体中文 (`zh-CN`) | 354 | 56 % |
-| Español (`es-VE`) | 335 | 53 % |
-| Italiano (`it-IT`) | 321 | 51 % |
-| Français (CA) (`fr-CA`) | 302 | 48 % |
-| Português (`pt-BR`) | 293 | 47 % |
-| Čeština (`cs-CZ`) | 283 | 45 % |
-| Polski (`pl-PL`) | 272 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 248 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 233 | 37 % |
-| አማርኛ (`am-ET`) | 228 | 36 % |
-| Português (PT) (`pt-PT`) | 225 | 36 % |
-| हिन्दी (`hin`) | 206 | 33 % |
-| اردو (`ur`) | 204 | 32 % |
-| Català (`ca-ES`) | 201 | 32 % |
-| فارسی (`fa`) | 194 | 31 % |
-| Euskera (`eu-ES`) | 168 | 27 % |
-| Magyar (`hu-HU`) | 165 | 26 % |
-| Svenska (`sv-SE`) | 165 | 26 % |
-| Ελληνικά (`el-GR`) | 106 | 17 % |
+| 繁體中文 (`zh-TW`) | 434 | 68 % |
+| English (GB) (`en-GB`) | 433 | 68 % |
+| العربية (`ar-SA`) | 432 | 68 % |
+| русский (`ru-RU`) | 432 | 68 % |
+| 한국어 (`ko-KR`) | 431 | 68 % |
+| 日本語 (`ja-JP`) | 420 | 66 % |
+| Türkçe (`tr-TR`) | 420 | 66 % |
+| Français (FR) (`fr-FR`) | 418 | 66 % |
+| ไทย (`th-TH`) | 417 | 65 % |
+| Tiếng Việt (`vi-VN`) | 397 | 62 % |
+| українська (`uk-UA`) | 392 | 61 % |
+| Deutsch (`de-DE`) | 391 | 61 % |
+| मराठी (`mr-IN`) | 383 | 60 % |
+| עברית (`he`) | 370 | 58 % |
+| 简体中文 (`zh-CN`) | 357 | 56 % |
+| Español (`es-VE`) | 338 | 53 % |
+| Italiano (`it-IT`) | 324 | 51 % |
+| Français (CA) (`fr-CA`) | 305 | 48 % |
+| Português (`pt-BR`) | 296 | 46 % |
+| Čeština (`cs-CZ`) | 286 | 45 % |
+| Polski (`pl-PL`) | 274 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 251 | 39 % |
+| کوردی سۆرانی (`ckb-KU`) | 236 | 37 % |
+| አማርኛ (`am-ET`) | 231 | 36 % |
+| Português (PT) (`pt-PT`) | 228 | 36 % |
+| हिन्दी (`hin`) | 209 | 33 % |
+| اردو (`ur`) | 206 | 32 % |
+| Català (`ca-ES`) | 204 | 32 % |
+| فارسی (`fa`) | 196 | 31 % |
+| Euskera (`eu-ES`) | 170 | 27 % |
+| Magyar (`hu-HU`) | 167 | 26 % |
+| Svenska (`sv-SE`) | 167 | 26 % |
+| Ελληνικά (`el-GR`) | 109 | 17 % |
 
 ## What is different on purpose
 

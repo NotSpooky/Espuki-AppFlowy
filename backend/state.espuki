@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "color_themes.espuki" only [{theme after _}, ThemeMessage, ThemeProblem].
+
 import "formula_parts.espuki" only [{showing _}].
 
 import "texts" only [{_ has the text _}, {words of _}].
@@ -384,6 +386,8 @@ Sum [
   $restoreAll Nothing,
   $cover Dressed,
   $settings Nothing,
+  # Where a person brings a theme, and why the app did not take the last one.
+  $theme ThemeProblem?,
   $shortcuts Nothing,
   # The forms of a file, and then the file for the person.
   $export (Struct [$page PageId, $file ExportedFile?]),
@@ -574,6 +578,8 @@ Sum [
   $preferred PreferenceChange,
   # The texts of the language that the person chose, or why the page could not read them.
   $gotWords Json,
+  # The files of a color theme, from `ui/theme.js`.
+  $broughtTheme Json,
   $switchedTheme Nothing,
   $openedWorkspace WorkspaceId,
   $addedWorkspace Nothing,
@@ -1980,6 +1986,7 @@ core {App $app accepting its dialog} App {
       $deleteAll,
       $restoreAll,
       $settings,
+      $theme,
       $shortcuts,
       $cover,
       $export,
@@ -2015,6 +2022,7 @@ core {App $app searching U8String $text} App {
       $deleteAll,
       $restoreAll,
       $settings,
+      $theme,
       $shortcuts,
       $cover,
       $export,
@@ -3025,6 +3033,19 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
           _ match [
             $words {(app with the words _) alone},
             $problem {(app telling ([(app $labels) $noWords, _] separated by "")) alone}
+          ]
+        }
+      ]
+    },
+    $broughtTheme {
+      (value of ThemeMessage in _) match [
+        $none {app alone},
+        $some {
+          (theme after _) match [
+            $read {
+              ((app preferring (PreferenceChange [$themeAdded _])) with [$dialog (Dialog [$settings nothing])]) alone
+            },
+            $refused {(app with [$dialog (Dialog [$theme _])]) alone}
           ]
         }
       ]

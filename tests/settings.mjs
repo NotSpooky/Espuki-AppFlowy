@@ -56,7 +56,53 @@ function record(page, name, keys) {
 
 const keysOf = (page, name) => page.all('.shortcut-keys').find((node) => node.getAttribute('aria-label').startsWith(`Change the keys: ${name}, `))?.textContent;
 
+// The files of a theme, with some of its colors in each one.
+const themeFiles = (light, dark, name = 'Forest') => [['light', light], ['dark', dark]].map(([kind, colors]) => new File([typeof colors === 'string' ? colors : JSON.stringify(colors)], `${name}.${kind}.json`));
+
+function bring(page, files) {
+  const field = page.field('Upload');
+  field.files = files;
+  field.dispatch('change');
+}
+
 const tests = {
+  async 'should take a color theme from two files, and forget it'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    const colors = () => appOf(now.page).getAttribute('data-colors');
+    const color = (name) => globalThis.document.documentElement.style.getPropertyValue(`--own-${name}`);
+    now.page.press('Settings');
+    await now.page.until(() => now.page.offers('Upload theme'), 'the settings');
+    now.page.press('Upload theme');
+    await now.page.until(() => now.page.field('Upload'), 'the place for the files');
+    const refused = async (files, why) => {
+      bring(now.page, files);
+      await now.page.until(() => now.page.dialog().querySelector('.warning')?.textContent === why, why);
+      assert.equal(colors(), 'usual');
+    };
+    await refused(themeFiles({}, {}).slice(0, 1), 'A theme has two files. Choose both at once, such as Forest.light.json and Forest.dark.json.');
+    await refused(themeFiles({}, { primary: 'url(https://example.com)' }), 'Forest.dark.json: There is no color in primary');
+    await refused(themeFiles('{', {}), 'Forest.light.json: The app cannot read this file');
+    await refused(themeFiles({}, ' '.repeat(70_000)), 'Forest.dark.json: The file is too large for a theme');
+    bring(now.page, themeFiles({ surface: '0xfffefefe', primary: '0xff2e7d32', sidebarBg: '0xff102030' }, {}));
+    await now.page.until(() => colors() === 'own', 'the theme');
+    const isThere = () => color('surface') === 'light-dark(#fefefe, #1a202c)' && color('main') === 'light-dark(#2e7d32, #00bcf0)' && color('tree') === 'light-dark(#102030, #232b38)';
+    await now.page.until(isThere, 'its colors');
+    now = await again(now, folder);
+    await now.page.until(() => colors() === 'own' && isThere(), 'the same theme');
+    now.page.press('Settings');
+    await now.page.until(() => now.page.offers('Delete theme: Forest'), 'the settings again');
+    now.page.choose('Theme', 'Lemonade');
+    await now.page.until(() => colors() === 'lemonade' && color('surface') === '', 'another theme');
+    now.page.choose('Theme', 'Forest');
+    await now.page.until(() => colors() === 'own' && isThere(), 'the theme again');
+    now.page.press('Delete theme: Forest');
+    await now.page.until(() => colors() === 'usual' && color('surface') === '', 'the usual colors');
+    assert(!now.page.offers('Delete theme: Forest'));
+    await now.page.leave();
+    await now.app.stop();
+  },
+
   async 'should keep what a person prefers after a restart'() {
     const folder = await newFolder();
     let now = await open(folder);
