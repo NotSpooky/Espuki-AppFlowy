@@ -1581,6 +1581,8 @@ export default function draw(element, first, send, placePart) {
     if (level) handle.setAttribute('data-level', level);
     else handle.removeAttribute('data-level');
     handle.setAttribute('data-kind', block.kind);
+    if (cell) handle.setAttribute('data-in-table', '');
+    else handle.removeAttribute('data-in-table');
     // In a column, the buttons are beside its blocks and not beside the page.
     const way = wayOf(element);
     handle.style.setProperty('inset-inline-start', around(block, 'column') ? `calc(${fromStart(element.getBoundingClientRect(), way === 1 ? box.left : box.left + box.width, way)}px - var(--handles))` : '');
