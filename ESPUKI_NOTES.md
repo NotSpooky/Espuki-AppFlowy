@@ -24,6 +24,16 @@ most expensive ones come first in each section. Each note says what the app need
   core {numbers} (List of (Named Integer)) {[[$value 1, $name "one"], [$value 2, $name "two"]]}.
   ```
 
+- **A written list of structs before a list from `map`.** This does not compile, and with a function that has the type of the
+  result in the place of the first list it does. The error writes the fields of one type in the order of the code and the ones
+  of the other type in the order of their letters, so at first the order seems to be the difference:
+
+  ```espuki
+  core {named (List of U8String) $names} (List of (Struct [$value Integer, $name U8String])) {
+    [[$value 1, $name "one"], [$value 2, $name "two"]] followed by (names map {[$value 3, $name _]})
+  }.
+  ```
+
 - **The words of an assertion are fixed.** `assert _ because _` only takes a text of the code. To say which change did
   not fit, `table_editor.espuki` compares a text with the names of the changes inside the condition, so that the report
   shows it.

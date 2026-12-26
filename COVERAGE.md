@@ -264,7 +264,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 638 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 635 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -272,38 +272,38 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 434 | 68 % |
-| English (GB) (`en-GB`) | 433 | 68 % |
-| العربية (`ar-SA`) | 432 | 68 % |
-| русский (`ru-RU`) | 432 | 68 % |
-| 한국어 (`ko-KR`) | 431 | 68 % |
-| 日本語 (`ja-JP`) | 420 | 66 % |
-| Türkçe (`tr-TR`) | 420 | 66 % |
-| Français (FR) (`fr-FR`) | 418 | 66 % |
-| ไทย (`th-TH`) | 417 | 65 % |
-| Tiếng Việt (`vi-VN`) | 397 | 62 % |
-| українська (`uk-UA`) | 392 | 61 % |
-| Deutsch (`de-DE`) | 391 | 61 % |
-| मराठी (`mr-IN`) | 383 | 60 % |
-| עברית (`he`) | 370 | 58 % |
-| 简体中文 (`zh-CN`) | 357 | 56 % |
-| Español (`es-VE`) | 338 | 53 % |
-| Italiano (`it-IT`) | 324 | 51 % |
-| Français (CA) (`fr-CA`) | 305 | 48 % |
-| Português (`pt-BR`) | 296 | 46 % |
-| Čeština (`cs-CZ`) | 286 | 45 % |
-| Polski (`pl-PL`) | 274 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 251 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 236 | 37 % |
-| አማርኛ (`am-ET`) | 231 | 36 % |
-| Português (PT) (`pt-PT`) | 228 | 36 % |
-| हिन्दी (`hin`) | 209 | 33 % |
-| اردو (`ur`) | 206 | 32 % |
-| Català (`ca-ES`) | 204 | 32 % |
-| فارسی (`fa`) | 196 | 31 % |
-| Euskera (`eu-ES`) | 170 | 27 % |
-| Magyar (`hu-HU`) | 167 | 26 % |
+| 繁體中文 (`zh-TW`) | 432 | 68 % |
+| English (GB) (`en-GB`) | 431 | 68 % |
+| العربية (`ar-SA`) | 430 | 68 % |
+| русский (`ru-RU`) | 430 | 68 % |
+| 한국어 (`ko-KR`) | 429 | 68 % |
+| 日本語 (`ja-JP`) | 418 | 66 % |
+| Türkçe (`tr-TR`) | 418 | 66 % |
+| Français (FR) (`fr-FR`) | 416 | 66 % |
+| ไทย (`th-TH`) | 415 | 65 % |
+| Tiếng Việt (`vi-VN`) | 395 | 62 % |
+| Deutsch (`de-DE`) | 390 | 61 % |
+| українська (`uk-UA`) | 390 | 61 % |
+| मराठी (`mr-IN`) | 381 | 60 % |
+| עברית (`he`) | 368 | 58 % |
+| 简体中文 (`zh-CN`) | 356 | 56 % |
+| Español (`es-VE`) | 336 | 53 % |
+| Italiano (`it-IT`) | 323 | 51 % |
+| Français (CA) (`fr-CA`) | 304 | 48 % |
+| Português (`pt-BR`) | 295 | 46 % |
+| Čeština (`cs-CZ`) | 285 | 45 % |
+| Polski (`pl-PL`) | 273 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 250 | 39 % |
+| کوردی سۆرانی (`ckb-KU`) | 235 | 37 % |
+| አማርኛ (`am-ET`) | 230 | 36 % |
+| Português (PT) (`pt-PT`) | 227 | 36 % |
+| हिन्दी (`hin`) | 208 | 33 % |
+| اردو (`ur`) | 205 | 32 % |
+| Català (`ca-ES`) | 203 | 32 % |
+| فارسی (`fa`) | 195 | 31 % |
+| Euskera (`eu-ES`) | 169 | 27 % |
 | Svenska (`sv-SE`) | 167 | 26 % |
+| Magyar (`hu-HU`) | 166 | 26 % |
 | Ελληνικά (`el-GR`) | 109 | 17 % |
 
 ## What is different on purpose

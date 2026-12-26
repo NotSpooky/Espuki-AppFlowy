@@ -48,23 +48,32 @@ function measuring() {
     return low;
   };
 
-  // The texts that a person sees now and can hardly read. Emojis have their own colors, and what is disabled can be pale.
+  // The texts that a person sees now and can hardly read, with the ones of empty fields. Emojis have their own colors, and what is disabled can be pale.
   const lowTexts = () => {
     const low = new Set();
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let count = 0;
+    const look = (text, node, { color, opacity }) => {
+      if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || node.closest('.hidden, :disabled, [aria-disabled="true"]')) return;
+      const { fontSize, fontWeight } = getComputedStyle(node);
+      const background = behind(node);
+      const size = Number.parseFloat(fontSize);
+      const isLarge = size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700);
+      const [red, green, blue, own] = partsOf(color);
+      const ratio = contrast(over([red, green, blue, own * opacity], background), background);
+      count += 1;
+      if (ratio < (isLarge ? 3 : 4.5)) low.add(`"${text.slice(0, 30)}" in ${node.localName}.${node.className}: ${ratio.toFixed(2)}`);
+    };
+    for (const field of document.querySelectorAll('input, textarea')) {
+      if (field.value !== '' || !field.placeholder) continue;
+      const { color, opacity } = getComputedStyle(field, '::placeholder');
+      look(field.placeholder, field, { color, opacity: Number(opacity) });
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const text = walker.currentNode.data.trim();
       const node = walker.currentNode.parentElement;
       if (text === '' || ['SCRIPT', 'STYLE'].includes(node.nodeName) || /^\p{Extended_Pictographic}/u.test(text)) continue;
-      if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || node.closest('.hidden, :disabled, [aria-disabled="true"]')) continue;
-      const { color, fontSize, fontWeight } = getComputedStyle(node);
-      const background = behind(node);
-      const size = Number.parseFloat(fontSize);
-      const isLarge = size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700);
-      const ratio = contrast(over(partsOf(color), background), background);
-      count += 1;
-      if (ratio < (isLarge ? 3 : 4.5)) low.add(`"${text.slice(0, 30)}" in ${node.localName}.${node.className}: ${ratio.toFixed(2)}`);
+      look(text, node, { color: getComputedStyle(node).color, opacity: 1 });
     }
     return { count, low: [...low] };
   };

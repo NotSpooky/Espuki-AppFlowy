@@ -110,7 +110,7 @@ const tests = {
       await page.until(() => looks('between').length === 2, 'the days between');
       assert.deepEqual(looks('picked'), ['1', '4']);
       const [start, end] = cell().textContent.split(' → ');
-      assert.equal(start, page.field('Select date').value);
+      assert.equal(start, page.field('Start date').value);
       assert.equal(end, page.field('End date').value);
       // Another range starts with another first day, and the cell waits for its last one.
       pick(9);

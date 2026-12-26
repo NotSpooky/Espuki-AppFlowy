@@ -26,7 +26,10 @@ function openDays(signal) {
   let awaited = null;
   const dayButton = (number) => document.querySelector(`.picker-day[data-day="${number}"]`);
   document.addEventListener('focusin', ({ target }) => {
-    if (target.matches?.('.picker-days')) target.querySelector('[tabindex="0"]')?.focus();
+    if (!target.matches?.('.picker-days')) return;
+    // A calendar that has just opened waits for no month.
+    awaited = null;
+    target.querySelector('[tabindex="0"]')?.focus();
   }, { signal });
   document.addEventListener('keydown', (event) => {
     const day = event.target?.closest?.('.picker-day');

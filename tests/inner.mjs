@@ -184,7 +184,8 @@ const tests = {
     field.dispatch('input');
     field.parentNode.dispatch('submit');
     await page.until(() => cardsOf(parts()[1]).includes('Shoes'), 'the card with the title');
-    assert.equal(rowsOf(parts()[0])[0], 'Shoes');
+    // The card has each letter at once, and the row gets the text when the writing ends.
+    await page.until(() => rowsOf(parts()[0])[0] === 'Shoes', 'the row with the title');
     await page.leave();
     await app.stop();
     app = await start(program, folder);

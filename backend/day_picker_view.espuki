@@ -44,19 +44,15 @@ core {
 }.
 
 core {
-  field for DateSpot? $spot at the end Boolean $isEnd with UnreadText? $unread and DateSpot $example in PickerForm $form and Labels $labels sending (Block [$input DayAction, $result (Type $event)]) $give
+  field U8String $name for DateSpot? $spot at the end Boolean $isEnd with UnreadText? $unread and DateSpot $example in PickerForm $form and Labels $labels sending (Block [$input DayAction, $result (Type $event)]) $give
 } (Html of event) {
   form $times → times.
   spot match [$none {""}, $some {(_ $day) as (form $days) in labels}] → day.
   text of the field at the end isEnd for a time false with day and unread → shown.
-  isEnd match [
-    $true {[labels $endDate, labels $endTime]},
-    $false {[labels $selectDate, labels $startTime]}
-  ] → names.
   $div [$class "date-field"] [
     $input [
       $value (shown $text),
-      $ariaLabel (names at 0),
+      $ariaLabel name,
       $ariaInvalid (shown $isUnread),
       $placeholder ((example $day) as (form $days) in labels),
       $autocomplete "off",
@@ -78,7 +74,7 @@ core {
         $input [
           $class "time-text",
           $value (clock $text),
-          $ariaLabel (names at 1),
+          $ariaLabel (isEnd match [$true {labels $endTime}, $false {labels $startTime}]),
           $ariaInvalid (clock $isUnread),
           # Without the letters of AM and PM, digits are enough: `1805`.
           $inputmode (times match [$hours24 {"numeric"}, $hours12 {"text"}]),
@@ -104,10 +100,10 @@ core {
   # Where the arrows start: the picked day, or else today, when the month has it.
   (first of [day of (shown $start), today, month] where {_ match [$none {false}, $some {(first day of the month of _) equals month}]}) match [$none {month}, $some {_ or month}] → (Day) entry.
   $div [$class "picker"] [
-    field for (shown $start) at the end false with (sight $unread) and example in form and labels sending give,
+    field ((dates $isRange) match [$true {labels $startDate}, $false {labels $selectDate}]) for (shown $start) at the end false with (sight $unread) and example in form and labels sending give,
     (dates $isRange) match [
       $true {
-        field for (shown $end) at the end true with (sight $unread) and example in form and labels sending give
+        field (labels $endDate) for (shown $end) at the end true with (sight $unread) and example in form and labels sending give
       },
       $false {no html}
     ],
