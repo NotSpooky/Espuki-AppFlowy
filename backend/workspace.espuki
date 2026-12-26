@@ -36,7 +36,7 @@ import "forests.espuki" only [
 
 import "identifiers.espuki" only [PageId, ViewId].
 
-import "lists.espuki" only [{item before _ in _}, {_ are different}].
+import "lists.espuki" only [{_ without the _}, {item before _ in _}, {_ are different}].
 
 # What the file of a page has. The two last ones are databases, with the view that they started with.
 # A space has no file: it only holds pages, and its color is behind its icon.
@@ -189,7 +189,7 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
         $true {
           (parts with the pages (pages inserting [(restored $trashed) $tree] at (restored $place) when (page holds others))) match [
             $none {nothing},
-            $some {_ with [$trash ((parts $trash) keep {not (_ equals (restored $trashed))})]}
+            $some {_ with [$trash ((parts $trash) without the (restored $trashed))]}
           ]
         }
       ]
@@ -418,7 +418,7 @@ core {favorite PageId $page before PageId $next in Workspace $workspace} Workspa
   (((favorites contains page) and (favorites contains next)) and (not (page equals next))) match [
     $false {nothing},
     $true {
-      favorites with (flattened ((favorites keep {not (_ equals page)}) map {(_ equals next) match [$true {[page, next]}, $false {[_]}]})) in workspace
+      favorites with (flattened ((favorites without the page) map {(_ equals next) match [$true {[page, next]}, $false {[_]}]})) in workspace
     }
   ]
 }.
@@ -476,7 +476,7 @@ core {contents in PageTree $tree} (List of Page) {[tree $content] followed by (f
 # Marks a page, which goes to the end of the favorites, or takes the mark away.
 core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChange {
   workspace $favorites → before.
-  (before contains page) match [$true {before keep {not (_ equals page)}}, $false {before followed by [page]}] → after.
+  (before contains page) match [$true {before without the page}, $false {before followed by [page]}] → after.
   WorkspaceChange [$favored [$before before, $after after]]
 }.
 

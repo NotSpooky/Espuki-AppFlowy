@@ -1,6 +1,8 @@
 # Deletes the files of a workspace. It only deletes files with a name of the app in the four folders of a workspace, and then the
 # folders that are empty. So a file of somebody else stays, and the folder with it, and so does each link, also one with a name
 # of the app or in the place of a folder. The library has nothing that lists a folder, so the program `ls` of the system does it.
+import "lists.espuki" only [{_ without the empty ones}, {_ without the _}].
+
 import "results" only [{failed with _}].
 
 import "files.espuki".
@@ -115,7 +117,7 @@ core {files listed in U8String $listed} (List of U8String) {(listed split by "\n
 core {files of FolderPart $part in DataFolder $folder among U8String $listed} (List of KeptFile) {
   (files listed in listed) keep {_ is of the app in part} → names.
   (names keep {_ equals "workspace.txt"}) → last.
-  ((names keep {not (_ equals "workspace.txt")}) followed by last) map {KeptFile [$folder folder, $name ([place of part, _] separated by "")]}
+  ((names without the "workspace.txt") followed by last) map {KeptFile [$folder folder, $name ([place of part, _] separated by "")]}
 }.
 
 # The pages, or the files of the person, among the names of a folder, without the ones that the app has for its own work.
@@ -217,7 +219,7 @@ core {deletion after SaveResult $emptied with U8String? $left} Deletion {
     $saved {
       left match [
         $none {Deletion [$deleted nothing]},
-        $some {Deletion [$others ((_ split by "\n") keep {not (_ equals "")})]}
+        $some {Deletion [$others ((_ split by "\n") without the empty ones)]}
       ]
     }
   ]

@@ -1,5 +1,7 @@
 # The workspaces of a person on this device: the name of each one and the folder with its files. The app opens one of them at a
 # time. The list is a file of its own, beside the first workspace.
+import "lists.espuki" only [{_ without the _}].
+
 import "algorithms" only [{_ starts with _}].
 
 import "optionals" only [{_ has a value}, {_ or _}].
@@ -102,7 +104,7 @@ core {KnownWorkspaces $known with KnownWorkspace $changed} KnownWorkspaces {
 # A deleted one that opens again, because no other one can, is not deleted.
 core {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {
   ((id of known) has a value) match [
-    $true {known with [$open id, $deleted ((known $deleted) keep {not (_ equals id)})]},
+    $true {known with [$open id, $deleted ((known $deleted) without the id)]},
     $false {known}
   ]
 }.
@@ -116,10 +118,7 @@ core {KnownWorkspaces $known deleting WorkspaceId $id} KnownWorkspaces {
     $true {known},
     $false {
       ((known $open) equals id) match [$true {(left at 0) $id}, $false {known $open}] → open.
-      known with [
-        $open open,
-        $deleted (((known $deleted) keep {not (_ equals id)}) followed by [id])
-      ]
+      known with [$open open, $deleted (((known $deleted) without the id) followed by [id])]
     }
   ]
 }.
@@ -133,7 +132,7 @@ core {KnownWorkspaces $known after the end of WorkspaceId $id} KnownWorkspaces {
       known with [
         $first (left at 0),
         $others (left without first 1),
-        $deleted ((known $deleted) keep {not (_ equals id)})
+        $deleted ((known $deleted) without the id)
       ]
     }
   ]

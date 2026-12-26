@@ -1,5 +1,7 @@
 # What a page of a site says about itself, for the preview of a link: its title, its description, the name of the site and the
 # address of an image. Only these texts leave this code, never something of the page as HTML.
+import "lists.espuki" only [{_ without the empty ones}].
+
 import "algorithms" only [{_ dropped while _}, {_ starts with _}, {_ taken while _}].
 
 import "maps" only [{last value for each key in _}].
@@ -11,6 +13,7 @@ import "site_addresses.espuki" only [{hexadecimal number _}, SiteAddress, {_ sen
 import "streams" only [{byte list}, {text from _}].
 
 import "texts" only [{lowercase of _}, {_ is a space}].
+
 import "texts.espuki" only [{_ turns the text around it}].
 
 Struct [
@@ -72,7 +75,7 @@ core {U8String $text as a person reads it} U8String {
   (pieces without first 1) map {letters after the sign in _} → rest.
   ([pieces at 0] followed by rest) separated by "" → written.
   ((List of Char) of written) keep {_ can be seen}; map {(_ is a space) match [$true {Char of " "}, $false {_}]} → letters.
-  ((U8String of letters) split by " ") keep {not (_ equals "")}; separated by " "
+  ((U8String of letters) split by " ") without the empty ones; separated by " "
 }.
 
 core {letters after the sign in U8String $piece} U8String {

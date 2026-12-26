@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "lists.espuki" only [{_ without the empty ones}].
+
 import "site_panels.espuki" only [
   {ways to show a pasted address when the app asks no site _ in _},
   {panel for _ when the app asks no site _ in _}
@@ -289,7 +291,7 @@ core {PageSpot $spot as App $app names it} NamedPage {
       gone with [
         $name (isHere match [
           $true {letters},
-          $false {[name, letters] keep {not (_ equals "")}; separated by " - "}
+          $false {[name, letters] without the empty ones; separated by " - "}
         ]),
         $icon (isHere match [$true {Icon [$sign "¶"]}, $false {icon of content}]),
         $state ((page of workspace) match [$none {PageState [$trashed nothing]}, $some {PageState [$there nothing]}])
@@ -349,9 +351,7 @@ core {
 
 core {
   tool U8String $name shown as U8String $sign as U8String $class doing EditorCommand $command
-} (Html of AppEvent) {
-  button name shown as sign as ["tool", class] sending (doing command)
-}.
+} (Html of AppEvent) {button name shown as sign as ["tool", class] sending (doing command)}.
 
 core {
   mark tool U8String $name shown as U8String $sign for Mark $mark in (List of TextStyle) $styles
@@ -575,12 +575,8 @@ core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
   panel called (labels $link) as "for-selection" around [
     $p [$class ["quiet", "address"]] (content match [$none {address}, $some {name of _ in labels}]),
     page match [
-      $some {
-        wide button (labels $openLink) beside "↗" sending (AppEvent [$opened _])
-      },
-      $none {
-        wide link (labels $openLink) beside "↗" to (url address)
-      }
+      $some {wide button (labels $openLink) beside "↗" sending (AppEvent [$opened _])},
+      $none {wide link (labels $openLink) beside "↗" to (url address)}
     ],
     (copy button for address called (labels $copyLink) in labels) when (page equals nothing),
     wide button (labels $editLink) beside "✎" sending (doing (EditorCommand [$editedLink nothing])),

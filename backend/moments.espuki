@@ -9,11 +9,14 @@
 Bounded [$minimum -4000000, $maximum 4000000] → Day.
 
 # The day with a number, or the last one that there is in its direction.
+import "lists.espuki" only [{_ without the empty ones}].
+
 import "texts" only [{_ with _ replaced by _}, {lowercase of _}, {trimmed _}].
 
 import "algorithms" only [{_ ends with _}, {_ starts with _}].
 
 import "optionals" only [{_ has a value}].
+
 import "texts.espuki" only [{_ is a digit}].
 
 core {day number Integer $number} Day {
@@ -260,7 +263,7 @@ core {
     $some {
       _ → name.
       U8String of (((List of Char) of text) without first (length of ((List of Char) of (name $item)))) → rest.
-      ((rest with "," replaced by " ") split by " ") keep {not (_ equals "")} → numbers.
+      ((rest with "," replaced by " ") split by " ") without the empty ones → numbers.
       ((length of numbers) equals 2) match [
         $false {nothing},
         $true {
@@ -323,7 +326,7 @@ core {
 
 # The time in a text such as `18:05` or `06:05 PM`.
 core {time in U8String $text} ClockTime? {
-  (text split by " ") keep {not (_ equals "")} → words.
+  (text split by " ") without the empty ones → words.
   ((length of words) at least 1) match [$true {(words at 0) split by ":"}, $false {[]}] → parts.
   ((length of words) equals 2) match [$true {words at 1}, $false {""}] → half.
   (((length of parts) equals 2) and ((length of words) at most 2)) and ((["", "AM", "PM", "am", "pm"]) contains half) → hasForm.

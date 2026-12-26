@@ -1,5 +1,7 @@
 # The search over the texts of all the pages. An index has the texts of each file, and a query looks for its words there.
 # `finder.espuki` keeps the index in a program of its own, and `state.espuki` looks for the names of the pages.
+import "lists.espuki" only [{_ without the empty ones}].
+
 import "optionals" only [{values in _}].
 
 import "algorithms" only [{boundary in _ where _}].
@@ -114,7 +116,7 @@ core {texts of Database $database} (List of IndexedText) {
   ((database $views) at 0) $rows; map {
     _ → row.
     ((row row of database)! $times) → times.
-    columns map {text of row with times in _}; keep {not (_ equals "")} → texts.
+    columns map {text of row with times in _}; without the empty ones → texts.
     indexed (texts separated by " · ") at (TextPlace [$row (FoundRow [$row row, $title (text of row with times in titles)])])
   }; keep {not ((_ $text) equals "")}
 }.
@@ -144,7 +146,7 @@ core {index of the file U8String $text} IndexedFile {
 
 # --- Queries ---
 
-core {words sought with U8String $query} (List of U8String) {(small letters of query) split by " "; keep {not (_ equals "")}}.
+core {words sought with U8String $query} (List of U8String) {(small letters of query) split by " "; without the empty ones}.
 
 core {U8String $small has all of (List of U8String) $words} Boolean {words all {small has the text _}}.
 

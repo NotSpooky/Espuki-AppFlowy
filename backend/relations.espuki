@@ -6,6 +6,8 @@
 #
 # `_ seen beside _` turns both kinds of field into columns of texts or numbers. Filters, sorts, calculations, cards and files
 # read that database, and nothing writes in it.
+import "lists.espuki" only [{_ without the empty ones}, {_ without the _}].
+
 import "optionals" only [{_ or _}, {values in _}, {_ has a value}].
 
 import "amounts.espuki" only [AmountFormat, {amount in _ as _}].
@@ -100,7 +102,7 @@ core {
 } Cell? {
   linked rows of row in column to other → before.
   (before contains pressed) match [
-    $true {before keep {not (_ equals pressed)}},
+    $true {before without the pressed},
     $false {
       ((row pressed of other) has a value) match [$true {before followed by [pressed]}, $false {before}]
     }
@@ -140,7 +142,7 @@ core {Calculation $calculation counts} Boolean {
 }.
 
 core {texts of (List of RowId) $rows in Column $column of Database $database} U8String {
-  rows map {text of _ with ((row _ of database)! $times) in column}; keep {not (_ equals "")}; separated by ", "
+  rows map {text of _ with ((row _ of database)! $times) in column}; without the empty ones; separated by ", "
 }.
 
 # The column of a rollup: the numbers of its calculation, or the texts of the cells when it has none.

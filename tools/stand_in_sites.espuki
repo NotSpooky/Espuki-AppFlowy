@@ -6,6 +6,7 @@ import "../backend/sites.espuki" only [SiteNetwork].
 import "maps" only [{last value for each key in _}].
 
 import "streams" only [{port number}].
+
 import "../backend/files.espuki" only [{failed because _}].
 
 core {site U8String $name at (List of U8String) $addresses} (Struct [$key U8String, $value (List of U8String)]) {[$key name, $value addresses]}.
@@ -29,9 +30,7 @@ core {names of the sites} (Map [$key U8String, $value (List of U8String)]) {
 core {sites at U8String? $written with the certificate U8String? $path} (Result of SiteNetwork) {
   (written match [$none {nothing}, $some {Integer from _}]) → Integer? number.
   number match [
-    $none {
-      (failed because "SITES_PORT has the port of the server.")
-    },
+    $none {(failed because "SITES_PORT has the port of the server.")},
     $some {
       ((port number) of _) match [
         [$overflow, $underflow] {(failed because "SITES_PORT is no port.")},

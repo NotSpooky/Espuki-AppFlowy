@@ -1,6 +1,8 @@
 # Documents as Markdown and as plain text, for the files that a person exports. The signs are the ones of the original
 # (`editor_plugins/parsers` and the encoder of `appflowy-editor`), and `markdown.espuki` reads them again. What Markdown has no
 # words for is lost: colors, alignment, widths, columns, toggles and empty paragraphs (`COVERAGE.md` has the list).
+import "lists.espuki" only [{_ without the empty ones}].
+
 import "icons.espuki" only [{_ as an emoji}].
 
 import "optionals" only [{_ or _}, {values in _}].
@@ -34,8 +36,11 @@ import "rich_text.espuki" only [
 import "identifiers.espuki" only [PageId].
 
 import "blocks.espuki".
+
 import "texts" only [{_ with _ replaced by _}].
+
 import "algorithms" only [{leading count of _ while _}, {_ taken while _}].
+
 import "texts.espuki" only [{_ with each of _ replaced}, {_ is a digit}].
 
 # The name of a page for the ones who read the file.
@@ -119,9 +124,7 @@ core {signs of TextStyle $style after Char? $last before Char? $next} (List of S
 }.
 
 # An address without the signs that end it.
-core {address U8String $address in a link} U8String {
-  address with each of [["(", "%28"], [")", "%29"], [" ", "%20"]] replaced
-}.
+core {address U8String $address in a link} U8String {address with each of [["(", "%28"], [")", "%29"], [" ", "%20"]] replaced}.
 
 # A formula between its signs: a `$` in it gets a `\`, and a `\` at its end a space, or it would belong to the sign after it.
 core {U8String $tex between signs U8String $sign} U8String {
@@ -449,9 +452,7 @@ core {heading signs of HeadingLevel $level before U8String $line} U8String {
 }.
 
 # A formula in a cell, where a `|` would end the cell. TeX has names for the lines that it draws.
-core {formula U8String $tex in a cell} U8String {
-  tex with each of [["\\|", "\\Vert "], ["|", "\\vert "], ["\n", " "]] replaced
-}.
+core {formula U8String $tex in a cell} U8String {tex with each of [["\\|", "\\Vert "], ["|", "\\vert "], ["\n", " "]] replaced}.
 
 core {RichText $text with its formulas in a cell} RichText {
   rich text of ((text $runs) map {
@@ -485,7 +486,7 @@ core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
       },
       [$divider, $outline, $columns, $column, $table, $row, $cell] {[]}
     ]
-  }); keep {not (_ equals "")}; separated by "<br>"
+  }); without the empty ones; separated by "<br>"
 }.
 
 core {
@@ -512,12 +513,7 @@ core {markdown of (List of BlockTree) $trees named by PageNamer $name} U8String 
 core {RichText $text in plain letters named by PageNamer $name} U8String {
   (text $runs) map {
     _ → run.
-    ((run $style) $mention) match [
-      $none {run $text},
-      $some {
-        _ in plain letters named by name
-      }
-    ]
+    ((run $style) $mention) match [$none {run $text}, $some {_ in plain letters named by name}]
   }; separated by ""
 }.
 
