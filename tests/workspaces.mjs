@@ -3,7 +3,7 @@
 //   node tests/workspaces.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { access, chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { newFolder, openPage, programFolder, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
@@ -238,9 +238,12 @@ const tests = {
       page.press(`Delete workspace: ${name}`);
       await page.until(() => page.offers('Delete'), 'the question');
     };
-    // First a person thinks again.
+    // First a person thinks again. The question says what goes: the first page, the grid and no file.
     await remove('House', 'Garden');
-    page.press('Cancel');
+    const garden = (await Promise.all(both.map(async (name) => [name, (await readdir(join(folder, 'workspaces', name, 'pages'))).length]))).find(([, count]) => count === 2)[0];
+    assert(page.has('Garden') && page.has(join(folder, 'workspaces', garden)));
+    assert(page.has('Pages: 2. Files: 0'));
+    page.press('Keep the workspace');
     await page.until(() => !page.dialog(), 'no question');
     assert.deepEqual(await names(), both);
     await remove('House', 'Garden');
@@ -248,14 +251,24 @@ const tests = {
     await page.until(() => page.has('Workspace deleted successfully'), 'the notice');
     assert.equal((await names()).length, 1);
     page.press('Close');
-    // A file of somebody else stays in the folder of the open one.
+    // A file of somebody else stays in the folder of the open one, and so do links, also with a name of the app or of its folder.
     const [house] = await names();
-    await writeFile(join(folder, 'workspaces', house, 'pages', 'notes.txt'), 'mine');
+    const [place, outside] = [join(folder, 'workspaces', house), await newFolder()];
+    const linked = ['a1b2c3d4e5f60718-1.png', 'a1b2c3d4e5f60718-2.txt'];
+    for (const name of linked) await writeFile(join(outside, name), 'theirs');
+    await writeFile(join(place, 'pages', 'notes.txt'), 'mine');
+    await symlink(join(outside, linked[1]), join(place, 'pages', linked[1]));
+    await rm(join(place, 'files'), { recursive: true });
+    await symlink(outside, join(place, 'files'));
     await remove('House', 'House');
+    assert(page.has('Pages: 1. Files: 0'));
     page.press('Delete');
-    await page.until(() => page.has('Its folder stays, because it has files that are not of the app'), 'the notice');
+    await page.until(() => page.has('Its folder stays, because it has files or links that the app did not make'), 'the notice');
     assert.equal(page.has('House'), false);
-    assert.deepEqual(Object.keys(await contents(join(folder, 'workspaces'))), [`${house}/pages/notes.txt`]);
+    assert.deepEqual((await readdir(place)).sort(), ['files', 'pages']);
+    assert.deepEqual((await readdir(join(place, 'pages'))).sort(), [linked[1], 'notes.txt']);
+    assert.equal(await readlink(join(place, 'files')), outside);
+    assert.deepEqual((await readdir(outside)).sort(), linked);
     page.press('Close');
     // The first one goes too, when there is another one, and the preferences stay.
     await add('AppFlowy', 'Office');
@@ -375,6 +388,7 @@ const tests = {
     await list(page);
     page.all('.option-row')[1].querySelectorAll('button').at(-1).dispatch('click');
     await page.until(() => page.offers('Delete'), 'the question');
+    assert(page.has('Its folder is not there now, so the app can only take the workspace out of the list.'));
     page.press('Delete');
     await page.until(() => page.has('Its folder is not there now, so its files were not deleted'), 'the notice');
     assert(!(await isThere(join(folder, 'workspaces'))));

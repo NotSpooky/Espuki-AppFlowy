@@ -36,7 +36,7 @@ The paths in the column "Original" are short:
 | Tabs, back and forward | `lib/workspace/application/tabs` | done | `trails.espuki`, `search.mjs`: pin, close the others, and the order by dragging or with the menu. The tabs come back after a new start, which the original does not do |
 | Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | done | `searching.espuki`, `close_words.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. When nothing has the words, it forgives a wrong letter in names, as the original does, and also in texts, where the original does not. Pages in the trash are not there, as in the original, and an empty result leads to the trash |
 | Icons from the icon set in a color, or an image | `lib/shared/icon_emoji_picker` | done | `icons.espuki`, `workspace.mjs`, `media.mjs`: for pages, spaces and callouts. The words that find an icon are in English, as in the original |
-| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | done | `known_workspaces.espuki`, `deleting_data.espuki`, `workspaces.mjs`: add, open, rename, an emoji as its icon, take out of the list, and delete with its files. The app only deletes files with a name that it gave. A deletion that stops in the middle goes on at the next start |
+| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | done | `known_workspaces.espuki`, `deleting_data.espuki`, `workspaces.mjs`: add, open, rename, an emoji as its icon, take out of the list, and delete with its files. The question says the name, the folder and how many pages and files go, and its usual answer keeps the workspace. The app only deletes files with a name that it gave. Every link and every other file stays, and the app says so. A deletion that stops in the middle goes on at the next start |
 | Hide the sidebar | `lib/workspace/presentation/home/home_layout.dart` | done | `settings.mjs`: with a button or with `Ctrl+\`, also after a new start |
 | Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`: by dragging or with the arrows |
 
@@ -264,7 +264,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 647 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 651 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -272,39 +272,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 437 | 68 % |
-| English (GB) (`en-GB`) | 436 | 67 % |
-| العربية (`ar-SA`) | 435 | 67 % |
-| русский (`ru-RU`) | 435 | 67 % |
-| 한국어 (`ko-KR`) | 434 | 67 % |
-| 日本語 (`ja-JP`) | 423 | 65 % |
-| Türkçe (`tr-TR`) | 423 | 65 % |
-| Français (FR) (`fr-FR`) | 421 | 65 % |
-| ไทย (`th-TH`) | 420 | 65 % |
-| Tiếng Việt (`vi-VN`) | 400 | 62 % |
-| Deutsch (`de-DE`) | 395 | 61 % |
-| українська (`uk-UA`) | 395 | 61 % |
+| 繁體中文 (`zh-TW`) | 438 | 67 % |
+| English (GB) (`en-GB`) | 437 | 67 % |
+| العربية (`ar-SA`) | 436 | 67 % |
+| русский (`ru-RU`) | 436 | 67 % |
+| 한국어 (`ko-KR`) | 435 | 67 % |
+| 日本語 (`ja-JP`) | 424 | 65 % |
+| Türkçe (`tr-TR`) | 424 | 65 % |
+| Français (FR) (`fr-FR`) | 422 | 65 % |
+| ไทย (`th-TH`) | 421 | 65 % |
+| Tiếng Việt (`vi-VN`) | 401 | 62 % |
+| Deutsch (`de-DE`) | 396 | 61 % |
+| українська (`uk-UA`) | 396 | 61 % |
 | मराठी (`mr-IN`) | 383 | 59 % |
-| עברית (`he`) | 373 | 58 % |
-| 简体中文 (`zh-CN`) | 361 | 56 % |
-| Español (`es-VE`) | 340 | 53 % |
-| Italiano (`it-IT`) | 328 | 51 % |
-| Français (CA) (`fr-CA`) | 308 | 48 % |
-| Português (`pt-BR`) | 300 | 46 % |
-| Čeština (`cs-CZ`) | 290 | 45 % |
-| Polski (`pl-PL`) | 277 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 252 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 239 | 37 % |
-| አማርኛ (`am-ET`) | 232 | 36 % |
-| Português (PT) (`pt-PT`) | 229 | 35 % |
-| हिन्दी (`hin`) | 208 | 32 % |
-| اردو (`ur`) | 205 | 32 % |
-| Català (`ca-ES`) | 204 | 32 % |
-| فارسی (`fa`) | 195 | 30 % |
-| Euskera (`eu-ES`) | 169 | 26 % |
-| Svenska (`sv-SE`) | 167 | 26 % |
-| Magyar (`hu-HU`) | 166 | 26 % |
-| Ελληνικά (`el-GR`) | 109 | 17 % |
+| עברית (`he`) | 374 | 57 % |
+| 简体中文 (`zh-CN`) | 362 | 56 % |
+| Español (`es-VE`) | 341 | 52 % |
+| Italiano (`it-IT`) | 329 | 51 % |
+| Français (CA) (`fr-CA`) | 309 | 47 % |
+| Português (`pt-BR`) | 301 | 46 % |
+| Čeština (`cs-CZ`) | 291 | 45 % |
+| Polski (`pl-PL`) | 278 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 253 | 39 % |
+| کوردی سۆرانی (`ckb-KU`) | 240 | 37 % |
+| አማርኛ (`am-ET`) | 233 | 36 % |
+| Português (PT) (`pt-PT`) | 230 | 35 % |
+| हिन्दी (`hin`) | 209 | 32 % |
+| اردو (`ur`) | 206 | 32 % |
+| Català (`ca-ES`) | 205 | 31 % |
+| فارسی (`fa`) | 196 | 30 % |
+| Euskera (`eu-ES`) | 170 | 26 % |
+| Svenska (`sv-SE`) | 168 | 26 % |
+| Magyar (`hu-HU`) | 167 | 26 % |
+| Ελληνικά (`el-GR`) | 110 | 17 % |
 
 ## What is different on purpose
 

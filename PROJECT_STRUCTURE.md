@@ -203,7 +203,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `block_tables.espuki` | What a person does with rows, columns and cells |
 | `media.espuki` | The names and the types of the images and files of a person |
 | `desktop.espuki` | The dialog to choose a folder and the messages of the desktop, with the programs that it has for them |
-| `deleting_data.espuki` | The files of a workspace that a person deletes: only the ones with a name that the app gave |
+| `deleting_data.espuki` | The files of a workspace that a person deletes: how many there are, and only the ones with a name that the app gave go, never a link |
 | `transfers.espuki` | Images and files on their way between the page and the disk, in parts |
 | `base64.espuki` | The bytes of those parts as text, faster than the library does it |
 | `rich_text.espuki` | Texts with styles, colors and links |

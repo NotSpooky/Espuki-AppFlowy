@@ -9,6 +9,8 @@ core {deleted in FolderPart $part among (List of U8String) $names} U8String {
   (files of part in (data folder at "/w")! among (names separated by "\n")) map {_ $name}; separated by " "
 }.
 
+core {counted FolderPart $part among (List of U8String) $names} U8String {U8String of (number of part among (names separated by "\n"))}.
+
 core {cases} (List of Case) {
   [
     it should "delete the files of pages" giving (deleted in (FolderPart [$pages nothing]) among [
@@ -38,6 +40,31 @@ core {cases} (List of Case) {
       "photo.png",
       "a-1.png"
     ]) as "files/f5c4ab5e8de6165c-2.png files/f5c4ab5e8de6165c-3.file files/changed.txt files/arriving",
+    # What `ls -F` writes after the names of folders, links, sockets and pipes, and after a file that the system can run.
+    it should "delete no link and no folder with a name of the app" giving (deleted in (FolderPart [$pages nothing]) among [
+      "f5c4ab5e8de6165c-1.txt@",
+      "f5c4ab5e8de6165c-2.txt/",
+      "f5c4ab5e8de6165c-3.txt=",
+      "f5c4ab5e8de6165c-4.txt|",
+      "f5c4ab5e8de6165c-5.txt*"
+    ]) as "pages/f5c4ab5e8de6165c-5.txt",
+    it should "count the pages without the ones that were being saved" giving (counted (FolderPart [$pages nothing]) among [
+      "f5c4ab5e8de6165c-1.txt",
+      "f5c4ab5e8de6165c-2.txt",
+      "f5c4ab5e8de6165c-2.txt.new",
+      "f5c4ab5e8de6165c-3.txt@",
+      "notes.txt"
+    ]) as "2",
+    it should "count the files of the person without the ones of the app itself" giving (counted (FolderPart [$files nothing]) among ["f5c4ab5e8de6165c-4.png", "changed.txt", "arriving", "photo.png"]) as "1",
+    it should "count nothing in an empty folder" giving (counted (FolderPart [$files nothing]) among [""]) as "0",
+    it should "know what somebody else has in the folder of the app" giving ([
+      "workspaces.txt",
+      "preferences.txt",
+      "language.txt",
+      "workspaces/",
+      "letter.txt",
+      "pages@"
+    ] that the app did not make; separated by " ") as "letter.txt pages@",
     it should "delete the file of the workspace at the end, and nothing of the device" giving (deleted in (FolderPart [$top nothing]) among [
       "workspace.txt",
       "workspaces.txt",

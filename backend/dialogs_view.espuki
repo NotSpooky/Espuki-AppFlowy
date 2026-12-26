@@ -1,5 +1,7 @@
 # What opens over the page: the menu of a page, its name, its icon, where it goes, and the questions before something
 # goes away for good. On a small screen each one is a sheet at the bottom (`ui/app.css`).
+import "deleting_data.espuki" only [WorkspaceContents].
+
 import "covers.espuki" only [{gradients}, Cover, Gradient].
 
 import "trails.espuki" only [
@@ -66,7 +68,7 @@ import "html/html.espuki".
 
 import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
 
-import "identifiers.espuki" only [WorkspaceId, Dressed, {whole page _}, PageId].
+import "identifiers.espuki" only [Dressed, {whole page _}, PageId].
 
 import "json" only [Json].
 
@@ -289,24 +291,39 @@ core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
       $class "icon",
       $ariaLabel ([labels $deleteWorkspace, name] separated by ": "),
       $title (labels $deleteWorkspace),
-      $onclick (opening of dialog (Dialog [$deleteWorkspace id]))
+      $onclick (AppEvent [$askedToDelete id])
     ] [drawing of "🗑"]) when ((length of (workspaces to show of all)) greater than 1)
   ]
 }.
 
-core {question whether to delete WorkspaceId $id in App $app} (Html of AppEvent) {
+core {what goes away WorkspaceContents $contents in Labels $labels} U8String {
+  contents match [
+    $counted {
+      [
+        [labels $pages, U8String of (_ $pages)] separated by ": ",
+        [labels $filesOfWorkspace, U8String of (_ $files)] separated by ": "
+      ] separated by ". "
+    },
+    $away {labels $workspaceNotThere},
+    $unknown {[labels $workspaceUnknown, _] separated by ""}
+  ]
+}.
+
+# The button that keeps the workspace has the focus and looks like the usual one.
+core {DeletionQuestion $question whether to delete in App $app} (Html of AppEvent) {
   app $labels → labels.
-  (id of ((app $device) $known)) match [
+  ((question $workspace) of ((app $device) $known)) match [
     $none {no html},
     $some {
       _ → known.
       dialog (labels $deleteWorkspace) in labels around [
         $p [] [$strong [] (name of known in labels)],
         $p [$class "quiet"] (U8String of (known $folder)),
+        $p [] (what goes away (question $contents) in labels),
         $p [] (labels $deleteWorkspaceHint),
         $div [$class "answers"] [
-          $button [$onclick (AppEvent [$closedDialog nothing])] (labels $cancel),
-          $button [$class "main", $onclick (AppEvent [$deletedWorkspace id])] (labels $delete)
+          $button [$onclick (AppEvent [$deletedWorkspace (known $id)])] (labels $delete),
+          $button [$class "main", $autofocus true, $onclick (AppEvent [$closedDialog nothing])] (labels $keepWorkspace)
         ]
       ]
     }
@@ -716,7 +733,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $workspaces {workspaces in app},
     $workspaceName {name _ of the workspace in labels},
     $workspaceIcon {icon of the open workspace with _ in app},
-    $deleteWorkspace {question whether to delete _ in app},
+    $deleteWorkspace {_ whether to delete in app},
     $tab {menu of the tab _ in app},
     $notifications {notifications _ of app},
     $folder {_ in labels}

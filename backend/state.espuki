@@ -2,7 +2,7 @@
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
 import "desktop.espuki" only [DesktopMessage, DesktopAnswer].
 
-import "deleting_data.espuki" only [Deletion].
+import "deleting_data.espuki" only [{_ that the app did not make}, WorkspaceContents, Deletion].
 
 import "files.espuki" only [FileRange].
 
@@ -94,6 +94,7 @@ import "spoken_languages.espuki" only [
 import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
 
 import "known_workspaces.espuki" only [
+  {_ of _},
   {_ after the end of _},
   KnownWorkspace,
   {_ deleting _},
@@ -413,10 +414,13 @@ Sum [
   $workspaceName U8String,
   # The icon of the open one, with the letters that a person looks for.
   $workspaceIcon U8String,
-  $deleteWorkspace WorkspaceId,
+  $deleteWorkspace DeletionQuestion,
   $folder FolderQuestion,
   $notifications ReminderList
 ] → Dialog.
+
+# Whether to delete a workspace, with what goes away then.
+Struct [$workspace WorkspaceId, $contents WorkspaceContents] → DeletionQuestion.
 
 # A path that a person writes: where the open workspace goes, or where another one is.
 # Meanwhile the dialog of the system can be open.
@@ -601,7 +605,8 @@ Sum [
   $openedWorkspace WorkspaceId,
   $addedWorkspace Nothing,
   $forgotWorkspace WorkspaceId,
-  # Its files go too.
+  # Asks first, and then its files go too.
+  $askedToDelete WorkspaceId,
   $deletedWorkspace WorkspaceId,
   $gaveWorkspaceIcon U8String?,
   $gaveFolder Nothing,
@@ -668,6 +673,8 @@ Sum [
   # Puts the files of the open workspace in another folder, and looks for a workspace in one.
   $moveData DataFolder,
   $findWorkspace DataFolder,
+  # Looks what a workspace has, for the question whether to delete it.
+  $countWorkspace KnownWorkspace,
   # Opens the dialog of the system for a folder, with a title.
   $askFolder U8String,
   # Messages of the system, one after another.
@@ -3108,6 +3115,9 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       ]
     },
     $forgotWorkspace {(app with the workspaces (((app $device) $known) without _)) alone},
+    $askedToDelete {
+      (_ of ((app $device) $known)) match [$none {app alone}, $some {(app alone) and then (Task [$countWorkspace _])}]
+    },
     $deletedWorkspace {
       # Its files go after that (`app.espuki`), once another one is open. The changes of a failed save have to reach the disk first.
       (app $problem) match [
@@ -3472,17 +3482,28 @@ core {App $app with a workspace found Boolean $isFound in DataFolder $folder} Ap
   ]
 }.
 
+core {
+  App $app asking whether to delete KnownWorkspace $known with WorkspaceContents $contents
+} App {
+  app with [
+    $dialog (Dialog [
+      $deleteWorkspace (DeletionQuestion [$workspace (known $id), $contents contents])
+    ])
+  ]
+}.
+
 # The app after the files of a deleted workspace went, or why they did not.
 core {App $app after deleting KnownWorkspace $deleted with Deletion $deletion} App {
   app $labels → labels.
   ((app $device) $known) after the end of (deleted $id) → left.
   U8String of (deleted $folder) → folder.
-  # The folder of the app also has what the person prefers, so it stays.
   (deleted $folder) equals (left $base) → isBase.
   deletion match [
     $deleted {(app with the workspaces left) telling (labels $workspaceDeleted)},
     $others {
-      isBase match [
+      _ → names.
+      isBase match [$true {length of (names that the app did not make)}, $false {1}] → count.
+      (count equals 0) match [
         $true {labels $workspaceDeleted},
         $false {[labels $otherFilesStay, folder] separated by ""}
       ]; (app with the workspaces left) telling _
