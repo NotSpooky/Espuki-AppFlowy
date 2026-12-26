@@ -105,9 +105,6 @@ most expensive ones come first in each section. Each note says what the app need
   (`ui/media.js`) in both directions, and the page makes the address of each image itself.
 - **Dragging inside the page.** `$ondrop` works for elements of the page, but nothing says which one was dragged. The app
   keeps it in the state from `$ondragstart`.
-- **A drop on an element that has just appeared.** When the program answers to `$ondragenter` with an element under the pointer, such
-  as the card where it goes, the browser refuses a drop there until the next `dragover`. The library only cancels `dragover` for the
-  elements with `$ondrop`, and not `dragenter`, as the specification of HTML asks for. The app does it for a board (`ui/drops.js`).
 
 ## Tools
 
