@@ -15,6 +15,7 @@ import { use } from './fonts.js';
 import { linesInSight, painterOfCode } from './code.js';
 import { dayWriter, timeWriter } from './days.js';
 import { fromStart, wayOf } from './direction.js';
+import { between, moveEdges, newEdge } from './edge.js';
 import { drawIcon } from './icons.js';
 import { combinationOf } from './keys.js';
 import { count, unitsAfter } from './letters.js';
@@ -182,8 +183,10 @@ export default function draw(element, first, send, placePart) {
     }
     placeParts();
   }, NEAR) : null;
-  // The edge of a column while a person drags it.
-  let edge = null;
+  // The edges of the columns and of the images, and what each one changes.
+  const edges = new WeakMap();
+  // The edges of the column of a table that has the pointer on one of them.
+  let lit = [];
 
   // --- Drawing ---
 
@@ -297,7 +300,7 @@ export default function draw(element, first, send, placePart) {
   // The direction of a block, or else the one that the person prefers for all of them.
   const directionOf = (own) => ({ leftToRight: 'ltr', rightToLeft: 'rtl' }[own ?? shown.direction] ?? 'auto');
 
-  // The background, the alignment and the direction of a block, for the styles.
+  // The background, the alignment and the direction of a block, for the styles. A cell has no line with a text.
   function drawLook(node, line, { background, alignment, direction } = {}) {
     if (background) {
       node.setAttribute('data-background', background.own ?? background);
@@ -308,7 +311,7 @@ export default function draw(element, first, send, placePart) {
     }
     if (alignment) node.setAttribute('data-align', alignment);
     else node.removeAttribute('data-align');
-    line.setAttribute('dir', directionOf(direction));
+    line?.setAttribute('dir', directionOf(direction));
   }
 
   // --- Images and files ---
@@ -344,10 +347,16 @@ export default function draw(element, first, send, placePart) {
   }
 
   function drawImage(block, { source, width }) {
-    const frame = pictureOf(source, (picture) => withOpening(picture, () => openImage([source], source)).insertBefore(imageEdge(block, picture), null));
-    if (width) frame.style.setProperty('width', `${width}%`);
+    const frame = pictureOf(source, (picture) => {
+      withOpening(picture, () => openImage([source], source));
+      for (const edge of imageEdges(block, picture)) picture.insertBefore(edge, null);
+    });
+    frame.style.setProperty('width', widthOf(width));
     return frame;
   }
+
+  // Without a width of the person, an image is as wide as it is.
+  const widthOf = (width) => (width ? `${width}%` : '');
 
   // An image where it goes. `finish` runs each time that the image is there.
   function pictureOf(source, finish = () => {}) {
@@ -474,20 +483,28 @@ export default function draw(element, first, send, placePart) {
     return frame;
   }
 
-  // The side of an image that a person drags to change how wide it is. The menu of the block has some widths too.
-  function imageEdge(block, frame) {
-    const side = create('span', 'edge');
-    side.setAttribute('title', labels.columnEdge);
-    side.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      side.setPointerCapture?.(event.pointerId);
-      const whole = block.line.getBoundingClientRect().width;
-      edge = { block, frame, whole, widths: [frame.getBoundingClientRect().width], place: 0, start: event.clientX, moved: 0 };
-    });
-    return side;
+  // An edge that a person drags. `take` says what it changes (`moveEdges`).
+  function edgeFor(limits, take, more) {
+    const edge = newEdge(labels.columnEdge, limits, more);
+    edges.set(edge, take);
+    return edge;
   }
 
-  const shares = ({ whole, widths, moved }) => Math.min(100, Math.max(10, Math.round(((widths[0] + moved) * 100) / whole)));
+  // The sides of an image, which change how wide it is. In the middle of the page, both of them move at once, as in the original.
+  // The menu of the block has some widths too.
+  const imageEdges = (block, frame) => ['of-left', 'of-right'].map((side) => edgeFor([10, 100], () => {
+    const whole = block.line.getBoundingClientRect().width;
+    const { width } = frame.getBoundingClientRect();
+    return {
+      way: (side === 'of-left' ? -1 : 1) * (block.value.alignment === 'center' ? 2 : 1),
+      show(moved) {
+        const next = between(whole / 10, whole, width + moved);
+        frame.style.setProperty('width', moved === 0 ? widthOf(block.value.width) : `${next}px`);
+        return Math.round((next * 100) / whole);
+      },
+      keep: (share) => tell({ sized: { block: block.id, width: share } }, { withSelection: false }),
+    };
+  }, side));
 
   const sizes = [[1024 ** 3, 'GB'], [1024 ** 2, 'MB'], [1024, 'KB'], [1, 'B']];
 
@@ -560,7 +577,7 @@ export default function draw(element, first, send, placePart) {
     cell: (block) => {
       const menu = button('cell-menu', labels.cellMenu, sign('⋯'));
       menu.addEventListener('click', () => { activate(block); placeMenus(); tell({ openedTable: block.id }); });
-      return [menu, columnEdge(block)];
+      return [menu, cellEdge(block)];
     },
     columns: () => [],
     column: (block) => [columnEdge(block)],
@@ -618,12 +635,22 @@ export default function draw(element, first, send, placePart) {
     return still(create('div', 'code-tools', [language, copy]));
   }
 
+  // Draws a block that only has another width or another alignment, and says whether that is all. An image does not load again then,
+  // and an edge keeps the focus of the person who moves it with the arrows.
+  function resize(block, kind, value) {
+    if (block.kind !== kind || !(kind === 'column' || (kind === 'image' && isSame(block.value.source, value.source)))) return false;
+    block.value = value;
+    if (kind === 'image') block.line.childNodes[0].style.setProperty('width', widthOf(value.width));
+    else shareOf(block, value);
+    return true;
+  }
+
   // Draws what a block is. Its node and the ones inside it stay, so the page does not move.
   function drawContent(block, content) {
     const { node, line } = block;
     const [kind, value] = kindOf(content);
     const { written } = content;
-    const hasKind = isSame([block.kind, block.value], [kind, value]);
+    const hasKind = isSame([block.kind, block.value], [kind, value]) || resize(block, kind, value);
     if (block.kind === 'heading' || kind === 'heading' || value?.level) hasNewHeadings = true;
     block.content = content;
     if (!hasKind) {
@@ -643,7 +670,7 @@ export default function draw(element, first, send, placePart) {
       }
       if (kind === 'table') tables.add(block);
       if (kind === 'row') tables.add(parentOf(block));
-      if (kind === 'column') node.style.setProperty('flex', `${value} 1 0`);
+      if (kind === 'column') shareOf(block, value);
       if (kind === 'outline') { outlines.add(block); hasNewHeadings = true; }
     }
     if (written) drawLook(node, line, written.style);
@@ -673,7 +700,9 @@ export default function draw(element, first, send, placePart) {
     for (const [rowPlace, row] of insideOf(table).entries()) {
       for (const [place, cell] of insideOf(row).entries()) {
         const look = columns[place]?.look ?? {};
-        drawLook(cell.node, cell.line, { background: row.value?.background ?? look.background, alignment: row.value?.alignment ?? look.alignment });
+        drawLook(cell.node, null, { background: row.value?.background ?? look.background, alignment: row.value?.alignment ?? look.alignment });
+        // One edge of each column is enough for the keys.
+        cell.line.querySelector('.edge').setAttribute('tabindex', rowPlace === 0 ? '0' : '-1');
         const isHeader = (hasHeaderRow && rowPlace === 0) || (hasHeaderColumn && place === 0);
         if (isHeader) cell.node.setAttribute('data-header', '');
         else cell.node.removeAttribute('data-header');
@@ -681,19 +710,65 @@ export default function draw(element, first, send, placePart) {
     }
   }
 
-  // The edge at the end of a column, which a person drags to change how wide it is.
-  function columnEdge(block) {
-    const handleOfEdge = create('span', 'edge');
-    handleOfEdge.setAttribute('title', labels.columnEdge);
-    handleOfEdge.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      handleOfEdge.setPointerCapture?.(event.pointerId);
-      const siblings = insideOf(parentOf(block));
-      const widths = siblings.map(({ node }) => node.getBoundingClientRect().width);
-      edge = { block, place: siblings.indexOf(block), siblings, widths, start: event.clientX, moved: 0 };
-    });
-    return handleOfEdge;
+  const childrenOf = (block) => insideOf(parentOf(block));
+
+  // The edge at the end of a column of a table.
+  const cellEdge = (block) => edgeFor([36, 2000], () => {
+    const table = around(block, 'table');
+    const place = childrenOf(block).indexOf(block);
+    const { width } = block.node.getBoundingClientRect();
+    return {
+      way: wayOf(element),
+      show(moved) {
+        const next = between(36, 2000, Math.round(width + moved));
+        table.node.style.setProperty('--columns', table.value.columns.map((column, index) => `${index === place ? next : column.width}px`).join(' '));
+        return next;
+      },
+      keep: (next) => tell({ widened: { cell: block.id, width: next } }, { withSelection: false }),
+    };
+  });
+
+  // How much of the page a column has beside the other ones.
+  const shareOf = ({ node }, share) => node.style.setProperty('flex', `${share} 1 0`);
+
+  // The edge between two columns of the page. What one of them gets, the next one gives, and none has less than a tenth of the page,
+  // as in the original.
+  const columnEdge = (block) => edgeFor([10, 90], () => {
+    const siblings = childrenOf(block);
+    const place = siblings.indexOf(block);
+    const widths = siblings.map(({ node }) => node.getBoundingClientRect().width);
+    const whole = widths.reduce((sum, width) => sum + width, 0);
+    const [own, next] = [widths[place], widths[place + 1]];
+    const least = Math.min(whole / 10, own, next);
+    let parts = widths;
+    const share = (all) => siblings.forEach((column, index) => shareOf(column, all[index]));
+    return {
+      way: wayOf(element),
+      show(moved) {
+        const given = between(least - own, next - least, moved);
+        parts = widths.map((width, index) => width + ({ [place]: given, [place + 1]: -given }[index] ?? 0));
+        share(moved === 0 ? siblings.map(({ value }) => value) : parts);
+        return Math.round((parts[place] * 1000) / whole) / 10;
+      },
+      // The widest one has 100, so that the whole numbers are as near as they can. The program only answers with the ones that are new.
+      keep() {
+        const shares = parts.map((part) => Math.max(1, Math.round((part * 100) / Math.max(...parts))));
+        share(shares);
+        tell({ shared: siblings.map(({ id }, index) => ({ column: id, width: shares[index] })) }, { withSelection: false });
+      },
+    };
+  });
+
+  // The whole column of a table shows its line, and not only the cell with the pointer, as in the original.
+  function light(target) {
+    const edge = target?.closest?.('.edge');
+    const cell = edge && edges.has(edge) ? blockAt(edge) : null;
+    for (const each of lit) each.removeAttribute('data-lit');
+    lit = cell?.kind === 'cell' ? edgesOf(around(cell, 'table'), childrenOf(cell).indexOf(cell)) : [];
+    for (const each of lit) each.setAttribute('data-lit', '');
   }
+
+  const edgesOf = (table, place) => insideOf(table).map((row) => insideOf(row)[place]?.line.querySelector('.edge')).filter(Boolean);
 
   // The button beside the row or above the column with the caret. A person drags it to another place, and a press opens the menu
   // of the cell, which moves them too.
@@ -751,46 +826,6 @@ export default function draw(element, first, send, placePart) {
     style.setProperty('--cell-height', `${box.height}px`);
     style.setProperty('--cell-start', `${fromStart(frame, way === 1 ? box.left : box.left + box.width, way)}px`);
     style.setProperty('--cell-width', `${box.width}px`);
-  }
-
-  function dragEdge(event) {
-    if (!edge) return;
-    const { block, place, siblings, widths } = edge;
-    edge.moved = wayOf(element) * (event.clientX - edge.start);
-    if (block.kind === 'image') {
-      edge.frame.style.setProperty('width', `${shares(edge)}%`);
-      return;
-    }
-    if (block.kind === 'cell') {
-      const table = around(block, 'table');
-      const width = Math.max(36, Math.round(widths[place] + edge.moved));
-      table.node.style.setProperty('--columns', table.value.columns.map((column, index) => `${index === place ? width : column.width}px`).join(' '));
-      return;
-    }
-    if (place + 1 >= siblings.length) return;
-    // What one column gets, the next one loses.
-    const least = Math.min(64, widths[place], widths[place + 1]);
-    const moved = Math.max(least - widths[place], Math.min(widths[place + 1] - least, edge.moved));
-    edge.parts = widths.map((width, index) => width + (index === place ? moved : index === place + 1 ? -moved : 0));
-    siblings.forEach(({ node }, index) => node.style.setProperty('flex', `${edge.parts[index]} 1 0`));
-  }
-
-  function dropEdge() {
-    if (!edge) return;
-    const dropped = edge;
-    const { block, place, siblings, widths, moved } = edge;
-    edge = null;
-    if (moved === 0) return;
-    if (block.kind === 'image') {
-      tell({ sized: { block: block.id, width: shares(dropped) } }, { withSelection: false });
-      return;
-    }
-    if (block.kind === 'cell') {
-      tell({ widened: { cell: block.id, width: Math.max(36, Math.round(widths[place] + moved)) } }, { withSelection: false });
-    } else if (dropped.parts) {
-      const whole = dropped.parts.reduce((sum, part) => sum + part, 0);
-      tell({ shared: siblings.map(({ id }, index) => ({ column: id, width: Math.max(1, Math.round((dropped.parts[index] * 100) / whole)) })) }, { withSelection: false });
-    }
   }
 
   // --- The outline ---
@@ -1699,9 +1734,9 @@ export default function draw(element, first, send, placePart) {
     // The buttons of a row or a column are for the cell with the caret, which stays the active one while the pointer is there.
     if (event.pointerType !== 'touch' && !event.target.closest('.table-grip')) activate(blockAt(event.target));
   });
-  hear(element, 'pointermove', dragEdge);
-  hear(element, 'pointerup', dropEdge);
-  hear(element, 'pointercancel', dropEdge);
+  moveEdges(element, (edge) => edges.get(edge)?.() ?? null, signal);
+  hear(root, 'pointerover', ({ target }) => light(target));
+  hear(root, 'pointerleave', () => light(null));
   hear(element, 'dragover', dragOver);
   hear(element, 'drop', drop);
   hear(grip, 'dragstart', (event) => {

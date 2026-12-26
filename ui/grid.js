@@ -3,6 +3,7 @@
 // the element of the grid. `backend/table_editor.espuki` says what each message does (`@contract grid-messages`).
 
 import { wayOf } from './direction.js';
+import { between, moveEdges } from './edge.js';
 
 const DIRECTIONS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
@@ -16,8 +17,6 @@ export default function draw(element, first, send) {
   const open = new AbortController();
   let shown = first;
   let isWaiting = false;
-  // The edge that a person drags.
-  let dragged = null;
   // The first row in sight, with its number, and how far it was from the head.
   let top = null;
   // How many rows were measured, and how high they are together.
@@ -185,37 +184,21 @@ export default function draw(element, first, send) {
     say(event, { pasted: event.clipboardData.getData('text/plain').toWellFormed() });
   }
 
-  // The width follows the pointer, and the program learns it at the end.
-  function grab(event) {
-    hand();
-    const edge = event.target.closest('.edge');
-    if (edge === null) return;
-    const fields = [...grid.querySelectorAll('.grid-field')];
-    const field = edge.parentNode;
-    dragged = {
-      field: edge.getAttribute('data-field'),
-      place: fields.indexOf(field) + 1,
-      from: event.clientX,
-      width: field.getBoundingClientRect().width,
-      columns: grid.style.getPropertyValue('--columns').split(' '),
+  // What the edge of a column changes: the width follows the pointer, and the program learns it at the end.
+  function take(edge) {
+    const place = [...grid.querySelectorAll('.grid-field')].indexOf(edge.parentNode) + 1;
+    const { width } = edge.parentNode.getBoundingClientRect();
+    const columns = grid.style.getPropertyValue('--columns').split(' ');
+    const [least, most] = ['aria-valuemin', 'aria-valuemax'].map((name) => Number(edge.getAttribute(name)));
+    return {
+      way: wayOf(grid),
+      show(moved) {
+        const next = between(least, most, Math.round(width + moved));
+        grid.style.setProperty('--columns', columns.map((column, at) => (at === place ? `${next}px` : column)).join(' '));
+        return next;
+      },
+      keep: (next) => send({ widened: { field: edge.getAttribute('data-field'), width: next } }),
     };
-    dragged.next = dragged.width;
-    edge.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  }
-
-  function pull(event) {
-    if (dragged === null) return;
-    dragged.next = Math.round(Math.min(1200, Math.max(60, dragged.width + wayOf(grid) * (event.clientX - dragged.from))));
-    const { columns, place, next } = dragged;
-    grid.style.setProperty('--columns', columns.map((column, at) => (at === place ? `${next}px` : column)).join(' '));
-  }
-
-  function release() {
-    if (dragged === null) return;
-    const { field, width, next } = dragged;
-    dragged = null;
-    if (next !== width) send({ widened: { field, width: next } });
   }
 
   const listen = (name, hear) => grid.addEventListener(name, hear, { signal: open.signal });
@@ -224,12 +207,8 @@ export default function draw(element, first, send) {
   listen('copy', copy);
   listen('cut', copy);
   listen('paste', paste);
-  listen('pointerdown', grab);
-  listen('pointermove', pull);
-  listen('pointerup', release);
-  listen('pointercancel', release);
-  // The head of a column moves with a drag, but not from its edge.
-  listen('dragstart', (event) => { if (dragged !== null) event.preventDefault(); });
+  listen('pointerdown', () => hand());
+  moveEdges(grid, take, open.signal);
   const sizes = globalThis.ResizeObserver && new ResizeObserver(look);
   sizes?.observe(grid);
   measure(true);

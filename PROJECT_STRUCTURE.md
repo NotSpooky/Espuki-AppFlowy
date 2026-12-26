@@ -303,7 +303,7 @@ windows, processes or paths.
 | `viewer.js` | An image over the whole screen, with the others of its gallery |
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
-| `edge.js` | The edge of the tree, which changes its width |
+| `edge.js` | The edges that a person drags to change a width, of everything that has one, and the widget for the one of the tree |
 | `fonts.js` | The fonts that came from Google, once something of the page uses them |
 | `notifier.js` | The messages of the browser for the reminders that come |
 | `keys.js` | The shortcuts of the whole app, and the keys of the calendar where a person picks days |
@@ -394,6 +394,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `tests/tools/chromium.mjs` | A real Chromium that a test controls, from espuki-html with the waits of `waiting.mjs` |
 | `tests/tools/waiting.mjs` | Waits for what a program or a page does, with a time that is enough for a busy computer |
 | `tests/tools/sites.mjs` | A server that stands for all the sites of the internet |
+| `tests/tools/covered.mjs` | What a person cannot press in a page, because something else is over it or it is too small |
 | `tests/tools/contrast.mjs` | Whether a person can read the texts of a page, from the contrast of each color with what is behind it |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 

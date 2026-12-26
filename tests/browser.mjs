@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { newFolder, start } from './tools/app.mjs';
 import { openBrowser } from './tools/chromium.mjs';
 import { contrastInPage } from './tools/contrast.mjs';
+import { coveredInPage } from './tools/covered.mjs';
 
 const [program, chosen = ''] = process.argv.slice(2);
 assert(program, 'Write the path of the program.');
@@ -52,6 +53,35 @@ function helped(page) {
 }
 
 const [DOCUMENT, GRID, BOARD] = [1, 2, 3];
+
+// Puts a block where the caret is, with the menu.
+async function choose(page, words) {
+  await page.type(`/${words}`);
+  await page.until("document.querySelector('.panel .chosen') !== null", 'the menu');
+  await page.press('Enter');
+  await page.pause(200);
+}
+
+// Adds a page with a grid, and one before it with three columns, an image of 400 pixels and a table with two rows and two columns.
+async function withParts(page) {
+  await page.add(GRID, 'Rows');
+  await page.add(DOCUMENT, 'Parts');
+  await choose(page, '3 columns');
+  await page.type('One');
+  await page.click('css=.tail');
+  await page.run(`(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 200 });
+    canvas.getContext('2d').fillRect(0, 0, 400, 200);
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([await new Promise((resolve) => { canvas.toBlob(resolve); })], 'a.png', { type: 'image/png' }));
+    document.querySelector('.document').dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  })()`);
+  await page.until("document.querySelector('.picture img')?.naturalWidth === 400", 'the image');
+  await page.click('css=.tail');
+  await choose(page, 'table');
+  await page.until("document.querySelectorAll('[data-kind=\"cell\"]').length === 4", 'the table');
+  await page.type('A');
+}
 
 // The parts of the code that have a color, by the name of the color, and how many of them are in the window.
 const colored = (page, kind) => page.run(`[...CSS.highlights.get('code-${kind}') ?? []].map(String)`);
@@ -522,6 +552,219 @@ const tests = {
     await page.becomes(tabs, ['Drag', 'Cards', 'Rows']);
   },
 
+  async 'should change widths with the edges that a person drags, and keep them after a new start'(open, again) {
+    let page = await open();
+    await withParts(page);
+    const parts = {
+      tree: ['.beside-tree .edge', "document.querySelector('.tree')"],
+      column: ['.block[data-kind="column"] > .line > .edge', "document.querySelector('.block[data-kind=\"column\"]')"],
+      cell: ['.block[data-kind="cell"] > .line > .edge', "document.querySelector('.block[data-kind=\"cell\"]')"],
+      left: ['.picture > .edge.of-left', "document.querySelector('.picture')"],
+      right: ['.picture > .edge.of-right', "document.querySelector('.picture')"],
+      field: ['.grid-field > .edge', "document.querySelector('.grid-field')"],
+    };
+    const lineOf = (selector) => page.run(`[...document.querySelectorAll(${JSON.stringify(selector)})].map((edge) => { const { opacity, width } = getComputedStyle(edge, '::after'); return opacity === '1' ? width : ''; })`);
+    // Drags the edge of a part to the side, and gives how much wider the part is.
+    const pull = async (part, across) => {
+      const [selector, node] = parts[part];
+      await page.hover({ x: 5, y: 5 });
+      const edge = await page.first(selector);
+      const { left, right } = await page.box(node);
+      const shown = await lineOf(selector);
+      assert(shown.every((each) => each === ''), `The line of the ${part} shows without the pointer: ${shown}.`);
+      const place = { x: edge.x, y: edge.y };
+      // The place for the pointer is wider than the line, and nothing is over it.
+      for (const [beside, height] of [-4, 0, 4].flatMap((each) => [edge.top + 2, edge.y, edge.bottom - 2].map((y) => [each, y]))) {
+        const isThere = await page.run(`document.elementFromPoint(${place.x + beside}, ${height}) === document.querySelector(${JSON.stringify(selector)})`);
+        assert(isThere, `Something is over the edge of the ${part}, ${beside} pixels beside its line and at ${height}.`);
+      }
+      await page.hover(place);
+      assert.equal((await lineOf(selector))[0], '2px', `The line of the ${part} under the pointer`);
+      assert.equal(await page.run(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).cursor`), 'ew-resize');
+      const whileHeld = async () => { assert.equal((await lineOf(selector))[0], '2px', `The line of the ${part} while a person drags it`); };
+      await page.drag(place, { x: place.x + across, y: place.y }, { whileHeld });
+      await page.pause(150);
+      const now = await page.box(node);
+      return Math.round(now.right - now.left - right + left);
+    };
+    const isNear = (given, expected, what, most = 0) => assert(Math.abs(given - expected) <= most, `${what} is ${given}, and not ${expected}.`);
+
+    // From the top to the bottom of the window, over the border of the tree. It gets from 268 to 468 pixels wide.
+    const [edge, tree] = [await page.first('.beside-tree .edge'), await page.first('.tree')];
+    assert.deepEqual([edge.top, edge.bottom, edge.x], [0, 800, tree.right]);
+    assert.equal(await pull('tree', 60), 60);
+    assert.equal(await pull('tree', -300), -60);
+    assert.equal(await pull('tree', 400), 200);
+    assert.equal(await pull('tree', -140), -140);
+
+    // What a column of the page gets, the next one gives, and the third one stays. None has less than a tenth of the page.
+    const columns = () => page.run("[...document.querySelectorAll('.block[data-kind=\"column\"]')].map((node) => node.getBoundingClientRect().width)");
+    const before = await columns();
+    const whole = before[0] + before[1] + before[2];
+    isNear(await pull('column', 50), 50, 'The first column', 3);
+    const after = await columns();
+    isNear(before[1] - after[1], 50, 'What the second column gives', 3);
+    isNear(after[2], before[2], 'The third column', 3);
+    // A whole drag is one step.
+    await page.press('z', { control: true });
+    await page.becomes(async () => (await columns()).map(Math.round), before.map(Math.round), 'The columns should be as before.');
+    await pull('column', 900);
+    isNear((await columns())[1], whole / 10, 'The narrowest column', 3);
+    await pull('column', -900);
+    isNear((await columns())[0], whole / 10, 'The narrowest column', 3);
+    const [bar, block] = [await page.first(parts.column[0]), await page.first('.block[data-kind="columns"] > .inside')];
+    assert.deepEqual([bar.top, bar.bottom], [block.top, block.bottom]);
+
+    // The whole column of a table has the line. Its last one is inside of the table.
+    assert.equal(await pull('cell', 40), 40);
+    await page.hover(await page.first(parts.cell[0], 1));
+    assert.deepEqual(await lineOf(parts.cell[0]), ['', '2px', '', '2px']);
+    assert.equal(await pull('cell', -400), -164);
+    assert.equal(await pull('cell', 100), 100);
+
+    // An image has an edge at each side. In the middle of the page, both sides move.
+    isNear(await pull('right', 80), 80, 'The image', 4);
+    isNear(await pull('left', 100), -100, 'The image', 4);
+    await page.hover(await page.first('.picture'));
+    await page.click('Click to open menu. Drag to move');
+    await page.click('Color and alignment');
+    await page.click('Align center');
+    await page.press('Escape');
+    await page.until("document.querySelector('.panel, dialog') === null", 'no menu');
+    isNear(await pull('right', 40), 80, 'The image in the middle', 4);
+
+    await page.click('css=.tree li:nth-child(2) .page-name');
+    await page.until("document.querySelector('.grid') !== null", 'the grid');
+    assert.equal(await pull('field', 60), 60);
+    assert.equal(await pull('field', -400), -150);
+    assert.equal(await pull('field', 35), 35);
+
+    const widths = async (which) => Object.fromEntries(await Promise.all(which.map(async (part) => { const { left, right } = await page.box(parts[part][1]); return [part, Math.round(right - left)]; })));
+    const inGrid = await widths(['tree', 'field']);
+    await page.click('css=.tree li:first-child .page-name');
+    await page.until("document.querySelector('.picture img')?.naturalWidth === 400", 'the image');
+    const inDocument = await widths(['tree', 'column', 'cell', 'left']);
+    await page.close();
+    await again();
+    page = await open();
+    await page.until("document.querySelector('.picture img')?.naturalWidth === 400", 'the image');
+    assert.deepEqual(await widths(['tree', 'column', 'cell', 'left']), inDocument);
+    await page.click('css=.tree li:nth-child(2) .page-name');
+    await page.until("document.querySelector('.grid') !== null", 'the grid');
+    assert.deepEqual(await widths(['tree', 'field']), inGrid);
+    assert.equal(inGrid.field, 95);
+  },
+
+  async 'should move the edges with the arrows, to the side of the language'(open) {
+    const page = await open();
+    await withParts(page);
+    await page.click('css=.tail');
+    await choose(page, 'grid');
+    await page.until("document.querySelectorAll('.document .grid-row').length === 3", 'the grid in the document');
+    const widthOf = async (selector) => { const { left, right } = await page.first(selector); return Math.round(right - left); };
+    const text = () => page.run("document.querySelector('.document').textContent");
+    const words = await text();
+    // The arrow and the letter go to the edge, and it keeps the focus after the program answers.
+    const move = async (edge, part) => {
+      const before = await widthOf(part);
+      await page.run(`document.querySelector(${JSON.stringify(edge)}).focus()`);
+      for (const key of ['ArrowRight', 'ArrowRight', 'x', 'Backspace']) { await page.press(key); await page.pause(100); }
+      const now = Number(await page.run('document.activeElement.ariaValueNow'));
+      return [await widthOf(part) - before, now];
+    };
+    assert.deepEqual(await move('.beside-tree .edge', '.tree'), [32, 300]);
+    assert.deepEqual(await move('[data-kind="cell"] .edge', '[data-kind="cell"]'), [32, 192]);
+    assert.deepEqual(await move('.grid-field .edge', '.grid-field'), [32, 182]);
+    const [wider] = await move('[data-kind="column"] .edge', '[data-kind="column"]');
+    assert(Math.abs(wider - 32) <= 4, `The column is ${wider} pixels wider.`);
+    const [larger] = await move('.of-right', '.picture');
+    assert(Math.abs(larger - 32) <= 8, `The image is ${larger} pixels wider.`);
+    assert.equal(await text(), words);
+
+    await page.click('Settings');
+    await page.run("(() => { const node = [...document.querySelectorAll('select')].find((one) => [...one.options].some((each) => each.textContent === 'العربية')); node.value = [...node.options].find((each) => each.textContent === 'العربية').value; node.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await page.until("document.querySelector('.app').dir === 'rtl'", 'the page from right to left');
+    await page.press('Escape');
+    await page.until("document.querySelector('dialog') === null", 'the page');
+    // The tree is at the right, and its edge at its left. The one of a column is at the left of the column too.
+    for (const [edge, part] of [['.beside-tree .edge', '.tree'], ['[data-kind="cell"] .edge', '[data-kind="cell"]'], ['[data-kind="column"] .edge', '[data-kind="column"]'], ['.grid-field .edge', '.grid-field']]) {
+      const [line, box, before] = [await page.first(edge), await page.first(part), await widthOf(part)];
+      assert(Math.abs(line.x - box.left) <= 6, `The edge is at ${line.x}, and the part starts at ${box.left}.`);
+      await page.drag({ x: line.x, y: line.y }, { x: line.x - 40, y: line.y });
+      await page.pause(150);
+      const more = await widthOf(part) - before;
+      assert(Math.abs(more - 40) <= 4, `${part} is ${more} pixels wider.`);
+    }
+  },
+
+  async 'should only have the edges on a phone that a finger can drag'(open) {
+    const desk = await open();
+    await withParts(desk);
+    await desk.close();
+    const page = await open(PHONE);
+    await page.until("document.querySelector('.picture img')?.naturalWidth === 400", 'the image');
+    const seen = () => page.run("[...document.querySelectorAll('.edge')].filter((edge) => edge.getBoundingClientRect().width > 0).map((edge) => edge.closest('.block, .grid, .app').dataset.kind ?? edge.closest('.block, .grid, .app').className)");
+    assert.deepEqual(await seen(), ['image', 'image', 'cell', 'cell', 'cell', 'cell']);
+    for (const [edge, part] of [['[data-kind="cell"] .edge', '[data-kind="cell"]'], ['.of-right', '.picture']]) {
+      await page.run(`document.querySelector(${JSON.stringify(part)}).scrollIntoView({ block: 'center' })`);
+      const [line, box] = [await page.first(edge), await page.first(part)];
+      assert.equal(line.right - line.left, 24);
+      await page.drag({ x: line.x, y: line.y }, { x: line.x - 60, y: line.y });
+      const now = await page.first(part);
+      const less = box.right - box.left - now.right + now.left;
+      assert(Math.abs(less - 60) <= 3, `${part} is ${less} pixels narrower.`);
+    }
+    await page.click('css=button.only-small');
+    await page.until("document.querySelector('.tree.open')?.getBoundingClientRect().left === 0", 'the tree');
+    await page.click('css=.tree li:nth-child(2) .page-name');
+    await page.until("document.querySelector('.grid') !== null", 'the grid');
+    assert.deepEqual(await seen(), []);
+  },
+
+  async 'should have nothing over what a person presses'(open) {
+    const check = async (page, name, allowed) => {
+      await page.run(movementsEnd);
+      const { count, covered } = await page.run(coveredInPage(allowed));
+      assert.deepEqual(covered, [], `What a person cannot press in ${name}`);
+      assert(count > 0, `There is nothing to press in ${name}.`);
+    };
+    const page = await open();
+    await withParts(page);
+    await check(page, 'the document');
+    await page.click('css=[data-kind="cell"] .text');
+    await check(page, 'the table with the caret');
+    for (const [place, name, sign] of [[GRID, 'the grid', '.grid-row'], [BOARD, 'the board', '.card'], [4, 'the calendar', '.day']]) {
+      await page.click('Add a new page');
+      await page.click(`css=dialog .actions li:nth-child(${place}) button`);
+      await page.until(`document.querySelector('dialog') === null && document.querySelector(${JSON.stringify(sign)}) !== null`, name);
+      await check(page, name);
+    }
+    for (const name of ['Search', 'Notifications', 'Settings', 'Workspace', 'Switch workspace', 'Add a new page', 'Remove, rename, and more...']) {
+      await page.click(name);
+      await page.until("document.querySelector('.sheet') !== null", name);
+      await check(page, name);
+      await page.press('Escape');
+      await page.until("document.querySelector('.sheet') === null", `no ${name}`);
+    }
+    await page.click('Trash');
+    await check(page, 'the trash');
+    // The next start opens the last page.
+    await page.click('css=.tree li:nth-child(4) .page-name');
+    await page.until("document.querySelector('.document') !== null", 'the document');
+    await page.close();
+    const small = await open(PHONE);
+    for (const place of [1, 2, 3, 4, 5]) {
+      await small.click('css=button.only-small');
+      await small.until("document.querySelector('.tree.open')?.getBoundingClientRect().left === 0", 'the tree');
+      await check(small, 'the tree of a phone');
+      await small.click(`css=.tree li:nth-child(${place}) .page-name`);
+      await small.until("document.querySelector('.tree.open') === null", 'the page');
+      await small.pause(300);
+      // A press on a row of a grid opens it, also on its box and beside its menu.
+      await check(small, `the page ${place} of a phone`, '.grid-row *');
+    }
+  },
+
   async 'should close what is open over the window of a row before the window'(open) {
     const page = await open();
     await page.add(GRID, 'Rows');
@@ -694,7 +937,8 @@ let hasFailed = false;
 const browser = await openBrowser();
 try {
   for (const [name, test] of Object.entries(tests).filter(([each]) => each.includes(chosen))) {
-    const app = await start(program, await newFolder());
+    const folder = await newFolder();
+    let app = await start(program, folder);
     const pages = [];
     const open = async (options) => {
       const page = helped(await browser.page(app.line.replace('Open ', ''), options));
@@ -702,8 +946,13 @@ try {
       await page.until("document.querySelector('.app .document, .app .grid') !== null", 'the app');
       return page;
     };
+    // The app stops and starts with the same files.
+    const again = async () => {
+      await app.stop();
+      app = await start(program, folder);
+    };
     try {
-      await test(open);
+      await test(open, again);
       assert.deepEqual(pages.flatMap(({ problems }) => problems), [], 'The browser found something wrong.');
       console.log(`passed ${name}`);
     } catch (problem) {

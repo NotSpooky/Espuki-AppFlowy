@@ -203,7 +203,7 @@ const tests = {
     page.choose('Language', 'العربية');
     await page.until(() => appOf(page).getAttribute('dir') === 'rtl', 'the page from right to left');
     // To the left, the tree at the right gets wider.
-    const [edge] = page.all('.tree-edge');
+    const [edge] = page.all('.of-tree');
     const width = () => globalThis.document.documentElement.style.getPropertyValue('--tree-width');
     edge.dispatch('keydown', { key: 'ArrowLeft' });
     assert.equal(width(), '284px');

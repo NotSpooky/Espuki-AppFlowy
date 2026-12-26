@@ -9,7 +9,7 @@ import "table_view.espuki" only [{sign of _}].
 
 import "reminders.espuki" only [ReminderList].
 
-import "preferences.espuki" only [PreferenceChange, {usual width of the tree}].
+import "preferences.espuki" only [PreferenceChange, {usual width of the tree}, {largest width of the tree}].
 
 import "known_workspaces.espuki" only [{open one of _}].
 
@@ -205,14 +205,21 @@ core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
 }.
 
 # @contract tree-edge
-Struct [$width NaturalNumber, $name U8String] → TreeEdge.
+Struct [
+  $width NaturalNumber,
+  $least NaturalNumber,
+  $most NaturalNumber,
+  $name U8String
+] → TreeEdge.
 
 core {edge of the tree in App $app} (Html of AppEvent) {
   TreeEdge [
     $width ((((app $device) $preferences) $treeWidth) or (usual width of the tree)),
+    $least (usual width of the tree),
+    $most (largest width of the tree),
     $name ((app $labels) $sidebarWidth)
   ] → edge.
-  $div [$class "not-small"] (widget (url "edge.js") showing edge sending NaturalNumber as {AppEvent [$preferred (PreferenceChange [$treeWidth _])]})
+  $div [$class "beside-tree"] (widget (url "edge.js") showing edge sending NaturalNumber as {AppEvent [$preferred (PreferenceChange [$treeWidth _])]})
 }.
 
 # The button of the notifications, with how many the person did not read.
@@ -330,7 +337,7 @@ core {tree of App $app} (Html of AppEvent) {
     ],
     $footer [] [
       $button [$class "wide", $onclick (AppEvent [$showedTrash nothing])] [drawing of "🗑", text (labels $trash)]
-    ],
-    edge of the tree in app
-  ]
+    ]
+  ] → pages.
+  group of [pages, edge of the tree in app]
 }.

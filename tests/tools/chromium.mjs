@@ -125,8 +125,18 @@ export async function openBrowser() {
         await pause(120);
       },
       async hover(what) { const place = typeof what === 'string' ? await where(what) : what; await mouse('mouseMoved', place.x, place.y); await pause(120); },
-      async drag(from, to, steps = 12) {
+      // With the mouse, or with a finger on a phone. `whileHeld` runs at the end of the way, before the person lets it go.
+      async drag(from, to, { steps = 12, whileHeld = () => {} } = {}) {
         const [start, end] = [typeof from === 'string' ? await where(from) : from, typeof to === 'string' ? await where(to) : to];
+        if (isPhone) {
+          const touch = (type, ...touchPoints) => send('Input.dispatchTouchEvent', { type, touchPoints });
+          await touch('touchStart', { x: start.x, y: start.y });
+          for (let step = 1; step <= steps; step += 1) await touch('touchMove', { x: start.x + (end.x - start.x) * step / steps, y: start.y + (end.y - start.y) * step / steps });
+          await whileHeld();
+          await touch('touchEnd');
+          await pause(150);
+          return;
+        }
         const drop = (type, x, y) => send('Input.dispatchDragEvent', { type, x, y, data: dragged });
         dragged = null;
         await send('Input.setInterceptDrags', { enabled: true });
@@ -143,6 +153,7 @@ export async function openBrowser() {
           } else await mouse('mouseMoved', x, y, { button: 'left', buttons: 1 });
           await pause(15);
         }
+        await whileHeld();
         if (dragged) await drop('drop', end.x, end.y);
         await mouse('mouseReleased', end.x, end.y);
         await send('Input.setInterceptDrags', { enabled: false });

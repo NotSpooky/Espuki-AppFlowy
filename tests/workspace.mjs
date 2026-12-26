@@ -217,14 +217,14 @@ const tests = {
     page.press('Move down: Two');
     await page.until(() => favorites(page) === 'One,Two', 'the first order');
     page.press('Close');
-    const [edge] = page.all('.tree-edge');
+    const [edge] = page.all('.of-tree');
     edge.dispatch('pointerdown', { clientX: 268, pointerId: 1 });
     edge.dispatch('pointermove', { clientX: 330, pointerId: 1 });
     edge.dispatch('pointerup', { clientX: 330, pointerId: 1 });
     edge.dispatch('keydown', { key: 'ArrowLeft', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false });
     now = await again(now, folder);
-    await now.page.until(() => now.page.all('.tree-edge').length === 1, 'the edge');
-    assert.equal(now.page.all('.tree-edge')[0].getAttribute('aria-valuenow'), '314');
+    await now.page.until(() => now.page.all('.of-tree').length === 1, 'the edge');
+    assert.equal(now.page.all('.of-tree')[0].getAttribute('aria-valuenow'), '314');
     assert.equal(favorites(now.page), 'One,Two');
     await now.app.stop();
   },

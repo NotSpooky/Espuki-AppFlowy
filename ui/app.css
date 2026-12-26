@@ -99,7 +99,7 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 
 .without-tree { --tree-part: 0px; }
 
-.without-tree > .tree { display: none; }
+.without-tree > .tree, .without-tree > .beside-tree { display: none; }
 
 .space-name { display: flex; align-items: center; gap: 10px; padding: 0 var(--space-xs); flex: 1; min-width: 0; border: 0; text-align: start; background: transparent; }
 
@@ -123,10 +123,6 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 .on-sign { display: inline-flex; margin-inline-start: auto; color: var(--main); }
 
 .divider { height: 1px; margin: var(--space-m) 0; background: var(--line-color); }
-
-.tree-edge { position: absolute; inset-block: 0; inset-inline-end: 0; width: 6px; cursor: col-resize; touch-action: none; z-index: 2; }
-
-.tree-edge:hover, .tree-edge:focus-visible { background: var(--main); opacity: 0.4; }
 
 .tree > header, .workspace-row { display: flex; align-items: center; justify-content: space-between; flex: none; }
 
@@ -158,6 +154,11 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 
 .tree-pages > section + section { margin-top: var(--space-l); }
 
+/* The place of the edge between the tree and the page, over the bar of the page. */
+.beside-tree { position: relative; z-index: 4; flex: none; width: 0; }
+
+.beside-tree > espuki-widget { position: static; }
+
 .tree > footer { flex: none; border-top: 1px solid var(--edge); padding-top: var(--space-m); }
 
 /* With little height, as on a phone on its side, everything scrolls together. */
@@ -165,6 +166,11 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
   .tree { overflow-y: auto; }
 
   .tree-pages { flex: 1 0 auto; overflow: visible; }
+
+  /* The bar of the tree is at its border then, so the edge is beside it. */
+  .beside-tree .edge { inset-inline-end: calc(var(--edge-place) * -1); }
+
+  .beside-tree .edge::after { inset-inline-start: 0; }
 }
 
 .section-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--section); border-radius: var(--corner-s); }
@@ -374,6 +380,28 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 
 ::highlight(found-now) { background-color: #ff9f43; color: #1f2329; }
 
+/* --- The edges that a person drags to change a width (`ui/edge.js`) --- */
+
+/* The place for the pointer is wider than the line, and the line is in the middle of it, over the border between the two parts. */
+.edge { position: absolute; z-index: 1; inset-block: 0; inset-inline-end: calc(var(--edge-place) / -2); width: var(--edge-place); cursor: ew-resize; touch-action: pan-y; user-select: none; }
+
+.edge::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: calc((100% - var(--edge-line)) / 2); width: var(--edge-line); background: var(--main); opacity: 0; }
+
+.edge:focus-visible { outline: none; }
+
+.edge:focus-visible::after, .edge[data-held]::after, .edge[data-lit]::after { opacity: 1; }
+
+@media not (pointer: coarse) {
+  .edge:hover::after { opacity: 1; }
+}
+
+:root[data-holds-edge], :root[data-holds-edge] * { cursor: ew-resize !important; }
+
+/* The original has none of these for a finger. The panel of a field has its width. */
+@media (pointer: coarse) {
+  .beside-tree, .block[data-kind="column"] > .line, .grid-field > .edge { display: none; }
+}
+
 /* --- The document --- */
 
 espuki-widget { position: relative; }
@@ -519,12 +547,10 @@ espuki-widget { position: relative; }
 
 .block[data-active] > .line > .cell-menu { display: block; }
 
-.edge { position: absolute; inset-block: 0; inset-inline-end: -4px; width: 8px; cursor: col-resize; z-index: 1; touch-action: none; user-select: none; }
-
-.edge:hover { background: var(--main); opacity: 0.5; }
-
 /* The last one stays inside, or the table would be wider than its cells and scroll. */
 .block[data-kind="cell"]:last-child > .line > .edge { inset-inline-end: 0; }
+
+.block[data-kind="cell"]:last-child > .line > .edge::after { inset-inline: auto 0; }
 
 .grow { border: 0; border-radius: var(--corner-xs); min-width: 0; min-height: 0; padding: 0; color: var(--quiet); line-height: 1; opacity: 0; }
 
@@ -545,15 +571,16 @@ espuki-widget { position: relative; }
 
 .grow-column { grid-area: column; }
 
-/* --- Columns of the page --- */
+/* --- Columns of the page: the edge is after a column, and the buttons of the blocks of the next one after it --- */
 
 .block[data-kind="columns"] > .line { display: none; }
 
-.block[data-kind="columns"] > .inside { display: flex; gap: 44px; padding: 0; overflow-x: auto; }
+.block[data-kind="columns"] > .inside { display: flex; gap: calc(var(--edge-place) + var(--handles)); padding: 0; overflow-x: auto; }
 
-.block[data-kind="column"] { position: relative; min-width: 128px; }
+/* The narrowest one has a tenth of the page. */
+.block[data-kind="column"] { position: relative; min-width: 0; }
 
-.block[data-kind="column"] > .line { position: absolute; inset-block: 0; inset-inline-end: -20px; width: 0; padding: 0; }
+.block[data-kind="column"] > .line { position: absolute; inset-block: 0; inset-inline-end: calc(var(--edge-place) / -2); width: 0; padding: 0; }
 
 .block[data-kind="column"]:last-child > .line { display: none; }
 
@@ -576,14 +603,22 @@ espuki-widget { position: relative; }
 
 .picture:has(> p) { flex: 1; border: 1px dashed var(--edge); padding: 8px 12px; }
 
-.picture .edge { inset-inline-end: 0; }
+/* An image has one at each side, inside of it. */
+.picture > .edge { inset-inline: auto; }
 
-.picture-open { position: absolute; inset-inline-start: 8px; top: 8px; min-width: 36px; min-height: 36px; background: var(--raised); }
+.picture > .edge.of-left { left: 0; }
 
-@media (hover: hover) {
+.picture > .edge.of-right { right: 0; }
+
+/* A bar at each side of the image with the pointer says that a person can drag it (plugins: image/resizeable_image.dart). */
+.picture > .edge::before { content: ""; position: absolute; inset: 0; margin: auto; width: 7px; height: min(40px, 100%); border: 1px solid #ffffff; border-radius: 5px; background: rgb(0 0 0 / 50%); opacity: 0; }
+
+.picture-open { position: absolute; inset-inline-start: calc(var(--edge-place) + 2px); top: 8px; min-width: 36px; min-height: 36px; background: var(--raised); }
+
+@media not (pointer: coarse) {
   .picture-open { opacity: 0; }
 
-  .picture:hover > .picture-open, .picture-open:focus-visible { opacity: 1; }
+  .picture:hover > .picture-open, .picture-open:focus-visible, .picture:hover > .edge:not(:hover, [data-held])::before { opacity: 1; }
 }
 
 .open-image { padding: 0; border: 0; min-width: 0; min-height: 0; }
@@ -1054,7 +1089,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
   .block[data-kind="columns"] > .inside { gap: 16px; }
 
-  .edge { width: 24px; inset-inline-end: -12px; }
+  .block[data-kind="column"] { min-width: 128px; }
 
   .cell-menu { min-width: 44px; }
 
@@ -1369,6 +1404,8 @@ button[data-opener], .as-button[data-opener] { background: var(--hover); opacity
   .app[dir="rtl"] .tree:not(.open) { transform: translateX(100%); }
 
   .without-tree > .tree { display: flex; }
+
+  .beside-tree { display: none; }
 
   .tree.open { visibility: visible; transform: none; box-shadow: var(--shadow); }
 

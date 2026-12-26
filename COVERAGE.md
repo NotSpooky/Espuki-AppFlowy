@@ -38,7 +38,7 @@ The paths in the column "Original" are short:
 | Icons from the icon set in a color, or an image | `lib/shared/icon_emoji_picker` | done | `icons.espuki`, `workspace.mjs`, `media.mjs`: for pages, spaces and callouts. The words that find an icon are in English, as in the original |
 | More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | done | `known_workspaces.espuki`, `deleting_data.espuki`, `workspaces.mjs`: add, open, rename, an emoji as its icon, take out of the list, and delete with its files. The question says the name, the folder and how many pages and files go, and its usual answer keeps the workspace. The app only deletes files with a name that it gave. Every link and every other file stays, and the app says so. A deletion that stops in the middle goes on at the next start. The app finds its workspaces after somebody moves its folder. When the files of one are gone, the person can open another one or say the new folder |
 | Hide the sidebar | `lib/workspace/presentation/home/home_layout.dart` | done | `settings.mjs`: with a button or with `Ctrl+\`, also after a new start |
-| Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`: by dragging or with the arrows |
+| Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`, `browser.mjs`: by dragging or with the arrows, from 268 to 468 pixels |
 
 ## Documents: blocks
 
@@ -56,7 +56,7 @@ The paths in the column "Original" are short:
 | Color of a block | `editor/actions/option/color_option_action.dart` | done | `blocks.espuki`, `blocks.mjs`: the colors with a name, and own colors with their opacity |
 | Alignment and direction of the text | `editor/align_toolbar_item`, `package/block_component/base_component` | done | `blocks.espuki`, `blocks.mjs` |
 | Simple table | `editor/simple_table` | done | `blocks.espuki`, `blocks.mjs`: write, move with the keys, add, duplicate, clear, delete and move rows and columns, header row and column, colors, alignment and width. A table can be inside a list, a quote or a toggle, but not inside another table |
-| Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page |
+| Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page. `browser.mjs`: their widths with a real mouse, as the ones of a table, an image and a grid |
 | Image | `editor/image` | done | `media.espuki`, `media.mjs`: chosen, pasted, dropped or with an address, with its width and alignment. An image of the internet loads when the person asks for it |
 | Image over the whole screen | `lib/workspace/presentation/widgets/image_viewer` | done | `media.mjs`, `browser.mjs`: with a button or a double press, larger and smaller, with the other images of a gallery. Also the images of a cell |
 | Gallery of photos | `editor/image/multi_image_block_component` | done | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, or with an address, their order, a large one with the others below it or a grid |
@@ -197,6 +197,8 @@ are corrected now. `tests/browser.mjs` checks most of them again when there is a
 | The signs of the buttons were letters and emojis of each computer. The app draws them now (`ui/signs.css`) | It draws nothing |
 | Cards on a phone had only the borders of their sides, and a box without the name of its field | It has no layout |
 | A grid with a chosen cell had a blue line around its whole area, in pieces | It has no layout |
+| The edge of the sidebar had no height after the new look, so nobody could drag it | It has no layout |
+| With three columns on a page, a drag of one edge changed the width of all of them | No test dragged the edge of a column of a page |
 | A page that went inside a closed one seemed to disappear. The other one opens now | The test opened it before it looked |
 | The emoji 🙂 showed as the sign of "Change icon", and so did the icon 📌 of a page | The tests read a sign and an emoji as the same letter |
 | On a phone, "No Date" of a calendar was cut and the name of the month took two lines | It has no layout |
@@ -336,10 +338,13 @@ original.
 `ui/look.css` has every color, size, space, corner, shadow and movement, with the file of the original that each one comes from. These
 are different on purpose. The contrast is the one of the guidelines of the web (WCAG 2.2), which ask for 4.5 to 1 for words, and
 `tests/browser.mjs` checks it in the four themes, light and dark. It also checks that
-nothing moves for a person whose system asks for less movement, and that each sheet on a phone goes from one edge to the other.
+nothing moves for a person whose system asks for less movement, that each sheet on a phone goes from one edge to the other, and that
+nothing is over what a person presses.
 
 | Here | In the original |
 | --- | --- |
+| The place where the pointer takes an edge that changes a width is 10 pixels wide, and the arrows move the edge too. The line in it has 2 pixels everywhere | It has from 3 to 6 pixels, and the line of a table and of a grid is a little wider |
+| The narrowest image has a tenth of the page, and the narrowest column of a grid 60 pixels, because the files have no smaller ones | They have 30 and 50 pixels |
 | The letters on the main color are dark, as on the button of a question | They are white in the light theme, with a contrast of 2.2 |
 | Hints and other quiet words are darker in the light theme and lighter in the dark one | Their contrast is 3.9 and 2.7 |
 | A link has a darker or lighter blue | It has the main color, with a contrast of 2.2 on white |

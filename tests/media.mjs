@@ -136,7 +136,7 @@ const tests = {
       await page.until(() => page.field('Choose an image'), 'the panel');
       await pick(page, 'Choose an image', 'cat.png', picture());
       await page.until(() => page.plain() === 'image blob\np', 'the image');
-      const [side] = page.all('.picture')[0].querySelectorAll('.edge');
+      const [side] = page.all('.of-right');
       side.dispatch('pointerdown', { clientX: 500, pointerId: 1 });
       side.dispatch('pointermove', { clientX: 250 });
       side.dispatch('pointerup', { clientX: 250 });
