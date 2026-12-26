@@ -160,6 +160,14 @@ Object.defineProperty(globalThis, 'navigator', { value: { clipboard }, configura
 
 const withoutCaret = (text) => text.replaceAll('|', '').replace(/ $/gm, '');
 
+// Presses something in the menu that a page has in the tree.
+export async function inMenu(page, name, action) {
+  page.press(`Remove, rename, and more...: ${name}`);
+  await page.until(() => page.has('Collapse all subpages'), 'the menu of the page');
+  page.press(action);
+  await page.until(() => !page.has('Collapse all subpages'), 'no menu');
+}
+
 // Opens the app with a new empty page, does something there, and checks that a new page of the browser gets from the disk
 // what this one shows.
 export async function inNewPage(program, act, options) {

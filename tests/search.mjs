@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { inMenu, inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -103,6 +103,46 @@ const tests = {
       await page.until(() => found(page)[0]?.includes('Buy shoesBuy shoes'), 'the row');
       page.dialog().querySelector('.found').dispatch('click');
       await page.until(() => page.field('Name')?.value === 'Buy shoes' && page.outline().includes('In the new shop'), 'the page of the row');
+      page.press('Untitled');
+      await page.until(() => title(page) === '', 'the first page');
+    });
+  },
+
+  async 'should forgive a wrong letter when nothing has the word'() {
+    await inPage(async (page, writer) => {
+      page.fill('Page name', 'Shopping');
+      writer.type('Green shoes for the party');
+      await page.until(() => !page.isWaiting, 'the text on the disk');
+      await openSearch(page);
+      page.fill(HINT, 'shopipng');
+      await page.until(() => found(page).length === 1, 'the name of the page');
+      assert.deepEqual(found(page), ['Shopping']);
+      page.fill(HINT, 'gren prty');
+      await page.until(() => found(page)[0]?.includes('party'), 'the text');
+      assert.deepEqual(found(page), ['ShoppingGreen shoes for the party']);
+      // The mark is around the word of the text.
+      assert.equal(page.dialog().querySelector('mark').textContent, 'Green');
+      page.fill(HINT, 'gren boots');
+      await page.until(() => page.dialog().textContent.includes('Try other words'), 'no result');
+      // Nothing is in the trash yet.
+      assert(!page.dialog().textContent.includes('Trash'));
+      page.press('Close');
+      await page.until(() => !page.dialog(), 'no search');
+    });
+  },
+
+  async 'should show the trash when nothing has the words and a page is there'() {
+    await inPage(async (page) => {
+      await page.add();
+      await named(page, 'Old plans');
+      await inMenu(page, 'Old plans', 'Delete');
+      await page.until(() => !page.tree().includes('Old plans'), 'the page in the trash');
+      await openSearch(page);
+      page.fill(HINT, 'old plans');
+      await page.until(() => page.dialog().textContent.includes('Some pages may be in the Trash'), 'no result');
+      assert.deepEqual(found(page), []);
+      page.press('Some pages may be in the Trash');
+      await page.until(() => !page.dialog() && page.has('Restore All') && page.has('Old plans'), 'the trash');
       page.press('Untitled');
       await page.until(() => title(page) === '', 'the first page');
     });

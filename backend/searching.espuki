@@ -1,6 +1,12 @@
 # The search over the texts of all the pages. An index has the texts of each file, and a query looks for its words there.
 # `finder.espuki` keeps the index in a program of its own, and `state.espuki` looks for the names of the pages.
-import "texts" only [{_ has the text _}].
+import "algorithms" only [{boundary in _ where _}].
+
+import "texts" only [{words of _}, {_ has the text _}].
+
+import "sets" only [{members of _}, {set of _}].
+
+import "close_words.espuki" only [{_ is close to the start of _}, {most changes in _ letters}].
 
 import "json_values.espuki" only [{json from _}].
 
@@ -37,8 +43,23 @@ Sum [$block BlockId, $row FoundRow] → TextPlace.
 # The small letters are there too, because every query looks at them.
 Struct [$place TextPlace, $text U8String, $small U8String] → IndexedText.
 
-# The texts of a file, and the rows of a database that have a document in a file of their own.
-Struct [$texts (List of IndexedText), $documents (List of RowId)] → IndexedFile.
+# The texts of a file, and the rows of a database that have a document in a file of their own. Each word of the texts is there once,
+# for a query with a wrong letter.
+Struct [
+  $texts (List of IndexedText),
+  $words (List of U8String),
+  $documents (List of RowId)
+] → IndexedFile.
+
+core {
+  index of (List of IndexedText) $texts with the documents of (List of RowId) $rows
+} IndexedFile {
+  IndexedFile [
+    $texts texts,
+    $words (members of (set of (flattened (texts map {words of (_ $small)})))),
+    $documents rows
+  ]
+}.
 
 core {indexed U8String $text at TextPlace $place} IndexedText {IndexedText [$place place, $text text, $small (small letters of text)]}.
 
@@ -85,7 +106,7 @@ core {texts of Database $database} (List of IndexedText) {
   }; keep {not ((_ $text) equals "")}
 }.
 
-core {no texts} IndexedFile {IndexedFile [$texts [], $documents []]}.
+core {no texts} IndexedFile {index of [] with the documents of []}.
 
 # A file that the app cannot read has no texts here. The person learns why when they open it.
 core {index of the file U8String $text} IndexedFile {
@@ -95,17 +116,14 @@ core {index of the file U8String $text} IndexedFile {
         $damaged {no texts},
         $kept {
           _ $value → database.
-          IndexedFile [
-            $texts (texts of database),
-            $documents ((entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key})
-          ]
+          index of (texts of database) with the documents of ((entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key})
         }
       ]
     },
     $false {
       (document in the file text) match [
         $damaged {no texts},
-        $kept {IndexedFile [$texts (texts of (trees of (_ $value))), $documents []]}
+        $kept {index of (texts of (trees of (_ $value))) with the documents of []}
       ]
     }
   ]
@@ -113,7 +131,7 @@ core {index of the file U8String $text} IndexedFile {
 
 # --- Queries ---
 
-core {words of U8String $query} (List of U8String) {(small letters of query) split by " "; keep {not (_ equals "")}}.
+core {words sought with U8String $query} (List of U8String) {(small letters of query) split by " "; keep {not (_ equals "")}}.
 
 core {U8String $small has all of (List of U8String) $words} Boolean {words all {small has the text _}}.
 
@@ -126,6 +144,15 @@ core {letters before the word} NaturalNumber {40}.
 core {letters after the word} NaturalNumber {120}.
 
 core {(List of Char) $letters as a text} U8String {U8String of letters}.
+
+# A word of a query with the ones of a text that a person can have meant with it. The word itself comes first.
+core {words close to U8String $word among (List of U8String) $others} (List of U8String) {
+  (List of Char) of word → letters.
+  [word] followed by (others keep {letters is close to the start of ((List of Char) of _)})
+}.
+
+# Whether a text has each word of a query, or one that is close to it.
+core {U8String $small has some of each of (List of (List of U8String)) $words} Boolean {words all {_ any {small has the text _}}}.
 
 core {excerpt of IndexedText $found around U8String $word} Excerpt {
   (List of Char) of (found $text) → letters.
@@ -156,16 +183,21 @@ core {most found texts} NaturalNumber {40}.
 
 core {most found texts of a file} NaturalNumber {4}.
 
+# With close words, a word can have a wrong letter.
 core {
-  (List of U8String) $words in IndexedFile $file of PageId $page and row FoundRow? $row
+  (List of U8String) $words in IndexedFile $file of PageId $page and row FoundRow? $row with close words Boolean $isClose
 } (List of FoundText) {
-  first (most found texts of a file) of ((file $texts) keep {(_ $small) has all of words}); map {
+  words map {
+    _ → word.
+    isClose match [$true {words close to word among (file $words)}, $false {[word]}]
+  } → sought.
+  first (most found texts of a file) of ((file $texts) keep {(_ $small) has some of each of sought}); map {
     _ → found.
     FoundText [
       $page page,
       $row ((found $place) match [$block {row}, $row {_}]),
       $block ((found $place) match [$block {_}, $row {nothing}]),
-      $excerpt (excerpt of found around (words at 0))
+      $excerpt (excerpt of found around ((sought at 0) at (boundary in (sought at 0) where {not ((found $small) has the text _)})))
     ]
   }
 }.
@@ -183,7 +215,10 @@ core {title of RowId $row in IndexedFile $file} U8String {
 # A search on its way, with the files that are left.
 Struct [
   $words (List of U8String),
+  $pages (List of PageId),
   $files (List of SearchedFile),
+  # The second time over the files, when none of them had the words as the person wrote them.
+  $isClose Boolean,
   $index SearchIndex,
   $found (List of FoundText)
 ] → TextSearch.
@@ -205,10 +240,14 @@ core {SearchIndex $index without (List of SearchedFile) $files} SearchIndex {
   SearchIndex of (files fold from ((Map [$key U8String, $value IndexedFile]) of index) {(_ $accumulated) without (key of (_ $item))})
 }.
 
+core {files of (List of PageId) $pages} (List of SearchedFile) {pages map {SearchedFile [$page _, $row nothing]}}.
+
 core {search for Query $query with SearchIndex $index} TextSearch {
   TextSearch [
-    $words (words of (query $words)),
-    $files ((query $pages) map {SearchedFile [$page _, $row nothing]}),
+    $words (words sought with (query $words)),
+    $pages (query $pages),
+    $files (files of (query $pages)),
+    $isClose false,
     $index index,
     $found []
   ]
@@ -232,10 +271,25 @@ core {TextSearch $search after IndexedFile $indexed of SearchedFile $file} TextS
       (FoundRow?) of (FoundRow [$row row, $title title])
     }
   ] → row.
-  ((length of (search $words)) equals 0) match [$true {[]}, $false {(search $words) in indexed of page and row row}] → (List of FoundText) more.
-  search with [
+  ((length of (search $words)) equals 0) match [
+    $true {[]},
+    $false {
+      (search $words) in indexed of page and row row with close words (search $isClose)
+    }
+  ] → (List of FoundText) more.
+  (search with [
     $files (((indexed $documents) map {SearchedFile [$page page, $row _]}) followed by ((search $files) without first 1)),
     $found ((search $found) followed by more)
+  ]) or again with close words
+}.
+
+# The search from the start with close words, when it ended without anything and one of its words is long enough for a wrong letter.
+core {TextSearch $search or again with close words} TextSearch {
+  ((length of (search $files)) equals 0) and ((length of (search $found)) equals 0) → isEmpty.
+  (search $words) any {(most changes in (length of _) letters) greater than 0} → canBeClose.
+  ((isEmpty and canBeClose) and (not (search $isClose))) match [
+    $true {search with [$files (files of (search $pages)), $isClose true]},
+    $false {search}
   ]
 }.
 

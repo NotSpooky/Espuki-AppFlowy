@@ -187,6 +187,11 @@ async function measureSearch(folder) {
     page.fill(field, 'nothing has this');
     await until(() => page.dialog().textContent.includes('Try other words'));
   })}`);
+  // The program looks a second time in all the files, for close words.
+  console.log(`  a query with a wrong letter: ${await repeated(9, async (turn) => {
+    page.fill(field, `nubmer 3${turn}`);
+    await until(() => page.dialog().querySelector('.excerpt')?.querySelector('mark').textContent === 'number' && page.dialog().querySelector('.excerpt').textContent.includes(`number 3${turn}`));
+  })}`);
   page.close();
   await app.stop();
 }

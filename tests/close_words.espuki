@@ -1,0 +1,25 @@
+# Words with wrong letters. The first case is the one of the original (`rust-lib/flowy-search/tests/tantivy_test.rs`), and the others
+# follow the rule of `close_words.espuki`: one change from 4 letters on, and two from 7 on.
+import "../backend/close_words.espuki".
+
+import "tools/cases.espuki".
+
+core {close to U8String $sought among U8String $words} U8String {
+  (words split by " ") keep {((List of Char) of sought) is close to the start of ((List of Char) of _)}; separated by " "
+}.
+
+core {cases} (List of Case) {
+  [
+    it should "find the word of the original" giving (close to "sewhals" among "the old man and seawhale") as "seawhale",
+    it should "find a word with another letter, without one and with one more" giving (close to "shoes" among "shows shes shoves shorts") as "shows shes shoves",
+    it should "find a word with two letters in the wrong order" giving (close to "pgae" among "page gape") as "page",
+    it should "find a word whose end is missing" giving (close to "documn" among "documentation") as "documentation",
+    it should "find a word without its first letter, and with the first two in the wrong order" giving (close to "ages" among "pages gaes") as "pages gaes",
+    it should "leave out a word with two changes when it is short" giving (close to "shoes" among "shapes shot") as "",
+    it should "allow two changes in a long word" giving (close to "calandir" among "calendar cylinder") as "calendar",
+    it should "guess nothing for three letters" giving (close to "cat" among "car cat cats") as "",
+    it should "find letters with signs" giving (close to "ärgre" among "ärger arger") as "ärger"
+  ]
+}.
+
+shell {main} Nothing {check cases}.

@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "texts" only [{words of _}].
+
 import "covers.espuki" only [Look, Cover].
 
 import "history.espuki" only [{_ after _ at _}].
@@ -122,8 +124,10 @@ import "trails.espuki" only [
 ].
 
 import "searching.espuki" only [
+  {_ has some of each of _},
+  {words close to _ among _},
+  {words sought with _},
   {_ has all of _},
-  {words of _},
   FinderAnswer,
   Query,
   Excerpt,
@@ -3233,27 +3237,40 @@ Struct [$spot PageSpot, $row U8String?, $excerpt Excerpt?] → FoundItem.
 # How many pages the search shows by their names.
 core {most pages by name} NaturalNumber {10}.
 
+# Without a name that has the words, the ones that have them with a wrong letter.
 core {pages named with (List of U8String) $words in App $app} (List of PageId) {
   app $workspace → workspace.
   (order of workspace) map {
     _ → page.
-    [
+    SmallName [
       $page page,
       $name (small letters of (name of ((page page in workspace)!) in (app $labels)))
     ]
-  }; keep {(_ $name) has all of words} → found.
+  } → named.
+  named keep {(_ $name) has all of words} → found.
   # The names that start with the first word come before the others.
   found keep {
     (first (length of (words at 0)) of ((List of Char) of (_ $name))) equals ((List of Char) of (words at 0))
   } → starting.
   found keep {not (starting contains _)} → others.
-  (starting followed by others) map {_ $page}
+  ((length of found) greater than 0) match [
+    $true {starting followed by others},
+    $false {
+      named keep {
+        _ $name → name.
+        words of name → inside.
+        name has some of each of (words map {words close to _ among inside})
+      }
+    }
+  ]; map {_ $page}
 }.
+
+Struct [$page PageId, $name U8String] → SmallName.
 
 # What the search shows: the pages that the person opened last while there are no words, and then the pages with the words in
 # their names and the texts that have them.
 core {items of Finding $finding in App $app} (List of FoundItem) {
-  words of (finding $words) → words.
+  words sought with (finding $words) → words.
   app $workspace → workspace.
   ((length of words) equals 0) match [
     $true {

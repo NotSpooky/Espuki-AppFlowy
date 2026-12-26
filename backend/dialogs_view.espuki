@@ -38,7 +38,7 @@ import "reminders.espuki" only [
 
 import "known_workspaces.espuki" only [{open one of _}, {all of _}, KnownWorkspace].
 
-import "searching.espuki" only [Excerpt, {words of _}].
+import "searching.espuki" only [{words sought with _}, Excerpt].
 
 import "block_panels.espuki" only [{picker of an image _ called _ for _ in _}].
 
@@ -572,9 +572,10 @@ core {found element NaturalNumber $place} U8String {["found", U8String of place]
 core {search for Finding $finding in App $app} (Html of AppEvent) {
   app $labels → labels.
   items of finding in app → items.
-  words of (finding $words) → words.
-  (length of words) equals 0 → isEmpty.
+  (length of (words sought with (finding $words))) equals 0 → isEmpty.
   length of items → count.
+  not (((app $query) has a value) or (finding $isBroken)) → isAnswered.
+  isAnswered and ((count equals 0) and (not isEmpty)) → hasNoResult.
   dialog (labels $search) in labels around [
     $form [$onsubmit (AppEvent [$choseFound nothing])] [
       $input [
@@ -606,12 +607,17 @@ core {search for Finding $finding in App $app} (Html of AppEvent) {
       $false {
         ((app $query) has a value) match [
           $true {isEmpty match [$true {""}, $false {labels $lookingFor}]},
-          $false {
-            ((count equals 0) and (not isEmpty)) match [$true {labels $noSearchResult}, $false {""}]
-          }
+          $false {hasNoResult match [$true {labels $noSearchResult}, $false {""}]}
         ]
       }
-    ])
+    ]),
+    # The search only knows the pages of the tree.
+    (hasNoResult and ((length of ((app $workspace) $trash)) greater than 0)) match [
+      $true {
+        $button [$type "button", $class "wide", $onclick (AppEvent [$showedTrash nothing])] [drawing of "🗑", text (labels $maybeInTrash)]
+      },
+      $false {no html}
+    ]
   ]
 }.
 

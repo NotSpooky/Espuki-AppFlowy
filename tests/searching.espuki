@@ -34,7 +34,9 @@ core {written (List of FoundText) $texts} U8String {
   }) separated by "\n"
 }.
 
-core {texts with U8String $words in IndexedFile $file} U8String {written ((words of words) in file of (page 0) and row nothing)}.
+core {texts with U8String $words in IndexedFile $file} U8String {
+  written ((words sought with words) in file of (page 0) and row nothing with close words false)
+}.
 
 core {long text} U8String {
   [
@@ -46,17 +48,29 @@ core {long text} U8String {
 
 core {query U8String $words} Query {Query [$number 1, $words words, $pages [page 0, page 1]]}.
 
-# A search over two pages, where the grid says that its first row has a document.
-core {found with U8String $words} TextSearch {
-  search for (query words) with (empty index) → search.
-  (next file of search)! → first.
-  (search with (document) for first) after (document) of first → second.
-  (next file of second)! → last.
-  (grid) with [$documents [row 0]] → sheet.
-  (second with sheet for last) after sheet of last → rows.
-  (next file of rows)! → inside.
-  (rows with (document) for inside) after (document) of inside
+# What is in the files of two pages: a document, and a grid whose first row has the same document.
+core {content of SearchedFile $file} IndexedFile {
+  (((file $row) equals nothing) and ((file $page) equals (page 1))) match [$true {(grid) with [$documents [row 0]]}, $false {document}]
 }.
+
+# A search until no file is left, as the program does it.
+core {end of TextSearch $search} TextSearch {
+  (next file of search) match [
+    $none {search},
+    $some {
+      _ → file.
+      (index of search for file) match [
+        $some {end of (search after _ of file)},
+        $none {
+          content of file → indexed.
+          end of ((search with indexed for file) after indexed of file)
+        }
+      ]
+    }
+  ]
+}.
+
+core {found with U8String $words} TextSearch {end of (search for (query words) with (empty index))}.
 
 core {cases} (List of Case) {
   [
@@ -64,20 +78,19 @@ core {cases} (List of Case) {
     it should "need every word in the same text" giving (texts with "shoes socks" in (document)) as "Socks and <shoes>",
     it should "find letters with signs" giving (texts with "ärger" in (document)) as "Inside: <ÄRGER>",
     # The small form of `İ` is two letters.
-    it should "keep the places after a letter whose small form is longer" giving (texts with "shoes" in (IndexedFile [
-      $texts [indexed "İİ Shoes" at (TextPlace [$row (FoundRow [$row (row 0), $title "A"])])],
-      $documents []
-    ])) as "A: İİ <Shoes>",
+    it should "keep the places after a letter whose small form is longer" giving (texts with "shoes" in (index of [indexed "İİ Shoes" at (TextPlace [$row (FoundRow [$row (row 0), $title "A"])])] with the documents of [])) as "A: İİ <Shoes>",
     it should "find a part of a word" giving (texts with "ock" in (document)) as "S<ock>s and shoes",
     it should "find nothing without the words" giving (texts with "boots" in (document)) as "",
     it should "find the words of a row in its different cells" giving (texts with "facebook appflowy yes" in (grid)) as "A: A · $1 · 2022/03/14 · Google,<Facebook> · Yes · AppFlowy website - https://www.appflowy.io · First thing",
-    it should "give only some texts of a file" giving (U8String of (length of ((words of "2022") in (grid) of (page 0) and row nothing))) as "4",
-    it should "show the letters around the word" giving (texts with "shoes" in (IndexedFile [
-      $texts [
-        indexed (long text) at (TextPlace [$row (FoundRow [$row (row 0), $title "Long"])])
-      ],
-      $documents []
-    ])) as "Long: … words many words many words many words <shoes> and more and more and more and more and more and more and more and more and more and more and more and more and more an…",
+    it should "give only some texts of a file" giving (U8String of (length of ((words sought with "2022") in (grid) of (page 0) and row nothing with close words false))) as "4",
+    it should "show the letters around the word" giving (texts with "shoes" in (index of [
+      indexed (long text) at (TextPlace [$row (FoundRow [$row (row 0), $title "Long"])])
+    ] with the documents of [])) as "Long: … words many words many words many words <shoes> and more and more and more and more and more and more and more and more and more and more and more and more and more an…",
+    it should "forgive a wrong letter when no text has the word" giving (written ((found with "shoos") $found)) as "Green <Shoes>\nSocks and <shoes>\nA: Green <Shoes>\nA: Socks and <shoes>",
+    it should "forgive two letters in the wrong order" giving (written ((found with "geren") $found)) as "<Green> Shoes\nA: <Green> Shoes",
+    it should "need the other words too with a wrong letter" giving (written ((found with "shoos gren") $found)) as "Green <Shoes>\nA: Green <Shoes>",
+    it should "not guess when a text has the word" giving (written ((found with "hoes") $found)) as "Green S<hoes>\nSocks and s<hoes>\nA: Green S<hoes>\nA: Socks and s<hoes>",
+    it should "not guess a short word" giving (written ((found with "grn") $found)) as "",
     it should "look in the documents of rows, with the title of the row" giving (written ((found with "socks") $found)) as "<Socks> and shoes\nA: <Socks> and shoes",
     it should "make an index without looking for anything" giving (written ((found with " ") $found)) as "",
     it should "keep the texts of a file" giving (((index of (found with "socks") for (SearchedFile [$page (page 0), $row nothing])) has a value) match [$true {"kept"}, $false {"gone"}]) as "kept",

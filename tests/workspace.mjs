@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { appendFile, chmod, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { inMenu, newFolder, openPage, runTests, start } from './tools/app.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -32,13 +32,6 @@ async function add(page, name, around) {
   await page.until(() => page.field('Page name')?.value === '' && page.writer.editor, 'an empty page');
   page.fill('Page name', name);
   await page.until(() => page.tree().some((line) => line.trim() === name), `the page ${name}`);
-}
-
-async function inMenu(page, name, action) {
-  page.press(`Remove, rename, and more...: ${name}`);
-  await page.until(() => page.has('Collapse all subpages'), 'the menu of the page');
-  page.press(action);
-  await page.until(() => !page.has('Collapse all subpages'), 'no menu');
 }
 
 const pageFiles = async (folder) => (await readdir(join(folder, 'pages'))).sort();

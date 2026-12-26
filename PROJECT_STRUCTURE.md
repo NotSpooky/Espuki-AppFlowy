@@ -101,7 +101,8 @@ which answers with revisions: steps that change some blocks.
 Reading 1,000 files takes about a second, and Espuki runs one async block at a time, so the app starts itself again as
 another program that only searches. It keeps an index of the texts, answers one query after another in lines of JSON, and
 reads a file again when the app says that it changed. The names of the pages are in the state, so they show at once. The
-program ends when its input closes, also when the app stops all at once.
+program ends when its input closes, also when the app stops all at once. When no file has the words of a query, it goes over
+the index again with the words that are close to them.
 
 ## Reminders
 
@@ -180,6 +181,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `moving_data.espuki` | Copies the files of a workspace to another folder, and compares them |
 | `trails.espuki` | The tabs, and the places before and after the open one in each of them |
 | `searching.espuki` | The index of the texts of the pages, and what a query finds there |
+| `close_words.espuki` | Whether a word is nearly the start of another one, for words with a wrong letter |
 | `finder.espuki` | The program that reads the files and answers the queries, which is the app itself with other arguments |
 | `search_program.espuki` | How the app starts that program, talks with it and ends it |
 | `lines.espuki` | Lines of a stream, for two programs that talk with each other |
@@ -323,6 +325,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `preferences.espuki` | The limits of the preferences, shortcuts with the same keys, and texts in other languages |
 | `trails.espuki` | Tabs, and the ways back and forward |
 | `searching.espuki` | What the search finds in files, and which files it reads again |
+| `close_words.espuki` | Words with wrong letters, with the case of the original |
 | `calendars.espuki` | The days of a calendar, with the data of the original, and what a person does there |
 | `icons.espuki` | What files and exported pages keep of an icon, the skin of an emoji, and the last icons |
 | `formulas.espuki` | Formulas with the spaces of TeX and the elements of MathML Core, what is wrong in a text, the limits, and 3,000 random texts |
