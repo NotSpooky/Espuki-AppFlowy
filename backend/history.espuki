@@ -97,15 +97,9 @@ core {(History of (Type $operation) and (Type $selection)) $history undone} (His
 }.
 
 # The history after its last undone change was done again.
-core {(History of (Type $operation) and (Type $selection)) $history redone} (History of operation and selection) {
-  (last of (history $redo)) match [
-    $none {history},
-    $some {
-      (History of operation and selection) [
-        $undo ((history $undo) followed by [_]),
-        $redo ((history $redo) without last 1),
-        $changedAt nothing
-      ]
-    }
-  ]
-}.
+core {(History of (Type $operation) and (Type $selection)) $history redone} (History of operation and selection) {(history the other way around) undone; _ the other way around}.
+
+# What is undone as what is done, so that doing a change again is undoing it the other way around.
+core {
+  (History of (Type $operation) and (Type $selection)) $history the other way around
+} (History of operation and selection) {history with [$undo (history $redo), $redo (history $undo)]}.

@@ -74,16 +74,12 @@ core {Tabs $tabs going back from Spot? $left} TabsStep? {
 }.
 
 core {Tabs $tabs going forward from Spot? $left} TabsStep? {
-  tabs $trail → trail.
-  (first of (trail $forward)) match [
+  ((tabs with [$trail ((tabs $trail) the other way around)]) going back from left) match [
     $none {nothing},
     $some {
-      TabsStep [
-        $tabs (tabs with [
-          $trail (Trail [$back ((trail $back) after left), $forward ((trail $forward) without first 1)])
-        ]),
-        $spot _
-      ]
+      _ → step.
+      step $tabs → turned.
+      step with [$tabs (turned with [$trail ((turned $trail) the other way around)])]
     }
   ]
 }.
@@ -274,3 +270,5 @@ core {Tabs $tabs among (Block [$input Spot, $result Boolean]) $isThere} Tabs {
     $after ((tabs $after) map {cleaned of _})
   ]
 }.
+
+core {Trail $trail the other way around} Trail {Trail [$back (trail $forward), $forward (trail $back)]}.

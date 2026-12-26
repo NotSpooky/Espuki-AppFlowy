@@ -27,6 +27,7 @@ import "html:server.espuki" only [
     serve _ at _ from _ showing _ answering _ visiting _ with styles _ with files in _
   }
 ].
+import "files.espuki" only [{failed because _}].
 
 # The app has one address, where it starts.
 core {event at Address $address} AppEvent? {
@@ -37,15 +38,13 @@ core {port in (List of U8String) $arguments} (Result of (port number)) {
   (first of arguments) match [$none {0}, $some {Integer from _}] → number.
   number match [
     $none {
-      [
-        $failed (ValidationError [$message "The first argument is the number of a port."])
-      ]
+      (failed because "The first argument is the number of a port.")
     },
     $some {
       ((port number) of _) match [
         $value {[$succeeded _]},
-        $overflow {[$failed (ValidationError [$message "A port is at most 65535."])]},
-        $underflow {[$failed (ValidationError [$message "A port is at least 0."])]}
+        $overflow {(failed because "A port is at most 65535.")},
+        $underflow {(failed because "A port is at least 0.")}
       ]
     }
   ]

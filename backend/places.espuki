@@ -2,6 +2,7 @@
 import "optionals" only [{values in _}].
 
 import "known_workspaces.espuki" only [{data folder at _}, DataFolder].
+import "files.espuki" only [{failed because _}].
 
 input {folder of the app} (Result of DataFolder) {
   data folder chosen as (environment variable "ESPUKI_APPFLOWY_FOLDER") or in (environment variable "XDG_DATA_HOME") or in the home (environment variable "HOME")
@@ -16,9 +17,7 @@ core {
       (data folder at _) match [
         $some {[$succeeded _]},
         $none {
-          [
-            $failed (ValidationError [$message "ESPUKI_APPFLOWY_FOLDER needs a whole path, which starts with `/`."])
-          ]
+          (failed because "ESPUKI_APPFLOWY_FOLDER needs a whole path, which starts with `/`.")
         }
       ]
     },
@@ -37,9 +36,7 @@ core {
       (first of known) match [
         $some {[$succeeded _]},
         $none {
-          [
-            $failed (ValidationError [$message "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER."])
-          ]
+          (failed because "Give a folder for the workspace in ESPUKI_APPFLOWY_FOLDER.")
         }
       ]
     }

@@ -6,7 +6,7 @@ import "kept_files.espuki" only [{file for row _ in _}, {file for page _ in _}].
 
 import "known_workspaces.espuki" only [{data folder at _}, DataFolder].
 
-import "files.espuki" only [FileContent, KeptFile, {read _}].
+import "files.espuki" only [FileContent, KeptFile, {read _}, {failed because _}].
 
 import "json" only [{json value of _}].
 
@@ -98,7 +98,7 @@ shell {
 # The folder in the arguments that the app gives to this program. A person who starts the app gives none.
 core {folder to search in (List of U8String) $arguments} (Result of DataFolder) {
   (((length of arguments) equals 2) and ((first of arguments) equals "find")) match [$true {data folder at (arguments at 1)}, $false {nothing}]; match [
-    $none {[$failed (ValidationError [$message "Nobody asked for a search."])]},
+    $none {(failed because "Nobody asked for a search.")},
     $some {[$succeeded _]}
   ]
 }.

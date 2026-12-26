@@ -130,14 +130,7 @@ core {refusal to U8String $action KeptFile $file} SaveResult {
 core {save (Result of Nothing or SystemError) $result} SaveResult {result match [$failed {save failure _}, $succeeded {saved}]}.
 
 # Writes some text to a stream and closes it, also when the write fails.
-shell {put U8String $text in SystemStream $stream} SaveResult {
-  write (utf8 bytes of text) to stream → written.
-  close stream → closed.
-  written match [
-    $failed {save failure _},
-    $succeeded {closed match [$failed {save failure _}, $succeeded {saved}]}
-  ]
-}.
+shell {put U8String $text in SystemStream $stream} SaveResult {put the bytes (utf8 bytes of text) in stream}.
 
 # Writes some bytes to a stream and closes it, also when the write fails.
 shell {put the bytes (byte list) $bytes in SystemStream $stream} SaveResult {
@@ -170,9 +163,7 @@ core {
 } (Result of FileRange) {
   ((size less than 0) or (not ((end equals 0) and (place equals 0)))) match [
     $true {
-      [
-        $failed (ValidationError [$message "The system did not say how large a file is."])
-      ]
+      (failed because "The system did not say how large a file is.")
     },
     $false {[$succeeded (FileRange [$bytes bytes, $size (NaturalNumber of size)!])]}
   ]
@@ -245,7 +236,7 @@ core {existence in FileContent $refusal} (Result of Boolean) {
   refusal match [
     $missing {succeeded with false},
     $text {succeeded with true},
-    $problem {[$failed (ValidationError [$message _])]}
+    $problem {(failed because _)}
   ]
 }.
 
@@ -387,3 +378,5 @@ shell {tell the terminal U8String $line} Nothing {
   # Without a terminal there is nobody to tell.
   print (line for the terminal line) to the standard error; match [$failed {nothing}, $succeeded {nothing}]
 }.
+
+core {failed because U8String $reason} (Result of Never) {[$failed (ValidationError [$message reason])]}.

@@ -22,7 +22,7 @@ import "types" only [{_ in _}].
 
 import "page_names.espuki" only [{name of _ in _}].
 
-import "identifiers.espuki" only [PageId].
+import "identifiers.espuki" only [PageId, ViewId].
 
 import "labels.espuki" only [Labels].
 
@@ -59,7 +59,7 @@ core {
     $onclick (first of (content $views); match [
       $none {AppEvent [$opened page]},
       $some {
-        AppEvent [$openedView [$page page, $view (WantedView [$view (_ $id), $hasMenu false])]]
+        opening the view (_ $id) of page and its menu false
       }
     ])
   ] [icon and name of content in labels]
@@ -77,7 +77,7 @@ core {start of a row at depth NaturalNumber $depth} U8String {["calc(var(--level
 core {
   view ViewName $view of PageId $page at depth NaturalNumber $depth called U8String $around chosen Boolean $isChosen in Labels $labels
 } (Item of AppEvent) {
-  AppEvent [$openedView [$page page, $view (WantedView [$view (view $id), $hasMenu true])]] → menu.
+  opening the view (view $id) of page and its menu true → menu.
   $li [$key (U8String of (view $id))] [
     $div [
       $class ["row", "chosen" when isChosen],
@@ -89,9 +89,7 @@ core {
         $class "page-name",
         $title ([around, view $name] separated by ": "),
         $ariaCurrent (isChosen match [$true {"page"}, $false {nothing}]),
-        $onclick (AppEvent [
-          $openedView [$page page, $view (WantedView [$view (view $id), $hasMenu false])]
-        ])
+        $onclick (opening the view (view $id) of page and its menu false)
       ] [
         $span [$class "page-icon"] [drawing of (sign of (view $layout))],
         $span [$class "page-text"] (view $name)
@@ -302,4 +300,8 @@ core {tree of App $app} (Html of AppEvent) {
     ]
   ] → pages.
   group of [pages, edge of the tree in app]
+}.
+
+core {opening the view ViewId $view of PageId $page and its menu Boolean $hasMenu} AppEvent {
+  AppEvent [$openedView [$page page, $view (WantedView [$view view, $hasMenu hasMenu])]]
 }.

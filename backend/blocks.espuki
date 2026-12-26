@@ -16,7 +16,7 @@ import "rich_text.espuki" only [
 ].
 
 import "types" only [{_ in _}].
-import "texts.espuki" only [{_ is a digit}].
+import "texts.espuki" only [{short number in _}].
 
 Bounded [$minimum 1, $maximum 6] → HeadingLevel.
 
@@ -30,9 +30,7 @@ core {usual callout icon} ChosenIcon {ChosenIcon [$emoji "📌"]}.
 Bounded [$minimum 0, $maximum 999999999] → ListNumber.
 
 core {list number in U8String $digits} ListNumber? {
-  (List of Char) of digits → letters.
-  (((length of letters) at least 1) and ((length of letters) at most 9)) and (letters all {_ is a digit}) → isNumber.
-  (isNumber match [$true {NaturalNumber from digits}, $false {nothing}]) match [
+  (short number in digits) match [
     $none {nothing},
     $some {(ListNumber of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
   ]
@@ -288,3 +286,9 @@ core {name of a new block} BlockId {(block identifier from "new")!}.
 core {new BlockContent $content around (List of BlockTree) $inside} BlockTree {BlockTree [$id (name of a new block), $content content, $inside inside]}.
 
 core {WrittenBlock $written is an empty paragraph} Boolean {((written $kind) equals (paragraph)) and ((size of (written $text)) equals 0)}.
+
+core {image at the address LinkAddress $address} BlockTree {
+  new (BlockContent [
+    $image (Picture [$source (ImageSource [$address address]), $width nothing, $alignment nothing])
+  ]) around []
+}.
