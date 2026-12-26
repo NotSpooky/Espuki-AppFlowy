@@ -44,7 +44,7 @@ button, .as-button {
 
 button:hover, .as-button:hover { background: var(--hover); }
 
-button.main { background: var(--main); border-color: var(--main); color: var(--on-main); }
+button.main, .block[data-done] > .line > .box, .box.done { background: var(--main); border-color: var(--main); color: var(--on-main); }
 
 button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 
@@ -58,12 +58,15 @@ button.chosen { background: var(--chosen); }
 
 :focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
 
-input {
+input, select {
   font: inherit;
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--edge);
   border-radius: var(--corner-s);
+}
+
+input {
   padding: 6px 10px;
   min-height: 36px;
   width: 100%;
@@ -472,8 +475,6 @@ espuki-widget { position: relative; }
 
 .box { flex: none; box-sizing: border-box; display: inline-block; text-align: center; width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 2px; border: 1.5px solid var(--quiet); border-radius: var(--corner-xs); line-height: 15px; font-size: var(--letters-small); }
 
-.block[data-done] > .line > .box, .box.done { background: var(--main); border-color: var(--main); color: var(--on-main); }
-
 .block[data-done] > .line > .text { color: var(--quiet); text-decoration: line-through; }
 
 .block[data-closed] > .inside { display: none; }
@@ -662,13 +663,13 @@ espuki-widget { position: relative; }
 .bookmark.large .bookmark-image { width: 100%; height: min(340px, 56vw); }
 .bookmark.large .bookmark-words { flex: none; }
 .bookmark.large .bookmark-text { white-space: normal; max-height: 3em; }
-.site-video { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: var(--corner-m); user-select: none; }
+/* A file, or a video of another site, as one line of the document. */
+.site-video, .attachment { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: var(--corner-m); user-select: none; }
+.site-video { min-width: 0; padding: 8px 12px; }
 .site-video:has(> video) { padding: 0; overflow: hidden; }
 .site-video video { display: block; width: 100%; max-height: 70vh; background: #000; }
 .play-video { flex: none; min-width: 44px; min-height: 44px; border-radius: 50%; background: var(--raised); }
 .site-video .address { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); }
-
-.attachment { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: var(--corner-m); user-select: none; }
 
 .file-name { overflow-wrap: anywhere; font-weight: var(--weight-strong); }
 
@@ -836,17 +837,21 @@ a.run { color: var(--link); text-decoration: underline; }
 
 .sheet::backdrop, .behind-tree { animation: appears var(--calm); }
 
+/* What is over the page. */
+.toolbar, .panel, .sheet {
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-l);
+  box-shadow: var(--shadow);
+}
+
 /* --- The toolbar and the menus of the document --- */
 
 .toolbar {
   position: fixed;
   z-index: 5;
   display: flex;
-  background: var(--raised);
   align-items: center;
-  border: 1px solid var(--edge);
-  border-radius: var(--corner-l);
-  box-shadow: var(--shadow);
   padding: 0 var(--space-s);
   min-height: var(--toolbar);
 }
@@ -866,10 +871,6 @@ a.run { color: var(--link); text-decoration: underline; }
   width: 280px;
   max-height: min(360px, 50dvh);
   overflow-y: auto;
-  background: var(--raised);
-  border: 1px solid var(--edge);
-  border-radius: var(--corner-l);
-  box-shadow: var(--shadow);
   padding: var(--space-m);
 }
 
@@ -956,7 +957,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
 .picker-week, .picker-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); outline: none; }
 
-.picker-week { color: var(--quiet); font-size: var(--letters-small); text-align: center; padding: 4px 0; }
+.picker-week, .week-days { color: var(--quiet); font-size: var(--letters-small); text-align: center; padding: 4px 0; }
 
 /* Some languages have long names, such as Arabic. */
 .picker-week > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 1px; }
@@ -1117,9 +1118,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
 .sheet {
   color: var(--words);
-  background: var(--raised);
-  border: 1px solid var(--edge);
-  border-radius: var(--corner-l);
   box-shadow: var(--shadow-large);
   padding: var(--space-l);
   width: min(420px, calc(100vw - 32px));
@@ -1149,8 +1147,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .settings-pages > button.wide { gap: var(--space-m); padding: var(--space-m); border-radius: var(--corner-m); }
 
 .settings-pages > button.wide.chosen { background: var(--picked); scroll-initial-target: nearest; }
-
-.settings-pages > button > .sign::before { width: var(--tool-icon); height: var(--tool-icon); }
 
 .settings-page { padding: 24px; overflow-y: auto; }
 
