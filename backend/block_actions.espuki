@@ -37,7 +37,8 @@ import "editing.espuki" only [
   {first written in _ of _},
   {level of _ in _},
   {range in _},
-  {siblings of _ in _}
+  {siblings of _ in _},
+  {siblings after _ in _}
 ].
 
 import "identifiers.espuki" only [BlockId, Names, {_ after giving _}, {new block _ after _}].
@@ -75,8 +76,7 @@ core {level of kind TextKind? $kind} HeadingLevel? {
 # The blocks after a heading that belong to it: the ones up to the next heading of its level or of a larger one, or up to
 # one that a toggle cannot hold, such as a table.
 core {section of BlockId $block with HeadingLevel $level in Draft $draft} (List of BlockId) {
-  siblings of block in draft → siblings.
-  siblings without first ((position in siblings of block)! plus 1)! → next.
+  siblings after block in draft → next.
   (BlockContent?) [
     $some (BlockContent [
       $written ((TextKind [$toggle (Toggle [$isClosed false, $level level])]) with (rich text of []))
@@ -249,7 +249,7 @@ core {
         $true {column},
         $false {last of (first (position in siblings of column)! of siblings)}
       ] → before.
-      ((BlockContent?) [$some (BlockContent [$column (whole width)])]) can hold (content of block in draft); match [
+      a column can hold block in draft; match [
         $false {draft},
         $true {
           draft adding (BlockContent [$column (ColumnWidth of width)!]) at (Place [$parent columns, $after before]) → added.
@@ -261,8 +261,7 @@ core {
       place of target in (draft $document) → place.
       ColumnWidth of 50 → half.
       BlockContent [$columns nothing] → columns.
-      ((BlockContent?) [$some (BlockContent [$column (whole width)])]) → column.
-      (column can hold (content of block in draft)) and (column can hold (content of target in draft)) → canHold.
+      (a column can hold block in draft) and (a column can hold target in draft) → canHold.
       (canHold and ((around place in draft) can hold columns)) match [
         $false {draft},
         $true {
@@ -417,4 +416,8 @@ core {
       (added $draft) with the caret at 0 of (added $block)
     }
   ]
+}.
+
+core {a column can hold BlockId $block in Draft $draft} Boolean {
+  ((BlockContent?) [$some (BlockContent [$column (whole width)])]) can hold (content of block in draft)
 }.

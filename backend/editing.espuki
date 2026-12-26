@@ -280,8 +280,7 @@ core {written before BlockId $block in Draft $draft} BlockId? {
 }.
 
 core {written beside or above BlockId $block in Draft $draft} BlockId? {
-  siblings of block in draft → siblings.
-  (first written in (siblings without first ((position in siblings of block)! plus 1)!) of draft) match [
+  (first written in (siblings after block in draft) of draft) match [
     $some {(BlockId?) [$some _]},
     $none {
       (parent of block in draft) match [$none {nothing}, $some {written beside or above _ in draft}]
@@ -1009,4 +1008,10 @@ core {Draft $draft styling the selection after StyleChange $change} Draft {
       ]
     }
   ]
+}.
+
+# The blocks that come after another one inside of the same block.
+core {siblings after BlockId $block in Draft $draft} (List of BlockId) {
+  siblings of block in draft → siblings.
+  siblings without first ((position in siblings of block)! plus 1)!
 }.

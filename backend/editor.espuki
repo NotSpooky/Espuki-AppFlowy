@@ -13,7 +13,7 @@ import "texts" only [{trimmed _}].
 
 import "code_sheets.espuki" only [{sheet for _ of _ in _ after _}, CodeSheet, CodeSight].
 
-import "icons.espuki" only [{new icon picker}, IconPicker].
+import "icons.espuki" only [IconPicker].
 
 import "sets" only [{Set of _}, {_ has _}, {set of _}].
 
@@ -25,7 +25,7 @@ import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
 
 import "reminder_times.espuki" only [NamedMoment].
 
-import "editor_commands.espuki" only [{_ changing _ with _ at _}].
+import "editor_commands.espuki" only [{_ changing _ with _ at _}, {icon panel for _}, {language panel for _}].
 
 import "finding.espuki" only [
   {_ replacing _ with _},
@@ -71,7 +71,8 @@ import "blocks.espuki" only [
   {_ is code},
   {_ saying _},
   {paragraph},
-  {written part of _}
+  {written part of _},
+  {_ is an empty paragraph}
 ].
 
 import "document.espuki" only [
@@ -1128,7 +1129,7 @@ core {Draft $draft with a place to write at its end} Draft {
       (written block in draft) match [
         $none {draft with an empty paragraph},
         $some {
-          (((_ $kind) equals paragraph) and ((size of (_ $text)) equals 0)) match [
+          (_ is an empty paragraph) match [
             $true {draft with the caret at 0 of block},
             $false {draft with an empty paragraph}
           ]
@@ -1179,7 +1180,7 @@ core {Editor $editor adding a block after BlockId $block at Integer $now} Editor
   (written block in draft) match [
     $none {draft with a new paragraph after block},
     $some {
-      (((_ $kind) equals paragraph) and ((size of (_ $text)) equals 0)) match [
+      (_ is an empty paragraph) match [
         $true {draft with the caret at 0 of block},
         $false {draft with a new paragraph after block}
       ]
@@ -1405,12 +1406,12 @@ core {
     $sawCode {editor with [$sights _]},
     $openedIcon {
       _ → block.
-      editor opening (Panel [$icon (BlockIcon [$block block, $picker (new icon picker)])])
+      editor opening (icon panel for block)
     },
     $openedGallery {editor opening (images of the gallery _)},
     $openedLanguages {
       _ → block.
-      editor opening (Panel [$languages (BlockSearch [$block block, $search ""])])
+      editor opening (language panel for block)
     },
     $openedTable {
       _ → cell.
