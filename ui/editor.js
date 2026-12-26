@@ -64,10 +64,11 @@ const button = (className, label, content, tag = 'button') => {
 // The name of a kind and its value, as `['heading', 2]`.
 const partsOf = (variant) => (typeof variant === 'string' ? [variant, null] : Object.entries(variant)[0]);
 
-// The same for the content of a block. A block with a text is its kind of text.
+// The same for the content of a block. A block with a text is its kind of text, and one view of a database is a database too.
 const kindOf = (content) => {
   const [name, value] = partsOf(content);
-  return name === 'written' ? partsOf(value.kind) : [name, value];
+  if (name === 'written') return partsOf(value.kind);
+  return [name === 'linked' ? 'database' : name, value];
 };
 
 // The character that stands for a mention in a text (`mention sign` in `backend/rich_text.espuki`).

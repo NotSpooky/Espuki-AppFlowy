@@ -190,7 +190,16 @@ import "blocks.espuki" only [
 
 import "csv.espuki" only [{database in the csv _ named _ with _ at _}].
 
-import "database.espuki" only [{look of _}, Row, WeekStart, Database, DatabaseOperation, {row _ of _}].
+import "database.espuki" only [
+  Layout,
+  {view _ of _},
+  {look of _},
+  Row,
+  WeekStart,
+  Database,
+  DatabaseOperation,
+  {row _ of _}
+].
 
 import "document.espuki" only [{_ of _}, {trees of _}, Operation, Document, {document of _}].
 
@@ -214,6 +223,9 @@ import "editor.espuki" only [
 import "editor_commands.espuki" only [{_ and back to the text}, {_ after _ at _}, EditorCommand].
 
 import "identifiers.espuki" only [
+  {new view _ after _},
+  LinkedView,
+  ViewId,
   RowPage,
   Dressed,
   {spot of _},
@@ -248,6 +260,14 @@ import "moments.espuki" only [{minutes on the clock of _}, TimeFormat, DateForma
 import "table_actions.espuki" only [{_ after _ at _}, {_ after _ with _ at _}].
 
 import "table_editor.espuki" only [
+  {_ with the view _ as _ named _ with _ at _},
+  {sight of _},
+  {_ again in _ at _},
+  {main view of _},
+  {start of _ in _ at _},
+  {_ at _},
+  {_ without what it was writing at _},
+  ViewSight,
   {no table panel},
   {_ with the related _ of _ at _},
   {editor of _ of the page _ with _ at _},
@@ -303,7 +323,16 @@ Struct [$code U8String, $isWhole Boolean] → FileState.
 Struct [$editor TableEditor, $file FileState] → OpenDatabase.
 
 # The database of a page that a block of the document shows, or why the app cannot read it.
-Struct [$page PageId, $content (Sum [$database OpenDatabase, $damaged U8String])] → InnerDatabase.
+Struct [
+  $page PageId,
+  $content (Sum [$database OpenDatabase, $damaged U8String]),
+  # The block where the person is, whose view the editor has, and the other blocks with the same database.
+  $block BlockId?,
+  $others (List of BlockSight)
+] → InnerDatabase.
+
+# Where the person was in the view of a block.
+Struct [$block BlockId, $sight ViewSight] → BlockSight.
 
 # The letters of a block of another document that the open one names, or none when the block is not there.
 Struct [$place BlockPlace, $letters U8String] → NamedBlock.
@@ -314,7 +343,9 @@ Struct [
   $editor Editor,
   $file FileState,
   $databases (List of InnerDatabase),
-  $named (List of NamedBlock)
+  $named (List of NamedBlock),
+  # The views that its new blocks need, which the app makes when it has their databases.
+  $wanted (List of LinkedView)
 ] → OpenDocument.
 
 # The page of a row: its document, or why the app cannot read it.
@@ -462,8 +493,8 @@ Sum [
   # A message of `ui/editor.js`.
   $said Json,
   $command EditorCommand,
-  # What a person does in the database of a page.
-  $table (Struct [$page PageId, $event TableEvent]),
+  # What a person does in the database of a page, or in the view of it that a block shows.
+  $table (Struct [$page PageId, $block BlockId?, $event TableEvent]),
   # A message of `ui/files.js`, and one of `ui/media.js`.
   $file Json,
   $media Json,
@@ -900,7 +931,8 @@ core {document from (Kept of Document) $kept with Names $names and Copy? $copy} 
     $editor ((editor of (kept $value) with names) with [$copy copy]),
     $file (file after kept),
     $databases [],
-    $named []
+    $named [],
+    $wanted []
   ]
 }.
 
@@ -1040,10 +1072,17 @@ core {App $app with OpenDatabase $database of PageId $page} App {
       ]
     },
     $false {
-      app with (InnerDatabase [$page page, $content [$database database]]) in its document
+      (database of the block page page in app) match [
+        $none {inner database of page with [$database database]},
+        $some {_ with [$content [$database database]]}
+      ]; app with _ in its document
     }
   ]
 }.
+
+core {
+  inner database of PageId $page with (Sum [$database OpenDatabase, $damaged U8String]) $content
+} InnerDatabase {InnerDatabase [$page page, $content content, $block nothing, $others []]}.
 
 core {pages with open databases in App $app} (List of PageId) {
   (database in app) match [$none {[]}, $some {[(page in (app $shown))!]}] → (List of PageId) own.
@@ -1056,7 +1095,153 @@ core {pages with open databases in App $app} (List of PageId) {
   ]
 }.
 
-core {database of the block BlockId $block in Document $document} PageId? {(block of document) match [$none {nothing}, $some {$database in (_ $content)}]}.
+# A block with a database, and the view that it shows, or nothing for all of them.
+Struct [$block BlockId, $page PageId, $view ViewId?] → DatabaseBlock.
+
+core {database block BlockId $block in Document $document} DatabaseBlock? {
+  (block of document) match [
+    $none {nothing},
+    $some {
+      _ $content → content.
+      ($linked in content) match [
+        $some {DatabaseBlock [$block block, $page (_ $page), $view (_ $view)]},
+        $none {
+          ($database in content) match [$none {nothing}, $some {DatabaseBlock [$block block, $page _, $view nothing]}]
+        }
+      ]
+    }
+  ]
+}.
+
+core {database of the block BlockId $block in Document $document} PageId? {(database block block in document) match [$none {nothing}, $some {_ $page}]}.
+
+# --- The views of the blocks ---
+
+# The view of a block, or the first one when it shows all of them or when its own is gone.
+core {view for DatabaseBlock $shown in Database $database} ViewId {
+  ((shown $view) match [$none {nothing}, $some {view _ of database}]) match [$none {(main view of database) $id}, $some {_ $id}]
+}.
+
+# The database in the view of another block.
+core {InnerDatabase $inner in BlockId $block at Moment $now} InnerDatabase {
+  (((inner $block) equals block) match [
+    $true {nothing},
+    $false {first of (inner $others) where {(_ $block) equals block}}
+  ]) match [
+    $none {inner},
+    $some {
+      _ $sight → sight.
+      (database in inner) match [
+        $none {inner},
+        $some {
+          _ → open.
+          (open $editor) without what it was writing at now → left.
+          (inner $others) keep {not ((_ $block) equals block)} → others.
+          inner with [
+            $content [$database (open with [$editor (left at (sight again in left at now))])],
+            $block block,
+            $others ((inner $block) match [
+              $none {others},
+              $some {others followed by [BlockSight [$block _, $sight (sight of left)]]}
+            ])
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The database with a place for each block that shows it, and for no other one.
+core {InnerDatabase $inner for (List of DatabaseBlock) $blocks at Moment $now} InnerDatabase {
+  blocks map {_ $block} → names.
+  (inner $others) keep {names contains (_ $block)} → others.
+  (((database in inner) equals nothing) or ((length of blocks) equals 0)) match [
+    $true {inner},
+    $false {
+      (database in inner)! → open.
+      open $editor → editor.
+      ((inner $block) match [$none {false}, $some {names contains _}]) match [
+        $true {inner with [$others others]},
+        $false {
+          # The block of the open view went away, or this is the first one.
+          (first of blocks)! → first.
+          (first of others where {(_ $block) equals (first $block)}) match [
+            $none {start of (view for first in (editor $database)) in editor at now},
+            $some {_ $sight}
+          ] → sight.
+          inner with [
+            $content [$database (open with [$editor (editor at sight)])],
+            $block (first $block),
+            $others (others keep {not ((_ $block) equals (first $block))})
+          ]
+        }
+      ] → placed.
+      (database in placed)! $editor → shown.
+      blocks keep {
+        _ $block → block.
+        not (((placed $block) equals block) or ((placed $others) any {(_ $block) equals block}))
+      } → fresh.
+      placed with [
+        $others (((placed $others) map {_ with [$sight ((_ $sight) again in shown at now)]}) followed by (fresh map {
+          BlockSight [
+            $block (_ $block),
+            $sight (start of (view for _ in (shown $database)) in shown at now)
+          ]
+        }))
+      ]
+    }
+  ]
+}.
+
+# The database with the views that new blocks of the document need.
+core {
+  OpenDatabase $open with the views (List of LinkedView) $wanted of App $app at Moment $now
+} OpenDatabase {
+  wanted fold from open {
+    _ → step.
+    step $accumulated → current.
+    step $item → linked.
+    current $editor → editor.
+    (page (linked $page) in (app $workspace)) → (Page?) page.
+    ((not ((linked $page) equals (editor $page))) or ((page equals nothing) or ((view (linked $view) of (editor $database)) has a value))) match [
+      $true {current},
+      $false {
+        (layout of (page! $kind)) or (Layout [$grid nothing]) → layout.
+        [(app $labels) $viewOf, name of page! in (app $labels)] separated by " " → name.
+        current with [
+          $editor (editor with the view (linked $view) as layout named name with (layout words in (app $labels) with weeks from (first day of the week in app)) at now)
+        ]
+      }
+    ]
+  }
+}.
+
+core {App $app with the views of its blocks at Moment $now} App {
+  (document in app) match [
+    $none {app},
+    $some {
+      _ → document.
+      document $editor → editor.
+      ((length of (document $databases)) equals 0) match [
+        $true {app},
+        $false {
+          (editor $placed) map {database block _ in (editor $document)}; values in _ → blocks.
+          document $wanted → wanted.
+          (document $databases) map {
+            _ → inner.
+            (((length of wanted) equals 0) match [$true {nothing}, $false {database in inner}]) match [
+              $none {inner},
+              $some {inner with [$content [$database (_ with the views wanted of app at now)]]}
+            ] → ready.
+            ready for (blocks keep {(_ $page) equals (inner $page)}) at now
+          } → databases.
+          databases map {_ $page} → pages.
+          app with (document with [$databases databases, $wanted (wanted keep {not (pages contains (_ $page))})])
+        }
+      ]
+    }
+  ]
+}.
 
 # The databases of the blocks that the page shows and that the app did not read yet. The database of the open page is not
 # one of them: two copies of a database would write over each other.
@@ -1221,10 +1406,10 @@ core {
   App $app with the database of PageId $page having (Result of U8String or U8String) $read at Moment $now
 } App {
   read match [
-    $failed {app with (InnerDatabase [$page page, $content [$damaged _]]) in its document},
+    $failed {app with (inner database of page with [$damaged _]) in its document},
     $succeeded {
       (database in the file _) match [
-        $damaged {app with (InnerDatabase [$page page, $content [$damaged _]]) in its document},
+        $damaged {app with (inner database of page with [$damaged _]) in its document},
         $kept {
           database from _ of the page page with (names for a page after (app $names)) at now → database.
           (app with [$names ((app $names) after giving 1)]) with database of page
@@ -1903,6 +2088,50 @@ core {App $app without the database of PageId $page in its document} App {
   ]
 }.
 
+# The rows that a block shows change without the person, so this does not take them from the block where they are.
+core {
+  App $app hearing TableEvent $event in the database of PageId $page and the block BlockId? $block at Moment $now
+} Step {
+  (block match [$none {nothing}, $some {database of the block page page in app}]) match [
+    $none {app hearing event in the database of page at now},
+    $some {
+      _ → inner.
+      (($message in event) match [$none {nothing}, $some {value of GridMessage in _}]) → (GridMessage?) message.
+      (message match [$none {false}, $some {($seen in _) has a value}]) and (not ((inner $block) equals block)) → isOnlySeen.
+      isOnlySeen match [
+        $true {(app with (inner showing block after message! at now) in its document) alone},
+        $false {
+          (app with (inner in block! at now) in its document) hearing event in the database of page at now
+        }
+      ]
+    }
+  ]
+}.
+
+core {
+  InnerDatabase $inner showing BlockId? $block after GridMessage $message at Moment $now
+} InnerDatabase {
+  (database in inner) match [
+    $none {inner},
+    $some {
+      _ $editor → editor.
+      inner with [
+        $others ((inner $others) map {
+          _ → other.
+          ((other $block) equals block) match [
+            $false {other},
+            $true {
+              other with [
+                $sight ((sight of ((editor at (other $sight)) after message at now)) with [$arrangements ((other $sight) $arrangements)])
+              ]
+            }
+          ]
+        })
+      ]
+    }
+  ]
+}.
+
 core {
   App $app hearing TableEvent $event in the database of PageId $page at Moment $now
 } Step {
@@ -1961,7 +2190,13 @@ core {App $app with the document of RowPage $row having U8String? $text} App {
       next showing (OpenRow [
         $row (row $row),
         $content [
-          $document (OpenDocument [$editor editor, $file (new file), $databases [], $named []])
+          $document (OpenDocument [
+            $editor (editor with [$copy (app $copy)]),
+            $file (new file),
+            $databases [],
+            $named [],
+            $wanted []
+          ])
         ]
       ]) of (row $page)
     },
@@ -2083,8 +2318,24 @@ core {App $app choosing Choice $choice at Moment $now} Step {
   ($newPage in choice) match [
     $some {app putting in a new page _ at now},
     $none {
-      (app changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)}) alone
+      ($linked in choice) match [
+        $some {(app linking the database of _ at now) alone},
+        $none {
+          (app changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)}) alone
+        }
+      ]
     }
+  ]
+}.
+
+# Puts a database in the document, in a view that it gets for that, as in the original.
+core {App $app linking the database of PageId $page at Moment $now} App {
+  LinkedView [$page page, $view (new view 0 after (app $names))] → linked.
+  Choice [$blocks [new (BlockContent [$linked linked]) around []]] → choice.
+  (app with [$names ((app $names) after giving 1)]) changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)} → next.
+  (document in next) match [
+    $none {next},
+    $some {next with (_ with [$wanted ((_ $wanted) followed by [linked])])}
   ]
 }.
 
@@ -2129,6 +2380,7 @@ core {pages in (List of BlockTree) $trees} (List of PageId) {
 core {page in BlockContent $content} PageId? {
   content match [
     [$page, $database] {(PageId?) [$some _]},
+    # A view of another page stays there when the block goes.
     [
       $written,
       $divider,
@@ -2137,6 +2389,7 @@ core {page in BlockContent $content} PageId? {
       $gallery,
       $file,
       $outline,
+      $linked,
       $columns,
       $column,
       $table,
@@ -2357,7 +2610,7 @@ core {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
   (step with [$app (((step $app) unless the lock of ready) following its blocks since ready)]) with pages of their own for its new blocks since ready for event at moment → followed.
-  ((followed $app) with one thing over it since ready) with its last copy → next.
+  (((followed $app) with one thing over it since ready) with its last copy) with the views of its blocks at moment → next.
   (followed with [$app next]) reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
 }.
 
@@ -2432,7 +2685,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $table {
       _ → heard.
-      app hearing (heard $event) in the database of (heard $page) at moment
+      app hearing (heard $event) in the database of (heard $page) and the block (heard $block) at moment
     },
     $file {
       (value of FileMessage in _) match [$none {app alone}, $some {app after _ at moment}]

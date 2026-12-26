@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "table_view.espuki" only [{table of _ for page _ only with _ beside _ in _}].
+
 import "cell_view.espuki" only [{doing _}].
 
 import "row_view.espuki" only [{head of _ in _ with _ and focus _ in _}].
@@ -43,7 +45,7 @@ import "json" only [Json, {json null}].
 
 import "columns.espuki" only [Cell].
 
-import "database.espuki" only [{look of _}, {row _ of _}, Database, {cell of _ and _ in _}].
+import "database.espuki" only [{view _ of _}, {look of _}, {row _ of _}, Database, {cell of _ and _ in _}].
 
 import "dialogs_view.espuki" only [{dialog of _}].
 
@@ -58,7 +60,7 @@ import "editor_view.espuki" only [
 
 import "html/html.espuki".
 
-import "identifiers.espuki" only [RowPage, Dressed, PageId, RowId].
+import "identifiers.espuki" only [ViewId, BlockId, RowPage, Dressed, PageId, RowId].
 
 import "labels.espuki" only [Labels].
 
@@ -68,15 +70,13 @@ import "sessions.espuki" only [Session].
 
 import "state.espuki".
 
-import "table_view.espuki" only [{table of _ for page _ beside _ in _}].
-
 import "page_names.espuki" only [Icon, {icon of _}, {name of _ in _}].
 
 import "tree_view.espuki" only [{opening of dialog _}].
 
 import "workspace.espuki".
 
-import "table_editor.espuki" only [TableAction, {no table panel}, TableEditor, TableEvent].
+import "table_editor.espuki" only [{_ at _}, TableAction, {no table panel}, TableEditor, TableEvent].
 
 # The names in the attributes of the page, for `ui/app.css`.
 core {name of the theme of App $app} U8String {
@@ -340,13 +340,17 @@ core {databases for the panel of TableEditor $editor in App $app} (List of Named
   ]
 }.
 
-core {views of TableEditor $editor called U8String $title in App $app} (Html of AppEvent) {
+core {
+  views of TableEditor $editor called U8String $title for the block BlockId? $block only with ViewId? $only in App $app
+} (Html of AppEvent) {
   editor $page → page.
-  (table of editor for page title beside (databases for the panel of editor in app) in (app $labels)) as {AppEvent [$table [$page page, $event _]]}
+  (table of editor for page title only with only beside (databases for the panel of editor in app) in (app $labels)) as {AppEvent [$table [$page page, $block block, $event _]]}
 }.
 
 # The database of a block. Its name opens the page of the database.
-core {database of PageId $page inside a document of App $app} (Html of AppEvent) {
+core {database of DatabaseBlock $shown inside a document of App $app} (Html of AppEvent) {
+  shown $page → page.
+  shown $block → block.
   app $labels → labels.
   page by its name in app → name.
   $section [$class ["inner-database", "database"], $ariaLabel name] [
@@ -363,8 +367,24 @@ core {database of PageId $page inside a document of App $app} (Html of AppEvent)
     (database of the block page page in app) match [
       $none {no html},
       $some {
-        (_ $content) match [
-          $database {views of (_ $editor) called name in app},
+        _ → inner.
+        (inner $content) match [
+          $database {
+            _ $editor → editor.
+            ((inner $block) equals block) match [
+              $true {editor},
+              $false {
+                (first of (inner $others) where {(_ $block) equals block}) match [$none {nothing}, $some {editor at (_ $sight)}]
+              }
+            ]; match [
+              $none {no html},
+              $some {
+                _ → seen.
+                ((shown $view) match [$none {nothing}, $some {view _ of (seen $database)}]) match [$none {nothing}, $some {_ $id}] → (ViewId?) only.
+                views of seen called name for the block block only with only in app
+              }
+            ]
+          },
           $damaged {group of [$p [$role "alert"] (labels $cannotOpenPage), $p [$class "quiet"] _]}
         ]
       }
@@ -393,7 +413,7 @@ core {parts of Editor $editor in App $app} (List of (Struct [$name U8String, $pa
       $none {[]},
       $some {
         _ $content → content.
-        ($database in content) match [
+        (database block block in (editor $document)) match [
           $some {
             [
               (Struct [$name U8String, $part (Html of AppEvent)]) [$name name, $part (database of _ inside a document of app)]
@@ -451,7 +471,7 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
   {
     $article [$class ["page", "database"], $key (U8String of id)] [
       title of page for id with focus ((page $name) equals "") in labels,
-      views of (_) called name in app
+      views of (_) called name for the block nothing only with nothing in app
     ]
   } → (Block [$input TableEditor, $result (Html of AppEvent)]) views.
   (editor $row) match [
@@ -459,7 +479,7 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
     $some {
       _ → row.
       RowPage [$page id, $row row] → place.
-      {AppEvent [$table [$page id, $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
+      {AppEvent [$table [$page id, $block nothing, $event _]]} → (Block [$input TableEvent, $result AppEvent]) inTable.
       group of [
         head of place in editor with ((Dressed [$row place]) over its title with (look of ((row row of (editor $database))!)) when locked (id is locked in (app $workspace)) in labels) and focus (row of (editor $database) has no title) in labels,
         $div [$key (key of the document row in app)] [(shown $row) in app],

@@ -1,5 +1,7 @@
 # The page of a database: its views, what a person does with the open one, and the grid or the board.
 
+import "identifiers.espuki" only [ViewId].
+
 import "signs.espuki" only [{drawing of _}].
 
 import "relations.espuki" only [NamedDatabase].
@@ -24,10 +26,15 @@ import "table_editor.espuki".
 
 core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}, $calendar {"▤"}]}.
 
-core {tabs of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+# All the views, or only the one that a document made for a block.
+core {tabs of TableEditor $editor only with ViewId? $only in Labels $labels} (Html of TableEvent) {
   (open view of editor) $id → open.
+  ((editor $database) $views) keep {
+    _ → view.
+    only match [$none {true}, $some {_ equals (view $id)}]
+  } → views.
   $nav [$class "views", $ariaLabel (labels $layout)] [
-    group of (((editor $database) $views) map {
+    group of (views map {
       _ → view.
       (view $id) equals open → isOpen.
       # A press on the open view opens its menu, as in the original.
@@ -46,12 +53,12 @@ core {tabs of TableEditor $editor in Labels $labels} (Html of TableEvent) {
         $span [] ((view $settings) $name)
       ]
     }),
-    $button [
+    ($button [
       $class "icon",
       $ariaLabel (labels $newView),
       $title (labels $newView),
       $onclick (opening (TablePanel [$newView nothing]))
-    ] [drawing of "+"]
+    ] [drawing of "+"]) when (only equals nothing)
   ]
 }.
 
@@ -111,10 +118,10 @@ core {tools of TableEditor $editor in Labels $labels} (Html of TableEvent) {
 }.
 
 core {
-  table of TableEditor $editor for page U8String $title beside (List of NamedDatabase) $databases in Labels $labels
+  table of TableEditor $editor for page U8String $title only with ViewId? $only beside (List of NamedDatabase) $databases in Labels $labels
 } (Html of TableEvent) {
   group of [
-    tabs of editor in labels,
+    tabs of editor only with only in labels,
     tools of editor in labels,
     ((open view of editor) $settings) $layout; match [
       $grid {grid of editor in labels},

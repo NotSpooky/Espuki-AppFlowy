@@ -6,7 +6,7 @@ import "optionals" only [{_ has a value}].
 
 import "../../backend/blocks.espuki".
 
-import "../../backend/identifiers.espuki" only [{page identifier from _}].
+import "../../backend/identifiers.espuki" only [{view identifier from _}, LinkedView, {page identifier from _}].
 
 import "../../backend/media.espuki" only [{file name from _}].
 
@@ -107,6 +107,18 @@ core {makers for the look BlockStyle $look} (List of Maker) {
     Maker [
       $word "database",
       $makes {BlockContent [$database (page identifier from (_ at 0))!]}
+    ],
+    Maker [
+      $word "linked",
+      $makes {
+        _ → parts.
+        BlockContent [
+          $linked (LinkedView [
+            $page (page identifier from (parts at 0))!,
+            $view (view identifier from (parts at 1))!
+          ])
+        ]
+      }
     ]
   ]
 }.
@@ -171,6 +183,7 @@ core {words for BlockContent $content} U8String {
     $outline {"outline"},
     $page {["page", U8String of _] separated by " "},
     $database {["database", U8String of _] separated by " "},
+    $linked {["linked", U8String of (_ $page), U8String of (_ $view)] separated by " "},
     $columns {"columns"},
     $column {["column", U8String of (Integer of _)] separated by " "},
     $table {

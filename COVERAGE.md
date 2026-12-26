@@ -62,7 +62,7 @@ The paths in the column "Original" are short:
 | Math equation | `editor/math_equation` | done | `formulas.espuki`, `exports.espuki`, `blocks.mjs`, `browser.mjs`: written in TeX and drawn as MathML with a font of the app. A formula that is wrong shows what is wrong, in the language of the app |
 | Outline (table of contents) | `editor/outline` | done | `blocks.espuki`, `blocks.mjs` |
 | Page inside a document | `editor/sub_page` | done | `mentions.espuki`, `mentions.mjs`: the copy of a block copies its page, and a cut moves it |
-| Database inside a document | `editor/database` | part | `inner.mjs`, `random.mjs`: a new one, or one of another page. It has the views of that page, and the original makes a view of its own for the document |
+| Database inside a document | `editor/database` | done | `inner.mjs`, `random.mjs`: a new one, or one of another page in a view that the document gets for it. A document can show several views of the same database |
 
 ## Documents: text
 
@@ -258,7 +258,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 598 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 599 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -266,38 +266,38 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 410 | 69 % |
-| English (GB) (`en-GB`) | 409 | 68 % |
-| العربية (`ar-SA`) | 408 | 68 % |
-| русский (`ru-RU`) | 408 | 68 % |
-| 한국어 (`ko-KR`) | 407 | 68 % |
-| 日本語 (`ja-JP`) | 396 | 66 % |
-| Türkçe (`tr-TR`) | 396 | 66 % |
-| Français (FR) (`fr-FR`) | 394 | 66 % |
-| ไทย (`th-TH`) | 393 | 66 % |
-| Tiếng Việt (`vi-VN`) | 373 | 62 % |
-| українська (`uk-UA`) | 368 | 62 % |
-| Deutsch (`de-DE`) | 367 | 61 % |
-| मराठी (`mr-IN`) | 363 | 61 % |
+| 繁體中文 (`zh-TW`) | 411 | 69 % |
+| English (GB) (`en-GB`) | 410 | 68 % |
+| العربية (`ar-SA`) | 409 | 68 % |
+| русский (`ru-RU`) | 409 | 68 % |
+| 한국어 (`ko-KR`) | 408 | 68 % |
+| 日本語 (`ja-JP`) | 397 | 66 % |
+| Türkçe (`tr-TR`) | 397 | 66 % |
+| Français (FR) (`fr-FR`) | 395 | 66 % |
+| ไทย (`th-TH`) | 394 | 66 % |
+| Tiếng Việt (`vi-VN`) | 374 | 62 % |
+| українська (`uk-UA`) | 369 | 62 % |
+| Deutsch (`de-DE`) | 368 | 61 % |
+| मराठी (`mr-IN`) | 364 | 61 % |
 | עברית (`he`) | 353 | 59 % |
-| 简体中文 (`zh-CN`) | 339 | 57 % |
-| Español (`es-VE`) | 320 | 54 % |
-| Italiano (`it-IT`) | 307 | 51 % |
-| Français (CA) (`fr-CA`) | 287 | 48 % |
-| Português (`pt-BR`) | 278 | 46 % |
-| Čeština (`cs-CZ`) | 271 | 45 % |
-| Polski (`pl-PL`) | 260 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 236 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 220 | 37 % |
-| አማርኛ (`am-ET`) | 217 | 36 % |
-| Português (PT) (`pt-PT`) | 214 | 36 % |
-| Català (`ca-ES`) | 197 | 33 % |
-| हिन्दी (`hin`) | 195 | 33 % |
-| اردو (`ur`) | 193 | 32 % |
-| فارسی (`fa`) | 183 | 31 % |
-| Euskera (`eu-ES`) | 166 | 28 % |
-| Magyar (`hu-HU`) | 163 | 27 % |
-| Svenska (`sv-SE`) | 163 | 27 % |
+| 简体中文 (`zh-CN`) | 340 | 57 % |
+| Español (`es-VE`) | 321 | 54 % |
+| Italiano (`it-IT`) | 308 | 51 % |
+| Français (CA) (`fr-CA`) | 288 | 48 % |
+| Português (`pt-BR`) | 279 | 47 % |
+| Čeština (`cs-CZ`) | 272 | 45 % |
+| Polski (`pl-PL`) | 261 | 44 % |
+| Bahasa Indonesia (`id-ID`) | 237 | 40 % |
+| کوردی سۆرانی (`ckb-KU`) | 221 | 37 % |
+| አማርኛ (`am-ET`) | 218 | 36 % |
+| Português (PT) (`pt-PT`) | 215 | 36 % |
+| Català (`ca-ES`) | 198 | 33 % |
+| हिन्दी (`hin`) | 196 | 33 % |
+| اردو (`ur`) | 194 | 32 % |
+| فارسی (`fa`) | 184 | 31 % |
+| Euskera (`eu-ES`) | 167 | 28 % |
+| Magyar (`hu-HU`) | 164 | 27 % |
+| Svenska (`sv-SE`) | 164 | 27 % |
 | Ελληνικά (`el-GR`) | 99 | 17 % |
 
 ## What is different on purpose

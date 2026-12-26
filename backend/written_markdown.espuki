@@ -370,6 +370,21 @@ core {
         ["[", escaped (name of _), "](page:", U8String of _, " \"database\")"] separated by ""
       ]
     },
+    $linked {
+      _ → linked.
+      linked $page → page.
+      [
+        [
+          "[",
+          escaped (name of page),
+          "](page:",
+          U8String of page,
+          " \"database ",
+          U8String of (linked $view),
+          "\")"
+        ] separated by ""
+      ]
+    },
     [$columns, $column, $row, $cell] {markdown lines of inside named by name},
     $table {markdown table of _ with inside named by name}
   ]
@@ -449,7 +464,7 @@ core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
       },
       $formula {[(formula _ in a cell) between signs "$$"]},
       # Something without a text only has a place alone in the cell.
-      [$image, $gallery, $file, $page, $database] {
+      [$image, $gallery, $file, $page, $database, $linked] {
         ((length of inside) equals 1) match [
           $true {markdown lines of the tree tree with number 1 named by name},
           $false {[]}
@@ -506,6 +521,7 @@ core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List 
       $file {[_ $name]},
       $formula {[_]},
       [$page, $database] {[name of _]},
+      $linked {[name of (_ $page)]},
       [$divider, $image, $gallery, $outline, $columns, $column, $table, $row, $cell] {[]}
     ] → own.
     own followed by (plain lines of (tree $inside) named by name)

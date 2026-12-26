@@ -136,6 +136,69 @@ const tests = {
     });
   },
 
+  async 'should show a database in two views of the document, each one with its own look'() {
+    const folder = await newFolder();
+    let app = await start(program, folder);
+    let page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline() !== '', 'the first page');
+    await page.add('Grid');
+    await page.until(() => page.grid && page.rows().length === 3, 'the grid');
+    page.fill('Page name', 'Things');
+    await page.until(() => page.tree().includes('Things'), 'its name');
+    await page.add();
+    await page.until(() => !page.grid && page.outline() !== '', 'the document');
+    page.fill('Page name', 'Plans');
+    await page.until(() => page.tree().includes('Plans'), 'its name');
+    const { writer } = page;
+    const parts = () => page.all('.inner-database');
+    const link = async (count) => {
+      writer.type('/things');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid: Things'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => parts().length === count && parts().at(-1).querySelectorAll('.grid-row').length === 3, `the view ${count}`);
+    };
+    writer.put(0, 0);
+    await link(1);
+    page.all('.tail')[0].dispatch('click');
+    await page.until(() => writer.texts.length === 1, 'a paragraph below');
+    writer.put(0, 0);
+    await link(2);
+    const views = (part) => part.querySelectorAll('.view').map((view) => view.textContent);
+    const rowsOf = (part) => part.querySelectorAll('.grid-row').map((row) => row.querySelectorAll('.cell')[0].textContent);
+    const cardsOf = (part) => part.querySelectorAll('.card').map((card) => card.querySelector('.card-title').textContent);
+    assert.deepEqual(parts().map(views), [['View of Things'], ['View of Things']]);
+    // The second one becomes a board, and the first one stays as it is.
+    parts()[1].querySelector('.view').dispatch('click');
+    await page.until(() => page.dialog(), 'the menu of the view');
+    page.choose('Layout', 'Board');
+    await page.until(() => parts()[1].querySelector('.board'), 'the board');
+    if (page.dialog()) page.press('Close');
+    await page.until(() => !page.dialog(), 'no menu');
+    assert.deepEqual(rowsOf(parts()[0]), ['', '', '']);
+    // A row that a person writes in one of them shows in the other one.
+    const cell = () => parts()[0].querySelectorAll('.grid-row')[0].querySelectorAll('.cell')[0];
+    cell().querySelector('button').dispatch('click');
+    await page.until(() => cell().querySelector('.cell-input'), 'the field of the title');
+    const field = cell().querySelector('.cell-input');
+    field.value = 'Shoes';
+    field.dispatch('input');
+    field.parentNode.dispatch('submit');
+    await page.until(() => cardsOf(parts()[1]).includes('Shoes'), 'the card with the title');
+    assert.equal(rowsOf(parts()[0])[0], 'Shoes');
+    await page.leave();
+    await app.stop();
+    app = await start(program, folder);
+    page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => parts().length === 2 && parts()[0].querySelector('.grid') && parts()[1].querySelector('.board'), 'both views after a new start');
+    assert.deepEqual(rowsOf(parts()[0]), ['Shoes', '', '']);
+    // The page of the database has them beside its own.
+    page.press('Things');
+    await page.until(() => page.field('Page name')?.value === 'Things', 'the page of the database');
+    assert.deepEqual(page.all('.view').map((view) => view.textContent), ['Grid', 'View of Things', 'View of Things']);
+    page.close();
+    await app.stop();
+  },
+
   async 'should only have the rows in sight of a long database'() {
     await inPage(async (page, writer) => {
       page.press('Add a new page');

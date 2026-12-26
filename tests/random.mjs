@@ -54,10 +54,18 @@ async function pressing(seed) {
     await page.until(() => page.panel('Blocks')?.textContent.includes('Grid'), 'the menu');
     page.writer.press('Enter');
     await page.until(() => page.grid, 'the grid in the document');
+    // The same database in a view of its own, below.
+    page.all('.tail')[0].dispatch('click');
+    await page.until(() => page.writer.texts.length === 1, 'a paragraph below');
+    page.writer.put(0, 0);
+    page.writer.type('/untitled');
+    await page.until(() => page.panel('Blocks')?.textContent.includes('Linked Grid'), 'the databases');
+    page.writer.press('Enter');
+    await page.until(() => page.all('.inner-database').length === 2 && page.all('.grid-row').length === 6, 'both views');
   }
   const views = () => page.all((node) => node.getAttribute('class')?.split(' ')[0] === 'view');
   for (let turn = 0; turn < 150; turn += 1) {
-    const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all('.inner-database')[0] ?? page.all((node) => node.localName === 'article')[0]);
+    const found = parts(page.dialog() ?? page.all('.row-window')[0] ?? page.all('.inner-database')[random(2)] ?? page.all('.inner-database')[0] ?? page.all((node) => node.localName === 'article')[0]);
     use(random, found[random(found.length)], [...found.filter((node) => node.getAttribute('draggable') === 'true'), ...page.all('.day')]);
     if (page.grid && random(6) === 0) page.grid.dispatch('keydown', { key: ['ArrowDown', 'ArrowRight', 'Enter', 'Tab', 'Delete', 'q', 'Escape'][random(7)] });
     const [undo, redo] = ['Undo', 'Redo'].map((name) => page.all((node) => node.getAttribute('aria-label') === name)[0]);
@@ -88,7 +96,9 @@ async function pressing(seed) {
   if (page.all('.month').length > 0) page.press('Today');
   await page.settled();
   const days = (shown) => shown.all((node) => node.getAttribute('class')?.split(' ')[0] === 'day').map((day) => day.querySelectorAll('.event').map((event) => event.textContent).join('|'));
-  const seen = (shown) => (isDocument ? [withoutCaret(shown.outline())] : shown.grid ? shown.rows() : [...shown.board(), ...days(shown)]).join('\n');
+  // The rows and the cards of each view in a document.
+  const inside = (shown) => shown.all('.inner-database').flatMap((part) => ['.grid-row', '.card'].flatMap((name) => part.querySelectorAll(name).map((node) => node.textContent)));
+  const seen = (shown) => (isDocument ? [withoutCaret(shown.outline())] : shown.all('.inner-database').length > 0 ? inside(shown) : shown.grid ? shown.rows() : [...shown.board(), ...days(shown)]).join('\n');
   const shown = seen(page);
   await page.leave();
   await app.stop();

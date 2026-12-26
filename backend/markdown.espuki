@@ -1,5 +1,7 @@
 # Text in Markdown as blocks: what a person pastes from other programs, and the files that they import. A sign that has no
 # end stays as text, so any text gives a document with all of its letters. `written_markdown.espuki` writes what this reads.
+import "identifiers.espuki" only [LinkedView, {view identifier from _}].
+
 import "icons.espuki" only [ChosenIcon].
 
 import "amounts.espuki" only [{number at the start of _}].
@@ -420,10 +422,24 @@ core {block alone in the line U8String $line} BlockContent? {
             $false {
               (page in the address address) match [
                 $some {
+                  _ → page.
                   (title equals "page") match [
-                    $true {BlockContent [$page _]},
+                    $true {BlockContent [$page page]},
                     $false {
-                      (title equals "database") match [$true {BlockContent [$database _]}, $false {nothing}]
+                      (title equals "database") match [
+                        $true {BlockContent [$database page]},
+                        $false {
+                          (title begins with "database ") match [
+                            $false {nothing},
+                            $true {
+                              (view identifier from (title without first "database ")) match [
+                                $none {nothing},
+                                $some {BlockContent [$linked (LinkedView [$page page, $view _])]}
+                              ]
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 },

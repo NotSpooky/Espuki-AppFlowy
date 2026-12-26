@@ -253,6 +253,8 @@ Struct [
   $names Names,
   $view ViewId,
   $arranged Arrangement,
+  # How many times the open view was arranged. Other views of the same database need it again after that.
+  $arrangements NaturalNumber,
   $window RowWindow,
   $selected CellPlace?,
   $writing Writing?,
@@ -278,6 +280,70 @@ Struct [
   # The removed rows that had a document, whose files go when the database closes.
   $gone (List of RowId)
 ] → TableEditor.
+
+# Where a person is in a view. A document can show several views of one database, and each block has its own.
+Struct [
+  $view ViewId,
+  $arranged Arrangement,
+  $arrangements NaturalNumber,
+  $window RowWindow,
+  $month Day,
+  $day Day,
+  $loaded (List of GroupKey),
+  $hidesDone Boolean
+] → ViewSight.
+
+core {sight of TableEditor $editor} ViewSight {
+  ViewSight [
+    $view (editor $view),
+    $arranged (editor $arranged),
+    $arrangements (editor $arrangements),
+    $window (editor $window),
+    $month (editor $month),
+    $day (editor $day),
+    $loaded (editor $loaded),
+    $hidesDone (editor $hidesDone)
+  ]
+}.
+
+# The editor for another view. What was open in the one before stays there.
+core {TableEditor $editor at ViewSight $sight} TableEditor {
+  editor with [
+    $view (sight $view),
+    $arranged (sight $arranged),
+    $window (sight $window),
+    $month (sight $month),
+    $day (sight $day),
+    $loaded (sight $loaded),
+    $hidesDone (sight $hidesDone),
+    $selected nothing,
+    $writing nothing,
+    $panel (no table panel),
+    $dragged nothing
+  ]
+}.
+
+# The start of a view, where nobody was yet.
+core {start of ViewId $view in TableEditor $editor at Moment $now} ViewSight {
+  (editor at (sight of editor)) with [
+    $view view,
+    $window (RowWindow [$first 0, $count 16]),
+    $month (first day of the month of (day of now)),
+    $day (day of now),
+    $loaded [],
+    $hidesDone false
+  ]; _ arranged at now; sight of _; _ with [$arrangements (editor $arrangements)]
+}.
+
+# The sight of a view after the database of the editor changed.
+core {ViewSight $sight again in TableEditor $editor at Moment $now} ViewSight {
+  ((sight $arrangements) equals (editor $arrangements)) match [
+    $true {sight},
+    $false {
+      (editor at sight) checked; _ arranged at now; sight of _; _ with [$arrangements (editor $arrangements)]
+    }
+  ]
+}.
 
 core {no table panel} TablePanel {TablePanel [$nothing nothing]}.
 
@@ -379,7 +445,8 @@ core {
 
 core {TableEditor $editor arranged at Moment $now} TableEditor {
   editor with [
-    $arranged (arrangement of (open view of editor) in ((editor $database) seen beside (databases beside editor)) at (day of now))
+    $arranged (arrangement of (open view of editor) in ((editor $database) seen beside (databases beside editor)) at (day of now)),
+    $arrangements ((editor $arrangements) plus 1)!
   ]
 }.
 
@@ -401,6 +468,7 @@ core {
       $calendar (no calendar rows),
       $results []
     ]),
+    $arrangements 0,
     $window (RowWindow [$first 0, $count 16]),
     $selected nothing,
     $writing nothing,
@@ -1302,30 +1370,51 @@ core {
   ]
 }.
 
+# What a new view needs: its operations, and the names after them.
+Struct [$names Names, $operations (List of DatabaseOperation)] → NewView.
+
+# The new view has the rows and the fields of the first one, and nothing else.
 core {
-  TableEditor $editor adding a view as Layout $layout named U8String $name with LayoutWords $words at Moment $now
-} TableEditor {
-  editor without what it was writing at now → ready.
-  ready with what layout needs named in words → made.
-  ((ready $database) after all of (made $operations))! → database.
+  view ViewId $id as Layout $layout named U8String $name for TableEditor $editor with LayoutWords $words
+} NewView {
+  editor with what layout needs named in words → made.
+  ((editor $database) after all of (made $operations))! → database.
   main view of database → first.
-  first $settings → settings.
-  new view 0 after (made $names) → id.
-  # The new view has the rows and the fields of the first one, and nothing else.
-  plain settings of ((settings $fields) map {_ with [$isHidden false]}) named name as (Layout [$grid nothing]) → fresh.
+  plain settings of (((first $settings) $fields) map {_ with [$isHidden false]}) named name as (Layout [$grid nothing]) → fresh.
   View [
     $id id,
     $settings (fresh as layout with (made $field) in database and weeks from (words $weekStart)),
     $rows (first $rows)
   ] → view.
-  (ready with [$names ((made $names) after giving 1), $panel (no table panel), $view id]) doing ((made $operations) followed by [
-    DatabaseOperation [
-      $viewAdded [
-        $view view,
-        $after ((last of (database $views)) match [$none {nothing}, $some {_ $id}])
+  NewView [
+    $names (made $names),
+    $operations ((made $operations) followed by [
+      DatabaseOperation [
+        $viewAdded [
+          $view view,
+          $after ((last of (database $views)) match [$none {nothing}, $some {_ $id}])
+        ]
       ]
-    ]
-  ]) at now
+    ])
+  ]
+}.
+
+core {
+  TableEditor $editor adding a view as Layout $layout named U8String $name with LayoutWords $words at Moment $now
+} TableEditor {
+  editor without what it was writing at now → before.
+  new view 0 after (before $names) → id.
+  before with [$names ((before $names) after giving 1)] → ready.
+  view id as layout named name for ready with words → made.
+  (ready with [$names (made $names), $panel (no table panel), $view id]) doing (made $operations) at now
+}.
+
+# The view that a document gets for one of its blocks. Undo in the database does not take it away from there.
+core {
+  TableEditor $editor with the view ViewId $id as Layout $layout named U8String $name with LayoutWords $words at Moment $now
+} TableEditor {
+  view id as layout named name for editor with words → made.
+  (editor with [$names (made $names)]) with (made $operations) done; _ arranged at now
 }.
 
 core {

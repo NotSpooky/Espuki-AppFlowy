@@ -13,7 +13,7 @@ import "reminder_times.espuki" only [{_ in words}, {text of the moment _}, {mome
 
 import "media.espuki" only [FileName].
 
-import "identifiers.espuki" only [PageId, {page identifier from _}].
+import "identifiers.espuki" only [LinkedView, {view identifier from _}, ViewId, PageId, {page identifier from _}].
 
 import "moments.espuki" only [{_ as _}].
 
@@ -325,6 +325,14 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
     },
     $database {
       "p" with ["database", ["id-", U8String of _] separated by ""] around [html (name of _)]
+    },
+    $linked {
+      _ → linked.
+      "p" with [
+        "database",
+        ["id-", U8String of (linked $page)] separated by "",
+        ["view-", U8String of (linked $view)] separated by ""
+      ] around [html (name of (linked $page))]
     },
     $columns {"div" with ["columns"] around inside},
     $column {
@@ -660,7 +668,20 @@ core {page readers} (List of PageReader) {
     ],
     PageReader [
       $word "database",
-      $makes {(page in _) match [$none {nothing}, $some {BlockContent [$database _]}]}
+      $makes {
+        _ → element.
+        ((value after "view-" in (element $marks)) match [$none {nothing}, $some {view identifier from _}]) → (ViewId?) view.
+        (page in element) match [
+          $none {nothing},
+          $some {
+            _ → page.
+            view match [
+              $none {BlockContent [$database page]},
+              $some {BlockContent [$linked (LinkedView [$page page, $view _])]}
+            ]
+          }
+        ]
+      }
     ],
     PageReader [$word "columns", $makes {BlockContent [$columns nothing]}],
     PageReader [
