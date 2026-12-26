@@ -649,6 +649,8 @@ Sum [
   # The dialog of the system for a folder, and its answer.
   $askedFolder Nothing,
   $gotFolder DesktopAnswer,
+  # Where another workspace is, when the files of the open one are gone. No app is there to answer it then (`app.espuki`).
+  $gaveAnotherFolder U8String,
   $triedAgain Nothing,
   # The time to flush the files came, or the window closes.
   $flushed Nothing,
@@ -2840,7 +2842,7 @@ core {App $app after AppEvent $event at Moment $moment} Step {
 core {App $app answering AppEvent $event at Moment $moment} Step {
   moment $milliseconds → now.
   event match [
-    [$started, $tookOver, $tookOverAnyway] {app alone},
+    [$started, $tookOver, $tookOverAnyway, $gaveAnotherFolder] {app alone},
     $said {
       (value of EditorMessage in _) match [
         # The editor of the page is a part of the app, so another message is a mistake of the app or of somebody else.

@@ -3,7 +3,7 @@
 //   node tests/workspaces.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { access, chmod, mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { newFolder, openPage, programFolder, runTests, start } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
@@ -39,6 +39,88 @@ const give = async (page, action, path) => {
 };
 
 const tests = {
+  async 'should find its workspaces after somebody moves the folder of the app'() {
+    const place = await newFolder();
+    const [before, after] = [join(place, 'before'), join(place, 'after')];
+    await mkdir(before);
+    let { app, page } = await open(before);
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    page.fill('Page name', 'At home');
+    await page.until(() => page.tree().join() === 'At home', 'its name');
+    await list(page);
+    page.press('Create workspace');
+    await page.until(() => page.tree().join() === 'Getting started' && !page.dialog(), 'the second workspace');
+    page.fill('Page name', 'At work');
+    await page.until(() => page.tree().join() === 'At work', 'its name');
+    await page.leave();
+    await app.stop();
+    await rename(before, after);
+    // The one of the last time opens, and the other one too.
+    ({ app, page } = await open(after));
+    await page.until(() => page.tree().join() === 'At work', 'the second workspace in its new place');
+    assert(!page.has('are not in their folder'));
+    await list(page);
+    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await page.until(() => page.tree().join() === 'At home', 'the first one in its new place');
+    assert(!await isThere(before));
+    await page.leave();
+    await app.stop();
+    // The list names the new place from now on.
+    assert(!(await readFile(join(after, 'workspaces.txt'), 'utf8')).includes(before));
+  },
+
+  async 'should open another workspace or another folder when the files of all the known ones are gone'() {
+    const place = await newFolder();
+    const [home, disk, found] = [join(place, 'home'), join(place, 'disk'), join(place, 'found')];
+    let { app, page } = await open(home);
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await list(page);
+    page.press('Create workspace');
+    await page.until(() => page.tree().join() === 'Getting started' && !page.dialog(), 'the second workspace');
+    page.fill('Page name', 'The second');
+    await page.until(() => page.tree().join() === 'The second', 'its name');
+    await list(page);
+    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await page.until(() => page.tree().join() === 'Getting started', 'the first workspace');
+    page.fill('Page name', 'The first');
+    await page.until(() => page.tree().join() === 'The first', 'its name');
+    await give(page, 'Move the data to another folder', disk);
+    await page.until(() => !page.dialog() && page.tree().join() === 'The first', 'the data on a disk');
+    await page.leave();
+    await app.stop();
+    // The app only deletes the old files of a move after a person does it.
+    await rm(join(home, 'workspace.txt'));
+    await rename(disk, found);
+    ({ app, page } = await open(home));
+    await page.until(() => page.has('The files of this workspace are not in their folder'), 'the notice');
+    assert(page.has(disk));
+    page.press('Try again');
+    await page.settled();
+    assert(page.has('The files of this workspace are not in their folder'));
+    const say = (text) => { const field = page.field(PATH); field.value = text; field.dispatch('change'); };
+    say('notes');
+    await page.until(() => page.has('Write the whole path, which starts with /.'), 'the hint');
+    say(await newFolder());
+    await page.until(() => page.has('There is no workspace in this folder'), 'the refusal');
+    say(found);
+    await page.until(() => page.tree().join() === 'The first', 'the workspace in its folder');
+    await page.leave();
+    await app.stop();
+    // The next start opens it too.
+    ({ app, page } = await open(home));
+    await page.until(() => page.tree().join() === 'The first', 'the same workspace');
+    await page.leave();
+    await app.stop();
+    await rm(found, { recursive: true });
+    // The second one of the list is still there.
+    ({ app, page } = await open(home));
+    await page.until(() => page.offers('Open: Workspace'), 'the other workspaces');
+    page.press('Open: Workspace');
+    await page.until(() => page.tree().join() === 'The second', 'the second workspace');
+    page.close();
+    await app.stop();
+  },
+
   async 'should keep two workspaces apart'() {
     const folder = await newFolder();
     let { app, page } = await open(folder);

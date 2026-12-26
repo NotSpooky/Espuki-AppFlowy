@@ -1,4 +1,6 @@
 # The whole page: the tree beside the page that is open, and what is over them.
+import "known_workspaces.espuki" only [{workspaces to show of _}, {open one of _}].
+
 import "transfers.espuki" only [{progress of _}, MediaWidget].
 
 import "color_themes.espuki" only [OwnTheme].
@@ -65,7 +67,7 @@ import "columns.espuki" only [Cell].
 
 import "database.espuki" only [{view _ of _}, {look of _}, {row _ of _}, Database, {cell of _ and _ in _}].
 
-import "dialogs_view.espuki" only [{dialog of _}].
+import "dialogs_view.espuki" only [{name of _ in _}, {dialog of _}].
 
 import "editor.espuki" only [Editor].
 
@@ -844,6 +846,36 @@ core {page of Session $session} (Html of AppEvent) {
     $ready {app _ with tree (session $tree)},
     $refused {
       message page (labels $cannotOpenWorkspace) with _ and ($button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain)) in language
+    },
+    $gone {
+      _ → gone.
+      gone $known → known.
+      open one of known → away.
+      (workspaces to show of known) keep {not ((_ $id) equals (away $id))} → others.
+      message page (labels $workspaceIsAway) with (U8String of (away $folder)) and (group of [
+        (gone $problem) match [$none {no html}, $some {$p [$role "status", $class "warning"] _}],
+        $div [$class "ways"] [
+          $button [$onclick (AppEvent [$tookOver nothing])] (labels $tryAgain),
+          group of (others map {
+            _ → other.
+            $button [
+              $title (U8String of (other $folder)),
+              $onclick (AppEvent [$openedWorkspace (other $id)])
+            ] ([labels $open, name of other in labels] separated by ": ")
+          }),
+          $button [$onclick (AppEvent [$askedFolder nothing])] (labels $chooseFolder)
+        ],
+        $label [$class "choice"] [
+          $span [] (labels $folderPath),
+          $input [
+            $ariaLabel (labels $folderPath),
+            $placeholder "/",
+            $autocomplete "off",
+            $spellcheck "false",
+            $onchange (with text {AppEvent [$gaveAnotherFolder _]})
+          ] []
+        ]
+      ]) in language
     },
     $held {
       message page (labels $held) with (labels $heldHint) and (group of [

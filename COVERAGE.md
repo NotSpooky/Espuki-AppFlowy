@@ -36,7 +36,7 @@ The paths in the column "Original" are short:
 | Tabs, back and forward | `lib/workspace/application/tabs` | done | `trails.espuki`, `search.mjs`: pin, close the others, and the order by dragging or with the menu. The tabs come back after a new start, which the original does not do |
 | Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | done | `searching.espuki`, `close_words.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. When nothing has the words, it forgives a wrong letter in names, as the original does, and also in texts, where the original does not. Pages in the trash are not there, as in the original, and an empty result leads to the trash |
 | Icons from the icon set in a color, or an image | `lib/shared/icon_emoji_picker` | done | `icons.espuki`, `workspace.mjs`, `media.mjs`: for pages, spaces and callouts. The words that find an icon are in English, as in the original |
-| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | done | `known_workspaces.espuki`, `deleting_data.espuki`, `workspaces.mjs`: add, open, rename, an emoji as its icon, take out of the list, and delete with its files. The question says the name, the folder and how many pages and files go, and its usual answer keeps the workspace. The app only deletes files with a name that it gave. Every link and every other file stays, and the app says so. A deletion that stops in the middle goes on at the next start |
+| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | done | `known_workspaces.espuki`, `deleting_data.espuki`, `workspaces.mjs`: add, open, rename, an emoji as its icon, take out of the list, and delete with its files. The question says the name, the folder and how many pages and files go, and its usual answer keeps the workspace. The app only deletes files with a name that it gave. Every link and every other file stays, and the app says so. A deletion that stops in the middle goes on at the next start. The app finds its workspaces after somebody moves its folder. When the files of one are gone, the person can open another one or say the new folder |
 | Hide the sidebar | `lib/workspace/presentation/home/home_layout.dart` | done | `settings.mjs`: with a button or with `Ctrl+\`, also after a new start |
 | Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`: by dragging or with the arrows |
 
@@ -267,7 +267,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 698 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 699 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -302,7 +302,7 @@ original.
 | Português (PT) (`pt-PT`) | 231 | 33 % |
 | हिन्दी (`hin`) | 210 | 30 % |
 | اردو (`ur`) | 207 | 30 % |
-| Català (`ca-ES`) | 206 | 30 % |
+| Català (`ca-ES`) | 206 | 29 % |
 | فارسی (`fa`) | 198 | 28 % |
 | Euskera (`eu-ES`) | 171 | 24 % |
 | Svenska (`sv-SE`) | 169 | 24 % |

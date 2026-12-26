@@ -4,6 +4,8 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "json_values.espuki" only [{json from _}].
+
 import "site_answers.espuki" only [{key _ from its file}, RequestSecret].
 
 import "sites.espuki" only [SiteNetwork].
@@ -57,6 +59,11 @@ import "kept_files.espuki" only [
 ].
 
 import "known_workspaces.espuki" only [
+  {_ with its open one in _},
+  {_ and _ in _},
+  {folder written as _},
+  FolderProblem,
+  {_ beside _},
   {deleted ones of _},
   {workspace of _ in _},
   {only the workspace in _},
@@ -99,6 +106,7 @@ import "files.espuki".
 import "html/pages.espuki" only [{Page of _}, {send _ to _}].
 
 import "identifiers.espuki" only [
+  WorkspaceId,
   RowPage,
   {whole page _},
   PageSpot,
@@ -110,6 +118,7 @@ import "identifiers.espuki" only [
 ].
 
 import "kept.espuki" only [
+  {start of a file with _ holding _},
   {Kept of _},
   {database in the file _},
   {document in the file _},
@@ -979,12 +988,12 @@ shell {
 core {device file SavedFile $file of Home $home} KeptFile {file for file in (home $base)}.
 
 core {
-  device of (Found of KnownWorkspaces) $known and (Found of Preferences) $preferences and (Found of (LanguageWords?)) $words
+  device in DataFolder $base of (Found of KnownWorkspaces) $known and (Found of Preferences) $preferences and (Found of (LanguageWords?)) $words
 } (Found of Device) {
   [known $notice, preferences $notice, words $notice]; values in _ → notices.
   (Found of Device) [
     $value (Device [
-      $known (known $value),
+      $known ((known $value) beside base),
       $preferences (preferences $value),
       $words (words $value)
     ]),
@@ -1000,7 +1009,7 @@ shell {device of Home $home at Moment $now} (Found of Device) {
   labels of the words words → labels.
   own value of (device file (SavedFile [$preferences nothing]) of home) as "preferences" or (no preferences) at now telling (labels $damagedPreferences) → preferences.
   own value of (device file (SavedFile [$workspaces nothing]) of home) as "workspaces" or (only the workspace in (home $base)) at now telling (labels $damagedWorkspaces) → known.
-  device of known and preferences and words
+  device in (home $base) of known and preferences and words
 }.
 
 # What the folder has when the app starts.
@@ -1106,6 +1115,10 @@ core {
   session NaturalNumber $number of Device $device refused because U8String $problem
 } Session {session number refused because problem in (device $words)}.
 
+core {session NaturalNumber $number of Device $device without its files} Session {
+  session number without the files of (device $known) after nothing in (device $words)
+}.
+
 # Opens the workspace that the list says, or makes it when it is a new one.
 shell {
   session with Device $device in Home $home after (List of DataFolder) $claimed telling U8String? $notice on (Page of AppEvent) $page at Moment $now
@@ -1117,9 +1130,7 @@ shell {
     $failed {session number of device refused because (_ $message)},
     $succeeded {
       (files of (open one of device) are gone _) match [
-        $true {
-          session number of device refused because (problem of gone files in folder in (labels of device))
-        },
+        $true {session number of device without its files},
         $false {
           (claim folder after claimed) match [
             $taken {session number of device refused because ((labels of device) $folderTaken)},
@@ -1141,7 +1152,13 @@ shell {
 }.
 
 core {problem of Session $session} U8String? {
-  (session $screen) match [$refused {_}, [$starting, $ready, $elsewhere, $held] {nothing}]
+  (session $screen) match [
+    $refused {_},
+    $gone {
+      problem of gone files in ((open one of (_ $known)) $folder) in (session $labels)
+    },
+    [$starting, $ready, $elsewhere, $held] {nothing}
+  ]
 }.
 
 core {Device $device has its first workspace open} Boolean {((device $known) $open) equals (((device $known) $first) $id)}.
@@ -1258,6 +1275,7 @@ shell {
     $false {
       (session $screen) match [
         [$starting, $refused, $elsewhere, $held] {session},
+        $gone {session choosing in event with last in home on page at now},
         $ready {
           _ → app.
           (session has what last says) match [
@@ -1283,6 +1301,137 @@ shell {
   ]
 }.
 
+# --- When the files are gone ---
+
+# What a person does then: another workspace of the list, a folder, or the dialog of the system for one.
+Sum [
+  $known WorkspaceId,
+  $folder (Result of DataFolder or FolderProblem),
+  $dialog Nothing,
+  $nothing Nothing
+] → GoneChoice.
+
+core {choice in AppEvent $event} GoneChoice {
+  ($openedWorkspace in event) match [
+    $some {GoneChoice [$known _]},
+    $none {
+      ($gaveAnotherFolder in event) match [
+        $some {GoneChoice [$folder (folder written as _)]},
+        $none {
+          (event equals (AppEvent [$askedFolder nothing])) match [
+            $true {GoneChoice [$dialog nothing]},
+            $false {
+              ($gotFolder in event) match [
+                $none {GoneChoice [$nothing nothing]},
+                $some {
+                  _ match [
+                    $answer {GoneChoice [$folder (folder written as _)]},
+                    $closed {GoneChoice [$nothing nothing]},
+                    $missing {GoneChoice [$folder [$failed (FolderProblem [$noDialog nothing])]]}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {Session $session after FolderProblem $problem} Session {
+  session $labels → labels.
+  problem match [
+    $notWhole {labels $folderNotWhole},
+    $unclear {labels $folderUnclear},
+    $inside {labels $folderInside},
+    $noDialog {labels $noFolderDialog}
+  ]; session still without its files because _
+}.
+
+core {Session $session still without its files because U8String $problem} Session {
+  (session $screen) match [
+    $gone {session with [$screen (Screen [$gone (_ with [$problem problem])])]},
+    [$starting, $refused, $ready, $elsewhere, $held] {session}
+  ]
+}.
+
+core {Device $device opening WorkspaceId $id} Device {device with [$known ((device $known) opening id)]}.
+
+# The folder is the new place of the workspace whose files are away, unless the list has the folder as another one.
+core {Device $device with the workspace in DataFolder $folder} Device {
+  device $known → known.
+  (workspace of known in folder) match [
+    $some {device opening (_ $id)},
+    $none {device with [$known (known with its open one in folder)]}
+  ]
+}.
+
+# The person chooses among the workspaces that the page shows.
+core {Device $device as Session $session shows it} Device {
+  (session $screen) match [
+    $gone {device with [$known (_ $known)]},
+    [$starting, $refused, $ready, $elsewhere, $held] {device}
+  ]
+}.
+
+core {text of the list of Device $device} U8String {(start of a file with (json from (device $known)) holding "workspaces") $text}.
+
+core {no workspace in DataFolder $folder in Session $session} U8String {[(session $labels) $noWorkspaceThere, U8String of folder] separated by ""}.
+
+core {title of the dialog in Session $session} U8String {(session $labels) $openFolder}.
+
+core {value of (Found of Device) $known} Device {known $value}.
+
+# The list with the choice is on the disk before the page shows it, so the next start opens the same workspace.
+shell {
+  Session $session opening Device $device after the choice with Owner $last in Home $home on (Page of AppEvent) $page at Moment $now
+} Session {
+  session with device in (home after last) after (last $claimed) telling nothing on page at now → opened.
+  (problem of opened) match [
+    $some {session still without its files because _},
+    $none {
+      (save (text of the list of device) in (device file (SavedFile [$workspaces nothing]) of home)) match [$saved {opened}, $failed {session still without its files because _}]
+    }
+  ]
+}.
+
+shell {
+  Session $session choosing in AppEvent $event with Owner $last in Home $home on (Page of AppEvent) $page at Moment $now
+} Session {
+  (choice in event) match [
+    $nothing {session},
+    $dialog {
+      async {
+        send (folder answer (ask the first of (programs for a folder with the title (title of the dialog in session)))) to page.
+      }.
+      session
+    },
+    $known {
+      session opening (((value of (device of home at now)) as session shows it) opening _) after the choice with last in home on page at now
+    },
+    $folder {
+      _ match [
+        $failed {session after _},
+        $succeeded {
+          _ → folder.
+          (existence of (file for (workspace file) in folder)) match [
+            $failed {session still without its files because (_ $message)},
+            $succeeded {
+              _ match [
+                $false {session still without its files because (no workspace in folder in session)},
+                $true {
+                  session opening (((value of (device of home at now)) as session shows it) with the workspace in folder) after the choice with last in home on page at now
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
 # --- Deleted workspaces ---
 
 core {deleted workspaces of Session $session after AppEvent $event} (List of KnownWorkspace) {
@@ -1292,7 +1441,7 @@ core {deleted workspaces of Session $session after AppEvent $event} (List of Kno
       _ → app.
       (isTime and ((app $problem) equals nothing)) match [$true {deleted ones of ((app $device) $known)}, $false {[]}]
     },
-    [$starting, $refused, $elsewhere, $held] {[]}
+    [$starting, $refused, $gone, $elsewhere, $held] {[]}
   ]
 }.
 

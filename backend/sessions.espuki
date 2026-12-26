@@ -5,7 +5,7 @@ import "labels.espuki" only [{english labels}, Labels].
 
 import "spoken_languages.espuki" only [{labels of _}, LanguageWords, {language of _}, {english}, Language].
 
-import "known_workspaces.espuki" only [DataFolder].
+import "known_workspaces.espuki" only [KnownWorkspaces, DataFolder].
 
 import "html/html.espuki" only [{Html of _}, {no html}].
 
@@ -13,10 +13,15 @@ import "state.espuki".
 
 import "tree_view.espuki" only [{tree of _}].
 
+# The workspace whose files are away, among the ones that the person has, and why another choice did not open.
+Struct [$known KnownWorkspaces, $problem U8String?] → GoneFiles.
+
 Sum [
   $starting Nothing,
   $ready App,
   $refused U8String,
+  # The files of the workspace are not where they were, so the person chooses another one or its folder.
+  $gone GoneFiles,
   # Another page has the workspace now, or has it with changes that it could not save.
   $elsewhere Nothing,
   $held Nothing
@@ -68,7 +73,7 @@ core {tree of Session $session is the one of App $app after AppEvent $event} Boo
       _ → drawn.
       ((drawn $changes) equals (app $changes)) and (((number of unread reminders in drawn) equals (number of unread reminders in app)) and ((open view in drawn) equals (open view in app)))
     },
-    [$starting, $refused, $elsewhere, $held] {false}
+    [$starting, $refused, $gone, $elsewhere, $held] {false}
   ])
 }.
 
@@ -99,6 +104,12 @@ core {
   ]
 }.
 
+core {
+  session NaturalNumber $number without the files of KnownWorkspaces $known after U8String? $problem in LanguageWords? $words
+} Session {
+  (session number refused because "" in words) with [$screen (Screen [$gone (GoneFiles [$known known, $problem problem])])]
+}.
+
 core {Session $session refused because U8String $problem} Session {
   session with [$screen (Screen [$refused problem]), $folder nothing, $tree (no html)]
 }.
@@ -115,7 +126,7 @@ core {Session $session as the owner after Owner $before} Owner {
     $number (session $number),
     $isUnsaved ((session $screen) match [
       $ready {(_ $problem) has a value},
-      [$starting, $refused, $elsewhere, $held] {false}
+      [$starting, $refused, $gone, $elsewhere, $held] {false}
     ]),
     $claimed ((session $folder) match [
       $none {claimed},

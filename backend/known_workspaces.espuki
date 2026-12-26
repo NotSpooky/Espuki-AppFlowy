@@ -29,8 +29,8 @@ Struct [
   $hasStarted Boolean
 ] → KnownWorkspace.
 
-# The first workspace and the other ones, and which one is open. The base is the folder with this list, where the app also
-# makes the folders of new workspaces. A workspace that the person deleted stays here until its files are gone, also when the
+# The first workspace and the other ones, and which one is open. The base is the folder with this list when the app wrote it, where
+# the app also makes the folders of new workspaces, so the app knows when somebody moved it. A workspace that the person deleted stays here until its files are gone, also when the
 # computer stops in the middle, and nobody sees it.
 Struct [
   $base DataFolder,
@@ -50,6 +50,33 @@ core {only the workspace in DataFolder $folder} KnownWorkspaces {
     $hasStarted false
   ] → first.
   KnownWorkspaces [$base folder, $first first, $others [], $open (first $id), $deleted []]
+}.
+
+# A folder that was in another one, after that one moved.
+core {DataFolder $folder after DataFolder $before moved to DataFolder $after} DataFolder {
+  (folder is inside before) match [
+    $false {folder},
+    $true {
+      U8String of folder; split by "/" → steps.
+      (data folder at (([U8String of after] followed by (steps without first (length of ((U8String of before) split by "/")))) separated by "/"))!
+    }
+  ]
+}.
+
+# The list when its own folder is at a place: a person can move or rename the folder of the app, or bring it to another computer. The
+# workspaces inside it moved with it, and the ones in other places did not.
+core {KnownWorkspaces $known beside DataFolder $base} KnownWorkspaces {
+  known $base → before.
+  (before equals base) match [
+    $true {known},
+    $false {
+      known with [
+        $base base,
+        $first ((known $first) with [$folder (((known $first) $folder) after before moved to base)]),
+        $others ((known $others) map {_ with [$folder ((_ $folder) after before moved to base)]})
+      ]
+    }
+  ]
 }.
 
 core {all of KnownWorkspaces $known} (List of KnownWorkspace) {[known $first] followed by (known $others)}.
