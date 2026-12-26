@@ -47,6 +47,21 @@ const tests = {
     });
   },
 
+  async 'should put a table inside a list'() {
+    await inPage(async (page, writer) => {
+      writer.type('- Fruit');
+      writer.press('Enter');
+      writer.press('Tab');
+      writer.type('Prices/table');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Table'), 'the menu');
+      writer.press('Enter');
+      const table = (cell) => `b Fruit\n  b Prices\n  table 160 160\n    row\n      cell\n        p${cell}\n      cell\n        p\n    row\n      cell\n        p\n      cell\n        p`;
+      await page.until(() => page.plain() === table(''), 'the table in the list');
+      writer.type('Apple');
+      await page.until(() => page.plain() === table(' Apple'), 'the text of the first cell');
+    });
+  },
+
   async 'should write a formula in its dialog, and show what is wrong with one'() {
     await inPage(async (page, writer) => {
       writer.type('/formula');

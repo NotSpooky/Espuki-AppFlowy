@@ -192,8 +192,8 @@ core {role of BlockContent $content} BlockRole {
 
 core {BlockContent $content is a cell} Boolean {(role of content) equals (BlockRole [$cell nothing])}.
 
-# Whether a block can be inside another one, or at the top of the document. A table is not inside another table or some
-# columns inside others, as in the original.
+# Whether a block can be inside another one, or at the top of the document. A table can be inside a list or a quote, but not
+# inside another table, and columns only are at the top, as in the original.
 core {BlockContent? $around can hold BlockContent $content} Boolean {
   role of content → inner.
   inner match [[$plain, $holder] {true}, [$table, $columns, $row, $cell, $column] {false}] → isFree.
@@ -204,12 +204,11 @@ core {BlockContent? $around can hold BlockContent $content} Boolean {
     $some {
       (role of _) match [
         $plain {false},
-        $holder {isFree},
+        [$holder, $column] {isFree or (inner equals (BlockRole [$table nothing]))},
         $table {inner equals (BlockRole [$row nothing])},
         $row {inner equals (BlockRole [$cell nothing])},
         $cell {isFree},
-        $columns {inner equals (BlockRole [$column nothing])},
-        $column {isFree or (inner equals (BlockRole [$table nothing]))}
+        $columns {inner equals (BlockRole [$column nothing])}
       ]
     }
   ]
