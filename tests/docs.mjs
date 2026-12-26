@@ -1,6 +1,6 @@
 // Checks that the documents still describe the repository: the files that they name exist, every file of the code is in
-// PROJECT_STRUCTURE.md, each contract has a row there and at least two files, COVERAGE.md says how much each language has, and each sign
-// and icon of the app has a drawing.
+// PROJECT_STRUCTURE.md, each contract has a row there and at least two files, COVERAGE.md says how much each language has, each sign
+// and icon of the app has a drawing, and the script of the page is the one of the library.
 //
 //   node tests/docs.mjs
 
@@ -65,6 +65,11 @@ const icons = JSON.parse(`"${/"([^"]+)"/.exec(read('backend/icon_names.espuki').
 });
 const symbols = [...read('ui/icons.svg').matchAll(/<symbol id="([^"]+)"/g)].map(([, id]) => id);
 if (icons.join() !== symbols.join()) problems.push('ui/icons.svg does not have the icons of backend/icon_names.espuki. Run tools/icons.mjs.');
+
+// The window opens the page from the files of `ui`, so the script of the library is there too.
+const [, script] = /U8String \{\n {2}"(.*)"\n\}\./s.exec(read('.espuki/libraries/html/client.espuki'));
+const escapes = { n: '\n', t: '\t', r: '\r' };
+if (script.replace(/\\(.)/gs, (_, letter) => escapes[letter] ?? letter) !== read('ui/client.js')) problems.push('ui/client.js is not the `client script` of the library in libraries.espuki.');
 
 const tagged = new Map();
 for (const file of files) for (const [, name] of read(file).matchAll(/@contract ([\w-]+)/g)) tagged.set(name, new Set(tagged.get(name)).add(file));

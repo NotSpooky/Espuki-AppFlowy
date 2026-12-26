@@ -6,6 +6,9 @@
 # It needs Node.js 24 or newer. It does not build the window (`src-tauri`), which needs the libraries of Tauri.
 espuki=${1:-${ESPUKI:-espuki}}
 cd "$(dirname "$0")/.." || exit 1
+for library in $(sed -n 's/^library "\([^"]*\)" .*/\1/p' libraries.espuki); do
+  [ -f ".espuki/libraries/$library.files" ] || { echo "The library $library is not here. Run: $espuki library fetch ."; exit 1; }
+done
 results=$(mktemp -d) || exit 1
 trap 'rm -rf "$results"' EXIT
 # The files of the tests go away with the results.
@@ -26,8 +29,6 @@ check_scripts() {
 check_format() {
   status=0
   for file in backend/*.espuki tests/*.espuki tests/tools/*.espuki tests/proofs/*.espuki tools/*.espuki; do
-    # This one is a copy of the library.
-    [ "$file" = backend/tauri.espuki ] && continue
     "$espuki" format "$file" | cmp -s - "$file" || { echo "Run espuki format on $file."; status=1; }
   done
   return $status

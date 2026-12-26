@@ -1,6 +1,6 @@
 //! Compiles the backend with `espuki build` into the folder `binaries`, where Tauri takes it from
 //! (`externalBin` in `tauri.conf.json`), and prepares the window. The variable `ESPUKI` can name
-//! another compiler than the `espuki` in the PATH.
+//! another compiler than the `espuki` in the PATH. The backend needs the libraries of `libraries.espuki`.
 
 use std::path::Path;
 use std::process::Command;
@@ -12,6 +12,7 @@ fn cargo_variable(name: &str) -> String {
 
 fn main() {
   println!("cargo::rerun-if-changed=../backend");
+  println!("cargo::rerun-if-changed=../libraries.espuki");
   println!("cargo::rerun-if-env-changed=ESPUKI");
   let target = cargo_variable("TARGET");
   assert_eq!(target, cargo_variable("HOST"), "espuki builds programs only for the system that it runs on");
@@ -22,7 +23,10 @@ fn main() {
     .arg(&built)
     .status()
     .unwrap_or_else(|failure| panic!("Could not start the compiler {}: {failure}", compiler.display()));
-  assert!(status.success(), "espuki could not build the backend ({status})");
+  assert!(
+    status.success(),
+    "espuki could not build the backend ({status}). A new clone needs `espuki library fetch .` in the folder of the repository first"
+  );
   let bundled = format!("binaries/{}-backend-{target}", cargo_variable("CARGO_PKG_NAME"));
   let contents = std::fs::read(&built).expect("espuki wrote the backend");
   // Cargo runs this script again after a change of the file, so it changes only with the backend.

@@ -1,7 +1,13 @@
 # Commands
 
-Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `6d96102`
+Run them from the folder of the repository. `espuki` is the compiler. This version needs the one of the commit `f86be66`
 of Espuki, or a newer one.
+
+## Libraries
+
+- `espuki library fetch .`: copies the libraries of `libraries.espuki`, which a new clone needs before everything else.
+- `espuki library add . html <address> <commit>`: takes another version of the components, and `tauri` the one of the window.
+  `ui/client.js` has to be the one of the same version of the components, which `node tests/docs.mjs` checks.
 
 ## Check
 

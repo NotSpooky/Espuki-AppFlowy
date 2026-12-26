@@ -276,12 +276,14 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `cell_view.espuki` | What a cell shows and what writes in it |
 | `row_view.espuki` | The page of a row |
 | `panels_view.espuki` | The panels of fields, filters, sorts, groups, rows and views |
-| `tauri.espuki` | The messages of the window, a copy from espuki-tauri |
-| `backend/html` | The components, a copy of espuki-html |
 
 `app.espuki`, `clock.espuki`, `files.espuki`, `sites.espuki`, `site_errands.espuki`, `serving.espuki`, `browser.espuki` and `window.espuki` have shell functions, and
 `places.espuki` an input function. The other files of the app only have core functions, which know nothing about
 windows, processes or paths.
+
+The file `libraries.espuki` names two libraries of other repositories and the version of each one: `html`, the components of
+espuki-html, and `tauri`, the messages of the window from espuki-tauri. `espuki library fetch .` copies them to
+`.espuki/libraries`, which is not part of this repository, and an import such as `"html:html.espuki"` uses them.
 
 ## ui (the page)
 
@@ -322,7 +324,7 @@ windows, processes or paths.
 | `code.css` | The colors of the parts of code, for the light and dark themes |
 | `signs.css` | The drawings of the signs, in the color of the text |
 | `formulas.css` | How formulas look. Its font is `ui/fonts/STIXTwoMath-Regular.woff2`, STIX Two Math v2.13b171 of https://github.com/stipub/stixfonts, not changed. Its license, the SIL Open Font License 1.1, is `ui/fonts/OFL.txt` |
-| `client.js` | The page of espuki-html, a copy |
+| `client.js` | The page of the library `html`, a copy for the window, which `tests/docs.mjs` compares with the one of the library |
 | `index.html`, `main.js` | The page in the window |
 | `favicon.ico` | The icon of the window, for the tab of a browser |
 | `espuki.js` | The messages with the window, a copy from espuki-tauri |

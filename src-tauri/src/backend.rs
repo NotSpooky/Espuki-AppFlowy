@@ -4,7 +4,7 @@
 //! Each message is a line with three parts and a tab between each two. The window sends the number
 //! of a request, its command and its JSON value. The backend writes `answer` or `refusal`, the number
 //! of the request and a JSON text, or `event`, the name of the event and a JSON text. The library
-//! `backend/tauri.espuki` reads and writes the same lines, so a change here needs one there.
+//! `tauri.espuki` reads and writes the same lines, so a change here needs one there.
 
 use std::collections::HashMap;
 use std::future::poll_fn;

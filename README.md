@@ -17,16 +17,20 @@ features of the original and their state here, what is different on purpose, and
 You need the `espuki` compiler and clang.
 
 ```sh
+espuki library fetch .
 espuki build backend/browser.espuki appflowy
 ./appflowy
 ```
+
+The first line copies the libraries of `libraries.espuki` to `.espuki`. A new clone needs it once, and again after a change of that file.
 
 It prints an address with a key, which only works on this computer. `New page` adds a document. The `+` beside `Workspace`
 also offers a grid, a board, a calendar, a space, or a file (Markdown, text, HTML, CSV, or a ZIP file of Notion). The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
 
 ## Open it in its window
 
-You also need Rust and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/).
+You also need Rust and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). A new clone needs
+`espuki library fetch .` first, as above.
 
 ```sh
 cd src-tauri
