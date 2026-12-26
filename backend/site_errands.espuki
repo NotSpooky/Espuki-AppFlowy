@@ -1,0 +1,164 @@
+# What a person can want from a site, and what comes back: for now the preview of a link. The state gives an errand only after an
+# action of the person, and the answer comes later as an event.
+
+import "identifiers.espuki" only [BlockId].
+
+import "json" only [{text of _}, {members of _}, Json, {json value of _}].
+
+import "optionals" only [{_ or _}].
+
+import "site_addresses.espuki" only [SiteAddress, {site address in _}, {text of _}].
+
+import "site_answers.espuki" only [SiteAnswer, SiteRequest, {_ of _}].
+
+import "site_pages.espuki" only [
+  PageDescription,
+  {description of the page _ at _},
+  {_ of at most _ letters},
+  {letters of a page _}
+].
+
+import "sites.espuki" only [SiteNetwork, SiteProblem, {ask _ on _}, {site answer}].
+
+import "streams" only [{byte list}].
+
+import "texts" only [{lowercase of _}, {_ has the text _}].
+
+Sum [$preview (Struct [$block BlockId, $address SiteAddress])] → SiteErrand.
+
+# What a page said about itself, with the bytes of its image, or why the image did not come.
+Struct [$description PageDescription, $image (byte list)?, $imageProblem SiteProblem?] → SitePreview.
+
+Sum [
+  $preview (Struct [$block BlockId, $host U8String, $result (Result of SitePreview or SiteProblem)])
+] → SiteNews.
+
+# --- Previews ---
+
+# The start of a page says what the page is, so a long one ends there.
+core {page request to SiteAddress $address} SiteRequest {
+  SiteRequest [$address address, $limit 1500000, $isPartEnough true, $secret nothing]
+}.
+
+core {image request to SiteAddress $address} SiteRequest {
+  SiteRequest [$address address, $limit 10000000, $isPartEnough false, $secret nothing]
+}.
+
+# YouTube describes a video at another address, as the original asks it.
+core {SiteAddress $address is of youTube} Boolean {
+  ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"] contains (address $host)
+}.
+
+core {address of the description of SiteAddress $address} SiteAddress {
+  (address is of youTube) match [
+    $false {address},
+    $true {
+      # What an address has for itself goes as the number of its letter.
+      (text of address) split by "%"; separated by "%25" → escaped.
+      escaped split by "&"; separated by "%26" → value.
+      value split by "#"; separated by "%23" → safe.
+      safe split by "+"; separated by "%2B" → whole.
+      (site address in (["https://www.youtube.com/oembed?format=json&url=", whole] separated by ""))!
+    }
+  ]
+}.
+
+core {type of SiteAnswer $answer} U8String {lowercase of ("content-type" of (answer $head))}.
+
+# A text of an answer in JSON, by the name of its member.
+core {text at U8String $name in Json $object} U8String? {
+  (members of object) match [
+    $none {nothing},
+    $some {(_ at name) match [$none {nothing}, $some {text of _}]}
+  ]
+}.
+
+core {(U8String?) $text cut at NaturalNumber $count letters} U8String? {text match [$none {nothing}, $some {_ of at most count letters}]}.
+
+core {description of a video in SiteAnswer $answer} PageDescription {
+  (json value of (letters of a page (answer $bytes))) match [
+    $failed {no description},
+    $succeeded {
+      _ → facts.
+      # The title of the video, who made it, and the address of its image.
+      PageDescription [
+        $title ((text at "title" in facts) cut at 300 letters),
+        $description ((text at "author_name" in facts) cut at 300 letters),
+        $siteName "YouTube",
+        $image ((text at "thumbnail_url" in facts) match [$none {nothing}, $some {site address in _}])
+      ]
+    }
+  ]
+}.
+
+core {no description} PageDescription {
+  PageDescription [$title nothing, $description nothing, $siteName nothing, $image nothing]
+}.
+
+# Another kind of file, such as a PDF, says nothing about itself here.
+core {description in SiteAnswer $answer} PageDescription {
+  type of answer → kind.
+  (kind has the text "json") match [
+    $true {description of a video in answer},
+    $false {
+      ((kind has the text "html") or (kind equals "")) match [
+        $true {description of the page (answer $bytes) at (answer $address)},
+        $false {no description}
+      ]
+    }
+  ]
+}.
+
+core {image address in PageDescription $description} SiteAddress? {description $image}.
+
+core {preview with PageDescription $description and ((site answer)?) $image} (Result of SitePreview or SiteProblem) {
+  image match [
+    $none {SitePreview [$description description, $image nothing, $imageProblem nothing]},
+    $some {
+      _ match [
+        $failed {SitePreview [$description description, $image nothing, $imageProblem _]},
+        $succeeded {
+          SitePreview [$description description, $image (_ $bytes), $imageProblem nothing]
+        }
+      ]
+    }
+  ] → preview.
+  [$succeeded preview]
+}.
+
+core {no preview because SiteProblem $problem} (Result of SitePreview or SiteProblem) {[$failed problem]}.
+
+core {nothing asked} (site answer)? {nothing}.
+
+core {asked (site answer) $given} (site answer)? {given}.
+
+shell {preview of SiteAddress $address on SiteNetwork $network} (Result of SitePreview or SiteProblem) {
+  ask (page request to (address of the description of address)) on network; match [
+    $failed {no preview because _},
+    $succeeded {
+      description in _ → description.
+      (image address in description) match [$none {nothing asked}, $some {asked (ask (image request to _) on network)}] → image.
+      preview with description and image
+    }
+  ]
+}.
+
+# --- All the errands ---
+
+core {
+  news of the preview at BlockId $block from SiteAddress $address (Result of SitePreview or SiteProblem) $result
+} SiteNews {SiteNews [$preview [$block block, $host (address $host), $result result]]}.
+
+core {block of the preview (Struct [$block BlockId, $address SiteAddress]) $wanted} BlockId {wanted $block}.
+
+core {address of the preview (Struct [$block BlockId, $address SiteAddress]) $wanted} SiteAddress {wanted $address}.
+
+shell {news of SiteErrand $errand on SiteNetwork $network} SiteNews {
+  errand match [
+    $preview {
+      _ → wanted.
+      preview of (address of the preview wanted) on network → result.
+      news of the preview at (block of the preview wanted) from (address of the preview wanted) result
+    }
+  ]
+}.

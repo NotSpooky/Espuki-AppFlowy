@@ -1,0 +1,85 @@
+# What the program sends to a site, and how the bytes of the answer come together, in any pieces that the network makes of them.
+import "algorithms" only [{chunks of _ by _}].
+
+import "../backend/site_addresses.espuki" only [{site address in _}].
+
+import "../backend/site_answers.espuki".
+
+import "optionals" only [{_ or _}].
+
+import "streams" only [{text from _}, {utf8 bytes of _}].
+
+import "tools/cases.espuki".
+
+core {
+  request of at most NaturalNumber $limit when a part is enough Boolean $isPartEnough
+} SiteRequest {
+  SiteRequest [
+    $address (site address in "https://example.com/a?b")!,
+    $limit limit,
+    $isPartEnough isPartEnough,
+    $secret nothing
+  ]
+}.
+
+core {told AnswerProgress $progress} U8String {
+  progress match [
+    $more {"more"},
+    $wrong {_ match [$garbled {"garbled"}, $tooLarge {"too large"}]},
+    $whole {
+      _ → answer.
+      [
+        U8String of ((answer $head) $status),
+        "content-type" of (answer $head),
+        (text from (answer $bytes)) or "no text"
+      ] separated by "|"
+    }
+  ]
+}.
+
+# The answer when some bytes come in pieces of a size, and then the site closes the connection or not.
+core {
+  answer U8String $sent in pieces of NaturalNumber $size for SiteRequest $request when the site closes Boolean $closes
+} U8String {
+  (chunks of (utf8 bytes of sent) by size) fold from (AnswerProgress [$more (nothing from (request $address) yet)]) {
+    _ → step.
+    (step $accumulated) match [$more {_ after (step $item) for request}, [$whole, $wrong] {step $accumulated}]
+  } → last.
+  last match [
+    $more {closes match [$true {told (_ after nothing for request)}, $false {"more"}]},
+    [$whole, $wrong] {told last}
+  ]
+}.
+
+core {the same in every size U8String $sent when the site closes Boolean $closes} U8String {
+  request of at most 1000 when a part is enough false → request.
+  [1, 2, 3, 7, 1000] map {
+    answer sent in pieces of (NaturalNumber of _)! for request when the site closes closes
+  } → all.
+  (all all {_ equals (all at 0)}) match [$true {all at 0}, $false {all separated by " / "}]
+}.
+
+core {cases} (List of Case) {
+  request of at most 1000 when a part is enough false → usual.
+  [
+    it should "say nothing about the app, the person or the computer" giving ((text from (bytes of usual)) or "") as "GET /a?b HTTP/1.1\r\nHost: example.com\r\nUser-Agent: Mozilla/5.0 (compatible)\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",
+    it should "send a key in one line" giving ((text from (bytes of (usual with [$secret (key "abcDEF123-_" of an application)]))) or "") as "GET /a?b HTTP/1.1\r\nHost: example.com\r\nUser-Agent: Mozilla/5.0 (compatible)\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\nAuthorization: Client-ID abcDEF123-_\r\nAccept-Version: v1\r\n\r\n",
+    it should "take no key with other letters" giving ((["", "short", "with a space", "abcdefghijk\r\nHost: other", "abcdéfghijkl"] map {(key _ of an application) match [$none {"no"}, $some {"key"}]}) separated by " ") as "no no no no no",
+    it should "end at the length of the head" giving (the same in every size "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\nhello" when the site closes false) as "200|text/html|hello",
+    it should "leave out what comes after the length" giving (answer "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello and more" in pieces of 1000 for usual when the site closes false) as "200||hello",
+    it should "end when the site closes the connection" giving (the same in every size "HTTP/1.0 404 Not Found\r\ncontent-type:text/plain\r\n\r\nhello" when the site closes true) as "404|text/plain|hello",
+    it should "not take an answer that ends too soon" giving (the same in every size "HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nhello" when the site closes true) as "garbled",
+    # The example of RFC 9112, 7.1, in Wikipedia's words.
+    it should "join the pieces that have their length" giving (the same in every size "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nWiki\r\n5;name=x\r\npedia\r\nE\r\n in\r\n\r\nchunks.\r\n0\r\n\r\n" when the site closes false) as "200||Wikipedia in\r\n\r\nchunks.",
+    it should "not end where a piece has the letters of the end" giving (the same in every size "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n7\r\na0\r\n\r\nb\r\n0\r\n\r\n" when the site closes false) as "200||a0\r\n\r\nb",
+    it should "not take pieces without the last one" giving (the same in every size "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nWiki\r\n" when the site closes true) as "garbled",
+    it should "not take a piece without a length" giving (the same in every size "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nWiki\r\n0\r\n\r\n" when the site closes true) as "garbled",
+    it should "not take a length that no memory has" giving (the same in every size "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nfffffffffffffffff\r\nx\r\n0\r\n\r\n" when the site closes true) as "garbled",
+    it should "not take what is no answer of HTTP" giving (the same in every size "SSH-2.0-OpenSSH\r\n\r\n" when the site closes true) as "garbled",
+    it should "stop at an answer that is too large" giving (answer "HTTP/1.1 200 OK\r\n\r\n0123456789" in pieces of 4 for (request of at most 6 when a part is enough false) when the site closes true) as "too large",
+    it should "take the start of an answer when that is enough" giving (answer "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n0123456789" in pieces of 42 for (request of at most 2 when a part is enough true) when the site closes false) as "200||012",
+    it should "take the start of the pieces when that is enough" giving (answer "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nA\r\n0123456789\r\n0\r\n\r\n" in pieces of 53 for (request of at most 2 when a part is enough true) when the site closes false) as "200||012"
+  ]
+}.
+
+shell {main} Nothing {check (cases).}.

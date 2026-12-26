@@ -1,5 +1,7 @@
 # The menus of a block: what to do with it, its kind, how it looks, and what only some kinds have, such as the icon of a
 # callout, the language of some code, and the rows and columns of a table. Everything here also works with a finger.
+import "site_panels.espuki" only [{actions for _ of _ as _ in _}, {actions for _ of _ in _}].
+
 import "rich_text.espuki" only [BackgroundColor].
 
 import "icon_picker.espuki" only [{_ with _ and _ removing _ in _ doing _}].
@@ -35,7 +37,7 @@ import "types" only [{_ in _}].
 
 import "document.espuki" only [{around _ in _}, {_ of _}].
 
-import "kinds.espuki" only [{choices to turn into in _}].
+import "kinds.espuki" only [SiteKind, {choices to turn into in _}].
 
 import "block_tables.espuki" only [{id of the cell at _ in _}, {shape of _ in _}, {spot of _ in _}, TableChange].
 
@@ -107,7 +109,29 @@ core {
   chosen $content → content.
   look choices of content → looks.
   (written part of content) match [$none {nothing}, $some {(_ $kind)}] → (TextKind?) kind.
+  content match [
+    $bookmark {actions for _ of block in labels},
+    $video {actions for _ of block as (SiteKind [$video nothing]) in labels},
+    [
+      $written,
+      $divider,
+      $formula,
+      $image,
+      $gallery,
+      $file,
+      $outline,
+      $page,
+      $database,
+      $linked,
+      $columns,
+      $column,
+      $table,
+      $row,
+      $cell
+    ] {[]}
+  ] → own.
   panel called (labels $blockActions) as "for-block" around [
+    ($ul [] own) when ((length of own) greater than 0),
     $ul [] [
       block action (labels $delete) shown as "🗑" doing (EditorCommand [$remove block]),
       block action (labels $duplicate) shown as "⧉" doing (EditorCommand [$duplicate block]),
@@ -152,6 +176,8 @@ core {alignment of BlockContent? $content} Alignment? {
           $formula,
           $gallery,
           $file,
+          $bookmark,
+          $video,
           $outline,
           $page,
           $database,

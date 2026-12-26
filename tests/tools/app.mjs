@@ -187,9 +187,9 @@ export async function inMenu(page, name, action) {
 
 // Opens the app with a new empty page, does something there, and checks that a new page of the browser gets from the disk
 // what this one shows.
-export async function inNewPage(program, act, options) {
+export async function inNewPage(program, act, { variables, reopen = async () => {}, ...options } = {}) {
   const folder = await newFolder();
-  const app = await start(program, folder);
+  const app = await start(program, folder, variables);
   const shown = await openPage(app.line.replace('Open ', ''), options);
   await shown.until(() => shown.outline().startsWith('h1 Welcome'), 'the first page');
   await shown.add();
@@ -200,12 +200,13 @@ export async function inNewPage(program, act, options) {
     await shown.leave();
     const before = withoutCaret(shown.outline());
     await app.stop();
-    const again = await start(program, folder);
+    const again = await start(program, folder, variables);
     const reopened = await openPage(again.line.replace('Open ', ''));
     await reopened.until(() => reopened.outline() !== '', 'the page after the app started again');
     // The program draws the parts of the document in a second answer.
     await reopened.settled();
     assert.equal(withoutCaret(reopened.outline()), before);
+    await reopen(reopened);
     reopened.close();
     await again.stop();
   } finally {
@@ -410,9 +411,9 @@ export function outline(node, margin = '') {
 
 // Runs the tests of an object, each one in a process of its own and some at the same time, and gives whether all of them
 // passed. The process of a test gets its name after the other arguments.
-export async function runTests(tests) {
+export async function runTests(tests, { programs = 1 } = {}) {
   const { argv, execPath } = process;
-  const chosen = argv[3];
+  const chosen = argv[2 + programs];
   if (chosen in tests) {
     await tests[chosen]();
     return true;
@@ -421,7 +422,7 @@ export async function runTests(tests) {
   const failed = [];
   const work = async () => {
     for (let name = left.shift(); name !== undefined; name = left.shift()) {
-      const child = spawn(execPath, [argv[1], argv[2], name], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawn(execPath, [...argv.slice(1, 2 + programs), name], { stdio: ['ignore', 'pipe', 'pipe'] });
       let output = '';
       for (const stream of [child.stdout, child.stderr]) stream.on('data', (part) => { output += part; });
       const status = await new Promise((resolve) => { child.on('close', resolve); });

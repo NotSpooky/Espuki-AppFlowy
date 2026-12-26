@@ -1,0 +1,53 @@
+# The sites of the tests: their names lead to a server of this computer (`sites.mjs`), and no name here is looked up.
+import "optionals" only [{_ or _}].
+
+import "../../backend/sites.espuki" only [SiteNetwork].
+
+import "maps" only [{last value for each key in _}].
+
+import "streams" only [{port number}].
+
+core {site U8String $name at (List of U8String) $addresses} (Struct [$key U8String, $value (List of U8String)]) {[$key name, $value addresses]}.
+
+core {names of the sites} (Map [$key U8String, $value (List of U8String)]) {
+  last value for each key in [
+    site "example.com" at ["93.184.215.14"],
+    site "www.example.com" at ["2606:4700::1", "93.184.215.14"],
+    site "video.example.com" at ["93.184.215.14"],
+    site "www.youtube.com" at ["93.184.215.14"],
+    site "fonts.googleapis.com" at ["93.184.215.14"],
+    site "fonts.gstatic.com" at ["93.184.215.14"],
+    site "api.unsplash.com" at ["93.184.215.14"],
+    site "images.unsplash.com" at ["93.184.215.14"],
+    # A name that leads into a private network, and one that also does.
+    site "inside.example.com" at ["10.1.2.3", "::1", "127.0.0.1"],
+    site "both.example.com" at ["192.168.1.1", "93.184.215.14"]
+  ]
+}.
+
+core {sites at U8String? $written with the certificate U8String? $path} (Result of SiteNetwork) {
+  (written match [$none {nothing}, $some {Integer from _}]) → Integer? number.
+  number match [
+    $none {
+      [$failed (ValidationError [$message "SITES_PORT has the port of the server."])]
+    },
+    $some {
+      ((port number) of _) match [
+        [$overflow, $underflow] {[$failed (ValidationError [$message "SITES_PORT is no port."])]},
+        $value {
+          [
+            $succeeded (SiteNetwork [
+              $standIn [$names (names of the sites), $port _, $certificates (FilePath of (path or ""))]
+            ])
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+input {given sites} (Result of SiteNetwork) {
+  sites at (environment variable "SITES_PORT") with the certificate (environment variable "SITES_CERTIFICATE")
+}.
+
+shell {stand in sites} SiteNetwork {given sites; match [$failed {throw (_ $message)}, $succeeded {_}]}.

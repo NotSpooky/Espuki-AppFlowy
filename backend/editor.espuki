@@ -110,13 +110,15 @@ import "history.espuki".
 
 import "identifiers.espuki" only [{spot of _}, {whole page _}, PageSpot, BlockId, Names].
 
-import "kinds.espuki" only [{signs}, {letters of the sign _}, Sign, Choice].
+import "kinds.espuki" only [SiteKind, {signs}, {letters of the sign _}, Sign, Choice].
 
 import "markdown.espuki" only [{blocks in the markdown _}, {blocks in the plain text _}].
 
 import "pasted_pages.espuki" only [PagePart, {blocks in the page _}].
 
 import "rich_text.espuki" only [
+  {plain style},
+  {web address in _},
   {mention in the address _},
   {moment that _ names},
   {rich text of _},
@@ -251,6 +253,12 @@ Struct [$block BlockId, $isImage Boolean, $address U8String] → MediaPanel.
 # The images of a gallery, with the address of the next one while the person writes it.
 Struct [$block BlockId, $address U8String] → GalleryPanel.
 
+# The address of another site that a person writes for a block, and whether it is no address.
+Struct [$block BlockId, $kind SiteKind, $address U8String, $isWrong Boolean] → SitePanel.
+
+# An address that a person pasted, alone in its line.
+Struct [$block BlockId, $address LinkAddress] → PastedLink.
+
 # The letters of a text that are one link, and a mention of a day.
 Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber, $link LinkAddress] → LinkPlace.
 
@@ -288,6 +296,8 @@ Sum [
   $emojis U8String,
   $media MediaPanel,
   $gallery GalleryPanel,
+  $site SitePanel,
+  $pastedLink PastedLink,
   $formula OpenFormula
 ] → Panel.
 
@@ -310,6 +320,8 @@ Struct [
   # The pages and the blocks that the document names or named before. The page of the editor gets their names with the blocks.
   $named (List of PageSpot),
   $placed (List of BlockId),
+  # The blocks whose site the person wants to ask, until the app does it.
+  $asked (List of BlockId),
   # The code that the page shows, and its colors.
   $sights (List of CodeSight),
   $sheets (List of CodeSheet),
@@ -329,7 +341,17 @@ core {images of the gallery BlockId $block} Panel {Panel [$gallery (GalleryPanel
 core {block of Panel $panel} BlockId? {
   panel match [
     [$block, $blockKinds, $look, $table] {_},
-    [$icon, $languages, $media, $gallery, $linkMenu, $day, $formula] {_ $block},
+    [
+      $icon,
+      $languages,
+      $media,
+      $gallery,
+      $site,
+      $pastedLink,
+      $linkMenu,
+      $day,
+      $formula
+    ] {_ $block},
     [$nothing, $menu, $kinds, $colors, $letters, $link, $looks, $emojis] {nothing}
   ]
 }.
@@ -339,7 +361,7 @@ core {Panel $panel has its block in Document $document} Boolean {(block of panel
 # What stays open after a change of the document. The letters of a link and the places of a day and a formula may be others now.
 core {Panel $panel after a change to Document $document} Panel {
   panel match [
-    [$linkMenu, $day, $formula] {no panel},
+    [$linkMenu, $day, $pastedLink, $formula] {no panel},
     [
       $nothing,
       $menu,
@@ -356,7 +378,8 @@ core {Panel $panel after a change to Document $document} Panel {
       $table,
       $emojis,
       $media,
-      $gallery
+      $gallery,
+      $site
     ] {(panel has its block in document) match [$true {panel}, $false {no panel}]}
   ]
 }.
@@ -427,6 +450,7 @@ core {editor of Document $document with Names $names} Editor {
     $copy nothing,
     $named (((List of PageSpot) of []) with the ones of steps),
     $placed [],
+    $asked [],
     $sights [],
     $sheets [],
     $leaves false,
@@ -735,6 +759,12 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
         $gallery {
           closed putting (BlockContent [$gallery (Gallery [$images [], $isGrid false])]) in cut at block and opening {images of the gallery _} at now
         },
+        $site {
+          _ → kind.
+          (closed doing cut at now) with [
+            $panel (Panel [$site (SitePanel [$block block, $kind kind, $address "", $isWrong false])])
+          ]
+        },
         $formula {
           closed putting (BlockContent [$formula ""]) in cut at block and opening {Panel [$formula (OpenFormula [$block _, $at nothing, $tex ""])]} at now
         },
@@ -924,6 +954,30 @@ core {mentions in the addresses U8String $text} (List of Mention) {
   ((length of mentions) equals (length of lines)) match [$true {mentions}, $false {[]}]
 }.
 
+# The editor with a choice of how to show an address that is alone in the line of the caret, as in the original.
+core {Editor $editor offering the ways to show the address U8String $text} Editor {
+  draft of editor → draft.
+  (text begins with "http") match [$true {web address in text}, $false {nothing}] → (LinkAddress?) address.
+  (((address equals nothing) or ((draft $selection) equals nothing))) match [
+    $true {editor},
+    $false {
+      ((draft $selection)! $focus) $block → block.
+      (written block in draft) match [
+        $none {editor},
+        $some {
+          _ → written.
+          (((written $kind) equals (TextKind [$paragraph nothing])) and ((letters of (written $text)) equals text)) match [
+            $true {
+              editor opening (Panel [$pastedLink (PastedLink [$block block, $address address!])])
+            },
+            $false {editor}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
 # What a paste does: letters in code, a mention for the address of a block, a link on a selected text, or blocks.
 core {
   Draft $draft after pasting U8String $text or the page (List of PagePart) $page or the copy (List of BlockTree) $copy plainly Boolean $isPlain
@@ -945,8 +999,20 @@ core {
                   ((length of mentions) greater than 0) match [
                     $true {mentions map {new (paragraph written with (mention of _)) around []}},
                     $false {
-                      blocks in the page page → blocks.
-                      ((length of blocks) greater than 0) match [$true {blocks}, $false {blocks in the markdown text}]
+                      trimmed text → address.
+                      (address begins with "http") match [$true {web address in address}, $false {nothing}] → (LinkAddress?) alone.
+                      alone match [
+                        # An address alone is a link, whatever the page that it comes from calls it.
+                        $some {
+                          [
+                            new (paragraph written with (address styled as ((plain style) with [$link _]))) around []
+                          ]
+                        },
+                        $none {
+                          blocks in the page page → blocks.
+                          ((length of blocks) greater than 0) match [$true {blocks}, $false {blocks in the markdown text}]
+                        }
+                      ]
                     }
                   ]
                 }
@@ -1303,7 +1369,11 @@ core {
       ] → copy.
       editor turning a draft with {
         _ after pasting (pasted $text) or the page (pasted $page) or the copy copy plainly (pasted $isPlain)
-      } at now
+      } at now → after.
+      ((pasted $isPlain) or ((length of copy) greater than 0)) match [
+        $true {after},
+        $false {after offering the ways to show the address (trimmed (pasted $text))}
+      ]
     },
     $switched {
       _ → block.

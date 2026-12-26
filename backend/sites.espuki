@@ -1,0 +1,258 @@
+# Asks the sites of the internet, which only happens after an action of the person (`site_tasks` in `app.espuki`). Every request has
+# the encryption of the library, reaches only addresses of the internet, and has limits for its time, its size and how many times
+# a site can send it on.
+
+import "site_addresses.espuki" only [{_ is of the internet}, {_ sending to _}].
+
+import "site_answers.espuki" only [
+  AnswerProblem,
+  ArrivingAnswer,
+  SiteAnswer,
+  SiteRequest,
+  {_ after _ for _},
+  {_ of _},
+  {bytes of _},
+  {nothing from _ yet}
+].
+
+import "streams".
+
+import "time" only [TimeLimit, {result of _ within _ milliseconds}].
+
+# How the program finds a site. The app always uses the internet. The programs of the tests give names and a port of this computer,
+# with a certificate of their own, and everything else is the same for both.
+Sum [
+  $internet Nothing,
+  $standIn (Struct [
+    $names (Map [$key U8String, $value (List of U8String)]),
+    $port (port number),
+    $certificates FilePath
+  ])
+] → SiteNetwork.
+
+core {the internet} SiteNetwork {SiteNetwork [$internet nothing]}.
+
+# Why a site gave nothing: nobody knows its name, it is on this computer or in a private network, no connection, no encryption
+# that the app accepts, the number of a refusal, an answer that is late, too large or not of HTTP, too many other addresses, or an
+# address that the app does not ask.
+Sum [
+  $unknown Nothing,
+  $private Nothing,
+  $unreachable Nothing,
+  $weak U8String,
+  $refused NaturalNumber,
+  $late Nothing,
+  $tooLarge Nothing,
+  $garbled Nothing,
+  $lost Nothing
+] → SiteProblem.
+
+core {site answer} Type {Result of SiteAnswer or SiteProblem}.
+
+core {no answer because SiteProblem $problem} (site answer) {[$failed problem]}.
+
+core {most milliseconds} NaturalNumber {15000}.
+
+# So that one address without an answer leaves time for the next one.
+core {most milliseconds of a connection} NaturalNumber {4000}.
+
+core {most other addresses} NaturalNumber {5}.
+
+# --- The connection ---
+
+core {
+  names of U8String $host among (Map [$key U8String, $value (List of U8String)]) $names
+} (Result of (List of U8String) or SystemError) {(names at host) match [$none {[$succeeded []]}, $some {[$succeeded _]}]}.
+
+input {addresses of U8String $host on SiteNetwork $network} (Result of (List of U8String) or SystemError) {
+  network match [$internet {ip addresses of host}, $standIn {names of host among (_ $names)}]
+}.
+
+core {ones of the internet among (List of U8String) $addresses} (List of U8String) {first 4 of (addresses keep {_ is of the internet})}.
+
+shell {
+  connection to U8String $address at (port number) $sitePort on SiteNetwork $network
+} (Result of SystemStream or SystemError) {
+  network match [
+    $internet {connect to address at sitePort},
+    $standIn {connect to "127.0.0.1" at (_ $port)}
+  ]
+}.
+
+core {
+  connected (Result of (Result of SystemStream or SystemError) or TimeLimit) $ended
+} SystemStream? {
+  ended match [$failed {nothing}, $succeeded {_ match [$failed {nothing}, $succeeded {_}]}]
+}.
+
+core {rest of (List of U8String) $addresses} (List of U8String) {addresses without first 1}.
+
+# The first address that answers. Each one was checked, and the system does not look the name up again.
+shell {
+  connection to the first of (List of U8String) $addresses at (port number) $sitePort on SiteNetwork $network
+} SystemStream? {
+  (first of addresses) match [
+    $none {nothing},
+    $some {
+      _ → next.
+      async {connection to next at sitePort on network} → connecting.
+      (connected (result of connecting within (most milliseconds of a connection) milliseconds)) match [
+        $some {_},
+        $none {connection to the first of (rest of addresses) at sitePort on network}
+      ]
+    }
+  ]
+}.
+
+shell {encrypted SystemStream $stream for host U8String $host on SiteNetwork $network} (Result of SystemEncryption or SystemError) {
+  network match [
+    $internet {encrypt stream for host host},
+    $standIn {encrypt stream for host host trusting (_ $certificates)}
+  ]
+}.
+
+# --- The answer ---
+
+core {weak encryption SystemError $problem} SiteProblem {SiteProblem [$weak (message of problem)]}.
+
+core {unreachable} SiteProblem {SiteProblem [$unreachable nothing]}.
+
+core {problem of AnswerProblem $given} SiteProblem {
+  given match [
+    $garbled {SiteProblem [$garbled nothing]},
+    $tooLarge {SiteProblem [$tooLarge nothing]}
+  ]
+}.
+
+core {whole SiteAnswer $got} (site answer) {[$succeeded got]}.
+
+shell {
+  answer from SystemStream $stream after ArrivingAnswer $before for SiteRequest $request
+} (site answer) {
+  next bytes of stream; match [
+    $failed {no answer because (unreachable)},
+    $succeeded {
+      (before after _ for request) match [
+        $more {answer from stream after _ for request},
+        $whole {whole _},
+        $wrong {no answer because (problem of _)}
+      ]
+    }
+  ]
+}.
+
+shell {
+  answer for SiteRequest $request over SystemStream $stream on SiteNetwork $network
+} (site answer) {
+  (encrypted stream for host (host of request) on network) match [
+    # The library closes a connection without encryption.
+    $failed {no answer because (weak encryption _)},
+    $succeeded {
+      try {
+        write (bytes of request) to stream; match [
+          $failed {no answer because (unreachable)},
+          $succeeded {answer from stream after (nothing from (request $address) yet) for request}
+        ]
+      } finally {make sure to close stream.}
+    }
+  ]
+}.
+
+core {host of SiteRequest $request} U8String {(request $address) $host}.
+
+core {port of the site in SiteRequest $request} (port number) {(request $address) $port}.
+
+core {(List of U8String) $addresses has some} Boolean {(length of addresses) greater than 0}.
+
+core {no public address in (List of U8String) $found} SiteProblem {
+  ((length of found) equals 0) match [
+    $true {SiteProblem [$unknown nothing]},
+    $false {SiteProblem [$private nothing]}
+  ]
+}.
+
+core {unknown site} SiteProblem {SiteProblem [$unknown nothing]}.
+
+shell {answer for SiteRequest $request on SiteNetwork $network} (site answer) {
+  addresses of (host of request) on network; match [
+    $failed {no answer because (unknown site)},
+    $succeeded {
+      _ → found.
+      ((ones of the internet among found) has some) match [
+        $false {no answer because (no public address in found)},
+        $true {
+          connection to the first of (ones of the internet among found) at (port of the site in request) on network; match [
+            $none {no answer because (unreachable)},
+            $some {answer for request over _ on network}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- Other addresses ---
+
+# What to do after an answer: it is the one, there is none, or the site has it at another address.
+Sum [$done SiteAnswer, $over SiteProblem, $elsewhere SiteRequest] → NextStep.
+
+core {
+  next step after SiteAnswer $answer to SiteRequest $request with NaturalNumber $left left
+} NextStep {
+  (answer $head) $status → status.
+  (((List of NaturalNumber) of [301, 302, 303, 307, 308]) contains status) match [
+    $true {
+      ((left greater than 0) match [
+        $true {(request $address) sending to ("location" of (answer $head))},
+        $false {nothing}
+      ]) match [
+        $none {NextStep [$over (SiteProblem [$lost nothing])]},
+        $some {
+          _ → place.
+          # Another site never gets the key of the person.
+          ((place $host) equals ((request $address) $host)) match [$true {request $secret}, $false {nothing}] → secret.
+          NextStep [$elsewhere (request with [$address place, $secret secret])]
+        }
+      ]
+    },
+    $false {
+      ((status at least 200) and (status at most 299)) match [
+        # No program asked for an answer in a form that has to be unpacked first.
+        $true {
+          (["", "identity"] contains ("content-encoding" of (answer $head))) match [
+            $true {NextStep [$done answer]},
+            $false {NextStep [$over (SiteProblem [$garbled nothing])]}
+          ]
+        },
+        $false {NextStep [$over (SiteProblem [$refused status])]}
+      ]
+    }
+  ]
+}.
+
+core {one less than NaturalNumber $count} NaturalNumber {(count minus 1)!}.
+
+shell {
+  answer for SiteRequest $request on SiteNetwork $network with NaturalNumber $left others
+} (site answer) {
+  answer for request on network; match [
+    $failed {no answer because _},
+    $succeeded {
+      (next step after _ to request with left left) match [
+        $done {whole _},
+        $over {no answer because _},
+        $elsewhere {answer for _ on network with (one less than left) others}
+      ]
+    }
+  ]
+}.
+
+core {answer in time (Result of (site answer) or TimeLimit) $ended} (site answer) {
+  ended match [$failed {no answer because (SiteProblem [$late nothing])}, $succeeded {_}]
+}.
+
+# What a site answers, or why there is nothing.
+shell {ask SiteRequest $request on SiteNetwork $network} (site answer) {
+  async {answer for request on network with (most other addresses) others} → asking.
+  answer in time (result of asking within (most milliseconds) milliseconds)
+}.

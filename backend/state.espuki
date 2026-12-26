@@ -1,5 +1,13 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "site_addresses.espuki" only [{site address in _}].
+
+import "site_pages.espuki" only [PageDescription].
+
+import "sites.espuki" only [SiteProblem].
+
+import "site_errands.espuki" only [SiteErrand, SiteNews].
+
 import "desktop.espuki" only [DesktopMessage, DesktopAnswer].
 
 import "deleting_data.espuki" only [{_ that the app did not make}, WorkspaceContents, Deletion].
@@ -231,7 +239,13 @@ import "editor.espuki" only [
   EditorMessage
 ].
 
-import "editor_commands.espuki" only [{command of _ in _}, {_ and back to the text}, {_ after _ at _}, EditorCommand].
+import "editor_commands.espuki" only [
+  {address of the site in _},
+  {command of _ in _},
+  {_ and back to the text},
+  {_ after _ at _},
+  EditorCommand
+].
 
 import "identifiers.espuki" only [
   {new view _ after _},
@@ -626,6 +640,8 @@ Sum [
   $closedReminders Nothing,
   # From `ui/notifier.js`.
   $answeredMessage Json,
+  # What a site answered.
+  $gotNews SiteNews,
   # Takes the workspace from the page that has it, also when that one has changes that it could not save.
   $tookOver Nothing,
   $tookOverAnyway Nothing
@@ -677,6 +693,10 @@ Sum [
   $countWorkspace KnownWorkspace,
   # Opens the dialog of the system for a folder, with a title.
   $askFolder U8String,
+  # Asks a site for what the person wanted from it. The answer comes later as an event.
+  $askSite SiteErrand,
+  # Writes a file of the person whose bytes came from a site.
+  $keepBytes (Struct [$file FileName, $bytes (byte list)]),
   # Messages of the system, one after another.
   $say (List of DesktopMessage)
 ] → Task.
@@ -2549,6 +2569,8 @@ core {page in BlockContent $content} PageId? {
       $image,
       $gallery,
       $file,
+      $bookmark,
+      $video,
       $outline,
       $linked,
       $columns,
@@ -2774,7 +2796,7 @@ core {App $app after AppEvent $event at Moment $moment} Step {
     $app ((((step $app) unless the lock of ready) following its blocks since ready at moment) naming its views)
   ]) with pages of their own for its new blocks since ready for event at moment → followed.
   (((followed $app) with one thing over it since ready) with its last copy) with the views of its blocks at moment → next.
-  (followed with [$app next]) reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
+  (followed with [$app next]) asking the sites of its blocks; _ reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
 }.
 
 core {App $app answering AppEvent $event at Moment $moment} Step {
@@ -3177,6 +3199,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       (app noting (noted $reminder) as (noted $state)) alone
     },
     $closedReminders {(app with [$came []]) alone},
+    $gotNews {app after the news _ at moment},
     $answeredMessage {(value of SystemAnswer in _) match [$none {app alone}, $some {app after _}]}
   ]
 }.
@@ -3850,6 +3873,137 @@ core {App $app putting BlockContent $content at BlockId $block at Moment $now} A
   app changing its editor with {
     _ → editor.
     (editor opening (no panel)) if block is there after {_ choosing [new content around []] at block} at (now $milliseconds)
+  }
+}.
+
+# --- Other sites ---
+
+# Whether the person turned everything of other sites off.
+core {App $app asks no site} Boolean {((app $device) $preferences) $isAlone}.
+
+# Asks the sites of the blocks whose pages the person wants to see, and says which one hears of it.
+core {Step $step asking the sites of its blocks} Step {
+  step $app → app.
+  (editor in app) match [$none {[]}, $some {_ $asked}] → asked.
+  ((length of asked) equals 0) match [
+    $true {step},
+    $false {
+      (editor in app)! → editor.
+      app $labels → labels.
+      app changing its editor with {_ with [$asked []]} → without.
+      (app asks no site) match [
+        $true {step with [$app (without telling (labels $sitesAreOff))]},
+        $false {
+          asked fold from (step with [$app without]) {
+            _ → next.
+            next $accumulated → before.
+            ((next $item) of (editor $document)) match [
+              $none {before},
+              $some {
+                address of the site in (_ $content) → written.
+                (site address in written) match [
+                  $none {
+                    before with [$app ((before $app) telling ([labels $siteNotAsked, written] separated by ""))]
+                  },
+                  $some {
+                    _ → address.
+                    before with [
+                      $app ((before $app) telling ([labels $askingSite, address $host] separated by ""))
+                    ] → told.
+                    told and then (Task [$askSite (SiteErrand [$preview [$block (next $item), $address address]])])
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}.
+
+# Why a site gave nothing.
+core {SiteProblem $problem of the site U8String $host in Labels $labels} U8String {
+  problem match [
+    $unknown {labels $siteUnknown},
+    $private {labels $sitePrivate},
+    $unreachable {labels $siteUnreachable},
+    $weak {labels $siteWeak},
+    $refused {labels $siteRefused},
+    $late {labels $siteLate},
+    $tooLarge {labels $siteTooLarge},
+    $garbled {labels $siteGarbled},
+    $lost {labels $siteLost}
+  ] → words.
+  problem match [
+    $weak {[" (", _, ")"] separated by ""},
+    $refused {[" (", U8String of _, ")"] separated by ""},
+    [$unknown, $private, $unreachable, $late, $tooLarge, $garbled, $lost] {""}
+  ] → more.
+  [words, host, more] separated by ""
+}.
+
+core {App $app after the news SiteNews $news at Moment $now} Step {
+  app $labels → labels.
+  news match [
+    $preview {
+      _ → got.
+      got $host → host.
+      (got $result) match [
+        $failed {(app telling (_ of the site host in labels)) alone},
+        $succeeded {
+          _ → preview.
+          (preview $imageProblem) match [
+            $none {app with [$notice nothing]},
+            $some {app telling (_ of the site host in labels)}
+          ] → told.
+          (preview $image) match [
+            $none {
+              (told with the preview (preview $description) and the image nothing at (got $block) at now) alone
+            },
+            $some {
+              _ → bytes.
+              new file 0 as (media type of (first 4096 of bytes)) after (app $names) → file.
+              # What is no image, whatever the site says about it, does not stay.
+              (file is an image) match [
+                $false {
+                  (told with the preview (preview $description) and the image nothing at (got $block) at now) alone
+                },
+                $true {
+                  told with [$names ((told $names) after giving 1)] → named.
+                  (named with the preview (preview $description) and the image file at (got $block) at now) alone; _ after first (Task [$keepBytes [$file file, $bytes bytes]])
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {
+  App $app with the preview PageDescription $description and the image FileName? $file at BlockId $block at Moment $now
+} App {
+  app changing its editor with {
+    _ if block is there after {
+      _ with block after {
+        _ → content.
+        ($bookmark in content) match [
+          $none {content},
+          $some {
+            BlockContent [
+              $bookmark (_ with [
+                $title (description $title),
+                $description (description $description),
+                $siteName (description $siteName),
+                $file file
+              ])
+            ]
+          }
+        ]
+      }
+    } at (now $milliseconds)
   }
 }.
 

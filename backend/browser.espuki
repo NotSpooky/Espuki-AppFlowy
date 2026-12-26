@@ -4,76 +4,8 @@
 #
 # It prints the address to open. `ESPUKI_APPFLOWY_FOLDER` names another folder for the workspace, and the first argument
 # is a port, which the system chooses when there is none.
-import "finder.espuki" only [{find texts in _}, {folder of a search}].
+import "serving.espuki" only [{start the app on _}].
 
-import "search_program.espuki" only [{home in _ with _}, {no finder}, Finder].
+import "sites.espuki" only [{the internet}].
 
-import "app.espuki" only [{_ after _ with _ in _ on _}].
-
-import "html/addresses.espuki" only [Address].
-
-import "html/html.espuki" only [{url _}].
-
-import "html/server.espuki" only [
-  {
-    serve _ at _ from _ showing _ answering _ visiting _ with styles _ with files in _
-  }
-].
-
-import "page_view.espuki" only [{page of _}].
-
-import "places.espuki".
-
-import "sessions.espuki" only [Owner, {new session}, {no owner}].
-
-import "state.espuki" only [AppEvent].
-
-import "streams" only [{port number}].
-
-# The app has one address, where it starts.
-core {event at Address $address} AppEvent? {
-  ((length of (address $parts)) equals 0) match [$true {AppEvent [$started nothing]}, $false {nothing}]
-}.
-
-core {port in (List of U8String) $arguments} (Result of (port number)) {
-  (first of arguments) match [$none {0}, $some {Integer from _}] → number.
-  number match [
-    $none {
-      [
-        $failed (ValidationError [$message "The first argument is the number of a port."])
-      ]
-    },
-    $some {
-      ((port number) of _) match [
-        $value {[$succeeded _]},
-        $overflow {[$failed (ValidationError [$message "A port is at most 65535."])]},
-        $underflow {[$failed (ValidationError [$message "A port is at least 0."])]}
-      ]
-    }
-  ]
-}.
-
-input {chosen port} (Result of (port number)) {port in (program arguments)}.
-
-shell {run the app} Nothing {
-  chosen port; match [$failed {throw (_ $message)}, $succeeded {_}] → sitePort.
-  folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
-  queue Owner → owner.
-  put (no owner) in owner.
-  queue (Finder?) → finder.
-  put (no finder) in finder.
-  serve "AppFlowy" at sitePort from (new session) showing {page of _} answering {
-    _ → turn.
-    (turn $state) after (turn $event) with owner in (home in folder with finder) on (turn $page)
-  } visiting {event at _} with styles [
-    url "/app.css",
-    url "/table.css",
-    url "/code.css",
-    url "/formulas.css",
-    url "/signs.css"
-  ] with files in (FilePath of "ui")
-}.
-
-shell {main} Nothing {
-  folder of a search; match [$failed {run the app}, $succeeded {find texts in _}]
-}.
+shell {main} Nothing {start the app on (the internet)}.

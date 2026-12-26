@@ -1,0 +1,60 @@
+# Asks sites with the code of the app, for `sites.mjs`: each argument is an address, and each one gives a line with the answer or
+# why there is none. The names lead to a server of this computer, so nothing leaves it. The variables name its port and its
+# certificate.
+import "../../backend/site_addresses.espuki" only [{site address in _}].
+
+import "../../backend/site_answers.espuki" only [SiteRequest, {key _ of an application}].
+
+import "../../backend/sites.espuki".
+
+import "stand_in_sites.espuki" only [{stand in sites}].
+
+core {request for U8String $written} SiteRequest {
+  SiteRequest [
+    $address (site address in written)!,
+    $limit 100000,
+    $isPartEnough false,
+    $secret (key "the-key-of-a-person" of an application)
+  ]
+}.
+
+core {line for U8String $written with (site answer) $got} TerminalText {
+  got match [
+    $succeeded {
+      [U8String of ((_ $head) $status), U8String of (length of (_ $bytes))] separated by " "
+    },
+    $failed {
+      _ match [
+        $unknown {"unknown"},
+        $private {"private"},
+        $unreachable {"unreachable"},
+        $weak {"weak"},
+        $refused {"refused " joined with (U8String of _)},
+        $late {"late"},
+        $tooLarge {"too large"},
+        $garbled {"garbled"},
+        $lost {"lost"}
+      ]
+    }
+  ] → told.
+  TerminalText of ([written, told] separated by " ")
+}.
+
+shell {ask each of (List of U8String) $words on SiteNetwork $network} Nothing {
+  (first of words) match [
+    $none {nothing},
+    $some {
+      _ → written.
+      print (line for written with (ask (request for written) on network)).
+      ask each of (rest of words) on network
+    }
+  ]
+}.
+
+core {given (List of U8String) $words} (Result of (List of U8String)) {[$succeeded words]}.
+
+input {given arguments} (Result of (List of U8String)) {given (program arguments)}.
+
+shell {main} Nothing {
+  given arguments; match [$failed {throw (_ $message)}, $succeeded {ask each of _ on (stand in sites)}]
+}.

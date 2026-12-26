@@ -359,6 +359,22 @@ core {
         ] separated by ""
       ]
     },
+    $bookmark {
+      _ → bookmark.
+      [
+        [
+          "[",
+          escaped ((bookmark $title) or (U8String of (bookmark $address))),
+          "](",
+          address (U8String of (bookmark $address)) in a link,
+          ")"
+        ] separated by ""
+      ]
+    },
+    $video {
+      U8String of _ → address.
+      [["[", escaped address, "](", address address in a link, ")"] separated by ""]
+    },
     $outline {["[TOC]"]},
     $page {
       [
@@ -464,7 +480,7 @@ core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
       },
       $formula {[(formula _ in a cell) between signs "$$"]},
       # Something without a text only has a place alone in the cell.
-      [$image, $gallery, $file, $page, $database, $linked] {
+      [$image, $gallery, $file, $bookmark, $video, $page, $database, $linked] {
         ((length of inside) equals 1) match [
           $true {markdown lines of the tree tree with number 1 named by name},
           $false {[]}
@@ -519,6 +535,8 @@ core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List 
     (tree $content) match [
       $written {[(_ $text) in plain letters named by name]},
       $file {[_ $name]},
+      $bookmark {values in [_ $title, U8String of (_ $address)]},
+      $video {[U8String of _]},
       $formula {[_]},
       [$page, $database] {[name of _]},
       $linked {[name of (_ $page)]},

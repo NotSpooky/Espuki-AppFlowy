@@ -1,6 +1,8 @@
 # The program that searches, as the app uses it: this same program with other arguments (`finder.espuki`). It reads the
 # files by itself, so a large one never holds up what a person writes. It ends when its input closes, also when the app
 # stops all at once.
+import "sites.espuki" only [SiteNetwork].
+
 import "optionals" only [{_ or _}].
 
 import "known_workspaces.espuki" only [DataFolder].
@@ -32,10 +34,16 @@ Struct [
   $base DataFolder,
   $folder DataFolder,
   $number NaturalNumber,
-  $finder (Queue of (Finder?))
+  $finder (Queue of (Finder?)),
+  # How the app reaches other sites, after the person asked for something of them.
+  $network SiteNetwork
 ] → Home.
 
-core {home in DataFolder $folder with (Queue of (Finder?)) $finder} Home {Home [$base folder, $folder folder, $number 0, $finder finder]}.
+core {
+  home in DataFolder $folder with (Queue of (Finder?)) $finder on SiteNetwork $network
+} Home {
+  Home [$base folder, $folder folder, $number 0, $finder finder, $network network]
+}.
 
 core {arguments for the search in Home $home} (List of U8String) {["find", U8String of (home $folder)]}.
 

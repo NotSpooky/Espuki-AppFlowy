@@ -1,5 +1,10 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "site_panels.espuki" only [
+  {ways to show a pasted address when the app asks no site _ in _},
+  {panel for _ when the app asks no site _ in _}
+].
+
 import "day_picker_view.espuki" only [{picker of _ seen as _ on _ in _ and _ sending _ with the focus _}, PickerForm].
 
 import "blocks.espuki" only [Direction].
@@ -127,6 +132,10 @@ Struct [
   $loadingImage U8String,
   $noImageShown U8String,
   $loadImage U8String,
+  $openLink U8String,
+  $playVideo U8String,
+  $noVideo U8String,
+  $sitesAreOff U8String,
   $saveFile U8String,
   $noFile U8String,
   $loadingFile U8String,
@@ -191,6 +200,8 @@ Struct [
   # How the days and the times in the text look, and the shortcuts of the text.
   $dates DateFormat,
   $times TimeFormat,
+  # Whether the person turned everything of other sites off.
+  $isAlone Boolean,
   $keys (List of BoundKeys)
 ] → ShownEditor.
 
@@ -226,6 +237,10 @@ core {labels for the editor in Labels $labels} EditorLabels {
     $loadingImage (labels $loadingImage),
     $noImageShown (labels $noImageShown),
     $loadImage (labels $loadImage),
+    $openLink (labels $openLink),
+    $playVideo (labels $playVideo),
+    $noVideo (labels $noVideo),
+    $sitesAreOff (labels $sitesAreOff),
     $saveFile (labels $saveFile),
     $noFile (labels $noFile),
     $loadingFile (labels $loadingFile),
@@ -298,6 +313,7 @@ core {shown Editor $editor in App $app} ShownEditor {
     $direction (((app $device) $preferences) $direction),
     $dates (date format of app),
     $times (time format of app),
+    $isAlone (app asks no site),
     $keys ((bound keys in ((app $device) $preferences)) keep {(_ $name) is of the text})
   ]
 }.
@@ -361,6 +377,8 @@ core {Editor $editor has a panel} Boolean {
       $emojis,
       $media,
       $gallery,
+      $site,
+      $pastedLink,
       $formula
     ] {true}
   ]
@@ -733,6 +751,10 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     $table {table panel for _ in draft and labels},
     $media {media panel for _ in labels},
     $gallery {panel for _ in draft and labels},
+    $site {panel for _ when the app asks no site (app asks no site) in labels},
+    $pastedLink {
+      ways to show a pasted address when the app asks no site (app asks no site) in labels
+    },
     $formula {formula panel for _ in labels}
   ] → panel.
   # A tap on the rest of the page closes what is open.

@@ -1,0 +1,110 @@
+# Which addresses the program asks: only the ones of sites of the internet, with encryption, also after a site sends it on.
+import "../backend/site_addresses.espuki".
+
+import "tools/cases.espuki".
+
+core {asked U8String $text} U8String {(site address in text) match [$none {"nothing"}, $some {text of _}]}.
+
+core {asked after U8String $text sending to U8String $location} U8String {
+  ((site address in text)! sending to location) match [$none {"nothing"}, $some {text of _}]
+}.
+
+core {ones of the internet among (List of U8String) $addresses} U8String {(addresses keep {_ is of the internet}) separated by " "}.
+
+core {cases} (List of Case) {
+  [
+    it should "ask with encryption, also when the address has none" giving (asked "http://Example.com/a?b=1#part") as "https://example.com/a?b=1",
+    it should "keep a port" giving (asked "https://example.com:8443") as "https://example.com:8443/",
+    it should "write letters and spaces as a request has them" giving (asked "https://example.com/é b?q=\"x\"&y=%20") as "https://example.com/%c3%a9%20b?q=%22x%22&y=%20",
+    it should "write a question without a path" giving (asked " https://example.com?q=1 ") as "https://example.com/?q=1",
+    it should "not let a line go into the request" giving (asked "https://example.com/a\r\nHost: other") as "https://example.com/a%0d%0aHost:%20other",
+    it should "ask nothing else" giving ([
+      "example.com",
+      "ftp://example.com",
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "https://",
+      "https://user@example.com",
+      "https://example.com@other.org",
+      "https://localhost",
+      "https://printer.local/",
+      "https://router",
+      "https://127.0.0.1",
+      "https://2130706433",
+      "https://0x7f.1",
+      "https://1.0x7f",
+      "https://[::1]/",
+      "https://example.com:0x50",
+      "https://example.com:70000",
+      "https://example..com",
+      "https://example.com.",
+      "https://example.",
+      "https://.",
+      "https://exa mple.com"
+    ] map {asked _}; keep {not (_ equals "nothing")}; separated by " ") as "",
+    it should "follow a site to a whole address" giving (asked after "https://example.com/a/b" sending to "http://www.example.com/c") as "https://www.example.com/c",
+    it should "follow a site to a path" giving (asked after "https://example.com/a/b?c" sending to "/d?e#f") as "https://example.com/d?e",
+    it should "follow a site to something beside" giving (asked after "https://example.com/a/b?c/d" sending to "e") as "https://example.com/a/e",
+    it should "follow a site to the same kind of address" giving (asked after "https://example.com/a" sending to "//other.org/x") as "https://other.org/x",
+    it should "not follow a site to this computer" giving (asked after "https://example.com/a" sending to "https://localhost/x") as "nothing",
+    it should "not follow a site to something that is no site" giving (asked after "https://example.com/a" sending to "data:text/html,x") as "nothing",
+    # The ones of RFC 6890, and some beside them that computers of the internet have.
+    it should "connect to the internet" giving (ones of the internet among [
+      "9.255.255.255",
+      "11.0.0.1",
+      "93.184.215.14",
+      "100.63.0.1",
+      "100.128.0.1",
+      "172.15.0.1",
+      "172.32.0.1",
+      "192.167.1.1",
+      "198.17.0.1",
+      "198.20.0.1",
+      "223.255.255.254",
+      "2606:4700::6810:84e5",
+      "2a00:1450:4003:80f::200e",
+      "2001:4860:4860::8888"
+    ]) as "9.255.255.255 11.0.0.1 93.184.215.14 100.63.0.1 100.128.0.1 172.15.0.1 172.32.0.1 192.167.1.1 198.17.0.1 198.20.0.1 223.255.255.254 2606:4700::6810:84e5 2a00:1450:4003:80f::200e 2001:4860:4860::8888",
+    it should "not connect to this computer, to a private network or to an address with another one inside" giving (ones of the internet among [
+      "0.0.0.0",
+      "10.1.2.3",
+      "100.64.0.1",
+      "100.127.255.255",
+      "127.0.0.1",
+      "127.8.8.8",
+      "169.254.169.254",
+      "172.16.0.1",
+      "172.31.255.255",
+      "192.0.0.1",
+      "192.0.2.1",
+      "192.88.99.1",
+      "192.168.1.1",
+      "198.18.0.1",
+      "198.19.255.255",
+      "198.51.100.1",
+      "203.0.113.7",
+      "224.0.0.1",
+      "255.255.255.255",
+      "1.2.3",
+      "1.2.3.4.5",
+      "256.1.1.1",
+      "",
+      "::",
+      "::1",
+      "::ffff:10.0.0.1",
+      "::ffff:7f00:1",
+      "64:ff9b::a00:1",
+      "fe80::1%eth0",
+      "fc00::1",
+      "fd12:3456::1",
+      "ff02::1",
+      "2001::1",
+      "2001:0:7f00:1::",
+      "2001:db8::1",
+      "2002:7f00:1::",
+      "3fff:12::1"
+    ]) as ""
+  ]
+}.
+
+shell {main} Nothing {check (cases).}.

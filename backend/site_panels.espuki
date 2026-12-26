@@ -1,0 +1,112 @@
+# The panels of a document for the pages and the videos of other sites: where a person writes an address, and what to do with one that
+# they pasted. Each one says what the site learns before anything goes there.
+import "signs.espuki" only [{drawing of _}].
+
+import "blocks.espuki" only [Bookmark].
+
+import "editor.espuki" only [SitePanel].
+
+import "editor_commands.espuki" only [EditorCommand].
+
+import "html/html.espuki".
+
+import "identifiers.espuki" only [BlockId].
+
+import "kinds.espuki" only [SiteKind].
+
+import "labels.espuki" only [Labels].
+
+import "menu_parts.espuki" only [
+  {block action _ shown as _ doing _},
+  {copy button for _ called _ in _},
+  {doing _},
+  {panel called _ as _ around _}
+].
+
+import "rich_text.espuki" only [LinkAddress].
+
+import "state.espuki" only [AppEvent].
+
+core {name of SiteKind $kind in Labels $labels} U8String {
+  kind match [$bookmark {labels $bookmark}, $embed {labels $embed}, $video {labels $video}]
+}.
+
+# What a site learns, or that the person turned the other sites off.
+core {
+  what the site learns for SiteKind $kind when the app asks no site Boolean $isAlone in Labels $labels
+} U8String {
+  isAlone match [
+    $true {labels $sitesAreOff},
+    $false {
+      kind match [[$bookmark, $embed] {labels $previewHint}, $video {labels $videoHint}]
+    }
+  ]
+}.
+
+core {
+  panel for SitePanel $open when the app asks no site Boolean $isAlone in Labels $labels
+} (Html of AppEvent) {
+  open $kind → kind.
+  name of kind in labels → name.
+  $div [$class ["panel", "for-block"], $role "group", $ariaLabel name] [
+    $form [$class "field", $onsubmit (doing (EditorCommand [$embedded nothing]))] [
+      $input [
+        $value (open $address),
+        $ariaLabel (labels $siteAddress),
+        $placeholder "https://",
+        $inputmode "url",
+        $autofocus true,
+        $oninput (with text {doing (EditorCommand [$typedAddress _])}),
+        $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
+      ] [],
+      $button [$type "submit", $class "main"] name
+    ],
+    ($p [$role "alert"] (labels $wrongAddress)) when (open $isWrong),
+    $p [$class "quiet"] (what the site learns for kind when the app asks no site isAlone in labels)
+  ]
+}.
+
+core {
+  ways to show a pasted address when the app asks no site Boolean $isAlone in Labels $labels
+} (Html of AppEvent) {
+  panel called (labels $pasteAs) as "for-block" around [
+    $h3 [] (labels $pasteAs),
+    $ul [] [
+      block action (labels $plainUrl) shown as "🔗" doing (EditorCommand [$close nothing]),
+      block action (labels $bookmark) shown as "🔖" doing (EditorCommand [$pastedAs (SiteKind [$bookmark nothing])]),
+      block action (labels $embed) shown as "🌐" doing (EditorCommand [$pastedAs (SiteKind [$embed nothing])]),
+      block action (labels $video) shown as "▶" doing (EditorCommand [$pastedAs (SiteKind [$video nothing])])
+    ],
+    $p [$class "quiet"] (what the site learns for (SiteKind [$bookmark nothing]) when the app asks no site isAlone in labels)
+  ]
+}.
+
+# What the menu of a block with something of another site has more.
+core {
+  actions for LinkAddress $address of BlockId $block as SiteKind $kind in Labels $labels
+} (List of (Item of AppEvent)) {
+  U8String of address → written.
+  [
+    $li [] [
+      $a [
+        $class ["wide", "button"],
+        $href (url written),
+        $target "_blank",
+        $rel "noopener noreferrer"
+      ] [$span [$class "action-icon"] [drawing of "↗"], text (labels $openLink)]
+    ],
+    $li [] [copy button for written called (labels $copyLink) in labels],
+    block action (labels $replaceLink) shown as "✎" doing (EditorCommand [$showSite [$block block, $kind kind]]),
+    block action (labels $toLink) shown as "🔗" doing (EditorCommand [$asLink block])
+  ]
+}.
+
+core {actions for Bookmark $bookmark of BlockId $block in Labels $labels} (List of (Item of AppEvent)) {
+  bookmark $isLarge → isLarge.
+  isLarge match [$true {SiteKind [$embed nothing]}, $false {SiteKind [$bookmark nothing]}] → kind.
+  isLarge match [$true {labels $toBookmark}, $false {labels $toEmbed}] → name.
+  (actions for (bookmark $address) of block as kind in labels) followed by [
+    block action name shown as (isLarge match [$true {"🔖"}, $false {"🌐"}]) doing (EditorCommand [$enlarged [$block block, $isLarge (not isLarge)]]),
+    block action (labels $reload) shown as "↻" doing (EditorCommand [$reloaded block])
+  ]
+}.

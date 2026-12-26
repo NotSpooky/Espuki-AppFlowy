@@ -1,6 +1,8 @@
 # What the toolbar, the menus and the buttons do to the editor. Everything that a key does has a command here too, for
 # people who write with a finger.
 
+import "lists.espuki" only [{_ without the _}].
+
 import "columns.espuki" only [DateSpot].
 
 import "day_picker.espuki" only [{_ on _ after _}, PickedDates, DayAction].
@@ -42,6 +44,10 @@ import "block_actions.espuki" only [
 import "block_tables.espuki" only [TableChange, {_ after tab back _}].
 
 import "blocks.espuki" only [
+  {_ written with _},
+  {paragraph},
+  {bookmark of _ as a large one _},
+  {written part of _},
   Alignment,
   {new _ around _},
   ImageSource,
@@ -72,12 +78,15 @@ import "editor.espuki".
 
 import "identifiers.espuki" only [PageId, BlockId].
 
-import "kinds.espuki" only [Sign, Choice].
+import "kinds.espuki" only [SiteKind, Sign, Choice].
 
 import "rich_text.espuki" only [
-  {naming _},
-  {_ begins with _},
+  {_ styled as _},
+  {plain style},
+  {letters of _},
   LinkAddress,
+  {web address in _},
+  {naming _},
   {mention of _},
   {no text},
   {link to the page _},
@@ -133,6 +142,13 @@ Sum [
   $showGallery BlockId,
   $typedAddress U8String,
   $embedded Nothing,
+  # The page or the video of another site: its panel, another size, the address as a text again, and asking the site again. And what
+  # to do with an address that the person pasted.
+  $showSite (Struct [$block BlockId, $kind SiteKind]),
+  $enlarged (Struct [$block BlockId, $isLarge Boolean]),
+  $asLink BlockId,
+  $reloaded BlockId,
+  $pastedAs SiteKind,
   # The bar that finds and replaces.
   $showFind Nothing,
   $sought U8String,
@@ -290,8 +306,9 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       editor choosing _ at now → next.
       # Some choices open a panel with a field, which has the caret then.
       (next $panel) match [
-        [$emojis, $media, $gallery, $formula] {next},
+        [$emojis, $media, $gallery, $site, $formula] {next},
         [
+          $pastedLink,
           $nothing,
           $menu,
           $kinds,
@@ -385,7 +402,12 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       ($media in (editor $panel)) match [
         $none {
           ($gallery in (editor $panel)) match [
-            $none {editor},
+            $none {
+              ($site in (editor $panel)) match [
+                $none {editor},
+                $some {editor opening (Panel [$site (_ with [$address address, $isWrong false])])}
+              ]
+            },
             $some {editor opening (Panel [$gallery (_ with [$address address])])}
           ]
         },
@@ -397,7 +419,9 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
         # The panel of a gallery stays for the next image.
         $none {
           ($gallery in (editor $panel)) match [
-            $none {editor},
+            $none {
+              ($site in (editor $panel)) match [$none {editor}, $some {editor with the site of _ at now}]
+            },
             $some {
               _ → panel.
               panel $block → block.
@@ -423,6 +447,66 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
               editor changing block with {_ choosing [new (BlockContent [$image picture]) around []] at block} at now
             }
           ]
+        }
+      ]
+    },
+    $showSite {
+      _ → wanted.
+      editor opening (Panel [
+        $site (SitePanel [
+          $block (wanted $block),
+          $kind (wanted $kind),
+          $address (((wanted $block) of (editor $document)) match [$none {""}, $some {address of the site in (_ $content)}]),
+          $isWrong false
+        ])
+      ])
+    },
+    $enlarged {
+      _ → sized.
+      (editor opening (no panel)) if (sized $block) is there after {
+        _ with (sized $block) after {
+          _ → content.
+          content match [
+            $bookmark {BlockContent [$bookmark (_ with [$isLarge (sized $isLarge)])]},
+            [
+              $written,
+              $divider,
+              $formula,
+              $image,
+              $gallery,
+              $file,
+              $video,
+              $outline,
+              $page,
+              $database,
+              $linked,
+              $columns,
+              $column,
+              $table,
+              $row,
+              $cell
+            ] {content}
+          ]
+        }
+      } at now
+    },
+    $asLink {
+      _ → block.
+      (editor opening (no panel)) if block is there after {
+        _ with block after {
+          address of the site in _ → address.
+          paragraph written with ((U8String of address) styled as ((plain style) with [$link (web address in address)]))
+        }
+      } at now
+    },
+    $reloaded {(editor opening (no panel)) asking the site of _},
+    $pastedAs {
+      _ → kind.
+      ($pastedLink in (editor $panel)) match [
+        $none {editor},
+        $some {
+          _ → pasted.
+          editor with (pasted $address) as kind in (pasted $block) at now
         }
       ]
     },
@@ -550,6 +634,8 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           $table,
           $media,
           $gallery,
+          $site,
+          $pastedLink,
           $formula
         ] {editor}
       ]
@@ -569,16 +655,91 @@ core {place NaturalNumber $chosen in NaturalNumber $count} NaturalNumber {
 }.
 
 # The address of an image on the internet. A page of the workspace or a mail is none.
-core {web address in U8String $text} LinkAddress? {
-  (link to text) match [
-    $none {nothing},
+# --- Other sites ---
+
+core {Editor $editor asking the site of BlockId $block} Editor {editor with [$asked (((editor $asked) without the block) followed by [block])]}.
+
+# The address of a block with something of another site, or an empty text.
+core {address of the site in BlockContent $content} U8String {
+  content match [
+    $bookmark {U8String of (_ $address)},
+    $video {U8String of _},
+    [
+      $written,
+      $divider,
+      $formula,
+      $image,
+      $gallery,
+      $file,
+      $outline,
+      $page,
+      $database,
+      $linked,
+      $columns,
+      $column,
+      $table,
+      $row,
+      $cell
+    ] {""}
+  ]
+}.
+
+core {LinkAddress $address as SiteKind $kind} BlockContent {
+  kind match [
+    $bookmark {BlockContent [$bookmark (bookmark of address as a large one false)]},
+    $embed {BlockContent [$bookmark (bookmark of address as a large one true)]},
+    $video {BlockContent [$video address]}
+  ]
+}.
+
+# Puts something of another site in the place of a block: of one with something of a site already, or of a line that is empty or
+# that only has the address. The line below it gets the caret, as after an image. Only a page needs an answer now: a video waits
+# until the person plays it.
+core {
+  Editor $editor with LinkAddress $address as SiteKind $kind in BlockId $block at Integer $now
+} Editor {
+  address as kind → content.
+  draft of editor → draft.
+  (block of (editor $document)) match [
+    $none {editor},
     $some {
-      _ → link.
-      U8String of link → address.
-      ((address begins with "https://") or (address begins with "http://")) match [$true {link}, $false {nothing}]
+      _ $content → before.
+      (editor opening (no panel)) → closed.
+      ((address of the site in before) equals "") match [
+        $true {
+          # A line with other words stays, and the new block goes after it.
+          ((letters in before) equals (U8String of address)) match [
+            $true {draft with the content (paragraph written with (no text)) in block},
+            $false {draft}
+          ]; _ choosing [new content around []] at block → placed.
+          [
+            $editor (closed doing placed at now),
+            $block (block with content put in by placed)
+          ]
+        },
+        $false {
+          [
+            $editor (closed doing (draft with the content content in block) at now),
+            $block ((BlockId?) [$some block])
+          ]
+        }
+      ] → (Struct [$editor Editor, $block BlockId?]) next.
+      ((kind equals (SiteKind [$video nothing])) or ((next $block) equals nothing)) match [
+        $true {next $editor},
+        $false {(next $editor) asking the site of (next $block)!}
+      ]
     }
   ]
 }.
+
+core {Editor $editor with the site of SitePanel $panel at Integer $now} Editor {
+  (web address in (panel $address)) match [
+    $none {editor opening (Panel [$site (panel with [$isWrong true])])},
+    $some {editor with _ as (panel $kind) in (panel $block) at now}
+  ]
+}.
+
+core {letters in BlockContent $content} U8String {(written part of content) match [$none {""}, $some {letters of (_ $text)}]}.
 
 # --- Shortcuts ---
 

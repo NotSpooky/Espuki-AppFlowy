@@ -1,0 +1,58 @@
+# What the preview of a link takes from a page of a site.
+import "../backend/site_addresses.espuki" only [{site address in _}, {text of _}].
+
+import "../backend/site_pages.espuki".
+
+import "algorithms" only [{_ repeated _}].
+
+import "optionals" only [{_ or _}].
+
+import "streams" only [{byte list}, {utf8 bytes of _}].
+
+import "tools/cases.espuki".
+
+core {told (byte list) $page} U8String {
+  description of the page page at (site address in "https://example.com/news/today")! → described.
+  [
+    (described $title) or "-",
+    (described $description) or "-",
+    (described $siteName) or "-",
+    (described $image) match [$none {"-"}, $some {text of _}]
+  ] separated by "|"
+}.
+
+core {read from U8String $page} U8String {told (utf8 bytes of page)}.
+
+core {cases} (List of Case) {
+  [
+    it should "read the names of Open Graph" giving (read from "<!DOCTYPE html><html><head>
+<meta charset=\"utf-8\"><title>Tab title</title>
+<meta property=\"og:title\" content=\"The title\"/>
+<meta property=\"og:description\" content='What it&#39;s about' >
+<META content=\"The site\" PROPERTY=og:site_name>
+<meta property=\"og:image\" content=\"/pictures/one.png?a=1&amp;b=2\">
+</head><body>") as "The title|What it's about|The site|https://example.com/pictures/one.png?a=1&b=2",
+    it should "take the title and the description of HTML when there is nothing else" giving (read from "<title data-x>
+  A   page
+</title><meta name=\"Description\" content=\"Plain\">") as "A page|Plain|-|-",
+    it should "take the first one of several" giving (read from "<meta property=\"og:title\" content=\"One\"><meta property=\"og:title\" content=\"Two\"><title>Three</title><title>Four</title>") as "One|-|-|-",
+    it should "take the names of Twitter" giving (read from "<meta name=\"twitter:title\" content=\"T\"><meta name=\"twitter:description\" content=\"D\"><meta name=\"twitter:image\" content=\"https://img.example.com/x.png\">") as "T|D|-|https://img.example.com/x.png",
+    it should "read letters with a name or a number once" giving (read from "<title>&lt;b&gt; &amp;amp; &#x2014; &#8212; &eacute;&nbsp;&unknown; & AT&T &#0;&#x110000; &#xD800;</title>") as "<b> &amp; — — é &unknown; & AT&T &#x110000; &#xD800;|-|-|-",
+    it should "leave out what turns the words around or is not seen" giving (read from "<title>abc\u{202e}def​g\u{7}h</title>") as "abcdefgh|-|-|-",
+    it should "not take an image of this computer, of another kind or without encryption as it is" giving ([
+      "http://localhost/x.png",
+      "data:image/png;base64,AAAA",
+      "file:///etc/passwd",
+      "http://img.example.com/x.png"
+    ] map {read from (["<meta property=og:image content=\"", _, "\">"] separated by "")}; separated by " ") as "-|-|-|- -|-|-|- -|-|-|- -|-|-|https://img.example.com/x.png",
+    it should "read a page that ends in the middle" giving (read from "<title>Whole</title><meta property=\"og:title\" content=\"Never clo") as "Never clo|-|-|-",
+    it should "read a letter that ends in the middle" giving (told ((utf8 bytes of "<title>caf") followed by [195])) as "caf|-|-|-",
+    # é is the byte 233 in Latin-1.
+    it should "read a page in Latin-1" giving (told (((utf8 bytes of "<title>caf") followed by [233]) followed by (utf8 bytes of "</title>"))) as "café|-|-|-",
+    it should "cut long texts" giving ((List of Char) of (read from (["<title>", ("ab" repeated 1000) separated by "", "</title>"] separated by "")); U8String of (last 9 of _)) as "ab…|-|-|-",
+    it should "find nothing in what is no page" giving (read from "{\"a\": 1}") as "-|-|-|-",
+    it should "find nothing in nothing" giving (told []) as "-|-|-|-"
+  ]
+}.
+
+shell {main} Nothing {check (cases).}.

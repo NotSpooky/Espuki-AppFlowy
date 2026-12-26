@@ -116,6 +116,28 @@ core {byte count of NaturalNumber $count} ByteCount {
 # A file of the person, with the name that it had.
 Struct [$file FileName, $name U8String, $size ByteCount] → Attachment.
 
+# The page of a site as a block: its address, and what the page said about itself when the person asked for that. It is a line
+# with a small image, or a large image over the words, as the original calls "bookmark" and "embed".
+Struct [
+  $address LinkAddress,
+  $isLarge Boolean,
+  $title U8String?,
+  $description U8String?,
+  $siteName U8String?,
+  $file FileName?
+] → Bookmark.
+
+core {bookmark of LinkAddress $address as a large one Boolean $isLarge} Bookmark {
+  Bookmark [
+    $address address,
+    $isLarge isLarge,
+    $title nothing,
+    $description nothing,
+    $siteName nothing,
+    $file nothing
+  ]
+}.
+
 # How wide a column of a table is, in pixels, and how its cells look.
 # The width of a column of a table in points: from the narrowest one of the original to one that still fits a screen.
 Bounded [$minimum 36, $maximum 2000] → TableWidth.
@@ -148,6 +170,9 @@ Sum [
   $image Picture,
   $gallery Gallery,
   $file Attachment,
+  $bookmark Bookmark,
+  # The address of a video, which the page only loads when the person plays it.
+  $video LinkAddress,
   $outline Outline,
   # Another page, which opens with a press.
   $page PageId,
@@ -189,6 +214,8 @@ core {role of BlockContent $content} BlockRole {
       $image,
       $gallery,
       $file,
+      $bookmark,
+      $video,
       $outline,
       $page,
       $database,

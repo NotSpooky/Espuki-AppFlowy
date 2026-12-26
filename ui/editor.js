@@ -158,6 +158,8 @@ export default function draw(element, first, send, placePart) {
   const painter = painterOfCode();
   let sights = [];
   let usualDirection;
+  // Whether the person turned everything of other sites off.
+  let isAlone = false;
   // The images of the internet that the person asked for, by their address.
   const allowed = new Set();
   // Images load when they come near the part of the page that the person sees.
@@ -370,11 +372,69 @@ export default function draw(element, first, send, placePart) {
     } else {
       // An image of the internet tells its server that somebody opened the page, so the person decides.
       const ask = button('load-image', labels.loadImage, labels.loadImage);
-      ask.addEventListener('click', () => { allowed.add(value); show(value); });
+      whenAllowed(ask, frame, () => { allowed.add(value); show(value); });
       frame.insertBefore(create('p', 'address', [document.createTextNode(value)]), null);
       frame.insertBefore(ask, null);
     }
     return frame;
+  }
+
+  // A button that gets something of another site. When the person turned those off, it says so and gets nothing.
+  function whenAllowed(node, frame, act) {
+    node.addEventListener('click', () => {
+      if (!isAlone) { act(); return; }
+      node.remove();
+      frame.insertBefore(say(labels.sitesAreOff), null);
+    });
+  }
+
+  const hostOf = (address) => { try { return new URL(address).host; } catch { return address; } };
+
+  // The page of another site, as the program read it once: a line with a small image, or a large image over the words. Nothing here
+  // comes from the site: the image is a file of the workspace.
+  function drawBookmark(block, { address, isLarge = false, title = null, description = null, siteName = null, file = null }) {
+    const words = create('span', 'bookmark-words', [create('span', 'bookmark-title', [document.createTextNode(title ?? address)])]);
+    if (description) words.insertBefore(create('span', 'bookmark-text', [document.createTextNode(description)]), null);
+    words.insertBefore(create('span', 'bookmark-address', [document.createTextNode(siteName ? `${siteName} · ${address}` : address)]), null);
+    const card = create('a', isLarge ? 'bookmark large' : 'bookmark');
+    for (const [name, value] of Object.entries({ href: address, target: '_blank', rel: 'noopener noreferrer', draggable: 'false', title: labels.openLink })) card.setAttribute(name, value);
+    if (file) {
+      const picture = create('span', 'bookmark-image');
+      card.insertBefore(picture, null);
+      whenInSight(picture, async () => {
+        const source = await load(file);
+        if (source === null) { picture.remove(); return; }
+        const image = create('img');
+        image.setAttribute('alt', '');
+        image.setAttribute('draggable', 'false');
+        image.setAttribute('src', source);
+        picture.insertBefore(image, null);
+      });
+    }
+    card.insertBefore(words, null);
+    return [still(card)];
+  }
+
+  // A video of another site, which hears of it when the person plays it.
+  function drawVideo(address) {
+    const frame = still(create('div', 'site-video'));
+    const start = button('play-video', `${labels.playVideo}: ${hostOf(address)}`, sign('▶'));
+    whenAllowed(start, frame, () => {
+      const player = create('video');
+      for (const [name, value] of Object.entries({ controls: '', autoplay: '', playsinline: '', src: address, 'aria-label': address })) player.setAttribute(name, value);
+      player.addEventListener('error', () => { frame.replaceChildren(); frame.insertBefore(say(labels.noVideo), null); frame.insertBefore(linkTo(address), null); });
+      frame.replaceChildren();
+      frame.insertBefore(player, null);
+    });
+    frame.insertBefore(start, null);
+    frame.insertBefore(linkTo(address), null);
+    return [frame];
+  }
+
+  function linkTo(address) {
+    const link = create('a', 'address', [document.createTextNode(address)]);
+    for (const [name, value] of Object.entries({ href: address, target: '_blank', rel: 'noopener noreferrer' })) link.setAttribute(name, value);
+    return link;
   }
 
   // A gallery: all the images in a grid, or the chosen one large with all of them below it. The button for its images is always
@@ -470,6 +530,8 @@ export default function draw(element, first, send, placePart) {
     image: (block, picture) => [drawImage(block, picture)],
     gallery: (block, gallery) => [drawGallery(block, gallery)],
     file: (block, file) => drawFile(block, file),
+    bookmark: (block, bookmark) => drawBookmark(block, bookmark),
+    video: (block, address) => drawVideo(address),
     page: (block, page) => {
       const link = button('page-link', labels.openPage, '');
       drawPageName(link, keyOf({ page }));
@@ -1135,6 +1197,7 @@ export default function draw(element, first, send, placePart) {
     drawDependents();
     paintCode();
     showMatches();
+    isAlone = shown.isAlone === true;
     const isLocked = shown.isLocked === true;
     root.setAttribute('contenteditable', String(!isLocked));
     if (isLocked) element.setAttribute('data-locked', '');

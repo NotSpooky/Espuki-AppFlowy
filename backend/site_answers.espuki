@@ -1,0 +1,317 @@
+# What the program asks a site and what the site answers, as the bytes of HTTP/1.1 (RFC 9112). Each request has its own
+# connection, so an answer ends at the latest when the site closes it. `sites.espuki` sends and receives the bytes.
+import "site_answers.espuki" only [RequestSecret].
+
+import "algorithms" only [{position of _ in _}].
+
+import "maps" only [{last value for each key in _}].
+
+import "optionals" only [{_ or _}].
+
+import "site_addresses.espuki" only [SiteAddress, {hexadecimal number _}].
+
+import "streams" only [{byte}, {byte list}, {text from _}, {utf8 bytes of _}].
+
+import "texts" only [{lowercase of _}, {trimmed _}].
+
+# A request with its most bytes. When a part of the answer is enough, one that is longer ends there. A secret goes only to the
+# site of the address, and not to another one where that one sends the program.
+Struct [
+  $address SiteAddress,
+  $limit NaturalNumber,
+  $isPartEnough Boolean,
+  $secret RequestSecret?
+] → SiteRequest.
+
+# The value of the header `Authorization`. Its letters are only the ones of a key, so it stays in its line.
+U8String made by [
+  core {key U8String $text of an application} RequestSecret? {
+    (List of Char) of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" → allowed.
+    (List of Char) of text → letters.
+    (((length of letters) at least 10) and ((length of letters) at most 200)) and (letters all {allowed contains _}) → isKey.
+    isKey match [$true {RequestSecret of ("Client-ID " joined with text)}, $false {nothing}]
+  }
+] → RequestSecret.
+
+Struct [$status NaturalNumber, $headers (Map [$key U8String, $value U8String])] → AnswerHead.
+
+# The bytes of an answer that have come: the ones of its head until all of them are there, and then the pieces of the rest.
+Struct [
+  $address SiteAddress,
+  $before (byte list),
+  $head AnswerHead?,
+  $pieces (List of (byte list)),
+  $count NaturalNumber
+] → ArrivingAnswer.
+
+# The address is the last one, where the site can have sent the program.
+Struct [$address SiteAddress, $head AnswerHead, $bytes (byte list)] → SiteAnswer.
+
+# Why there is no answer: it is not one of HTTP, or it has more bytes than the request allows.
+Sum [$garbled Nothing, $tooLarge Nothing] → AnswerProblem.
+
+Sum [$more ArrivingAnswer, $whole SiteAnswer, $wrong AnswerProblem] → AnswerProgress.
+
+# --- The request ---
+
+# The name of the client says nothing about the app, the person or the computer.
+core {bytes of SiteRequest $request} (byte list) {
+  request $address → address.
+  (address $port) equals 443 → isUsual.
+  isUsual match [
+    $true {address $host},
+    $false {[address $host, U8String of (address $port)] separated by ":"}
+  ] → host.
+  [
+    ["GET", address $target, "HTTP/1.1"] separated by " ",
+    "Host: " joined with host,
+    "User-Agent: Mozilla/5.0 (compatible)",
+    "Accept: */*",
+    "Accept-Encoding: identity",
+    "Connection: close"
+  ] → lines.
+  (request $secret) match [
+    $none {[]},
+    $some {["Authorization: " joined with (U8String of _), "Accept-Version: v1"]}
+  ] → more.
+  utf8 bytes of ((lines followed by more; _ followed by ["", ""]) separated by "\r\n")
+}.
+
+# --- The head ---
+
+core {nothing from SiteAddress $address yet} ArrivingAnswer {
+  ArrivingAnswer [$address address, $before [], $head nothing, $pieces [], $count 0]
+}.
+
+core {most bytes of a head} NaturalNumber {65536}.
+
+core {header in U8String $line} (Struct [$key U8String, $value U8String])? {
+  (line split by ":") → parts.
+  ((length of parts) less than 2) match [
+    $true {nothing},
+    $false {
+      [
+        $key (lowercase of (parts at 0)),
+        $value (trimmed ((parts without first 1) separated by ":"))
+      ]
+    }
+  ]
+}.
+
+core {status in U8String $line} NaturalNumber? {
+  line split by " " → parts.
+  (((length of parts) at least 2) and (["HTTP/1.1", "HTTP/1.0"] contains (parts at 0))) match [
+    $false {nothing},
+    $true {
+      (NaturalNumber from (parts at 1)) match [
+        $none {nothing},
+        $some {((_ at least 100) and (_ at most 599)) match [$true {_}, $false {nothing}]}
+      ]
+    }
+  ]
+}.
+
+core {found headers (List of ((Struct [$key U8String, $value U8String])?)) $headers} (List of (Struct [$key U8String, $value U8String])) {
+  headers fold from ((List of (Struct [$key U8String, $value U8String])) of []) {
+    _ → step.
+    (step $item) match [$none {step $accumulated}, $some {(step $accumulated) followed by [_]}]
+  }
+}.
+
+core {head in (byte list) $bytes} AnswerHead? {
+  (text from bytes) match [
+    $none {nothing},
+    $some {
+      _ split by "\r\n" → lines.
+      (status in (lines at 0)) match [
+        $none {nothing},
+        $some {
+          AnswerHead [
+            $status _,
+            $headers (last value for each key in (found headers ((lines without first 1) map {header in _})))
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {U8String $name of AnswerHead $head} U8String {((head $headers) at name) or ""}.
+
+# How many bytes the head says that come after it.
+core {length after AnswerHead $head} NaturalNumber? {NaturalNumber from ("content-length" of head)}.
+
+core {AnswerHead $head has pieces with their length} Boolean {(lowercase of ("transfer-encoding" of head)) equals "chunked"}.
+
+# --- The rest ---
+
+core {failed because AnswerProblem $problem} AnswerProgress {AnswerProgress [$wrong problem]}.
+
+core {garbled} AnswerProgress {failed because (AnswerProblem [$garbled nothing])}.
+
+# Pieces that each have a line with their length in base 16 before them, up to the last one, which has the length 0.
+Struct [$pieces (List of (byte list)), $isWhole Boolean] → ReadPieces.
+
+core {no piece} (Result of ReadPieces or AnswerProblem) {[$failed (AnswerProblem [$garbled nothing])]}.
+
+core {(List of (byte list)) $pieces are all Boolean $isWhole} (Result of ReadPieces or AnswerProblem) {[$succeeded (ReadPieces [$pieces pieces, $isWhole isWhole])]}.
+
+core {
+  pieces in (byte list) $bytes from NaturalNumber $start after (List of (byte list)) $done
+} (Result of ReadPieces or AnswerProblem) {
+  # A line with a length is short, also with what can come after a `;`.
+  minimum of [(start plus 1024)!, length of bytes] → nearEnd.
+  bytes from start until (nearEnd!) → near.
+  (position of (utf8 bytes of "\r\n") in near) match [
+    $none {
+      ((length of near) equals 1024) match [$true {no piece}, $false {done are all false}]
+    },
+    $some {
+      _ → end.
+      (text from (first end of near)) or "" → line.
+      (List of Char) of (lowercase of (trimmed ((line split by ";") at 0))) → digits.
+      (hexadecimal number digits) match [
+        $none {no piece},
+        $some {
+          _ → size.
+          ((start plus end)! plus 2)! → from.
+          (from plus size)! → next.
+          (size equals 0) match [
+            $true {done are all true},
+            $false {
+              (next at most (length of bytes)) match [
+                $false {(done followed by [bytes without first from]) are all false},
+                $true {
+                  bytes from from until next → piece.
+                  # The line after a piece can still be on its way.
+                  ((next plus 2)! at most (length of bytes)) match [
+                    $false {(done followed by [piece]) are all false},
+                    $true {pieces in bytes from (next plus 2)! after (done followed by [piece])}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {
+  completed AnswerHead $head from SiteAddress $address with (List of (byte list)) $pieces
+} AnswerProgress {
+  AnswerProgress [$whole (SiteAnswer [$address address, $head head, $bytes (flattened pieces)])]
+}.
+
+# The answer so far, once no more bytes come: the site closed the connection, or the ones that came are enough.
+core {
+  ArrivingAnswer $answer with AnswerHead $head at its end when a part is enough Boolean $isPartEnough
+} AnswerProgress {
+  answer $pieces → pieces.
+  (head has pieces with their length) match [
+    $true {
+      (pieces in (flattened pieces) from 0 after []) match [
+        $failed {failed because _},
+        $succeeded {
+          _ → read.
+          ((read $isWhole) or isPartEnough) match [
+            $true {completed head from (answer $address) with (read $pieces)},
+            $false {garbled}
+          ]
+        }
+      ]
+    },
+    $false {
+      (length after head) match [
+        $none {completed head from (answer $address) with pieces},
+        $some {
+          _ → length.
+          (((answer $count) at least length) or isPartEnough) match [
+            $true {
+              completed head from (answer $address) with [first length of (flattened pieces)]
+            },
+            $false {garbled}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Whether all the bytes of an answer are there before the site closes the connection.
+core {ArrivingAnswer $answer with AnswerHead $head is whole} Boolean {
+  (head has pieces with their length) match [
+    # A piece can have the letters of the end too, so the reading of all of them says it. Each part that arrived has a byte or more,
+    # except the one after the head, so the last six have the five bytes of the end.
+    $true {
+      last 6 of (answer $pieces); flattened _ → end.
+      ((last 5 of end) equals (utf8 bytes of "0\r\n\r\n")) match [
+        $false {false},
+        $true {
+          (pieces in (flattened (answer $pieces)) from 0 after []) match [$failed {true}, $succeeded {_ $isWhole}]
+        }
+      ]
+    },
+    $false {(length after head) match [$none {false}, $some {(answer $count) at least _}]}
+  ]
+}.
+
+core {ArrivingAnswer $answer with AnswerHead $head for SiteRequest $request} AnswerProgress {
+  (answer with head is whole) match [
+    $true {answer with head at its end when a part is enough false},
+    $false {
+      ((answer $count) greater than (request $limit)) match [
+        $false {AnswerProgress [$more answer]},
+        $true {
+          (request $isPartEnough) match [
+            $true {answer with head at its end when a part is enough true},
+            $false {failed because (AnswerProblem [$tooLarge nothing])}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The answer after more bytes, or after nothing when the site closed the connection.
+core {ArrivingAnswer $answer after (byte list)? $arrived for SiteRequest $request} AnswerProgress {
+  (answer $head) match [
+    $some {
+      _ → head.
+      arrived match [
+        $none {answer with head at its end when a part is enough (request $isPartEnough)},
+        $some {
+          answer with [
+            $pieces ((answer $pieces) followed by [_]),
+            $count ((answer $count) plus (length of _))!
+          ]; _ with head for request
+        }
+      ]
+    },
+    $none {
+      arrived match [
+        $none {garbled},
+        $some {
+          (answer $before) followed by _ → bytes.
+          (position of (utf8 bytes of "\r\n\r\n") in bytes) match [
+            $none {
+              ((length of bytes) greater than (most bytes of a head)) match [$true {garbled}, $false {AnswerProgress [$more (answer with [$before bytes])]}]
+            },
+            $some {
+              _ → end.
+              (head in (first end of bytes)) match [
+                $none {garbled},
+                $some {
+                  _ → read.
+                  bytes without first (end plus 4)! → rest.
+                  answer with [$before [], $head read, $pieces [rest], $count (length of rest)]; _ with read for request
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.

@@ -7,7 +7,7 @@ import "../backend/fonts.espuki" only [TextSize, {font named _}].
 
 import "../backend/colors.espuki" only [{color from _}].
 
-import "optionals" only [{_ has a value}].
+import "optionals" only [{_ or _}, {_ has a value}].
 
 import "../backend/moments.espuki" only [{day in _}].
 
@@ -26,6 +26,7 @@ import "../backend/block_actions.espuki" only [{copies of _ with _}].
 import "../backend/markdown.espuki" only [{trimmed _}, {_ with numbers that go on}, {blocks in the markdown _}].
 
 import "../backend/rich_text.espuki" only [
+  {web address in _},
   {block in the address _},
   TextStyle,
   {mention of _},
@@ -99,6 +100,7 @@ core {writing cases} (List of Case) {
     it should "write a callout with its icon" giving (markdown "c Words") as "> 📌\n> Words\n",
     it should "write a file as a link" giving (markdown "file a-1.file 5 notes.pdf") as "[notes.pdf](files/a-1.file \"5 bytes\")\n",
     it should "write an image" giving (markdown "image https://appflowy.com/a.png") as "![](https://appflowy.com/a.png)\n",
+    it should "write the page and the video of another site as links" giving (markdown "bookmark https://appflowy.com/a_b large a-1.png A [title]/Words/Site\nbookmark https://appflowy.com\nvideo https://appflowy.com/film.mp4") as "[A \\[title\\]](https://appflowy.com/a_b)\n\n[https://appflowy.com](https://appflowy.com)\n\n[https://appflowy.com/film.mp4](https://appflowy.com/film.mp4)\n",
     it should "write the images of a gallery one below the other" giving (markdown "gallery grid a-1.png https://appflowy.com/a.png") as "![](files/a-1.png)\n![](https://appflowy.com/a.png)\n",
     # bulleted_list_node_parser.dart, todo_list_node_parser.dart, toggle_list_node_parser.dart
     it should "write lists with the blocks inside" giving (markdown "b One\n  t Two\n    x Three\nn3 Four\nn Five\ng Six\n  p Seven") as "* One\n\t- [ ] Two\n\t\t- [x] Three\n3. Four\n4. Five\n- Six\n\tSeven\n",
@@ -255,6 +257,20 @@ core {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
           new (BlockContent [$outline (Outline [$depth (HeadingLevel of 6), $background nothing])]) around []
         ]
       },
+      # A page and a video of another site are a link there.
+      $bookmark {
+        _ → bookmark.
+        U8String of (bookmark $address) → address.
+        [
+          paragraph around (((bookmark $title) or address) styled as ((plain style) with [$link (web address in address)])) and []
+        ]
+      },
+      $video {
+        _ → video.
+        [
+          paragraph around ((U8String of video) styled as ((plain style) with [$link video])) and []
+        ]
+      },
       [$divider, $formula, $file, $page, $database, $linked] {[tree]},
       [$columns, $column, $row, $cell] {inside},
       $table {[_ and (tree $inside) as a table of markdown]}
@@ -323,7 +339,7 @@ core {(List of BlockTree) $trees come back from markdown} Boolean {
 
 # A document with everything that the random ones do not have.
 core {full document} (List of BlockTree) {
-  blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\ngallery grid a-1.png https://appflowy.com/a.png\ngallery a-1.png\nfile a-1.file 5 my <notes>.pdf\npage b2\ndatabase c3\nlinked c3 v-4\nformula \\int_0^1 x\\,dx\nformula a \\\\/  b & c\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\nb List\n  table 160 160\n    row\n      cell\n        p Five\n      cell\n        p Six\n    row\n      cell\n        p\n      cell\n        p Seven\n  p After\nq Quote\n  table 160\n    row\n      cell\n        p Eight\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
+  blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\ngallery grid a-1.png https://appflowy.com/a.png\ngallery a-1.png\nfile a-1.file 5 my <notes>.pdf\nbookmark https://appflowy.com/a?b=1&c=2 large a-1.png A <b> title/Some \"words\"/The site\nbookmark https://appflowy.com\nvideo https://appflowy.com/film.mp4?a=1&b=2\npage b2\ndatabase c3\nlinked c3 v-4\nformula \\int_0^1 x\\,dx\nformula a \\\\/  b & c\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\nb List\n  table 160 160\n    row\n      cell\n        p Five\n      cell\n        p Six\n    row\n      cell\n        p\n      cell\n        p Seven\n  p After\nq Quote\n  table 160\n    row\n      cell\n        p Eight\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
   # Letters with every style.
   (plain style) with [
     $bold true,

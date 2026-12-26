@@ -147,10 +147,10 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
   the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
   read something, all of them stay for another start.
-- The version of the form is 9. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
+- The version of the form is 10. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
   version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, version 5 no
   formulas, version 6 no mentions of blocks, icons or covers of rows, views of a database for one block of a document, or
-  tabs, version 7 no videos or sounds, and version 8 no opacity of own colors or own color themes. Their files open as they are, and the next save
+  tabs, version 7 no videos or sounds, version 8 no opacity of own colors or own color themes, and version 9 no pages or videos of other sites in a document. Their files open as they are, and the next save
   writes them in the new form.
 - `preferences.txt` has what a person prefers, and `language.txt` the texts of their language. They are beside the first
   workspace, because they are for all of them.
@@ -161,7 +161,8 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 
 | File | What it has |
 | --- | --- |
-| `browser.espuki` | The app in a browser: `serve` with the state and the page |
+| `browser.espuki` | The app in a browser |
+| `serving.espuki` | The server for that: `serve` with the state and the page |
 | `window.espuki` | The app in its window: the messages of Tauri |
 | `app.espuki` | What each event does on the disk, and which page has the workspace |
 | `files.espuki` | Reading, saving, adding lines, deleting, and the lock of the folder |
@@ -206,6 +207,12 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `deleting_data.espuki` | The files of a workspace that a person deletes: how many there are, and only the ones with a name that the app gave go, never a link |
 | `transfers.espuki` | Images and files on their way between the page and the disk, in parts |
 | `base64.espuki` | The bytes of those parts as text, faster than the library does it |
+| `site_addresses.espuki` | The addresses of sites that the app can ask: only of the internet, never of this computer or a private network, and always with encryption |
+| `site_answers.espuki` | A request of HTTP and the bytes of its answer, up to a limit |
+| `sites.espuki` | The connection to a site: its name, its encryption, its limits, and the other addresses where it sends the app |
+| `site_pages.espuki` | What a page says about itself: a title, a description, a name and the address of an image |
+| `site_errands.espuki` | What a person can want from a site, and what comes back |
+| `site_panels.espuki` | The panels for the address of a page or a video of another site |
 | `rich_text.espuki` | Texts with styles, colors and links |
 | `identifiers.espuki` | The names of pages, blocks, rows, fields, views and options |
 | `lists.espuki` | The splice, which every change of an order or a text is, and what else lists need |
@@ -267,7 +274,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `tauri.espuki` | The messages of the window, a copy from espuki-tauri |
 | `backend/html` | The components, a copy of espuki-html |
 
-`app.espuki`, `clock.espuki`, `files.espuki`, `browser.espuki` and `window.espuki` have shell functions, and
+`app.espuki`, `clock.espuki`, `files.espuki`, `sites.espuki`, `site_errands.espuki`, `serving.espuki`, `browser.espuki` and `window.espuki` have shell functions, and
 `places.espuki` an input function. The other files of the app only have core functions, which know nothing about
 windows, processes or paths.
 
@@ -332,6 +339,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `media.espuki` | What a file is by its first bytes, the names and the parts of files |
 | `base64.espuki` | The base64 of the app is the one of the library |
 | `deleting_data.espuki` | Which files go with a deleted workspace, and which ones never do |
+| `site_addresses.espuki`, `site_answers.espuki`, `site_pages.espuki` | Which addresses the app asks, answers in any pieces, and what a page says about itself |
+| `sites.mjs` | Previews and videos of other sites, with a server of this computer in their place, and what the app refuses |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |
@@ -375,6 +384,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/chromium.mjs` | A real Chromium that a test controls, from espuki-html with the waits of `waiting.mjs` |
 | `tests/tools/waiting.mjs` | Waits for what a program or a page does, with a time that is enough for a busy computer |
+| `tests/tools/sites.mjs`, `tests/tools/stand_in_sites.espuki` | A server that stands for all the sites of the internet, and the names that lead to it |
+| `tests/tools/browser_with_sites.espuki`, `tests/tools/site_client.espuki` | The app with those sites, and only its requests |
 | `tests/tools/contrast.mjs` | Whether a person can read the texts of a page, from the contrast of each color with what is behind it |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 

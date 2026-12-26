@@ -2,7 +2,7 @@
 # as `table 160 200:red head-row head-column`, with `row` and `cell` inside; `columns` with `column 50` inside; an image
 # with where it is, its width and its alignment, as `image https://appflowy.com/a.png 50 center`; a file with its name in
 # the folder, its size and the name that it had; `formula x^2`; and `outline`, `page a1` and `database a1`.
-import "optionals" only [{_ has a value}].
+import "optionals" only [{values in _}, {_ has a value}].
 
 import "../../backend/blocks.espuki".
 
@@ -96,6 +96,8 @@ core {makers for the look BlockStyle $look} (List of Maker) {
         ]
       }
     ],
+    Maker [$word "video", $makes {BlockContent [$video (link to (_ at 0))!]}],
+    Maker [$word "bookmark", $makes {BlockContent [$bookmark (bookmark in _)]}],
     Maker [$word "file", $makes {BlockContent [$file (attachment in _)]}],
     Maker [
       $word "outline",
@@ -146,6 +148,21 @@ core {attachment in (List of U8String) $words} Attachment {
   ]
 }.
 
+# The address, whether it is a large one, an image, and the title, the description and the name of the site with `/` between them.
+core {bookmark in (List of U8String) $words} Bookmark {
+  words keep {(file name from _) has a value} → files.
+  words without first 1; _ keep {not ((_ equals "large") or (files contains _))} → more.
+  (more separated by " ") split by "/" → texts.
+  Bookmark [
+    $address (link to (words at 0))!,
+    $isLarge (words contains "large"),
+    $title (first of texts where {not (_ equals "")}),
+    $description (first of (texts without first 1)),
+    $siteName (first of (texts without first 2)),
+    $file ((first of files) match [$none {nothing}, $some {file name from _}])
+  ]
+}.
+
 core {
   content for the word U8String $word looking as BlockStyle $look with U8String $text
 } BlockContent? {
@@ -179,6 +196,17 @@ core {words for BlockContent $content} U8String {
     },
     $file {
       ["file", U8String of (_ $file), U8String of (_ $size), _ $name] separated by " "
+    },
+    $video {["video", U8String of _] separated by " "},
+    $bookmark {
+      _ → bookmark.
+      [
+        "bookmark",
+        U8String of (bookmark $address),
+        (bookmark $isLarge) match [$true {"large"}, $false {""}],
+        (bookmark $file) match [$none {""}, $some {U8String of _}],
+        (values in [bookmark $title, bookmark $description, bookmark $siteName]) separated by "/"
+      ] keep {not (_ equals "")}; separated by " "
     },
     $outline {"outline"},
     $page {["page", U8String of _] separated by " "},

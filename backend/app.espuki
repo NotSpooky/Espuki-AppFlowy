@@ -4,6 +4,10 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "sites.espuki" only [SiteNetwork].
+
+import "site_errands.espuki" only [{news of _ on _}, SiteNews].
+
 import "desktop.espuki" only [
   {ask the first of _},
   {programs for _},
@@ -121,7 +125,7 @@ import "sessions.espuki".
 
 import "state.espuki".
 
-import "streams" only [{message of _}, {random list of _ bytes}].
+import "streams" only [{byte list}, {message of _}, {random list of _ bytes}].
 
 import "workspace.espuki" only [{files in the workspace _}, {order of _}, {names in _}, CopiedPage, Workspace].
 
@@ -462,6 +466,24 @@ shell {
       }.
       done app
     },
+    # The answer of a site can take some seconds.
+    $askSite {
+      _ → errand.
+      async {send (site event (news of errand on (network of home))) to browser.}.
+      done app
+    },
+    $keepBytes {
+      _ → given.
+      (note the files (only (file to keep given)) in folder) match [
+        $failed {failed _},
+        $saved {
+          (receive (bytes to keep given) as the first true in (file for media (file to keep given) in folder)) match [
+            $failed {failed _},
+            $saved {result of app after (flush (file for media (file to keep given) in folder))}
+          ]
+        }
+      ]
+    },
     $say {
       _ → messages.
       async {say messages}.
@@ -471,6 +493,14 @@ shell {
 }.
 
 core {folder answer DesktopAnswer $answer} AppEvent {AppEvent [$gotFolder answer]}.
+
+core {site event SiteNews $news} AppEvent {AppEvent [$gotNews news]}.
+
+core {network of Home $home} SiteNetwork {home $network}.
+
+core {file to keep (Struct [$file FileName, $bytes (byte list)]) $given} FileName {given $file}.
+
+core {bytes to keep (Struct [$file FileName, $bytes (byte list)]) $given} (byte list) {given $bytes}.
 
 # Without a program for messages, the reminders are still in the page.
 shell {say (List of DesktopMessage) $messages} Nothing {

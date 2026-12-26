@@ -1,0 +1,230 @@
+# Addresses of the sites that the program asks for something (`sites.espuki`). Any text can come here, from a person or from a page
+# that sends the program to another address, so only sites of the internet pass, and always with encryption: `http` becomes `https`.
+import "algorithms" only [{_ starts with _}, {_ taken while _}].
+
+import "encodings" only [
+  {hexadecimal text of _},
+  {number of _ in base _},
+  {numbers of _ in _},
+  {hexadecimal digits}
+].
+
+import "optionals" only [{_ or _}, {_ has a value}, {values in _}].
+
+import "streams" only [{port number}, {utf8 bytes of _}].
+
+import "texts" only [{lowercase of _}, {trimmed _}].
+
+# The target is what a request asks for: `/path?query`, in the letters that a request can have.
+Struct [$host U8String, $port (port number), $target U8String] → SiteAddress.
+
+# --- Reading an address ---
+
+core {letters of U8String $text} (List of Char) {(List of Char) of text}.
+
+# The text before the first of some letters.
+core {U8String $text up to the first of U8String $ends} U8String {
+  letters of ends → stops.
+  U8String of ((letters of text) taken while {not (stops contains _)})
+}.
+
+core {U8String $text after U8String $start} U8String {U8String of ((letters of text) without first (length of (letters of start)))}.
+
+# A letter as a request can have it. What is not one of these goes as `%` and the number of each of its bytes, and a `%` that is
+# there already stays.
+core {Char $letter in a request} U8String {
+  U8String of ((List of Char) of [letter]) → written.
+  ((letter greater than " ") and (letter less than "\u{7f}")) and (not ((letters of "\"<>\\^`{|}") contains letter)) → isPlain.
+  isPlain match [
+    $true {written},
+    $false {
+      (utf8 bytes of written) map {["%", hexadecimal text of [_]] separated by ""}; separated by ""
+    }
+  ]
+}.
+
+core {U8String $target as the target of a request} U8String {(letters of target) map {_ in a request}; separated by ""}.
+
+# The name of a site: letters, digits and `-`, in parts with `.` between them. The last part starts with a letter, so an
+# address of the network in any of its forms, such as `127.1` or `1.0x7f`, is no name.
+core {U8String $host is a name of a site} Boolean {
+  host split by "." → parts.
+  letters of "abcdefghijklmnopqrstuvwxyz0123456789-" → allowed.
+  letters of "0123456789" → digits.
+  parts all {
+    letters of _ → part.
+    (((length of part) greater than 0) and ((length of part) less than 64)) and (part all {allowed contains _})
+  } → isWritten.
+  letters of (parts at ((length of parts) minus 1)!) → last.
+  # These names are of this computer or of a network at home.
+  [
+    "localhost",
+    "local",
+    "internal",
+    "lan",
+    "home",
+    "intranet",
+    "test",
+    "invalid",
+    "onion"
+  ] contains (U8String of last) → isNear.
+  ((isWritten and ((length of parts) greater than 1)) and ((letters of host) has at most 253)) and (not (isNear or ((first 1 of last) any {digits contains _})))
+}.
+
+core {(List of Char) $letters has at most NaturalNumber $count} Boolean {(length of letters) at most count}.
+
+core {port in (List of U8String) $parts} (port number)? {
+  (length of parts) → count.
+  (count equals 1) match [
+    $true {(port number) of 443},
+    $false {
+      (count equals 2) match [
+        $false {nothing},
+        $true {
+          (NaturalNumber from (parts at 1)) match [
+            $none {nothing},
+            $some {((port number) of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {place U8String $place with the target U8String $target} SiteAddress? {
+  # A name and a password before `@` could show another site than the one that gets the request.
+  place split by ":" → parts.
+  lowercase of (parts at 0) → host.
+  (host is a name of a site) match [
+    $false {nothing},
+    $true {
+      (port in parts) match [
+        $none {nothing},
+        $some {
+          SiteAddress [
+            $host host,
+            $port _,
+            $target ((target starts with "/") match [$true {target}, $false {["/", target] separated by ""}]; _ as the target of a request)
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {site address in U8String $text} SiteAddress? {
+  trimmed text → given.
+  lowercase of given → small.
+  (first of ["https://", "http://"] where {small starts with _}) match [
+    $none {nothing},
+    $some {
+      # No site gets the part after `#`, which is a place in its page.
+      (given after _) up to the first of "#" → rest.
+      rest up to the first of "/?\\" → place.
+      place place with the target (rest after place)
+    }
+  ]
+}.
+
+core {text of SiteAddress $address} U8String {
+  (address $port) equals 443 → isUsual.
+  [
+    "https://",
+    address $host,
+    isUsual match [$true {""}, $false {[":", U8String of (address $port)] separated by ""}],
+    address $target
+  ] separated by ""
+}.
+
+# Where a site sends a request to: a whole address, one of the same site, or one beside what the request asked for.
+core {SiteAddress $address sending to U8String $location} SiteAddress? {
+  trimmed location → given.
+  lowercase of given → small.
+  given up to the first of "#" → wanted.
+  ((small starts with "https://") or (small starts with "http://")) match [
+    $true {site address in given},
+    $false {
+      (given starts with "//") match [
+        $true {site address in (["https:", given] separated by "")},
+        $false {
+          (wanted starts with "/") match [
+            $true {address with [$target (wanted as the target of a request)]},
+            $false {
+              ((wanted up to the first of "/?") split by ":") → start.
+              # Another kind of address, such as `data:`.
+              ((length of start) greater than 1) match [
+                $true {nothing},
+                $false {
+                  ((address $target) up to the first of "?") split by "/" → steps.
+                  address with [
+                    $target (((steps without last 1) followed by [wanted as the target of a request]) separated by "/")
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# --- The addresses of the network ---
+
+core {number U8String $text in base ten up to NaturalNumber $highest} NaturalNumber? {
+  (NaturalNumber from text) match [
+    $none {nothing},
+    $some {(_ at most highest) match [$true {_}, $false {nothing}]}
+  ]
+}.
+
+# Whether an address with four numbers is one of the internet. The others are of this computer, of a private network, of a
+# group of computers, or of examples (RFC 6890).
+core {(List of NaturalNumber) $four are of the internet} Boolean {
+  four at 0 → a.
+  four at 1 → b.
+  four at 2 → c.
+  (((List of NaturalNumber) of [0, 10, 127]) contains a) or (a at least 224) → isWhole.
+  ((a equals 100) and ((b at least 64) and (b at most 127))) or ((a equals 172) and ((b at least 16) and (b at most 31))) → isShared.
+  ((a equals 169) and (b equals 254)) or ((a equals 198) and ((b equals 18) or (b equals 19))) → isLink.
+  (a equals 192) and ((b equals 168) or ((b equals 0) and (((List of NaturalNumber) of [0, 2]) contains c))) → isHome.
+  (((a equals 192) and (b equals 88)) and (c equals 99)) or ((((a equals 198) and (b equals 51)) and (c equals 100)) or (((a equals 203) and (b equals 0)) and (c equals 113))) → isExample.
+  not ((isWhole or isShared) or ((isLink or isHome) or isExample))
+}.
+
+# The number that up to 8 digits write in base 16.
+core {hexadecimal number (List of Char) $digits} NaturalNumber? {
+  (((length of digits) at least 1) and ((length of digits) at most 8)) match [
+    $false {nothing},
+    $true {
+      (numbers of digits in (hexadecimal digits)) match [$none {nothing}, $some {number of _ in base 16}]
+    }
+  ]
+}.
+
+# The number of a group of an address with `:`, where an empty one is 0.
+core {number of the group U8String $group} NaturalNumber? {
+  (group equals "") match [$true {0}, $false {hexadecimal number (letters of group)}]
+}.
+
+# Whether the system can connect to an address without reaching this computer or a private network. Of the ones with `:`, only
+# the ones that the internet gives to computers pass: 2000::/3 without the ones of protocols, which can carry another address
+# (2001::/23 and 2002::/16), and without the ones of examples (2001:db8::/32 and 3fff::/20).
+core {U8String $address is of the internet} Boolean {
+  (address split by ":") map {number of the group _} → groups.
+  ((length of groups) greater than 2) match [
+    $true {
+      (groups at 0) or 0 → start.
+      (groups at 1) or 0 → next.
+      (start at least 8192) and (start at most 16383) → isGiven.
+      (start equals 8193) and ((next less than 512) or (next equals 3512)) → isProtocol.
+      (start equals 8194) or ((start equals 16383) and (next less than 4096)) → isOther.
+      (isGiven and (groups all {_ has a value})) and (not (isProtocol or isOther))
+    },
+    $false {
+      (address split by ".") map {number _ in base ten up to 255} → numbers.
+      values in numbers → four.
+      (((length of numbers) equals 4) and ((length of four) equals 4)) and (four are of the internet)
+    }
+  ]
+}.

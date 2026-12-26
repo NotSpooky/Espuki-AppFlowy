@@ -1,5 +1,7 @@
 # The search over the texts of all the pages. An index has the texts of each file, and a query looks for its words there.
 # `finder.espuki` keeps the index in a program of its own, and `state.espuki` looks for the names of the pages.
+import "optionals" only [{values in _}].
+
 import "algorithms" only [{boundary in _ where _}].
 
 import "texts" only [{words of _}, {_ has the text _}].
@@ -10,7 +12,7 @@ import "close_words.espuki" only [{_ is close to the start of _}, {most changes 
 
 import "json_values.espuki" only [{json from _}].
 
-import "blocks.espuki" only [BlockContent, BlockTree].
+import "blocks.espuki" only [Bookmark, BlockContent, BlockTree].
 
 import "columns.espuki" only [Column].
 
@@ -63,11 +65,22 @@ core {
 
 core {indexed U8String $text at TextPlace $place} IndexedText {IndexedText [$place place, $text text, $small (small letters of text)]}.
 
+core {words of the bookmark Bookmark $bookmark} U8String {
+  (values in [
+    bookmark $title,
+    bookmark $description,
+    bookmark $siteName,
+    U8String of (bookmark $address)
+  ]) separated by " "
+}.
+
 core {text of a block BlockContent $content} U8String {
   content match [
     $written {letters with the formulas of (_ $text)},
     $file {_ $name},
     $formula {_},
+    $bookmark {words of the bookmark _},
+    $video {U8String of _},
     [
       $divider,
       $image,

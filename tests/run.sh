@@ -43,6 +43,8 @@ check_page() {
   is_built browser || return 1
   status=0
   for test in writing blocks mentions reminders media pages archives workspace workspaces databases calendar inner search settings random strangers; do node "tests/$test.mjs" "$results/browser" || status=1; done
+  is_built sites && is_built client || return 1
+  node tests/sites.mjs "$results/sites" "$results/client" || status=1
   return $status
 }
 
@@ -66,9 +68,14 @@ check_programs() {
   echo $? > "$results/core.status"
   "$espuki" check tools/large.espuki > "$results/tools.output" 2>&1
   echo $? > "$results/tools.status"
-  for name in browser window; do
-    "$espuki" build --without-proofs "backend/$name.espuki" "$results/$name" > "$results/$name.build" 2>&1
-  done
+  while read -r name file; do
+    "$espuki" build --without-proofs "$file" "$results/$name" > "$results/$name.build" 2>&1 < /dev/null
+  done <<PROGRAMS
+browser backend/browser.espuki
+window backend/window.espuki
+sites tests/tools/browser_with_sites.espuki
+client tests/tools/site_client.espuki
+PROGRAMS
 }
 
 start scripts check_scripts

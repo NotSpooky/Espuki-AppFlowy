@@ -1,6 +1,8 @@
 # Documents as pages of HTML, for the files that a person exports, and back. Any browser shows such a page, and the names of
 # its classes, which start with `af-`, say everything that the app needs to make the same document again. `ui/clipboard.js`
 # gives those names without their start as `$marks`. A page of another program has none, and `pasted_pages.espuki` reads it.
+import "editor_commands.espuki" only [{address in _}].
+
 import "colors.espuki" only [{color from _}].
 
 import "fonts.espuki" only [{font named _}, TextSize].
@@ -26,6 +28,8 @@ import "types" only [{variants of _}].
 import "pasted_pages.espuki" only [{raw letters of _}, PageElement, PagePart].
 
 import "rich_text.espuki" only [
+  {web address in _},
+  LinkAddress,
   {block in the address _},
   {address of _},
   {word of _},
@@ -280,6 +284,8 @@ core {address of ImageSource $source} U8String {
   source match [$file {["files/", U8String of _] separated by ""}, $address {U8String of _}]
 }.
 
+core {mark U8String $start with U8String? $value} U8String {value match [$none {""}, $some {start joined with _}]}.
+
 core {BlockTree $tree as html named by PageNamer $name} U8String {
   (tree $inside) as html blocks named by name → inside.
   (tree $content) match [
@@ -314,6 +320,32 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
         "</a>"
       ] separated by "" → link.
       "div" with marks around [link]
+    },
+    $bookmark {
+      _ → bookmark.
+      U8String of (bookmark $address) → address.
+      [
+        "bookmark",
+        "large" when (bookmark $isLarge),
+        mark "source-" with address,
+        mark "title-" with (bookmark $title),
+        mark "description-" with (bookmark $description),
+        mark "site-" with (bookmark $siteName),
+        mark "image-files/" with ((bookmark $file) match [$none {nothing}, $some {U8String of _}])
+      ] → marks.
+      [
+        "<p><a href=\"",
+        html address,
+        "\">",
+        html ((bookmark $title) or address),
+        "</a></p>",
+        (bookmark $description) match [$none {""}, $some {["<p>", html _, "</p>"] separated by ""}]
+      ] separated by "" → words.
+      "div" with marks around [words]
+    },
+    $video {
+      U8String of _ → address.
+      "p" with ["video", ["source-", address] separated by ""] around [["<a href=\"", html address, "\">", html address, "</a>"] separated by ""]
     },
     $outline {
       _ → outline.
@@ -509,6 +541,11 @@ core {source in (List of U8String) $marks} ImageSource? {
   (value after "source-" in marks) match [$none {nothing}, $some {image source in _}]
 }.
 
+# The address of a page or a video of the internet.
+core {address in (List of U8String) $marks} LinkAddress? {
+  (value after "source-" in marks) match [$none {nothing}, $some {web address in _}]
+}.
+
 # What the first name of an element says that it is, and how to make its content again.
 Struct [$word U8String, $makes (Block [$input PageElement, $result BlockContent?])] → PageReader.
 
@@ -646,6 +683,33 @@ core {page readers} (List of PageReader) {
             ]
           }
         ]
+      }
+    ],
+    PageReader [
+      $word "bookmark",
+      $makes {
+        _ $marks → marks.
+        (address in marks) match [
+          $none {nothing},
+          $some {
+            BlockContent [
+              $bookmark (Bookmark [
+                $address _,
+                $isLarge (marks have "large"),
+                $title (value after "title-" in marks),
+                $description (value after "description-" in marks),
+                $siteName (value after "site-" in marks),
+                $file ((value after "image-" in marks) match [$none {nothing}, $some {file in the address _}])
+              ])
+            ]
+          }
+        ]
+      }
+    ],
+    PageReader [
+      $word "video",
+      $makes {
+        (address in (_ $marks)) match [$none {nothing}, $some {BlockContent [$video _]}]
       }
     ],
     PageReader [
