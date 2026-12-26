@@ -101,6 +101,9 @@ most expensive ones come first in each section. Each note says what the app need
   (`ui/media.js`) in both directions, and the page makes the address of each image itself.
 - **Dragging inside the page.** `$ondrop` works for elements of the page, but nothing says which one was dragged. The app
   keeps it in the state from `$ondragstart`.
+- **An optional value inside `$style`.** Any attribute can have an optional value, which leaves it out when it is missing.
+  `$style [$order given]` compiles with a `U8String?` too, but the program stops with an assertion when `given` is
+  nothing. The app gives the usual value of CSS instead.
 
 ## Tools
 
