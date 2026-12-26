@@ -40,7 +40,13 @@ import "reminders.espuki" only [
   Reminder
 ].
 
-import "known_workspaces.espuki" only [{open one of _}, {all of _}, KnownWorkspace].
+import "known_workspaces.espuki" only [
+  {_ of _},
+  {workspaces to show of _},
+  {open one of _},
+  {all of _},
+  KnownWorkspace
+].
 
 import "searching.espuki" only [{words sought with _}, Excerpt].
 
@@ -60,7 +66,7 @@ import "html/html.espuki".
 
 import "html/widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sending _ as _}].
 
-import "identifiers.espuki" only [Dressed, {whole page _}, PageId].
+import "identifiers.espuki" only [WorkspaceId, Dressed, {whole page _}, PageId].
 
 import "json" only [Json].
 
@@ -278,7 +284,32 @@ core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
       $ariaLabel ([labels $forgetWorkspace, name] separated by ": "),
       $title ([labels $forgetWorkspace, labels $forgetWorkspaceHint] separated by ". "),
       $onclick (AppEvent [$forgotWorkspace id])
-    ] [drawing of "✕"]) when (not (isOpen or (id equals ((all $first) $id))))
+    ] [drawing of "✕"]) when (not (isOpen or (id equals ((all $first) $id)))),
+    ($button [
+      $class "icon",
+      $ariaLabel ([labels $deleteWorkspace, name] separated by ": "),
+      $title (labels $deleteWorkspace),
+      $onclick (opening of dialog (Dialog [$deleteWorkspace id]))
+    ] [drawing of "🗑"]) when ((length of (workspaces to show of all)) greater than 1)
+  ]
+}.
+
+core {question whether to delete WorkspaceId $id in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (id of ((app $device) $known)) match [
+    $none {no html},
+    $some {
+      _ → known.
+      dialog (labels $deleteWorkspace) in labels around [
+        $p [] [$strong [] (name of known in labels)],
+        $p [$class "quiet"] (U8String of (known $folder)),
+        $p [] (labels $deleteWorkspaceHint),
+        $div [$class "answers"] [
+          $button [$onclick (AppEvent [$closedDialog nothing])] (labels $cancel),
+          $button [$class "main", $onclick (AppEvent [$deletedWorkspace id])] (labels $delete)
+        ]
+      ]
+    }
   ]
 }.
 
@@ -290,7 +321,7 @@ core {workspaces in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $known → known.
   sheet (labels $workspaces) in labels around [
-    $ul [$class "actions"] ((all of known) map {item of _ in app}),
+    $ul [$class "actions"] ((workspaces to show of known) map {item of _ in app}),
     $ul [$class "actions"] [
       action (labels $createWorkspace) shown as "+" sending (AppEvent [$addedWorkspace nothing]),
       action (labels $renameWorkspace) shown as "✎" sending (opening of dialog (Dialog [$workspaceName ((open one of known) $name)])),
@@ -677,6 +708,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $workspaces {workspaces in app},
     $workspaceName {name _ of the workspace in labels},
     $workspaceIcon {icon of the open workspace with _ in app},
+    $deleteWorkspace {question whether to delete _ in app},
     $tab {menu of the tab _ in app},
     $notifications {notifications _ of app},
     $folder {_ in labels}

@@ -311,6 +311,13 @@ shell {make the folders (List of U8String) $folders} Nothing {
   ]
 }.
 
+# Deletes a folder without anything in it. The system refuses one that has something, and that one stays.
+shell {delete the empty folder U8String $path} Nothing {removed path; match [$failed {throw (_ $message)}, $succeeded {nothing}]}.
+
+input {removed U8String $path} (Result of integer32) {
+  number (call "remove" of (file system) with [bytes of terminated text path] giving integer32)
+}.
+
 # Whether this program has the folder for itself. The lock lasts until the program ends, also when it crashes, and two
 # programs never write the same files.
 Sum [$ours Nothing, $taken Nothing, $refused U8String] → Claim.

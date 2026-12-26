@@ -1,0 +1,199 @@
+# Deletes the files of a workspace. It only deletes what has a name of the app in the four folders of a workspace, and then the
+# folders that are empty, so a file of somebody else always stays, and the folder with it. The library has nothing that lists
+# a folder, so the program `ls` of the system does it.
+import "results" only [{succeeded with _}, {failed with _}].
+
+import "files.espuki".
+
+import "known_workspaces.espuki" only [DataFolder].
+
+import "media.espuki" only [{file name from _}].
+
+import "optionals" only [{_ has a value}].
+
+import "programs" only [ProgramResult, {run _ with arguments _ and input _}].
+
+import "streams" only [{message of _}].
+
+# What happened with the files: all of them are gone, there are others that are not of the app, the folder itself is not there,
+# another program has it open, or the system refused something.
+Sum [
+  $deleted Nothing,
+  $others Nothing,
+  $away Nothing,
+  $used Nothing,
+  $failed U8String
+] → Deletion.
+
+# --- The names of the app ---
+
+# The four folders of a workspace, each one with its files after the ones of the others. The file that says that there is a
+# workspace goes last, so that a computer that stops in the middle does not leave files that nothing names.
+Sum [$files Nothing, $rows Nothing, $pages Nothing, $top Nothing] → FolderPart.
+
+core {folder parts} (List of FolderPart) {
+  [
+    FolderPart [$files nothing],
+    FolderPart [$rows nothing],
+    FolderPart [$pages nothing],
+    FolderPart [$top nothing]
+  ]
+}.
+
+core {place of FolderPart $part} U8String {part match [$files {"files/"}, $rows {"rows/"}, $pages {"pages/"}, $top {""}]}.
+
+core {U8String $name without the end U8String $end} U8String? {
+  (List of Char) of name → letters.
+  (List of Char) of end → last.
+  ((last (length of last) of letters) equals last) match [$true {U8String of (letters without last (length of last))}, $false {nothing}]
+}.
+
+core {U8String $text has only (List of Char) $digits} Boolean {
+  (List of Char) of text → letters.
+  ((length of letters) greater than 0) and (letters all {digits contains _})
+}.
+
+# Whether a name is one that a run of the app gave: 16 random letters and some numbers (`identifiers.espuki`). The folder can also
+# have a `pages` of the person with a `notes.txt`.
+core {U8String $name was given by the app} Boolean {
+  name split by "-" → parts.
+  parts at 0 → origin.
+  ((length of ((List of Char) of origin)) equals 16) and (origin has only ((List of Char) of "0123456789abcdef")) → isRandom.
+  (isRandom and ((length of parts) greater than 1)) and ((parts without first 1) all {_ has only ((List of Char) of "0123456789")})
+}.
+
+# A file that the app could not read has another name, with the moment when that happened.
+core {U8String $name is a damaged file} Boolean {
+  (name without the end ".txt") match [
+    $none {false},
+    $some {
+      _ split by "-damaged-" → parts.
+      ((length of parts) equals 2) and (["settings", "reminders"] contains (parts at 0)) → isOne.
+      isOne match [$true {(parts at 1) has only ((List of Char) of "0123456789")}, $false {false}]
+    }
+  ]
+}.
+
+core {U8String $listed is of the app in FolderPart $part} Boolean {
+  # The new version of a file, which takes its place in one step.
+  (listed without the end ".new") match [$none {listed}, $some {_}] → name.
+  part match [
+    $files {
+      ((file name from name) has a value) and (((name split by ".") at 0) was given by the app) → isMedia.
+      (["changed.txt", "arriving"] contains name) or isMedia
+    },
+    $rows {
+      (name without the end ".txt") match [
+        $none {false},
+        $some {
+          _ split by "." → parts.
+          ((length of parts) equals 2) and (parts all {_ was given by the app})
+        }
+      ]
+    },
+    $pages {
+      (name without the end ".txt") match [$none {false}, $some {_ was given by the app}]
+    },
+    $top {
+      (["settings.txt", "reminders.txt", "lock", "workspace.txt"] contains name) or (name is a damaged file)
+    }
+  ]
+}.
+
+# The files of the app among the names of a folder, with the one of the workspace at the end.
+core {files of FolderPart $part in DataFolder $folder among U8String $listed} (List of KeptFile) {
+  (listed split by "\n") keep {_ is of the app in part} → names.
+  (names keep {_ equals "workspace.txt"}) → last.
+  ((names keep {not (_ equals "workspace.txt")}) followed by last) map {KeptFile [$folder folder, $name ([place of part, _] separated by "")]}
+}.
+
+# --- Deleting ---
+
+core {path of FolderPart $part in DataFolder $folder} U8String {[U8String of folder, place of part] separated by "/"}.
+
+core {arguments to list U8String $path} (List of U8String) {["-1A", path]}.
+
+# What a listing says, or nothing for a folder that is not there.
+core {names in ProgramResult $listed} U8String? {
+  (listed $end) match [
+    $exited {(_ equals 0) match [$true {listed $output}, $false {nothing}]},
+    $stopped {nothing}
+  ]
+}.
+
+core {first problem of SaveResult $before and SaveResult $after} SaveResult {before match [$failed {before}, $saved {after}]}.
+
+core {rest of (List of (Type $item)) $items} (List of item) {items without first 1}.
+
+shell {forget all of (List of KeptFile) $files} SaveResult {
+  (first of files) match [
+    $none {saved},
+    $some {
+      forget _ → forgotten.
+      forget all of (rest of files) → others.
+      first problem of forgotten and others
+    }
+  ]
+}.
+
+shell {names in the folder U8String $path} (Result of (U8String?) or U8String) {
+  run (FilePath of "ls") with arguments (arguments to list path) and input ""; match [$failed {failed with (message of _)}, $succeeded {succeeded with (names in _)}]
+}.
+
+shell {empty (List of FolderPart) $parts of DataFolder $folder} SaveResult {
+  (first of parts) match [
+    $none {saved},
+    $some {
+      _ → part.
+      names in the folder (path of part in folder); match [
+        $failed {failure _},
+        $succeeded {
+          _ match [
+            # The folder is not there, maybe because it went away before the computer stopped.
+            $none {saved},
+            $some {forget all of (files of part in folder among _)}
+          ]
+        }
+      ] → emptied.
+      # The folder of a part goes when nothing else is there. The one of the workspace goes at the end.
+      (emptied is saved) match [$true {delete the empty folder (path of part in folder)}, $false {nothing}].
+      emptied match [$failed {emptied}, $saved {empty (rest of parts) of folder}]
+    }
+  ]
+}.
+
+core {SaveResult $result is saved} Boolean {result match [$saved {true}, $failed {false}]}.
+
+core {deletion after SaveResult $emptied with U8String? $left} Deletion {
+  emptied match [
+    $failed {Deletion [$failed _]},
+    $saved {
+      left match [$none {Deletion [$deleted nothing]}, $some {Deletion [$others nothing]}]
+    }
+  ]
+}.
+
+core {path of DataFolder $folder} U8String {U8String of folder}.
+
+core {failed deletion U8String $problem} Deletion {Deletion [$failed problem]}.
+
+core {no folder} Deletion {Deletion [$away nothing]}.
+
+core {used by another program} Deletion {Deletion [$used nothing]}.
+
+core {(U8String?) $names has something} Boolean {names has a value}.
+
+shell {delete the data in DataFolder $folder} Deletion {
+  names in the folder (path of folder); match [
+    $failed {failed deletion _},
+    $succeeded {
+      (_ has something) match [
+        $false {no folder},
+        $true {
+          empty (folder parts) of folder → emptied.
+          names in the folder (path of folder); match [$failed {failed deletion _}, $succeeded {deletion after emptied with _}]
+        }
+      ]
+    }
+  ]
+}.

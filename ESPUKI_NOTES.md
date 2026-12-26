@@ -80,6 +80,8 @@ most expensive ones come first in each section. Each note says what the app need
 
 ## The system
 
+- **The names in a folder.** Nothing in the library lists a folder, and `readdir` of C gives a struct with another form in each
+  system. To delete the files of a workspace, `deleting_data.espuki` runs the program `ls`.
 - **A lock for one program, a folder, and a file that is not there yet.** The app calls `flock`, `mkdir` and `fopen` with `x` of
   C, because the library has nothing for them.
 - **Programs that call C only run after `espuki build`.** So `espuki run` and `espuki call` cannot try the app itself,

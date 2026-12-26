@@ -205,6 +205,136 @@ const tests = {
     page.close();
     await app.stop();
   },
+
+  async 'should delete a workspace with its files, also the open one, and leave what is not of the app'() {
+    const folder = await newFolder();
+    let { app, page } = await open(folder);
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    const add = async (now, title) => {
+      await list(page, now);
+      page.press('Create workspace');
+      await page.until(() => page.outline().startsWith('h1 Welcome') && !page.dialog(), 'a new workspace');
+      await list(page);
+      page.press('Rename workspace');
+      await page.until(() => page.field('Rename workspace'), 'its name');
+      page.fill('Rename workspace', title);
+      page.field('Rename workspace').parentNode.dispatch('submit');
+      await page.until(() => page.offers(title), 'the new name');
+    };
+    // The only workspace stays.
+    await list(page);
+    assert(!page.offers('Delete workspace: Workspace'));
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no list');
+    await add('AppFlowy', 'Garden');
+    await page.add('Grid');
+    await page.until(() => page.all('.grid-row').length === 3, 'a grid');
+    await add('Garden', 'House');
+    const names = async () => (await readdir(join(folder, 'workspaces'))).sort();
+    const both = await names();
+    assert.equal(both.length, 2);
+    const remove = async (now, name) => {
+      await list(page, now);
+      page.press(`Delete workspace: ${name}`);
+      await page.until(() => page.offers('Delete'), 'the question');
+    };
+    // First a person thinks again.
+    await remove('House', 'Garden');
+    page.press('Cancel');
+    await page.until(() => !page.dialog(), 'no question');
+    assert.deepEqual(await names(), both);
+    await remove('House', 'Garden');
+    page.press('Delete');
+    await page.until(() => page.has('Workspace deleted successfully'), 'the notice');
+    assert.equal((await names()).length, 1);
+    page.press('Close');
+    // A file of somebody else stays in the folder of the open one.
+    const [house] = await names();
+    await writeFile(join(folder, 'workspaces', house, 'pages', 'notes.txt'), 'mine');
+    await remove('House', 'House');
+    page.press('Delete');
+    await page.until(() => page.has('Its folder stays, because it has files that are not of the app'), 'the notice');
+    assert.equal(page.has('House'), false);
+    assert.deepEqual(Object.keys(await contents(join(folder, 'workspaces'))), [`${house}/pages/notes.txt`]);
+    page.press('Close');
+    // The first one goes too, when there is another one, and the preferences stay.
+    await add('AppFlowy', 'Office');
+    await remove('Office', 'Workspace');
+    page.press('Delete');
+    await page.until(() => page.has('Workspace deleted successfully'), 'the notice about the first one');
+    const left = Object.keys(await contents(folder)).filter((name) => !name.startsWith('workspaces/'));
+    assert.deepEqual(left, ['workspaces.txt']);
+    await page.leave();
+    await app.stop();
+    ({ app, page } = await open(folder));
+    await page.until(() => page.offers('Office'), 'the only one that is left');
+    await list(page, 'Office');
+    assert(!page.has('Garden') && !page.has('House'));
+    page.close();
+    await app.stop();
+  },
+
+  async 'should delete the files later when another window has the workspace open'() {
+    const folder = await newFolder();
+    let { app, page } = await open(folder);
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await list(page);
+    page.press('Create workspace');
+    await page.until(() => page.outline().startsWith('h1 Welcome') && !page.dialog(), 'the new workspace');
+    const [name] = await readdir(join(folder, 'workspaces'));
+    const path = join(folder, 'workspaces', name);
+    await list(page);
+    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await page.until(() => !page.dialog(), 'the first workspace');
+    await page.leave();
+    await app.stop();
+    // Another program uses the folder as its own.
+    const other = await start(program, path);
+    const its = await openPage(other.line.replace('Open ', ''));
+    await its.until(() => its.outline().startsWith('h1 Welcome'), 'the same workspace in another program');
+    ({ app, page } = await open(folder));
+    await list(page);
+    page.all('.option-row')[1].querySelectorAll('button').at(-1).dispatch('click');
+    await page.until(() => page.offers('Delete'), 'the question');
+    page.press('Delete');
+    await page.until(() => page.has('Another window has the workspace open.'), 'the notice');
+    assert(await isThere(join(path, 'workspace.txt')));
+    await list(page);
+    assert.equal(page.all('.option-row').length, 1);
+    await page.leave();
+    await app.stop();
+    its.close();
+    await other.stop();
+    // The next start of the app goes on with it.
+    ({ app, page } = await open(folder));
+    await page.until(() => page.has('The workspace is gone. Its folder stays'), 'the end of the files');
+    const kept = Object.keys(await contents(path).catch(() => ({})));
+    // The other program wrote its own list of workspaces there.
+    assert.deepEqual(kept.filter((file) => /^(pages|rows|files)|^workspace.txt/.test(file)), []);
+    page.close();
+    await app.stop();
+  },
+
+  async 'should say when the folder of a deleted workspace is not there'() {
+    const folder = await newFolder();
+    const { app, page } = await open(folder);
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await list(page);
+    page.press('Create workspace');
+    await page.until(() => page.outline().startsWith('h1 Welcome') && !page.dialog(), 'the new workspace');
+    await list(page);
+    page.all('.option-row')[0].querySelector('button').dispatch('click');
+    await page.until(() => !page.dialog(), 'the first workspace');
+    await rm(join(folder, 'workspaces'), { recursive: true });
+    await list(page);
+    page.all('.option-row')[1].querySelectorAll('button').at(-1).dispatch('click');
+    await page.until(() => page.offers('Delete'), 'the question');
+    page.press('Delete');
+    await page.until(() => page.has('Its folder is not there now, so its files were not deleted'), 'the notice');
+    assert(!(await isThere(join(folder, 'workspaces'))));
+    page.close();
+    await app.stop();
+  },
 };
 
 process.exit(await runTests(tests) ? 0 : 1);

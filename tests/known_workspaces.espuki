@@ -23,7 +23,8 @@ core {written KnownWorkspaces $known} U8String {
       listed $name,
       " ",
       U8String of (listed $folder),
-      (listed $hasStarted) match [$true {" started"}, $false {""}]
+      (listed $hasStarted) match [$true {" started"}, $false {""}],
+      ((known $deleted) contains (listed $id)) match [$true {" deleted"}, $false {""}]
     ] separated by ""
   }; separated by ", "
 }.
@@ -50,6 +51,13 @@ core {cases} (List of Case) {
     it should "take another one out of the list" giving (written (((two) opening (workspace "first")) without (workspace "b"))) as "*first  /home/me/app",
     it should "keep the open one in the list" giving (written ((two) without (workspace "b"))) as "first  /home/me/app, *b  /disk/b",
     it should "keep the first one in the list" giving (written ((two) without (workspace "first"))) as "first  /home/me/app, *b  /disk/b",
+    it should "keep a deleted one until its files are gone" giving (written (((two) opening (workspace "first")) deleting (workspace "b"))) as "*first  /home/me/app, b  /disk/b deleted",
+    it should "open another one in the place of a deleted one" giving (written ((two) deleting (workspace "b"))) as "*first  /home/me/app, b  /disk/b deleted",
+    it should "not delete the only one" giving (written (((two) deleting (workspace "b")) deleting (workspace "first"))) as "*first  /home/me/app, b  /disk/b deleted",
+    it should "take back one that opens again" giving (written (((two) deleting (workspace "b")) opening (workspace "b"))) as "first  /home/me/app, *b  /disk/b",
+    it should "forget one whose files are gone" giving (written (((two) deleting (workspace "b")) after the end of (workspace "b"))) as "*first  /home/me/app",
+    it should "make another one the first one" giving (written (((two) deleting (workspace "first")) after the end of (workspace "first"))) as "*b  /disk/b",
+    it should "only show the others" giving ((workspaces to show of ((two) deleting (workspace "first"))) map {U8String of (_ $id)}; separated by " ") as "b",
     it should "take a whole path" giving (folder "/home/me/My notes/") as "/home/me/My notes",
     it should "refuse a path from where the app runs" giving (folder "notes") as "not whole",
     it should "refuse the root" giving (folder "/") as "not whole",

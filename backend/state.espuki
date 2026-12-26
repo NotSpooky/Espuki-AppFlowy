@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "deleting_data.espuki" only [Deletion].
+
 import "files.espuki" only [FileRange].
 
 import "color_themes.espuki" only [{theme after _}, ThemeMessage, ThemeProblem].
@@ -90,6 +92,9 @@ import "spoken_languages.espuki" only [
 import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
 
 import "known_workspaces.espuki" only [
+  {_ after the end of _},
+  KnownWorkspace,
+  {_ deleting _},
   {_ giving the open one the icon _},
   {data folder at _},
   {only the workspace in _},
@@ -406,6 +411,7 @@ Sum [
   $workspaceName U8String,
   # The icon of the open one, with the letters that a person looks for.
   $workspaceIcon U8String,
+  $deleteWorkspace WorkspaceId,
   $folder FolderQuestion,
   $notifications ReminderList
 ] → Dialog.
@@ -590,6 +596,8 @@ Sum [
   $openedWorkspace WorkspaceId,
   $addedWorkspace Nothing,
   $forgotWorkspace WorkspaceId,
+  # Its files go too.
+  $deletedWorkspace WorkspaceId,
   $gaveWorkspaceIcon U8String?,
   $gaveFolder Nothing,
   $triedAgain Nothing,
@@ -2011,6 +2019,7 @@ core {App $app accepting its dialog} App {
       $notifications,
       $workspaces,
       $workspaceIcon,
+      $deleteWorkspace,
       $folder
     ] {app}
   ]
@@ -2042,6 +2051,7 @@ core {App $app searching U8String $text} App {
       $space,
       $spaceColor,
       $deleteSpace,
+      $deleteWorkspace,
       $favorites,
       $notifications,
       $workspaces
@@ -3082,6 +3092,15 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       ]
     },
     $forgotWorkspace {(app with the workspaces (((app $device) $known) without _)) alone},
+    $deletedWorkspace {
+      # Its files go after that (`app.espuki`), once another one is open. The changes of a failed save have to reach the disk first.
+      (app $problem) match [
+        $some {app without a dialog; _ alone},
+        $none {
+          app with the workspaces (((app $device) $known) deleting _); _ without a dialog; _ alone
+        }
+      ]
+    },
     $gaveWorkspaceIcon {
       (app with the workspaces (((app $device) $known) giving the open one the icon _)) without a dialog; _ alone
     },
@@ -3376,6 +3395,29 @@ core {App $app with a workspace found Boolean $isFound in DataFolder $folder} Ap
       new workspace 0 after (app $names) → id.
       ((app with [$names ((app $names) after giving 1)]) with the workspaces ((((app $device) $known) and id in folder) with its open one in folder)) without a dialog
     }
+  ]
+}.
+
+# The app after the files of a deleted workspace went, or why they did not.
+core {App $app after deleting KnownWorkspace $deleted with Deletion $deletion} App {
+  app $labels → labels.
+  ((app $device) $known) after the end of (deleted $id) → left.
+  U8String of (deleted $folder) → folder.
+  # The folder of the app also has what the person prefers, so it stays.
+  (deleted $folder) equals (left $base) → isBase.
+  deletion match [
+    $deleted {(app with the workspaces left) telling (labels $workspaceDeleted)},
+    $others {
+      isBase match [
+        $true {labels $workspaceDeleted},
+        $false {[labels $otherFilesStay, folder] separated by ""}
+      ]; (app with the workspaces left) telling _
+    },
+    $away {
+      (app with the workspaces left) telling ([labels $workspaceAway, folder] separated by "")
+    },
+    $used {app telling (labels $workspaceUsed)},
+    $failed {app telling ([labels $workspaceNotDeleted, ": ", _] separated by "")}
   ]
 }.
 

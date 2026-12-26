@@ -202,6 +202,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `regions.espuki` | The parts of a document that writing does not cross: cells and columns |
 | `block_tables.espuki` | What a person does with rows, columns and cells |
 | `media.espuki` | The names and the types of the images and files of a person |
+| `deleting_data.espuki` | The files of a workspace that a person deletes: only the ones with a name that the app gave |
 | `transfers.espuki` | Images and files on their way between the page and the disk, in parts |
 | `base64.espuki` | The bytes of those parts as text, faster than the library does it |
 | `rich_text.espuki` | Texts with styles, colors and links |
@@ -328,6 +329,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `exports.espuki` | What the app exports and reads again: the results of the original, and many random documents |
 | `media.espuki` | What a file is by its first bytes, the names and the parts of files |
 | `base64.espuki` | The base64 of the app is the one of the library |
+| `deleting_data.espuki` | Which files go with a deleted workspace, and which ones never do |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |

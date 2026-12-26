@@ -4,7 +4,20 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
-import "optionals" only [{_ or _}, {values in _}].
+import "deleting_data.espuki" only [
+  {delete the data in _},
+  {used by another program},
+  {no folder},
+  {_ has something},
+  {failed deletion _},
+  {names in the folder _},
+  {path of _},
+  Deletion
+].
+
+import "types" only [{_ in _}].
+
+import "optionals" only [{_ has a value}, {_ or _}, {values in _}].
 
 import "reminders.espuki" only [ReminderSource, Reminder].
 
@@ -27,6 +40,7 @@ import "kept_files.espuki" only [
 ].
 
 import "known_workspaces.espuki" only [
+  {deleted ones of _},
   {workspace of _ in _},
   {only the workspace in _},
   {_ opening _},
@@ -939,7 +953,14 @@ core {(List of DataFolder) $claimed has DataFolder $folder} Boolean {claimed con
 
 # Claims a folder, unless this program has it already.
 shell {claim DataFolder $folder after (List of DataFolder) $claimed} Claim {
-  (claimed has folder) match [$true {our claim}, $false {claim the folder folder}]
+  (claimed has folder) match [
+    $true {
+      # Its folders can be gone since then, with a workspace that the person deleted.
+      get folder ready.
+      our claim
+    },
+    $false {claim the folder folder}
+  ]
 }.
 
 core {open one of Device $device} KnownWorkspace {open one of (device $known)}.
@@ -1125,6 +1146,65 @@ shell {
   ]
 }.
 
+# --- Deleted workspaces ---
+
+core {deleted workspaces of Session $session after AppEvent $event} (List of KnownWorkspace) {
+  (event asks for the workspace) or (($deletedWorkspace in event) has a value) → isTime.
+  (session $screen) match [
+    $ready {
+      _ → app.
+      (isTime and ((app $problem) equals nothing)) match [$true {deleted ones of ((app $device) $known)}, $false {[]}]
+    },
+    [$starting, $refused, $elsewhere, $held] {[]}
+  ]
+}.
+
+core {app of Session $session} App? {$ready in (session $screen)}.
+
+shell {
+  delete the files of KnownWorkspace $deleted after (List of DataFolder) $claimed
+} Deletion {
+  folder of deleted → folder.
+  names in the folder (path of folder); match [
+    $failed {failed deletion _},
+    $succeeded {
+      # Without the folder there is nothing to claim, and claiming it would make it.
+      (_ has something) match [
+        $false {no folder},
+        $true {
+          (claim folder after claimed) match [
+            $taken {used by another program},
+            $refused {failed deletion _},
+            $ours {delete the data in folder}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Deletes the files of the workspaces that the person deleted, one after another. One whose files cannot go now waits for the
+# next start of the app.
+shell {
+  Session $session without the files of (List of KnownWorkspace) $deleted in Home $home after (List of DataFolder) $claimed on (Page of AppEvent) $page at Moment $now
+} Session {
+  (first of deleted) match [
+    $none {session},
+    $some {
+      _ → next.
+      (app of session) match [
+        $none {session},
+        $some {
+          _ → app.
+          delete the files of next after claimed → deletion.
+          (app after deleting next with deletion) then (step of (app after deleting next with deletion)) in home on page at now → left.
+          (session showing left after (flushing)) without the files of (rest of deleted) in home after claimed on page at now
+        }
+      ]
+    }
+  ]
+}.
+
 # The searching program is of the session that has the workspace.
 core {Home $home of the session Session $session} Home {
   home with [$number (session $number), $folder ((session $folder) or (home $base))]
@@ -1141,7 +1221,8 @@ shell {
       _ → last.
       # The queue gets the owner again whatever happens, or no other page could open the workspace.
       try {
-        session answering event with last in (home of the session session) on page at now
+        session answering event with last in (home of the session session) on page at now → answered.
+        answered without the files of (deleted workspaces of answered after event) in (home of the session answered) after (last $claimed) on page at now
       } catch {session refused because (_ $message)} → next.
       put (next or the owner last) in owner.
       next

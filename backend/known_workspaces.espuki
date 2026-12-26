@@ -30,12 +30,14 @@ Struct [
 ] → KnownWorkspace.
 
 # The first workspace and the other ones, and which one is open. The base is the folder with this list, where the app also
-# makes the folders of new workspaces.
+# makes the folders of new workspaces. A workspace that the person deleted stays here until its files are gone, also when the
+# computer stops in the middle, and nobody sees it.
 Struct [
   $base DataFolder,
   $first KnownWorkspace,
   $others (List of KnownWorkspace),
-  $open WorkspaceId
+  $open WorkspaceId,
+  $deleted (List of WorkspaceId)
 ] → KnownWorkspaces.
 
 # The list of a person who has none yet: the workspace of the folder of the app.
@@ -47,10 +49,15 @@ core {only the workspace in DataFolder $folder} KnownWorkspaces {
     $folder folder,
     $hasStarted false
   ] → first.
-  KnownWorkspaces [$base folder, $first first, $others [], $open (first $id)]
+  KnownWorkspaces [$base folder, $first first, $others [], $open (first $id), $deleted []]
 }.
 
 core {all of KnownWorkspaces $known} (List of KnownWorkspace) {[known $first] followed by (known $others)}.
+
+# The ones that a person sees.
+core {workspaces to show of KnownWorkspaces $known} (List of KnownWorkspace) {(all of known) keep {not ((known $deleted) contains (_ $id))}}.
+
+core {deleted ones of KnownWorkspaces $known} (List of KnownWorkspace) {(all of known) keep {(known $deleted) contains (_ $id)}}.
 
 core {WorkspaceId $id of KnownWorkspaces $known} KnownWorkspace? {first of (all of known) where {(_ $id) equals id}}.
 
@@ -65,8 +72,44 @@ core {KnownWorkspaces $known with KnownWorkspace $changed} KnownWorkspaces {
   ]
 }.
 
+# A deleted one that opens again, because no other one can, is not deleted.
 core {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {
-  ((id of known) has a value) match [$true {known with [$open id]}, $false {known}]
+  ((id of known) has a value) match [
+    $true {known with [$open id, $deleted ((known $deleted) keep {not (_ equals id)})]},
+    $false {known}
+  ]
+}.
+
+# The list after the person deletes one, whose files are still there. Another one opens in the place of the open one, and the
+# only one stays.
+core {KnownWorkspaces $known deleting WorkspaceId $id} KnownWorkspaces {
+  (workspaces to show of known) keep {not ((_ $id) equals id)} → left.
+  ((length of left) equals 0) or ((id of known) equals nothing) → stays.
+  stays match [
+    $true {known},
+    $false {
+      ((known $open) equals id) match [$true {(left at 0) $id}, $false {known $open}] → open.
+      known with [
+        $open open,
+        $deleted (((known $deleted) keep {not (_ equals id)}) followed by [id])
+      ]
+    }
+  ]
+}.
+
+# The list after the files of a deleted one are gone. The first one of the others takes the place of the first one.
+core {KnownWorkspaces $known after the end of WorkspaceId $id} KnownWorkspaces {
+  (all of known) keep {not ((_ $id) equals id)} → left.
+  ((length of left) equals 0) match [
+    $true {known},
+    $false {
+      known with [
+        $first (left at 0),
+        $others (left without first 1),
+        $deleted ((known $deleted) keep {not (_ equals id)})
+      ]
+    }
+  ]
 }.
 
 core {KnownWorkspaces $known and WorkspaceId $id in DataFolder $folder} KnownWorkspaces {
