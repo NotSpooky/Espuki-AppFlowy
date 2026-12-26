@@ -260,23 +260,26 @@ core {file with BlockPlace $place in DataFolder $folder} KeptFile {
 # Copies the documents of some rows, one after another, until one fails. A row can say that it has one that is not there,
 # when the app stopped right before it saved it.
 shell {
-  copy (List of RowId) $rows for CopiedPage $copied with Names $names in DataFolder $folder
-} SaveResult {
+  App $app copying the rows (List of RowId) $rows for CopiedPage $copied with Names $names in DataFolder $folder at Moment $now
+} TaskResult {
   (first of rows) match [
-    $none {saved},
+    $none {done app},
     $some {
       _ → row.
       read (file for row (row of the page (copied $page)) in folder) → content.
       (content is missing) match [
-        $true {copy (rest of rows) for copied with names in folder},
+        $true {app copying the rows (rest of rows) for copied with names in folder at now},
         $false {
           copy of the file content for copied with names; match [
-            $failed {failure (_ $message)},
+            $failed {failed (_ $message)},
             $succeeded {
               _ → made.
-              (save (made $text) in (file for row (row of the page (copied $copy)) in folder)) match [
-                $failed {failure _},
-                $saved {copy (rest of rows) for copied with (made $names) in folder}
+              row of the page (copied $copy) → place.
+              (save (made $text) in (file for row place in folder)) match [
+                $failed {failed _},
+                $saved {
+                  (app with the reminders of the file (made $text) of (file of the row place) at now) copying the rows (rest of rows) for copied with (made $names) in folder at now
+                }
               ]
             }
           ]
@@ -286,19 +289,28 @@ shell {
   ]
 }.
 
-shell {App $app copying (List of CopiedPage) $pages in DataFolder $folder} TaskResult {
+shell {
+  App $app copying (List of CopiedPage) $pages in DataFolder $folder at Moment $now
+} TaskResult {
   (first of pages) match [
     $none {done app},
     $some {
       _ → copied.
-      copy of the file (read (file for page (copied $page) in folder)) for copied with (names for the copy (copied $copy)); match [
+      copied $copy → copy.
+      copy of the file (read (file for page (copied $page) in folder)) for copied with (names for the copy copy); match [
         $failed {failed (_ $message)},
         $succeeded {
           _ → made.
-          (copy (made $rows) for copied with (made $names) in folder) match [
+          (app copying the rows (made $rows) for copied with (made $names) in folder at now) match [
             $failed {failed _},
-            $saved {
-              (save (made $text) in (file for page (copied $copy) in folder)) match [$failed {failed _}, $saved {app copying (rest of pages) in folder}]
+            $done {
+              _ → next.
+              (save (made $text) in (file for page copy in folder)) match [
+                $failed {failed _},
+                $saved {
+                  (next with the reminders of the file (made $text) of (file of (whole page copy)) at now) copying (rest of pages) in folder at now
+                }
+              ]
             }
           ]
         }
@@ -314,13 +326,13 @@ shell {
   task match [
     $create {
       _ → created.
-      result of app after (save (created $text) in (file for page (created $page) in folder))
+      result of (app with the reminders of the file (created $text) of (file of (whole page (created $page))) at now) after (save (created $text) in (file for page (created $page) in folder))
     },
     $createRow {
       _ → created.
-      result of app after (save (created $text) in (file for row (created $row) in folder))
+      result of (app with the reminders of the file (created $text) of (file of the row (created $row)) at now) after (save (created $text) in (file for row (created $row) in folder))
     },
-    $copy {app copying _ in folder},
+    $copy {app copying _ in folder at now},
     $read {
       _ → spot.
       app with the file of (page of spot) having (read (file for page (page of spot) in folder)) at now; _ naming its views → opened.

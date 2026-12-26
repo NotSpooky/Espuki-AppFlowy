@@ -1,6 +1,6 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
-import "texts" only [{words of _}].
+import "texts" only [{_ has the text _}, {words of _}].
 
 import "covers.espuki" only [Look, Cover].
 
@@ -3101,6 +3101,32 @@ core {
       }
     ]
   }
+}.
+
+# The app after the disk got the file of a page or of a row that is not open, such as a copy or an imported one. Only a file with
+# a member for a reminder is read again. A text of a person cannot look like one, because its quotes have a `\` before them.
+core {
+  App $app with the reminders of the file U8String $text of ReminderSource $source at Moment $now
+} App {
+  (text has the text "\"reminder\":") match [
+    $false {app},
+    $true {
+      (the file text holds a database) match [
+        $true {
+          (database in the file text) match [$damaged {[]}, $kept {reminders of (_ $value) on (source $page)}]
+        },
+        $false {
+          (document in the file text) match [
+            $damaged {[]},
+            $kept {reminders of (_ $value) in source named by (names in app)}
+          ]
+        }
+      ] → found.
+      app with [
+        $reminders ((app $reminders) with found in source at (minutes on the clock of now))
+      ]
+    }
+  ]
 }.
 
 # The row whose document is open.

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { changeKeptFile } from './tools/kept_files.mjs';
-import { inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
+import { inMenu, inNewPage, newFolder, openPage, runTests, start } from './tools/app.mjs';
 
 const program = process.argv[2];
 assert(program, 'Write the path of the program.');
@@ -176,6 +176,42 @@ const tests = {
     page.all('.reminder')[0].querySelector('.found').dispatch('click');
     await page.until(() => page.field('Title')?.value === 'Dentist', 'the page of the row');
     assert.equal(count(page), '');
+    page.close();
+    await app.stop();
+  },
+
+  async 'should know the reminders of a copy before somebody opens it, also in the documents of rows'() {
+    const { day } = clockIn(-26 * 60 * MINUTE);
+    const app = await start(program, await newFolder());
+    const page = await openPage(app.line.replace('Open ', ''));
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    const remind = async (text) => {
+      page.writer.put(0, 0);
+      page.writer.type(text);
+      await nameDay(page, page.writer, day);
+      page.choose('Reminder', '2 days before (09:00)');
+    };
+    await page.add();
+    await page.shows('p');
+    page.fill('Page name', 'Trip');
+    await page.until(() => page.tree().includes('Trip'), 'the page around the others');
+    await page.add('Document', 'Trip');
+    await page.until(() => page.field('Page name')?.value === '', 'the page inside');
+    await remind('Call ');
+    await page.until(() => count(page) === '1', 'the reminder of the page');
+    await page.add('Grid', 'Trip');
+    await page.until(() => page.grid, 'the grid inside');
+    page.press('Open as a page', 0);
+    await page.until(() => page.field('Name'), 'the page of the row');
+    await remind('Pack ');
+    await page.until(() => count(page) === '2', 'the reminder of the row');
+    page.press('Getting started');
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'another page');
+    await inMenu(page, 'Trip', 'Duplicate');
+    // Only the page around the others opens.
+    await page.until(() => count(page) === '4', 'the reminders of the copies');
+    await openList(page);
+    assert.deepEqual(items(page).sort(), ['Call', 'Call', 'Pack', 'Pack'].map((word) => `${word} @${friendly(day)}`));
     page.close();
     await app.stop();
   },
