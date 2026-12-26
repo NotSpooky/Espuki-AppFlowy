@@ -359,6 +359,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `tests/tools/zip.mjs` | Makes ZIP files, also ones that say something wrong about what they have |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |
 | `tests/tools/chromium.mjs` | A real Chromium that a test controls, a copy from espuki-html |
+| `tests/tools/contrast.mjs` | Whether a person can read the texts of a page, from the contrast of each color with what is behind it |
 | `tests/tools/app.mjs`, `tests/tools/dom.mjs` | The program, its pages, and a small copy of a browser with a person who writes |
 
 ## tools

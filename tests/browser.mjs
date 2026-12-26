@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { newFolder, start } from './tools/app.mjs';
 import { openBrowser } from './tools/chromium.mjs';
+import { contrastInPage } from './tools/contrast.mjs';
 
 const [program, chosen = ''] = process.argv.slice(2);
 assert(program, 'Write the path of the program.');
@@ -313,6 +314,57 @@ const tests = {
     assert.equal(await page.run("document.querySelector('.viewer-room').scrollTop"), 200);
     await page.press('Escape');
     await page.until("document.querySelector('.viewer') === null", 'no viewer');
+  },
+
+  async 'should have words that a person can read in each theme, light and dark'(open) {
+    const page = await open();
+    await page.run(contrastInPage);
+    // Both attributes stay until the program draws them again, which no check here asks for.
+    const inEachTheme = async (what, check) => {
+      for (const colors of ['usual', 'dandelion', 'lemonade', 'lavender']) {
+        for (const theme of ['light', 'dark']) {
+          await page.run(`Object.assign(document.querySelector('.app').dataset, { colors: '${colors}', theme: '${theme}' })`);
+          assert.deepEqual(await check(), [], `${what} in the theme ${colors}, ${theme}`);
+        }
+      }
+      await page.run("Object.assign(document.querySelector('.app').dataset, { colors: 'usual', theme: 'system' })");
+    };
+    const pairs = `(() => {
+      const { lowPairs, variables } = contrast;
+      const backgrounds = variables('back-');
+      const texts = variables('text-').filter((name) => !['text-font', 'text-size'].includes(name));
+      const code = variables('code-').filter((name) => !['code-back', 'code-words'].includes(name));
+      return [
+        ...lowPairs(['words', 'quiet', 'link'], ['surface', 'side', 'raised', 'hover', 'chosen', ...backgrounds]),
+        ...lowPairs(['words'], ['tree']),
+        ...lowPairs(['on-main'], ['main']),
+        ...lowPairs(['code-words'], ['code-back']),
+        ...lowPairs(texts, ['surface', 'raised', ...backgrounds]),
+        ...lowPairs(code, ['code-back', ...backgrounds]),
+        ...(backgrounds.length > 10 && texts.length > 8 && code.length > 8 ? [] : ['The styles have other names.']),
+      ];
+    })()`;
+    await inEachTheme('The colors', () => page.run(pairs));
+    // What the pages, the menus and the dialogs do with them.
+    const screen = (what) => inEachTheme(what, async () => {
+      const { count, low } = await page.run('contrast.lowTexts()');
+      return count > 10 ? low : [`only ${count} texts`];
+    });
+    await screen('The first page');
+    await page.add(BOARD, 'Tasks');
+    await page.until("document.querySelectorAll('.card').length === 3", 'the cards');
+    await screen('A board');
+    await page.press('p', { control: true });
+    await page.type('start');
+    await page.until("document.querySelector('.found mark') !== null", 'what the search found');
+    await screen('The search');
+    await page.press('Escape');
+    await page.click('Settings');
+    await page.until("document.querySelector('dialog select') !== null", 'the settings');
+    await screen('The settings');
+    // The check finds a text that nobody can read.
+    await page.run("document.querySelector('dialog h3').style.color = 'rgb(128 128 128 / 50%)'");
+    assert.equal((await page.run('contrast.lowTexts()')).low.length, 1);
   },
 
   async 'should only color the lines of long code that a person sees'(open) {

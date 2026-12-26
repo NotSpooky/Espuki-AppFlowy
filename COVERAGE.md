@@ -145,7 +145,7 @@ The paths in the column "Original" are short:
 
 | Feature | Original | State | Check, or what is missing |
 | --- | --- | --- | --- |
-| Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | part | `settings.mjs` checks that the choice stays |
+| Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | done | `settings.mjs` checks that the choice stays, and `browser.mjs` that a person can read the words in each theme, light and dark |
 | Other color themes, own themes | `packages/flowy_infra/lib/colorscheme`, `lib/workspace/presentation/settings/widgets/theme_upload` | part | `settings.mjs`: the three of the original, with darker words where its yellow and violet are hard to read. No files with own themes |
 | Language of the app | `frontend/resources/translations` | part | `preferences.espuki`, `settings.mjs`: 34 languages, also from right to left. "Languages" has how much of the texts each one has |
 | Font, size, width and direction of the documents, colors of the cursor and of the selection | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. The height of the lines is only for phones in the original |
