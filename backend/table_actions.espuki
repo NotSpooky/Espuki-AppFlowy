@@ -1,4 +1,6 @@
 # What each action of a person does to an open database. `table_editor.espuki` has the parts of the changes.
+import "types" only [{_ in _}].
+
 import "texts" only [{trimmed _}].
 
 import "optionals" only [{_ has a value}].
@@ -142,6 +144,37 @@ core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
 }.
 
 core {TableEditor $editor without a panel} TableEditor {editor with [$panel (no table panel), $typed ""]}.
+
+# A database while some operations change it, with the ones so far.
+Struct [$database Database, $operations (List of DatabaseOperation)] → ChangingDatabase.
+
+core {ChangingDatabase $changing with (List of DatabaseOperation) $operations} ChangingDatabase {
+  operations fold from changing {
+    _ → step.
+    step $accumulated → before.
+    ChangingDatabase [
+      $database (((before $database) after (step $item))!),
+      $operations ((before $operations) followed by [step $item])
+    ]
+  }
+}.
+
+# Takes away the cards of a group that the person sees, and its option, as in the original. The other groups have no option.
+core {removing the group GroupKey $key of TableEditor $editor} (List of DatabaseOperation) {
+  (((open view of editor) $settings) $grouping) → grouping.
+  (first of ((editor $arranged) $groups) where {(_ $key) equals key}) → group.
+  (((($option in key) equals nothing) or (grouping equals nothing)) or (group equals nothing)) match [
+    $true {[]},
+    $false {
+      (group! $rows) fold from (ChangingDatabase [$database (editor $database), $operations []]) {
+        _ → step.
+        step $accumulated → before.
+        (row (step $item) with its cells in (before $database)) match [$none {before}, $some {before with [DatabaseOperation [$rowRemoved _]]}]
+      } → emptied.
+      (emptied $operations) followed by (changing (grouping! $field) with (KindChange [$optionRemoved ($option in key)!]) in (emptied $database))
+    }
+  ]
+}.
 
 # The groups that a board shows, with one of them a place to the left or to the right.
 core {(List of Group) $groups with GroupKey $key moved left Boolean $isLeft} (List of GroupKey) {
@@ -410,6 +443,7 @@ core {
       panel after change in editor → panel.
       (editor with [$panel panel, $typed ""]) changing its view with change at now
     },
+    $groupRemoved {(editor without a panel) doing (removing the group _ of editor) at now},
     $groupShifted {
       _ → shifted.
       ((editor $arranged) $groups) with (shifted $key) moved left (shifted $isLeft) → order.
@@ -569,6 +603,7 @@ core {subject of TableAction $action} Subject? {
       $fieldCleared,
       $fieldRemoved,
       $groupShifted,
+      $groupRemoved,
       $loadedMore,
       $viewAdded,
       $laidOut,

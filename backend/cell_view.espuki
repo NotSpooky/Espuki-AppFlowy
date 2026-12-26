@@ -10,7 +10,7 @@ import "optionals" only [{_ or _}, {_ has a value}].
 
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
-import "signs.espuki" only [PictureWidget, {drawing of _}].
+import "signs.espuki" only [{viewer words in _}, PictureWidget, {drawing of _}].
 
 import "relations.espuki" only [
   {linked rows of _ in _ to _},
@@ -470,7 +470,12 @@ core {file Attachment $file of CellPlace $place in Labels $labels} (Item of Tabl
     ])))) when ((file $file) is a video or a sound),
     ((file $file) is an image) match [
       $true {
-        widget (url "picture.js") showing (json from (PictureWidget [$file (file $file), $missing (labels $noImageShown)]))
+        widget (url "picture.js") showing (json from (PictureWidget [
+          $file (file $file),
+          $missing (labels $noImageShown),
+          $opening (labels $openFullScreen),
+          $viewer (viewer words in labels)
+        ]))
       },
       $false {$span [$class "action-icon"] [drawing of "📎"]}
     ],

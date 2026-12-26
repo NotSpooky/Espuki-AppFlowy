@@ -509,6 +509,27 @@ const tests = {
     await later.app.stop();
   },
 
+  async 'should delete a group with its cards, and bring both back at once'() {
+    const { page, app } = await withNew('Board');
+    const before = page.board();
+    // The group of the cards without an option stays.
+    page.press('Group', 0);
+    await page.until(() => page.dialog(), 'the menu of the first group');
+    assert(!page.offers('Delete'));
+    page.press('Close');
+    await page.until(() => !page.dialog(), 'no menu');
+    page.press('Group', 1);
+    await page.until(() => page.dialog()?.textContent.includes('To Do'), 'the menu of the group');
+    page.press('Delete');
+    await page.until(() => page.has('This will delete this group and all the cards in it.'), 'the question');
+    assert.deepEqual(page.board(), before);
+    page.press('Delete');
+    await page.until(() => page.board().join() === 'No Status,Doing,Done', 'no group and no cards');
+    page.press('Undo');
+    await page.until(() => page.board().join() === before.join(), 'the group with its cards');
+    await app.stop();
+  },
+
   async 'should open the menus with the right click, and leave a field to the browser'() {
     const { page, app } = await withNew('Grid');
     const title = () => page.dialog()?.getAttribute('aria-label');

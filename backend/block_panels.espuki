@@ -8,7 +8,7 @@ import "texts" only [{lowercase of _}].
 
 import "optionals" only [{_ or _}, {_ has a value}].
 
-import "signs.espuki" only [PictureWidget, {drawing of _}].
+import "signs.espuki" only [{_ shown or _}, {drawing of _}].
 
 import "sheets_view.espuki" only [{arrows for _ in _ sending _}].
 
@@ -43,7 +43,7 @@ import "drafts.espuki" only [{content of _ in _}, {inside of _ in _}, Draft].
 
 import "labels.espuki" only [Labels].
 
-import "editor.espuki" only [BlockIcon, MediaPanel, BlockSearch].
+import "editor.espuki" only [GalleryPanel, BlockIcon, MediaPanel, BlockSearch].
 
 import "state.espuki" only [AppEvent].
 
@@ -383,22 +383,26 @@ core {
   ]))
 }.
 
+core {field for the image address U8String $address in Labels $labels} (Html of AppEvent) {
+  $form [$class "field", $onsubmit (doing (EditorCommand [$embedded nothing]))] [
+    $input [
+      $value address,
+      $ariaLabel (labels $imageAddress),
+      $placeholder (labels $imageAddress),
+      $inputmode "url",
+      $oninput (with text {doing (EditorCommand [$typedAddress _])}),
+      $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
+    ] [],
+    $button [$type "submit"] (labels $embedImage)
+  ]
+}.
+
 core {media panel for MediaPanel $panel in Labels $labels} (Html of AppEvent) {
   panel $isImage → isImage.
   isImage match [$true {labels $image}, $false {labels $file}] → name.
   $div [$class ["panel", "for-block"], $role "group", $ariaLabel name] [
     picker of an image isImage called (isImage match [$true {labels $pickImage}, $false {labels $pickFile}]) for (MediaTarget [$block [$block (panel $block), $isImage isImage]]) in labels,
-    ($form [$class "field", $onsubmit (doing (EditorCommand [$embedded nothing]))] [
-      $input [
-        $value (panel $address),
-        $ariaLabel (labels $imageAddress),
-        $placeholder (labels $imageAddress),
-        $inputmode "url",
-        $oninput (with text {doing (EditorCommand [$typedAddress _])}),
-        $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
-      ] [],
-      $button [$type "submit"] (labels $embedImage)
-    ]) when isImage,
+    (field for the image address (panel $address) in labels) when isImage,
     $p [$class "quiet"] (labels $mediaHint)
   ]
 }.
@@ -417,7 +421,7 @@ core {
   ] [
     source match [
       $file {
-        widget (url "picture.js") showing (json from (PictureWidget [$file _, $missing (labels $noImageShown)]))
+        widget (url "picture.js") showing (json from (_ shown or (labels $noImageShown)))
       },
       $address {$span [$class "action-icon"] [drawing of "🌐"]}
     ],
@@ -436,7 +440,8 @@ core {
   ]
 }.
 
-core {gallery panel for BlockId $block in Draft $draft and Labels $labels} (Html of AppEvent) {
+core {panel for GalleryPanel $open in Draft $draft and Labels $labels} (Html of AppEvent) {
+  open $block → block.
   ((block of (draft $document)) match [$none {nothing}, $some {$gallery in (_ $content)}]) match [
     $none {no html},
     $some {
@@ -447,6 +452,7 @@ core {gallery panel for BlockId $block in Draft $draft and Labels $labels} (Html
         $ariaLabel (labels $imagesOfGallery)
       ] [
         picker of an image true called (labels $addImages) for (MediaTarget [$gallery block]) in labels,
+        field for the image address (open $address) in labels,
         $div [$class "options"] [
           option (labels $browserLayout) shown as "▭" chosen (not (gallery $isGrid)) doing (EditorCommand [$gallery [$block block, $change (GalleryChange [$grid false])]]),
           option (labels $gridLayout) shown as "▦" chosen (gallery $isGrid) doing (EditorCommand [$gallery [$block block, $change (GalleryChange [$grid true])]])

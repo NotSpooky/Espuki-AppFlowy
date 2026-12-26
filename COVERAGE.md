@@ -58,7 +58,8 @@ The paths in the column "Original" are short:
 | Simple table | `editor/simple_table` | done | `blocks.espuki`, `blocks.mjs`: write, move with the keys, add, duplicate, clear, delete and move rows and columns, header row and column, colors, alignment and width. A table can be inside a list, a quote or a toggle, but not inside another table |
 | Columns | `editor/columns` | done | `blocks.espuki`, `blocks.mjs`: with the menu, by dragging a block to the side of another one, and with `Put beside the block above` for a finger. Columns only go at the top of the page |
 | Image | `editor/image` | done | `media.espuki`, `media.mjs`: chosen, pasted, dropped or with an address, with its width and alignment. An image of the internet loads when the person asks for it |
-| Gallery of photos | `editor/image/multi_image_block_component` | part | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, their order, a large one with the others below it or a grid. Nothing shows one over the whole screen, and an image of the internet cannot go in |
+| Image over the whole screen | `lib/workspace/presentation/widgets/image_viewer` | done | `media.mjs`, `browser.mjs`: with a button or a double press, larger and smaller, with the other images of a gallery. Also the images of a cell |
+| Gallery of photos | `editor/image/multi_image_block_component` | done | `blocks.espuki`, `exports.espuki`, `media.mjs`: several images at once, or with an address, their order, a large one with the others below it or a grid |
 | File | `editor/file` | done | `media.espuki`, `media.mjs`, `browser.mjs`. At most 20 MB. A video or a sound plays in the page and in the panel of a cell |
 | Math equation | `editor/math_equation` | done | `formulas.espuki`, `exports.espuki`, `blocks.mjs`, `browser.mjs`: written in TeX and drawn as MathML with a font of the app. A formula that is wrong shows what is wrong, in the language of the app |
 | Outline (table of contents) | `editor/outline` | done | `blocks.espuki`, `blocks.mjs` |
@@ -134,7 +135,7 @@ The paths in the column "Original" are short:
 | Several views of one database | `lib/plugins/database/tab_bar` | done | `tables.espuki`, `databases.mjs`. Grids, boards and calendars, and their order. The page opens at the first one, and the others are below it in the tree of pages, as in the original. A person names or deletes a view with its tab |
 | Board: groups by options, checkbox, address and date | `rust/flowy-database2/src/services/group` | done | `arranging.espuki`, `tables.espuki`, `databases.mjs` |
 | Cards: add, move, duplicate, delete, more when there are many | `lib/plugins/database/board` | done | `tables.espuki`, `databases.mjs`. A new card opens its page, where the person writes its title |
-| Groups: add, rename, move, hide and show | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | part | `tables.espuki`, `databases.mjs`. Deleting an option takes its group away and keeps the cards |
+| Groups: add, rename, move, hide, show and delete with the cards | `lib/plugins/database/board/presentation/widgets/board_column_header.dart` | done | `tables.espuki`, `databases.mjs`. Undo brings a group and its cards back at once |
 | Calendar: months, a new row on a day, dragging to another day, rows without a date, first day of the week | `lib/plugins/database/calendar` | done | `calendars.espuki`, `calendar.mjs`. Only months, as in the original. A press on a row opens its page and not a small window |
 | Page of a row: its fields and a document | `lib/plugins/database/widgets/row/row_detail.dart` | done | `databases.mjs`, `tables.espuki`: with an icon and a cover, in a window over the grid or in the whole page. A row of a database inside a document opens over the page of its database |
 | Import a CSV file as a new page | `rust/flowy-database2/src/services/share/csv/import.rs` | done | `csv.espuki`, `databases.mjs`. At most 20 MB and 1,000 fields |
@@ -262,7 +263,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 609 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 616 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -270,39 +271,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 412 | 68 % |
-| English (GB) (`en-GB`) | 411 | 67 % |
-| العربية (`ar-SA`) | 410 | 67 % |
-| русский (`ru-RU`) | 410 | 67 % |
-| 한국어 (`ko-KR`) | 409 | 67 % |
-| 日本語 (`ja-JP`) | 398 | 65 % |
-| Türkçe (`tr-TR`) | 398 | 65 % |
-| Français (FR) (`fr-FR`) | 396 | 65 % |
-| ไทย (`th-TH`) | 395 | 65 % |
-| Tiếng Việt (`vi-VN`) | 375 | 62 % |
-| українська (`uk-UA`) | 370 | 61 % |
-| Deutsch (`de-DE`) | 369 | 61 % |
-| मराठी (`mr-IN`) | 365 | 60 % |
-| עברית (`he`) | 354 | 58 % |
-| 简体中文 (`zh-CN`) | 341 | 56 % |
-| Español (`es-VE`) | 322 | 53 % |
-| Italiano (`it-IT`) | 309 | 51 % |
-| Français (CA) (`fr-CA`) | 289 | 47 % |
-| Português (`pt-BR`) | 280 | 46 % |
-| Čeština (`cs-CZ`) | 273 | 45 % |
+| 繁體中文 (`zh-TW`) | 419 | 68 % |
+| English (GB) (`en-GB`) | 418 | 68 % |
+| العربية (`ar-SA`) | 417 | 68 % |
+| русский (`ru-RU`) | 417 | 68 % |
+| 한국어 (`ko-KR`) | 416 | 68 % |
+| 日本語 (`ja-JP`) | 405 | 66 % |
+| Türkçe (`tr-TR`) | 405 | 66 % |
+| Français (FR) (`fr-FR`) | 403 | 65 % |
+| ไทย (`th-TH`) | 402 | 65 % |
+| Tiếng Việt (`vi-VN`) | 382 | 62 % |
+| українська (`uk-UA`) | 377 | 61 % |
+| Deutsch (`de-DE`) | 376 | 61 % |
+| मराठी (`mr-IN`) | 372 | 60 % |
+| עברית (`he`) | 355 | 58 % |
+| 简体中文 (`zh-CN`) | 342 | 56 % |
+| Español (`es-VE`) | 323 | 52 % |
+| Italiano (`it-IT`) | 310 | 50 % |
+| Français (CA) (`fr-CA`) | 290 | 47 % |
+| Português (`pt-BR`) | 281 | 46 % |
+| Čeština (`cs-CZ`) | 273 | 44 % |
 | Polski (`pl-PL`) | 262 | 43 % |
 | Bahasa Indonesia (`id-ID`) | 238 | 39 % |
 | کوردی سۆرانی (`ckb-KU`) | 222 | 36 % |
 | አማርኛ (`am-ET`) | 219 | 36 % |
 | Português (PT) (`pt-PT`) | 216 | 35 % |
-| Català (`ca-ES`) | 199 | 33 % |
+| Català (`ca-ES`) | 199 | 32 % |
 | हिन्दी (`hin`) | 197 | 32 % |
 | اردو (`ur`) | 195 | 32 % |
 | فارسی (`fa`) | 185 | 30 % |
-| Euskera (`eu-ES`) | 168 | 28 % |
+| Euskera (`eu-ES`) | 168 | 27 % |
 | Magyar (`hu-HU`) | 165 | 27 % |
 | Svenska (`sv-SE`) | 165 | 27 % |
-| Ελληνικά (`el-GR`) | 99 | 16 % |
+| Ελληνικά (`el-GR`) | 100 | 16 % |
 
 ## What is different on purpose
 

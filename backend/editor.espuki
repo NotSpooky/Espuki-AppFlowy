@@ -246,6 +246,9 @@ Struct [$block BlockId, $picker IconPicker] → BlockIcon.
 # Where an image or another file goes, and the address that the person writes for an image.
 Struct [$block BlockId, $isImage Boolean, $address U8String] → MediaPanel.
 
+# The images of a gallery, with the address of the next one while the person writes it.
+Struct [$block BlockId, $address U8String] → GalleryPanel.
+
 # The letters of a text that are one link, and a mention of a day.
 Struct [$block BlockId, $from NaturalNumber, $until NaturalNumber, $link LinkAddress] → LinkPlace.
 
@@ -282,7 +285,7 @@ Sum [
   # The emojis for the place of the caret, with what the person writes to find one.
   $emojis U8String,
   $media MediaPanel,
-  $gallery BlockId,
+  $gallery GalleryPanel,
   $formula OpenFormula
 ] → Panel.
 
@@ -318,11 +321,13 @@ Struct [
 
 core {no panel} Panel {Panel [$nothing nothing]}.
 
+core {images of the gallery BlockId $block} Panel {Panel [$gallery (GalleryPanel [$block block, $address ""])]}.
+
 # The block that a panel is about.
 core {block of Panel $panel} BlockId? {
   panel match [
-    [$block, $blockKinds, $look, $table, $gallery] {_},
-    [$icon, $languages, $media, $linkMenu, $day, $formula] {_ $block},
+    [$block, $blockKinds, $look, $table] {_},
+    [$icon, $languages, $media, $gallery, $linkMenu, $day, $formula] {_ $block},
     [$nothing, $menu, $kinds, $colors, $letters, $link, $looks, $emojis] {nothing}
   ]
 }.
@@ -726,7 +731,7 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
           (closed doing cut at now) with [$panel (Panel [$media (MediaPanel [$block block, $isImage _, $address ""])])]
         },
         $gallery {
-          closed putting (BlockContent [$gallery (Gallery [$images [], $isGrid false])]) in cut at block and opening {Panel [$gallery _]} at now
+          closed putting (BlockContent [$gallery (Gallery [$images [], $isGrid false])]) in cut at block and opening {images of the gallery _} at now
         },
         $formula {
           closed putting (BlockContent [$formula ""]) in cut at block and opening {Panel [$formula (OpenFormula [$block _, $at nothing, $tex ""])]} at now
@@ -1323,10 +1328,7 @@ core {
       _ → block.
       editor opening (Panel [$icon (BlockIcon [$block block, $picker (new icon picker)])])
     },
-    $openedGallery {
-      _ → block.
-      editor opening (Panel [$gallery block])
-    },
+    $openedGallery {editor opening (images of the gallery _)},
     $openedLanguages {
       _ → block.
       editor opening (Panel [$languages (BlockSearch [$block block, $search ""])])

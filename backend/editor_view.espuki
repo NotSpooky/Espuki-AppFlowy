@@ -10,7 +10,7 @@ import "icon_picker.espuki" only [{emojis for _ in _ in _ giving _}].
 
 import "optionals" only [{_ has a value}].
 
-import "signs.espuki" only [{drawing of _}].
+import "signs.espuki" only [{viewer words in _}, ViewerWords, {drawing of _}].
 
 import "sheets_view.espuki" only [{reminders with _ for a time _ as _ in _ sending _}].
 
@@ -33,11 +33,11 @@ import "identifiers.espuki" only [BlockPlace, PageSpot, RowId, BlockId, PageId].
 import "block_looks.espuki" only [LookChoices, {look choices of _}].
 
 import "block_panels.espuki" only [
+  {panel for _ in _ and _},
   {block menu for _ with the address _ in _},
   {option _ shown as _ chosen _ doing _},
   {search _ called _},
   {icon panel for _ with _ in _},
-  {gallery panel for _ in _ and _},
   {media panel for _ in _},
   {table panel for _ in _ and _},
   {languages panel for _ with _ chosen in _},
@@ -129,7 +129,8 @@ Struct [
   $noPlayer U8String,
   $editGallery U8String,
   $emptyGallery U8String,
-  $imageNumber U8String,
+  $viewer ViewerWords,
+  $openFullScreen U8String,
   $editFormula U8String,
   $dragRow U8String,
   $dragColumn U8String,
@@ -224,7 +225,8 @@ core {labels for the editor in Labels $labels} EditorLabels {
     $noPlayer (labels $noPlayer),
     $editGallery (labels $editGallery),
     $emptyGallery (labels $emptyGallery),
-    $imageNumber (labels $imageNumber),
+    $viewer (viewer words in labels),
+    $openFullScreen (labels $openFullScreen),
     $editFormula (labels $editFormula),
     $dragRow (labels $dragRow),
     $dragColumn (labels $dragColumn),
@@ -741,7 +743,7 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
     },
     $table {table panel for _ in draft and labels},
     $media {media panel for _ in labels},
-    $gallery {gallery panel for _ in draft and labels},
+    $gallery {panel for _ in draft and labels},
     $formula {formula panel for _ in labels}
   ] → panel.
   # A tap on the rest of the page closes what is open.

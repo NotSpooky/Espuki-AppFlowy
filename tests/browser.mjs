@@ -279,6 +279,42 @@ const tests = {
     assert.equal(await page.run(`${sound}.paused`), false);
   },
 
+  async 'should show the images of a gallery over the whole screen, larger with the keys and moved with the mouse'(open) {
+    const page = await open();
+    await page.add(DOCUMENT, 'Photos');
+    await page.type('/gallery');
+    await page.until("document.querySelector('.panel .chosen') !== null", 'the menu');
+    await page.press('Enter');
+    await page.until("document.querySelector('.panel input[type=file]') !== null", 'the panel');
+    await page.run(`(async () => {
+      const data = new DataTransfer();
+      for (const [width, height] of [[400, 200], [600, 3000]]) {
+        const canvas = Object.assign(document.createElement('canvas'), { width, height });
+        canvas.getContext('2d').fillRect(0, 0, width, height);
+        data.items.add(new File([await new Promise((resolve) => { canvas.toBlob(resolve); })], width + '.png'));
+      }
+      const field = document.querySelector('.panel input[type=file]');
+      field.files = data.files;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await page.until("document.querySelectorAll('.gallery-small img').length === 2", 'the images');
+    await page.press('Escape');
+    await page.click('css=.gallery-large .picture-open');
+    const image = "document.querySelector('.viewer img')";
+    await page.until(`${image}?.getBoundingClientRect().width === 400`, 'the image as large as it is');
+    // The focus is in the viewer, also when the button with it has nothing to do.
+    await page.press('ArrowRight');
+    await page.until(`${image}.naturalHeight === 3000`, 'the next image');
+    const { height } = await page.run(`(({ height }) => ({ height }))(document.querySelector('.viewer-room').getBoundingClientRect())`);
+    await page.becomes(() => page.run(`Math.round(${image}.getBoundingClientRect().height - ${height}) === 0`), true, 'The image should fit in the window.');
+    for (let turn = 0; turn < 4; turn += 1) await page.press('+');
+    await page.becomes(() => page.run(`Math.abs(${image}.getBoundingClientRect().height - ${height * 2}) < 20`), true, 'The image should be twice as large.');
+    await page.drag({ x: 640, y: 500 }, { x: 640, y: 300 });
+    assert.equal(await page.run("document.querySelector('.viewer-room').scrollTop"), 200);
+    await page.press('Escape');
+    await page.until("document.querySelector('.viewer') === null", 'no viewer');
+  },
+
   async 'should only color the lines of long code that a person sees'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Long');

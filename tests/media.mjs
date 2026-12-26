@@ -87,6 +87,45 @@ const tests = {
     });
   },
 
+  async 'should put an image of the internet in a gallery, and open the images that the page shows over the whole screen'() {
+    await inPage(async (page, writer) => {
+      writer.type('/gallery');
+      await page.until(() => page.panel('Blocks')?.textContent.includes('Photo gallery'), 'the menu');
+      writer.press('Enter');
+      await page.until(() => page.field('Add images'), 'the panel');
+      const field = page.field('Add images');
+      field.files = [300, 400].map((size) => new File([picture(size)], `${size}.png`));
+      field.dispatch('change');
+      await page.until(() => page.plain() === 'gallery 2 images\np', 'the images');
+      page.fill('Image URL', 'nothing');
+      page.field('Image URL').parentNode.dispatch('submit');
+      page.fill('Image URL', 'https://appflowy.com/a.png');
+      page.field('Image URL').parentNode.dispatch('submit');
+      await page.until(() => page.plain() === 'gallery 3 images\np', 'the image of the internet');
+      // The panel stays for the next one.
+      await page.until(() => page.field('Image URL').value === '', 'an empty field');
+      const viewer = () => globalThis.document.body.querySelector('.viewer');
+      const press = (key) => viewer().dispatch('keydown', { key, ctrlKey: false, metaKey: false, altKey: false });
+      const place = () => viewer().querySelector('.viewer-bar').textContent;
+      await page.until(() => page.all('.gallery-large')[0].querySelector('img'), 'the large image');
+      page.all('.gallery-large')[0].querySelector('.picture-open').dispatch('click');
+      // The person did not ask for the one of the internet, so only two are there.
+      await page.until(() => viewer()?.querySelector('img').getAttribute('src'), 'the first image');
+      assert.equal(place(), '1 / 2100 %');
+      press('ArrowRight');
+      press('ArrowRight');
+      await page.until(() => place() === '2 / 2100 %', 'the last image');
+      press('+');
+      assert.equal(place(), '2 / 2125 %');
+      for (let turn = 0; turn < 30; turn += 1) press('-');
+      assert.equal(place(), '2 / 250 %');
+      press('0');
+      assert.equal(place(), '2 / 2100 %');
+      viewer().querySelectorAll('button').at(-1).dispatch('click');
+      assert.equal(viewer(), null);
+    });
+  },
+
   async 'should choose an image in the menu, change its width and align it'() {
     await inPage(async (page, writer) => {
       writer.type('/image');

@@ -357,17 +357,39 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       _ → changed.
       editor if (changed $block) is there after {_ with the images of (changed $block) after (changed $change)} at now
     },
-    $showGallery {editor opening (Panel [$gallery _])},
+    $showGallery {editor opening (images of the gallery _)},
     $typedAddress {
       _ → address.
       ($media in (editor $panel)) match [
-        $none {editor},
+        $none {
+          ($gallery in (editor $panel)) match [
+            $none {editor},
+            $some {editor opening (Panel [$gallery (_ with [$address address])])}
+          ]
+        },
         $some {editor opening (Panel [$media (_ with [$address address])])}
       ]
     },
     $embedded {
       ($media in (editor $panel)) match [
-        $none {editor},
+        # The panel of a gallery stays for the next image.
+        $none {
+          ($gallery in (editor $panel)) match [
+            $none {editor},
+            $some {
+              _ → panel.
+              panel $block → block.
+              (web address in (panel $address)) match [
+                $none {editor},
+                $some {
+                  editor after (EditorCommand [
+                    $gallery [$block block, $change (GalleryChange [$added (ImageSource [$address _])])]
+                  ]) at now; _ opening (images of the gallery block)
+                }
+              ]
+            }
+          ]
+        },
         $some {
           _ → panel.
           panel $block → block.

@@ -151,7 +151,7 @@ class Element extends Node {
 
   showModal() { this.open = true; }
 
-  close() { this.open = false; }
+  close() { this.open = false; this.dispatch('close'); }
 
   focus() {
     const { document } = globalThis;

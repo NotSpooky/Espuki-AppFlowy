@@ -12,6 +12,8 @@ import "html/html.espuki".
 
 import "page_names.espuki" only [Icon].
 
+import "labels.espuki" only [Labels].
+
 # @contract signs
 core {drawn signs} (List of U8String) {
   [
@@ -19,6 +21,7 @@ core {drawn signs} (List of U8String) {
     "⋮",
     "⋮⋮",
     "+",
+    "−",
     "✕",
     "✓",
     "←",
@@ -115,9 +118,7 @@ core {drawing of ChosenIcon $icon} (Html of Never) {
     $emoji {$span [$ariaHidden true] _},
     $drawn {drawing of _},
     $file {
-      $span [$class "icon-image"] [
-        widget (url "picture.js") showing (json from (PictureWidget [$file _, $missing ""]))
-      ]
+      $span [$class "icon-image"] [widget (url "picture.js") showing (json from (_ shown or ""))]
     }
   ]
 }.
@@ -136,4 +137,40 @@ core {drawing of DrawnIcon $icon} (Html of Never) {
 
 # An image of the person that `ui/picture.js` shows.
 # @contract picture-widget
-Struct [$file FileName, $missing U8String] → PictureWidget.
+Struct [
+  $file FileName,
+  $missing U8String,
+  # The words of the button that opens the image over the whole screen, and the ones there. Without them it only shows.
+  $opening U8String?,
+  $viewer ViewerWords?
+] → PictureWidget.
+
+# What the buttons of `ui/viewer.js` say.
+# @contract viewer-words
+Struct [
+  $image U8String,
+  $imageNumber U8String,
+  $previousImage U8String,
+  $nextImage U8String,
+  $zoomOut U8String,
+  $zoomIn U8String,
+  $saveImage U8String,
+  $close U8String
+] → ViewerWords.
+
+core {viewer words in Labels $labels} ViewerWords {
+  ViewerWords [
+    $image (labels $image),
+    $imageNumber (labels $imageNumber),
+    $previousImage (labels $previousImage),
+    $nextImage (labels $nextImage),
+    $zoomOut (labels $zoomOut),
+    $zoomIn (labels $zoomIn),
+    $saveImage (labels $saveImage),
+    $close (labels $close)
+  ]
+}.
+
+core {FileName $file shown or U8String $missing} PictureWidget {
+  PictureWidget [$file file, $missing missing, $opening nothing, $viewer nothing]
+}.

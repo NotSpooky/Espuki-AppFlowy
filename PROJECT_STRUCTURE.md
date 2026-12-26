@@ -274,6 +274,7 @@ windows, processes or paths.
 | `copy.js` | A button that copies a text |
 | `media.js` | The images and files that the page has, and the ones that it sends |
 | `player.js` | The player of the browser for a video or a sound |
+| `viewer.js` | An image over the whole screen, with the others of its gallery |
 | `picture.js` | An image of the person, such as a cover |
 | `picker.js` | A button that picks a file of the person |
 | `edge.js` | The edge of the tree, which changes its width |
@@ -375,6 +376,7 @@ These shapes are agreed on by files that no compiler compares. `grep -rn "@contr
 | `media-messages` | The messages between `transfers.espuki` and `ui/media.js`, with the size of the parts and of the largest file, and the types of `media.espuki` |
 | `picker-widget` | What `block_panels.espuki` gives to `ui/picker.js` |
 | `picture-widget` | What `signs.espuki` gives to `ui/picture.js` |
+| `viewer-words` | The words that `signs.espuki` gives to `ui/viewer.js` |
 | `player-widget` | What `cell_view.espuki` and `ui/editor.js` give to `ui/player.js` |
 | `tree-edge` | What `tree_view.espuki` gives to `ui/edge.js` |
 | `app-keys` | What `page_view.espuki` gives to `ui/keys.js` |

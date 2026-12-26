@@ -20,6 +20,7 @@ import { count, unitsAfter } from './letters.js';
 import { isKnown, load, release, save, upload } from './media.js';
 import { showPlayer } from './player.js';
 import { familyOf } from './preferences.js';
+import { view } from './viewer.js';
 
 // What changed from one text to another, when the caret is at a position of the new one: the change ends at the caret, so
 // a letter that repeats the one before it is found where the person wrote it.
@@ -316,8 +317,24 @@ export default function draw(element, first, send, placePart) {
 
   const say = (text) => create('p', 'quiet', [document.createTextNode(text)]);
 
+  // Opens an image over the whole screen, with the others of its gallery that the page can show.
+  function openImage(sources, source) {
+    const able = sources.map(partsOf).filter(([kind, value]) => kind === 'file' || allowed.has(value));
+    const place = able.findIndex(([, value]) => value === partsOf(source)[1]);
+    if (place !== -1) view(able.map((parts) => Object.fromEntries([parts])), place, labels.viewer);
+  }
+
+  // A button on an image that opens it, which a double press does too.
+  function withOpening(frame, open) {
+    const larger = button('picture-open', labels.openFullScreen, sign('⤢'));
+    larger.addEventListener('click', open);
+    frame.addEventListener('dblclick', open);
+    frame.insertBefore(larger, null);
+    return frame;
+  }
+
   function drawImage(block, { source, width }) {
-    const frame = pictureOf(source, (picture) => picture.insertBefore(imageEdge(block, picture), null));
+    const frame = pictureOf(source, (picture) => withOpening(picture, () => openImage([source], source)).insertBefore(imageEdge(block, picture), null));
     if (width) frame.style.setProperty('width', `${width}%`);
     return frame;
   }
@@ -365,19 +382,19 @@ export default function draw(element, first, send, placePart) {
     if (images.length === 0) {
       frame.insertBefore(say(labels.emptyGallery), null);
     } else if (isGrid) {
-      for (const source of images) frame.insertBefore(pictureOf(source), null);
+      for (const source of images) frame.insertBefore(pictureOf(source, (picture) => withOpening(picture, () => openImage(images, source))), null);
     } else {
       const large = create('div', 'gallery-large');
       const small = create('div', 'gallery-small');
       const choose = (place) => {
         large.replaceChildren();
-        large.insertBefore(pictureOf(images[place]), null);
+        large.insertBefore(pictureOf(images[place], (picture) => withOpening(picture, () => openImage(images, images[place]))), null);
         for (const [index, node] of small.childNodes.entries()) node.setAttribute('aria-pressed', String(index === place));
       };
       for (const [place, source] of images.entries()) {
         const picture = create('button', 'gallery-choice', [pictureOf(source)]);
         picture.setAttribute('type', 'button');
-        picture.setAttribute('aria-label', `${labels.imageNumber} ${place + 1}`);
+        picture.setAttribute('aria-label', `${labels.viewer.imageNumber} ${place + 1}`);
         picture.addEventListener('click', () => choose(place));
         small.insertBefore(picture, null);
       }
