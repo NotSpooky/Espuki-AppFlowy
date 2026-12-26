@@ -42,6 +42,8 @@ import "sheets_view.espuki" only [
 
 core {opening of dialog Dialog $dialog} AppEvent {AppEvent [$openedDialog dialog]}.
 
+core {closing} AppEvent {AppEvent [$closedDialog nothing]}.
+
 # The buttons of a page: add one inside, and the menu.
 core {buttons of PageId $page called U8String $name in Labels $labels} (Html of AppEvent) {
   $span [$class "row-buttons"] [
@@ -71,6 +73,10 @@ core {gap before PageId $page} (Html of AppEvent) {
 
 # A row of the tree goes from one side to the other, and what it has starts further away for each page around it.
 core {start of a row at depth NaturalNumber $depth} U8String {["calc(var(--level) * ", U8String of depth, ")"] separated by ""}.
+
+core {opening the view ViewId $view of PageId $page and its menu Boolean $hasMenu} AppEvent {
+  AppEvent [$openedView [$page page, $view (WantedView [$view view, $hasMenu hasMenu])]]
+}.
 
 # A view of the database of a page, which is no page of its own.
 core {
@@ -298,9 +304,3 @@ core {tree of App $app} (Html of AppEvent) {
   ] → pages.
   group of [pages, edge of the tree in app]
 }.
-
-core {opening the view ViewId $view of PageId $page and its menu Boolean $hasMenu} AppEvent {
-  AppEvent [$openedView [$page page, $view (WantedView [$view view, $hasMenu hasMenu])]]
-}.
-
-core {closing} AppEvent {AppEvent [$closedDialog nothing]}.

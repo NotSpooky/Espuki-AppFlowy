@@ -288,6 +288,16 @@ core {FormulaMistake $mistake for Token $token} (Result of Never or FormulaProbl
 
 core {incomplete Token $command} (Result of Never or FormulaProblem) {(FormulaMistake [$incomplete (command $text)]) for command}.
 
+# A token where it cannot be.
+core {misplaced Token $token} (Result of Never or FormulaProblem) {(FormulaMistake [$misplaced (token $text)]) for token}.
+
+core {Token $token unpaired with U8String $partner} (Result of Never or FormulaProblem) {(FormulaMistake [$unpaired [$sign (token $text), $partner partner]]) for token}.
+
+# What is wrong with a token that nothing expects.
+core {mistake of the lone Token $found} (Result of Never or FormulaProblem) {
+  ((found $text) equals "$") match [$true {(FormulaMistake [$dollar nothing]) for found}, $false {misplaced found}]
+}.
+
 # The text up to a token, as the person wrote it.
 core {
   text until U8String $end after (List of Token) $rest for Token $command so far U8String $text
@@ -862,6 +872,10 @@ core {argument in brackets after (List of Token) $given in Surroundings $around}
 }.
 
 # --- Parts ---
+
+core {(Read of (List of FormulaPart)) $read as one part in Surroundings $around} (reading of (List of FormulaPart)) {
+  succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
+}.
 
 # The parts that a command or a character makes.
 core {
@@ -1808,18 +1822,4 @@ core {lines of RowsSoFar $read} (List of FormulaPart) {
       [plain (PartShape [$table (table with [$style nothing])])]
     }
   ]
-}.
-
-# A token where it cannot be.
-core {misplaced Token $token} (Result of Never or FormulaProblem) {(FormulaMistake [$misplaced (token $text)]) for token}.
-
-core {Token $token unpaired with U8String $partner} (Result of Never or FormulaProblem) {(FormulaMistake [$unpaired [$sign (token $text), $partner partner]]) for token}.
-
-# What is wrong with a token that nothing expects.
-core {mistake of the lone Token $found} (Result of Never or FormulaProblem) {
-  ((found $text) equals "$") match [$true {(FormulaMistake [$dollar nothing]) for found}, $false {misplaced found}]
-}.
-
-core {(Read of (List of FormulaPart)) $read as one part in Surroundings $around} (reading of (List of FormulaPart)) {
-  succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
 }.

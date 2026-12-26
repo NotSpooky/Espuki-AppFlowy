@@ -244,7 +244,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `code_colors.espuki` | The colors of code: the parts of one line, what it leaves open for the next one, and a guess of the language |
 | `code_languages.espuki` | The languages with colors as data: their comments, texts, words, names and numbers |
 | `code_sheets.espuki` | The colors of the code that the page shows, which only change from the changed line on |
-| `texts.espuki` | Texts without a difference between large and small letters, for searches |
+| `texts.espuki` | What several files ask about letters, and texts without a difference between large and small ones, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
 | `emojis.espuki` | The emojis for the icons with the words that find them, and the color of the skin of some of them |
 | `emoji_names.espuki` | The emojis of Unicode 15.0 with their names (© Unicode, Inc., Unicode License), which `tools/emojis.mjs` writes |
@@ -268,7 +268,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `tree_view.espuki` | The tree of pages |
 | `dialogs_view.espuki` | The menu of a page, its icon, where it goes, and the questions |
 | `signs.espuki` | The signs of the buttons and menus, which the app draws itself |
-| `sheets_view.espuki` | What a menu, a question or a panel is made of |
+| `sheets_view.espuki` | What a menu, a question or a panel is made of, and the buttons of the whole app |
 | `editor_view.espuki` | The document, its toolbar and its menus |
 | `block_panels.espuki`, `menu_parts.espuki` | The menus of a block and of a cell, and the parts that all the menus share |
 | `table_view.espuki` | The page of a database: its views, its buttons, and the layout of the open one |

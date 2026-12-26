@@ -64,9 +64,14 @@ import "html:widgets.espuki" only [{widget _ showing _}].
 
 import "html:html.espuki".
 
-import "table_view.espuki" only [{what the person types}, {what the person writes at _}].
-
 core {doing TableAction $action} TableEvent {TableEvent [$did action]}.
+
+# The letters of a field that only counts when the person ends it, such as the name of a new option.
+core {what the person types} (Handler of TableEvent) {with text {doing (TableAction [$typed _])}}.
+
+core {what the person writes at CellPlace $place} (Handler of TableEvent) {with text {doing (TableAction [$wrote [$place place, $text _]])}}.
+
+core {dragging the row RowId $row} TableEvent {doing (TableAction [$dragged (Dragged [$row row])])}.
 
 core {opening TablePanel $panel} TableEvent {doing (TableAction [$opened panel])}.
 

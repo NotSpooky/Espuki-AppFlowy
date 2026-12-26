@@ -27,6 +27,7 @@ import "streams" only [
   {utf8 bytes of _},
   {write _ to _}
 ].
+
 import "lists.espuki" only [{rest of _}].
 
 core {file system} CLibrary {
@@ -231,6 +232,8 @@ shell {create KeptFile $file} SaveResult {
 
 core {error of SystemError $problem} ValidationError {ValidationError [$message (message of problem)]}.
 
+core {failed because U8String $reason} (Result of Never) {[$failed (ValidationError [$message reason])]}.
+
 core {existence in FileContent $refusal} (Result of Boolean) {
   refusal match [
     $missing {succeeded with false},
@@ -375,5 +378,3 @@ shell {tell the terminal U8String $line} Nothing {
   # Without a terminal there is nobody to tell.
   print (line for the terminal line) to the standard error; match [$failed {nothing}, $succeeded {nothing}]
 }.
-
-core {failed because U8String $reason} (Result of Never) {[$failed (ValidationError [$message reason])]}.

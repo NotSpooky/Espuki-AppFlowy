@@ -50,8 +50,6 @@ import "html:html.espuki".
 
 import "html:widgets.espuki" only [{widget _ showing _}].
 
-import "table_view.espuki" only [{what the person types}].
-
 core {closing the panel} TableEvent {doing (TableAction [$closed nothing])}.
 
 core {setting SettingsChange $change} TableEvent {doing (TableAction [$view change])}.
@@ -871,6 +869,23 @@ core {
   ]
 }.
 
+# What a person can do with a row, wherever its menu is. The rows that they add go in the group, if there is one.
+core {
+  actions for RowId $row in GroupKey? $group of TableEditor $editor in Labels $labels
+} (Item of TableEvent) {
+  group of [
+    action (labels $insertAbove) shown as "⤒" sending (adding a row at (RowSpot [$above row]) in group),
+    action (labels $insertBelow) shown as "⤓" sending (adding a row at (RowSpot [$below row]) in group),
+    action (labels $duplicate) shown as "⧉" sending (doing (TableAction [$rowDuplicated row])),
+    moves of row in group of editor in labels,
+    action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteRow row]))
+  ]
+}.
+
+core {opening the row RowId $row in Labels $labels} (Item of TableEvent) {
+  action (labels $openRow) shown as "⤢" sending (doing (TableAction [$rowOpened row]))
+}.
+
 core {menu of row RowId $row in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   panel (labels $rowActions) in labels around [
     $ul [$class "actions"] [
@@ -1016,21 +1031,4 @@ core {
     $calendar {settings of the calendar of editor in labels},
     $noDay {rows without a day of editor in labels}
   ]
-}.
-
-# What a person can do with a row, wherever its menu is. The rows that they add go in the group, if there is one.
-core {
-  actions for RowId $row in GroupKey? $group of TableEditor $editor in Labels $labels
-} (Item of TableEvent) {
-  group of [
-    action (labels $insertAbove) shown as "⤒" sending (adding a row at (RowSpot [$above row]) in group),
-    action (labels $insertBelow) shown as "⤓" sending (adding a row at (RowSpot [$below row]) in group),
-    action (labels $duplicate) shown as "⧉" sending (doing (TableAction [$rowDuplicated row])),
-    moves of row in group of editor in labels,
-    action (labels $delete) shown as "🗑" sending (opening (TablePanel [$deleteRow row]))
-  ]
-}.
-
-core {opening the row RowId $row in Labels $labels} (Item of TableEvent) {
-  action (labels $openRow) shown as "⤢" sending (doing (TableAction [$rowOpened row]))
 }.

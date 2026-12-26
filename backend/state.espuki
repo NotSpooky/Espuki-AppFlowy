@@ -818,6 +818,49 @@ core {names for a page after Names $names} Names {names from (U8String of (new p
 
 core {text of a new page with (List of BlockTree) $trees} U8String {(whole file of (document of trees)!) $text}.
 
+# The app with a workspace of the disk or a new one, before anything opens.
+core {
+  app with Workspace $workspace of FileState $file and Settings $settings and Names $names on Device $device
+} App {
+  App [
+    $labels (labels of (device $words)),
+    $names names,
+    $device (device with [
+      $known ((device $known) with its open one in ((open one of (device $known)) $folder))
+    ]),
+    $savedDevice device,
+    $workspace workspace,
+    $file file,
+    $unsaved [],
+    $changes 0,
+    $settings settings,
+    $savedSettings settings,
+    $shown (Shown [$nothing nothing]),
+    $dialog (no dialog),
+    $isTreeOpen false,
+    $dragged nothing,
+    $copy nothing,
+    $problem nothing,
+    $unflushed nothing,
+    $notice nothing,
+    $reminders [],
+    $savedReminders [],
+    $came [],
+    $toSay [],
+    $isWaiting false,
+    $wantedView nothing,
+    $incoming [],
+    $archive (empty archive),
+    $today (Day of 0),
+    $upload nothing,
+    $stoppedUpload nothing,
+    $media (no media),
+    $tabs (one tab),
+    $query nothing,
+    $nextQuery 0
+  ]
+}.
+
 # The app for a person who never used it: a workspace with a page that shows what a page can have, as in the original.
 core {first app with Names $names of Device $device} Step {
   app with (empty workspace) of (new file) and (first settings) and (names after giving 2) on device → app.
@@ -1190,6 +1233,10 @@ core {App $app without the file of PageId $page because U8String $problem} App {
 
 # The page that a person sees, if there is one.
 core {page in Shown $shown} PageId? {shown match [[$nothing, $trash] {nothing}, [$page, $damaged] {(_ $page)}]}.
+
+core {the open page of App $app is locked} Boolean {
+  (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]
+}.
 
 core {open page in App $app} OpenPage? {(app $shown) match [$page {_}, [$nothing, $trash, $damaged] {nothing}]}.
 
@@ -1731,6 +1778,8 @@ core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment 
 
 # How many parts a file can have. `ui/files.js` sends at most 200,000 letters in each one.
 core {largest number of parts} NaturalNumber {150}.
+
+core {App $app after its import} App {(app with [$incoming [], $archive (empty archive)]) without a dialog}.
 
 core {App $app importing U8String $text named U8String $file at Moment $now} Step {
   app with [$incoming []] → ready.
@@ -2524,9 +2573,7 @@ core {App $app choosing Choice $choice at Moment $now} Step {
     $none {
       ($linked in choice) match [
         $some {(app linking the database of _ at now) alone},
-        $none {
-          (app putting choice in its document at now) alone
-        }
+        $none {(app putting choice in its document at now) alone}
       ]
     }
   ]
@@ -2825,6 +2872,10 @@ core {App $app after AppEvent $event at Moment $moment} Step {
   (((followed $app) with one thing over it since ready) with its last copy) with the views of its blocks at moment → next.
   (followed with [$app next]) asking the sites of its blocks; _ reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
 }.
+
+core {dialog for the name of PageId $page with Page $content} Dialog {Dialog [$rename [$page page, $name (content $name)]]}.
+
+core {dialog for the icon of Dressed $dressed} Dialog {Dialog [$icon [$dressed dressed, $picker (new icon picker)]]}.
 
 core {App $app answering AppEvent $event at Moment $moment} Step {
   moment $milliseconds → now.
@@ -3469,6 +3520,11 @@ core {App $app opening the reminder ReminderKey $key} Step {
     $text {PageSpot [$page (_ $page), $row (_ $row), $block (_ $block)]},
     $cell {PageSpot [$page (_ $page), $row (_ $row), $block nothing]}
   ])
+}.
+
+# Its page or its row can be gone since the page of the browser drew it.
+core {App $app opening the reminder ReminderKey $key if it is there} Step {
+  ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
 }.
 
 # --- What a person prefers ---
@@ -4129,6 +4185,10 @@ core {
   ($photos in (app $dialog)) match [$none {app}, $some {app with [$dialog (Dialog [$photos (change of _)])]}]
 }.
 
+core {files of the font FontName $name in App $app} (List of FileName) {
+  (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}]
+}.
+
 # The app with the files of a font that came, which are on the disk before the preferences name them.
 core {App $app with the files (List of CameFace) $came of the font FontName $name} Step {
   app $names → names.
@@ -4432,65 +4492,3 @@ core {App $app after a save that failed because U8String $problem} App {
 }.
 
 core {App $app telling U8String $notice} App {app with [$notice notice]}.
-
-core {dialog for the name of PageId $page with Page $content} Dialog {Dialog [$rename [$page page, $name (content $name)]]}.
-
-core {dialog for the icon of Dressed $dressed} Dialog {Dialog [$icon [$dressed dressed, $picker (new icon picker)]]}.
-
-core {files of the font FontName $name in App $app} (List of FileName) {
-  (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}]
-}.
-
-core {the open page of App $app is locked} Boolean {
-  (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]
-}.
-
-core {App $app after its import} App {(app with [$incoming [], $archive (empty archive)]) without a dialog}.
-
-# Its page or its row can be gone since the page of the browser drew it.
-core {App $app opening the reminder ReminderKey $key if it is there} Step {
-  ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
-}.
-
-# The app with a workspace and nothing open.
-core {
-  app with Workspace $workspace of FileState $file and Settings $settings and Names $names on Device $device
-} App {
-  App [
-    $labels (labels of (device $words)),
-    $names names,
-    $device (device with [
-      $known ((device $known) with its open one in ((open one of (device $known)) $folder))
-    ]),
-    $savedDevice device,
-    $workspace workspace,
-    $file file,
-    $unsaved [],
-    $changes 0,
-    $settings settings,
-    $savedSettings settings,
-    $shown (Shown [$nothing nothing]),
-    $dialog (no dialog),
-    $isTreeOpen false,
-    $dragged nothing,
-    $copy nothing,
-    $problem nothing,
-    $unflushed nothing,
-    $notice nothing,
-    $reminders [],
-    $savedReminders [],
-    $came [],
-    $toSay [],
-    $isWaiting false,
-    $wantedView nothing,
-    $incoming [],
-    $archive (empty archive),
-    $today (Day of 0),
-    $upload nothing,
-    $stoppedUpload nothing,
-    $media (no media),
-    $tabs (one tab),
-    $query nothing,
-    $nextQuery 0
-  ]
-}.

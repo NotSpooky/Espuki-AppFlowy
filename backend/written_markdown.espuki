@@ -510,6 +510,16 @@ core {markdown of (List of BlockTree) $trees named by PageNamer $name} U8String 
 
 # --- Plain text ---
 
+# What a mention shows to a person, without its icon.
+core {Mention $mention in plain letters named by PageNamer $name} U8String {
+  mention match [
+    $page {["@", name of _] separated by ""},
+    $block {["@", name of (_ $page)] separated by ""},
+    $formula {_},
+    [$day, $moment] {["@", (moment that mention names)! in words] separated by ""}
+  ]
+}.
+
 core {RichText $text in plain letters named by PageNamer $name} U8String {
   (text $runs) map {
     _ → run.
@@ -536,13 +546,3 @@ core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List 
 
 # The letters of a document, with a line for each block.
 core {plain text of (List of BlockTree) $trees named by PageNamer $name} U8String {plain lines of trees named by name; separated by "\n"; joined with "\n"}.
-
-# What a mention shows to a person, without its icon.
-core {Mention $mention in plain letters named by PageNamer $name} U8String {
-  mention match [
-    $page {["@", name of _] separated by ""},
-    $block {["@", name of (_ $page)] separated by ""},
-    $formula {_},
-    [$day, $moment] {["@", (moment that mention names)! in words] separated by ""}
-  ]
-}.

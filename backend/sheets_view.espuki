@@ -1,5 +1,5 @@
-# What a menu, a question or a panel of the app is made of. On a small screen each one is a sheet at the bottom
-# (`ui/app.css`).
+# What a menu, a question or a panel of the app is made of, and the buttons of all its parts. On a small screen each menu, question
+# or panel is a sheet at the bottom (`ui/app.css`).
 import "page_names.espuki" only [Icon].
 
 import "signs.espuki" only [{drawing of _}].
@@ -151,8 +151,16 @@ Sum [
   $file (Struct [$name U8String, $type U8String, $text U8String, $save U8String])
 ] → FileWidget.
 
+# --- Buttons ---
+
 # A button that is only a sign. Its name is for a screen reader and for a pointer over it.
 core {button U8String $name shown as (Type $drawn) $sign sending (Type $event) $sent} (Html of event) {button name shown as sign as "icon" sending sent}.
+
+core {
+  button U8String $name shown as (Type $drawn) $sign as (Type $style) $class sending (Type $event) $sent
+} (Html of event) {
+  $button [$class class, $ariaLabel name, $title name, $onclick sent] [drawing of sign]
+}.
 
 # The same for one of several things, which only a screen reader needs to name.
 core {
@@ -204,10 +212,4 @@ core {wide link U8String $name beside U8String $sign to Url $address} (Html of N
     $target "_blank",
     $rel "noopener noreferrer"
   ] [$span [$class "action-icon"] [drawing of sign], text name]
-}.
-
-core {
-  button U8String $name shown as (Type $drawn) $sign as (Type $style) $class sending (Type $event) $sent
-} (Html of event) {
-  $button [$class class, $ariaLabel name, $title name, $onclick sent] [drawing of sign]
 }.
