@@ -904,7 +904,7 @@ export default function draw(element, first, send, placePart) {
     hasNewHeadings = false;
   }
 
-  function make({ id, content, inside = [] }) {
+  function drawBlock({ id, content, inside = [] }) {
     const line = create('div', 'line');
     const inner = create('div', 'inside');
     const node = create('div', 'block', [line, inner]);
@@ -913,7 +913,7 @@ export default function draw(element, first, send, placePart) {
     known.set(node, block);
     blocks.set(id, block);
     drawContent(block, content);
-    for (const child of inside) inner.insertBefore(make(child), null);
+    for (const child of inside) inner.insertBefore(drawBlock(child), null);
     return node;
   }
 
@@ -944,7 +944,7 @@ export default function draw(element, first, send, placePart) {
   }
 
   const steps = {
-    put: ({ blocks: added, ...where }) => place(added.map(make), where),
+    put: ({ blocks: added, ...where }) => place(added.map(drawBlock), where),
     taken(names) {
       for (const name of names) {
         const { node } = blocks.get(name);

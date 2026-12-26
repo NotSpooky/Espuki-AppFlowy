@@ -51,12 +51,12 @@ function helped(page) {
     },
     // Opens a row of a grid, whose button shows under the pointer.
     async openRow(place) {
-      await page.hover(await page.first('.grid-row', place));
-      await page.click(await page.first('.open-row', place));
+      await page.hover(await this.first('.grid-row', place));
+      await page.click(await this.first('.open-row', place));
     },
     // The menu of a sign is right below the caret.
     async hasMenuBelowCaret(what) {
-      const [caret, menu] = [await page.caret(), await page.first('.panel')];
+      const [caret, menu] = [await this.caret(), await this.first('.panel')];
       assert(menu.top >= caret.bottom && menu.top - caret.bottom < 12, `The menu of ${what} is at ${menu.top}, and the caret ends at ${caret.bottom}.`);
       return [caret, menu];
     },
