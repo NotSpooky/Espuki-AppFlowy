@@ -1,22 +1,16 @@
-# The emojis that the app offers, each with the words that find it. A person can also write or paste any other one.
+# The emojis of Unicode, each with the words that find it. A person can also write or paste any other one.
+import "emoji_names.espuki".
+
+import "sets" only [{Set of _}, {set of _}, {_ has _}].
 
 import "optionals" only [{_ has a value}].
 
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
-Struct [$emoji U8String, $words U8String] → EmojiChoice.
+# These are computed while the program is compiled.
+core {emojis} (List of EmojiChoice) {flattened (emoji groups)}.
 
-core {emoji lines} U8String {
-  "😀 grinning happy smile|😃 smiley happy|😄 smile laugh|😁 grin beam|😆 laughing|😅 sweat relief|🤣 rolling laugh|😂 joy tears laugh|🙂 slight smile|😉 wink|😊 blush smile|😍 heart eyes love|🤩 star struck|😘 kiss|😎 cool sunglasses|🤓 nerd glasses|🤔 thinking|😐 neutral|😴 sleeping|😢 cry sad|😭 sob sad|😡 angry|🤯 mind blown|😱 scream fear|🥳 party celebrate|🤖 robot|👻 ghost|💀 skull|👋 wave hello|👍 thumbs up yes|👎 thumbs down no|👏 clap|🙌 raised hands|🙏 pray thanks|💪 strong muscle|👀 eyes look|🧠 brain|👶 baby|🧑 person|👩 woman|👨 man|👪 family|🧑‍💻 developer computer|🧑‍🎓 student|🧑‍🏫 teacher|🧑‍🍳 cook|🐶 dog|🐱 cat|🐭 mouse|🐰 rabbit|🦊 fox|🐻 bear|🐼 panda|🐨 koala|🦁 lion|🐸 frog|🐵 monkey|🐔 chicken|🐧 penguin|🐦 bird|🦉 owl|🐝 bee|🦋 butterfly|🐢 turtle|🐍 snake|🐙 octopus|🐬 dolphin|🐳 whale|🌵 cactus|🌲 tree|🌴 palm|🌱 seedling plant|🍀 clover luck|🌸 blossom flower|🌹 rose flower|🌻 sunflower|🌍 earth world|🌙 moon|⭐ star favorite|🌟 glowing star|⚡ lightning fast|🔥 fire hot|🌈 rainbow|☀️ sun|☁️ cloud|❄️ snow|🌊 wave sea|🍎 apple|🍌 banana|🍓 strawberry|🍋 lemon|🥑 avocado|🍞 bread|🧀 cheese|🍔 burger|🍕 pizza|🍣 sushi|🍪 cookie|🎂 cake birthday|☕ coffee|🍵 tea|🍺 beer|🍷 wine|⚽ football soccer|🏀 basketball|🎾 tennis|🏆 trophy win|🥇 medal first|🎮 game|🎲 dice|🎨 art paint|🎬 film movie|🎵 music|🎧 headphones|🎸 guitar|🚗 car|🚌 bus|🚲 bicycle|✈️ airplane travel|🚀 rocket launch|⛵ boat|🏠 house home|🏢 office building|🏫 school|🏥 hospital|🏖️ beach|⛰️ mountain|🗺️ map|⌚ watch|📱 phone|💻 laptop computer|⌨️ keyboard|🖥️ screen|📷 camera|💡 idea light bulb|🔋 battery|🔧 wrench tool|🔨 hammer|⚙️ gear settings|🧪 test tube science|🔬 microscope|💊 pill medicine|🔑 key|🔒 lock|📦 box package|✉️ letter mail|📥 inbox|📌 pin|📍 place|📎 clip|✂️ scissors|📝 memo note write|✏️ pencil|📖 book read|📚 books library|📅 calendar date|📈 chart up|📉 chart down|📊 chart bars|📋 clipboard|📁 folder|🗑️ trash|💰 money|💳 card|🛒 cart shop|🎁 gift|🎉 party celebrate|🎈 balloon|❤️ heart love red|🧡 heart orange|💛 heart yellow|💚 heart green|💙 heart blue|💜 heart purple|🖤 heart black|💔 broken heart|✅ check done|☑️ checkbox|❌ cross no|❓ question|❗ exclamation important|⚠️ warning|🚧 construction progress|🔴 red circle|🟠 orange circle|🟡 yellow circle|🟢 green circle|🔵 blue circle|🟣 purple circle|⚫ black circle|⚪ white circle|🏁 finish flag|🚩 flag|🔔 bell|🔍 search|⏰ alarm clock|⏳ hourglass time|♻️ recycle|➡️ arrow right|🔗 link|🇨🇷 costa rica flag"
-}.
-
-# All the emojis, computed while the program is compiled.
-core {emojis} (List of EmojiChoice) {
-  (emoji lines) split by "|"; map {
-    _ split by " " → parts.
-    EmojiChoice [$emoji (parts at 0), $words ((parts without first 1) separated by " ")]
-  }
-}.
+core {emojis with tones} (Set of U8String) {set of ((emojis) keep {_ $hasTones}; map {_ $emoji})}.
 
 # Whether a text can be an icon: something short that is no letter, digit or sign of a keyboard.
 core {U8String $text is an emoji} Boolean {
@@ -45,7 +39,7 @@ core {skin tones} (List of SkinTone) {
   ]
 }.
 
-# The letter that goes after a person or a hand.
+# The letter that goes after a person or a hand, in the place of the sign that asks for colors.
 core {letter for SkinTone $tone} U8String {
   tone match [
     $light {"🏻"},
@@ -56,14 +50,14 @@ core {letter for SkinTone $tone} U8String {
   ]
 }.
 
-core {people and hands} (List of Char) {(List of Char) of "👋👍👎👏🙌🙏💪👶🧑👩👨"}.
-
 # An emoji with a skin tone, when it has a skin. The letter goes after the person and before what makes a job of them.
 core {U8String $emoji in SkinTone? $tone} U8String {
-  (List of Char) of emoji → letters.
-  ((tone has a value) and ((first of letters) match [$none {false}, $some {(people and hands) contains _}])) match [
+  ((tone has a value) and ((emojis with tones) has emoji)) match [
     $true {
-      U8String of (((first 1 of letters) followed by ((List of Char) of (letter for tone!))) followed by (letters without first 1))
+      (List of Char) of emoji → letters.
+      letters without first 1 → others.
+      ((first of others) equals "️") match [$true {others without first 1}, $false {others}] → rest.
+      U8String of (((first 1 of letters) followed by ((List of Char) of (letter for tone!))) followed by rest)
     },
     $false {emoji}
   ]
@@ -72,7 +66,20 @@ core {U8String $emoji in SkinTone? $tone} U8String {
 # --- Looking for one ---
 
 # The emojis that some letters find, or one by itself.
-core {emojis for U8String $search} (List of EmojiChoice) {
+core {(List of EmojiChoice) $emojis for U8String $search} (List of EmojiChoice) {
   lowercase of search → wanted.
-  emojis keep {((_ $words) has the text wanted) or ((_ $emoji) equals search)}
+  (search equals "") match [
+    $true {emojis},
+    $false {emojis keep {((_ $words) has the text wanted) or ((_ $emoji) equals search)}}
+  ]
+}.
+
+# The same ones over all the groups. The ones where the letters start a word come first.
+core {emojis for U8String $search} (List of EmojiChoice) {
+  [" ", lowercase of search] separated by "" → start.
+  (emojis) for search → found.
+  found map {([" ", _ $words] separated by "") has the text start} → starts.
+  (found numbered) keep {starts at (_ $index)}; map {_ $item} → first.
+  (found numbered) keep {not (starts at (_ $index))}; map {_ $item} → others.
+  first followed by others
 }.

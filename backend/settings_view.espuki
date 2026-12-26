@@ -15,6 +15,10 @@ import "labels.espuki" only [Labels].
 
 import "moments.espuki" only [DateFormat, TimeFormat].
 
+import "colors.espuki" only [{color from _}, OwnColor].
+
+import "blocks.espuki" only [Direction].
+
 import "named_days.espuki" only [{name _ of _}].
 
 import "panels_view.espuki" only [{starts of the week in _}, {date formats in _}, {time formats in _}].
@@ -73,6 +77,31 @@ core {
   ]
 }.
 
+# The color of the theme shows until the person chooses one.
+core {
+  color U8String $label at OwnColor? $chosen sending (Block [$input OwnColor, $result PreferenceChange]) $change
+} (Html of AppEvent) {
+  chosen match [$none {"#0a66d0"}, $some {U8String of _}] → shown.
+  $label [$class "choice"] [
+    $span [] label,
+    $input [
+      $type "color",
+      $ariaLabel label,
+      $value shown,
+      # The browser only gives colors.
+      $onchange (with text {(color from _) match [$none {closing}, $some {preferring (change of _)}]})
+    ] []
+  ]
+}.
+
+core {directions in Labels $labels} (List of (Struct [$value Direction?, $name U8String])) {
+  [
+    [$value nothing, $name (labels $autoDirection)],
+    [$value (Direction [$leftToRight nothing]), $name (labels $leftToRight)],
+    [$value (Direction [$rightToLeft nothing]), $name (labels $rightToLeft)]
+  ]
+}.
+
 core {documents with Preferences $preferences in Labels $labels} (Html of AppEvent) {
   group of [
     $label [$class "choice"] [
@@ -90,6 +119,9 @@ core {documents with Preferences $preferences in Labels $labels} (Html of AppEve
     $datalist [$id "known-fonts"] ((known fonts) map {$option [$value (U8String of _)] (U8String of _)}),
     slider (labels $textSize) at ((preferences $textSize) or (usual text size)) from 8 to 24 by 1 sending {PreferenceChange [$textSize _]},
     slider (labels $pageWidth) at ((preferences $pageWidth) or (usual page width)) from 480 to 1920 by 40 sending {PreferenceChange [$pageWidth _]},
+    color (labels $caretColor) at (preferences $caretColor) sending {PreferenceChange [$caretColor _]},
+    color (labels $selectionColor) at (preferences $selectionColor) sending {PreferenceChange [$selectionColor _]},
+    choice of (labels $direction) among (directions in labels) chosen (preferences $direction) giving {preferring (PreferenceChange [$direction _])},
     $button [
       $class "wide",
       $onclick (preferring (PreferenceChange [$usualDocuments nothing]))

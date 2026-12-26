@@ -204,7 +204,8 @@ core {tree of App $app} (Html of AppEvent) {
   app $labels → labels.
   app $workspace → workspace.
   workspace $favorites → favorites.
-  (open one of ((app $device) $known)) $name → name.
+  open one of ((app $device) $known) → known.
+  known $name → name.
   chosen space in app → space.
   (pages inside space of workspace) keep {not (_ is a space of workspace)} → top.
   $nav [$class ["tree", "open" when (app $isTreeOpen)], $ariaLabel (labels $pages)] [
@@ -214,6 +215,7 @@ core {tree of App $app} (Html of AppEvent) {
         $title (labels $switchWorkspace),
         $onclick (opening of dialog (Dialog [$workspaces nothing]))
       ] [
+        (known $icon) match [$none {no html}, $some {$span [$class "page-icon", $ariaHidden true] _}],
         $strong [$class "workspace-name"] ((name equals "") match [$true {labels $appName}, $false {name}]),
         $span [$ariaHidden true] [drawing of "▾"]
       ],

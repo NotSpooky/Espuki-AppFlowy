@@ -227,7 +227,8 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `code_sheets.espuki` | The colors of the code that the page shows, which only change from the changed line on |
 | `texts.espuki` | Texts without a difference between large and small letters, for searches |
 | `kinds.espuki` | The kinds that the menus offer, and how to find them |
-| `emojis.espuki` | The emojis for the icons, and the color of the skin of some of them |
+| `emojis.espuki` | The emojis for the icons with the words that find them, and the color of the skin of some of them |
+| `emoji_names.espuki` | The emojis of Unicode 15.0 with their names (© Unicode, Inc., Unicode License), which `tools/emojis.mjs` writes |
 | `icons.espuki` | The icon that a person chooses: an emoji, one of the icon set or an image, and what each press in the picker does |
 | `icon_names.espuki` | The names of the icon set, and the words that find each icon |
 | `icon_picker.espuki` | The picker of an icon, for pages, spaces, callouts and fields |

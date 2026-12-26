@@ -10,6 +10,10 @@ import "database.espuki" only [WeekStart].
 
 import "moments.espuki" only [DateFormat, TimeFormat].
 
+import "colors.espuki" only [OwnColor].
+
+import "blocks.espuki" only [Direction].
+
 Sum [$system Nothing, $light Nothing, $dark Nothing] → Theme.
 
 # The themes with colors of the original (`packages/flowy_infra/lib/colorscheme`).
@@ -181,6 +185,10 @@ Struct [
   # In pixels: the size of the letters of a document, and its width.
   $textSize NaturalNumber?,
   $pageWidth NaturalNumber?,
+  # The colors of the caret and of the selected letters, and where the lines start whose block does not say it.
+  $caretColor OwnColor?,
+  $selectionColor OwnColor?,
+  $direction Direction?,
   $dates DateFormat?,
   $times TimeFormat?,
   $weekStart WeekStart?,
@@ -202,6 +210,9 @@ core {no preferences} Preferences {
     $font nothing,
     $textSize nothing,
     $pageWidth nothing,
+    $caretColor nothing,
+    $selectionColor nothing,
+    $direction nothing,
     $dates nothing,
     $times nothing,
     $weekStart nothing,
@@ -220,6 +231,9 @@ Sum [
   $font U8String,
   $textSize NaturalNumber,
   $pageWidth NaturalNumber,
+  $caretColor OwnColor,
+  $selectionColor OwnColor,
+  $direction Direction?,
   $dates DateFormat,
   $times TimeFormat,
   $weekStart WeekStart,
@@ -272,6 +286,9 @@ core {Preferences $preferences after PreferenceChange $change} Preferences {
     # The limits of the original (`editor_style.dart`, `font_size_stepper.dart`).
     $textSize {preferences with [$textSize (_ from 8 to 24)]},
     $pageWidth {preferences with [$pageWidth (_ from 480 to 1920)]},
+    $caretColor {preferences with [$caretColor _]},
+    $selectionColor {preferences with [$selectionColor _]},
+    $direction {preferences with [$direction _]},
     $dates {preferences with [$dates _]},
     $times {preferences with [$times _]},
     $weekStart {preferences with [$weekStart _]},
@@ -292,7 +309,16 @@ core {Preferences $preferences after PreferenceChange $change} Preferences {
     },
     $usualShortcut {preferences without the keys of _},
     $usualShortcuts {preferences with [$shortcuts []]},
-    $usualDocuments {preferences with [$font nothing, $textSize nothing, $pageWidth nothing]},
+    $usualDocuments {
+      preferences with [
+        $font nothing,
+        $textSize nothing,
+        $pageWidth nothing,
+        $caretColor nothing,
+        $selectionColor nothing,
+        $direction nothing
+      ]
+    },
     # An image belongs to its page, so only the other ones are there again.
     $usedIcon {
       _ → icon.

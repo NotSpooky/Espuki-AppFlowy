@@ -35,6 +35,8 @@ import "reminders.espuki" only [ReminderList].
 
 import "relations.espuki" only [NamedDatabase].
 
+import "colors.espuki" only [OwnColor].
+
 import "preferences.espuki" only [
   {usual page width},
   {usual text size},
@@ -264,7 +266,9 @@ Struct [
   $language U8String?,
   $font FontName?,
   $textSize NaturalNumber,
-  $pageWidth NaturalNumber
+  $pageWidth NaturalNumber,
+  $caretColor OwnColor?,
+  $selectionColor OwnColor?
 ] → PreferencesWidget.
 
 core {preferences of App $app} (Html of AppEvent) {
@@ -275,7 +279,9 @@ core {preferences of App $app} (Html of AppEvent) {
     $language ((language equals (english)) match [$true {nothing}, $false {language $code}]),
     $font (preferences $font),
     $textSize ((preferences $textSize) or (usual text size)),
-    $pageWidth ((preferences $pageWidth) or (usual page width))
+    $pageWidth ((preferences $pageWidth) or (usual page width)),
+    $caretColor (preferences $caretColor),
+    $selectionColor (preferences $selectionColor)
   ] → wanted.
   $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.

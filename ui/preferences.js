@@ -24,9 +24,12 @@ export default function draw(element, first, send) {
     if (code === language) send(answer);
   }
 
-  function update({ language: wanted = null, font = null, textSize, pageWidth }) {
-    if (font === null) style.removeProperty('--text-font');
-    else style.setProperty('--text-font', familyOf(font));
+  const chosen = (name, value) => { if (value === null) style.removeProperty(name); else style.setProperty(name, value); };
+
+  function update({ language: wanted = null, font = null, textSize, pageWidth, caretColor = null, selectionColor = null }) {
+    chosen('--text-font', font === null ? null : familyOf(font));
+    chosen('--caret-color', caretColor);
+    chosen('--selection-color', selectionColor);
     style.setProperty('--text-size', `${textSize}px`);
     style.setProperty('--page-width', `${pageWidth}px`);
     if (wanted === language) return;
@@ -39,7 +42,7 @@ export default function draw(element, first, send) {
     update,
     remove() {
       language = null;
-      for (const name of ['--text-font', '--text-size', '--page-width']) style.removeProperty(name);
+      for (const name of ['--text-font', '--text-size', '--page-width', '--caret-color', '--selection-color']) style.removeProperty(name);
     },
   };
 }

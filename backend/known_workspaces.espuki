@@ -20,7 +20,14 @@ U8String made by [
 
 # A workspace that has not started has no files yet. When the files of another one are missing, its folder went away, for
 # example with a disk, and the app must not start an empty workspace there.
-Struct [$id WorkspaceId, $name U8String, $folder DataFolder, $hasStarted Boolean] → KnownWorkspace.
+Struct [
+  $id WorkspaceId,
+  $name U8String,
+  # An emoji, as in the original.
+  $icon U8String?,
+  $folder DataFolder,
+  $hasStarted Boolean
+] → KnownWorkspace.
 
 # The first workspace and the other ones, and which one is open. The base is the folder with this list, where the app also
 # makes the folders of new workspaces.
@@ -33,7 +40,13 @@ Struct [
 
 # The list of a person who has none yet: the workspace of the folder of the app.
 core {only the workspace in DataFolder $folder} KnownWorkspaces {
-  KnownWorkspace [$id (first workspace), $name "", $folder folder, $hasStarted false] → first.
+  KnownWorkspace [
+    $id (first workspace),
+    $name "",
+    $icon nothing,
+    $folder folder,
+    $hasStarted false
+  ] → first.
   KnownWorkspaces [$base folder, $first first, $others [], $open (first $id)]
 }.
 
@@ -57,11 +70,13 @@ core {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {
 }.
 
 core {KnownWorkspaces $known and WorkspaceId $id in DataFolder $folder} KnownWorkspaces {
-  KnownWorkspace [$id id, $name "", $folder folder, $hasStarted false] → added.
+  KnownWorkspace [$id id, $name "", $icon nothing, $folder folder, $hasStarted false] → added.
   known with [$others ((known $others) followed by [added]), $open id]
 }.
 
 core {KnownWorkspaces $known renaming WorkspaceId $id to U8String $name} KnownWorkspaces {(id of known) match [$none {known}, $some {known with (_ with [$name name])}]}.
+
+core {KnownWorkspaces $known giving the open one the icon U8String? $icon} KnownWorkspaces {known with ((open one of known) with [$icon icon])}.
 
 # The list without one of them, whose files stay. The first one and the open one stay in the list.
 core {KnownWorkspaces $known without WorkspaceId $id} KnownWorkspaces {

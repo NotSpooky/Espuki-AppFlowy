@@ -1,5 +1,7 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
+import "blocks.espuki" only [Direction].
+
 import "formula_panels.espuki" only [{formula panel for _ in _}].
 
 import "code_sheets.espuki" only [{colors of _}, ColoredCode].
@@ -181,6 +183,8 @@ Struct [
   # Whether nobody can write now.
   $isLocked Boolean,
   $labels EditorLabels,
+  # Where the lines start whose block does not say it. Without it, their first letters say it.
+  $direction Direction?,
   # How the days and the times in the text look, and the shortcuts of the text.
   $dates DateFormat,
   $times TimeFormat,
@@ -287,6 +291,7 @@ core {shown Editor $editor in App $app} ShownEditor {
     $code ((editor $sheets) map {colors of _}),
     $isLocked ((page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]),
     $labels (labels for the editor in (app $labels)),
+    $direction (((app $device) $preferences) $direction),
     $dates (date format of app),
     $times (time format of app),
     $keys ((bound keys in ((app $device) $preferences)) keep {(_ $name) is of the text})

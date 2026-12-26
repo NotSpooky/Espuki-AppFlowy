@@ -20,8 +20,8 @@ async function open(folder) {
 
 const PATH = 'Whole path of the folder, such as /home/me/AppFlowy';
 const isThere = (path) => access(path).then(() => true, () => false);
-const list = async (page) => {
-  page.press('AppFlowy');
+const list = async (page, name = 'AppFlowy') => {
+  page.press(name);
   await page.until(() => page.offers('Create workspace'), 'the workspaces');
 };
 // Every file of a folder with its content.
@@ -54,6 +54,13 @@ const tests = {
     page.fill('Rename workspace', 'Garden');
     page.field('Rename workspace').parentNode.dispatch('submit');
     await page.until(() => page.offers('Garden'), 'the new name');
+    await list(page, 'Garden');
+    page.press('Icon of the workspace');
+    await page.until(() => page.field('Search emoji'), 'the emojis');
+    page.fill('Search emoji', 'tulip');
+    await page.until(() => page.dialog().querySelectorAll('.emoji').length === 1, 'one emoji');
+    page.press('tulip');
+    await page.until(() => page.all('.space-name')[0].textContent.startsWith('🌷Garden'), 'the icon beside the name');
     page.fill('Page name', 'Plants');
     await page.until(() => page.tree().join() === 'Plants', 'the name of its page');
     page.press('Garden');
@@ -62,7 +69,7 @@ const tests = {
     await page.until(() => page.outline().startsWith('p In the first one'), 'the first workspace');
     page.press('AppFlowy');
     await page.until(() => page.dialog()?.textContent.includes('Garden'), 'the workspaces');
-    page.dialog().querySelectorAll('.wide').find((item) => item.textContent.startsWith('Garden')).dispatch('click');
+    page.dialog().querySelectorAll('.wide').find((item) => item.textContent.startsWith('🌷Garden')).dispatch('click');
     await page.until(() => page.tree().join() === 'Plants', 'the other workspace');
     await page.leave();
     await app.stop();

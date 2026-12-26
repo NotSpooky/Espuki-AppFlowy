@@ -22,7 +22,7 @@ The paths in the column "Original" are short:
 | Tree of pages, open and closed | `lib/workspace/presentation/home/menu/view/view_item.dart` | done | `workspace.mjs` |
 | Create a page, also inside another one | `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`. A document, a grid, a board or a calendar |
 | Rename a page in the tree and in its title | `lib/workspace/presentation/widgets/rename_view_popover.dart` | done | `workspace.espuki`, `workspace.mjs` |
-| Icon of a page: an emoji | `lib/shared/icon_emoji_picker` | part | `workspace.mjs`, `icons.espuki`. 201 emojis with English words, or any other one that the person writes, with skin tones, the last ones and a random one |
+| Icon of a page: an emoji | `lib/shared/icon_emoji_picker` | done | `workspace.mjs`, `icons.espuki`. The 1,870 emojis of Unicode 15.0 in their groups with English names, or any other one that the person writes, with skin tones, the last ones and a random one |
 | Move a page to another place or page | `move_nested_view` in `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`: by dragging, and with the menu |
 | Duplicate a page with the ones inside | `duplicate_view` in `rust/flowy-folder/src/manager.rs` | done | `workspace.espuki`, `workspace.mjs`. The copy goes right after the page |
 | Favorites | `lib/workspace/presentation/home/menu/sidebar/favorites` | done | `workspace.espuki`, `workspace.mjs`: also their order, by dragging or in a list |
@@ -36,7 +36,7 @@ The paths in the column "Original" are short:
 | Tabs, back and forward | `lib/workspace/application/tabs` | done | `trails.espuki`, `search.mjs`: pin, close the others, and the order by dragging or with the menu. The tabs come back after a new start, which the original does not do |
 | Search over all the pages (Ctrl+P) | `lib/workspace/presentation/command_palette`, `rust/flowy-search` | done | `searching.espuki`, `close_words.espuki`, `search.mjs`: names of pages, words of documents, rows and their documents. When nothing has the words, it forgives a wrong letter in names, as the original does, and also in texts, where the original does not. Pages in the trash are not there, as in the original, and an empty result leads to the trash |
 | Icons from the icon set in a color, or an image | `lib/shared/icon_emoji_picker` | done | `icons.espuki`, `workspace.mjs`, `media.mjs`: for pages, spaces and callouts. The words that find an icon are in English, as in the original |
-| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | part | `known_workspaces.espuki`, `workspaces.mjs`: add, open, rename and take out of the list. A workspace has no icon, and the app deletes none: its files stay in their folder |
+| More than one workspace | `lib/workspace/presentation/home/menu/sidebar/workspace` | part | `known_workspaces.espuki`, `workspaces.mjs`: add, open, rename, an emoji as its icon, and take out of the list. The app deletes none: its files stay in their folder |
 | Hide the sidebar | `lib/workspace/presentation/home/home_layout.dart` | done | `settings.mjs`: with a button or with `Ctrl+\`, also after a new start |
 | Width of the sidebar | `lib/workspace/presentation/widgets/sidebar_resizer.dart` | done | `workspace.mjs`: by dragging or with the arrows |
 
@@ -76,7 +76,7 @@ The paths in the column "Original" are short:
 | Font and size of a text | `editor/font` | done | `exports.espuki`, `writing.mjs`: a font of the device, and not the ones of Google, which need its site. The original has no size for a part of a text |
 | Mention of a page, a block or a date | `editor/mention`, `lib/plugins/inline_actions` | done | `mentions.espuki`, `mentions.mjs`, `reminders.mjs`. A day can have a time and a reminder. `[[` and `+` only offer pages. A `+` does it at the start of a word and not before a number, while in the original it does it everywhere. "Copy link to block" copies an address, whose paste names the block, also in the document of a row |
 | Math equation in a text | `editor/inline_math_equation` | done | `editing.espuki`, `mentions.mjs`, `browser.mjs`: from the selected letters and back, with a button and Ctrl+Shift+E |
-| Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The 201 emojis of the icons |
+| Emoji with `:` | `lib/plugins/emoji` | done | `mentions.mjs`. The emojis of the icons |
 
 ## Documents: writing
 
@@ -148,7 +148,7 @@ The paths in the column "Original" are short:
 | Light and dark themes, or the one of the system | `lib/workspace/application/settings/appearance` | part | `settings.mjs` checks that the choice stays |
 | Other color themes, own themes | `packages/flowy_infra/lib/colorscheme`, `lib/workspace/presentation/settings/widgets/theme_upload` | part | `settings.mjs`: the three of the original, with darker words where its yellow and violet are hard to read. No files with own themes |
 | Language of the app | `frontend/resources/translations` | part | `preferences.espuki`, `settings.mjs`: 34 languages, also from right to left. "Languages" has how much of the texts each one has |
-| Font, size and width of a document | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. No height of the lines |
+| Font, size, width and direction of the documents, colors of the cursor and of the selection | `lib/plugins/document/presentation/editor_style.dart` | part | `preferences.espuki`, `settings.mjs`. The fonts of the device, and not the ones of Google, which need its site. The height of the lines is only for phones in the original |
 | Formats of dates and times, first day of the week | `lib/workspace/application/settings/date_time` | part | `preferences.espuki`, `settings.mjs`: for the days in a text and for new calendars. A field of a database has its own format |
 | Folder of the data | `lib/workspace/presentation/settings/widgets/files` | done | `workspaces.mjs`: move the data, or open a folder with a workspace. The person writes the path, because a page of a browser cannot choose a folder of the computer |
 | Reminders and notifications | `lib/user/application/reminder`, `lib/workspace/presentation/notifications` | part | `reminders.espuki`, `reminders.mjs`. The choices, the inbox, the unread and the archived ones. They come while the app runs, and the ones that came before show at the next start. They show in the page, not as messages of the system. `@remind` gives a reminder at 9:00 of its day, and the original one a day after this moment. A page that came with a copy or a file has reminders from the first time that somebody opens it |
@@ -263,7 +263,7 @@ could tell whether it does. A program of the original that exports a whole works
 
 ## Languages
 
-The app has 616 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 628 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -271,39 +271,39 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 419 | 68 % |
-| English (GB) (`en-GB`) | 418 | 68 % |
-| العربية (`ar-SA`) | 417 | 68 % |
-| русский (`ru-RU`) | 417 | 68 % |
-| 한국어 (`ko-KR`) | 416 | 68 % |
-| 日本語 (`ja-JP`) | 405 | 66 % |
-| Türkçe (`tr-TR`) | 405 | 66 % |
-| Français (FR) (`fr-FR`) | 403 | 65 % |
-| ไทย (`th-TH`) | 402 | 65 % |
-| Tiếng Việt (`vi-VN`) | 382 | 62 % |
-| українська (`uk-UA`) | 377 | 61 % |
-| Deutsch (`de-DE`) | 376 | 61 % |
-| मराठी (`mr-IN`) | 372 | 60 % |
-| עברית (`he`) | 355 | 58 % |
-| 简体中文 (`zh-CN`) | 342 | 56 % |
-| Español (`es-VE`) | 323 | 52 % |
-| Italiano (`it-IT`) | 310 | 50 % |
-| Français (CA) (`fr-CA`) | 290 | 47 % |
-| Português (`pt-BR`) | 281 | 46 % |
-| Čeština (`cs-CZ`) | 273 | 44 % |
-| Polski (`pl-PL`) | 262 | 43 % |
-| Bahasa Indonesia (`id-ID`) | 238 | 39 % |
-| کوردی سۆرانی (`ckb-KU`) | 222 | 36 % |
-| አማርኛ (`am-ET`) | 219 | 36 % |
-| Português (PT) (`pt-PT`) | 216 | 35 % |
-| Català (`ca-ES`) | 199 | 32 % |
-| हिन्दी (`hin`) | 197 | 32 % |
-| اردو (`ur`) | 195 | 32 % |
-| فارسی (`fa`) | 185 | 30 % |
+| 繁體中文 (`zh-TW`) | 430 | 68 % |
+| English (GB) (`en-GB`) | 429 | 68 % |
+| العربية (`ar-SA`) | 428 | 68 % |
+| русский (`ru-RU`) | 428 | 68 % |
+| 한국어 (`ko-KR`) | 427 | 68 % |
+| 日本語 (`ja-JP`) | 416 | 66 % |
+| Türkçe (`tr-TR`) | 416 | 66 % |
+| Français (FR) (`fr-FR`) | 414 | 66 % |
+| ไทย (`th-TH`) | 413 | 66 % |
+| Tiếng Việt (`vi-VN`) | 393 | 63 % |
+| українська (`uk-UA`) | 388 | 62 % |
+| Deutsch (`de-DE`) | 387 | 62 % |
+| मराठी (`mr-IN`) | 381 | 61 % |
+| עברית (`he`) | 366 | 58 % |
+| 简体中文 (`zh-CN`) | 353 | 56 % |
+| Español (`es-VE`) | 334 | 53 % |
+| Italiano (`it-IT`) | 320 | 51 % |
+| Français (CA) (`fr-CA`) | 301 | 48 % |
+| Português (`pt-BR`) | 292 | 46 % |
+| Čeština (`cs-CZ`) | 282 | 45 % |
+| Polski (`pl-PL`) | 271 | 43 % |
+| Bahasa Indonesia (`id-ID`) | 247 | 39 % |
+| کوردی سۆرانی (`ckb-KU`) | 233 | 37 % |
+| አማርኛ (`am-ET`) | 228 | 36 % |
+| Português (PT) (`pt-PT`) | 225 | 36 % |
+| हिन्दी (`hin`) | 206 | 33 % |
+| اردو (`ur`) | 204 | 32 % |
+| Català (`ca-ES`) | 201 | 32 % |
+| فارسی (`fa`) | 194 | 31 % |
 | Euskera (`eu-ES`) | 168 | 27 % |
-| Magyar (`hu-HU`) | 165 | 27 % |
-| Svenska (`sv-SE`) | 165 | 27 % |
-| Ελληνικά (`el-GR`) | 100 | 16 % |
+| Magyar (`hu-HU`) | 165 | 26 % |
+| Svenska (`sv-SE`) | 165 | 26 % |
+| Ελληνικά (`el-GR`) | 106 | 17 % |
 
 ## What is different on purpose
 

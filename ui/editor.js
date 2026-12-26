@@ -157,6 +157,7 @@ export default function draw(element, first, send, placePart) {
   const codes = new Set();
   const painter = painterOfCode();
   let sights = [];
+  let usualDirection;
   // The images of the internet that the person asked for, by their address.
   const allowed = new Set();
   // Images load when they come near the part of the page that the person sees.
@@ -287,6 +288,9 @@ export default function draw(element, first, send, placePart) {
     return null;
   }
 
+  // The direction of a block, or else the one that the person prefers for all of them.
+  const directionOf = (own) => ({ leftToRight: 'ltr', rightToLeft: 'rtl' }[own ?? shown.direction] ?? 'auto');
+
   // The background, the alignment and the direction of a block, for the styles.
   function drawLook(node, line, { background, alignment, direction } = {}) {
     if (background) {
@@ -298,7 +302,7 @@ export default function draw(element, first, send, placePart) {
     }
     if (alignment) node.setAttribute('data-align', alignment);
     else node.removeAttribute('data-align');
-    line.setAttribute('dir', { leftToRight: 'ltr', rightToLeft: 'rtl' }[direction] ?? 'auto');
+    line.setAttribute('dir', directionOf(direction));
   }
 
   // --- Images and files ---
@@ -1111,6 +1115,10 @@ export default function draw(element, first, send, placePart) {
       return;
     }
     showNames();
+    if (usualDirection !== shown.direction) {
+      usualDirection = shown.direction;
+      for (const { line, content } of blocks.values()) if (content?.written) line.setAttribute('dir', directionOf(content.written.style?.direction));
+    }
     const news = (shown.revisions ?? []).filter(({ number }) => number > seen);
     for (const { number, steps: next = [] } of news) {
       for (const step of next) for (const [name, value] of Object.entries(step)) steps[name](value);

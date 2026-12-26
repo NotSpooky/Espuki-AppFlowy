@@ -55,6 +55,7 @@ the name of a test, to run only some.
 
 ## Icons
 
+- `node tools/emojis.mjs <emoji-test.txt of https://unicode.org/Public/emoji/15.0/>`: writes `backend/emoji_names.espuki`.
 - `node tools/icons.mjs <frontend/appflowy_flutter/assets/icons/icons.json of AppFlowy>`: writes `ui/icons.svg` and
   `backend/icon_names.espuki` again, when the original has other icons.
 

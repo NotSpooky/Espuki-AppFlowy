@@ -80,6 +80,36 @@ const tests = {
     await now.app.stop();
   },
 
+  async 'should give a document the direction and the colors that a person chose, and take them away'() {
+    const folder = await newFolder();
+    let now = await open(folder);
+    await write(now.page);
+    const { writer } = now.page;
+    writer.type('One');
+    writer.press('Enter');
+    writer.type('Two');
+    await now.page.shows('p One\np Two|');
+    const directions = () => now.page.all('.document')[0].querySelectorAll('.line').map((line) => line.getAttribute('dir')).join();
+    const colors = () => ['--caret-color', '--selection-color'].map((name) => globalThis.document.documentElement.style.getPropertyValue(name)).join();
+    assert.equal(directions(), 'auto,auto');
+    now.page.press('Settings');
+    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    now.page.choose('Text direction', 'Right to left');
+    await now.page.until(() => directions() === 'rtl,rtl', 'the lines from the right');
+    change(now.page, 'Document cursor color', '#aa0000');
+    change(now.page, 'Document selection color', '#00aa00');
+    await now.page.until(() => colors() === '#aa0000,#00aa00', 'the colors');
+    now.page.press('Close');
+    now = await again(now, folder);
+    await now.page.until(() => directions() === 'rtl,rtl' && colors() === '#aa0000,#00aa00', 'the same after a new start');
+    now.page.press('Settings');
+    await now.page.until(() => now.page.has('Appearance'), 'the settings');
+    now.page.press('Reset');
+    await now.page.until(() => directions() === 'auto,auto' && colors() === ',', 'the usual ones');
+    now.page.close();
+    await now.app.stop();
+  },
+
   async 'should start the weeks of a new calendar with the day that a person chose'() {
     const folder = await newFolder();
     const { app, page } = await open(folder);

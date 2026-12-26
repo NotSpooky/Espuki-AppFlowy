@@ -3,7 +3,7 @@
 
 import "../backend/icons.espuki".
 
-import "../backend/emojis.espuki" only [{_ in _}, SkinTone].
+import "../backend/emojis.espuki" only [{_ in _}, {emojis for _}, SkinTone].
 
 import "../backend/colors.espuki" only [{color from _}].
 
@@ -47,6 +47,12 @@ core {cases} (List of Case) {
     it should "give another program an emoji for an image" giving (text of image) as "📌",
     it should "give a hand a skin" giving ("👍" in (SkinTone [$medium nothing])) as "👍🏽",
     it should "give a person with a job a skin" giving ("🧑‍💻" in (SkinTone [$dark nothing])) as "🧑🏿‍💻",
+    it should "give a hand a skin in the place of its sign for colors" giving ("✌️" in (SkinTone [$light nothing])) as "✌🏻",
+    # The words are the ones of the test of the original (`emoji_shortcut_test.dart`).
+    it should "find an emoji by its name" giving (((emojis for "smiling eyes") at 0) $emoji) as "😄",
+    it should "find an emoji by a word that is not in its name" giving (((emojis for "idea") at 0) $emoji) as "💡",
+    # An elephant is before the ant in the list of Unicode.
+    it should "have the emojis first whose words start with the letters" giving (((emojis for "ant") at 0) $title) as "ant",
     it should "leave a thing without a skin" giving ("🚀" in (SkinTone [$dark nothing])) as "🚀",
     it should "have the last icon first and each one once" giving ((used ["😀", "🚀", "😀"]) map {_ as an emoji}; separated by " ") as "😀 🚀",
     it should "keep the last 20 icons" giving (U8String of (length of (used ((0 until 30) map {U8String of _})))) as "20",

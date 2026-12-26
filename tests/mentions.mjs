@@ -260,7 +260,7 @@ const tests = {
 
   async 'should put an emoji in with its name'() {
     await inPage(async (page, writer) => {
-      writer.type('Go :rock');
+      writer.type('Go :rocke');
       await page.until(() => page.panel('Emoji')?.textContent.includes('🚀'), 'the emoji');
       writer.press('Enter');
       await page.shows('p Go 🚀|');

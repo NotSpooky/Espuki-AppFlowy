@@ -291,8 +291,8 @@ const tests = {
     await page.until(() => page.rows().length === 3, 'no new row');
     page.press('Trash');
     await page.until(() => page.has('No pages or spaces in Trash'), 'the trash');
-    // The program makes sure a second later that the disk has the last lines.
-    await new Promise((resolve) => { setTimeout(resolve, 1300); });
+    // The program makes sure up to two seconds later that the disk has the last lines.
+    await new Promise((resolve) => { setTimeout(resolve, 2600); });
     assert(!page.has('The last changes are not saved.'));
     await page.add();
     await page.until(() => page.outline() === 'p', 'a page');
@@ -306,7 +306,7 @@ const tests = {
     await page.until(() => page.has('This action cannot be undone'), 'the question');
     page.press('Delete All', -1);
     await page.until(() => page.has('No pages or spaces in Trash'), 'an empty trash');
-    await new Promise((resolve) => { setTimeout(resolve, 1300); });
+    await new Promise((resolve) => { setTimeout(resolve, 2600); });
     assert(!page.has('The last changes are not saved.'));
     await app.stop();
   },

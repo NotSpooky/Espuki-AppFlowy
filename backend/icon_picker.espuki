@@ -1,7 +1,9 @@
 # The picker of an icon, for a page, a space, a callout or a field: emojis, the icons of the set, or an image of the person.
 # `icons.espuki` has what each press does.
 
-import "emojis.espuki" only [{emojis for _}, {skin tones}, {_ in _}, {_ is an emoji}, SkinTone].
+import "emoji_names.espuki" only [{emoji groups}].
+
+import "emojis.espuki" only [{_ for _}, {skin tones}, {_ in _}, {_ is an emoji}, SkinTone].
 
 import "icons.espuki".
 
@@ -41,15 +43,34 @@ core {emoji U8String $emoji called U8String $name sending (Type $event) $sent} (
 core {
   emojis for U8String $search in SkinTone? $tone in Labels $labels giving (Block [$input U8String, $result (Type $event)]) $give
 } (Html of event) {
-  emojis for search → found.
+  [
+    labels $smileys,
+    labels $people,
+    labels $nature,
+    labels $foods,
+    labels $places,
+    labels $activities,
+    labels $objects,
+    labels $symbols,
+    labels $flags
+  ] → titles.
+  (emoji groups) map {_ for search} → groups.
+  flattened groups → found.
   (search is an emoji) and (not (found any {(_ $emoji) equals search})) → isOwn.
   group of [
     ($button [$class ["wide", "main"], $onclick (give of search)] ([labels $ownEmoji, search] separated by " ")) when isOwn,
     ($p [$class "quiet"] (labels $noEmoji)) when (((length of found) equals 0) and (not isOwn)),
-    $div [$class "emojis"] (found map {
-      _ → choice.
-      (choice $emoji) in tone → emoji.
-      emoji emoji called (choice $words) sending (give of emoji)
+    $div [$class "icon-set"] ((groups numbered) map {
+      _ → numbered.
+      numbered $item → choices.
+      ($section [$class "icon-group"] [
+        $h3 [] (titles at (numbered $index)),
+        $div [$class "emojis"] (choices map {
+          _ → choice.
+          ((choice $hasTones) match [$true {(choice $emoji) in tone}, $false {choice $emoji}]) → emoji.
+          emoji emoji called (choice $title) sending (give of emoji)
+        })
+      ]) when ((length of choices) greater than 0)
     })
   ]
 }.

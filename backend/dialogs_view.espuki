@@ -11,7 +11,11 @@ import "trails.espuki" only [
 
 import "rich_text.espuki" only [{word of _}].
 
-import "icon_picker.espuki" only [{_ with _ and _ removing _ in _ doing _}].
+import "icon_picker.espuki" only [
+  {emojis for _ in _ in _ giving _},
+  {search field _ called _ sending _},
+  {_ with _ and _ removing _ in _ doing _}
+].
 
 import "icons.espuki" only [{new icon picker}, IconPicker].
 
@@ -247,6 +251,10 @@ core {name of KnownWorkspace $known in Labels $labels} U8String {
   ((known $name) equals "") match [$true {labels $workspace}, $false {known $name}]
 }.
 
+core {icon of KnownWorkspace $known} (Html of Never) {
+  (known $icon) match [$none {no html}, $some {$span [$class "page-icon", $ariaHidden true] _}]
+}.
+
 core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
   app $labels → labels.
   (app $device) $known → all.
@@ -259,6 +267,7 @@ core {item of KnownWorkspace $known in App $app} (Item of AppEvent) {
       $ariaPressed isOpen,
       $onclick (AppEvent [$openedWorkspace id])
     ] [
+      icon of known,
       $span [$class "found-words"] [
         $span [$class "page-text"] name,
         $span [$class "quiet"] (U8String of (known $folder))
@@ -285,6 +294,7 @@ core {workspaces in App $app} (Html of AppEvent) {
     $ul [$class "actions"] [
       action (labels $createWorkspace) shown as "+" sending (AppEvent [$addedWorkspace nothing]),
       action (labels $renameWorkspace) shown as "✎" sending (opening of dialog (Dialog [$workspaceName ((open one of known) $name)])),
+      action (labels $workspaceIcon) shown as "🙂" sending (opening of dialog (Dialog [$workspaceIcon ""])),
       action (labels $openFolder) shown as "🗂" sending (question about a folder that moves false),
       action (labels $moveFolder) shown as "→" sending (question about a folder that moves true)
     ]
@@ -305,6 +315,18 @@ core {name U8String $name of the workspace in Labels $labels} (Html of AppEvent)
       ] [],
       $button [$type "submit", $class "main"] (labels $save)
     ]
+  ]
+}.
+
+core {icon of the open workspace with U8String $search in App $app} (Html of AppEvent) {
+  app $labels → labels.
+  (app $device) $known → known.
+  sheet (labels $workspaceIcon) in labels around [
+    search field search called (labels $searchEmoji) sending {AppEvent [$searched _]},
+    emojis for search in (((app $device) $preferences) $skinTone) in labels giving {AppEvent [$gaveWorkspaceIcon _]},
+    ($div [$class "icon-end"] [
+      $button [$onclick (AppEvent [$gaveWorkspaceIcon nothing])] (labels $removeIcon)
+    ]) when (((open one of known) $icon) has a value)
   ]
 }.
 
@@ -653,6 +675,7 @@ core {dialog of App $app} (Html of AppEvent) {
     $favorites {order of the favorites in app},
     $workspaces {workspaces in app},
     $workspaceName {name _ of the workspace in labels},
+    $workspaceIcon {icon of the open workspace with _ in app},
     $tab {menu of the tab _ in app},
     $notifications {notifications _ of app},
     $folder {_ in labels}

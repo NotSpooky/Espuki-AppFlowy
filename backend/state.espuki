@@ -84,6 +84,7 @@ import "spoken_languages.espuki" only [
 import "preferences.espuki" only [{no preferences}, {_ after _}, Theme, PreferenceChange, Preferences].
 
 import "known_workspaces.espuki" only [
+  {_ giving the open one the icon _},
   {data folder at _},
   {only the workspace in _},
   {_ renaming _ to _},
@@ -395,6 +396,8 @@ Sum [
   # The list of the workspaces, the name of the open one, and the path of a folder.
   $workspaces Nothing,
   $workspaceName U8String,
+  # The icon of the open one, with the letters that a person looks for.
+  $workspaceIcon U8String,
   $folder FolderQuestion,
   $notifications ReminderList
 ] → Dialog.
@@ -563,6 +566,7 @@ Sum [
   $openedWorkspace WorkspaceId,
   $addedWorkspace Nothing,
   $forgotWorkspace WorkspaceId,
+  $gaveWorkspaceIcon U8String?,
   $gaveFolder Nothing,
   $triedAgain Nothing,
   # The time to flush the files came, or the window closes.
@@ -1975,6 +1979,7 @@ core {App $app accepting its dialog} App {
       $favorites,
       $notifications,
       $workspaces,
+      $workspaceIcon,
       $folder
     ] {app}
   ]
@@ -1986,6 +1991,7 @@ core {App $app searching U8String $text} App {
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
     $rename {app with [$dialog (Dialog [$rename (_ with [$name text])])]},
     $workspaceName {app with [$dialog (Dialog [$workspaceName text])]},
+    $workspaceIcon {app with [$dialog (Dialog [$workspaceIcon text])]},
     $folder {app with [$dialog (Dialog [$folder (_ with [$path text, $problem nothing])])]},
     [
       $nothing,
@@ -3030,6 +3036,9 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       ]
     },
     $forgotWorkspace {(app with the workspaces (((app $device) $known) without _)) alone},
+    $gaveWorkspaceIcon {
+      (app with the workspaces (((app $device) $known) giving the open one the icon _)) without a dialog; _ alone
+    },
     $gaveFolder {app using the folder of its dialog},
     $triedAgain {(app with [$problem nothing]) alone},
     $flushed {app flushing at now},

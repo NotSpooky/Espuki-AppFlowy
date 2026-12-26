@@ -68,7 +68,7 @@ const tests = {
     await inMenu(page, 'First', 'Change icon');
     page.fill('Search emoji', 'rocket');
     await page.until(() => page.all('.emojis')[0].childNodes.length === 1, 'one emoji');
-    page.press('rocket launch');
+    page.press('rocket');
     await page.until(() => page.has('🚀'), 'the icon');
     await inMenu(page, 'First', 'Add to Favorites');
     await page.until(() => page.has('Favorites') && page.tree()[0] === 'First', 'the favorite');
