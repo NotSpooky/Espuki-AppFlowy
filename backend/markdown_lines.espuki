@@ -3,13 +3,15 @@
 # somebody made to be slow is not.
 import "optionals" only [{_ has a value}].
 
-import "algorithms" only [{_ plus _}, {boundary in _ where _}].
+import "algorithms" only [{_ plus _}, {boundary in _ where _}, {_ starts with _}].
 
 import "reminder_times.espuki" only [{moment in _}].
 
 import "lists.espuki" only [{position in _ of _}].
 
 import "rich_text.espuki".
+import "texts" only [{_ with _ replaced by _}].
+import "texts.espuki" only [{_ is a latin letter}, {_ is a digit}].
 
 # --- Escapes ---
 
@@ -177,8 +179,8 @@ core {Char? $letter is a part of a word} Boolean {
     $none {false},
     $some {
       _ → sign.
-      ((sign at least "a") and (sign at most "z")) or ((sign at least "A") and (sign at most "Z")) → isLetter.
-      isLetter or ((sign at least "0") and (sign at most "9"))
+      sign is a latin letter → isLetter.
+      isLetter or (sign is a digit)
     }
   ]
 }.
@@ -335,7 +337,7 @@ core {target of LinkPlace $link in MarkedLine $line} LinkTarget {
 }.
 
 core {link at the start of U8String $text} FoundLink? {
-  (text begins with "[") match [
+  (text starts with "[") match [
     $false {nothing},
     $true {
       marks of text → line.
@@ -361,7 +363,7 @@ core {mention of the address U8String $address} Mention? {
   (mention in the address address) match [
     $some {_},
     $none {
-      (address begins with "date:") match [
+      (address starts with "date:") match [
         $true {
           (moment in (address without first "date:")) match [$none {nothing}, $some {naming _}]
         },
@@ -497,7 +499,7 @@ core {formula of MarkedLine $line at NaturalNumber $place in Segment $segment} S
       ((next less than (length of letters)) match [
         $true {
           letters at next → after.
-          (after at least "0") and (after at most "9")
+          after is a digit
         },
         $false {false}
       ]) → isAmount.
@@ -624,6 +626,6 @@ core {
 
 # A line whose escapes are hidden. A new line inside a text is `<br>`.
 core {letters of the line U8String $text} RichText {
-  ["<br>", "<br/>", "<br />"] fold from text {((_ $accumulated) split by (_ $item)) separated by "\n"} → broken.
+  ["<br>", "<br/>", "<br />"] fold from text {(_ $accumulated) with (_ $item) replaced by "\n"} → broken.
   rich text of (runs of (marks of broken) in (Segment [$start 0, $stop (length of ((List of Char) of broken)), $style (plain style)]))
 }.

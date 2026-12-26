@@ -16,6 +16,7 @@ import "texts" only [{_ is a space}, {trimmed _}].
 import "types" only [{_ in _}].
 
 import "formula_parts.espuki".
+import "texts.espuki" only [{_ turns the text around it}, {_ is a latin letter}].
 
 # --- Problems ---
 
@@ -103,10 +104,6 @@ core {Token $token is a command} Boolean {(first of ((List of Char) of (token $t
 
 core {text of Char $character} U8String {U8String of ((List of Char) of [character])}.
 
-core {Char $character is a letter} Boolean {
-  ((character at least "a") and (character at most "z")) or ((character at least "A") and (character at most "Z"))
-}.
-
 # A space of any width, or a character without a width that pasted pages have between their letters: a soft hyphen, a place for
 # a line break, a word joiner or the mark at the start of a file.
 core {Char $character is a blank} Boolean {
@@ -117,7 +114,7 @@ core {Char $character is a blank} Boolean {
 core {Char $character is hidden} Boolean {
   NaturalNumber of character → code.
   ((code less than 32) or ((code at least 127) and (code at most 159))) and (not (character is a space)) → isControl.
-  isControl or (((code at least 8234) and (code at most 8238)) or ((code at least 8294) and (code at most 8297)))
+  isControl or (code turns the text around it)
 }.
 
 # The tokens so far, with the command whose letters are still coming. Spaces after a space or after a command with letters do not
@@ -174,7 +171,7 @@ core {TokensSoFar $before with Char $character at NaturalNumber $place} TokensSo
       _ → command.
       command with [$text ((command $text) joined with (text of character))] → longer.
       ((command $text) equals "\\") → isNew.
-      (character is a letter) match [
+      (character is a latin letter) match [
         $true {before with [$command longer]},
         $false {
           isNew match [
@@ -392,7 +389,7 @@ core {
     $some {
       _ → character.
       text joined with (token $text) → longer.
-      (character is a letter) match [
+      (character is a latin letter) match [
         $true {
           isInUnit match [
             $true {longer before (rest after a token)},

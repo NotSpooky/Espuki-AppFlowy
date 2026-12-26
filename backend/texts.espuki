@@ -1,8 +1,24 @@
 # Letters without a difference between large and small ones, for searches that count places.
-import "texts" only [{lowercase of _}].
+import "texts" only [{lowercase of _}, {_ with _ replaced by _}].
 
 # A text with small letters, and one for each of its letters, so a place in it is the same place in the text. The library
 # gives two letters for the one with a point of Turkish (`İ`).
 core {small letters of U8String $text} U8String {
   U8String of (((List of Char) of text) map {((List of Char) of (lowercase of _)) at 0})
+}.
+
+core {Char $letter is a digit} Boolean {(letter at least "0") and (letter at most "9")}.
+
+core {Char $letter is a latin letter} Boolean {
+  ((letter at least "a") and (letter at most "z")) or ((letter at least "A") and (letter at most "Z"))
+}.
+
+# The characters that nobody sees and that write the text after them in the other direction.
+core {NaturalNumber $code turns the text around it} Boolean {
+  ((code at least 8234) and (code at most 8238)) or ((code at least 8294) and (code at most 8297))
+}.
+
+# A text after some replacements, one after another: each one has the old letters and the new ones.
+core {U8String $text with each of (List of (List of U8String)) $pairs replaced} U8String {
+  pairs fold from text {(_ $accumulated) with ((_ $item) at 0) replaced by ((_ $item) at 1)}
 }.

@@ -55,9 +55,10 @@ import "rich_text.espuki" only [
   {_ and _},
   {no text},
   {page in the address _},
-  {_ begins with _},
   {_ is a space}
 ].
+import "algorithms" only [{_ starts with _}, {leading count of _ while _}, {_ stripped where _}].
+import "texts" only [{_ with _ replaced by _}].
 
 # --- Lines ---
 
@@ -66,13 +67,13 @@ Struct [$raw U8String, $margin NaturalNumber, $text U8String] → SourceLine.
 
 core {U8String $line without its margin NaturalNumber $margin} U8String {
   (List of Char) of line → letters.
-  (first of ((letters numbered) keep {not ((_ $item) is a space)})) match [$none {length of letters}, $some {_ $index}] → spaces.
+  leading count of letters while {_ is a space} → spaces.
   U8String of (letters without first ((spaces less than margin) match [$true {spaces}, $false {margin}]))
 }.
 
 core {source line U8String $raw} SourceLine {
   (List of Char) of raw → letters.
-  (first of ((letters numbered) keep {not ((_ $item) is a space)})) match [$none {length of letters}, $some {_ $index}] → margin.
+  leading count of letters while {_ is a space} → margin.
   SourceLine [
     $raw raw,
     $margin margin,
@@ -85,7 +86,7 @@ core {most quotes} NaturalNumber {100}.
 
 core {U8String $line without quotes that are too deep} U8String {
   (List of Char) of line → letters.
-  (first of (letters numbered) where {not (((_ $item) equals ">") or ((_ $item) is a space))}) match [$none {length of letters}, $some {_ $index}] → end.
+  leading count of letters while {(_ equals ">") or (_ is a space)} → end.
   (first end of letters) keep {_ equals ">"} → quotes.
   ((length of quotes) greater than (most quotes)) match [
     $false {line},
@@ -136,16 +137,16 @@ core {
   (line is empty) match [
     $true {FoundBlocks [$blocks [], $next next]},
     $false {
-      (text begins with "```") match [
+      (text starts with "```") match [
         $true {code of lines at start until end},
         $false {
-          (text begins with ">") match [
+          (text starts with ">") match [
             $true {quote of lines at start until end},
             $false {
-              ((text begins with "|") and ((next less than end) and ((lines at next) is between a header and its rows))) match [
+              ((text starts with "|") and ((next less than end) and ((lines at next) is between a header and its rows))) match [
                 $true {table of lines at start until end},
                 $false {
-                  ((text begins with "$$") match [$true {formula of lines at start until end}, $false {nothing}]) match [$some {_}, $none {item of lines at start until end}]
+                  ((text starts with "$$") match [$true {formula of lines at start until end}, $false {nothing}]) match [$some {_}, $none {item of lines at start until end}]
                 }
               ]
             }
@@ -163,11 +164,11 @@ core {
 } FoundBlocks {
   lines at start → line.
   (List of Char) of (line $text) → letters.
-  (first of ((letters numbered) keep {not ((_ $item) equals "`")})) match [$none {length of letters}, $some {_ $index}] → count.
+  leading count of letters while {_ equals "`"} → count.
   U8String of (first count of letters) → sign.
   trimmed (U8String of (letters without first count)) → language.
   (start plus 1)! → first.
-  end of lines from first until end while {not ((_ $text) begins with sign)} → last.
+  end of lines from first until end while {not ((_ $text) starts with sign)} → last.
   (last equals end) match [
     # Without an end it is no code, and the sign is of no use.
     $true {FoundBlocks [$blocks [], $next first]},
@@ -229,16 +230,7 @@ core {
 
 # For Markdown only a space, a tab and the end of a line are around a text. The library also takes away the other spaces, such
 # as the one that keeps two words in a line, and here they are letters that the person wrote.
-core {trimmed U8String $text} U8String {
-  (List of Char) of text → letters.
-  letters numbered; keep {not ((_ $item) is a space)} → kept.
-  ((length of kept) equals 0) match [
-    $true {""},
-    $false {
-      U8String of (letters from ((first of kept)! $index) until (((last of kept)! $index) plus 1)!)
-    }
-  ]
-}.
+core {trimmed U8String $text} U8String {U8String of (((List of Char) of text) stripped where {_ is a space})}.
 
 # --- Quotes and callouts ---
 
@@ -247,11 +239,11 @@ core {trimmed U8String $text} U8String {
 core {
   quote of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks {
-  end of lines from start until end while {(_ $text) begins with ">"} → last.
+  end of lines from start until end while {(_ $text) starts with ">"} → last.
   (lines from start until last) map {
     _ → line.
     (line $raw) without its margin (line $margin); _ without first ">" → rest.
-    source line ((rest begins with " ") match [$true {rest without first " "}, $false {rest}])
+    source line ((rest starts with " ") match [$true {rest without first " "}, $false {rest}])
   } → inner.
   trimmed ((inner at 0) $text) → icon.
   ((icon is an emoji) and ((length of inner) greater than 1)) match [
@@ -306,7 +298,7 @@ core {SourceLine $line is between a header and its rows} Boolean {
 }.
 
 core {alignment in the cell U8String $cell} Alignment? {
-  (cell begins with ":") → isLeft.
+  (cell starts with ":") → isLeft.
   (last of ((List of Char) of cell)) equals (":") → isRight.
   (isLeft and isRight) match [
     $true {Alignment [$center nothing]},
@@ -322,7 +314,7 @@ core {alignment in the cell U8String $cell} Alignment? {
 core {
   table of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks {
-  end of lines from start until end while {(_ $text) begins with "|"} → last.
+  end of lines from start until end while {(_ $text) starts with "|"} → last.
   cells in (lines at (start plus 1)!); map {
     TableColumn [
       $width ((usual column) $width),
@@ -374,7 +366,7 @@ core {number at the start of U8String $line} ListNumber? {(line cut at ". ") mat
 # A line that is only a sign, as an empty item, has no space after it.
 core {written content of the line U8String $given} BlockContent {
   [given, " "] separated by "" → line.
-  first of (line starts) where {line begins with (_ $sign)}; match [
+  first of (line starts) where {line starts with (_ $sign)}; match [
     $some {
       (_ $kind) written with (letters of the line (trimmed (line without first (_ $sign))))
     },
@@ -400,7 +392,7 @@ core {formula alone in the line U8String $line} BlockContent? {
 
 # An image, a file or a page alone in its line. `![` is an image, and the words after an address say what another one is.
 core {block alone in the line U8String $line} BlockContent? {
-  (line begins with "!") → isImage.
+  (line starts with "!") → isImage.
   (link at the start of (isImage match [$true {line without first "!"}, $false {line}])) match [
     $none {nothing},
     $some {
@@ -429,7 +421,7 @@ core {block alone in the line U8String $line} BlockContent? {
                       (title equals "database") match [
                         $true {BlockContent [$database page]},
                         $false {
-                          (title begins with "database ") match [
+                          (title starts with "database ") match [
                             $false {nothing},
                             $true {
                               (view identifier from (title without first "database ")) match [
@@ -469,7 +461,7 @@ core {block alone in the line U8String $line} BlockContent? {
 core {size in the title U8String $title} NaturalNumber {(NaturalNumber from ((title split by " ") at 0)) or 0}.
 
 core {file in the address U8String $address} FileName? {
-  (address begins with "files/") match [$true {file name from (address without first "files/")}, $false {nothing}]
+  (address starts with "files/") match [$true {file name from (address without first "files/")}, $false {nothing}]
 }.
 
 core {image source in U8String $address} ImageSource? {
@@ -546,11 +538,11 @@ core {BlockTree $tree is numbered} Boolean {
 
 # The blocks of a text in Markdown.
 core {blocks in the markdown U8String $text} (List of BlockTree) {
-  ((text split by "\r") separated by "") split by "\n"; map {source line (_ without quotes that are too deep)} → lines.
+  (text with "\r" replaced by "") split by "\n"; map {source line (_ without quotes that are too deep)} → lines.
   blocks of lines from 0 until (length of lines) after []; _ with numbers that go on
 }.
 
 # The blocks of a text without any signs: a paragraph for each line, as the original pastes plain text.
 core {blocks in the plain text U8String $text} (List of BlockTree) {
-  ((text split by "\r") separated by "") split by "\n"; map {new (paragraph written with (plain _)) around []}
+  (text with "\r" replaced by "") split by "\n"; map {new (paragraph written with (plain _)) around []}
 }.

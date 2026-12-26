@@ -1,12 +1,13 @@
 # The parts of a page that `ui/clipboard.js` gives for some HTML, for tests without a browser. It only reads the pages that the
 # app writes: every element has its end, and the attributes have quotes.
 import "../../backend/pasted_pages.espuki" only [PageElement, PagePart].
+import "../../backend/texts.espuki" only [{_ with each of _ replaced}].
 
 # An element that is open, with the parts that it has so far.
 Struct [$element PageElement, $parts (List of PagePart)] → Open.
 
 core {letters of the html U8String $text} U8String {
-  [["&lt;", "<"], ["&gt;", ">"], ["&quot;", "\""], ["&amp;", "&"]] fold from text {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+  text with each of [["&lt;", "<"], ["&gt;", ">"], ["&quot;", "\""], ["&amp;", "&"]] replaced
 }.
 
 core {attribute U8String $name in U8String $tag} U8String? {

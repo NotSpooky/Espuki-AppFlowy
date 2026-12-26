@@ -79,6 +79,7 @@ import "tools/cases.espuki".
 import "tools/outline.espuki".
 
 import "tools/page_parts.espuki".
+import "texts" only [{_ with _ replaced by _}].
 
 core {test namer} PageNamer {{["Page ", U8String of _] separated by ""}}.
 
@@ -152,7 +153,7 @@ core {mention Mention $mention held in markdown} (List of TextRun) {
   ($formula in mention) match [
     $none {(mention of mention) $runs},
     $some {
-      trimmed ((_ split by "\n") separated by " ") → tex.
+      trimmed (_ with "\n" replaced by " ") → tex.
       (tex equals "") match [$true {[]}, $false {(mention of (Mention [$formula tex])) $runs}]
     }
   ]
@@ -404,7 +405,7 @@ core {blocks on an own color} (List of BlockTree) {
 
 # The outline of the page, after somebody changed it.
 core {page in the own style after U8String $new in the place of U8String $old} U8String {
-  (blocks in the own page (parts of the html (((page in the own style) split by old) separated by new))) match [$none {"no page"}, $some {_ as an outline}]
+  (blocks in the own page (parts of the html ((page in the own style) with old replaced by new))) match [$none {"no page"}, $some {_ as an outline}]
 }.
 
 core {round cases} (List of Case) {

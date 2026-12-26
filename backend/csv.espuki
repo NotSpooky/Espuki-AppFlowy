@@ -21,6 +21,8 @@ import "identifiers.espuki" only [
 ].
 
 import "moments.espuki" only [Moment].
+import "texts" only [{_ with _ replaced by _}].
+import "texts.espuki" only [{_ is a digit}].
 
 # --- Formulas ---
 
@@ -33,7 +35,7 @@ core {U8String $text is a plain number} Boolean {
   (U8String of digits) split by "." → parts.
   parts all {
     (List of Char) of _ → part.
-    ((length of part) greater than 0) and (part all {(_ at least "0") and (_ at most "9")})
+    ((length of part) greater than 0) and (part all {_ is a digit})
   } → areDigits.
   areDigits and ((length of parts) at most 2)
 }.
@@ -76,7 +78,7 @@ core {quoted U8String $text} U8String {
   # Some readers take away the spaces around a cell without quotes.
   ((first of letters) equals " ") or ((last of letters) equals " ") → hasSpace.
   (needsQuotes or hasSpace) match [
-    $true {["\"", (text split by "\"") separated by "\"\"", "\""] separated by ""},
+    $true {["\"", text with "\"" replaced by "\"\"", "\""] separated by ""},
     $false {text}
   ]
 }.
@@ -149,7 +151,7 @@ core {ReadTable $read with plain U8String $text} ReadTable {
 
 # The cells of a CSV file, row by row, or nothing when a quote has no end.
 core {cells in U8String $text} (List of (List of U8String))? {
-  ((text split by "\r\n") separated by "\n") split by "\"" → parts.
+  (text with "\r\n" replaced by "\n") split by "\"" → parts.
   # The parts are in turns outside and inside of quotes.
   ((remainder of (length of parts) divided by 2) equals 0) match [
     $true {nothing},

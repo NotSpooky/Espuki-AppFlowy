@@ -1,13 +1,12 @@
 # Images and files of a person. The app keeps a copy of each one in the folder `files` of the workspace, with a name that it
 # makes. What a file is comes from its first bytes and never from its name, and the app never opens or runs one: an image
 # shows as an image, also when it is an SVG, the browser plays a video or a sound, and any other file can only be saved again.
-import "texts" only [{_ has the text _}, {lowercase of _}].
+import "texts" only [{_ has the text _}, {lowercase of _}, {_ with _ replaced by _}].
 
 import "identifiers.espuki" only [Names, {_ is an identifier}, {name _ after _}].
 
-import "rich_text.espuki" only [{_ begins with _}].
-
 import "streams" only [{byte list}].
+import "algorithms" only [{_ starts with _}].
 
 # --- Names ---
 
@@ -76,12 +75,12 @@ core {type of FileName $file} MediaType {
 
 core {FileName $file is a font} Boolean {(type of file) equals (MediaType [$font nothing])}.
 
-core {FileName $file is an image} Boolean {(web type of (type of file)) begins with "image/"}.
+core {FileName $file is an image} Boolean {(web type of (type of file)) starts with "image/"}.
 
 # Whether the browser has a player for a file. It can still lack what a video needs.
 core {FileName $file is a video or a sound} Boolean {
   web type of (type of file) → type.
-  (type begins with "video/") or (type begins with "audio/")
+  (type starts with "video/") or (type starts with "audio/")
 }.
 
 # What the browser calls the type of a file. The page never says another type, so nothing runs as code.
@@ -213,9 +212,9 @@ core {(byte list) $bytes have SignPart $part} Boolean {
 
 # Whether a text starts as an SVG: its element `svg`, or the signs that can come before it.
 core {U8String $text is a drawing} Boolean {
-  ((lowercase of text) split by " ") separated by "" → words.
-  ((words split by "\n") separated by "") split by "\r"; separated by "" → line.
-  (["<svg", "<?xml", "<!--", "<!doctypesvg"] any {line begins with _}) and (line has the text "<svg")
+  (lowercase of text) with " " replaced by "" → words.
+  (words with "\n" replaced by "") with "\r" replaced by "" → line.
+  (["<svg", "<?xml", "<!--", "<!doctypesvg"] any {line starts with _}) and (line has the text "<svg")
 }.
 
 core {media type of (byte list) $start} MediaType {

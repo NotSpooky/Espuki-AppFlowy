@@ -30,7 +30,7 @@ import "sites.espuki" only [SiteNetwork, SiteProblem, {ask _ on _}, {site answer
 
 import "streams" only [{byte list}].
 
-import "texts" only [{lowercase of _}, {_ has the text _}].
+import "texts" only [{lowercase of _}, {_ has the text _}, {_ with _ replaced by _}].
 
 # A photo that the person chose, and where it goes.
 Struct [$photo Photo, $target MediaTarget] → ChosenPhoto.
@@ -84,10 +84,10 @@ core {address of the description of SiteAddress $address} SiteAddress {
     $false {address},
     $true {
       # What an address has for itself goes as the number of its letter.
-      (text of address) split by "%"; separated by "%25" → escaped.
-      escaped split by "&"; separated by "%26" → value.
-      value split by "#"; separated by "%23" → safe.
-      safe split by "+"; separated by "%2B" → whole.
+      (text of address) with "%" replaced by "%25" → escaped.
+      escaped with "&" replaced by "%26" → value.
+      value with "#" replaced by "%23" → safe.
+      safe with "+" replaced by "%2B" → whole.
       (site address in (["https://www.youtube.com/oembed?format=json&url=", whole] separated by ""))!
     }
   ]

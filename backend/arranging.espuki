@@ -39,8 +39,8 @@ import "moments.espuki" only [
   {first day of the week of _},
   {first day of the year of _}
 ].
-
-import "rich_text.espuki" only [{_ begins with _}].
+import "algorithms" only [{_ starts with _}].
+import "texts.espuki" only [{_ is a digit}].
 
 # --- Filters ---
 
@@ -58,7 +58,7 @@ core {U8String $text passes TextCondition $how with U8String $value} Boolean {
     $isNot {isOpen or (not (given equals wanted))},
     $contains {isOpen or (given has the text wanted)},
     $doesNotContain {isOpen or (not (given has the text wanted))},
-    $startsWith {isOpen or (given begins with wanted)},
+    $startsWith {isOpen or (given starts with wanted)},
     $endsWith {isOpen or (given ends with wanted)},
     $isEmpty {given equals ""},
     $isNotEmpty {not (given equals "")}
@@ -67,7 +67,7 @@ core {U8String $text passes TextCondition $how with U8String $value} Boolean {
 
 core {decimal in U8String $text} Amount? {
   (List of Char) of text → letters.
-  letters all {((_ at least "0") and (_ at most "9")) or ((_ equals ".") or (_ equals "-"))} → isNumber.
+  letters all {(_ is a digit) or ((_ equals ".") or (_ equals "-"))} → isNumber.
   isNumber match [$true {amount in text as (AmountFormat [$plain nothing])}, $false {nothing}]
 }.
 

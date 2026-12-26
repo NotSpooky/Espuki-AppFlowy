@@ -15,7 +15,7 @@ import "markdown_lines.espuki" only [{_ without first _}, {link at the start of 
 
 import "arranging.espuki" only [{_ ends with _}].
 
-import "algorithms" only [{_ once each}].
+import "algorithms" only [{_ once each}, {_ starts with _}].
 
 import "amounts.espuki" only [AmountFormat].
 
@@ -38,8 +38,6 @@ import "lists.espuki" only [{_ are different}].
 import "media.espuki" only [{_ is an image}].
 
 import "moments.espuki" only [Moment].
-
-import "rich_text.espuki" only [{_ begins with _}].
 
 import "html:addresses.espuki" only [{text of address part _}].
 
@@ -403,7 +401,7 @@ core {page at U8String $path among LinkTargets $targets} PlacedPage? {
 # The path that an address of a file means, from the folder of that file, or nothing for one of the web. An address that goes
 # out of the file has a `..` left, and no file has such a path.
 core {path of U8String $address from the file U8String $path} U8String? {
-  (["http://", "https://", "#", "mailto:"] any {address begins with _}) match [
+  (["http://", "https://", "#", "mailto:"] any {address starts with _}) match [
     $true {nothing},
     $false {
       (text of address part address) match [
@@ -588,7 +586,7 @@ core {
     _ → step.
     step $accumulated → now.
     step $item → line.
-    ((trimmed line) begins with "```") → isFence.
+    ((trimmed line) starts with "```") → isFence.
     ((now $isCode) or isFence) match [$true {line}, $false {line line in placed from the file path with targets}] → written.
     [
       $lines ((now $lines) followed by [written]),
@@ -633,7 +631,7 @@ core {
     ],
     [$isIt areFiles, $kind (FieldKind [$media nothing])],
     [
-      $isIt (cells all {(_ begins with "http://") or (_ begins with "https://")}),
+      $isIt (cells all {(_ starts with "http://") or (_ starts with "https://")}),
       $kind (FieldKind [$url nothing])
     ],
     [

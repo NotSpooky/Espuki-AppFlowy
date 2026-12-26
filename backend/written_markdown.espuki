@@ -34,6 +34,9 @@ import "rich_text.espuki" only [
 import "identifiers.espuki" only [PageId].
 
 import "blocks.espuki".
+import "texts" only [{_ with _ replaced by _}].
+import "algorithms" only [{leading count of _ while _}, {_ taken while _}].
+import "texts.espuki" only [{_ with each of _ replaced}, {_ is a digit}].
 
 # The name of a page for the ones who read the file.
 Block [$input PageId, $result U8String] → PageNamer.
@@ -117,12 +120,12 @@ core {signs of TextStyle $style after Char? $last before Char? $next} (List of S
 
 # An address without the signs that end it.
 core {address U8String $address in a link} U8String {
-  [["(", "%28"], [")", "%29"], [" ", "%20"]] fold from address {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+  address with each of [["(", "%28"], [")", "%29"], [" ", "%20"]] replaced
 }.
 
 # A formula between its signs: a `$` in it gets a `\`, and a `\` at its end a space, or it would belong to the sign after it.
 core {U8String $tex between signs U8String $sign} U8String {
-  ((tex with its escapes hidden) split by "$") separated by "\\$" → hidden.
+  (tex with its escapes hidden) with "$" replaced by "\\$" → hidden.
   (last of ((List of Char) of hidden)) equals ("\\") → isOpen.
   [
     sign,
@@ -135,8 +138,8 @@ core {U8String $tex between signs U8String $sign} U8String {
 # A formula inside a line, as Notion and others write it. A line has no new line, and spaces at the ends of a formula mean nothing. An
 # empty one is nothing. Before a digit it needs two signs, because `$5` is an amount of money.
 core {formula U8String $tex before Char? $next} U8String {
-  trimmed ((tex split by "\n") separated by " ") → letters.
-  (next match [$none {false}, $some {(_ at least "0") and (_ at most "9")}]) match [$true {"$$"}, $false {"$"}] → sign.
+  trimmed (tex with "\n" replaced by " ") → letters.
+  (next match [$none {false}, $some {_ is a digit}]) match [$true {"$$"}, $false {"$"}] → sign.
   (letters equals "") match [$true {""}, $false {letters between signs sign}]
 }.
 
@@ -164,13 +167,7 @@ core {Mention $mention before Char? $next named by PageNamer $name} U8String {
   ]
 }.
 
-core {spaces at the end of (List of Char) $letters} (List of Char) {
-  (first of (((reversed letters) numbered) keep {not ((_ $item) is a space)})) match [$none {letters}, $some {last (_ $index) of letters}]
-}.
-
-core {spaces at the start of (List of Char) $letters} (List of Char) {
-  (first of ((letters numbered) keep {not ((_ $item) is a space)})) match [$none {letters}, $some {first (_ $index) of letters}]
-}.
+core {spaces at the end of (List of Char) $letters} (List of Char) {last (leading count of (reversed letters) while {_ is a space}) of letters}.
 
 # Some letters without a new line, with the signs of their style. The spaces at their ends go outside, since a sign beside a
 # space does not count.
@@ -178,7 +175,7 @@ core {
   letters U8String $text in TextStyle $style after Char? $last before Char? $next
 } U8String {
   (List of Char) of text → letters.
-  spaces at the start of letters → before.
+  letters taken while {_ is a space} → before.
   ((length of before) equals (length of letters)) match [
     $true {
       ((style $code) and (not (text equals ""))) match [$true {code text between signs}, $false {text}]
@@ -453,7 +450,7 @@ core {heading signs of HeadingLevel $level before U8String $line} U8String {
 
 # A formula in a cell, where a `|` would end the cell. TeX has names for the lines that it draws.
 core {formula U8String $tex in a cell} U8String {
-  [["\\|", "\\Vert "], ["|", "\\vert "], ["\n", " "]] fold from tex {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+  tex with each of [["\\|", "\\Vert "], ["|", "\\vert "], ["\n", " "]] replaced
 }.
 
 core {RichText $text with its formulas in a cell} RichText {

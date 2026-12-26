@@ -9,7 +9,7 @@ import "day_picker.espuki" only [{new picker sight}, PickerSight].
 
 import "preferences.espuki" only [ShortcutName].
 
-import "texts" only [{trimmed _}].
+import "texts" only [{trimmed _}, {_ with _ replaced by _}].
 
 import "code_sheets.espuki" only [{sheet for _ of _ in _ after _}, CodeSheet, CodeSight].
 
@@ -19,7 +19,7 @@ import "sets" only [{Set of _}, {_ has _}, {set of _}].
 
 import "maps" only [{last value for each key in _}].
 
-import "algorithms" only [{_ once each}].
+import "algorithms" only [{_ once each}, {_ starts with _}, {_ taken while _}].
 
 import "optionals" only [{values in _}, {_ or _}, {_ has a value}].
 
@@ -128,7 +128,6 @@ import "rich_text.espuki" only [
   LinkAddress,
   RichText,
   TextStyle,
-  {_ begins with _},
   {_ from _},
   {_ styled as _},
   {_ until _},
@@ -141,6 +140,7 @@ import "rich_text.espuki" only [
 ].
 
 import "shortcuts.espuki" only [{_ after the letter _ at _ of _}].
+import "texts.espuki" only [{_ is a digit}].
 
 # --- What the page and the editor say to each other ---
 
@@ -658,7 +658,7 @@ core {U8String $search can come after Sign $sign} Boolean {
     $none {true},
     $some {
       _ → letter.
-      (letter equals " ") or ((letter at least "0") and (letter at most "9")) → isOther.
+      (letter equals " ") or (letter is a digit) → isOther.
       sign match [$plus {not isOther}, [$slash, $at, $colon, $brackets] {true}]
     }
   ]
@@ -958,7 +958,7 @@ core {mentions in the addresses U8String $text} (List of Mention) {
 # The editor with a choice of how to show an address that is alone in the line of the caret, as in the original.
 core {Editor $editor offering the ways to show the address U8String $text} Editor {
   draft of editor → draft.
-  (text begins with "http") match [$true {web address in text}, $false {nothing}] → (LinkAddress?) address.
+  (text starts with "http") match [$true {web address in text}, $false {nothing}] → (LinkAddress?) address.
   (((address equals nothing) or ((draft $selection) equals nothing))) match [
     $true {editor},
     $false {
@@ -984,9 +984,9 @@ core {
   Draft $draft after pasting U8String $text or the page (List of PagePart) $page or the copy (List of BlockTree) $copy plainly Boolean $isPlain
 } Draft {
   (caret is in code in draft) match [
-    $true {draft typing ((text split by "\r") separated by "")},
+    $true {draft typing (text with "\r" replaced by "")},
     $false {
-      ((selection is a part of one text in draft) and (text begins with "http")) match [$true {link to text}, $false {nothing}] → (LinkAddress?) link.
+      ((selection is a part of one text in draft) and (text starts with "http")) match [$true {link to text}, $false {nothing}] → (LinkAddress?) link.
       link match [
         $some {draft styling the selection after (StyleChange [$link _])},
         $none {
@@ -1001,7 +1001,7 @@ core {
                     $true {mentions map {new (paragraph written with (mention of _)) around []}},
                     $false {
                       trimmed text → address.
-                      (address begins with "http") match [$true {web address in address}, $false {nothing}] → (LinkAddress?) alone.
+                      (address starts with "http") match [$true {web address in address}, $false {nothing}] → (LinkAddress?) alone.
                       alone match [
                         # An address alone is a link, whatever the page that it comes from calls it.
                         $some {
@@ -1255,8 +1255,7 @@ core {
   last run with LinkAddress $address in RichText $searched from its end Boolean $isEnd
 } RichText {
   isEnd match [$true {reversed (searched $runs)}, $false {searched $runs}] → runs.
-  (first of ((runs numbered) keep {not ((((_ $item) $style) $link) equals address)})) match [$none {runs}, $some {first (_ $index) of runs}] → found.
-  rich text of found
+  rich text of (runs taken while {((_ $style) $link) equals address})
 }.
 
 core {

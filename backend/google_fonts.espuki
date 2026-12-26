@@ -13,7 +13,7 @@ import "site_addresses.espuki" only [SiteAddress, {site address in _}].
 
 import "streams" only [{byte list}].
 
-import "texts" only [{_ has the text _}, {lowercase of _}, {trimmed _}].
+import "texts" only [{_ has the text _}, {lowercase of _}, {trimmed _}, {_ with _ replaced by _}].
 
 # A file of a font: how thick its letters are, whether they lean, which letters it has when not all of them, and its address.
 Struct [$weight FontWeight, $isItalic Boolean, $range U8String?, $address SiteAddress] → GoogleFace.
@@ -44,7 +44,7 @@ core {google fonts for U8String $letters} (List of FontName) {
 # The address with the list of the files, in the four forms that a document can show, or only in the usual one, because a font
 # without one of them has no list for the four.
 core {address of FontName $name in four forms Boolean $isWhole} SiteAddress {
-  ((U8String of name) split by " ") separated by "+" → family.
+  (U8String of name) with " " replaced by "+" → family.
   isWhole match [$true {":ital,wght@0,400;0,700;1,400;1,700"}, $false {""}] → forms.
   (site address in (["https://fonts.googleapis.com/css2?family=", family, forms, "&display=swap"] separated by ""))!
 }.

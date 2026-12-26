@@ -6,15 +6,17 @@ U8String made by [
     (List of Char) of text; keep {
       _ → letter.
       NaturalNumber of letter → code.
-      ((letter at least "a") and (letter at most "z")) or ((letter at least "A") and (letter at most "Z")) → isLatin.
-      (isLatin or ((letter at least "0") and (letter at most "9"))) or ((code at least 192) or ([" ", "-"] contains (U8String of ((List of Char) of [letter]))))
+      letter is a latin letter → isLatin.
+      (isLatin or (letter is a digit)) or ((code at least 192) or ([" ", "-"] contains (U8String of ((List of Char) of [letter]))))
     }; first 60 of _; U8String of _ → name.
-    (((name split by " ") separated by "") equals "") match [$true {nothing}, $false {FontName of name}]
+    ((name with " " replaced by "") equals "") match [$true {nothing}, $false {FontName of name}]
   }
 ] → FontName.
 
 # The letters that most devices have. A person can also write the name of another family.
 import "media.espuki" only [FileName].
+import "texts" only [{_ with _ replaced by _}].
+import "texts.espuki" only [{_ is a latin letter}, {_ is a digit}].
 
 core {known fonts} (List of FontName) {
   [

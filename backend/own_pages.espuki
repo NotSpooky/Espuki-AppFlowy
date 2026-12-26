@@ -44,7 +44,6 @@ import "rich_text.espuki" only [
   {letters of _},
   Mention,
   BackgroundColor,
-  {_ begins with _},
   RichText,
   TextRun,
   TextStyle
@@ -53,20 +52,23 @@ import "rich_text.espuki" only [
 import "blocks.espuki".
 
 import "written_markdown.espuki" only [PageNamer].
+import "algorithms" only [{_ starts with _}].
+import "texts" only [{_ with _ replaced by _}].
+import "texts.espuki" only [{_ with each of _ replaced}].
 
 # --- Writing ---
 
 core {html U8String $text} U8String {
-  [["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ["\"", "&quot;"]] fold from text {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+  text with each of [["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ["\"", "&quot;"]] replaced
 }.
 
 # A name in the class of an element, which has no spaces.
 core {word U8String $text} U8String {
-  [["%", "%25"], [" ", "%20"], ["\n", "%0A"], ["\t", "%09"]] fold from text {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+  text with each of [["%", "%25"], [" ", "%20"], ["\n", "%0A"], ["\t", "%09"]] replaced
 }.
 
 core {text of the word U8String $word} U8String {
-  [["%0A", "\n"], ["%09", "\t"], ["%20", " "], ["%25", "%"]] fold from word {((_ $accumulated) split by ((_ $item) at 0)) separated by ((_ $item) at 1)}
+  word with each of [["%0A", "\n"], ["%09", "\t"], ["%20", " "], ["%25", "%"]] replaced
 }.
 
 core {class of (List of U8String) $marks} U8String {
@@ -100,7 +102,7 @@ core {styles of (List of U8String) $marks} U8String {
       ["on-#", "background:#", ""],
       ["font-", "font-family:", ""],
       ["pixels-", "font-size:", "px"]
-    ] keep {mark begins with (_ at 0)}; map {
+    ] keep {mark starts with (_ at 0)}; map {
       [
         _ at 1,
         U8String of (((List of Char) of mark) without first (length of (_ at 0))),
@@ -155,7 +157,7 @@ core {marks of TextStyle $style} (List of U8String) {
   ]
 }.
 
-core {lines U8String $text} U8String {(html text) split by "\n"; separated by "<br>"}.
+core {lines U8String $text} U8String {(html text) with "\n" replaced by "<br>"}.
 
 core {U8String $inner in the tag U8String $tag when Boolean $isOn} U8String {
   isOn match [$true {["<", tag, ">", inner, "</", tag, ">"] separated by ""}, $false {inner}]
@@ -427,7 +429,7 @@ core {(List of U8String) $marks have U8String $mark} Boolean {marks contains mar
 
 # The rest of the first mark with a start, as `red` in `color-red`.
 core {value after U8String $start in (List of U8String) $marks} U8String? {
-  (first of marks where {_ begins with start}) match [
+  (first of marks where {_ starts with start}) match [
     $none {nothing},
     $some {
       text of the word (U8String of (((List of Char) of _) without first (length of start)))
@@ -660,7 +662,7 @@ core {page readers} (List of PageReader) {
       $word "gallery",
       $makes {
         _ $marks → marks.
-        (marks keep {_ begins with "source-"}) map {source in [_]}; values in _ → images.
+        (marks keep {_ starts with "source-"}) map {source in [_]}; values in _ → images.
         BlockContent [$gallery (Gallery [$images images, $isGrid (marks have "grid")])]
       }
     ],

@@ -19,6 +19,7 @@ import "identifiers.espuki" only [
   {page identifier from _},
   PageId
 ].
+import "algorithms" only [{_ starts with _}].
 
 Sum [
   $gray Nothing,
@@ -81,15 +82,11 @@ core {mention sign} U8String {"￼"}.
 # The kinds of address that a link can have. Any other one, such as `javascript:`, could run code.
 core {link starts} (List of U8String) {["https://", "http://", "mailto:"]}.
 
-core {U8String $text begins with U8String $start} Boolean {
-  (U8String of (first (length of start) of ((List of Char) of text))) equals start
-}.
-
 core {Char $letter is a space} Boolean {[" ", "\n", "\t", "\r"] contains (U8String of ((List of Char) of [letter]))}.
 
 core {U8String $address is safe for a link} Boolean {
   (List of Char) of address → letters.
-  ((link starts) any {address begins with _}) and (not (letters any {(_ less than "!") or (_ equals "\u{7f}")}))
+  ((link starts) any {address starts with _}) and (not (letters any {(_ less than "!") or (_ equals "\u{7f}")}))
 }.
 
 U8String made by [
@@ -115,13 +112,13 @@ core {web address in U8String $text} LinkAddress? {
     $some {
       _ → link.
       U8String of link → address.
-      ((address begins with "https://") or (address begins with "http://")) match [$true {link}, $false {nothing}]
+      ((address starts with "https://") or (address starts with "http://")) match [$true {link}, $false {nothing}]
     }
   ]
 }.
 
 core {page in the address U8String $address} PageId? {
-  (address begins with "page:") match [
+  (address starts with "page:") match [
     $true {
       page identifier from (U8String of (((List of Char) of address) without first 5))
     },

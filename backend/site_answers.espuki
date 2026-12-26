@@ -1,10 +1,6 @@
-# What the program asks a site and what the site answers, as the bytes of HTTP/1.1 (RFC 9112). Each request has its own
-# connection, so an answer ends at the latest when the site closes it. `sites.espuki` sends and receives the bytes.
-import "rich_text.espuki" only [{_ begins with _}].
-
 import "site_answers.espuki" only [RequestSecret].
 
-import "algorithms" only [{position of _ in _}].
+import "algorithms" only [{position of _ in _}, {_ starts with _}].
 
 import "maps" only [{last value for each key in _}].
 
@@ -35,13 +31,13 @@ U8String made by [
   },
   # The value as the app kept it.
   core {key U8String $text from its file} RequestSecret? {
-    (text begins with "Client-ID ") match [$false {nothing}, $true {key (letters of the key in text) of an application}]
+    (text starts with "Client-ID ") match [$false {nothing}, $true {key (letters of the key in text) of an application}]
   }
 ] → RequestSecret.
 
 # The key in the text that the app kept, or the whole text when it is another one.
 core {letters of the key in U8String $text} U8String {
-  (text begins with "Client-ID ") match [$true {((text split by " ") without first 1) separated by " "}, $false {text}]
+  (text starts with "Client-ID ") match [$true {((text split by " ") without first 1) separated by " "}, $false {text}]
 }.
 
 Struct [$status NaturalNumber, $headers (Map [$key U8String, $value U8String])] → AnswerHead.

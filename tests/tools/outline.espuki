@@ -26,6 +26,8 @@ import "../../backend/lists.espuki" only [{position in _ of _}].
 import "../../backend/rich_text.espuki".
 
 import "block_words.espuki".
+import "algorithms" only [{_ taken while _}].
+import "texts" only [{_ with _ replaced by _}].
 
 Struct [$depth NaturalNumber, $block BlockId, $word U8String, $text U8String] → Line.
 
@@ -33,12 +35,12 @@ core {test names} Names {names from "0123456789abcdef"}.
 
 core {line NaturalNumber $place with U8String $written} Line {
   (List of Char) of written → letters.
-  length of (letters without first (length of (spaces at the start of letters))) → rest.
+  length of (letters without first (length of (letters taken while {_ is a space}))) → rest.
   ((length of letters) minus rest)! → margin.
   letters without first margin; U8String of _ → content.
   content split by " " → words.
   words at 0 → word.
-  ((words without first 1) separated by " ") split by "/"; separated by "\n" → text.
+  ((words without first 1) separated by " ") with "/" replaced by "\n" → text.
   Line [
     $depth (margin divided by 2),
     $block (new block place after (test names)),
@@ -57,7 +59,7 @@ core {content for Line $line with U8String $text} BlockContent {
   ((line $word) split by ":") at 0 → word.
   look after the word (line $word) → look.
   # Only the text of a block has lines.
-  (content for the word word looking as look with ((text split by "\n") separated by "/")) match [
+  (content for the word word looking as look with (text with "\n" replaced by "/")) match [
     $some {_},
     $none {
       (written part of (written content for the word word with text)) match [
@@ -295,7 +297,7 @@ core {
       $none {words for (tree $content)},
       $some {
         _ → written.
-        (((written $text) of (tree $id) with selection) split by "\n") separated by "/" → text.
+        ((written $text) of (tree $id) with selection) with "\n" replaced by "/" → text.
         [
           [word of (written $kind), words for the look (written $style)] separated by "",
           text

@@ -6,6 +6,9 @@
 import "numbers" only [{_ to the power _}].
 
 import "optionals" only [{_ has a value}, {_ or _}].
+import "algorithms" only [{_ taken while _}].
+import "texts" only [{_ with _ replaced by _}].
+import "texts.espuki" only [{_ is a digit}].
 
 Struct [$digits LargeInteger, $places NaturalNumber] → Amount.
 
@@ -216,22 +219,16 @@ core {amount with U8String $whole and U8String $after below zero Boolean $isNega
   Amount [$digits signed, $places (length of after)]
 }.
 
-core {Char $letter is a digit} Boolean {(letter at least "0") and (letter at most "9")}.
-
-core {digits at the start of (List of Char) $letters} (List of Char) {
-  first of ((letters numbered) keep {not ((_ $item) is a digit)}); match [$none {letters}, $some {first (_ $index) of letters}]
-}.
-
 # A number at the start of some letters, as `12` or `12.5`, or nothing.
 Struct [$whole U8String, $after U8String, $rest (List of Char)] → ReadNumber.
 
 core {number at the start of (List of Char) $letters} ReadNumber? {
-  digits at the start of letters → whole.
+  letters taken while {_ is a digit} → whole.
   ((length of whole) equals 0) match [
     $true {nothing},
     $false {
       letters without first (length of whole) → next.
-      ((first of next) equals ".") match [$true {digits at the start of (next without first 1)}, $false {[]}] → after.
+      ((first of next) equals ".") match [$true {(next without first 1) taken while {_ is a digit}}, $false {[]}] → after.
       ((length of after) equals 0) match [$true {next}, $false {next without first ((length of after) plus 1)!}] → rest.
       ReadNumber [$whole (U8String of whole), $after (U8String of after), $rest rest]
     }
@@ -265,7 +262,7 @@ core {U8String $text with a zero before its point} U8String {
 
 # The exponent of a text such as `1.5e3`, with the part before it.
 core {scientific U8String $text} Amount? {
-  (text split by "E") separated by "e"; split by "e" → parts.
+  text with "E" replaced by "e"; split by "e" → parts.
   ((length of parts) equals 2) match [
     $false {nothing},
     $true {
