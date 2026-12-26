@@ -98,9 +98,7 @@ core {app with a reminder} App {
 core {app with a reminder twice} App {
   (app with the pages ["Open", "Other"]) writing "@remind tomorrow" → written.
   (written hearing (EditorAction [$menuAccepted nothing]) with nothing) → once.
-  ((List of Char) of " @remind tomorrow") fold from once {
-    (_ $accumulated) hearing (EditorAction [$wrote (U8String of ((List of Char) of [_ $item]))]) with nothing
-  } → again.
+  once going on with " @remind tomorrow" → again.
   ((saving (again hearing (EditorAction [$menuAccepted nothing]) with nothing) at (today)) kept at (today)) $app
 }.
 
@@ -138,6 +136,14 @@ core {waits of Step $step} U8String {
   }; separated by ","
 }.
 
+# How many reminders came to an app, and how many of them nobody read.
+core {what came to App $app} U8String {
+  [
+    U8String of (length of (app $came)),
+    U8String of (number of unread reminders in app)
+  ] separated by " "
+}.
+
 core {app cases} (List of Case) {
   app with a reminder → app.
   AppEvent [$waited nothing] → waited.
@@ -152,14 +158,8 @@ core {app cases} (List of Case) {
   [
     it should "find the reminder of a text" giving (reminders of app) as (["Call @Dec 25, 2026 ", U8String of due, " waiting"] separated by ""),
     it should "list a day once that a text names twice" giving (U8String of (length of ((app with a reminder twice) $reminders))) as "1",
-    it should "say nothing before its time" giving ([
-      U8String of (length of (early $came)),
-      U8String of (number of unread reminders in early)
-    ] separated by " ") as "0 0",
-    it should "come at its time" giving ([
-      U8String of (length of (came $came)),
-      U8String of (number of unread reminders in came)
-    ] separated by " ") as "1 1",
+    it should "say nothing before its time" giving (what came to early) as "0 0",
+    it should "come at its time" giving (what came to came) as "1 1",
     it should "not be unread after the person read it" giving (U8String of (number of unread reminders in read)) as "0",
     it should "put all of the inbox away" giving ([
       U8String of (length of ((reminders in archived) shown in (ReminderList [$inbox nothing]))),

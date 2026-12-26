@@ -26,9 +26,13 @@ core {today} Moment {
   Moment [$milliseconds 1798113600000, $offset 0]
 }.
 
+core {app before any page} App {
+  (first app with (names from "0a1b2c3d") of (new device in (data folder at "/tmp")!)) $app
+}.
+
 # A workspace with some pages before the first one, and the first of them open and empty.
 core {app with the pages (List of U8String) $titles} App {
-  (first app with (names from "0a1b2c3d") of (new device in (data folder at "/tmp")!)) $app → start.
+  app before any page → start.
   (reversed titles) fold from start {
     _ → step.
     ((step $accumulated) after (AppEvent [$added [$inside nothing, $kind (PageKind [$document nothing])]]) at (today)) $app → added.
@@ -47,11 +51,15 @@ core {App $app hearing EditorAction $action with Selection? $selection} App {
   (json value of ((json from message) $text)) match [$failed {app}, $succeeded {(app after (AppEvent [$said _]) at time) $app}]
 }.
 
+# The app after a person wrote some letters where the caret is.
+core {App $app going on with U8String $letters} App {
+  ((List of Char) of letters) fold from app {
+    (_ $accumulated) hearing (EditorAction [$wrote (U8String of ((List of Char) of [_ $item]))]) with nothing
+  }
+}.
+
 # The app after a person wrote some letters at the start of the document, one after another.
 core {App $app writing U8String $letters} App {
   first of (((editor in app)! $document) $top) → block.
-  app hearing (EditorAction [$looked nothing]) with (caret at 0 of block!) → ready.
-  ((List of Char) of letters) fold from ready {
-    (_ $accumulated) hearing (EditorAction [$wrote (U8String of ((List of Char) of [_ $item]))]) with nothing
-  }
+  app hearing (EditorAction [$looked nothing]) with (caret at 0 of block!); _ going on with letters
 }.

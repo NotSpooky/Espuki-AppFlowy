@@ -1,5 +1,5 @@
 # A person who uses a database at one moment: 2027-01-15 09:00, an hour ahead of UTC.
-import "../../backend/database.espuki" only [WeekStart, Database].
+import "../../backend/database.espuki" only [WeekStart, Database, {row _ of _}, {field _ of _}].
 
 import "../../backend/identifiers.espuki" only [{names from _}, {new page _ after _}].
 
@@ -8,6 +8,10 @@ import "../../backend/moments.espuki" only [Moment].
 import "../../backend/table_actions.espuki" only [{_ after _ with _ at _}].
 
 import "../../backend/table_editor.espuki" only [LayoutWords, TableAction, TableEditor, {editor of _ of the page _ with _ at _}].
+
+import "sheet.espuki" only [{row _}, {field _}].
+
+import "../../backend/conversions.espuki" only [{text of _ with _ in _}].
 
 core {words} LayoutWords {
   LayoutWords [
@@ -24,4 +28,9 @@ core {(TableEditor) $editor then TableAction $action} TableEditor {
 
 core {grid of Database $database} TableEditor {
   editor of database of the page (new page 0 after (names from "00ff00ff")) with (names from "00ff00ff") at (Moment [$milliseconds 1800000000000, $offset 60])
+}.
+
+core {date of NaturalNumber $row in TableEditor $editor} U8String {
+  editor $database → database.
+  text of (row row) with ((row (row row) of database)! $times) in ((field (field 1) of database)! $column)
 }.

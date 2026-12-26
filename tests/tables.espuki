@@ -105,18 +105,23 @@ core {sorts after the second one moves up Boolean $isUp} U8String {
   ((open view of editor) $settings) $sorts; map {(field (_ $field) of (editor $database))! $name}; separated by ","
 }.
 
+core {tasks at the start} (List of ChecklistItem) {
+  (cell of (row 5) and (field 7) in (original grid)) match [$none {[]}, $some {($checklist in _)!}]
+}.
+
 # The tasks of a row with three of them, after the first one moves.
 core {tasks after the first one moves up Boolean $isUp} U8String {
   place 5 and 7 → place.
-  (cell of (row 5) and (field 7) in (original grid)) match [$none {[]}, $some {($checklist in _)!}] → items.
-  CellChange [$itemShifted [$item ((items at 0) $id), $isUp isUp, $isAmongOpen false]] → change.
+  CellChange [
+    $itemShifted [$item (((tasks at the start) at 0) $id), $isUp isUp, $isAmongOpen false]
+  ] → change.
   text of (row 5) and (field 7) in (((start) then (TableAction [$cell [$place place, $change change]])) $database)
 }.
 
 # The tasks after the last one moves up, while the one that is done, the second, does not show. At the start the others are done.
 core {tasks after the last one moves over the hidden ones} U8String {
   place 5 and 7 → place.
-  (cell of (row 5) and (field 7) in (original grid)) match [$none {[]}, $some {($checklist in _)!}] → items.
+  tasks at the start → items.
   items fold from (start) {
     (_ $accumulated) then (TableAction [$cell [$place place, $change (CellChange [$itemSwitched ((_ $item) $id)])]])
   } → ready.
