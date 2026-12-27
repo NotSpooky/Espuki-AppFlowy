@@ -176,6 +176,8 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
     for (const [name, value] of Object.entries(attributes)) setAttribute(node, name, value);
     if (html === undefined) known.get(node).children = takeChildren(node, children);
     else if (node.innerHTML !== html) node.innerHTML = html;
+    // The server also writes this attribute (`writing.espuki`), so a style can hide the parts until the module runs.
+    if (tag === WIDGET) node.setAttribute('data-loading', '');
   }
 
   // Whether a node that the server wrote is the one of a description. The browser joins the texts that follow each other.
@@ -503,6 +505,7 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       // The server wrote the parts where the module draws.
       for (const part of known.get(node).children) if (part.parentNode === node) part.remove();
       widget.shown = shownBy(node);
+      node.removeAttribute('data-loading');
       widget.parts = await draw(node, JSON.parse(node.getAttribute('value')), send, placePart) ?? {};
       if (node.contains(focused) && document.activeElement === document.body) focused.focus();
       if (widgets.get(node) === widget) updateWidget(node, widget);
@@ -516,9 +519,10 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
   // A widget that fails stays as it is, with the attribute `data-failed`, and the rest of the page goes on, also the parts
   // that it had to place.
   function failWidget(node, widget, problem) {
-    node.setAttribute('data-failed', '');
     console.error(`The widget ${widget.module} failed.`, problem);
     if (widgets.get(node) !== widget) return;
+    node.removeAttribute('data-loading');
+    node.setAttribute('data-failed', '');
     for (const part of known.get(node).children) if (!part.isConnected) node.insertBefore(part, null);
   }
 
@@ -549,6 +553,7 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       if (goes && isThere) {
         node.replaceChildren();
         node.removeAttribute('data-failed');
+        node.setAttribute('data-loading', '');
         widgets.set(node, {});
       }
     }
@@ -749,7 +754,7 @@ export function connect(root) {
       messages.splice(0, count);
       if (status >= 400) {
         // The program does not know something that the person did, so what the page shows can be wrong. The page can also have
-        // ended (410), as when the browser became another visitor in another tab.
+        // ended (410), as when the browser became another visitor in another tab or lost its cookie.
         if (status !== 410) console.error(`The program refused what the page said, with the status ${status}. A new page opens.`);
         startAgain();
       }
@@ -831,6 +836,12 @@ export function connect(root) {
     goTo(url.href);
   }
 
+  // The document can be about to go away for another one, as for an address that makes a new visitor of the browser, and loading
+  // this one again would stop that.
+  function loadAgain() {
+    setTimeout(() => location.reload(), isLeaving ? 10_000 : 0);
+  }
+
   function receive(message) {
     if (message.address !== undefined) {
       // The program sends it again when the browser comes back.
@@ -841,9 +852,20 @@ export function connect(root) {
       return;
     }
     if (message.missing) {
-      // The server says what it has there. The document can be about to go away for another one, as for an address that makes a
-      // new visitor of the browser, and loading this one again would stop that.
-      setTimeout(() => location.reload(), isLeaving ? 10_000 : 0);
+      // The server says what it has there.
+      loadAgain();
+      return;
+    }
+    if (message.stranger) {
+      // The cookie of the page ended or the person deleted it, and a document brings another one. A browser that takes no cookies
+      // never joined a page, and would load documents for ever.
+      source.close();
+      if (root.hasAttribute('data-joined')) {
+        loadAgain();
+      } else {
+        document.documentElement.setAttribute('data-disconnected', '');
+        console.error('The page needs the cookie of its site, and the browser did not keep it.');
+      }
       return;
     }
     page.receive(message);
