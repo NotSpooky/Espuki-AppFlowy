@@ -71,6 +71,10 @@ const [, script] = /U8String \{\n {2}"(.*)"\n\}\./s.exec(read('.espuki/libraries
 const escapes = { n: '\n', t: '\t', r: '\r' };
 if (script.replace(/\\(.)/gs, (_, letter) => escapes[letter] ?? letter) !== read('ui/client.js')) problems.push('ui/client.js is not the `client script` of the library in libraries.espuki.');
 
+// The styles have the drawings of the signs in them, and the window only shows what its policy allows.
+const policy = JSON.parse(read('src-tauri/tauri.conf.json')).app.security.csp;
+if (/url\("data:/.test(read('ui/signs.css')) && !/img-src[^;]* data:/.test(policy)) problems.push('The policy in src-tauri/tauri.conf.json does not let the window show the drawings of ui/signs.css.');
+
 const tagged = new Map();
 for (const file of files) for (const [, name] of read(file).matchAll(/@contract ([\w-]+)/g)) tagged.set(name, new Set(tagged.get(name)).add(file));
 tagged.delete('page-messages');
