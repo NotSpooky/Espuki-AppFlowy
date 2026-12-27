@@ -94,10 +94,6 @@ most expensive ones come first in each section. Each note says what the app need
 
 ## espuki-html
 
-- **A person who writes in an element of a widget.** With the commit `54c5f9e`, `client.js` keeps the element with the focus of each
-  `input` event as the field where the person writes (`typing`), also one that the module of a widget made. The next version of
-  the page then fails in `settleDialogs` ("Cannot read properties of undefined (reading 'fields')"), and no widget gets its new value.
-  The editor of this app stops after the first letters. `typing` only needs the elements that the page knows, as `unsettled` does.
 - **A font in `$style`.** A value of `$style` has no quotation marks, and a family such as `Source Sans 3` needs them. So the font of
   the documents comes from `ui/preferences.js` and not with the first answer, as the rest of the look does.
 - **Types with constructors in a widget.** `value of Type in Json` cannot make a `BlockId`. The app has its own conversion

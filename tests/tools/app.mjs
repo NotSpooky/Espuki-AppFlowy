@@ -84,6 +84,10 @@ export async function start(folder, variables = {}) {
 // The pages of the tests are of one browser, which has the cookies of each site.
 const jars = new Map();
 
+// The names of the pages that somebody closed. A browser runs nothing more of them, but here all the pages share one process, so a
+// message that goes again after an interruption would reach the program of a later page.
+const closed = new Set();
+
 // Opens a page of a program that runs. With `delay`, what the page says takes so many milliseconds to reach the program, as on
 // a computer with much to do. `change` changes an event before the program gets it. `meanwhile` is what happens between the
 // answer of the program and the script of the page.
@@ -110,7 +114,7 @@ export async function openPage(address, options = {}) {
   await options.meanwhile?.();
   const streams = [];
   // The last event that the page told, the last one that the program answered, and the requests on their way.
-  const told = { sent: 0, answered: 0, requests: 0 };
+  const told = { sent: 0, answered: 0, requests: 0, names: new Set() };
   const root = openDocument(content, inHead, attributes);
   globalThis.EventSource = class {
     #heard = {};
@@ -155,10 +159,14 @@ export async function openPage(address, options = {}) {
       }
       body = messages.map((message) => JSON.stringify(message)).join('\n');
     }
+    const name = isFile ? undefined : /^\/(?:events|files|visitor)\/(\w+)/.exec(path)?.[1];
+    if (closed.has(name)) return new Promise(() => {});
+    if (name !== undefined) told.names.add(name);
     told.requests += 1;
     try {
       if (options.delay && !isFile) await new Promise((resolve) => { setTimeout(resolve, options.delay); });
       const answer = await ask(isFile ? path.href.slice(new URL('../../ui', import.meta.url).href.length) : path, { method, body });
+      if (closed.has(name)) return new Promise(() => {});
       // The page starts again after a message that the program refuses, and counts from the start.
       if (answer.status >= 400) Object.assign(told, { sent: 0, answered: 0 });
       return { ...answer, ok: answer.status === 200, statusText: '', json: async () => JSON.parse(answer.text) };
@@ -434,7 +442,10 @@ function page(root, streams, told, options, show) {
       await new Promise((resolve) => { setTimeout(resolve, 100); });
       this.close();
     },
-    close() { for (const stream of streams) stream.close(); },
+    close() {
+      for (const name of told.names) closed.add(name);
+      for (const stream of streams) stream.close();
+    },
   };
 }
 

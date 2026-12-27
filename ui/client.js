@@ -449,7 +449,9 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       if (EARLY.includes(event.type)) early.push(event);
       return;
     }
-    if (known.get(event.target)?.fields !== undefined) unsettled.add(event.target);
+    // A widget has fields of its own, which are not for the program.
+    const isField = known.get(event.target)?.fields !== undefined;
+    if (isField) unsettled.add(event.target);
     if (event.type === 'change' && event.target === typing) typing = null;
     for (let node = event.target; node && node !== root; node = event.bubbles ? node.parentNode : null) {
       const [, reads] = known.get(node)?.listeners.find((listener) => suits(event, listener)) ?? [];
@@ -470,7 +472,7 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       else tell({ path: pathOf(node), name: event.type, detail: given });
       return;
     }
-    if (event.type === 'input' && event.target === document.activeElement) typing = event.target;
+    if (isField && event.type === 'input' && event.target === document.activeElement) typing = event.target;
     // The program does not take what the person wrote.
     if (event.type === 'change') settle();
   }
@@ -715,6 +717,8 @@ export function connect(root) {
   let shown = here();
   // The address whose page the person has not seen yet: a new one shows its start.
   let opening = null;
+  // Whether the browser started to load another document in the place of this one.
+  let isLeaving = false;
   // It keeps what the person does until the first version arrives.
   let page = openPage(root, send, upload);
 
@@ -744,8 +748,9 @@ export function connect(root) {
     if (to === session) {
       messages.splice(0, count);
       if (status >= 400) {
-        // The program does not know something that the person did, so what the page shows can be wrong.
-        console.error(`The program refused what the page said, with the status ${status}. A new page opens.`);
+        // The program does not know something that the person did, so what the page shows can be wrong. The page can also have
+        // ended (410), as when the browser became another visitor in another tab.
+        if (status !== 410) console.error(`The program refused what the page said, with the status ${status}. A new page opens.`);
         startAgain();
       }
     }
@@ -778,6 +783,30 @@ export function connect(root) {
     send({ visited: shown });
   }
 
+  // Loads an address as the new visitor that the program made of this browser. Its cookie comes with the answer to a request, which
+  // goes again until there is one, because the page has nothing more to do.
+  async function becomeNewVisitor(address, of = session) {
+    let status = 0;
+    try {
+      ({ status } = await fetch(`/visitor/${of}`, { method: 'POST', body: '' }));
+    } catch {
+      // The network ends requests at any time.
+    }
+    if (status === 0 || status >= 500) {
+      setTimeout(() => becomeNewVisitor(address, of), 1000);
+      return;
+    }
+    const url = new URL(address, location.href);
+    const [wanted, current] = [url.href, location.href].map((href) => href.split('#')[0]);
+    if (wanted !== current) {
+      location.replace(url.href);
+    } else {
+      // Another place of the same address would not load it.
+      history.replaceState(null, '', url.href);
+      location.reload();
+    }
+  }
+
   // Goes to an address: inside the page when it is one of the site, or as any link otherwise. It can take the place of the
   // current one in the history.
   function goTo(address, replaces = false) {
@@ -805,13 +834,16 @@ export function connect(root) {
   function receive(message) {
     if (message.address !== undefined) {
       // The program sends it again when the browser comes back.
-      if (message.number > destination) goTo(message.address, message.replaces);
+      const isNew = message.number > destination;
       destination = Math.max(destination, message.number);
+      if (isNew && message.way === 'newVisitor') becomeNewVisitor(message.address);
+      else if (isNew) goTo(message.address, message.way === 'replacement');
       return;
     }
     if (message.missing) {
-      // The server says what it has there.
-      location.reload();
+      // The server says what it has there. The document can be about to go away for another one, as for an address that makes a
+      // new visitor of the browser, and loading this one again would stop that.
+      setTimeout(() => location.reload(), isLeaving ? 10_000 : 0);
       return;
     }
     page.receive(message);
@@ -875,6 +907,7 @@ export function connect(root) {
 
   root.addEventListener('click', followLink);
   globalThis.addEventListener('popstate', visit);
+  globalThis.addEventListener('beforeunload', () => { isLeaving = true; });
   // The browser can keep a whole page and show it again with the button to go back, also after the person left their account.
   globalThis.addEventListener('pageshow', ({ persisted }) => { if (persisted) location.reload(); });
   open();
