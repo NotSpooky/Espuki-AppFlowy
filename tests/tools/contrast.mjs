@@ -82,7 +82,7 @@ function measuring() {
 
   // The names of the variables of the app with one of these starts.
   const variables = (...starts) => [...new Set([...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
-    .filter((rule) => rule.selectorText?.startsWith('.app')).flatMap((rule) => [...rule.style]))]
+    .filter((rule) => rule.selectorText?.startsWith(':root')).flatMap((rule) => [...rule.style]))]
     .map((name) => name.replace(/^--/, '')).filter((name) => starts.some((start) => name.startsWith(start)));
 
   return { lowPairs, lowTexts, variables };

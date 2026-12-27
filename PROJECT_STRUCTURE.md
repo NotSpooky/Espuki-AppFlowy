@@ -99,6 +99,21 @@ which answers with revisions: steps that change some blocks.
   shows, and the app reads the databases that it does not have.
 - The program keeps the drawn tree of pages while a person only writes (`sessions.espuki`).
 
+## How a page starts
+
+1. A browser asks for the page. The program reads the workspace and answers with all of it, except the text of the open document,
+   which `ui/editor.js` draws. This is the event `$visited`. It changes nothing for the page that has the workspace, which can still
+   be sending letters, and deletes nothing that its undo needs.
+2. The script joins the page, which gets `$started` and takes the workspace. It reads it again when any page had an event in between
+   (`Owner` in `sessions.espuki`). Only now the app writes: it deletes the files that nothing needs, saves, and waits for reminders
+   (`$left` in `Session`).
+3. `$ended` comes some minutes after the last browser went away. The app saves what is left and ends the searching program.
+
+The theme, the colors and the sizes that the person chose are attributes and variables of `html` (`look of _` in
+`page_view.espuki`), so the first answer has them. The places that scripts change all the time, such as the one of a menu, are
+variables of `.app`, because the program writes the whole attribute `style` of `html`. The window has no first answer: its page
+starts empty, and its program sends `$started` itself.
+
 ## The search
 
 Reading 1,000 files takes about a second, and Espuki runs one async block at a time, so the app starts itself again as
@@ -144,9 +159,9 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 - An image or a file of the person is a copy with a name that the app makes. Its type comes from its first bytes, and a
   file of another type is only a file to save again. The app never runs or opens one, and an SVG only shows as an image. The
   browser plays a video or a sound, from the memory of the page (`ui/player.js`).
-- `files/changed.txt` has the name of every file that a saved line names. The next start looks whether a page, a row or
-  the trash still needs each one, before any page opens and undo could need it, and deletes the others. When the app cannot
-  read something, all of them stay for another start.
+- `files/changed.txt` has the name of every file that a saved line names. The next page that takes the workspace looks whether a
+  page, a row or the trash still needs each one, before undo could need it, and deletes the others. When the app cannot
+  read something, all of them stay for another time.
 - The version of the form is 10. Version 1 only had documents, version 2 no tables, columns, images or looks of blocks,
   version 3 no groups of filters, version 4 only emojis as icons and no fonts, sizes or own colors of texts, version 5 no
   formulas, version 6 no mentions of blocks, icons or covers of rows, views of a database for one block of a document, or
@@ -312,7 +327,7 @@ espuki-html, and `tauri`, the messages of the window from espuki-tauri. `espuki 
 | `keys.js` | The shortcuts of the whole app, and the keys of the calendar where a person picks days |
 | `undo.js` | The keys that take back and repeat the changes of a database, in all of its views |
 | `shortcut.js` | A button of the settings that waits for new keys |
-| `preferences.js` | Gives the letters of the person to the styles, and brings the texts of their language |
+| `preferences.js` | Gives the font of the person to the styles, and brings the texts of their language |
 | `translations` | The texts of the other languages, which `tools/translations.mjs` takes from the original |
 | `days.js` | The days of a document as the person chose, and the names of months and days that the browser has |
 | `direction.js` | The side where a line starts |

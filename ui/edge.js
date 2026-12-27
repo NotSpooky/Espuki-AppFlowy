@@ -88,7 +88,7 @@ export function moveEdges(element, take, signal = undefined) {
 }
 
 export default function draw(element, first, send) {
-  const { style } = document.documentElement;
+  const { style } = element.closest('.app');
   const edge = newEdge(first.name, [first.least, first.most], 'of-tree');
   let { width } = first;
 

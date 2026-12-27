@@ -16,8 +16,15 @@ const REPLACED = new Set(['contextmenu', 'dragover', 'drop', 'submit']);
 // The events of something that a person drags over an element: when it gets there, and while it stays.
 const DRAGS = ['dragenter', 'dragover'];
 
+// The events that happen once by themselves, maybe before this script runs. An element of the document that answers to one of
+// them is made again, so that it happens again.
+const PASSING = new Set(['animationend', 'ended', 'error', 'load', 'play']);
+
 // The events with which a person uses a control, so a dialog that opens then belongs to it.
 const PRESSES = new Set(['click', 'contextmenu', 'dblclick', 'keydown']);
+
+// What a person can do before the first version of the program arrives, besides what they write. The page answers to it then.
+const EARLY = ['click', 'submit'];
 
 // How many characters of messages go in a request, unless one alone has more, and how many bytes the program takes.
 const MESSAGES_SIZE = 200_000;
@@ -28,9 +35,66 @@ const REQUEST_SIZE = 1_048_576;
 const WIDGET = 'espuki-widget';
 const PART = 'espuki-part';
 
-// Keeps the content of `root` as the program says. `send` takes each message for the program, and `receive` gets the ones
-// that come from it. `upload` sends a file to the program: it gives what the program needs to know about it, and says
-// which part of the file has arrived, from 0 to 1.
+// The part of a page that says what is around it. Its attributes are for the element of the whole document, and its children for
+// the head, except the title. The server writes them there. In the attribute `data-page`, the document has the names of its
+// attributes that came from the page, and what is in the head for the page has it too, so the next page knows what to take away.
+const AROUND = 'html';
+const FROM_PAGE = 'data-page';
+
+// The shortest time between two changes of the countdowns, in milliseconds, so that many of them do not keep the browser busy.
+const TICK = 100;
+
+// The text of a countdown, as `time text of _ seconds in _` of `times.espuki` writes it: a clock, or the largest units with the
+// words for one day, several days, hours, minutes and seconds.
+export function timeText(seconds, units) {
+  const digits = (number) => String(number).padStart(2, '0');
+  if (units === null) {
+    const minutes = Math.floor(seconds / 60);
+    return [...minutes < 60 ? [minutes] : [Math.floor(minutes / 60), digits(minutes % 60)], digits(seconds % 60)].join(':');
+  }
+  const [day, days, hour, minute, second] = units.split(' ');
+  if (seconds < 60) return `${seconds} ${second}`;
+  const minutes = Math.ceil(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const wholeDays = Math.floor(hours / 24);
+  const amounts = wholeDays > 0 ? [[wholeDays, wholeDays === 1 ? day : days], [hours % 24, hour]] : [[hours, hour], [minutes % 60, minute]];
+  return amounts.filter(([count]) => count > 0).map((amount) => amount.join(' ')).join(' ');
+}
+
+// The text of a moment in the time zone of the person, in a language. The format has the parts to show, as the attribute `format`
+// has them: `month:short;day:numeric`. An empty language, or one that is not written well, is the one of the browser.
+export function momentText(moment, format, language) {
+  const options = format === null ? { dateStyle: 'medium', timeStyle: 'short' } : Object.fromEntries(format.split(';').map((part) => part.split(':')));
+  let languages = [];
+  try {
+    languages = language ? Intl.getCanonicalLocales(language) : [];
+  } catch {
+    console.warn(`The page has no language with the name ${language}.`);
+  }
+  return new Intl.DateTimeFormat(languages, options).format(moment);
+}
+
+// Compares two paths by the place of their elements in the page.
+function comparePaths(first, second) {
+  const at = first.findIndex((place, level) => place !== second[level]);
+  return first[at] - (second[at] ?? -1);
+}
+
+// Whether the person changed a field since the server wrote it, or the browser did, as when it fills a password. A new element
+// with the same HTML has the value that the browser made of what the server wrote.
+function isTouched(field) {
+  const box = globalThis.document.createElement('template');
+  box.innerHTML = field.outerHTML;
+  const fresh = box.content.firstChild;
+  if (field.localName === 'select') return [...field.options].some(({ selected }, place) => selected !== fresh.options[place].selected);
+  if (field.type === 'radio') return field.checked && !fresh.checked;
+  return field.value !== fresh.value || field.checked !== fresh.checked;
+}
+
+// Keeps the content of `root` as the program says. The first version takes the elements that `root` has already, because the
+// server wrote them in the document, so what the person did with them stays. `send` takes each message for the program, and
+// `receive` gets the ones that come from it. `upload` sends a file to the program: it gives what the program needs to know about
+// it, and says which part of the file has arrived, from 0 to 1.
 export function openPage(root, send, upload = async () => ({ refused: 'failed' })) {
   const { document } = globalThis;
   // What the page knows about each node: its parent, its children, what it answers to and the values of its fields.
@@ -38,6 +102,10 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
   const heard = new Set();
   // The fields that the person or the program changed since they last had the values that the program wants.
   const unsettled = new Set();
+  // The field where the person is writing something that the program only hears about once they leave it.
+  let typing = null;
+  // The fields that the server wrote, where the person could type before this script ran.
+  const written = new Set();
   // How many groups of files each element is sending.
   const uploading = new WeakMap();
   // The widget of each element that has one: its module, the value that it shows and what the module gave.
@@ -45,11 +113,29 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
   // The dialogs that are open, each one with the element whose event opened it, if there is one. That element has the
   // attribute `data-opener` meanwhile, so CSS can put the dialog beside it.
   const openers = new Map();
+  // The parts around the page, what they have in the head of the document, and the attributes that they gave to it.
+  const around = new Set();
+  let inHead = [];
+  let given = new Map();
+  const { documentElement } = document;
+  const language = root.getAttribute('data-language') ?? documentElement.getAttribute('lang');
+  // The elements that say how much time is left, each one with the moment that has already passed there, if the page heard of it.
+  const countdowns = new Map();
+  let ticking = 0;
+  // The elements with a moment whose text the page has to write.
+  const undated = new Set();
+  // How far the clock that counts since the page opened is behind the time of the server. Until the server says it, the clock
+  // of this computer counts, which is the same one for an app in a window.
+  let behind = Date.now() - performance.now();
+  // What the server or the page before wrote in the head, until the first version takes it.
+  const headWritten = [...document.head.querySelectorAll(`[${FROM_PAGE}]`)];
   const open = new AbortController();
   // Widgets and their parts are boxes, unless a style of the site says something else.
   const boxes = new CSSStyleSheet();
   boxes.replaceSync(`:where(${WIDGET}, ${PART}):where(:not([hidden])) { display: block; }`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, boxes];
+  // The events from before the first version.
+  const early = [];
   let version = 0;
   let sent = 0;
   let answered = 0;
@@ -60,6 +146,8 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
   let chosen = null;
   // The element that a person used since the page last had everything that the program wants.
   let pressed = null;
+  // The title that the page gives to the tab, if it has one.
+  let title = null;
 
   function create(description, parent) {
     if (typeof description === 'string') {
@@ -67,21 +155,97 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       known.set(text, { parent });
       return text;
     }
-    const { tag, attributes, listeners, children, html } = description;
+    const { tag } = description;
     const namespace = NAMESPACES[tag] ?? (parent.localName === 'foreignObject' ? HTML : parent.namespaceURI);
     const node = document.createElementNS(namespace, tag);
-    known.set(node, { parent, children: [], listeners: [], fields: {} });
-    if (tag === WIDGET) widgets.set(node, {});
-    listen(node, listeners);
-    for (const [name, value] of Object.entries(attributes)) setAttribute(node, name, value);
-    if (html !== undefined) node.innerHTML = html;
-    setChildren(node, children.map((child) => ({ added: child })), []);
+    fill(node, description, parent);
     settleField(node);
     return node;
   }
 
+  // Makes an element what a description says. It is a new one, or one that the server wrote, which has most of it.
+  function fill(node, { tag, attributes, listeners, children, html }, parent) {
+    known.set(node, { parent, children: [], listeners: [], fields: {} });
+    if (tag === WIDGET) widgets.set(node, {});
+    if (tag === AROUND) around.add(node);
+    listen(node, listeners);
+    for (const name of node.getAttributeNames()) {
+      // The server writes the value of a list in the option that it selects.
+      if (!(name in attributes) && !(tag === 'option' && name === 'selected')) node.removeAttribute(name);
+    }
+    for (const [name, value] of Object.entries(attributes)) setAttribute(node, name, value);
+    if (html === undefined) known.get(node).children = takeChildren(node, children);
+    else if (node.innerHTML !== html) node.innerHTML = html;
+  }
+
+  // Whether a node that the server wrote is the one of a description. The browser joins the texts that follow each other.
+  function suitsNode(node, description) {
+    if (typeof description === 'string') return node.nodeType === Node.TEXT_NODE && node.data.startsWith(description);
+    return node.localName === description.tag && !description.listeners.some(([name]) => PASSING.has(name));
+  }
+
+  // The element that the server wrote in the head for a description, or a new one.
+  function takeFromHead(description, parent) {
+    const { tag, attributes } = description;
+    const names = Object.keys(attributes);
+    const at = headWritten.findIndex((node) => node.localName === tag && node.getAttributeNames().length === names.length + 1
+      && names.every((name) => node.getAttribute(name) === attributes[name]));
+    if (at < 0) return create(description, parent);
+    const [node] = headWritten.splice(at, 1);
+    fill(node, description, parent);
+    return node;
+  }
+
+  // The children of a new element, or of one that the server wrote, whose nodes it takes. It makes the ones that are missing,
+  // such as the ones that a browser puts somewhere else, and removes the ones that nobody described.
+  function takeChildren(parent, descriptions) {
+    // The text of this field is its value.
+    if (parent.localName === 'textarea') return [];
+    if (parent.localName === AROUND) return descriptions.map((description) => takeFromHead(description, parent));
+    let next = parent.firstChild;
+    const children = descriptions.map((description) => {
+      let found = description === '' ? null : next;
+      while (found && !suitsNode(found, description)) found = found.nextSibling;
+      if (!found) {
+        const node = create(description, parent);
+        if (hasPlace(node, parent)) parent.insertBefore(node, next);
+        return node;
+      }
+      while (next !== found) next = removed(next);
+      if (typeof description !== 'string') {
+        fill(found, description, parent);
+        if (['input', 'select', 'textarea'].includes(description.tag)) written.add(found);
+      } else {
+        if (found.data.length > description.length) found.splitText(description.length);
+        known.set(found, { parent });
+      }
+      next = found.nextSibling;
+      return found;
+    });
+    while (next) next = removed(next);
+    return children;
+  }
+
+  // Whether an element is where the page has it. The module of a widget decides where its parts are.
+  function hasPlace(node, parent) {
+    return node.localName !== AROUND && parent.localName !== AROUND && parent.localName !== WIDGET;
+  }
+
+  // Removes a node and gives the one after it.
+  function removed(node) {
+    const next = node.nextSibling;
+    node.remove();
+    return next;
+  }
+
   function setAttribute(node, name, value) {
     const { fields } = known.get(node);
+    if (name === 'moment' || name === 'format') undated.add(node);
+    if (name === 'lang') for (const time of [node, ...node.querySelectorAll('time[moment]')]) undated.add(time);
+    if (name === 'until' && value !== null) countdowns.set(node, countdowns.get(node) ?? null);
+    else if (name === 'until') countdowns.delete(node);
+    // The text of a time goes with it.
+    if ((name === 'until' || name === 'moment') && value === null) node.replaceChildren();
     const isField = (name === 'value' && ['input', 'select', 'textarea'].includes(node.localName))
       || (name === 'checked' && node.localName === 'input')
       || (name === 'open' && node.localName === 'dialog');
@@ -90,10 +254,10 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       unsettled.add(node);
     } else if (name === 'style') {
       // A policy of the page can refuse the attribute, and never this.
-      node.style.cssText = value ?? '';
+      if (node.getAttribute(name) !== value) node.style.cssText = value ?? '';
     } else if (value === null) {
       node.removeAttribute(name);
-    } else {
+    } else if (node.getAttribute(name) !== value) {
       node.setAttribute(name, value);
       if (name === 'autofocus') chosen = node;
     }
@@ -107,12 +271,15 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
 
   function listen(node, listeners) {
     known.get(node).listeners = listeners;
-    for (const [name] of listeners) {
-      if (!heard.has(name)) root.addEventListener(name, hear, { capture: true, passive: false, signal: open.signal });
-      // The browser refuses a drop on an element that did not answer to the last one of these.
-      if (name === 'drop' && !heard.has(name)) for (const drag of DRAGS) root.addEventListener(drag, allowDrop, open);
-      heard.add(name);
-    }
+    for (const [name] of listeners) hearAll(name);
+  }
+
+  function hearAll(name) {
+    if (heard.has(name)) return;
+    heard.add(name);
+    root.addEventListener(name, hear, { capture: true, passive: false, signal: open.signal });
+    // The browser refuses a drop on an element that did not answer to the last one of these.
+    if (name === 'drop') for (const drag of DRAGS) root.addEventListener(drag, allowDrop, open);
   }
 
   // Gives a node the children that some changes make of its last ones.
@@ -133,10 +300,9 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
     known.get(parent).children = children;
     const kept = new Set(children);
     for (const node of last) if (!kept.has(node)) node.remove();
-    // The module of a widget decides where its parts are.
-    if (parent.localName === WIDGET) return;
-    let place = last.find((node) => kept.has(node)) ?? null;
-    for (const node of children) {
+    const placed = children.filter((node) => hasPlace(node, parent));
+    let place = last.find((node) => kept.has(node) && hasPlace(node, parent)) ?? null;
+    for (const node of placed) {
       if (node === place) place = node.nextSibling;
       else put(node, parent, place);
     }
@@ -166,9 +332,10 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
   // Gives the fields the values that the program wants, once it has seen everything that the person did.
   function settle() {
     if (composing || answered < sent) return;
-    for (const node of unsettled) settleField(node);
+    for (const node of unsettled) if (node !== typing) settleField(node);
     settleDialogs();
     unsettled.clear();
+    if (typing) unsettled.add(typing);
     pressed = null;
   }
 
@@ -188,6 +355,17 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       node.showModal();
     }
     for (const opener of openers.values()) opener?.setAttribute('data-opener', '');
+  }
+
+  // Tells the program what the person did in the fields before this script ran.
+  function tellTouched() {
+    for (const field of written) {
+      if (!isTouched(field)) continue;
+      const isChoice = field.localName === 'select' || ['checkbox', 'file', 'radio'].includes(field.type);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      // The browser says it for a text when the person leaves the field.
+      if (isChoice || field !== document.activeElement) field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
   }
 
   function pathOf(node) {
@@ -266,7 +444,13 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
   // The innermost element that answers to an event is the only one that gets it.
   function hear(event) {
     if (moving) return;
+    if (version === 0) {
+      if (event.type === 'submit') event.preventDefault();
+      if (EARLY.includes(event.type)) early.push(event);
+      return;
+    }
     if (known.get(event.target)?.fields !== undefined) unsettled.add(event.target);
+    if (event.type === 'change' && event.target === typing) typing = null;
     for (let node = event.target; node && node !== root; node = event.bubbles ? node.parentNode : null) {
       const [, reads] = known.get(node)?.listeners.find((listener) => suits(event, listener)) ?? [];
       if (reads === undefined) continue;
@@ -286,6 +470,9 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       else tell({ path: pathOf(node), name: event.type, detail: given });
       return;
     }
+    if (event.type === 'input' && event.target === document.activeElement) typing = event.target;
+    // The program does not take what the person wrote.
+    if (event.type === 'change') settle();
   }
 
   // What a widget shows: its value, and the names of its parts.
@@ -310,8 +497,12 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
     try {
       const { default: draw } = await import(new URL(widget.module, document.baseURI));
       if (widgets.get(node) !== widget) return;
+      const focused = document.activeElement;
+      // The server wrote the parts where the module draws.
+      for (const part of known.get(node).children) if (part.parentNode === node) part.remove();
       widget.shown = shownBy(node);
       widget.parts = await draw(node, JSON.parse(node.getAttribute('value')), send, placePart) ?? {};
+      if (node.contains(focused) && document.activeElement === document.body) focused.focus();
       if (widgets.get(node) === widget) updateWidget(node, widget);
       else widget.parts.remove?.();
       settleWidgets();
@@ -366,6 +557,72 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
     }
   }
 
+  // What the person writes, also in a field that answers to nothing.
+  for (const name of ['input', 'change', ...EARLY]) hearAll(name);
+  // Puts what the parts around the page say in the document. The last one counts for the title and for each attribute.
+  function settleAround() {
+    for (const part of around) if (!isKept(part)) around.delete(part);
+    const parts = [...around].map((part) => [pathOf(part), part]).sort(([first], [second]) => comparePaths(first, second)).map(([, part]) => part);
+    const children = parts.flatMap((part) => known.get(part).children);
+    title = children.findLast((node) => node.localName === 'title')?.textContent ?? null;
+    if (title !== null) document.title = title;
+
+    const wanted = children.filter((node) => node.localName !== 'title');
+    for (const node of [...inHead, ...headWritten.splice(0)]) if (!wanted.includes(node)) node.remove();
+    for (const node of wanted) if (!node.isConnected) document.head.append(node);
+    inHead = wanted;
+
+    const own = new Map(parts.flatMap((part) => part.getAttributeNames().map((name) => [name, part.getAttribute(name)])));
+    // It is for the first answer of the server.
+    own.delete('status');
+    const attributes = new Map([...language === null ? [] : [['lang', language]], ...own]);
+    const before = documentElement.getAttribute(FROM_PAGE)?.split(' ') ?? [];
+    for (const name of before) if (!attributes.has(name)) documentElement.removeAttribute(name);
+    for (const [name, value] of attributes) {
+      if ((given.get(name) ?? documentElement.getAttribute(name)) === value) continue;
+      if (name === 'style') documentElement.style.cssText = value;
+      else documentElement.setAttribute(name, value);
+    }
+    if (attributes.get('lang') !== given.get('lang')) for (const node of root.querySelectorAll('time[moment]')) undated.add(node);
+    given = attributes;
+    const names = [...own.keys()].join(' ');
+    if (names !== before.join(' ')) documentElement.setAttribute(FROM_PAGE, names);
+  }
+
+  // Writes the moments that are new.
+  function writeMoments() {
+    for (const node of undated) {
+      const moment = node.getAttribute('moment');
+      if (moment !== null) node.textContent = momentText(Number(moment), node.getAttribute('format'), node.closest('[lang]')?.getAttribute('lang') ?? given.get('lang'));
+    }
+    undated.clear();
+  }
+
+  // Writes the time that is left in each countdown, tells the page about the ones that ended, and waits for the next change.
+  function tick() {
+    clearTimeout(ticking);
+    const now = performance.now() + behind;
+    const over = [];
+    let next = Infinity;
+    for (const [node, passed] of countdowns) {
+      if (!isKept(node)) {
+        countdowns.delete(node);
+        continue;
+      }
+      const until = Number(node.getAttribute('until'));
+      const left = Math.max(until - now, 0);
+      const text = timeText(Math.ceil(left / 1000), node.getAttribute('units'));
+      if (node.textContent !== text) node.textContent = text;
+      if (left > 0) next = Math.min(next, left % 1000 || 1000);
+      else if (passed !== until && node.isConnected) over.push([node, until]);
+    }
+    if (next < Infinity) ticking = setTimeout(tick, Math.max(next, TICK));
+    for (const [node, until] of over) {
+      countdowns.set(node, until);
+      node.dispatchEvent(new Event('ended'));
+    }
+  }
+
   root.addEventListener('compositionstart', () => { composing = true; }, open);
   root.addEventListener('compositionend', () => { composing = false; settle(); }, open);
 
@@ -373,18 +630,25 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
     // The last version that the page got.
     get version() { return version; },
 
+    // The title that the page gives to the tab, or null.
+    get title() { return title; },
+
     receive(message) {
       if (message.unanswered !== undefined) {
         console.warn(`The program has no answer to the event ${message.unanswered}: the page changed before, or a widget sent a value of another type.`);
         return;
       }
-      // The program sends a version again when it does not know whether it arrived.
-      if (message.version <= version) return;
+      // The program sends a version again when it does not know whether it arrived. A message about an address has none.
+      if (!(message.version > version)) return;
+      const isFirst = version === 0;
       const focused = document.activeElement;
       if (message.children !== undefined) {
         moving = true;
         try {
-          setChildren(root, message.children, known.get(root).children);
+          if (isFirst) known.get(root).children = takeChildren(root, message.children.map(({ added }) => added));
+          else setChildren(root, message.children, known.get(root).children);
+          settleAround();
+          writeMoments();
           if (chosen === null && focused !== root && root.contains(focused)) chosen = focused;
           if (chosen !== document.activeElement) chosen?.focus();
           chosen = null;
@@ -394,21 +658,39 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
       }
       version = message.version;
       answered = message.answered;
+      if (isFirst) {
+        tellTouched();
+        for (const event of early.splice(0)) hear(event);
+        // The styles and the tests of a site can know that the page answers now.
+        root.setAttribute('data-joined', '');
+      }
       settle();
-      // The field got the focus from the page or from a dialog that opened.
-      if (document.activeElement !== focused && document.activeElement?.hasAttribute('autoselect')) document.activeElement.select();
+      // The field got the focus from the page or from a dialog that opened, or from the browser before this script ran.
+      const active = document.activeElement;
+      if (active?.hasAttribute('autoselect') && (active !== focused || (written.has(active) && !isTouched(active)))) active.select();
+      written.clear();
       send({ drawn: version });
+      if (countdowns.size > 0) tick();
       if (waiting !== null && answered === sent) tell(waiting);
       settleWidgets();
+    },
+
+    // Says how far `performance.now()` is behind the time of the server.
+    setClock(milliseconds) {
+      behind = milliseconds;
+      tick();
     },
 
     // Leaves `root` empty, for another page.
     close() {
       open.abort();
+      clearTimeout(ticking);
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== boxes);
       root.replaceChildren();
       known.get(root).children = [];
       settleWidgets();
+      // What is around the page stays until the next one says something else.
+      for (const node of inHead) node.setAttribute(FROM_PAGE, '');
     },
   };
 }
@@ -418,19 +700,23 @@ export function openPage(root, send, upload = async () => ({ refused: 'failed' }
 // after that, or when the program started again, a new page opens at the same address.
 export function connect(root) {
   const { document, history, location } = globalThis;
-  const siteTitle = document.title;
+  const siteTitle = root.getAttribute('data-title');
   const limit = Number(root.getAttribute('data-uploads'));
   const here = () => location.pathname + location.search;
   let source = null;
   let retry = 0;
-  let page = null;
-  let session = '';
+  // The page that the program started for the document.
+  let session = root.getAttribute('data-session') ?? '';
+  // The number of the last address where the program sent the person.
+  let destination = 0;
   // The messages that the program may not have.
   let messages = [];
   let sending = false;
   let shown = here();
   // The address whose page the person has not seen yet: a new one shows its start.
   let opening = null;
+  // It keeps what the person does until the first version arrives.
+  let page = openPage(root, send, upload);
 
   // One request at a time, so that the messages arrive in their order. A request that failed goes again: the program knows
   // the number of each event, so it does not matter whether the first one arrived.
@@ -492,13 +778,14 @@ export function connect(root) {
     send({ visited: shown });
   }
 
-  // Goes to an address: inside the page when it is one of the site, or as any link otherwise.
-  function goTo(address) {
+  // Goes to an address: inside the page when it is one of the site, or as any link otherwise. It can take the place of the
+  // current one in the history.
+  function goTo(address, replaces = false) {
     const url = new URL(address, location.href);
     if (url.origin !== location.origin) {
-      location.assign(url.href);
+      location[replaces ? 'replace' : 'assign'](url.href);
     } else if (url.href !== location.href) {
-      history.pushState(null, '', url.href);
+      history[replaces ? 'replaceState' : 'pushState'](null, '', url.href);
       opening = url;
       visit();
     }
@@ -517,7 +804,9 @@ export function connect(root) {
 
   function receive(message) {
     if (message.address !== undefined) {
-      goTo(message.address);
+      // The program sends it again when the browser comes back.
+      if (message.number > destination) goTo(message.address, message.replaces);
+      destination = Math.max(destination, message.number);
       return;
     }
     if (message.missing) {
@@ -526,8 +815,10 @@ export function connect(root) {
       return;
     }
     page.receive(message);
-    const heading = root.querySelector('h1')?.textContent;
-    document.title = heading && heading !== siteTitle ? `${heading} - ${siteTitle}` : siteTitle;
+    if (page.title === null) {
+      const heading = root.querySelector('h1')?.textContent;
+      document.title = heading && heading !== siteTitle ? `${heading} - ${siteTitle}` : siteTitle;
+    }
     if (opening !== null && message.children !== undefined) {
       const place = opening.hash && document.getElementById(decodeURIComponent(opening.hash.slice(1)));
       if (place) place.scrollIntoView();
@@ -538,17 +829,31 @@ export function connect(root) {
 
   // The browser would open the same address again after an interruption, and the version is another one then.
   function open() {
-    if (page === null) shown = here();
-    const place = new URLSearchParams({ at: here(), session, version: page?.version ?? 0 });
+    const at = here();
+    if (page.version === 0) shown = at;
+    const place = new URLSearchParams({ at, session, version: page.version });
     source = new EventSource(`/changes?${place}`);
+    // What the server says about the time takes a while to arrive, so the largest difference of a connection is the best one. The
+    // countdowns are never ahead of the server.
+    let behind = -Infinity;
+    source.addEventListener('time', ({ data }) => {
+      behind = Math.max(behind, Number(data) - performance.now());
+      page.setClock(behind);
+    });
     source.addEventListener('session', ({ data }) => {
       if (data !== session) {
         session = data;
         messages = [];
-        shown = here();
-        page?.close();
-        page = openPage(root, send, upload);
+        destination = 0;
+        shown = at;
+        // One that shows nothing yet can go on with another page of the program.
+        if (page.version > 0) {
+          page.close();
+          page = openPage(root, send, upload);
+        }
       }
+      // The person can have followed a link meanwhile.
+      visit();
       document.documentElement.removeAttribute('data-disconnected');
     });
     source.addEventListener('message', ({ data }) => receive(JSON.parse(data)));
@@ -570,6 +875,8 @@ export function connect(root) {
 
   root.addEventListener('click', followLink);
   globalThis.addEventListener('popstate', visit);
+  // The browser can keep a whole page and show it again with the button to go back, also after the person left their account.
+  globalThis.addEventListener('pageshow', ({ persisted }) => { if (persisted) location.reload(); });
   open();
 }
 

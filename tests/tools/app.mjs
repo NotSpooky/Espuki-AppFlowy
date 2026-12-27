@@ -10,6 +10,7 @@ import { mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { connect } from '../../ui/client.js';
 import { Clipboard, find, findAll, openDocument, Writer } from './dom.mjs';
 import { eventually } from './waiting.mjs';
 
@@ -83,10 +84,9 @@ export async function start(folder, variables = {}) {
 // The pages of the tests are of one browser, which has the cookies of each site.
 const jars = new Map();
 
-let connect;
-
 // Opens a page of a program that runs. With `delay`, what the page says takes so many milliseconds to reach the program, as on
-// a computer with much to do. `change` changes an event before the program gets it.
+// a computer with much to do. `change` changes an event before the program gets it. `meanwhile` is what happens between the
+// answer of the program and the script of the page.
 export async function openPage(address, options = {}) {
   const site = new URL(address);
   const cookies = jars.get(site.host) ?? new Map();
@@ -106,11 +106,12 @@ export async function openPage(address, options = {}) {
     request.end(body);
   });
   await ask(site.pathname + site.search);
-  await ask('/');
+  const [, attributes, inHead, content] = /<html([^>]*)><head>(.*)<\/head><body>(.*)<\/body>/s.exec((await ask('/')).text);
+  await options.meanwhile?.();
   const streams = [];
   // The last event that the page told, the last one that the program answered, and the requests on their way.
   const told = { sent: 0, answered: 0, requests: 0 };
-  const root = openDocument();
+  const root = openDocument(content, inHead, attributes);
   globalThis.EventSource = class {
     #heard = {};
 
@@ -169,9 +170,9 @@ export async function openPage(address, options = {}) {
   globalThis.scrollTo = () => {};
   globalThis.location = Object.assign(new URL(site.origin), { assign() {}, reload() {} });
   globalThis.history = { pushState() {} };
-  ({ connect } = connect ? { connect } : await import('../../ui/client.js'));
   connect(root);
   const { document, EventSource, fetch, location } = globalThis;
+  assert(await eventually(() => root.hasAttribute('data-joined')), `The page did not start: ${root.textContent}`);
   return page(root, streams, told, options, () => Object.assign(globalThis, { document, EventSource, fetch, location }));
 }
 
@@ -192,9 +193,7 @@ export async function inMenu(page, name, action) {
 // The app over the files of a folder, with a page that shows it. The options are the ones of `openPage`.
 export async function openApp(folder, { variables, ...options } = {}) {
   const app = await start(folder, variables);
-  const page = await openPage(app.address, options);
-  await page.until(() => page.root.textContent !== '' && !page.has('Opening...'), 'the app');
-  return { app, page };
+  return { app, page: await openPage(app.address, options) };
 }
 
 // The app of a person who never used it.

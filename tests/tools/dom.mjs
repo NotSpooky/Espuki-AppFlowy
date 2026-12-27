@@ -5,19 +5,65 @@
 
 import assert from 'node:assert/strict';
 
+const HTML = 'http://www.w3.org/1999/xhtml';
+const NAMESPACES = { svg: 'http://www.w3.org/2000/svg', math: 'http://www.w3.org/1998/Math/MathML' };
+const WITHOUT_END = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const SIGNS = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' };
+const decoded = (text) => text.replace(/&(#?\w+);/g, (all, name) => (name[0] === '#' ? String.fromCodePoint(Number(name.slice(1))) : SIGNS[name] ?? all));
+const encoded = (text) => text.replace(/[&<>"]/g, (letter) => `&${Object.keys(SIGNS).find((name) => SIGNS[name] === letter)};`);
+
+function setAttributes(node, attributes) {
+  for (const [, name, value = ''] of attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) node.setAttribute(name, decoded(value));
+}
+
+// Puts what some HTML describes in a node: the one of the server, or the one that a test pastes, whose tags are all closed.
+function parse(html, root) {
+  let at = root;
+  for (const [, comment, close, open, attributes, text] of html.matchAll(/(<!--.*?-->|<!doctype.*?>)|<\/([\w-]+)>|<([\w-]+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/gis)) {
+    if (comment) continue;
+    if (text !== undefined) {
+      // A browser leaves out the first line break after these starts.
+      const isFirst = ['pre', 'textarea'].includes(at.localName) && at.childNodes.length === 0;
+      const data = decoded(isFirst ? text.replace(/^\n/, '') : text);
+      if (data !== '') at.insertBefore(new Text(data), null);
+    } else if (['html', 'body'].includes(close ?? open)) {
+      continue;
+    } else if (close !== undefined) {
+      while (at.localName !== close) at = at.parentNode;
+      at = at.parentNode;
+    } else {
+      const name = open.toLowerCase();
+      const node = new Element(name, NAMESPACES[name] ?? (at.localName === 'foreignObject' ? HTML : at.namespaceURI));
+      setAttributes(node, attributes);
+      at.insertBefore(node, null);
+      if (!WITHOUT_END.has(name)) at = node;
+    }
+  }
+  assert.equal(at, root);
+}
+
 // The place of each line on the page, until something in the page moves.
 let lines = null;
 
 class Node {
+  static TEXT_NODE = 3;
+
   parentNode = null;
 
   childNodes = [];
 
-  get isConnected() { return this === globalThis.document.body || this.parentNode?.isConnected === true; }
+  get isConnected() { return this === globalThis.document.documentElement || this.parentNode?.isConnected === true; }
+
+  get firstChild() { return this.childNodes[0] ?? null; }
 
   get nextSibling() { return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
 
   get textContent() { return this.childNodes.map((child) => child.textContent).join(''); }
+
+  set textContent(data) {
+    this.replaceChildren();
+    if (data !== '') this.insertBefore(new Text(data), null);
+  }
 
   contains(node) { return node === this || (node?.parentNode ? this.contains(node.parentNode) : false); }
 
@@ -49,11 +95,20 @@ class Node {
 }
 
 class Text extends Node {
-  nodeType = 3;
+  nodeType = Node.TEXT_NODE;
 
   constructor(data) { super(); this.data = data; }
 
   get textContent() { return this.data; }
+
+  get outerHTML() { return encoded(this.data); }
+
+  splitText(place) {
+    const rest = new Text(this.data.slice(place));
+    this.data = this.data.slice(0, place);
+    this.parentNode.insertBefore(rest, this.nextSibling);
+    return rest;
+  }
 }
 
 class Heard {
@@ -71,7 +126,14 @@ class Heard {
 const camelCase = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
 
 class Style {
+  #element;
+
+  constructor(element) { this.#element = element; }
+
+  get cssText() { return this.#element.getAttribute('style') ?? ''; }
+
   set cssText(text) {
+    this.#element.attributes.set('style', text);
     for (const name of Object.keys(this)) delete this[name];
     for (const rule of text.split(';')) {
       const [property, setting] = rule.split(':').map((part) => part.trim());
@@ -108,15 +170,49 @@ class Element extends Node {
 
   #heard = new Heard();
 
-  constructor(localName, namespaceURI) {
+  // What the person or a script gave to a field, which hides what its HTML says.
+  #given = {};
+
+  constructor(localName, namespaceURI, isContent = false) {
     super();
     Object.assign(this, { localName, namespaceURI });
-    this.style = new Style();
+    this.style = new Style(this);
     this.scrollTop = 0;
-    if (['input', 'textarea', 'select'].includes(localName)) this.value = '';
-    if (localName === 'input') this.checked = false;
+    const field = (name, standard) => Object.defineProperty(this, name, {
+      enumerable: true, get: () => this.#given[name] ?? standard(), set: (value) => { this.#given[name] = value; },
+    });
+    if (localName === 'input') {
+      field('value', () => this.getAttribute('value') ?? '');
+      field('checked', () => this.hasAttribute('checked'));
+      field('type', () => this.getAttribute('type') ?? 'text');
+    }
+    if (localName === 'textarea') field('value', () => this.textContent);
+    if (localName === 'select') field('value', () => (this.options.find((option) => option.hasAttribute('selected')) ?? this.options[0])?.value ?? '');
+    if (localName === 'option') {
+      field('value', () => this.getAttribute('value') ?? this.textContent);
+      field('selected', () => this.closest('select')?.value === this.value);
+    }
+    if (localName === 'template' && !isContent) this.content = new Element(localName, HTML, true);
     if (localName === 'dialog') this.open = false;
   }
+
+  get options() { return this.querySelectorAll('option'); }
+
+  get innerHTML() { return this.childNodes.map((child) => child.outerHTML).join(''); }
+
+  set innerHTML(html) {
+    const root = this.content ?? this;
+    root.replaceChildren();
+    parse(html, root);
+  }
+
+  // Without what the person or a script gave to a field, as in a browser.
+  get outerHTML() {
+    const attributes = [...this.attributes].map(([name, value]) => ` ${name}="${encoded(value)}"`).join('');
+    return `<${this.localName}${attributes}>${WITHOUT_END.has(this.localName) ? '' : `${this.innerHTML}</${this.localName}>`}`;
+  }
+
+  append(node) { this.insertBefore(node, null); }
 
   setAttribute(name, value) {
     if (typeof value !== 'string') throw new Error(`The attribute ${name} is not a text.`);
@@ -127,6 +223,8 @@ class Element extends Node {
   removeAttribute(name) { this.attributes.delete(name); }
 
   hasAttribute(name) { return this.attributes.has(name); }
+
+  getAttributeNames() { return [...this.attributes.keys()]; }
 
   getAttribute(name) { return this.attributes.get(name) ?? null; }
 
@@ -221,38 +319,18 @@ function heightInGrid(node) {
   return 16 + 20 * Math.max(1, ...lines);
 }
 
-const HTML = 'http://www.w3.org/1999/xhtml';
-
-const entities = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' };
-const decoded = (text) => text.replace(/&(#?\w+);/g, (all, name) => (name[0] === '#' ? String.fromCodePoint(Number(name.slice(1))) : entities[name] ?? all));
-const lonely = new Set(['br', 'col', 'hr', 'img', 'input', 'meta', 'link']);
-
-// Reads the HTML of the tests, whose tags are all closed.
 class DOMParser {
   parseFromString(html) {
     const body = new Element('body', HTML);
-    let at = body;
-    for (const [, comment, close, open, attributes, text] of html.matchAll(/(<!--.*?-->|<!doctype.*?>)|<\/([\w-]+)>|<([\w-]+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/gis)) {
-      if (comment) continue;
-      if (text !== undefined) {
-        at.insertBefore(new Text(decoded(text)), null);
-      } else if (close !== undefined) {
-        if (['html', 'body'].includes(close)) continue;
-        while (at.localName !== close) at = at.parentNode;
-        at = at.parentNode;
-      } else if (!['html', 'body'].includes(open)) {
-        const node = new Element(open.toLowerCase(), HTML);
-        for (const [, name, value = ''] of attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) node.setAttribute(name, decoded(value));
-        at.insertBefore(node, null);
-        if (!lonely.has(node.localName)) at = node;
-      }
-    }
+    parse(html, body);
     return { body };
   }
 }
 
-export function openDocument() {
-  const body = new Element('body', HTML);
+// A document as the server gives it: the HTML in its body and in its head, and the attributes of the whole of it. It gives the
+// first element of the body.
+export function openDocument(content = '<div></div>', inHead = '', attributes = '') {
+  const [documentElement, head, body] = ['html', 'head', 'body'].map((name) => new Element(name, HTML));
   const heard = new Heard();
   const selection = {
     anchorNode: null,
@@ -275,6 +353,7 @@ export function openDocument() {
       return { getBoundingClientRect: () => element?.getBoundingClientRect() ?? { left: 0, top: 0, height: 0 } };
     },
   };
+  globalThis.Node = Node;
   globalThis.CSSStyleSheet = class { replaceSync() {} };
   // A font of the page, which nobody draws here.
   globalThis.FontFace = class {
@@ -285,8 +364,9 @@ export function openDocument() {
   globalThis.document = {
     fonts: new Set(),
     adoptedStyleSheets: [],
-    documentElement: new Element('html', HTML),
-    title: 'AppFlowy',
+    documentElement,
+    head,
+    title: '',
     baseURI: new URL('../../ui/', import.meta.url).href,
     getElementById: (id) => find(body, (node) => node.getAttribute?.('id') === id),
     body,
@@ -306,9 +386,13 @@ export function openDocument() {
   globalThis.Highlight = class extends Set { constructor(...ranges) { super(ranges); } };
   globalThis.addEventListener ??= () => {};
   globalThis.innerHeight ??= 800;
-  const root = document.createElement('div');
-  body.insertBefore(root, null);
-  return root;
+  setAttributes(documentElement, attributes);
+  documentElement.append(head);
+  documentElement.append(body);
+  parse(inHead, head);
+  document.title = head.querySelector('title')?.textContent ?? '';
+  parse(content, body);
+  return body.firstChild;
 }
 
 // A part of the text for a color over it. A place that is not there is an error, as in a browser.

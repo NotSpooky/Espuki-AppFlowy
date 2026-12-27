@@ -120,6 +120,34 @@ const coloredInSight = (page) => page.run("[...CSS.highlights].filter(([name]) =
 const PHONE = { width: 390, height: 844, isPhone: true };
 
 const tests = {
+  async 'should show the workspace as the person likes it before its script runs, and do then what they pressed'(open, again) {
+    const first = await open();
+    await first.click('Settings');
+    await first.click('Dark');
+    await first.run("(() => { const field = [...document.querySelectorAll('select')].find((one) => [...one.options].some(({ textContent }) => textContent === 'Lavender')); field.selectedIndex = [...field.options].findIndex(({ textContent }) => textContent === 'Lavender'); field.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await first.press('Escape');
+    await first.run("document.querySelector('.of-tree').focus()");
+    await first.press('ArrowRight');
+    const seen = (page) => page.run("[document.documentElement.dataset.theme, document.documentElement.dataset.colors, getComputedStyle(document.documentElement).colorScheme, getComputedStyle(document.querySelector('.app')).backgroundColor, document.querySelector('.tree').getBoundingClientRect().width, document.querySelectorAll('.tree .page-name').length]");
+    const look = ['dark', 'lavender', 'dark', 'rgb(27, 26, 29)', 284, 1];
+    await first.becomes(() => seen(first), look, 'The look that the person chose.');
+    await first.close();
+    await again();
+    const isJoined = "document.querySelector('[data-joined]') !== null";
+    for (const held of ['*/client.js*', '*/changes*']) {
+      const page = await open({ held });
+      await page.until("performance.getEntriesByName('first-contentful-paint').length > 0", 'the first paint');
+      assert.deepEqual([await seen(page), await page.run(isJoined)], [look, false], held);
+      await page.run("document.querySelector('.tree').isTheFirst = true");
+      // The script knows what the person presses while it waits for the program.
+      if (held === '*/changes*') await page.click('Add a new page');
+      await page.release();
+      await page.until(`${isJoined} && document.querySelector('.document .block') !== null`, 'the document');
+      assert.deepEqual([await seen(page), await page.run("document.querySelector('.tree').isTheFirst")], [look, true], held);
+      if (held === '*/changes*') await page.until("document.querySelector('dialog') !== null", 'the kinds of page');
+    }
+  },
+
   async 'should end the marks where their signs end'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Marks');
@@ -408,17 +436,17 @@ const tests = {
     const inEachTheme = async (what, check) => {
       for (const colors of ['usual', 'dandelion', 'lemonade', 'lavender']) {
         for (const theme of ['light', 'dark']) {
-          await page.run(`Object.assign(document.querySelector('.app').dataset, { colors: '${colors}', theme: '${theme}' })`);
+          await page.run(`Object.assign(document.documentElement.dataset, { colors: '${colors}', theme: '${theme}' })`);
           await page.run(movementsEnd);
           assert.deepEqual(await check(), [], `${what} in the theme ${colors}, ${theme}`);
         }
       }
-      await page.run("Object.assign(document.querySelector('.app').dataset, { colors: 'usual', theme: 'system' })");
+      await page.run("Object.assign(document.documentElement.dataset, { colors: 'usual', theme: 'system' })");
     };
     const pairs = `(() => {
       const { lowPairs, variables } = contrast;
       const backgrounds = variables('back-');
-      const texts = variables('text-').filter((name) => !['text-font', 'text-size'].includes(name));
+      const texts = variables('text-').filter((name) => !['text-size', 'text-line'].includes(name));
       const code = variables('code-').filter((name) => !['code-back', 'code-words'].includes(name));
       return [
         ...lowPairs(['words', 'quiet', 'link'], ['surface', 'side', 'raised', 'box', 'hover over surface', 'hover over side', 'hover over raised', 'picked over surface', 'picked over raised', ...backgrounds]),
@@ -490,7 +518,7 @@ const tests = {
       field.files = data.files;
       field.dispatchEvent(new Event('change', { bubbles: true }));
     })()`);
-    await page.until("document.querySelector('.app').dataset.colors === 'own'", 'the theme');
+    await page.until("document.documentElement.dataset.colors === 'own'", 'the theme');
     const inBoth = async (what) => {
       for (const isDark of [false, true]) {
         await page.dark(isDark);
@@ -1369,7 +1397,9 @@ try {
     const open = async (options) => {
       const page = helped(await browser.page(app.address, options));
       pages.push(page);
-      await page.until("document.querySelector('.app .document, .app .grid, .app .board') !== null", 'the app');
+      // What the page shows without its script.
+      if (options?.held) return page;
+      await page.until("document.querySelector('[data-joined] .document, [data-joined] .grid, [data-joined] .board') !== null", 'the app');
       return page;
     };
     // The app stops and starts with the same files.

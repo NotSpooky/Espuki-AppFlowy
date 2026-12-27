@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Clipboard } from './tools/dom.mjs';
-import { again, inNewPage, openNew, runTests } from './tools/app.mjs';
+import { again, inNewPage, openNew, openPage, runTests } from './tools/app.mjs';
 import { eventually } from './tools/waiting.mjs';
 
 // A picture of one pixel, and after it as many bytes as a test needs. No reader of PNG looks at them.
@@ -350,6 +350,33 @@ const tests = {
     }
   },
 
+  async 'should keep the files that the undo of a page needs while another page is only on its way'() {
+    const { app, page } = await openNew();
+    try {
+      await page.addEmpty();
+      page.writer.paste(copiedFile('one.png', picture()));
+      await page.until(() => page.plain() === 'image blob\np', 'the image');
+      // What comes a moment later is another step for undo.
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      await page.openBlockMenu(page.all('.picture')[0]);
+      page.press('Delete');
+      await page.until(() => page.all('img').length === 0, 'no image');
+      const second = await openPage(app.address, {
+        async meanwhile() {
+          assert.equal((await files(app.folder)).length, 1);
+          page.writer.key('z', { ctrlKey: true });
+          await page.until(() => page.all('img').length === 1, 'the image again');
+          await page.settled();
+        },
+      });
+      await second.until(() => second.all('img').length === 1, 'the image in the other page');
+      second.close();
+    } finally {
+      page.close();
+      await app.stop();
+    }
+  },
+
   async 'should delete the files that nothing needs when it starts, and no other one'() {
     let { app, page } = await openNew();
     const { folder } = app;
@@ -373,9 +400,8 @@ const tests = {
       await writeFile(join(folder, 'files', 'mine.png'), 'A file that the app did not make.');
       await restart();
       await page.until(() => page.all('img').length === 1, 'the image that is left');
-      const left = (await files(folder)).sort();
-      assert.equal(left.length, 2);
-      assert(left.includes('mine.png'));
+      assert(await eventually(async () => (await files(folder)).length === 2), 'The image that nothing needs is still there.');
+      assert((await files(folder)).includes('mine.png'));
       // A page in the trash still needs its images.
       page.press('Remove, rename, and more...: Untitled');
       await page.until(() => page.offers('Delete'), 'the menu of the page');

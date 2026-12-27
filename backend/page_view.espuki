@@ -57,7 +57,8 @@ import "preferences.espuki" only [
   {bound keys in _},
   {_ is of the text},
   ShortcutName,
-  PreferenceChange
+  PreferenceChange,
+  {usual width of the tree}
 ].
 
 import "spoken_languages.espuki" only [{language of _}, {english}, Language].
@@ -116,7 +117,7 @@ core {name of the colors of App $app} U8String {
     $none {"usual"},
     $some {
       _ match [
-        # Its colors come from `ui/preferences.js`.
+        # Its colors are in the styles beside this name (`look of _`).
         $own {
           ((own theme in preferences) has a value) match [$true {"own"}, $false {"usual"}]
         },
@@ -127,6 +128,61 @@ core {name of the colors of App $app} U8String {
       ]
     }
   ]
+}.
+
+core {NaturalNumber $size in pixels} U8String {[U8String of size, "px"] separated by ""}.
+
+core {css of (OwnColor?) $color} U8String? {color match [$none {nothing}, $some {U8String of _}]}.
+
+# A color of the theme of the person, for light and for dark.
+core {color Symbol $name of (OwnTheme?) $theme} U8String? {
+  theme match [
+    $none {nothing},
+    $some {
+      _ → own.
+      [
+        "light-dark(",
+        U8String of ((own $light) name),
+        ", ",
+        U8String of ((own $dark) name),
+        ")"
+      ] separated by ""
+    }
+  ]
+}.
+
+# What the person chose for the whole document, for the styles (`ui/look.css`). The first answer has it, so the page never shows
+# another look.
+core {look of App $app} (Html of AppEvent) {
+  (app $device) $preferences → preferences.
+  own theme in preferences → theme.
+  $html [
+    $dataTheme (name of the theme of app),
+    $dataColors (name of the colors of app),
+    $style [
+      $varTextSize (((preferences $textSize) or (usual text size)) in pixels),
+      $varPageWidth (((preferences $pageWidth) or (usual page width)) in pixels),
+      $varTreeWidth (((preferences $treeWidth) or (usual width of the tree)) in pixels),
+      $varCaretColor (css of (preferences $caretColor)),
+      $varSelectionColor (css of (preferences $selectionColor)),
+      $varSurface (color $surface of theme),
+      $varSide (color $side of theme),
+      $varRaised (color $raised of theme),
+      $varEdge (color $edge of theme),
+      $varHover (color $hover of theme),
+      $varChosen (color $chosen of theme),
+      $varWords (color $words of theme),
+      $varQuiet (color $quiet of theme),
+      $varLink (color $link of theme),
+      $varMain (color $main of theme),
+      $varOnMain (color $onMain of theme),
+      $varTree (color $tree of theme),
+      $varTreeWords (color $treeWords of theme),
+      $varTreeQuiet (color $treeQuiet of theme),
+      $varTreeHover (color $treeHover of theme),
+      $varTreeChosen (color $treeChosen of theme)
+    ]
+  ] []
 }.
 
 core {direction of Language $language} U8String {(language $isRightToLeft) match [$true {"rtl"}, $false {"ltr"}]}.
@@ -324,18 +380,9 @@ core {keys of App $app} (Html of AppEvent) {
   })
 }.
 
-# What `ui/preferences.js` gives to the styles, and the language whose texts it brings.
+# What `ui/preferences.js` needs: the font of the documents and the ones that the app got, and the language whose texts it brings.
 # @contract language-words
-Struct [
-  $language U8String?,
-  $font FontName?,
-  $textSize NaturalNumber,
-  $pageWidth NaturalNumber,
-  $caretColor OwnColor?,
-  $selectionColor OwnColor?,
-  $theme OwnTheme?,
-  $fonts (List of OwnFont)
-] → PreferencesWidget.
+Struct [$language U8String?, $font FontName?, $fonts (List of OwnFont)] → PreferencesWidget.
 
 core {preferences of App $app} (Html of AppEvent) {
   (app $device) $preferences → preferences.
@@ -344,11 +391,6 @@ core {preferences of App $app} (Html of AppEvent) {
     # English needs no texts from a file.
     $language ((language equals (english)) match [$true {nothing}, $false {language $code}]),
     $font (preferences $font),
-    $textSize ((preferences $textSize) or (usual text size)),
-    $pageWidth ((preferences $pageWidth) or (usual page width)),
-    $caretColor (preferences $caretColor),
-    $selectionColor (preferences $selectionColor),
-    $theme (own theme in preferences),
     $fonts (preferences $ownFonts)
   ] → wanted.
   $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
@@ -866,8 +908,6 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   language of ((app $device) $words) → language.
   $div [
     $class ["app", "without-tree" when (((app $device) $preferences) $isTreeHidden)],
-    $dataTheme (name of the theme of app),
-    $dataColors (name of the colors of app),
     $lang (language $code),
     $dir (direction of language)
   ] [
@@ -895,7 +935,8 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
     media of app,
     system messages in app,
     keys of app,
-    preferences of app
+    preferences of app,
+    look of app
   ]
 }.
 

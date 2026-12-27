@@ -89,6 +89,7 @@ export default function draw(element, first, send, placePart) {
   const written = dayWriter(first.dates, labels);
   const writtenTime = timeWriter(first.times);
   const root = create('div', 'document');
+  const { style: placesOfMenus } = element.closest('.app');
   const tail = create('div', 'tail');
   const add = button('handle-add', labels.addBelow, sign('+'));
   const grip = button('handle-grip', `${labels.openBlockMenu}. ${labels.dragBlock}`, sign('⋮⋮'), 'div');
@@ -1640,21 +1641,20 @@ export default function draw(element, first, send, placePart) {
   // Tells the styles where the selection and the block with the buttons are, for the menus that the program draws, whether the
   // menus go over them, and how much of the page the keyboard on the screen covers (`ui/app.css`).
   function placeMenus() {
-    const { style } = document.documentElement;
     const selection = document.getSelection();
     const range = selection && root.contains(selection.focusNode) && !isInPart(selection.focusNode) ? selection.getRangeAt?.(0) : null;
     const line = blocks.get(selected?.focus.block)?.line.getBoundingClientRect();
     const box = range?.getBoundingClientRect();
     const spot = box && box.height > 0 ? box : line;
     if (spot) {
-      style.setProperty('--selection-left', `${spot.left}px`);
-      style.setProperty('--selection-top', `${spot.top}px`);
-      style.setProperty('--selection-bottom', `${spot.top + (spot.height ?? 0)}px`);
+      placesOfMenus.setProperty('--selection-left', `${spot.left}px`);
+      placesOfMenus.setProperty('--selection-top', `${spot.top}px`);
+      placesOfMenus.setProperty('--selection-bottom', `${spot.top + (spot.height ?? 0)}px`);
     }
     const block = (blocks.get(shown.panelBlock) ?? active)?.line.getBoundingClientRect();
     if (block) {
-      style.setProperty('--block-left', `${block.left}px`);
-      style.setProperty('--block-top', `${block.top}px`);
+      placesOfMenus.setProperty('--block-left', `${block.left}px`);
+      placesOfMenus.setProperty('--block-top', `${block.top}px`);
     }
     // A menu goes where there is more room when 360 pixels of it do not fit below.
     const isOver = (top, bottom) => globalThis.innerHeight - bottom < 374 && top > globalThis.innerHeight - bottom;
@@ -1664,7 +1664,7 @@ export default function draw(element, first, send, placePart) {
     ].join(' '));
     if (activeCell && blocks.has(activeCell.id)) placeGrips(activeCell);
     const view = globalThis.visualViewport;
-    if (view) style.setProperty('--keyboard', `${Math.max(0, globalThis.innerHeight - view.height - view.offsetTop)}px`);
+    if (view) placesOfMenus.setProperty('--keyboard', `${Math.max(0, globalThis.innerHeight - view.height - view.offsetTop)}px`);
   }
 
   // A press on a menu keeps the caret in the text, but a field of it needs the caret to write in it. The button that a person

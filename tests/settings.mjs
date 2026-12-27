@@ -10,11 +10,11 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { again, leave, openApp, openNew, runTests } from './tools/app.mjs';
 
-const appOf = (page) => page.all((node) => node.hasAttribute('data-theme'))[0];
-const look = () => {
-  const { style } = globalThis.document.documentElement;
-  return ['--text-font', '--text-size', '--page-width'].map((name) => style.getPropertyValue(name));
-};
+const appOf = (page) => page.all('.app')[0];
+// What the person chose for the whole document, and the font, which a script gives to the app.
+const lookOf = (name) => globalThis.document.documentElement.getAttribute(name);
+const setting = (name) => globalThis.document.documentElement.style.getPropertyValue(name);
+const look = (page) => [appOf(page).style.getPropertyValue('--text-font'), setting('--text-size'), setting('--page-width')];
 
 function change(page, label, value) {
   const field = page.field(label);
@@ -44,8 +44,8 @@ function bring(page, files) {
 const tests = {
   async 'should take a color theme from two files, and forget it'() {
     let now = await openNew();
-    const colors = () => appOf(now.page).getAttribute('data-colors');
-    const color = (name) => globalThis.document.documentElement.style.getPropertyValue(`--own-${name}`);
+    const colors = () => lookOf('data-colors');
+    const color = (name) => setting(`--${name}`);
     now.page.press('Settings');
     await now.page.until(() => now.page.offers('Upload theme'), 'the settings');
     now.page.press('Upload theme');
@@ -79,22 +79,22 @@ const tests = {
 
   async 'should keep what a person prefers after a restart'() {
     let now = await openNew();
-    assert.deepEqual(look(), ['', '16px', '1920px']);
+    assert.deepEqual(look(now.page), ['', '16px', '1920px']);
     await now.page.openSettings();
     now.page.press('Dark');
     now.page.choose('Theme', 'Lavender');
     change(now.page, 'Font Family', 'Noto Serif');
     change(now.page, 'Font Size', '20');
     change(now.page, 'Document width', '1000');
-    const isLike = ({ page }) => appOf(page).getAttribute('data-theme') === 'dark' && appOf(page).getAttribute('data-colors') === 'lavender' && look().join() === '"Noto Serif",20px,1000px';
+    const isLike = ({ page }) => lookOf('data-theme') === 'dark' && lookOf('data-colors') === 'lavender' && look(page).join() === '"Noto Serif",20px,1000px';
     await now.page.until(() => isLike(now), 'the new look');
     now = await again(now);
     await now.page.until(() => isLike(now), 'the same look');
     now.page.press('Settings');
     await now.page.until(() => now.page.has('Appearance'), 'the settings again');
     now.page.press('Reset');
-    await now.page.until(() => look().join() === ',16px,1920px', 'the letters of the app');
-    assert.equal(appOf(now.page).getAttribute('data-theme'), 'dark');
+    await now.page.until(() => look(now.page).join() === ',16px,1920px', 'the letters of the app');
+    assert.equal(lookOf('data-theme'), 'dark');
     await now.app.stop();
   },
 
@@ -107,7 +107,7 @@ const tests = {
     writer.type('Two');
     await now.page.shows('p One\np Two|');
     const directions = () => now.page.all('.document')[0].querySelectorAll('.line').map((line) => line.getAttribute('dir')).join();
-    const colors = () => ['--caret-color', '--selection-color'].map((name) => globalThis.document.documentElement.style.getPropertyValue(name)).join();
+    const colors = () => ['--caret-color', '--selection-color'].map(setting).join();
     assert.equal(directions(), 'auto,auto');
     await now.page.openSettings();
     now.page.choose('Text direction', 'Right to left');
@@ -167,7 +167,7 @@ const tests = {
     await page.until(() => appOf(page).getAttribute('dir') === 'rtl', 'the page from right to left');
     // To the left, the tree at the right gets wider.
     const [edge] = page.all('.of-tree');
-    const width = () => globalThis.document.documentElement.style.getPropertyValue('--tree-width');
+    const width = () => appOf(page).style.getPropertyValue('--tree-width');
     edge.dispatch('keydown', { key: 'ArrowLeft' });
     assert.equal(width(), '284px');
     page.choose('لغة', 'English (US)');
@@ -316,13 +316,13 @@ const tests = {
     const { folder } = now.app;
     await now.page.openSettings();
     now.page.press('Dark');
-    await now.page.until(() => appOf(now.page).getAttribute('data-theme') === 'dark', 'the dark theme');
+    await now.page.until(() => lookOf('data-theme') === 'dark', 'the dark theme');
     await leave(now);
     const damaged = (await readFile(join(folder, 'preferences.txt'), 'utf8')).replace('dark', 'pink');
     await writeFile(join(folder, 'preferences.txt'), damaged);
     now = await openApp(folder);
     assert(now.page.has('The app could not read your preferences'));
-    assert.equal(appOf(now.page).getAttribute('data-theme'), 'system');
+    assert.equal(lookOf('data-theme'), 'system');
     const [name] = (await readdir(folder)).filter((file) => file.startsWith('preferences-damaged-'));
     assert.equal(await readFile(join(folder, name), 'utf8'), damaged);
     await now.app.stop();

@@ -28,8 +28,14 @@ Sum [
 ] → Screen.
 
 # The page that has the workspace, by its number, and whether it has changes that are not on the disk. The program keeps the
-# folders that it claimed until it ends.
-Struct [$number NaturalNumber, $isUnsaved Boolean, $claimed (List of DataFolder)] → Owner.
+# folders that it claimed until it ends. It also counts the events of all its pages, since each one can change what another page
+# has just read.
+Struct [
+  $number NaturalNumber,
+  $isUnsaved Boolean,
+  $claimed (List of DataFolder),
+  $events NaturalNumber
+] → Owner.
 
 # The number of a page among the ones that asked for the workspace, what it shows, the folder of the workspace that it opened
 # last, and the tree that it drew. Drawing a
@@ -41,7 +47,11 @@ Struct [
   $tree (Html of AppEvent),
   # Of the texts that the page shows when it does not show the app.
   $language Language,
-  $labels Labels
+  $labels Labels,
+  # While no browser has the page: how many events the pages had when this one read the workspace.
+  $readAfter NaturalNumber?,
+  # What opening the workspace still has to do on the disk. It waits until the page has the workspace.
+  $left Step?
 ] → Session.
 
 core {new session} Session {
@@ -51,18 +61,23 @@ core {new session} Session {
     $folder nothing,
     $tree (no html),
     $language (english),
-    $labels (english labels)
+    $labels (english labels),
+    $readAfter nothing,
+    $left nothing
   ]
 }.
 
-core {App $app shown for number NaturalNumber $number in DataFolder $folder} Session {
+core {Step $step shown for number NaturalNumber $number in DataFolder $folder} Session {
+  step $app → app.
   Session [
     $number number,
     $screen (Screen [$ready app]),
     $folder folder,
     $tree (tree of app),
     $language (language of ((app $device) $words)),
-    $labels (app $labels)
+    $labels (app $labels),
+    $readAfter nothing,
+    $left step
   ]
 }.
 
@@ -100,7 +115,9 @@ core {
     $folder nothing,
     $tree (no html),
     $language (language of words),
-    $labels (labels of words)
+    $labels (labels of words),
+    $readAfter nothing,
+    $left nothing
   ]
 }.
 
@@ -118,19 +135,38 @@ core {Session $session held} Session {session with [$screen (Screen [$held nothi
 
 core {Session $session is held} Boolean {(session $screen) equals (Screen [$held nothing])}.
 
-core {no owner} Owner {Owner [$number 0, $isUnsaved false, $claimed []]}.
+core {no owner} Owner {Owner [$number 0, $isUnsaved false, $claimed [], $events 0]}.
+
+# A page that shows the workspace to a browser that has only asked for it. The page that has the workspace keeps it.
+core {Session $session read after Owner $last} Session {session with [$number 0, $readAfter (last $events)]}.
+
+core {Session $session waits for its browser} Boolean {(session $readAfter) has a value}.
+
+# Whether nothing happened since the page read the workspace.
+core {Session $session is still what Owner $last has} Boolean {(session $readAfter) equals (last $events)}.
+
+core {AppEvent $event only asks for a page} Boolean {event equals (AppEvent [$visited nothing])}.
+
+core {Owner $owner after AppEvent $event} Owner {
+  (event only asks for a page) match [$true {owner}, $false {owner with [$events ((owner $events) plus 1)!]}]
+}.
+
+core {Owner $owner with the folder of Session $session} Owner {
+  owner $claimed → claimed.
+  (session $folder) match [
+    $none {owner},
+    $some {
+      (claimed contains _) match [$true {owner}, $false {owner with [$claimed (claimed followed by [_])]}]
+    }
+  ]
+}.
 
 core {Session $session as the owner after Owner $before} Owner {
-  before $claimed → claimed.
-  Owner [
+  (before with the folder of session) with [
     $number (session $number),
     $isUnsaved ((session $screen) match [
       $ready {(_ $problem) has a value},
       [$starting, $refused, $gone, $elsewhere, $held] {false}
-    ]),
-    $claimed ((session $folder) match [
-      $none {claimed},
-      $some {(claimed contains _) match [$true {claimed}, $false {claimed followed by [_]}]}
     ])
   ]
 }.

@@ -505,6 +505,29 @@ const tests = {
     await now.app.stop();
   },
 
+  async 'should give the workspace to another page when its browser has it, with everything that was written until then'() {
+    const { app, page } = await openNew();
+    await add(page, 'One');
+    page.writer.put(0, 0);
+    page.writer.type('before');
+    await page.settled();
+    const second = await openPage(app.address, {
+      // As somebody who types and then loads the page again: the last letters are still on their way.
+      async meanwhile() {
+        page.writer.type(' and after');
+        await page.settled();
+        assert.equal(page.outline(), 'p before and after|');
+      },
+    });
+    await second.until(() => second.outline() === 'p before and after', 'every letter in the second page');
+    second.close();
+    page.show();
+    page.press('Add a new page');
+    await page.until(() => page.has('This workspace is open in another window.'), 'the message in the first page');
+    page.close();
+    await app.stop();
+  },
+
   async 'should let one program and one page at a time change the workspace'() {
     const { app, page } = await openNew();
     const { folder } = app;

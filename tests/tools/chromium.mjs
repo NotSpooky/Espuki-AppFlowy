@@ -7,7 +7,7 @@
 //   await page.picture('page.png'); console.log(page.problems); await browser.close();
 //
 // `isPhone` gives a page with touch and without scroll bars that take space, `isDark` one with the dark theme, and `isStill`
-// one of a person who wants less movement.
+// one of a person who wants less movement. `held` is the address of what the page does not get until `release`, such as `*/client.js*`.
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -51,7 +51,7 @@ export async function openBrowser() {
     socket.send(JSON.stringify({ id: last, method, params, sessionId }));
   });
 
-  async function page(address, { width = 1280, height = 800, isPhone = false, isDark = false, isStill = false, scale = 1 } = {}) {
+  async function page(address, { width = 1280, height = 800, isPhone = false, isDark = false, isStill = false, scale = 1, held = null } = {}) {
     const { browserContextId } = await call('Target.createBrowserContext');
     const { targetId } = await call('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
@@ -59,7 +59,9 @@ export async function openBrowser() {
     const problems = [];
     // What the browser drags, when an element has the attribute `draggable`. The mouse gives no events meanwhile.
     let dragged = null;
+    const waitingRequests = [];
     hearing.set(sessionId, ({ method, params }) => {
+      if (method === 'Fetch.requestPaused') waitingRequests.push(params.requestId);
       if (method === 'Input.dragIntercepted') dragged = params.data;
       if (method === 'Runtime.exceptionThrown') problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
       if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) problems.push(`${params.type}: ${params.args.map((part) => part.value ?? part.description).join(' ')}`);
@@ -75,6 +77,7 @@ export async function openBrowser() {
       { name: 'prefers-reduced-motion', value: isStill ? 'reduce' : 'no-preference' },
     ] });
     await dark(isDark);
+    if (held) await send('Fetch.enable', { patterns: [{ urlPattern: held }] });
     await send('Page.navigate', { url: address });
 
     const run = async (code) => {
@@ -101,7 +104,9 @@ export async function openBrowser() {
       return node ? placeOf(node) : null;
     })()`);
     const until = async (code, what = code) => {
-      if (!await eventually(() => run(code), { pause: 30 })) throw new Error(`This did not happen: ${what}`);
+      // A page that goes away for another one answers nothing.
+      const isTrue = () => run(code).catch((problem) => { if (/navigated|context/.test(problem.message)) return false; throw problem; });
+      if (!await eventually(isTrue, { pause: 30 })) throw new Error(`This did not happen: ${what}`);
     };
     const mouse = (type, x, y, more = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !more.buttons ? 'none' : 'left', clickCount: 1, ...more });
     const where = async (what) => {
@@ -111,6 +116,11 @@ export async function openBrowser() {
     };
     return {
       send, run, find, where, until, problems, resize, dark, pause,
+      async release() {
+        // The ones of a document that the page left are not there any more.
+        for (const requestId of waitingRequests.splice(0)) await send('Fetch.continueRequest', { requestId }).catch(() => {});
+        await send('Fetch.disable');
+      },
       async click(what, more = {}) {
         const place = typeof what === 'string' ? await where(what) : what;
         if (place.isCovered) problems.push(`covered: ${what}`);

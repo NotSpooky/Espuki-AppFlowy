@@ -982,17 +982,21 @@ shell {
 
 core {device file SavedFile $file of Home $home} KeptFile {file for file in (home $base)}.
 
+core {(List of (U8String?)) $notices in one} U8String? {
+  values in notices → texts.
+  ((length of texts) equals 0) match [$true {nothing}, $false {texts separated by " "}]
+}.
+
 core {
   device in DataFolder $base of (Found of KnownWorkspaces) $known and (Found of Preferences) $preferences and (Found of (LanguageWords?)) $words
 } (Found of Device) {
-  [known $notice, preferences $notice, words $notice]; values in _ → notices.
   (Found of Device) [
     $value (Device [
       $known ((known $value) beside base),
       $preferences (preferences $value),
       $words (words $value)
     ]),
-    $notice (((length of notices) equals 0) match [$true {nothing}, $false {notices separated by " "}])
+    $notice ([known $notice, preferences $notice, words $notice] in one)
   ]
 }.
 
@@ -1043,7 +1047,6 @@ core {workspace of (Kept of Workspace) $kept} Workspace {kept $value}.
 shell {
   opening (Kept of Workspace) $kept in DataFolder $folder with Names $names of Device $device at Moment $now
 } (Result of Step or U8String) {
-  clean the files of (workspace of kept) in folder.
   (value of (file for (settings file) in folder) as "settings" or (first settings) at now telling ((labels of device) $damagedSettings)) match [
     $failed {failed with _},
     $succeeded {
@@ -1135,7 +1138,7 @@ shell {
                 $failed {session number of device refused because _},
                 $succeeded {
                   _ → step.
-                  ((step $app) then step in place on page at now) shown for number number in folder
+                  (first tasks of step in place on page at now) shown for number number in folder
                 }
               ]
             }
@@ -1233,6 +1236,12 @@ core {AppEvent $event asks for the workspace} Boolean {
 # decides to leave them.
 core {Owner $last gives it for AppEvent $event} Boolean {(not (last $isUnsaved)) or (event leaves the changes of others)}.
 
+# What the page says about files that it could not read. It can read the workspace again before anybody sees it, and then these
+# files have another name already.
+core {notices of Session $session and (Found of Device) $device} U8String? {
+  [(app of session) match [$none {nothing}, $some {_ $notice}], device $notice] in one
+}.
+
 # Takes the workspace from the page that has it.
 shell {
   Session $session taking it from Owner $last after AppEvent $event in Home $home on (Page of AppEvent) $page at Moment $now
@@ -1241,7 +1250,7 @@ shell {
     $false {session held},
     $true {
       device of home at now → device.
-      session with the last of (device $value) in (home after last) after (last $claimed) telling (device $notice) on page at now
+      session with the last of (device $value) in (home after last) after (last $claimed) telling (notices of session and device) on page at now
     }
   ]
 }.
@@ -1250,8 +1259,11 @@ core {Session $session has what Owner $owner says} Boolean {(session $number) eq
 
 core {Session $after or the owner Owner $before} Owner {
   # A page that did not get the workspace leaves it to the one that has it.
-  ((after $number) at least (before $number)) and (not (after is held)) → isOwner.
-  isOwner match [$true {after as the owner after before}, $false {before}]
+  ((after $number) at least (before $number)) and (not ((after is held) or (after waits for its browser))) → isOwner.
+  isOwner match [
+    $true {after as the owner after before},
+    $false {before with the folder of after}
+  ]
 }.
 
 core {step with the last lines of App $app} Step {(app alone) flushing first}.
@@ -1261,32 +1273,65 @@ core {Session $session leaving App $before after App $left} Session {
   ((before $problem) equals nothing) match [$true {left $problem}, $false {nothing}]; match [$none {session elsewhere}, $some {session refused because _}]
 }.
 
+core {Step $step after its first tasks with App $app} Step {step with [$app app, $before []]}.
+
+# Reads what a workspace shows first, and makes the first page of a new one. The rest of the step stays for later.
+shell {
+  first tasks of Step $step in Home $home on (Page of AppEvent) $page at Moment $now
+} Step {
+  ((step $app) doing all of (step $before) in home on page at now) match [
+    $failed {step of ((step $app) waiting to save because _ on page)},
+    $done {step after its first tasks with _}
+  ]
+}.
+
+# A page whose browser came takes the workspace as it read it.
+core {Session $session with its browser in Home $home} Session {session with [$number (home $number), $readAfter nothing]}.
+
 # What the page shows after an event, when no other page does anything.
 shell {
   Session $session answering AppEvent $event with Owner $last in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   (event asks for the workspace) match [
-    $true {session taking it from last after event in home on page at now},
+    $true {
+      (session is still what last has) match [
+        $true {session with its browser in (home after last)},
+        $false {session taking it from last after event in home on page at now}
+      ]
+    },
     $false {
-      (session $screen) match [
-        [$starting, $refused, $elsewhere, $held] {session},
-        $gone {session choosing in event with last in home on page at now},
-        $ready {
-          _ → app.
-          (session has what last says) match [
+      (event only asks for a page) match [
+        $true {
+          (session taking it from last after event in home on page at now) read after last
+        },
+        $false {
+          (session waits for its browser) match [
+            # What came for it, such as a reminder, comes again when the browser has the page and it reads the workspace again.
+            $true {session},
             $false {
-              # Its last lines still have to reach the disk. It has nothing else to save.
-              app then (step with the last lines of app) in home on page at now → left.
-              session leaving app after left
-            },
-            $true {
-              (event ends the page) match [$true {end the searching program of home}, $false {nothing}].
-              app then (app after event at now) in home on page at now → next.
-              (next wants another folder than (home $folder)) match [
-                $true {
-                  session going to the workspace that next wants in home after (last $claimed) on page at now
-                },
-                $false {session showing next after event}
+              (session $screen) match [
+                [$starting, $refused, $elsewhere, $held] {session},
+                $gone {session choosing in event with last in home on page at now},
+                $ready {
+                  _ → app.
+                  (session has what last says) match [
+                    $false {
+                      # Its last lines still have to reach the disk. It has nothing else to save.
+                      app then (step with the last lines of app) in home on page at now → left.
+                      session leaving app after left
+                    },
+                    $true {
+                      (event ends the page) match [$true {end the searching program of home}, $false {nothing}].
+                      app then (app after event at now) in home on page at now → next.
+                      (next wants another folder than (home $folder)) match [
+                        $true {
+                          session going to the workspace that next wants in home after (last $claimed) on page at now
+                        },
+                        $false {session showing next after event}
+                      ]
+                    }
+                  ]
+                }
               ]
             }
           ]
@@ -1493,6 +1538,28 @@ core {Home $home of the session Session $session} Home {
 # The access key for Unsplash that a person gives. It can be a wrong one, with more than the key.
 core {key in AppEvent $event} U8String {($gavePhotoKey in event) or ""}.
 
+core {step left in Session $session} Step? {
+  (session waits for its browser) match [$true {nothing}, $false {session $left}]
+}.
+
+core {workspace that Step $step opens} Workspace {(step $app) $workspace}.
+
+core {Session $session showing the opened App $app} Session {(session showing app after (flushing)) with [$left nothing]}.
+
+# Does what opening a workspace has to do on the disk, once the page has it.
+shell {
+  Session $session opened in Home $home on (Page of AppEvent) $page at Moment $now
+} Session {
+  (step left in session) match [
+    $none {session},
+    $some {
+      _ → step.
+      clean the files of (workspace that step opens) in (home $folder).
+      session showing the opened ((step $app) then step in home on page at now)
+    }
+  ]
+}.
+
 # What the page shows after an event. The report of a failure shows the event too, so the key in it is hidden before anything
 # else happens.
 shell {
@@ -1506,10 +1573,11 @@ shell {
       _ → last.
       # The queue gets the owner again whatever happens, or no other page could open the workspace.
       try {
-        session answering event with last in (home of the session session) on page at now → answered.
+        session answering event with last in (home of the session session) on page at now → ready.
+        ready opened in (home of the session ready) on page at now → answered.
         answered without the files of (deleted workspaces of answered after event) in (home of the session answered) after (last $claimed) on page at now
       } catch {session refused because (_ $message)} → next.
-      put (next or the owner last) in owner.
+      put ((next or the owner last) after event) in owner.
       next
     }
   ]

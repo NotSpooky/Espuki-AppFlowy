@@ -613,6 +613,8 @@ Sum [$before PageId, $inside PageId, $atEnd Nothing] → DropPlace.
 
 # What a person does. Everything that has to do with the text of a document is in `$editor` and `$command`.
 Sum [
+  # A browser asks for the page. It can still go away before it has it, and then the page never starts.
+  $visited Nothing,
   $started Nothing,
   # A message of `ui/editor.js`.
   $said Json,
@@ -2880,7 +2882,7 @@ core {dialog for the icon of Dressed $dressed} Dialog {Dialog [$icon [$dressed d
 core {App $app answering AppEvent $event at Moment $moment} Step {
   moment $milliseconds → now.
   event match [
-    [$started, $tookOver, $tookOverAnyway, $gaveAnotherFolder] {app alone},
+    [$started, $visited, $tookOver, $tookOverAnyway, $gaveAnotherFolder] {app alone},
     $said {
       (value of EditorMessage in _) match [
         # The editor of the page is a part of the app, so another message is a mistake of the app or of somebody else.
