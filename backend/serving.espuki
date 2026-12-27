@@ -22,15 +22,18 @@ import "html:addresses.espuki" only [Address].
 
 import "html:html.espuki" only [{url _}].
 
-import "html:server.espuki" only [
-  {
-    serve _ at _ from _ showing _ answering _ visiting _ with moments _ with styles _ with files in _
-  }
-].
+import "html:server.espuki" only [{serve _ at _ from _ showing _ answering _ visiting _ with moments _}].
 
 import "results" only [{failed because _}].
 
 import "html:pages.espuki" only [PageMoment].
+
+import "html:site_settings.espuki" only [
+  SiteSettings,
+  {every https site},
+  {only own addresses},
+  {settings of the site _}
+].
 
 # The app has one address, where it starts.
 core {event at Address $address} AppEvent? {
@@ -65,20 +68,29 @@ shell {run the app on SiteNetwork $network} Nothing {
   put (no owner) in owner.
   queue (Finder?) → finder.
   put (no finder) in finder.
-  serve "AppFlowy" at sitePort from (new session) showing {page of _} answering {
+  serve (settings of the app) at sitePort from (new session) showing {page of _} answering {
     _ → turn.
     (turn $state) after (turn $event) with owner in (home in folder with finder on network) on (turn $page)
-  } visiting {event at _} with moments {event for _} with styles [
-    url "/look.css",
-    url "/app.css",
-    url "/table.css",
-    url "/code.css",
-    url "/formulas.css",
-    url "/signs.css"
-  ] with files in (FilePath of "ui")
+  } visiting {event at _} with moments {event for _}
 }.
 
 # The program of the app, or the one that searches in its files, which the app starts from the same file.
 shell {start the app on SiteNetwork $network} Nothing {
   folder of a search; match [$failed {run the app on network}, $succeeded {find texts in _}]
+}.
+
+# A person writes the addresses of pictures, sounds and videos of other sites in a document, so these can come from any site.
+core {settings of the app} SiteSettings {
+  (settings of the site "AppFlowy") with [
+    $styles [
+      url "/look.css",
+      url "/app.css",
+      url "/table.css",
+      url "/code.css",
+      url "/formulas.css",
+      url "/signs.css"
+    ],
+    $files (FilePath of "ui"),
+    $loads ((only own addresses) with [$pictures (every https site), $media (every https site)])
+  ]
 }.

@@ -180,7 +180,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | File | What it has |
 | --- | --- |
 | `browser.espuki` | The app in a browser |
-| `serving.espuki` | The server for that: `serve` with the state and the page |
+| `serving.espuki` | The server for that: `serve` with the state and the page, and what the page can load from other sites, which is pictures, sounds and videos |
 | `window.espuki` | The app in its window: the messages of Tauri |
 | `app.espuki` | What each event does on the disk, and which page has the workspace |
 | `files.espuki` | Reading, saving, adding lines, deleting, and the lock of the folder |
