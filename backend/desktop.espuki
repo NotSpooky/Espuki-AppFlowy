@@ -1,7 +1,7 @@
 # What the desktop of the person shows for the app: a dialog to choose a folder, and messages. Every desktop has a program for it,
 # which works in the same way for the app in a browser and in its window: `kdialog` or `zenity`, and `notify-send`, on Linux, and
 # `osascript` on a Mac.
-import "files.espuki" only [{tell the terminal _}].
+import "files.espuki" only [{tell the terminal _}, {_ says that it is not there}].
 
 import "programs" only [ProgramResult, {run _ with arguments _ and input _}].
 
@@ -37,9 +37,6 @@ core {answer in ProgramResult $result} DesktopAnswer {
 core {no program} DesktopAnswer {DesktopAnswer [$missing nothing]}.
 
 core {closed} DesktopAnswer {DesktopAnswer [$closed nothing]}.
-
-# 2 is ENOENT: there is no such program.
-core {SystemError $problem says that it is not there} Boolean {(problem $code) match [$none {false}, $some {_ equals 2}]}.
 
 # Runs the first program of a list that is there.
 shell {ask the first of (List of DesktopProgram) $programs} DesktopAnswer {

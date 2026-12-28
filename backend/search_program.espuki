@@ -1,6 +1,8 @@
 # The program that searches, as the app uses it: this same program with other arguments (`finder.espuki`). It reads the
 # files by itself, so a large one never holds up what a person writes. It ends when its input closes, also when the app
 # stops all at once.
+import "places.espuki" only [{folder of the app}].
+
 import "identifiers.espuki" only [WrittenFile].
 
 import "sites.espuki" only [SiteNetwork].
@@ -114,6 +116,14 @@ core {Finder? $finder is of the session of Home $home} Boolean {finder match [$n
 core {messages of Finder $finder} (Queue of FinderMessage) {finder $messages}.
 
 core {no finder} Finder? {nothing}.
+
+# The home of the app when it starts, where nothing searches yet.
+shell {home of the app on SiteNetwork $network} Home {
+  folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
+  queue (Finder?) → finder.
+  put (no finder) in finder.
+  home in folder with finder on network
+}.
 
 core {running (Queue of FinderMessage) $messages for Home $home} Finder? {(Finder?) of (Finder [$messages messages, $number (home $number)])}.
 

@@ -1,4 +1,6 @@
 # Find and replace in a document. The program finds the matches, so the page shows the same ones that a replacement changes.
+import "lists.espuki" only [{place _ moved _ among _}].
+
 import "rich_text.espuki" only [{letters of _}, {_ styled as _}, {style of the letter _ of _}].
 
 import "document.espuki" only [{order of _}, Document].
@@ -58,20 +60,9 @@ core {matches of Search $search in Document $document} (List of Match) {
 }.
 
 # The match where a person is, which goes around at the ends.
-core {place of the match in Search $search among NaturalNumber $count} NaturalNumber {
-  (count equals 0) match [$true {0}, $false {remainder of (search $chosen) divided by count}]
-}.
+core {place of the match in Search $search among NaturalNumber $count} NaturalNumber {place (search $chosen) moved 0 among count}.
 
-core {Search $search moved by Integer $steps among NaturalNumber $count} Search {
-  (count equals 0) match [
-    $true {search},
-    $false {
-      # One more round keeps the number above zero.
-      ((Integer of ((place of the match in search among count) plus count)!)! plus steps)! → next.
-      search with [$chosen (remainder of (NaturalNumber of next)! divided by count)]
-    }
-  ]
-}.
+core {Search $search moved by Integer $steps among NaturalNumber $count} Search {search with [$chosen (place (search $chosen) moved steps among count)]}.
 
 # The new letters get the style of the first ones that they replace, as in the original.
 core {Draft $draft replacing Match $match with U8String $letters} Draft {

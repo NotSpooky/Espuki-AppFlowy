@@ -2,17 +2,15 @@
 # other sites.
 import "finder.espuki" only [{find texts in _}, {folder of a search}].
 
-import "search_program.espuki" only [{home in _ with _ on _}, {no finder}, Finder].
+import "search_program.espuki" only [{home of the app on _}].
 
 import "sites.espuki" only [SiteNetwork].
 
-import "app.espuki" only [{_ after _ with _ in _ on _}].
+import "app.espuki" only [{_ after _ with _ in _ on _}, {new queue of the owner}].
 
 import "page_view.espuki" only [{page of _}].
 
-import "places.espuki".
-
-import "sessions.espuki" only [Owner, {new session}, {no owner}].
+import "sessions.espuki" only [{new session}].
 
 import "state.espuki" only [AppEvent].
 
@@ -63,14 +61,11 @@ input {chosen port} (Result of (port number)) {port in (program arguments)}.
 
 shell {run the app on SiteNetwork $network} Nothing {
   chosen port; match [$failed {throw (_ $message)}, $succeeded {_}] → sitePort.
-  folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
-  queue Owner → owner.
-  put (no owner) in owner.
-  queue (Finder?) → finder.
-  put (no finder) in finder.
+  home of the app on network → home.
+  new queue of the owner → owner.
   serve (settings of the app) at sitePort from (new session) showing {page of _} answering {
     _ → turn.
-    (turn $state) after (turn $event) with owner in (home in folder with finder on network) on (turn $page)
+    (turn $state) after (turn $event) with owner in home on (turn $page)
   } visiting {event at _} with moments {event for _}
 }.
 

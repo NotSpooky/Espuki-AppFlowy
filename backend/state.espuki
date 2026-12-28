@@ -1,5 +1,7 @@
 # The state of the app and what each event changes in it. Nothing here knows about files, windows or the system: an event
 # gives the next state and a list of tasks, and `app.espuki` does the tasks.
+import "forests.espuki" only [{every tree in _}].
+
 import "colors.espuki" only [OwnColor].
 
 import "site_answers.espuki" only [{key _ of an application}, RequestSecret].
@@ -306,7 +308,7 @@ import "kept.espuki".
 
 import "labels.espuki" only [Labels].
 
-import "lists.espuki" only [{position in _ of _}, {_ without the _}].
+import "lists.espuki" only [{position in _ of _}, {_ without the _}, {place _ moved _ among _}].
 
 import "markdown.espuki" only [{blocks in the markdown _}].
 
@@ -1816,27 +1818,39 @@ core {largest number of parts} NaturalNumber {150}.
 core {App $app after its import} App {(app with [$incoming [], $archive (empty archive)]) without a dialog}.
 
 core {App $app importing U8String $text named U8String $file at Moment $now} Step {
-  app with [$incoming []] → ready.
+  app $labels → labels.
   format of the file file → format.
-  trimmed (title of the file file) → title.
   names for a page after (app $names) → names.
+  # The kind of the new page and the text of its file.
   (format equals (ImportFormat [$table nothing])) match [
     $true {
-      (database in the csv text named ((app $labels) $grid) with names at now) match [
-        $none {((ready without a dialog) telling ((app $labels) $noCsv)) alone},
+      (database in the csv text named (labels $grid) with names at now) match [
+        $none {nothing},
         $some {
-          (ready after naming something) adding a page as (PageKind [$grid nothing]) named title inside (chosen space in app) with file ((whole file of (_ $database)) $text)
+          [$kind (PageKind [$grid nothing]), $text ((whole file of (_ $database)) $text)]
         }
       ]
     },
     $false {
       (blocks in the file text as format) match [
-        $none {((ready without a dialog) telling ((app $labels) $noImport)) alone},
+        $none {nothing},
         $some {
-          (copies of _ with names) $trees → trees.
-          (ready after naming something) adding a page as (PageKind [$document nothing]) named title inside (chosen space in app) with file (text of a new page with trees)
+          [
+            $kind (PageKind [$document nothing]),
+            $text (text of a new page with ((copies of _ with names) $trees))
+          ]
         }
       ]
+    }
+  ] → (Struct [$kind PageKind, $text U8String])? imported.
+  app with [$incoming []] → ready.
+  imported match [
+    $none {
+      (format equals (ImportFormat [$table nothing])) match [$true {labels $noCsv}, $false {labels $noImport}] → problem.
+      ((ready without a dialog) telling problem) alone
+    },
+    $some {
+      (ready after naming something) adding a page as (_ $kind) named (trimmed (title of the file file)) inside (chosen space in app) with file (_ $text)
     }
   ]
 }.
@@ -2115,13 +2129,7 @@ core {App $app dropping PageId $page at DropPlace $place} App {
 # --- Dialogs ---
 
 core {App $app renaming PageId $page to U8String $name} App {
-  (page of (app $workspace)) match [
-    $none {app},
-    $some {
-      _ $content → content.
-      ((content $isLocked) or ((content $name) equals name)) match [$true {app}, $false {app changing [renaming page to name in (app $workspace)]}]
-    }
-  ]
+  (page is locked in (app $workspace)) match [$true {app}, $false {app trying (renaming page to name in (app $workspace))}]
 }.
 
 core {App $app accepting its dialog} App {
@@ -2129,8 +2137,7 @@ core {App $app accepting its dialog} App {
     $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
     $workspaceName {
       _ → name.
-      (app $device) $known → known.
-      (app with the workspaces (known renaming (known $open) to name)) without a dialog
+      app changing its workspaces with {_ renaming (_ $open) to name}
     },
     [
       $nothing,
@@ -2225,9 +2232,9 @@ core {App $app giving Dressed $dressed the look Look $look at Moment $now} App {
   dressed match [
     $page {
       _ → page.
-      ((page of (app $workspace)) match [$none {true}, $some {(_ $content) $isLocked}]) match [
+      (page is locked in (app $workspace)) match [
         $true {app},
-        $false {app changing [giving page the look look in (app $workspace)]}
+        $false {app trying (giving page the look look in (app $workspace))}
       ]
     },
     $row {
@@ -2274,6 +2281,10 @@ core {App $app without the picker of IconHolder $holder} App {
     $dressed {app without a dialog},
     $callout {app changing its editor with {_ and back to the text}}
   ]
+}.
+
+core {App $app giving IconHolder $holder the icon file FileName $file at Moment $now} App {
+  (app giving holder the icon (ChosenIcon [$file file]) at now) without the picker of holder
 }.
 
 core {App $app after PickerAction $action at Moment $now} App {
@@ -2511,8 +2522,6 @@ core {
   ]
 }.
 
-core {(WorkspaceChange) $change as a try} WorkspaceChange? {change}.
-
 # --- Files for other programs ---
 
 core {PageId $page by its name in App $app} U8String {
@@ -2653,12 +2662,7 @@ core {link to the page PageId $page as PageKind $kind} BlockContent {
 
 # --- Pages in the document ---
 
-core {pages in (List of BlockTree) $trees} (List of PageId) {
-  flattened (trees map {
-    _ → tree.
-    (page in (tree $content)) match [$none {[]}, $some {[_]}]; _ followed by (pages in (tree $inside))
-  })
-}.
+core {pages in (List of BlockTree) $trees} (List of PageId) {values in ((every tree in trees) map {page in (_ $content)})}.
 
 core {page in BlockContent $content} PageId? {
   content match [
@@ -3111,12 +3115,12 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $locked {
       _ → page.
-      (app if page is there after {(switching the lock of page in _) as a try}) alone
+      (app if page is there after {switching the lock of page in _}) alone
     },
     $exported {(app exporting its document as _) alone},
     $marked {
       _ → page.
-      (app if page is there after {(switching the mark of page in _) as a try}) alone
+      (app if page is there after {switching the mark of page in _}) alone
     },
     $duplicated {(app without a dialog) duplicating _},
     $trashed {app throwing away _ at moment},
@@ -3181,7 +3185,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $none {app},
         $some {
           _ → space.
-          app if space is there after {(giving the space space color in _) as a try}
+          app if space is there after {giving the space space color in _}
         }
       ]; _ alone
     },
@@ -3230,21 +3234,24 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $addedWorkspace {
       app unless a save failed {
         new workspace 0 after (app $names) → id.
-        (app $device) $known → known.
-        ((app after naming something) with the workspaces (known and id in (folder for a new workspace id beside known))) without a dialog; _ alone
+        (app after naming something) changing its workspaces with {_ and id in (folder for a new workspace id beside _)}; _ alone
       }
     },
-    $forgotWorkspace {(app with the workspaces (((app $device) $known) without _)) alone},
+    $forgotWorkspace {
+      _ → id.
+      (app changing its workspaces with {_ without id}) alone
+    },
     $askedToDelete {
       (_ of ((app $device) $known)) match [$none {app alone}, $some {(app alone) and then (Task [$countWorkspace _])}]
     },
     $deletedWorkspace {
       # Its files go after that (`app.espuki`), once another one is open. The changes of a failed save have to reach the disk first.
       _ → deleted.
-      (app without a dialog) unless a save failed {(_ with the workspaces (((app $device) $known) deleting deleted)) alone}
+      (app without a dialog) unless a save failed {(_ changing its workspaces with {_ deleting deleted}) alone}
     },
     $gaveWorkspaceIcon {
-      (app with the workspaces (((app $device) $known) giving the open one the icon _)) without a dialog; _ alone
+      _ → icon.
+      (app changing its workspaces with {_ giving the open one the icon icon}) alone
     },
     $gaveFolder {app using the folder of its dialog},
     $askedFolder {
@@ -3256,7 +3263,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
           (question $isAsking) match [
             $true {app alone},
             $false {
-              (app with [$dialog (Dialog [$folder (question with [$isAsking true, $problem nothing])])]) alone; _ and then (Task [$askFolder title])
+              (app changing its folder question with {_ with [$isAsking true, $problem nothing]}) alone; _ and then (Task [$askFolder title])
             }
           ]
         }
@@ -3264,19 +3271,15 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $gotFolder {
       _ → answer.
-      ($folder in (app $dialog)) match [
-        # The person closed the question meanwhile.
-        $none {app alone},
-        $some {
-          _ with [$isAsking false] → question.
-          answer match [
-            $answer {question with [$path _]},
-            $closed {question},
-            $missing {question with [$problem (FolderProblem [$noDialog nothing])]}
-          ] → answered.
-          (app with [$dialog (Dialog [$folder answered])]) alone
-        }
-      ]
+      # The person can have closed the question meanwhile.
+      app changing its folder question with {
+        _ with [$isAsking false] → question.
+        answer match [
+          $answer {question with [$path _]},
+          $closed {question},
+          $missing {question with [$problem (FolderProblem [$noDialog nothing])]}
+        ]
+      }; _ alone
     },
     $triedAgain {(app with [$problem nothing]) alone},
     $flushed {app flushing at now},
@@ -3582,9 +3585,7 @@ core {App $app with the workspaces KnownWorkspaces $known} App {app with [$devic
 
 # While a save fails, the app stays in the workspace that has the changes.
 core {App $app going to the workspace WorkspaceId $id} Step {
-  app unless a save failed {
-    (app with the workspaces (((app $device) $known) opening id)) without a dialog; _ alone
-  }
+  app unless a save failed {(app changing its workspaces with {_ opening id}) alone}
 }.
 
 # The folder that the app gives to a new workspace, inside the one of the first workspace of the device.
@@ -3592,12 +3593,13 @@ core {folder for a new workspace WorkspaceId $id beside KnownWorkspaces $known} 
   (data folder at ([U8String of (known $base), "workspaces", U8String of id] separated by "/"))!
 }.
 
-core {App $app asking for the folder again because FolderProblem $problem} App {
-  ($folder in (app $dialog)) match [
-    $none {app},
-    $some {app with [$dialog (Dialog [$folder (_ with [$problem problem])])]}
-  ]
+core {
+  App $app changing its folder question with (Block [$input FolderQuestion, $result FolderQuestion]) $change
+} App {
+  ($folder in (app $dialog)) match [$none {app}, $some {app with [$dialog (Dialog [$folder (change of _)])]}]
 }.
+
+core {App $app asking for the folder again because FolderProblem $problem} App {app changing its folder question with {_ with [$problem problem]}}.
 
 core {App $app using the folder of its dialog} Step {
   ($folder in (app $dialog)) match [
@@ -3636,7 +3638,7 @@ core {App $app using the folder of its dialog} Step {
 core {App $app with its data in DataFolder $folder} App {
   (app $device) $known → known.
   (open one of known) $folder → before.
-  ((app with the workspaces (known with its open one in folder)) without a dialog) telling ([(app $labels) $folderMoved, U8String of before] separated by "")
+  (app changing its workspaces with {_ with its open one in folder}) telling ([(app $labels) $folderMoved, U8String of before] separated by "")
 }.
 
 core {App $app with its data where it was because U8String $problem} App {
@@ -3650,7 +3652,7 @@ core {App $app with a workspace found Boolean $isFound in DataFolder $folder} Ap
     },
     $true {
       new workspace 0 after (app $names) → id.
-      ((app after naming something) with the workspaces ((((app $device) $known) and id in folder) with its open one in folder)) without a dialog
+      (app after naming something) changing its workspaces with {(_ and id in folder) with its open one in folder}
     }
   ]
 }.
@@ -3819,15 +3821,10 @@ core {App $app moving in the search down Boolean $isDown} App {
     $none {app},
     $some {
       _ → finding.
-      length of (items of finding in app) → count.
-      (count equals 0) match [
-        $true {app},
-        $false {
-          # From the last item to the first one, and back.
-          remainder of ((finding $chosen) plus (isDown match [$true {1}, $false {(count minus 1)!}]))! divided by count → chosen.
-          app with (finding with [$chosen chosen])
-        }
-      ]
+      isDown match [$true {1}, $false {Integer of -1}] → (Integer) step.
+      app with (finding with [
+        $chosen (place (finding $chosen) moved step among (length of (items of finding in app)))
+      ])
     }
   ]
 }.
@@ -3986,14 +3983,8 @@ core {App $app placing Attachment $file at MediaTarget $target at Moment $now} A
     $cover {
       app changing the look of _ with {_ with [$cover (Cover [$file (file $file)])]} at now; _ without a dialog
     },
-    $icon {
-      IconHolder [$dressed _] → holder.
-      (app giving holder the icon (ChosenIcon [$file (file $file)]) at now) without the picker of holder
-    },
-    $calloutIcon {
-      IconHolder [$callout _] → holder.
-      (app giving holder the icon (ChosenIcon [$file (file $file)]) at now) without the picker of holder
-    },
+    $icon {app giving (IconHolder [$dressed _]) the icon file (file $file) at now},
+    $calloutIcon {app giving (IconHolder [$callout _]) the icon file (file $file) at now},
     $cell {
       _ → cell.
       (app doing (TableAction [$cell [$place (cell $place), $change (CellChange [$fileAdded file])]]) in the database of (cell $page) at now) $app

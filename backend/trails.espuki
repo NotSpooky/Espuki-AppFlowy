@@ -1,6 +1,6 @@
 # Where a person was: the tabs, and the way back and forward in each one. The rules are the ones of the original
 # (`lib/workspace/application/tabs`): a page that a tab shows already opens in that tab, and the pinned tabs are before the others.
-import "lists.espuki" only [{position in _ of _}].
+import "lists.espuki" only [{position in _ of _}, {item before _ in _}].
 
 import "identifiers.espuki" only [PageId].
 
@@ -163,16 +163,7 @@ core {
 
 core {tab beside TabNumber $number to the left Boolean $isLeft in Tabs $tabs} TabNumber? {
   (row of tabs at nothing) map {_ $number} → numbers.
-  (position in numbers of number) match [
-    $none {nothing},
-    $some {
-      _ → place.
-      isLeft match [
-        $true {last of (first place of numbers)},
-        $false {first of (numbers without first (place plus 1)!)}
-      ]
-    }
-  ]
+  item before number in (isLeft match [$true {numbers}, $false {reversed numbers}])
 }.
 
 # The tab beside the open one opens. At the end of the row nothing changes, as in the original.

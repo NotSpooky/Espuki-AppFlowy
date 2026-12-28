@@ -1,5 +1,7 @@
 # The search over the texts of all the pages. An index has the texts of each file, and a query looks for its words there.
 # `finder.espuki` keeps the index in a program of its own, and `state.espuki` looks for the names of the pages.
+import "forests.espuki" only [{every tree in _}].
+
 import "lists.espuki" only [{_ without the empty ones}].
 
 import "optionals" only [{values in _}].
@@ -97,11 +99,7 @@ core {text of a block BlockContent $content} U8String {
 }.
 
 core {texts of (List of BlockTree) $trees} (List of IndexedText) {
-  flattened (trees map {
-    _ → tree.
-    text of a block (tree $content) → text.
-    ((text equals "") match [$true {[]}, $false {[indexed text at (TextPlace [$block (tree $id)])]}]) followed by (texts of (tree $inside))
-  })
+  (every tree in trees) map {indexed (text of a block (_ $content)) at (TextPlace [$block (_ $id)])}; keep {not ((_ $text) equals "")}
 }.
 
 # A row is one text, so the words of a query can be in different cells.

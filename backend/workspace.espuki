@@ -31,12 +31,13 @@ import "forests.espuki" only [
   {_ of _ in _},
   {_ removing _ at _},
   {around _ in _},
-  {names inside _ in _}
+  {names inside _ in _},
+  {every tree in _}
 ].
 
 import "identifiers.espuki" only [PageId, ViewId].
 
-import "lists.espuki" only [{_ without the _}, {item before _ in _}, {_ are different}].
+import "lists.espuki" only [{_ without the _}, {_ are different}, {_ with _ one place _ among _}].
 
 # What the file of a page has. The two last ones are databases, with the view that they started with.
 # A space has no file: it only holds pages, and its color is behind its icon.
@@ -115,7 +116,7 @@ core {page holds others} (Rule for Page) {
 
 core {WorkspaceParts $parts with the pages (Forest of Page named by PageId)? $pages} WorkspaceParts? {pages match [$none {nothing}, $some {parts with [$pages _]}]}.
 
-core {names in PageTree $tree} (List of PageId) {[tree $id] followed by (flattened ((tree $inside) map {names in _}))}.
+core {names in PageTree $tree} (List of PageId) {(every tree in [tree]) map {_ $id}}.
 
 # Whether a page of the trash has the name of a page: no name is in the tree and in the trash.
 core {WorkspaceParts $parts have PageId $page in the trash} Boolean {(parts $trash) any {(names in (_ $tree)) contains page}}.
@@ -295,16 +296,7 @@ core {place of PageId $page in Workspace $workspace} PagePlace {
 core {trashed PageId $page in Workspace $workspace} Trashed? {first of (workspace $trash) where {(names in (_ $tree)) contains page}}.
 
 core {content of PageId $page in (List of PageTree) $trees} Page? {
-  trees fold from ((Page?) of nothing) {
-    _ → step.
-    step $item → tree.
-    ((step $accumulated) has a value) match [
-      $true {step $accumulated},
-      $false {
-        ((tree $id) equals page) match [$true {(tree $content)}, $false {content of page in (tree $inside)}]
-      }
-    ]
-  }
+  (first of (every tree in trees) where {(_ $id) equals page}) match [$none {nothing}, $some {_ $content}]
 }.
 
 # A page of the tree or of the trash.
@@ -345,27 +337,24 @@ core {
   ])
 }.
 
-core {adding PageId $page as PageKind $kind named U8String $name at PagePlace $place} WorkspaceChange {
+core {adding PageId $page as Page $content at PagePlace $place} WorkspaceChange {
   WorkspaceChange [
-    $inserted [
-      $place place,
-      $pages [
-        PageTree [
-          $id page,
-          $content (Page [
-            $name name,
-            $icon nothing,
-            $kind kind,
-            $cover nothing,
-            $isLocked false,
-            $views []
-          ]),
-          $inside []
-        ]
-      ]
-    ]
+    $inserted [$place place, $pages [PageTree [$id page, $content content, $inside []]]]
   ]
 }.
+
+core {new page PageKind $kind named U8String $name} Page {
+  Page [
+    $name name,
+    $icon nothing,
+    $kind kind,
+    $cover nothing,
+    $isLocked false,
+    $views []
+  ]
+}.
+
+core {adding PageId $page as PageKind $kind named U8String $name at PagePlace $place} WorkspaceChange {adding page as (new page kind named name) at place}.
 
 # What a person wants for a space that is not there yet.
 Struct [$name U8String, $icon IconName, $color OwnColor] → NewSpace.
@@ -374,38 +363,23 @@ core {icon of NewSpace $new} ChosenIcon {ChosenIcon [$drawn (DrawnIcon [$name (n
 
 # A new space goes after everything at the top.
 core {adding a space PageId $page as NewSpace $new in Workspace $workspace} WorkspaceChange {
-  WorkspaceChange [
-    $inserted [
-      $place (end of nothing in workspace),
-      $pages [
-        PageTree [
-          $id page,
-          $content (Page [
-            $name (new $name),
-            $icon (icon of new),
-            $kind (PageKind [$space (BackgroundColor [$own (new $color)])]),
-            $cover nothing,
-            $isLocked false,
-            $views []
-          ]),
-          $inside []
-        ]
-      ]
-    ]
-  ]
+  new page (PageKind [$space (BackgroundColor [$own (new $color)])]) named (new $name) → content.
+  adding page as (content with [$icon (icon of new)]) at (end of nothing in workspace)
 }.
 
 # The icon of the set loses its own color, which would hide the one of the space.
-core {giving the space PageId $page BackgroundColor $color in Workspace $workspace} WorkspaceChange {
-  (page of workspace)! $content → content.
-  (content $icon) match [
-    $none {nothing},
-    $some {
-      _ → icon.
-      icon match [$drawn {ChosenIcon [$drawn (_ with [$color nothing])]}, [$emoji, $file] {icon}]
-    }
-  ] → icon.
-  changing page into (content with [$kind (PageKind [$space color]), $icon icon]) in workspace
+core {giving the space PageId $page BackgroundColor $color in Workspace $workspace} WorkspaceChange? {
+  changing page with {
+    _ → content.
+    (content $icon) match [
+      $none {nothing},
+      $some {
+        _ → icon.
+        icon match [$drawn {ChosenIcon [$drawn (_ with [$color nothing])]}, [$emoji, $file] {icon}]
+      }
+    ] → icon.
+    content with [$kind (PageKind [$space color]), $icon icon]
+  } in workspace
 }.
 
 core {favorites with (List of PageId) $after in Workspace $workspace} WorkspaceChange? {
@@ -429,37 +403,36 @@ core {favorite PageId $page before PageId $next in Workspace $workspace} Workspa
 
 # A favorite one place up or down.
 core {favorite PageId $page moved up Boolean $isUp in Workspace $workspace} WorkspaceChange? {
-  isUp match [$true {workspace $favorites}, $false {reversed (workspace $favorites)}] → order.
-  (item before page in order) match [
+  workspace $favorites → favorites.
+  favorites with (favorites with page one place isUp among favorites) in workspace
+}.
+
+# A change of what a page says about itself, or nothing when the page is not there or stays as it is.
+core {
+  changing PageId $page with (Block [$input Page, $result Page]) $change in Workspace $workspace
+} WorkspaceChange? {
+  (page of workspace) match [
     $none {nothing},
     $some {
-      _ → other.
-      order map {
-        (_ equals page) match [$true {other}, $false {(_ equals other) match [$true {page}, $false {_}]}]
-      } → moved.
-      favorites with (isUp match [$true {moved}, $false {reversed moved}]) in workspace
+      _ $content → before.
+      change of before → after.
+      (after equals before) match [
+        $true {nothing},
+        $false {WorkspaceChange [$changed [$page page, $before before, $after after]]}
+      ]
     }
   ]
 }.
 
-core {changing PageId $page into Page $after in Workspace $workspace} WorkspaceChange {
-  WorkspaceChange [$changed [$page page, $before ((page of workspace)! $content), $after after]]
-}.
-
-core {renaming PageId $page to U8String $name in Workspace $workspace} WorkspaceChange {
-  changing page into (((page of workspace)! $content) with [$name name]) in workspace
-}.
+core {renaming PageId $page to U8String $name in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$name name]} in workspace}.
 
 core {look of Page $content} Look {Look [$icon (content $icon), $cover (content $cover)]}.
 
-core {giving PageId $page the look Look $look in Workspace $workspace} WorkspaceChange {
-  changing page into (((page of workspace)! $content) with [$icon (look $icon), $cover (look $cover)]) in workspace
+core {giving PageId $page the look Look $look in Workspace $workspace} WorkspaceChange? {
+  changing page with {_ with [$icon (look $icon), $cover (look $cover)]} in workspace
 }.
 
-core {switching the lock of PageId $page in Workspace $workspace} WorkspaceChange {
-  (page of workspace)! $content → content.
-  changing page into (content with [$isLocked (not (content $isLocked))]) in workspace
-}.
+core {switching the lock of PageId $page in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$isLocked (not (_ $isLocked))]} in workspace}.
 
 # Whether nobody can change a page: a person locked it, or it is in the trash until somebody restores it.
 core {PageId $page is locked in Workspace $workspace} Boolean {
@@ -475,30 +448,16 @@ core {files in the workspace Workspace $workspace} (List of FileName) {
   flattened (pages map {files in the look (look of _)})
 }.
 
-core {contents in PageTree $tree} (List of Page) {[tree $content] followed by (flattened ((tree $inside) map {contents in _}))}.
+core {contents in PageTree $tree} (List of Page) {(every tree in [tree]) map {_ $content}}.
 
 # Marks a page, which goes to the end of the favorites, or takes the mark away.
-core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChange {
+core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChange? {
   workspace $favorites → before.
-  (before contains page) match [$true {before without the page}, $false {before followed by [page]}] → after.
-  (favorites with after in workspace)!
+  favorites with ((before contains page) match [$true {before without the page}, $false {before followed by [page]}]) in workspace
 }.
 
 # The page with the views that its database has now, or nothing when it has them already.
-core {naming (List of ViewName) $views of PageId $page in Workspace $workspace} WorkspaceChange? {
-  (page of workspace) match [
-    $none {nothing},
-    $some {
-      _ $content → before.
-      ((before $views) equals views) match [
-        $true {nothing},
-        $false {
-          WorkspaceChange [$changed [$page page, $before before, $after (before with [$views views])]]
-        }
-      ]
-    }
-  ]
-}.
+core {naming (List of ViewName) $views of PageId $page in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$views views]} in workspace}.
 
 core {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceChange {
   WorkspaceChange [

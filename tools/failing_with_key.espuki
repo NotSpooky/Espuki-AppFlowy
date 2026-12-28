@@ -8,13 +8,11 @@ import "../backend/known_workspaces.espuki" only [{_ of _}].
 
 import "../backend/deleting_data.espuki" only [{_ of _}].
 
-import "../backend/app.espuki" only [{_ after _ with _ in _ on _}, {kept key in _}].
+import "../backend/app.espuki" only [{_ after _ with _ in _ on _}, {kept key in _}, {new queue of the owner}].
 
-import "../backend/places.espuki" only [{folder of the app}].
+import "../backend/search_program.espuki" only [{home of the app on _}].
 
-import "../backend/search_program.espuki" only [{home in _ with _ on _}, {no finder}, Finder].
-
-import "../backend/sessions.espuki" only [Owner, Session, {new session}, {no owner}].
+import "../backend/sessions.espuki" only [Session, {new session}].
 
 import "../backend/site_answers.espuki" only [{_ of _}, RequestSecret, SiteRequest].
 
@@ -45,17 +43,13 @@ core {fail with SiteRequest $request} Nothing {
 }.
 
 shell {main} Nothing {
-  folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
-  queue (Finder?) → finder.
-  put (no finder) in finder.
-  home in folder with finder on (the internet) → home.
+  home of the app on (the internet) → home.
   given key; match [$failed {throw (_ $message)}, $succeeded {_}] → given.
   given match [
     $none {fail with (search with (kept key in home))},
     $some {
       gift of _ → event.
-      queue Owner → owner.
-      put (no owner) in owner.
+      new queue of the owner → owner.
       queue (News of AppEvent) → news.
       page hearing news for visitor "" → page.
       (new session) after start with owner in home on page → started.

@@ -4,17 +4,15 @@ import "sites.espuki" only [{the internet}].
 
 import "finder.espuki" only [{find texts in _}, {folder of a search}].
 
-import "search_program.espuki" only [{home in _ with _ on _}, {no finder}, Finder, Home].
+import "search_program.espuki" only [Home, {home of the app on _}].
 
-import "app.espuki" only [{_ after _ with _ in _ on _}].
+import "app.espuki" only [{_ after _ with _ in _ on _}, {new queue of the owner}].
 
 import "json" only [{json null}].
 
 import "page_view.espuki" only [{page of _}].
 
-import "places.espuki".
-
-import "sessions.espuki" only [Owner, {new session}, {no owner}].
+import "sessions.espuki" only [Owner, {new session}].
 
 import "state.espuki" only [AppEvent].
 
@@ -52,6 +50,12 @@ shell {
   } telling {print (tauri event "page" with _)}
 }.
 
+# The page does what is left and then ends.
+shell {end the page hearing (Queue of (News of AppEvent)) $news} Nothing {
+  put (program news (AppEvent [$ended nothing])) in news.
+  put (last news for AppEvent) in news.
+}.
+
 # Passes what the window says on to its page. A page that opens takes the place of the one before.
 shell {
   hear window for (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in Home $home
@@ -60,17 +64,12 @@ shell {
     $failed {throw (_ $message)},
     $succeeded {
       _ match [
-        $closed {
-          # The page does what is left and then ends.
-          put (program news (AppEvent [$ended nothing])) in news.
-          put (last news for AppEvent) in news.
-        },
+        $closed {end the page hearing news},
         $request {
           _ → request.
           (request opens a page) match [
             $true {
-              put (program news (AppEvent [$ended nothing])) in news.
-              put (last news for AppEvent) in news.
+              end the page hearing news.
               queue (News of AppEvent) → next.
               async {show page hearing next with owner in home}.
               print (answer to request with (json null)).
@@ -94,13 +93,8 @@ shell {
 }.
 
 shell {run the app} Nothing {
-  folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
-  queue Owner → owner.
-  put (no owner) in owner.
-  queue (Finder?) → finder.
-  put (no finder) in finder.
   queue (News of AppEvent) → news.
-  hear window for news with owner in (home in folder with finder on (the internet))
+  hear window for news with (new queue of the owner) in (home of the app on (the internet))
 }.
 
 shell {main} Nothing {

@@ -50,15 +50,15 @@ core {path of KeptFile $file} U8String {[U8String of (file $folder), file $name]
 # What is in a file: nothing when it does not exist, a text, or why the app cannot read it.
 Sum [$missing Nothing, $text U8String, $problem U8String] → FileContent.
 
-core {readable Type $value as (value) $given} (Result of value) {[$succeeded given]}.
-
 core {content SystemError $problem} FileContent {
-  # 2 is ENOENT: there is no such file.
-  ((problem $code) match [$none {false}, $some {_ equals 2}]) match [
+  (problem says that it is not there) match [
     $true {FileContent [$missing nothing]},
     $false {FileContent [$problem (message of problem)]}
   ]
 }.
+
+# Whether a file or a program is not there: 2 is ENOENT.
+core {SystemError $problem says that it is not there} Boolean {(problem $code) match [$none {false}, $some {_ equals 2}]}.
 
 core {content (byte list) $bytes} FileContent {
   (text from bytes) match [
