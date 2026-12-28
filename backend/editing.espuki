@@ -54,7 +54,10 @@ import "rich_text.espuki" only [
   {plain _},
   {plain style},
   {size of _},
-  {style for writing in _ at _}
+  {style for writing in _ at _},
+  Mark,
+  {_ has _},
+  {_ with _ being _}
 ].
 
 # --- What is selected ---
@@ -314,8 +317,7 @@ core {Draft $draft without the block BlockId $block} Draft {
 
 # A document that has no text gets a paragraph at its end, so there is always a place to write.
 core {Draft $draft with an empty paragraph} Draft {
-  draft adding (empty paragraph) at (Place [$parent nothing, $after (last of ((draft $document) $top))]) → added.
-  (added $draft) with the caret at 0 of (added $block)
+  draft going on in (empty paragraph) at (Place [$parent nothing, $after (last of ((draft $document) $top))])
 }.
 
 # --- Backspace and Delete ---
@@ -495,10 +497,7 @@ core {Draft $draft with a paragraph before BlockId $block} Draft {
   (draft adding (empty paragraph) at (place of block in (draft $document))) $draft
 }.
 
-core {Draft $draft with an empty paragraph first in BlockId $block} Draft {
-  draft adding (empty paragraph) at (first place in block) → added.
-  (added $draft) with the caret at 0 of (added $block)
-}.
+core {Draft $draft with an empty paragraph first in BlockId $block} Draft {draft going on in (empty paragraph) at (first place in block)}.
 
 # Enter in an item of a list: a new item, or for an empty one a step out of the list.
 core {
@@ -507,7 +506,7 @@ core {
   (((written block in draft)! $text) is empty) match [
     $false {draft splitting block at offset into next},
     $true {
-      draft outdenting [block] → out.
+      draft with [block] one level out true → out.
       ((length of (out $operations)) greater than (length of (draft $operations))) match [$true {out}, $false {draft turning block into paragraph}]
     }
   ]
@@ -521,8 +520,7 @@ core {
   (toggle $isClosed) match [
     $false {
       draft writing (no text) in block at offset in the place of (size of rest) → cut.
-      cut adding (paragraph written with rest) at (first place in block) → added.
-      (added $draft) with the caret at 0 of (added $block)
+      cut going on in (paragraph written with rest) at (first place in block)
     },
     $true {
       (text is empty) match [
@@ -532,8 +530,7 @@ core {
             $true {draft with a paragraph before block},
             $false {
               draft writing (no text) in block at offset in the place of (size of rest) → cut.
-              cut adding ((TextKind [$toggle (Toggle [$isClosed true, $level nothing])]) written with rest) at (after block in cut) → added.
-              (added $draft) with the caret at 0 of (added $block)
+              cut going on in ((TextKind [$toggle (Toggle [$isClosed true, $level nothing])]) written with rest) at (after block in cut)
             }
           ]
         }
@@ -623,42 +620,30 @@ core {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) 
 # The first group of blocks inside the same one: the ones that Tab moves together, as in the original.
 core {level of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {(first of (groups of (outermost of blocks in draft) in draft)) or []}.
 
-core {Draft $draft indenting (List of BlockId) $blocks} Draft {
+# Puts some blocks into the block before them, or out of the one around them, when it can hold them there.
+core {Draft $draft with (List of BlockId) $blocks one level out Boolean $isOut} Draft {
   level of blocks in draft → moved.
   (first of moved) match [
+    $none {nothing},
+    $some {
+      isOut match [$true {parent of _ in draft}, $false {(around _ in (draft $document)) $before}]
+    }
+  ] → (BlockId?) beside.
+  beside match [
     $none {draft},
     $some {
-      ((around _ in (draft $document)) $before) match [
-        $none {draft},
-        $some {
-          _ → before.
-          (moved and before can be indented in draft) match [$true {draft moving moved to (last place in before of draft)}, $false {draft}]
-        }
+      _ → holder.
+      (moved and holder can be indented in draft) match [
+        $true {
+          draft moving moved to (isOut match [$true {after holder in draft}, $false {last place in holder of draft}])
+        },
+        $false {draft}
       ]
     }
   ]
 }.
 
-core {Draft $draft outdenting (List of BlockId) $blocks} Draft {
-  level of blocks in draft → moved.
-  (first of moved) match [
-    $none {draft},
-    $some {
-      (parent of _ in draft) match [
-        $none {draft},
-        $some {
-          _ → holder.
-          (moved and holder can be indented in draft) match [$true {draft moving moved to (after holder in draft)}, $false {draft}]
-        }
-      ]
-    }
-  ]
-}.
-
-core {Draft $draft with a new paragraph after BlockId $block} Draft {
-  draft adding (empty paragraph) at (after block in draft) → added.
-  (added $draft) with the caret at 0 of (added $block)
-}.
+core {Draft $draft with a new paragraph after BlockId $block} Draft {draft going on in (empty paragraph) at (after block in draft)}.
 
 core {code tab} U8String {"  "}.
 
@@ -691,35 +676,36 @@ core {
   ]
 }.
 
-core {Draft $draft moving the lines of code BlockId $block by a tab in Range $range} Draft {
+core {
+  Draft $draft moving the lines of code BlockId $block in Range $range back Boolean $isBack
+} Draft {
   (written block in draft)! $text → text.
   (reversed (line starts of text from (range $from) until (range $until))) fold from draft {
     _ → step.
-    step $item → start.
-    (step $accumulated) writing (plain (code tab)) in block at start in the place of 0; _ with the selection after {
-      _ → offset.
-      (offset less than start) match [$true {offset}, $false {(offset plus 2)!}]
-    }
-  }
-}.
-
-core {Draft $draft moving the lines of code BlockId $block back in Range $range} Draft {
-  (written block in draft)! $text → text.
-  (reversed (line starts of text from (range $from) until (range $until))) fold from draft {
-    _ → step.
+    step $accumulated → moved.
     step $item → start.
     (start plus 2)! → end.
-    ((letters of (part of text from start until end)) equals (code tab)) match [
-      $true {
-        (step $accumulated) writing (no text) in block at start in the place of 2; _ with the selection after {
+    isBack match [
+      $false {
+        moved writing (plain (code tab)) in block at start in the place of 0; _ with the selection after {
           _ → offset.
-          (offset at least end) match [
-            $true {(offset minus 2)!},
-            $false {(offset greater than start) match [$true {start}, $false {offset}]}
-          ]
+          (offset less than start) match [$true {offset}, $false {(offset plus 2)!}]
         }
       },
-      $false {step $accumulated}
+      $true {
+        ((letters of (part of text from start until end)) equals (code tab)) match [
+          $true {
+            moved writing (no text) in block at start in the place of 2; _ with the selection after {
+              _ → offset.
+              (offset at least end) match [
+                $true {(offset minus 2)!},
+                $false {(offset greater than start) match [$true {start}, $false {offset}]}
+              ]
+            }
+          },
+          $false {moved}
+        ]
+      }
     ]
   }
 }.
@@ -728,29 +714,15 @@ core {Range $range is in code of Draft $draft} Boolean {
   ((length of (range $blocks)) equals 1) and ((kind of (first block of range) in draft) match [$none {false}, $some {_ is code}])
 }.
 
-core {Draft $draft with tab} Draft {
+# Tab, or Shift+Tab: the lines of some code move by a tab, and other blocks one level in or out.
+core {Draft $draft with tab back Boolean $isBack} Draft {
   (range in draft) match [
     $none {draft},
     $some {
       _ → range.
-      first block of range → block.
       (range is in code of draft) match [
-        $true {draft moving the lines of code block by a tab in range},
-        $false {draft indenting (range $blocks)}
-      ]
-    }
-  ]
-}.
-
-core {Draft $draft with shift and tab} Draft {
-  (range in draft) match [
-    $none {draft},
-    $some {
-      _ → range.
-      first block of range → block.
-      (range is in code of draft) match [
-        $true {draft moving the lines of code block back in range},
-        $false {draft outdenting (range $blocks)}
+        $true {draft moving the lines of code (first block of range) in range back isBack},
+        $false {draft with (range $blocks) one level out isBack}
       ]
     }
   ]
@@ -870,35 +842,6 @@ core {
 }.
 
 # --- Styles ---
-
-# The styles that go on and off.
-Sum [
-  $bold Nothing,
-  $italic Nothing,
-  $underline Nothing,
-  $strikethrough Nothing,
-  $code Nothing
-] → Mark.
-
-core {TextStyle $style has Mark $mark} Boolean {
-  mark match [
-    $bold {style $bold},
-    $italic {style $italic},
-    $underline {style $underline},
-    $strikethrough {style $strikethrough},
-    $code {style $code}
-  ]
-}.
-
-core {TextStyle $style with Mark $mark being Boolean $isOn} TextStyle {
-  mark match [
-    $bold {style with [$bold isOn]},
-    $italic {style with [$italic isOn]},
-    $underline {style with [$underline isOn]},
-    $strikethrough {style with [$strikethrough isOn]},
-    $code {style with [$code isOn]}
-  ]
-}.
 
 # A change of the style of some letters.
 Sum [

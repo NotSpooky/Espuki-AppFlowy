@@ -5,7 +5,7 @@ import "lists.espuki" only [{_ without the empty ones}].
 
 import "icons.espuki" only [{_ as an emoji}].
 
-import "optionals" only [{_ or _}, {values in _}].
+import "optionals" only [{_ or _}, {values in _}, {_ has a value}].
 
 import "markdown_lines.espuki" only [
   {_ with its escapes hidden},
@@ -155,17 +155,25 @@ core {lines of the formula U8String $tex} (List of U8String) {
   ]
 }.
 
+# A link in Markdown, whose name is in Markdown already.
+core {link to U8String $address called U8String $name (as U8String $title or "")} U8String {
+  (title equals "") match [$true {""}, $false {[" \"", title, "\""] separated by ""}] → ending.
+  ["[", name, "](", address, ending, ")"] separated by ""
+}.
+
 core {Mention $mention before Char? $next named by PageNamer $name} U8String {
   mention match [
     $formula {formula _ before next},
-    $page {["[@", escaped (name of _), "](page:", U8String of _, ")"] separated by ""},
+    $page {
+      link to ("page:" joined with (U8String of _)) called ("@" joined with (escaped (name of _)))
+    },
     $block {
       _ → place.
-      ["[@", escaped (name of (place $page)), "](", address of place, ")"] separated by ""
+      link to (address of place) called ("@" joined with (escaped (name of (place $page))))
     },
     [$day, $moment] {
       (moment that mention names)! → named.
-      ["[@", named in words, "](date:", text of the moment named, ")"] separated by ""
+      link to ("date:" joined with (text of the moment named)) called ("@" joined with (named in words))
     }
   ]
 }.
@@ -213,19 +221,17 @@ core {
       ((List of Char) of (run $text)) map {mention before next named by name}; separated by ""
     },
     $none {
-      (style $link) match [$none {"["}, $some {"["}] → open.
       (run $text) split by "\n" → lines.
+      # Inside a link its brackets are beside the letters.
+      (style $link) has a value → isLink.
       lines numbered; map {
         _ → line.
         line $index → place.
-        (place equals 0) match [$true {(style $link) match [$none {last}, $some {nothing}]}, $false {nothing}] → (Char?) left.
-        ((place plus 1)! equals (length of lines)) match [$true {(style $link) match [$none {next}, $some {nothing}]}, $false {nothing}] → (Char?) right.
+        (isLink or (not (place equals 0))) match [$true {nothing}, $false {last}] → (Char?) left.
+        (isLink or (not ((place plus 1)! equals (length of lines)))) match [$true {nothing}, $false {next}] → (Char?) right.
         letters (line $item) in style after left before right
       }; separated by "<br>" → text.
-      (style $link) match [
-        $none {text},
-        $some {[open, text, "](", address (U8String of _) in a link, ")"] separated by ""}
-      ]
+      (style $link) match [$none {text}, $some {link to (address (U8String of _) in a link) called text}]
     }
   ]
 }.
@@ -348,57 +354,36 @@ core {
     $gallery {(_ $images) map {markdown image from _}},
     $file {
       [
-        [
-          "[",
-          escaped (_ $name),
-          "](files/",
-          U8String of (_ $file),
-          " \"",
-          U8String of (_ $size),
-          " bytes\")"
-        ] separated by ""
+        link to ("files/" joined with (U8String of (_ $file))) called (escaped (_ $name)) as ((U8String of (_ $size)) joined with " bytes")
       ]
     },
     $bookmark {
       _ → bookmark.
+      U8String of (bookmark $address) → address.
       [
-        [
-          "[",
-          escaped ((bookmark $title) or (U8String of (bookmark $address))),
-          "](",
-          address (U8String of (bookmark $address)) in a link,
-          ")"
-        ] separated by ""
+        link to (address address in a link) called (escaped ((bookmark $title) or address))
       ]
     },
     $video {
       U8String of _ → address.
-      [["[", escaped address, "](", address address in a link, ")"] separated by ""]
+      [link to (address address in a link) called (escaped address)]
     },
     $outline {["[TOC]"]},
     $page {
       [
-        ["[", escaped (name of _), "](page:", U8String of _, " \"page\")"] separated by ""
+        link to ("page:" joined with (U8String of _)) called (escaped (name of _)) as "page"
       ]
     },
     $database {
       [
-        ["[", escaped (name of _), "](page:", U8String of _, " \"database\")"] separated by ""
+        link to ("page:" joined with (U8String of _)) called (escaped (name of _)) as "database"
       ]
     },
     $linked {
       _ → linked.
       linked $page → page.
       [
-        [
-          "[",
-          escaped (name of page),
-          "](page:",
-          U8String of page,
-          " \"database ",
-          U8String of (linked $view),
-          "\")"
-        ] separated by ""
+        link to ("page:" joined with (U8String of page)) called (escaped (name of page)) as ("database " joined with (U8String of (linked $view)))
       ]
     },
     [$columns, $column, $row, $cell] {markdown lines of inside named by name},

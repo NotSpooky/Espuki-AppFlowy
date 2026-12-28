@@ -61,6 +61,8 @@ import "texts" only [{_ with _ replaced by _}].
 
 import "texts.espuki" only [{_ with each of _ replaced}].
 
+import "block_looks.espuki" only [{look of _}].
+
 # --- Writing ---
 
 core {html U8String $text} U8String {
@@ -290,6 +292,7 @@ core {mark U8String $start with U8String? $value} U8String {value match [$none {
 
 core {BlockTree $tree as html named by PageNamer $name} U8String {
   (tree $inside) as html blocks named by name → inside.
+  marks of (look of (tree $content)) → look.
   (tree $content) match [
     $written {_ around inside as html named by name},
     $divider {["<hr", class of ["divider"], ">"] separated by ""},
@@ -299,7 +302,6 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
       _ → picture.
       address of (picture $source) → address.
       (picture $width) match [$none {""}, $some {["width-", U8String of (Integer of _)] separated by ""}] → width.
-      marks of ((usual look) with [$alignment (picture $alignment)]) → look.
       "div" with (["image", ["source-", address] separated by "", width] followed by look) around [["<img alt=\"\" src=\"", html address, "\">"] separated by ""]
     },
     $gallery {
@@ -352,7 +354,7 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
     $outline {
       _ → outline.
       U8String of (Integer of (outline $depth)) → depth.
-      "nav" with (["outline", depth] followed by (marks of ((usual look) with [$background (outline $background)]))) around []
+      "nav" with (["outline", depth] followed by look) around []
     },
     $page {
       "p" with ["page", ["id-", U8String of _] separated by ""] around [html (name of _)]
@@ -375,17 +377,15 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
     },
     $table {
       _ → shape.
-      (shape $alignment) match [$none {""}, $some {["align-", variant of _] separated by ""}] → alignment.
       [
         "table",
         "head-row" when (shape $hasHeaderRow),
-        "head-column" when (shape $hasHeaderColumn),
-        alignment
-      ] → marks.
+        "head-column" when (shape $hasHeaderColumn)
+      ] followed by look → marks.
       (shape $columns) map {column _ in the head} → columns.
       "table" with marks around ((["<colgroup>"] followed by columns) followed by ((["</colgroup><tbody>"] followed by inside) followed by ["</tbody>"]))
     },
-    $row {"tr" with (["row"] followed by (marks of _)) around inside},
+    $row {"tr" with (["row"] followed by look) around inside},
     $cell {"td" with ["cell"] around inside}
   ]
 }.
@@ -471,12 +471,7 @@ core {background in the word U8String? $word} BackgroundColor? {
   ]
 }.
 
-core {size in the word U8String? $word} TextSize? {
-  (word match [$none {nothing}, $some {NaturalNumber from _}]) match [
-    $none {nothing},
-    $some {(TextSize of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
-  ]
-}.
+core {size in the word U8String? $word} TextSize? {TextSize around (word match [$none {nothing}, $some {NaturalNumber from _}])}.
 
 core {look in (List of U8String) $marks} BlockStyle {
   BlockStyle [
@@ -558,12 +553,7 @@ core {TextKind $kind in PageElement $element} BlockContent? {
   BlockContent [$written (kind with (text in holder) looking as (look in (element $marks)))]
 }.
 
-core {level in PageElement $element} HeadingLevel? {
-  (number in (element $marks)) match [
-    $none {nothing},
-    $some {(HeadingLevel of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
-  ]
-}.
+core {level in PageElement $element} HeadingLevel? {HeadingLevel around (number in (element $marks))}.
 
 core {page in PageElement $element} PageId? {
   (value after "id-" in (element $marks)) match [$none {nothing}, $some {page identifier from _}]
@@ -585,11 +575,7 @@ core {page readers} (List of PageReader) {
       $word "numbered",
       $makes {
         _ → element.
-        (number in (element $marks)) match [
-          $none {nothing},
-          $some {(ListNumber of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
-        ] → (ListNumber?) number.
-        (TextKind [$numbered number]) in element
+        (TextKind [$numbered (ListNumber around (number in (element $marks)))]) in element
       }
     ],
     PageReader [
@@ -647,10 +633,7 @@ core {page readers} (List of PageReader) {
             BlockContent [
               $image (Picture [
                 $source source,
-                $width (width match [
-                  $none {nothing},
-                  $some {(PictureWidth of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
-                ]),
+                $width (PictureWidth around width),
                 $alignment ((look in marks) $alignment)
               ])
             ]
@@ -753,12 +736,7 @@ core {page readers} (List of PageReader) {
     PageReader [
       $word "column",
       $makes {
-        (number in (_ $marks)) match [
-          $none {nothing},
-          $some {
-            (ColumnWidth of _) match [$value {BlockContent [$column _]}, [$overflow, $underflow] {nothing}]
-          }
-        ]
+        (ColumnWidth around (number in (_ $marks))) match [$none {nothing}, $some {BlockContent [$column _]}]
       }
     ],
     PageReader [

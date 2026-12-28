@@ -64,6 +64,8 @@ import "algorithms" only [{_ starts with _}, {leading count of _ while _}, {_ st
 
 import "texts" only [{_ with _ replaced by _}].
 
+import "types" only [{_ is _}].
+
 # --- Lines ---
 
 # A line as it is, how many spaces and tabs it starts with, and the rest with its escapes hidden.
@@ -529,15 +531,7 @@ core {(List of BlockTree) $trees with numbers that go on} (List of BlockTree) {
 }.
 
 core {BlockTree $tree is numbered} Boolean {
-  (written part of (tree $content)) match [
-    $none {false},
-    $some {
-      (_ $kind) match [
-        $numbered {true},
-        [$paragraph, $heading, $bulleted, $todo, $toggle, $quote, $callout, $code] {false}
-      ]
-    }
-  ]
+  (written part of (tree $content)) match [$none {false}, $some {(_ $kind) is $numbered}]
 }.
 
 # The blocks of a text in Markdown.

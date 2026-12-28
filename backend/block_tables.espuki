@@ -20,7 +20,7 @@ import "document.espuki" only [Place, {_ of _}, {place of _ in _}, {tree of _ in
 
 import "drafts.espuki".
 
-import "editing.espuki" only [{_ with tab}, {_ with shift and tab}].
+import "editing.espuki" only [{_ with tab back _}].
 
 import "identifiers.espuki" only [BlockId].
 
@@ -108,7 +108,7 @@ core {Draft $draft in the cell after CellSpot $spot back Boolean $isBack} Draft 
 # Tab moves a block inside the one before it, or the lines of some code. In a cell with nothing to move it goes to the next
 # cell, and Shift+Tab does the same the other way.
 core {Draft $draft after tab back Boolean $isBack} Draft {
-  isBack match [$true {draft with shift and tab}, $false {draft with tab}] → moved.
+  draft with tab back isBack → moved.
   (((moved $operations) equals (draft $operations)) match [$true {draft $selection}, $false {nothing}]) match [
     $none {moved},
     $some {
