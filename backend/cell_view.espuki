@@ -27,7 +27,10 @@ import "sheets_view.espuki" only [
   {drawn box checked _},
   {reminders with _ for a time _ as _ in _ sending _},
   {arrows for _ in _ sending _},
-  {button _ of _ shown as _ sending _}
+  {button _ of _ shown as _ sending _},
+  {actions _},
+  {field _ with _ typing _ then _ by _},
+  {search field _ called _ sending _}
 ].
 
 import "durations.espuki" only [{_ as a duration}].
@@ -306,7 +309,7 @@ core {
       ] [],
       ($button [$class ["wide", "main"], $type "submit"] ([labels $create, name] separated by " ")) when isNew
     ],
-    $ul [$class "actions"] (found map {
+    actions (found map {
       _ → option.
       option button option in place chosen (chosen contains option) in labels
     })
@@ -384,19 +387,8 @@ core {
         ]
       }
     ],
-    $ul [$class "actions"] ((items keep {not (hidesDone and (_ $isDone))}) map {task _ of place among the open ones hidesDone in labels}),
-    $form [$class "field", $onsubmit (doing (TableAction [$itemMade place]))] [
-      $input [
-        $value typed,
-        $ariaLabel (labels $addTask),
-        $placeholder (labels $addTask),
-        $autofocus true,
-        $autocomplete "off",
-        $enterkeyhint "done",
-        $oninput (what the person types)
-      ] [],
-      $button [$type "submit", $class "main"] (labels $create)
-    ]
+    actions ((items keep {not (hidesDone and (_ $isDone))}) map {task _ of place among the open ones hidesDone in labels}),
+    field (labels $addTask) with typed typing (what the person types) then (doing (TableAction [$itemMade place])) by (labels $create)
   ]
 }.
 
@@ -456,7 +448,7 @@ core {
   files of CellPlace $place of PageId $page with (List of Attachment) $files in Labels $labels
 } (Html of TableEvent) {
   group of [
-    $ul [$class "actions"] (files map {file _ of place in labels}),
+    actions (files map {file _ of place in labels}),
     picker of an image false called (labels $pickFile) for (MediaTarget [$cell [$page page, $place place]]) in labels,
     $p [$class "quiet"] (labels $mediaHint)
   ]
@@ -468,7 +460,7 @@ core {changing FieldId $field with KindChange $change} TableEvent {doing (TableA
 
 # The databases that a field can link to.
 core {databases for FieldId $field among (List of NamedDatabase) $databases} (Html of TableEvent) {
-  $ul [$class "actions"] (databases map {
+  actions (databases map {
     $li [$key (U8String of (_ $page))] [
       $button [
         $class "wide",
@@ -513,22 +505,13 @@ core {
         $onclick (TableEvent [$visited [$page page, $row nothing]])
       ] name
     ],
-    $input [
-      $type "search",
-      $class "search",
-      $value typed,
-      $ariaLabel (labels $searchRows),
-      $placeholder (labels $searchRows),
-      $autofocus true,
-      $autocomplete "off",
-      $oninput (what the person types)
-    ] [],
+    search field typed called (labels $searchRows) sending {doing (TableAction [$typed _])},
     ((length of found) equals 0) match [
       $true {no html},
       $false {
         group of [
           $h3 [] ([labels $linkedRows, " (", U8String of (length of linked), ")"] separated by ""),
-          $ul [$class "actions"] (found map {link to _ of other on page for place linked true in labels})
+          actions (found map {link to _ of other on page for place linked true in labels})
         ]
       }
     ],
@@ -537,7 +520,7 @@ core {
       $false {
         group of [
           $h3 [] (labels $linkRow),
-          $ul [$class "actions"] ((first (rows to link at once) of others) map {link to _ of other on page for place linked false in labels})
+          actions ((first (rows to link at once) of others) map {link to _ of other on page for place linked false in labels})
         ]
       }
     ]

@@ -4,7 +4,7 @@ import "icons.espuki" only [ChosenIcon].
 
 import "optionals" only [{_ has a value}].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ is _}].
 
 import "lists.espuki" only [{_ with _ one place _ among _}].
 
@@ -29,50 +29,20 @@ core {BlockStyle $style after LookChange $change} BlockStyle {
 }.
 
 core {BlockContent $content looking after LookChange $change} BlockContent {
-  content match [
-    $written {
-      _ → written.
-      BlockContent [
-        $written ((written $kind) with (written $text) looking as ((written $style) after change))
-      ]
+  change match [
+    $background {
+      _ → color.
+      content with its $outline after {_ with [$background color]}
     },
-    $image {
-      _ → picture.
-      change match [
-        $alignment {BlockContent [$image (picture with [$alignment _])]},
-        [$background, $direction] {content}
-      ]
+    $alignment {
+      _ → alignment.
+      content with its $image after {_ with [$alignment alignment]}; with its $table after {_ with [$alignment alignment]}
     },
-    $table {
-      _ → shape.
-      change match [
-        $alignment {BlockContent [$table (shape with [$alignment _])]},
-        [$background, $direction] {content}
-      ]
-    },
-    $outline {
-      _ → outline.
-      change match [
-        $background {BlockContent [$outline (outline with [$background _])]},
-        [$alignment, $direction] {content}
-      ]
-    },
-    [
-      $divider,
-      $formula,
-      $gallery,
-      $file,
-      $bookmark,
-      $video,
-      $page,
-      $database,
-      $linked,
-      $columns,
-      $column,
-      $row,
-      $cell
-    ] {content}
-  ]
+    $direction {content}
+  ]; with its $written after {
+    _ → written.
+    (written $kind) with (written $text) looking as ((written $style) after change)
+  }
 }.
 
 # What the menu of a block offers, as in the original.
@@ -104,18 +74,44 @@ core {look choices of BlockContent $content} LookChoices {
   ]
 }.
 
+# How a block looks now, with nothing for what it cannot have.
+core {look of BlockContent $content} BlockStyle {
+  content match [
+    $written {_ $style},
+    [$image, $table] {(usual look) with [$alignment (_ $alignment)]},
+    $outline {(usual look) with [$background (_ $background)]},
+    $row {_},
+    [
+      $divider,
+      $formula,
+      $gallery,
+      $file,
+      $bookmark,
+      $video,
+      $page,
+      $database,
+      $linked,
+      $columns,
+      $column,
+      $cell
+    ] {usual look}
+  ]
+}.
+
 core {
   Draft $draft with BlockId $block after (Block [$input BlockContent, $result BlockContent]) $change
 } Draft {draft with the content (change of (content of block in draft)) in block}.
 
+# The selected blocks that have a text.
+core {selected blocks in Draft $draft} (List of BlockId) {
+  (range in draft) match [$none {[]}, $some {(_ $blocks) keep {(written _ in draft) has a value}}]
+}.
+
+core {selected contents in Draft $draft} (List of BlockContent) {(selected blocks in draft) map {content of _ in draft}}.
+
 # The same change for every block with a text that is selected.
 core {Draft $draft with the selected blocks after LookChange $change} Draft {
-  (range in draft) match [
-    $none {draft},
-    $some {
-      ((_ $blocks) keep {(written _ in draft) has a value}) fold from draft {(_ $accumulated) with (_ $item) after {_ looking after change}}
-    }
-  ]
+  (selected blocks in draft) fold from draft {(_ $accumulated) with (_ $item) after {_ looking after change}}
 }.
 
 # What a person does with the images of a gallery.
@@ -151,12 +147,7 @@ core {Gallery $gallery after GalleryChange $change} Gallery {
   ]
 }.
 
-core {Draft $draft with the images of BlockId $block after GalleryChange $change} Draft {
-  draft with block after {
-    _ → content.
-    ($gallery in content) match [$none {content}, $some {BlockContent [$gallery (_ after change)]}]
-  }
-}.
+core {Draft $draft with the images of BlockId $block after GalleryChange $change} Draft {draft with block after {_ with its $gallery after {_ after change}}}.
 
 core {BlockContent $content as code in U8String? $language} BlockContent {
   (written part of content) match [
@@ -173,21 +164,9 @@ core {BlockContent $content with the icon ChosenIcon $icon} BlockContent {
     $none {content},
     $some {
       _ → written.
-      ((written $kind) is a callout) match [$true {written as (TextKind [$callout icon])}, $false {content}]
+      ((written $kind) is $callout) match [$true {written as (TextKind [$callout icon])}, $false {content}]
     }
   ]
 }.
 
-core {TextKind $kind is a callout} Boolean {
-  kind match [
-    $callout {true},
-    [$paragraph, $heading, $bulleted, $numbered, $todo, $toggle, $quote, $code] {false}
-  ]
-}.
-
-core {Draft $draft with the image BlockId $block as wide as PictureWidth? $width} Draft {
-  draft with block after {
-    _ → content.
-    ($image in content) match [$none {content}, $some {BlockContent [$image (_ with [$width width])]}]
-  }
-}.
+core {Draft $draft with the image BlockId $block as wide as PictureWidth? $width} Draft {draft with block after {_ with its $image after {_ with [$width width]}}}.

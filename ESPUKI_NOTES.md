@@ -126,3 +126,11 @@ most expensive ones come first in each section. Each note says what the app need
   is:unused` does, among the ones of the libraries.
 - **The proofs of a build.** `espuki build` takes 20 seconds for this app and 4 with `--without-proofs`, so the tests use
   the second one.
+- **`espuki edit` ends with a failed assertion in three cases, with the compiler of the commit `a5b720f`.** The first two leave out
+  the message about the imports that the diff lacks, so a person has to find these names alone.
+  - The diff has `add import "menu_parts.espuki" only [...]`, or a `move` out of a file, and the tool also takes an unused name out
+    of the same import: "The diff changes import "menu_parts.espuki" twice.". The whole import in the diff works.
+  - Two changed definitions need the same name of another file, or two moved ones do: "This import names this definition twice.".
+    Naming the import in the diff works, and moving one definition in each diff.
+  - A block uses `_` in a later statement two times, as in `map {_ $name → name. [_ $sign, _ $value]}`. Without the diff,
+    `espuki check` explains the mistake.

@@ -88,63 +88,50 @@ core {U8String $text cut at U8String $sign} Cut? {
   ]
 }.
 
-Sum [$bold Nothing, $italic Nothing, $strikethrough Nothing, $underline Nothing] → Emphasis.
-
-core {TextStyle $style with the emphasis Emphasis $emphasis} TextStyle {
-  emphasis match [
-    $bold {style with [$bold true]},
-    $italic {style with [$italic true]},
-    $strikethrough {style with [$strikethrough true]},
-    $underline {style with [$underline true]}
-  ]
-}.
-
 # Signs around some letters, and their style. `_` only counts at the edges of words, so `snake_case_names` stay as they are.
 Struct [
   $open (List of Char),
   $close U8String,
   $size NaturalNumber,
-  $emphasis Emphasis,
+  $mark Mark,
   $isAtEdges Boolean
 ] → Wrapping.
 
-core {
-  U8String $open to U8String $close as Emphasis $emphasis at edges Boolean $isAtEdges
-} Wrapping {
+core {U8String $open to U8String $close as Mark $mark at edges Boolean $isAtEdges} Wrapping {
   Wrapping [
     $open ((List of Char) of open),
     $close close,
     $size (length of ((List of Char) of close)),
-    $emphasis emphasis,
+    $mark mark,
     $isAtEdges isAtEdges
   ]
 }.
 
 core {wrappings of stars} (List of Wrapping) {
   [
-    "**" to "**" as (Emphasis [$bold nothing]) at edges false,
-    "*" to "*" as (Emphasis [$italic nothing]) at edges false
+    "**" to "**" as (Mark [$bold nothing]) at edges false,
+    "*" to "*" as (Mark [$italic nothing]) at edges false
   ]
 }.
 
 core {wrappings of underscores} (List of Wrapping) {
   [
-    "__" to "__" as (Emphasis [$bold nothing]) at edges true,
-    "_" to "_" as (Emphasis [$italic nothing]) at edges true
+    "__" to "__" as (Mark [$bold nothing]) at edges true,
+    "_" to "_" as (Mark [$italic nothing]) at edges true
   ]
 }.
 
-core {wrappings of tildes} (List of Wrapping) {["~~" to "~~" as (Emphasis [$strikethrough nothing]) at edges false]}.
+core {wrappings of tildes} (List of Wrapping) {["~~" to "~~" as (Mark [$strikethrough nothing]) at edges false]}.
 
 core {wrappings of tags} (List of Wrapping) {
   [
-    "<b>" to "</b>" as (Emphasis [$bold nothing]) at edges false,
-    "<strong>" to "</strong>" as (Emphasis [$bold nothing]) at edges false,
-    "<i>" to "</i>" as (Emphasis [$italic nothing]) at edges false,
-    "<em>" to "</em>" as (Emphasis [$italic nothing]) at edges false,
-    "<s>" to "</s>" as (Emphasis [$strikethrough nothing]) at edges false,
-    "<del>" to "</del>" as (Emphasis [$strikethrough nothing]) at edges false,
-    "<u>" to "</u>" as (Emphasis [$underline nothing]) at edges false
+    "<b>" to "</b>" as (Mark [$bold nothing]) at edges false,
+    "<strong>" to "</strong>" as (Mark [$bold nothing]) at edges false,
+    "<i>" to "</i>" as (Mark [$italic nothing]) at edges false,
+    "<em>" to "</em>" as (Mark [$italic nothing]) at edges false,
+    "<s>" to "</s>" as (Mark [$strikethrough nothing]) at edges false,
+    "<del>" to "</del>" as (Mark [$strikethrough nothing]) at edges false,
+    "<u>" to "</u>" as (Mark [$underline nothing]) at edges false
   ]
 }.
 
@@ -571,7 +558,7 @@ core {wrapped part of MarkedLine $line at NaturalNumber $place in Segment $segme
       runs of line in (Segment [
         $start (place plus (length of (wrapping $open)))!,
         $stop end,
-        $style ((segment $style) with the emphasis (wrapping $emphasis))
+        $style ((segment $style) with (wrapping $mark) being true)
       ]) → inner.
       StyledPart [$runs inner, $next (end plus (wrapping $size))!]
     }

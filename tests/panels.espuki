@@ -1,0 +1,93 @@
+# What the panels of a block show of the way it looks now, and of an address that is none.
+import "texts" only [{_ has the text _}].
+
+import "html:writing.espuki" only [{written _}].
+
+import "../backend/block_looks.espuki" only [LookChange].
+
+import "../backend/block_tables.espuki" only [TableChange].
+
+import "../backend/blocks.espuki" only [Direction].
+
+import "../backend/colors.espuki" only [{color from _}, OwnColor].
+
+import "../backend/document.espuki" only [{order of _}].
+
+import "../backend/editor_commands.espuki" only [EditorCommand].
+
+import "../backend/editor_view.espuki" only [{menus of _ in _}].
+
+import "../backend/identifiers.espuki" only [BlockId].
+
+import "../backend/kept.espuki" only [{whole file of _}].
+
+import "../backend/rich_text.espuki" only [BackgroundColor].
+
+import "../backend/state.espuki".
+
+import "tools/cases.espuki".
+
+import "tools/outline.espuki".
+
+import "tools/page_use.espuki".
+
+core {app with the document U8String $written} App {
+  app with the pages ["One"] → start.
+  first of (((start $workspace) $pages) $top) → page.
+  start with the file of page! having ((whole file of ((draft written) $document)) $text) at (today)
+}.
+
+core {App $app doing EditorCommand $command} App {(app after (AppEvent [$command command]) at (today)) $app}.
+
+core {block NaturalNumber $place of App $app} BlockId {(order of ((editor in app)! $document)) at place}.
+
+core {panel of App $app} U8String {U8String of (written (menus of (editor in app)! in app))}.
+
+# The names of the buttons that are on.
+core {chosen in App $app} U8String {
+  ((panel of app) split by "aria-label=\"") keep {_ has the text "\" aria-pressed=\"true\""}; map {(_ split by "\"") at 0}; separated by ", "
+}.
+
+core {own color} OwnColor {(color from "#123456")!}.
+
+core {App $app shows the own color} U8String {((panel of app) has the text "#123456") match [$true {"yes"}, $false {"no"}]}.
+
+core {App $app says that the address is wrong} U8String {
+  ((panel of app) has the text "role=\"alert\"") match [$true {"yes"}, $false {"no"}]
+}.
+
+core {App $app with LookChange $change for BlockId $block} App {
+  app doing (EditorCommand [$look [$block block, $change change]]); _ doing (EditorCommand [$showLook block])
+}.
+
+core {look cases} (List of Case) {
+  app with the document "p One\np:center,rtl Two" → writing.
+  app with the document "outline\nh1 One" → outlined.
+  app with the document "table 160 160\n  row\n    cell\n      p One\n    cell\n      p Two" → table.
+  block 3 of table → cell.
+  {
+    _ → change.
+    table doing (EditorCommand [$table [$cell cell, $change change]]); _ doing (EditorCommand [$showTable cell])
+  } → (Block [$input TableChange, $result App]) changed.
+  [
+    it should "show the alignment and the direction of a block" giving (chosen in (writing doing (EditorCommand [$showLook (block 1 of writing)]))) as "Align center, Right to left",
+    it should "show that a block looks as usual" giving (chosen in (writing doing (EditorCommand [$showLook (block 0 of writing)]))) as "Default, Auto",
+    it should "show a direction that somebody just chose" giving (chosen in (writing with (LookChange [$direction (Direction [$leftToRight nothing])]) for (block 0 of writing))) as "Default, Left to right",
+    it should "show the own color of the headings of a document" giving ((outlined with (LookChange [$background (BackgroundColor [$own (own color)])]) for (block 0 of outlined)) shows the own color) as "yes",
+    it should "show the own color of a row" giving ((changed of (TableChange [$rowColored (BackgroundColor [$own (own color)])])) shows the own color) as "yes",
+    it should "show the own color of a column" giving ((changed of (TableChange [$columnColored (BackgroundColor [$own (own color)])])) shows the own color) as "yes"
+  ]
+}.
+
+core {address cases} (List of Case) {
+  app with the document "gallery a-1.png\nimage a-1.png\np One" → app.
+  (app doing (EditorCommand [$showGallery (block 0 of app)])) doing (EditorCommand [$typedAddress "not an address"]) → typed.
+  typed doing (EditorCommand [$embedded nothing]) → refused.
+  [
+    it should "say nothing while a person writes the address of an image" giving (typed says that the address is wrong) as "no",
+    it should "say that the address of an image is none" giving (refused says that the address is wrong) as "yes",
+    it should "forget that when the person goes on writing" giving ((refused doing (EditorCommand [$typedAddress "https://appflowy.com/a.png"])) says that the address is wrong) as "no"
+  ]
+}.
+
+shell {main} Nothing {check ((look cases) followed by (address cases))}.

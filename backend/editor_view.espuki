@@ -1,6 +1,6 @@
 # The document on the page: the part that `ui/editor.js` draws, and the menus around it.
 
-import "lists.espuki" only [{_ without the empty ones}].
+import "lists.espuki" only [{_ without the empty ones}, {place _ moved _ among _}].
 
 import "site_panels.espuki" only [
   {ways to show a pasted address when the app asks no site _ in _},
@@ -15,20 +15,25 @@ import "formula_panels.espuki" only [{formula panel for _ in _}].
 
 import "code_sheets.espuki" only [{colors of _}, ColoredCode].
 
-import "fonts.espuki" only [FontName, {text sizes}, {known fonts}, {font named _}].
+import "fonts.espuki" only [FontName, {text sizes}, {known fonts}, {font named _}, TextSize].
 
 import "icon_picker.espuki" only [{emojis for _ in _ in _ giving _}].
 
 import "optionals" only [{_ has a value}].
 
-import "signs.espuki" only [{viewer words in _}, ViewerWords, {drawing of _}].
+import "signs.espuki" only [{viewer words in _}, ViewerWords].
 
 import "sheets_view.espuki" only [
   {switch _ on _ sending _},
   {reminders with _ for a time _ as _ in _ sending _},
   {wide button _ beside _ sending _},
   {wide link _ beside _ to _},
-  {button _ shown as _ as _ sending _}
+  {button _ shown as _ as _ sending _},
+  {field _ with _ typing _ then _ by _ like _ as an address _},
+  {search field _ called _ sending _},
+  {button _ shown as _ as _ pressed _ sending _},
+  {button _ shown as _ unless _ sending _},
+  {button _ shown as _ sending _}
 ].
 
 import "reminder_times.espuki" only [{_ with the time _}, {morning}].
@@ -47,19 +52,16 @@ import "sign_menus.espuki" only [{_ or none}, {at most _ pages for _ from _}].
 
 import "identifiers.espuki" only [BlockPlace, PageSpot, RowId, BlockId, PageId].
 
-import "block_looks.espuki" only [LookChoices, {look choices of _}].
+import "block_looks.espuki" only [LookChoices, {look choices of _}, {selected contents in _}].
 
 import "block_panels.espuki" only [
   {panel for _ in _ and _},
   {block menu for _ with the address _ in _},
-  {option _ shown as _ chosen _ doing _},
-  {search _ called _},
   {icon panel for _ with _ in _},
   {media panel for _ in _},
   {table panel for _ in _ and _},
   {languages panel for _ with _ chosen in _},
   {look panel for _ having _ with _ in _},
-  {block kinds panel for _ in _},
   {chosen _ in _}
 ].
 
@@ -71,14 +73,18 @@ import "menu_parts.espuki" only [
   {panel called _ as _ around _},
   {text colors in _},
   {doing _},
-  {swatch _ with _ called _ doing _}
+  {swatches of _ as _ called _ for _ in _},
+  {panel with fields called _ as _ around _},
+  {option _ shown as _ chosen _ doing _},
+  {kinds panel as _ for _ in _},
+  {options called _ among _ chosen _ for _}
 ].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ with the fields of _ and _}].
 
 import "drafts.espuki" only [{kind of _ in _}, Selection, {_ is a caret}].
 
-import "editing.espuki" only [{_ has letters for a formula}, Mark, {_ has _}, {styles of the selection in _}].
+import "editing.espuki" only [{_ has letters for a formula}, {styles of the selection in _}, StyleChange].
 
 import "editor.espuki" only [
   {block of _},
@@ -90,7 +96,7 @@ import "editor.espuki" only [
   {draft of _}
 ].
 
-import "editor_commands.espuki" only [{dates of _}, EditorCommand, {place _ in _}].
+import "editor_commands.espuki" only [{dates of _}, EditorCommand].
 
 import "json" only [Json].
 
@@ -100,7 +106,15 @@ import "kinds.espuki".
 
 import "labels.espuki" only [Labels].
 
-import "rich_text.espuki" only [{address of _}, TextColor, {plain style}, {word of _}, {page of _}, TextStyle].
+import "rich_text.espuki" only [
+  {address of _},
+  TextColor,
+  {plain style},
+  {page of _},
+  TextStyle,
+  Mark,
+  {_ has _}
+].
 
 import "state.espuki".
 
@@ -214,56 +228,7 @@ Struct [
 ] → ShownEditor.
 
 core {labels for the editor in Labels $labels} EditorLabels {
-  EditorLabels [
-    $document (labels $document),
-    $emptyBlock (labels $emptyBlock),
-    $heading (labels $heading),
-    $todoHint (labels $todoHint),
-    $listHint (labels $listHint),
-    $quote (labels $quote),
-    $toggle (labels $toggleList),
-    $emptyToggle (labels $emptyToggle),
-    $openToggle (labels $openToggle),
-    $task (labels $task),
-    $addBelow (labels $addBelow),
-    $openBlockMenu (labels $openBlockMenu),
-    $dragBlock (labels $dragBlock),
-    $tableOfContents (labels $tableOfContents),
-    $noHeadings (labels $noHeadings),
-    $noMatchingHeadings (labels $noMatchingHeadings),
-    $addTableRow (labels $addTableRow),
-    $addTableColumn (labels $addTableColumn),
-    $cellMenu (labels $cellMenu),
-    $columnEdge (labels $columnEdge),
-    $language (labels $language),
-    $autoLanguage (labels $autoLanguage),
-    $copyCode (labels $copyCode),
-    $copiedCode (labels $copiedCode),
-    $changeIcon (labels $changeIcon),
-    $trashHint (labels $trashHint),
-    $openPage (labels $openPage),
-    $loadingImage (labels $loadingImage),
-    $noImageShown (labels $noImageShown),
-    $loadImage (labels $loadImage),
-    $openLink (labels $openLink),
-    $playVideo (labels $playVideo),
-    $noVideo (labels $noVideo),
-    $sitesAreOff (labels $sitesAreOff),
-    $saveFile (labels $saveFile),
-    $noFile (labels $noFile),
-    $loadingFile (labels $loadingFile),
-    $loadFile (labels $loadFile),
-    $noPlayer (labels $noPlayer),
-    $editGallery (labels $editGallery),
-    $emptyGallery (labels $emptyGallery),
-    $viewer (viewer words in labels),
-    $openFullScreen (labels $openFullScreen),
-    $editFormula (labels $editFormula),
-    $dragRow (labels $dragRow),
-    $dragColumn (labels $dragColumn),
-    $monthNames (labels $monthNames),
-    $shortMonthNames (labels $shortMonthNames)
-  ]
+  EditorLabels with the fields of labels and [$toggle (labels $toggleList), $viewer (viewer words in labels)]
 }.
 
 core {PageSpot $spot as App $app names it} NamedPage {
@@ -340,13 +305,7 @@ core {
 core {
   tool U8String $name shown as U8String $sign when on Boolean $isOn as U8String $class doing EditorCommand $command
 } (Html of AppEvent) {
-  $button [
-    $class ["tool", class],
-    $ariaLabel name,
-    $title name,
-    $ariaPressed isOn,
-    $onclick (doing command)
-  ] [drawing of sign]
+  button name shown as sign as ["tool", class] pressed isOn sending (doing command)
 }.
 
 core {
@@ -434,7 +393,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
 core {
   menu of Sign $sign with (List of KindChoice) $items and NaturalNumber $chosen chosen in Labels $labels
 } (Html of AppEvent) {
-  place chosen in (length of items) → place.
+  place chosen moved 0 among (length of items) → place.
   (sign match [
     $slash {labels $slashMenu},
     [$at, $plus, $brackets] {labels $mentionMenu},
@@ -454,29 +413,16 @@ core {
   ]
 }.
 
-core {kinds panel in Labels $labels} (Html of AppEvent) {
-  panel called (labels $turnInto) as "for-selection" around [
-    $ul [] ((choices to turn into in labels) map {
-      _ → choice.
-      choice (choice $choice) chosen false sending (doing (EditorCommand [$kind (choice $kind)]))
-    })
-  ]
-}.
+core {styling with StyleChange $change} EditorCommand {EditorCommand [$style change]}.
 
 core {colors panel for (List of TextStyle) $selected in Labels $labels} (Html of AppEvent) {
   ((length of selected) equals 0) match [$true {plain style}, $false {selected at 0}] → style.
   panel called (labels $color) as "for-selection" around [
     $h3 [] (labels $textColor),
-    $div [$class "swatches"] [
-      swatch (labels $defaultColor) with "" called (labels $textColor) doing (EditorCommand [$color nothing]),
-      group of ((text colors in labels) map {
-        _ → named.
-        swatch (named $name) with (["color", word of (named $color)] separated by "-") called (labels $textColor) doing (EditorCommand [$color (named $color)])
-      })
-    ],
-    own color called (labels $textColor) now ((style $color) match [$none {nothing}, $some {$own in _}]) for {EditorCommand [$color (TextColor [$own _])]} in labels,
+    swatches of (text colors in labels) as "color" called (labels $textColor) for {styling with (StyleChange [$color _])} in labels,
+    own color called (labels $textColor) now ((style $color) match [$none {nothing}, $some {$own in _}]) for {styling with (StyleChange [$color (TextColor [$own _])])} in labels,
     $h3 [] (labels $backgroundColor),
-    backgrounds called (labels $backgroundColor) now (style $background) for {EditorCommand [$background _]} in labels
+    backgrounds called (labels $backgroundColor) now (style $background) for {styling with (StyleChange [$background _])} in labels
   ]
 }.
 
@@ -492,7 +438,7 @@ core {
   panel called (labels $letters) as "for-selection" around [
     $h3 [] (labels $fontFamily),
     $div [$class "options"] [
-      option (labels $usualFont) shown as (labels $usualFont) chosen (isOneFont and (font equals nothing)) doing (EditorCommand [$font nothing]),
+      option (labels $usualFont) shown as (labels $usualFont) chosen (isOneFont and (font equals nothing)) doing (styling with (StyleChange [$font nothing])),
       group of (fonts map {
         _ → known.
         isOneFont and (font equals known) → isChosen.
@@ -500,7 +446,7 @@ core {
           $class ["option", "chosen" when isChosen],
           $style [$fontFamily (U8String of known)],
           $ariaPressed isChosen,
-          $onclick (doing (EditorCommand [$font known]))
+          $onclick (doing (styling with (StyleChange [$font known])))
         ] (U8String of known)
       })
     ],
@@ -518,40 +464,26 @@ core {
       $placeholder (labels $otherFont),
       $autocomplete "off",
       $spellcheck "false",
-      $onchange (with text {doing (EditorCommand [$font (font named _)])}),
-      $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
+      $onchange (with text {doing (styling with (StyleChange [$font (font named _)]))})
     ] [],
-    $h3 [] (labels $textSize),
-    $div [$class "options"] [
-      option (labels $defaultSize) shown as "A" chosen (styles all {(_ $size) equals nothing}) doing (EditorCommand [$textSize nothing]),
-      group of ((text sizes) map {
-        _ → offered.
-        U8String of (Integer of offered) → number.
-        option number shown as number chosen (styles all {(_ $size) equals offered}) doing (EditorCommand [$textSize offered])
-      })
-    ]
+    options called (labels $textSize) among ([
+      (Struct [$value TextSize?, $sign U8String, $name U8String]) [$value nothing, $sign "A", $name (labels $defaultSize)]
+    ] followed by ((text sizes) map {
+      _ → offered.
+      U8String of (Integer of offered) → number.
+      (Struct [$value TextSize?, $sign U8String, $name U8String]) [$value offered, $sign number, $name number]
+    })) chosen (styles map {_ $size}) for {styling with (StyleChange [$size _])}
   ]
 }.
 
 # The address for the selected letters, or a page of the workspace that the same letters find.
 core {link panel with U8String $address in App $app} (Html of AppEvent) {
   app $labels → labels.
-  $div [$class ["panel", "for-selection"], $role "group", $ariaLabel (labels $link)] [
-    $form [$class "field", $onsubmit (doing (EditorCommand [$acceptedLink nothing]))] [
-      $input [
-        $value address,
-        $ariaLabel (labels $link),
-        $placeholder (labels $linkHint),
-        $autofocus true,
-        $inputmode "url",
-        $oninput (with text {doing (EditorCommand [$typedLink _])}),
-        $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
-      ] [],
-      $button [$type "submit", $class "main"] (labels $save)
-    ],
+  panel with fields called (labels $link) as ["panel", "for-selection"] around [
+    field (labels $link) with address typing (with text {doing (EditorCommand [$typedLink _])}) then (doing (EditorCommand [$acceptedLink nothing])) by (labels $save) like (labels $linkHint) as an address true,
     $p [$class "quiet"] (labels $wrongLink),
     $ul [] (pages to link for address in app),
-    $button [$class "wide", $onclick (doing (EditorCommand [$removedLink nothing]))] (labels $removeLink)
+    $button [$class "wide", $onclick (doing (styling with (StyleChange [$link nothing])))] (labels $removeLink)
   ]
 }.
 
@@ -590,11 +522,7 @@ core {
 } (Html of AppEvent) {
   place $named → named.
   (named $time) has a value → hasTime.
-  $div [
-    $class ["panel", "for-selection", "day-panel"],
-    $role "group",
-    $ariaLabel (labels $dateOrReminder)
-  ] [
+  panel with fields called (labels $dateOrReminder) as ["panel", "for-selection", "day-panel"] around [
     picker of (dates of named) seen as (place $picker) on today in form and labels sending {doing (EditorCommand [$pickedDay _])} with the focus true,
     switch (labels $includeTime) on hasTime sending (doing (EditorCommand [
       $dated (named with the time (hasTime match [$true {nothing}, $false {(ClockTime?) of (morning)}]))
@@ -605,12 +533,8 @@ core {
 }.
 
 core {emojis panel for U8String $search in Labels $labels} (Html of AppEvent) {
-  $div [
-    $class ["panel", "for-selection", "list"],
-    $role "group",
-    $ariaLabel (labels $emojiKind)
-  ] [
-    search search called (labels $searchEmoji),
+  panel with fields called (labels $emojiKind) as ["panel", "for-selection", "list"] around [
+    search field search called (labels $searchEmoji) sending {doing (EditorCommand [$searched _])},
     emojis for search in nothing in labels giving {doing (EditorCommand [$emoji _])}
   ]
 }.
@@ -644,37 +568,10 @@ core {search bar of Editor $editor in Labels $labels} (Html of AppEvent) {
           $onkeydown ((doing (EditorCommand [$closedFind nothing])) on key "Escape")
         ] [],
         $output [$class "quiet"] said,
-        $button [
-          $type "button",
-          $ariaPressed (search $isCaseSensitive),
-          $class ["icon", "chosen" when (search $isCaseSensitive)],
-          $ariaLabel (labels $caseSensitive),
-          $title (labels $caseSensitive),
-          $onclick (doing (EditorCommand [$switchedCase nothing]))
-        ] "Aa",
-        $button [
-          $type "button",
-          $class "icon",
-          $ariaLabel (labels $previousMatch),
-          $title (labels $previousMatch),
-          $disabled isNone,
-          $onclick (doing (EditorCommand [$previousMatch nothing]))
-        ] [drawing of "↑"],
-        $button [
-          $type "button",
-          $class "icon",
-          $ariaLabel (labels $nextMatch),
-          $title (labels $nextMatch),
-          $disabled isNone,
-          $onclick (doing (EditorCommand [$nextMatch nothing]))
-        ] [drawing of "↓"],
-        $button [
-          $type "button",
-          $class "icon",
-          $ariaLabel (labels $close),
-          $title (labels $close),
-          $onclick (doing (EditorCommand [$closedFind nothing]))
-        ] [drawing of "✕"],
+        button (labels $caseSensitive) shown as "Aa" as ["icon", "chosen" when (search $isCaseSensitive)] pressed (search $isCaseSensitive) sending (doing (EditorCommand [$switchedCase nothing])),
+        button (labels $previousMatch) shown as "↑" unless isNone sending (doing (EditorCommand [$previousMatch nothing])),
+        button (labels $nextMatch) shown as "↓" unless isNone sending (doing (EditorCommand [$nextMatch nothing])),
+        button (labels $close) shown as "✕" sending (doing (EditorCommand [$closedFind nothing])),
         $input [
           $value (search $replacement),
           $ariaLabel (labels $replace),
@@ -708,7 +605,7 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
         $some {menu of (menu $sign) with _ and (menu $chosen) chosen in labels}
       ]
     },
-    $kinds {kinds panel in labels},
+    $kinds {kinds panel as "for-selection" for {EditorCommand [$kind _]} in labels},
     $colors {colors panel for (styles of the selection in draft) in labels},
     $letters {
       letters panel for (styles of the selection in draft) with ((((app $device) $preferences) $ownFonts) map {_ $name}) in labels
@@ -733,17 +630,20 @@ core {menus of Editor $editor in App $app} (Html of AppEvent) {
       ] → address.
       (chosen block in draft) match [$none {no html}, $some {block menu for _ with the address address in labels}]
     },
-    $blockKinds {block kinds panel for _ in labels},
+    $blockKinds {
+      _ → block.
+      kinds panel as "for-block" for {EditorCommand [$blockKind [$block block, $kind _]]} in labels
+    },
     $look {
       (chosen _ in draft) match [
         $none {no html},
         $some {
-          look panel for (_ $block) having (_ $content) with (look choices of (_ $content)) in labels
+          look panel for (_ $block) having [_ $content] with (look choices of (_ $content)) in labels
         }
       ]
     },
     $looks {
-      look panel for nothing having nothing with (LookChoices [$hasColor true, $hasAlignment true, $hasDirection true]) in labels
+      look panel for nothing having (selected contents in draft) with (LookChoices [$hasColor true, $hasAlignment true, $hasDirection true]) in labels
     },
     $icon {icon panel for _ with ((app $device) $preferences) in labels},
     $languages {

@@ -39,7 +39,8 @@ import "editing.espuki" only [
   {range in _},
   {siblings of _ in _},
   {siblings after _ in _},
-  {_ with a new paragraph after _}
+  {_ with a new paragraph after _},
+  {_ is closed in _}
 ].
 
 import "identifiers.espuki" only [BlockId, Names, {_ after giving _}, {new block _ after _}].
@@ -94,16 +95,7 @@ core {section of BlockId $block with HeadingLevel $level in Draft $draft} (List 
 # Turns a block into a toggle heading, which gets the blocks of its section inside.
 core {Draft $draft turning BlockId $block into a toggle of level HeadingLevel $level} Draft {
   section of block with level in draft → section.
-  (kind of block in draft) match [
-    $none {false},
-    $some {
-      _ match [
-        $toggle {_ $isClosed},
-        [$paragraph, $heading, $bulleted, $numbered, $todo, $quote, $callout, $code] {false}
-      ]
-    }
-  ] → isClosed.
-  draft turning block into (TextKind [$toggle (Toggle [$isClosed isClosed, $level level])]) → turned.
+  draft turning block into (TextKind [$toggle (Toggle [$isClosed (block is closed in draft), $level level])]) → turned.
   turned moving section to (last place in block of turned)
 }.
 
@@ -286,10 +278,7 @@ core {
 core {Draft $draft choosing TextKind $kind at BlockId $block} Draft {
   (block has no text in draft) match [
     $true {draft making block kind; _ with the caret at 0 of block},
-    $false {
-      draft adding (empty kind) at (after block in draft) → added.
-      (added $draft) with the caret at 0 of (added $block)
-    }
+    $false {draft going on in (empty kind) at (after block in draft)}
   ]
 }.
 
@@ -409,11 +398,10 @@ core {
       left writing rest in (end $id) at offset in the place of 0; _ with the caret at offset of (end $id)
     },
     $false {
-      left adding (paragraph written with rest) at (Place [
+      left going on in (paragraph written with rest) at (Place [
         $parent (parent of ((last of trees)! $id) in left),
         $after ((last of trees)! $id)
-      ]) → added.
-      (added $draft) with the caret at 0 of (added $block)
+      ])
     }
   ]
 }.

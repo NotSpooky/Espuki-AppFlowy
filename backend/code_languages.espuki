@@ -5,7 +5,7 @@
 
 import "lists.espuki" only [{_ without the empty ones}].
 
-import "maps" only [{_ grouped by _}].
+import "maps" only [{_ grouped by _}, {last value for each key in _}].
 
 import "optionals" only [{_ or _}].
 
@@ -18,6 +18,8 @@ import "sets" only [
 ].
 
 import "texts" only [{lowercase of _}, {_ with _ replaced by _}].
+
+import "types" only [{_ with the fields of _ and _}].
 
 # What a part of the code is. `ui/code.css` has a color for each one.
 # @contract code-kinds
@@ -202,23 +204,12 @@ core {table of CodeRules $rules} CodeTable {
     }
   ] → classes.
   (rules $hasNames) match [$true {CodeClass [$other nothing]}, $false {CodeClass [$nothing nothing]}] → others.
-  CodeTable [
-    $kind (rules $kind),
+  CodeTable with the fields of rules and [
     $classes ((slots) map {(classes at _) or others}),
     $areInNames ((parts of names) with the signs ((rules $atNames) joined with (rules $inNames)) and not (rules $notInNames)),
     $areInNumbers ((parts of names) with the signs (rules $inNumbers) and not ""),
     $starts ((slots) map {(starts at _) or ((List of CodeRule) of [])}),
-    $words ((rules $words) fold from ((Map [$key U8String, $value CodeWord]) of []) {
-      _ → step.
-      (step $accumulated) with ((step $item) $key) as ((step $item) $value)
-    }),
-    $isCaseless (rules $isCaseless),
-    $followers (rules $followers),
-    $access (rules $access),
-    $firstName (rules $firstName),
-    $capitalized (rules $capitalized),
-    $capitals (rules $capitals),
-    $otherName (rules $otherName)
+    $words (last value for each key in (rules $words))
   ]
 }.
 
@@ -316,6 +307,9 @@ core {CodeRegion $region nesting U8String $sign} CodeRegion {region with [$neste
 
 core {CodeRegion $region except (List of U8String) $exceptions} CodeRegion {region with [$exceptions (exceptions map {(List of Char) of _})]}.
 
+# A region whose last sign, written twice, is one letter inside it.
+core {CodeRegion $region with doubled ends} CodeRegion {region with [$exceptions [(region $closing) followed by (region $closing)]]}.
+
 # A region whose end has the same signs as its start, such as `r##"..."##`.
 core {
   CodeRegion $region repeating CodeCapture $capture after U8String $opening before U8String $end
@@ -412,12 +406,42 @@ core {
   code of U8String $rules in U8String $start until U8String $end nesting U8String $nested
 } (List of CodeRule) {from [start] ((region of rules until end as operator) nesting nested)}.
 
+# What some languages write in a text to put a value there: `$name` and `${code}`, `{code}` with `{{` for the sign itself, or `#{code}`.
+core {values after a dollar of U8String $language} (List of CodeRule) {
+  names after ["$"] as property; before letter; followed by (code of language in "${" until "}" nesting "{")
+}.
+
+core {values in braces of U8String $language} (List of CodeRule) {
+  signs ["{{", "}}"] as constant; followed by (code of language in "{" until "}" nesting "{")
+}.
+
+core {escapes and values in marked braces of U8String $language} (List of CodeRule) {(escapes) followed by (code of language in "#{" until "}" nesting "{")}.
+
+# Texts between brackets of any kind after some letters, as `%w[a b]` and `%w(a b)`, which can have the same brackets inside.
+core {texts in brackets of U8String $rules after (List of U8String) $prefixes} (List of CodeRule) {
+  flattened ([["(", ")"], ["[", "]"], ["{", "}"]] map {
+    _ → brackets.
+    from (prefixes map {_ joined with (brackets at 0)}) (region of rules until (brackets at 1) as text; nesting (brackets at 0))
+  })
+}.
+
 # A text that starts in the next line and ends at a line with the name after the first signs.
 core {
   documents of U8String $rules after (List of U8String) $starts in quotes U8String $quote
 } (List of CodeRule) {
   (region of rules until "" as constant) repeating name after quote before "" → region.
   (from starts (region with [$ending (CodeEnding [$first nothing]), $isBelow true])) before letter
+}.
+
+# The same for a name without quotes, in double ones and in single ones. Nothing in a document counts when its name is in single quotes.
+core {
+  documents of U8String $rules after (List of U8String) $starts and of U8String $inDouble in double quotes
+} (List of CodeRule) {
+  flattened ([["", rules], ["\"", inDouble], ["'", "text"]] map {
+    _ → form.
+    form at 0 → quote.
+    documents of (form at 1) after (starts map {_ joined with quote}) in quotes quote
+  })
 }.
 
 # Comments and texts that many languages with braces have.
@@ -613,9 +637,7 @@ core {php} CodeRules {
       names after ["$", "$$"] as property,
       long texts in ["\""] of "php text",
       long texts in ["'"] of "escapes",
-      documents of "php text" after ["<<<", "<<< "] in quotes "",
-      documents of "php text" after ["<<<\"", "<<< \""] in quotes "\"",
-      documents of "text" after ["<<<'", "<<< '"] in quotes "'"
+      documents of "php text" after ["<<<", "<<< "] and of "php text" in double quotes
     ]),
     $words (flattened [
       words "abstract and as break callable case catch clone const continue declare default do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile exit extends final finally fn for foreach global goto if implements include include_once instanceof insteadof isset list match new or print private protected public readonly require require_once return static switch throw try unset use var while xor yield" as keyword,
@@ -633,8 +655,7 @@ core {php} CodeRules {
 core {php text} CodeRules {
   only [
     escapes,
-    names after ["$"] as property; before letter,
-    code of "php" in "${" until "}" nesting "{",
+    values after a dollar of "php",
     code of "php" in "{$" until "}" nesting "{"; naming property
   ] in text
 }.
@@ -699,7 +720,7 @@ core {objective c code} CodeRules {
 }.
 
 core {csharp} CodeRules {
-  (region of "text" until "\"" as text) except ["\"\""] → verbatim.
+  (region of "text" until "\"" as text) with doubled ends → verbatim.
   (code with braces) with more [
     names after ["#"] as keyword; only first,
     from ["@\""] verbatim,
@@ -718,17 +739,9 @@ core {csharp} CodeRules {
   ]
 }.
 
-core {csharp text} CodeRules {
-  only [
-    escapes,
-    signs ["{{", "}}"] as constant,
-    code of "csharp" in "{" until "}" nesting "{"
-  ] in text
-}.
+core {csharp text} CodeRules {only [escapes, values in braces of "csharp"] in text}.
 
-core {csharp verbatim text} CodeRules {
-  only [signs ["{{", "}}"] as constant, code of "csharp" in "{" until "}" nesting "{"] in text
-}.
+core {csharp verbatim text} CodeRules {only [values in braces of "csharp"] in text}.
 
 core {java} CodeRules {
   (code with braces) with more [long texts in ["\"\"\""] of "escapes", names after ["@"] as property]; _ with [
@@ -762,10 +775,6 @@ core {kotlin} CodeRules {
   ]
 }.
 
-core {kotlin values in a text} (List of CodeRule) {
-  names after ["$"] as property; before letter; followed by (code of "kotlin" in "${" until "}" nesting "{")
-}.
-
 core {scala} CodeRules {
   (usual code) with [
     $starts (flattened [
@@ -787,10 +796,6 @@ core {scala} CodeRules {
     $capitalized type,
     $operators "+-*/%=<>!&|^~?:#@"
   ]
-}.
-
-core {scala values in a text} (List of CodeRule) {
-  names after ["$"] as property; before letter; followed by (code of "scala" in "${" until "}" nesting "{")
 }.
 
 core {swift} CodeRules {
@@ -887,13 +892,7 @@ core {dart} CodeRules {
   ]
 }.
 
-core {dart text} CodeRules {
-  only [
-    escapes,
-    names after ["$"] as property; before letter,
-    code of "dart" in "${" until "}" nesting "{"
-  ] in text
-}.
+core {dart text} CodeRules {only [escapes, values after a dollar of "dart"] in text}.
 
 core {groovy} CodeRules {
   (usual code) with [
@@ -918,13 +917,7 @@ core {groovy} CodeRules {
   ]
 }.
 
-core {groovy text} CodeRules {
-  only [
-    escapes,
-    names after ["$"] as property; before letter,
-    code of "groovy" in "${" until "}" nesting "{"
-  ] in text
-}.
+core {groovy text} CodeRules {only [escapes, values after a dollar of "groovy"] in text}.
 
 core {solidity} CodeRules {
   (code with braces) with [
@@ -1039,10 +1032,6 @@ core {python} CodeRules {
 # In a raw text a `\` stays, and the sign after it does not end the text.
 core {raw text} CodeRules {only [letters after ["\\"] as text] in text}.
 
-core {python values in a text} (List of CodeRule) {
-  signs ["{{", "}}"] as constant; followed by (code of "python" in "{" until "}" nesting "{")
-}.
-
 core {ruby} CodeRules {
   (usual code) with [
     $starts (flattened [
@@ -1054,17 +1043,11 @@ core {ruby} CodeRules {
       signs ["::"] as operator,
       names after [":"] as constant; before letter,
       names after ["@", "@@", "$"] as property,
-      from ["%w[", "%i[", "%q["] (region of "escapes" until "]" as text; nesting "["),
-      from ["%w(", "%i(", "%q("] (region of "escapes" until ")" as text; nesting "("),
-      from ["%q{", "%w{", "%i{"] (region of "escapes" until "}" as text; nesting "{"),
-      from ["%Q(", "%(", "%x("] (region of "ruby text" until ")" as text; nesting "("); only value,
-      from ["%Q{", "%{", "%x{"] (region of "ruby text" until "}" as text; nesting "{"); only value,
-      from ["%Q[", "%W[", "%["] (region of "ruby text" until "]" as text; nesting "["); only value,
-      from ["%r{"] (region of "ruby text" until "}" as text; nesting "{"),
+      texts in brackets of "escapes" after ["%w", "%i", "%q"],
+      texts in brackets of "ruby text" after ["%", "%Q", "%W", "%I", "%x"]; only value,
+      texts in brackets of "ruby text" after ["%r"],
       from ["/"] ((region of "ruby regular expression" until "/" as text) in one line); only value; before solid,
-      documents of "ruby text" after ["<<~", "<<-", "<<"] in quotes "",
-      documents of "ruby text" after ["<<~\"", "<<-\"", "<<\""] in quotes "\"",
-      documents of "text" after ["<<~'", "<<-'", "<<'"] in quotes "'",
+      documents of "ruby text" after ["<<~", "<<-", "<<"] and of "ruby text" in double quotes,
       letters after ["?"] as text; only value; before letter
     ]),
     $words (flattened [
@@ -1079,8 +1062,6 @@ core {ruby} CodeRules {
     $capitals constant
   ]
 }.
-
-core {ruby values in a text} (List of CodeRule) {escapes followed by (code of "ruby" in "#{" until "}" nesting "{")}.
 
 core {perl} CodeRules {
   (usual code) with [
@@ -1118,18 +1099,13 @@ core {perl} CodeRules {
       texts in ["\""] of "perl text",
       texts in ["'"] of "escapes",
       texts in ["`"] of "perl text",
-      from ["qw(", "q("] (region of "escapes" until ")" as text; nesting "("),
-      from ["qw{", "q{"] (region of "escapes" until "}" as text; nesting "{"),
-      from ["qw[", "q["] (region of "escapes" until "]" as text; nesting "["),
+      texts in brackets of "escapes" after ["qw", "q"],
       from ["qw/", "q/"] (region of "escapes" until "/" as text),
-      from ["qq("] (region of "perl text" until ")" as text; nesting "("),
-      from ["qq{", "qr{", "m{", "s{"] (region of "perl text" until "}" as text; nesting "{"),
-      from ["qq[", "qr["] (region of "perl text" until "]" as text; nesting "["),
+      texts in brackets of "perl text" after ["qq", "qx", "qr", "m", "s", "tr", "y"],
+      from ["qq/", "qx/"] (region of "perl text" until "/" as text),
       from ["m/", "qr/", "s/", "tr/", "y/"] ((region of "perl regular expression" until "/" as text) in one line),
       from ["/"] ((region of "perl regular expression" until "/" as text) in one line); only value,
-      documents of "perl text" after ["<<~", "<<"] in quotes "",
-      documents of "perl text" after ["<<~\"", "<<\""] in quotes "\"",
-      documents of "text" after ["<<~'", "<<'"] in quotes "'"
+      documents of "perl text" after ["<<~", "<<"] and of "perl text" in double quotes
     ]),
     $words (flattened [
       words "BEGIN END and cmp continue do else elsif eq for foreach ge gt if last le local lt my ne next no not or our redo require return state unless until use while x xor" as keyword,
@@ -1212,9 +1188,9 @@ core {matlab} CodeRules {
     $starts (flattened [
       lines after ["%", "..."] as comment,
       from ["%{"] (region of "comment" until "%}" as comment); before (CodeFollowing [$nothing nothing]),
-      from ["\""] (doubled except ["\"\""]),
+      from ["\""] (doubled with doubled ends),
       # After a value the mark turns a matrix.
-      from ["'"] (single except ["''"]); only value,
+      from ["'"] (single with doubled ends); only value,
       names after ["@"] as function
     ]),
     $words (flattened [
@@ -1229,11 +1205,9 @@ core {elixir} CodeRules {
     $starts (flattened [
       lines after ["#"] as comment,
       long texts in ["\"\"\"", "'''", "\"", "'"] of "elixir text",
-      from ["~r/", "~s/"] ((region of "elixir text" until "/" as text) in one line),
-      from ["~r{", "~s{"] (region of "elixir text" until "}" as text; nesting "{"),
-      from ["~r|", "~s|"] (region of "elixir text" until "|" as text),
-      from ["~s(", "~w("] (region of "elixir text" until ")" as text; nesting "("),
-      from ["~w[", "~s["] (region of "elixir text" until "]" as text; nesting "["),
+      texts in brackets of "elixir text" after ["~r", "~s", "~w"],
+      from ["~r/", "~s/", "~w/"] ((region of "elixir text" until "/" as text) in one line),
+      from ["~r|", "~s|", "~w|"] (region of "elixir text" until "|" as text),
       from ["~D[", "~T[", "~N[", "~U["] (region of "text" until "]" as text),
       from ["~S\"\"\"", "~H\"\"\""] (region of "text" until "\"\"\"" as text),
       signs ["::"] as operator,
@@ -1254,8 +1228,6 @@ core {elixir} CodeRules {
     $capitalized type
   ]
 }.
-
-core {elixir values in a text} (List of CodeRule) {escapes followed by (code of "elixir" in "#{" until "}" nesting "{")}.
 
 core {coffeescript} CodeRules {
   (usual code) with [
@@ -1341,8 +1313,8 @@ core {powershell} CodeRules {
     $starts (flattened [
       lines after ["#"] as comment,
       from ["<#"] (region of "comment" until "#>" as comment),
-      from ["\""] ((region of "powershell text" until "\"" as text) except ["\"\""]),
-      from ["'"] ((region of "text" until "'" as text) except ["''"]),
+      from ["\""] ((region of "powershell text" until "\"" as text) with doubled ends),
+      from ["'"] ((region of "text" until "'" as text) with doubled ends),
       from ["@\""] ((region of "powershell text" until "\"@" as text) with [$ending (CodeEnding [$first nothing]), $isBelow true]),
       from ["@'"] ((region of "text" until "'@" as text) with [$ending (CodeEnding [$first nothing]), $isBelow true]),
       powershell values,
@@ -1533,7 +1505,7 @@ core {fsharp} CodeRules {
       long texts in ["\"\"\""] of "text",
       from ["$\"\"\""] (region of "fsharp text" until "\"\"\"" as text),
       from ["$\""] (region of "fsharp text" until "\"" as text),
-      from ["@\""] ((region of "text" until "\"" as text) except ["\"\""]),
+      from ["@\""] ((region of "text" until "\"" as text) with doubled ends),
       long texts in ["\""] of "escapes",
       from ["[<"] (region of "fsharp" until ">]" as property),
       letters in quotes,
@@ -1552,13 +1524,7 @@ core {fsharp} CodeRules {
   ]
 }.
 
-core {fsharp text} CodeRules {
-  only [
-    escapes,
-    signs ["{{", "}}"] as constant,
-    code of "fsharp" in "{" until "}" nesting "{"
-  ] in text
-}.
+core {fsharp text} CodeRules {only [escapes, values in braces of "fsharp"] in text}.
 
 core {erlang} CodeRules {
   (usual code) with [
@@ -1698,9 +1664,9 @@ core {sql} CodeRules {
     $starts (flattened [
       lines after ["--"] as comment,
       from ["/*"] (region of "comment" until "*/" as comment; nesting "/*"),
-      from ["'"] (single except ["''"]),
+      from ["'"] (single with doubled ends),
       from ["E'", "e'"] (single with [$rules "escapes"]),
-      from ["\""] (doubled except ["\"\""]),
+      from ["\""] (doubled with doubled ends),
       from ["`"] (doubled with [$closing ((List of Char) of "`")]),
       # The body of a function in PostgreSQL.
       from ["$$"] ((region of "sql" until "$$" as operator) with [$ending (CodeEnding [$always nothing])]),
@@ -1726,7 +1692,7 @@ core {yaml} CodeRules {
       lines after ["%"] as keyword; only column; before letter,
       signs ["-", "?"] as operator; only first; before space,
       from ["\""] ((region of "escapes" until "\"" as text) in one line); only apart,
-      from ["'"] (((region of "text" until "'" as text) in one line) except ["''"]); only apart,
+      from ["'"] (((region of "text" until "'" as text) in one line) with doubled ends); only apart,
       names after ["&", "*"] as type; only apart; before letter,
       names after ["!", "!!"] as type; only apart,
       # A text of several lines that start further in.
@@ -1891,7 +1857,7 @@ core {basic code} CodeRules {
     $starts (flattened [
       lines after ["'"] as comment,
       lines after ["REM", "Rem", "rem"] as comment; before space,
-      from ["\""] (doubled except ["\"\""])
+      from ["\""] (doubled with doubled ends)
     ]),
     $words (basic words),
     $isCaseless true,
@@ -1916,8 +1882,8 @@ core {fortran} CodeRules {
   (usual code) with [
     $starts (flattened [
       lines after ["!"] as comment,
-      from ["'"] (single except ["''"]),
-      from ["\""] (doubled except ["\"\""])
+      from ["'"] (single with doubled ends),
+      from ["\""] (doubled with doubled ends)
     ]),
     $words (flattened [
       words "allocatable allocate assign associate block call case class close common concurrent contains continue cycle data deallocate default dimension do else elseif elsewhere end enddo endif entry equivalence exit external format forall go goto if implicit import in include inout inquire intent interface intrinsic kind len module namelist none nullify only open operator optional out parameter pause pointer print private procedure program protected public pure read recursive result return rewind save select sequence stop target then to type use value volatile where while write" as keyword,
@@ -1939,7 +1905,7 @@ core {pascal} CodeRules {
       from ["{"] (region of "comment" until "}" as comment),
       from ["{$"] (region of "comment" until "}" as keyword),
       from ["(*"] (region of "comment" until "*)" as comment),
-      from ["'"] (single except ["''"]),
+      from ["'"] (single with doubled ends),
       names after ["#"] as text,
       names after ["$"] as number
     ]),
@@ -1979,7 +1945,7 @@ core {vhdl} CodeRules {
     $starts (flattened [
       lines after ["--"] as comment,
       from ["/*"] (region of "comment" until "*/" as comment),
-      from ["\"", "x\"", "X\"", "b\"", "B\"", "o\""] (doubled except ["\"\""]),
+      from ["\"", "x\"", "X\"", "b\"", "B\"", "o\""] (doubled with doubled ends),
       letters between ["'"] as text; only value
     ]),
     $words (flattened [
@@ -2041,18 +2007,18 @@ core {tables of regions} (List of (Struct [$key U8String, $value CodeTable])) {
     "included file" as (included file),
     "csharp text" as (csharp text),
     "csharp verbatim text" as (csharp verbatim text),
-    "kotlin text" as (only [escapes, kotlin values in a text] in text),
-    "kotlin long text" as (only [kotlin values in a text] in text),
-    "scala text" as (only [escapes, scala values in a text] in text),
-    "scala long text" as (only [scala values in a text] in text),
+    "kotlin text" as (only [escapes, values after a dollar of "kotlin"] in text),
+    "kotlin long text" as (only [values after a dollar of "kotlin"] in text),
+    "scala text" as (only [escapes, values after a dollar of "scala"] in text),
+    "scala long text" as (only [values after a dollar of "scala"] in text),
     "swift text" as (swift text),
     "dart text" as (dart text),
     "groovy text" as (groovy text),
-    "python text" as (only [escapes, python values in a text] in text),
-    "python raw text" as (only [letters after ["\\"] as text, python values in a text] in text),
-    "ruby text" as (only [ruby values in a text] in text),
+    "python text" as (only [escapes, values in braces of "python"] in text),
+    "python raw text" as (only [letters after ["\\"] as text, values in braces of "python"] in text),
+    "ruby text" as (only [escapes and values in marked braces of "ruby"] in text),
     "ruby regular expression" as (only [
-      ruby values in a text,
+      escapes and values in marked braces of "ruby",
       from ["["] ((region of "escapes" until "]" as text) in one line)
     ] in text),
     "perl text" as (only [perl values in a text] in text),
@@ -2065,8 +2031,8 @@ core {tables of regions} (List of (Struct [$key U8String, $value CodeTable])) {
       names after ["$"] as property; before letter,
       code of "julia" in "$(" until ")" nesting "("
     ] in text),
-    "elixir text" as (only [elixir values in a text] in text),
-    "coffeescript text" as (only [escapes, code of "coffeescript" in "#{" until "}" nesting "{"] in text),
+    "elixir text" as (only [escapes and values in marked braces of "elixir"] in text),
+    "coffeescript text" as (only [escapes and values in marked braces of "coffeescript"] in text),
     "shell text" as (only [shell values] in text),
     "shell value" as (only [shell values] in property),
     "shell arithmetic" as (shell arithmetic),

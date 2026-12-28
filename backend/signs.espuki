@@ -16,7 +16,7 @@ import "workspace.espuki" only [Page].
 
 import "rich_text.espuki" only [BackgroundColor, {word of _}].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ with the fields of _}].
 
 import "labels.espuki" only [Labels].
 
@@ -167,6 +167,9 @@ core {drawing of U8String $sign} (Html of Never) {
   ]
 }.
 
+# What is drawn already.
+core {drawing of (Html of Never) $shown} (Html of Never) {shown}.
+
 core {drawing of Icon $icon} (Html of Never) {icon match [$sign {drawing of _}, $chosen {drawing of _}]}.
 
 core {drawing of ChosenIcon $icon} (Html of Never) {
@@ -270,18 +273,7 @@ Struct [
   $close U8String
 ] → ViewerWords.
 
-core {viewer words in Labels $labels} ViewerWords {
-  ViewerWords [
-    $image (labels $image),
-    $imageNumber (labels $imageNumber),
-    $previousImage (labels $previousImage),
-    $nextImage (labels $nextImage),
-    $zoomOut (labels $zoomOut),
-    $zoomIn (labels $zoomIn),
-    $saveImage (labels $saveImage),
-    $close (labels $close)
-  ]
-}.
+core {viewer words in Labels $labels} ViewerWords {ViewerWords with the fields of labels}.
 
 core {FileName $file shown or U8String $missing} PictureWidget {
   PictureWidget [$file file, $missing missing, $opening nothing, $viewer nothing]

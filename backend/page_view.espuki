@@ -5,7 +5,9 @@ import "sheets_view.espuki" only [
   {button _ shown as _ sending _},
   {button _ beside _ as _ sending _},
   {button _ shown as _ as _ sending _},
-  {button _ shown as _ unless _ sending _}
+  {button _ shown as _ unless _ sending _},
+  {_ named _},
+  {problem _ with _}
 ].
 
 import "known_workspaces.espuki" only [{workspaces to show of _}, {open one of _}].
@@ -372,10 +374,13 @@ core {event of ShortcutName $name in App $app} AppEvent? {
   ]
 }.
 
+# A script of the page that shows nothing.
+core {hidden (Html of (Type $event)) $widget} (Html of event) {$div [$class "hidden", $ariaHidden true] widget}.
+
 # @contract app-keys
 core {keys of App $app} (Html of AppEvent) {
   (bound keys in ((app $device) $preferences)) keep {not ((_ $name) is of the text)} → bound.
-  $div [$class "hidden", $ariaHidden true] (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
+  hidden (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
     (first of (bound without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {(event of (_ $name) in app)!}]
   })
 }.
@@ -393,7 +398,7 @@ core {preferences of App $app} (Html of AppEvent) {
     $font (preferences $font),
     $fonts (preferences $ownFonts)
   ] → wanted.
-  $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
+  hidden (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.
 
 core {buttons of page PageId $page in App $app} (Html of AppEvent) {
@@ -461,7 +466,7 @@ core {media of App $app} (Html of AppEvent) {
     $taken ((app $upload) match [$none {nothing}, $some {[$upload (_ $number), $parts (_ $parts)]}]),
     $stopped (app $stoppedUpload)
   ] → shown.
-  $div [$class "hidden", $ariaHidden true] (widget (url "media.js") showing (json from shown) sending Json as {AppEvent [$media _]})
+  hidden (widget (url "media.js") showing (json from shown) sending Json as {AppEvent [$media _]})
 }.
 
 # How much of a large file arrived, with a way to end it.
@@ -530,7 +535,7 @@ core {keys for the changes in App $app} (Html of TableEvent) {
     $undo ((bound keep {(_ $name) equals (ShortcutName [$undo nothing])}) map {_ $keys}),
     $redo ((bound keep {(_ $name) equals (ShortcutName [$redo nothing])}) map {_ $keys})
   ] → shown.
-  $div [$class "hidden", $ariaHidden true] (widget (url "undo.js") showing shown sending Boolean as {
+  hidden (widget (url "undo.js") showing shown sending Boolean as {
     doing (_ match [$true {TableAction [$undone nothing]}, $false {TableAction [$redone nothing]}])
   })
 }.
@@ -573,7 +578,7 @@ core {database of DatabaseBlock $shown inside a document of App $app} (Html of A
               }
             ]
           },
-          $damaged {group of [$p [$role "alert"] (labels $cannotOpenPage), $p [$class "quiet"] _]}
+          $damaged {problem (labels $cannotOpenPage) with _}
         ]
       }
     ]
@@ -641,7 +646,7 @@ core {OpenRow? $row in App $app} (Html of AppEvent) {
     $some {
       (_ $content) match [
         $document {writing (_ $editor) in app},
-        $damaged {group of [$p [$role "alert"] (labels $rowCannotOpen), $p [$class "quiet"] _]}
+        $damaged {problem (labels $rowCannotOpen) with _}
       ]
     }
   ]
@@ -819,7 +824,7 @@ core {trash of App $app} (Html of AppEvent) {
 core {message U8String $title with U8String $hint in App $app} (Html of AppEvent) {
   group of [
     bar of app with (no html) and (no html),
-    $article [$class "page"] [$p [$role "alert"] title, $p [$class "quiet"] hint]
+    $article [$class "page"] [problem title with hint]
   ]
 }.
 
@@ -875,7 +880,7 @@ core {system messages in App $app} (Html of AppEvent) {
       [$key (reminder $key), $title (message $title), $text (message $text)]
     })
   ] → shown.
-  $div [$class "hidden", $ariaHidden true] (widget (url "notifier.js") showing (json from shown) sending Json as {AppEvent [$answeredMessage _]})
+  hidden (widget (url "notifier.js") showing (json from shown) sending Json as {AppEvent [$answeredMessage _]})
 }.
 
 # The reminders that came. One of them opens from here, and several from the list.
@@ -954,7 +959,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
 core {
   message page U8String $title with U8String $hint and (Html of AppEvent) $answer in Language $language
 } (Html of AppEvent) {
-  $main [$class "notice", $lang (language $code), $dir (direction of language)] [$p [$role "alert"] title, $p [$class "quiet"] hint, answer]
+  $main [$class "notice", $lang (language $code), $dir (direction of language)] [problem title with hint, answer]
 }.
 
 # What a page of the program shows.
@@ -985,16 +990,13 @@ core {page of Session $session} (Html of AppEvent) {
           }),
           $button [$onclick (AppEvent [$askedFolder nothing])] (labels $chooseFolder)
         ],
-        $label [$class "choice"] [
-          $span [] (labels $folderPath),
-          $input [
-            $ariaLabel (labels $folderPath),
-            $placeholder "/",
-            $autocomplete "off",
-            $spellcheck "false",
-            $onchange (with text {AppEvent [$gaveAnotherFolder _]})
-          ] []
-        ]
+        ($input [
+          $ariaLabel (labels $folderPath),
+          $placeholder "/",
+          $autocomplete "off",
+          $spellcheck "false",
+          $onchange (with text {AppEvent [$gaveAnotherFolder _]})
+        ] []) named (labels $folderPath)
       ]) in language
     },
     $held {

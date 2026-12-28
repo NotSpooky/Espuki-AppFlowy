@@ -12,6 +12,8 @@ import "labels.espuki" only [Labels].
 
 import "html:html.espuki".
 
+import "optionals" only [{_ or _}].
+
 core {
   sheet U8String $title in Labels $labels closed by (Type $event) $close as (List of U8String) $classes around (List of (Html of event)) $parts
 } (Html of event) {
@@ -34,6 +36,12 @@ core {action U8String $name shown as U8String $sign sending (Type $event) $sent}
 
 # A line between the actions of a menu.
 core {divider} (Item of Never) {$li [$class "divider", $role "separator"] []}.
+
+core {actions (List of (Item of (Type $event))) $items} (Html of event) {$ul [$class "actions"] items}.
+
+core {actions (List of (Item of (Type $event))) $items or U8String $empty} (Html of event) {
+  ((length of items) equals 0) match [$true {$p [$class "quiet"] empty}, $false {actions items}]
+}.
 
 # A menu or a small editor. In a wide window it is beside what opened it.
 core {
@@ -64,6 +72,9 @@ core {empty place with U8String $sign saying U8String $title and U8String $hint}
   ]
 }.
 
+# What the app could not do, and why or what to do about it.
+core {problem U8String $title with U8String $hint} (Html of Never) {group of [$p [$role "alert"] title, $p [$class "quiet"] hint]}.
+
 # The names of a Boolean and of the other one, in the order that the person sees.
 core {U8String $first for Boolean $value or else U8String $other} (List of (Struct [$value Boolean, $name U8String])) {[[$value value, $name first], [$value (not value), $name other]]}.
 
@@ -72,15 +83,55 @@ core {
   choice of U8String $label among (List of (Struct [$value (Type $item), $name U8String])) $choices chosen (item) $chosen giving (Block [$input item, $result (Type $event)]) $give
 } (Html of event) {
   choices map {_ $value} → values.
-  $label [$class "choice"] [
-    $span [] label,
-    $select [
+  ($select [
+    $ariaLabel label,
+    $value (chosen among values),
+    $onchange (with one of values give)
+  ] (options for choices named by {_ $name})) named label
+}.
+
+# A field with a button that ends it, as Enter does. An address has no letters to correct, and a phone shows its keyboard for one.
+core {
+  field U8String $label with U8String $value typing (Handler of (Type $event)) $type then (event) $submit by U8String $button (like U8String? $hint or nothing) (all of it selected Boolean $isSelected or false) (as an address Boolean $isAddress or false) (with the focus Boolean $takesFocus or true)
+} (Html of event) {
+  $form [$class "field", $onsubmit submit] [
+    $input [
+      $value value,
       $ariaLabel label,
-      $value (chosen among values),
-      $onchange (with one of values give)
-    ] (options for choices named by {_ $name})
+      $placeholder (hint or label),
+      $inputmode (isAddress match [$true {"url"}, $false {nothing}]),
+      $autofocus takesFocus,
+      $autoselect isSelected,
+      $autocomplete "off",
+      $spellcheck (isAddress match [$true {"false"}, $false {nothing}]),
+      $enterkeyhint "done",
+      $oninput type
+    ] [],
+    $button [$type "submit", $class "main"] button
   ]
 }.
+
+# Looks for something among what is below it, while the person writes.
+core {
+  search field U8String $text called U8String $label sending (Block [$input U8String, $result (Type $event)]) $search (like U8String? $hint or nothing) (with the focus Boolean $takesFocus or true)
+} (Html of event) {
+  # Another field for each name, so that the new one gets the caret.
+  $input [
+    $key label,
+    $type "search",
+    $class "search",
+    $value text,
+    $ariaLabel label,
+    $placeholder (hint or label),
+    $autofocus takesFocus,
+    $autocomplete "off",
+    $spellcheck "false",
+    $oninput (with text search)
+  ] []
+}.
+
+# Something to change, beside its name.
+core {(Html of (Type $event)) $field named U8String $label} (Html of event) {$label [$class "choice"] [$span [] label, field]}.
 
 # The box of a task, a cell or a choice, as `ui/editor.js` draws it.
 core {drawn box checked Boolean $isChecked} (Html of Never) {
@@ -183,6 +234,19 @@ core {
   button U8String $name shown as U8String $sign unless Boolean $isIdle sending (Type $event) $sent
 } (Html of event) {
   $button [$class "icon", $ariaLabel name, $title name, $disabled isIdle, $onclick sent] [drawing of sign]
+}.
+
+# One for something that is on or off, or for one of several.
+core {
+  button U8String $name shown as (Type $drawn) $sign as (Type $style) $class pressed Boolean $isPressed sending (Type $event) $sent
+} (Html of event) {
+  $button [
+    $class class,
+    $ariaLabel name,
+    $title name,
+    $ariaPressed isPressed,
+    $onclick sent
+  ] [drawing of sign]
 }.
 
 # A button with a sign before its words.

@@ -84,7 +84,6 @@ import "drafts.espuki".
 import "editing.espuki" only [
   {_ writing _},
   {first written in _ of _},
-  Mark,
   StyleChange,
   {_ styling the selection after _},
   {_ toggling _},
@@ -132,7 +131,8 @@ import "rich_text.espuki" only [
   {link to _},
   {part of _ from _ until _},
   {size of _},
-  {style for writing in _ at _}
+  {style for writing in _ at _},
+  Mark
 ].
 
 import "shortcuts.espuki" only [{_ after the letter _ at _ of _}].
@@ -246,10 +246,10 @@ Struct [$block BlockId, $search U8String] → BlockSearch.
 Struct [$block BlockId, $picker IconPicker] → BlockIcon.
 
 # Where an image or another file goes, and the address that the person writes for an image.
-Struct [$block BlockId, $isImage Boolean, $address U8String] → MediaPanel.
+Struct [$block BlockId, $isImage Boolean, $address U8String, $isWrong Boolean] → MediaPanel.
 
 # The images of a gallery, with the address of the next one while the person writes it.
-Struct [$block BlockId, $address U8String] → GalleryPanel.
+Struct [$block BlockId, $address U8String, $isWrong Boolean] → GalleryPanel.
 
 # The address of another site that a person writes for a block, and whether it is no address.
 Struct [$block BlockId, $kind SiteKind, $address U8String, $isWrong Boolean] → SitePanel.
@@ -333,7 +333,7 @@ Struct [
 
 core {no panel} Panel {Panel [$nothing nothing]}.
 
-core {images of the gallery BlockId $block} Panel {Panel [$gallery (GalleryPanel [$block block, $address ""])]}.
+core {images of the gallery BlockId $block} Panel {Panel [$gallery (GalleryPanel [$block block, $address "", $isWrong false])]}.
 
 # The block that a panel is about.
 core {block of Panel $panel} BlockId? {
@@ -752,7 +752,9 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
         $sign {closed writing _ in cut at now},
         $emojis {(closed doing cut at now) with [$panel (Panel [$emojis ""])]},
         $file {
-          (closed doing cut at now) with [$panel (Panel [$media (MediaPanel [$block block, $isImage _, $address ""])])]
+          (closed doing cut at now) with [
+            $panel (Panel [$media (MediaPanel [$block block, $isImage _, $address "", $isWrong false])])
+          ]
         },
         $gallery {
           closed putting (BlockContent [$gallery (Gallery [$images [], $isGrid false])]) in cut at block and opening {images of the gallery _} at now

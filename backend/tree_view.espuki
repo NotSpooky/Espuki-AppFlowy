@@ -10,8 +10,6 @@ import "signs.espuki" only [
   {icon and name of _ in _}
 ].
 
-import "table_view.espuki" only [{sign of _}].
-
 import "reminders.espuki" only [ReminderList].
 
 import "preferences.espuki" only [PreferenceChange, {usual width of the tree}, {largest width of the tree}].
@@ -39,6 +37,8 @@ import "sheets_view.espuki" only [
   {button _ shown as _ sending _},
   {button _ shown as _ as _ sending _}
 ].
+
+import "panels_view.espuki" only [{sign of _}].
 
 core {opening of dialog Dialog $dialog} AppEvent {AppEvent [$openedDialog dialog]}.
 
@@ -175,26 +175,23 @@ core {favorite PageId $page in App $app} (Item of AppEvent) {
   ]
 }.
 
+# A name that opens the list with the others.
+core {
+  button U8String $title opening Dialog $dialog around (List of (Html of Never)) $shown
+} (Html of AppEvent) {
+  $button [$class "space-name", $title title, $onclick (opening of dialog dialog)] [group of shown, $span [$class "opens", $ariaHidden true] [drawing of "⌄"]]
+}.
+
 # The name of the space whose pages the tree shows, which opens the list of all of them.
 core {head of the pages of PageId? $space in App $app} (Html of AppEvent) {
   app $labels → labels.
-  opening of dialog (Dialog [$spaces nothing]) → choosing.
-  space match [
-    $none {
-      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [
-        $h2 [] (labels $workspace),
-        $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
-      ]
-    },
+  button (labels $switchSpace) opening (Dialog [$spaces nothing]) around (space match [
+    $none {[$h2 [] (labels $workspace)]},
     $some {
       (_ of (app $workspace))! $content → content.
-      $button [$class "space-name", $title (labels $switchSpace), $onclick choosing] [
-        picture of content,
-        $h2 [] (name of content in labels),
-        $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
-      ]
+      [picture of content, $h2 [] (name of content in labels)]
     }
-  ]
+  ])
 }.
 
 # @contract tree-edge
@@ -243,14 +240,9 @@ core {tree of App $app} (Html of AppEvent) {
       button (labels $closeTree) shown as "«" as ["icon", "not-small", "quiet-button"] sending (AppEvent [$preferred (PreferenceChange [$treeHidden true])])
     ],
     $div [$class "workspace-row"] [
-      $button [
-        $class "space-name",
-        $title (labels $switchWorkspace),
-        $onclick (opening of dialog (Dialog [$workspaces nothing]))
-      ] [
+      button (labels $switchWorkspace) opening (Dialog [$workspaces nothing]) around [
         workspace sign of (known $icon) named name,
-        $strong [$class "workspace-name"] name,
-        $span [$class "opens", $ariaHidden true] [drawing of "⌄"]
+        $strong [$class "workspace-name"] name
       ],
       notifications of app,
       button (labels $settings) shown as "⚙" sending (opening of dialog (settings of the workspace))

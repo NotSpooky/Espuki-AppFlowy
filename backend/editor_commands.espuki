@@ -11,8 +11,6 @@ import "preferences.espuki" only [ShortcutName].
 
 import "optionals" only [{_ has a value}].
 
-import "fonts.espuki" only [TextSize, FontName].
-
 import "icons.espuki" only [{new icon picker}].
 
 import "reminder_times.espuki" only [NamedMoment].
@@ -55,7 +53,8 @@ import "blocks.espuki" only [
   BlockContent,
   HeadingLevel,
   TextKind,
-  {image at the address _}
+  {image at the address _},
+  {_ with its _ after _}
 ].
 
 import "document.espuki" only [{around _ in _}, {_ of _}].
@@ -65,7 +64,6 @@ import "drafts.espuki".
 import "editing.espuki" only [
   {_ turning the selection into a formula},
   {_ with the formula _ at _ of _},
-  Mark,
   StyleChange,
   {_ styling the selection after _},
   {_ toggling _},
@@ -91,8 +89,8 @@ import "rich_text.espuki" only [
   {no text},
   {link to the page _},
   BackgroundColor,
-  TextColor,
-  {link to _}
+  {link to _},
+  Mark
 ].
 
 Sum [
@@ -106,14 +104,11 @@ Sum [
   $showColors Nothing,
   $showLink Nothing,
   $kind TextKind,
-  $color TextColor?,
-  $background BackgroundColor?,
+  # A color, a font, a size or a link for the selected letters, or none.
+  $style StyleChange,
   $showLetters Nothing,
-  $font FontName?,
-  $textSize TextSize?,
   $typedLink U8String,
   $acceptedLink Nothing,
-  $removedLink Nothing,
   $indent Nothing,
   $outdent Nothing,
   $undo Nothing,
@@ -237,7 +232,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $highlight {
       (styles of the selection in (draft of editor)) all {(_ $background) has a value} → isMarked.
       isMarked match [$true {nothing}, $false {BackgroundColor [$yellow nothing]}] → (BackgroundColor?) color.
-      editor after (EditorCommand [$background color]) at now
+      editor styling the selected letters after (StyleChange [$background color]) at now
     },
     $heading {
       _ → level.
@@ -259,22 +254,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       _ → kind.
       editor turning a draft with {_ making the selection kind} at now; _ and back to the text
     },
-    $color {
-      _ → color.
-      editor turning a draft with {_ styling the selection after (StyleChange [$color color])} at now; _ and back to the text
-    },
-    $background {
-      _ → color.
-      editor turning a draft with {_ styling the selection after (StyleChange [$background color])} at now; _ and back to the text
-    },
-    $font {
-      _ → font.
-      editor turning a draft with {_ styling the selection after (StyleChange [$font font])} at now; _ and back to the text
-    },
-    $textSize {
-      _ → size.
-      editor turning a draft with {_ styling the selection after (StyleChange [$size size])} at now; _ and back to the text
-    },
+    $style {editor styling the selected letters after _ at now},
     $typedLink {
       _ → typed.
       editor opening (Panel [$link typed])
@@ -286,16 +266,10 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           (link to _) match [
             # The panel stays open with what the person wrote, and says why.
             $none {editor},
-            $some {
-              _ → address.
-              editor turning a draft with {_ styling the selection after (StyleChange [$link address])} at now; _ and back to the text
-            }
+            $some {editor styling the selected letters after (StyleChange [$link _]) at now}
           ]
         }
       ]
-    },
-    $removedLink {
-      editor turning a draft with {_ styling the selection after (StyleChange [$link nothing])} at now; _ and back to the text
     },
     $indent {
       (editor turning a draft with {_ after tab back false} at now) calling the caret
@@ -385,10 +359,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       editor changing block with {
         _ with block after {
           _ → content.
-          ($outline in content) match [
-            $none {content},
-            $some {BlockContent [$outline (_ with [$depth (chosen $depth)])]}
-          ]
+          content with its $outline after {_ with [$depth (chosen $depth)]}
         }
       } at now
     },
@@ -403,24 +374,12 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     $showGallery {editor opening (images of the gallery _)},
     $typedAddress {
       _ → address.
-      ($media in (editor $panel)) match [
-        $none {
-          ($gallery in (editor $panel)) match [
-            $none {
-              ($site in (editor $panel)) match [
-                $none {editor},
-                $some {editor opening (Panel [$site (_ with [$address address, $isWrong false])])}
-              ]
-            },
-            $some {editor opening (Panel [$gallery (_ with [$address address])])}
-          ]
-        },
-        $some {editor opening (Panel [$media (_ with [$address address])])}
-      ]
+      (editor $panel) → panel.
+      panel with its $media after {_ with [$address address, $isWrong false]}; with its $gallery after {_ with [$address address, $isWrong false]}; with its $site after {_ with [$address address, $isWrong false]} → typed.
+      editor opening typed
     },
     $embedded {
       ($media in (editor $panel)) match [
-        # The panel of a gallery stays for the next image.
         $none {
           ($gallery in (editor $panel)) match [
             $none {
@@ -430,7 +389,8 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
               _ → panel.
               panel $block → block.
               (web address in (panel $address)) match [
-                $none {editor},
+                $none {editor opening (Panel [$gallery (panel with [$isWrong true])])},
+                # The panel of a gallery stays for the next image.
                 $some {
                   editor after (EditorCommand [
                     $gallery [$block block, $change (GalleryChange [$added (ImageSource [$address _])])]
@@ -445,7 +405,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
           panel $block → block.
           (web address in (panel $address)) match [
             # The panel stays open and says what an address looks like.
-            $none {editor},
+            $none {editor opening (Panel [$media (panel with [$isWrong true])])},
             $some {
               image at the address _ → image.
               editor changing block with {_ choosing [image] at block} at now
@@ -470,27 +430,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       (editor opening (no panel)) if (sized $block) is there after {
         _ with (sized $block) after {
           _ → content.
-          content match [
-            $bookmark {BlockContent [$bookmark (_ with [$isLarge (sized $isLarge)])]},
-            [
-              $written,
-              $divider,
-              $formula,
-              $image,
-              $gallery,
-              $file,
-              $video,
-              $outline,
-              $page,
-              $database,
-              $linked,
-              $columns,
-              $column,
-              $table,
-              $row,
-              $cell
-            ] {content}
-          ]
+          content with its $bookmark after {_ with [$isLarge (sized $isLarge)]}
         }
       } at now
     },
@@ -538,8 +478,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
       editor turning a draft with {_ typing emoji} at now; _ and back to the text
     },
     $linkedPage {
-      link to the page _ → address.
-      editor turning a draft with {_ styling the selection after (StyleChange [$link address])} at now; _ and back to the text
+      editor styling the selected letters after (StyleChange [$link (link to the page _)]) at now
     },
     $editedLink {
       ($linkMenu in (editor $panel)) match [
@@ -555,7 +494,7 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
         $none {editor},
         $some {
           _ → place.
-          (editor with [$selection (selection of place)]) turning a draft with {_ styling the selection after (StyleChange [$link nothing])} at now; _ and back to the text
+          (editor with [$selection (selection of place)]) styling the selected letters after (StyleChange [$link nothing]) at now
         }
       ]
     },
@@ -616,31 +555,9 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
     },
     $searched {
       _ → letters.
-      (editor $panel) match [
-        $languages {editor opening (Panel [$languages (_ with [$search letters])])},
-        $emojis {editor opening (Panel [$emojis letters])},
-        [
-          $nothing,
-          $menu,
-          $kinds,
-          $colors,
-          $letters,
-          $link,
-          $linkMenu,
-          $day,
-          $block,
-          $blockKinds,
-          $look,
-          $looks,
-          $icon,
-          $table,
-          $media,
-          $gallery,
-          $site,
-          $pastedLink,
-          $formula
-        ] {editor}
-      ]
+      editor $panel → panel.
+      panel with its $languages after {_ with [$search letters]}; with its $emojis after {letters} → found.
+      editor opening found
     },
     $showTable {editor opening (Panel [$table _])},
     $table {
@@ -651,9 +568,10 @@ core {Editor $editor after EditorCommand $command at Integer $now} Editor {
   ]
 }.
 
-# The item of a menu that Enter takes, which the arrows can move past the end.
-core {place NaturalNumber $chosen in NaturalNumber $count} NaturalNumber {
-  (count equals 0) match [$true {0}, $false {remainder of chosen divided by count}]
+core {
+  Editor $editor styling the selected letters after StyleChange $change at Integer $now
+} Editor {
+  editor turning a draft with {_ styling the selection after change} at now; _ and back to the text
 }.
 
 # The address of an image on the internet. A page of the workspace or a mail is none.
@@ -663,26 +581,9 @@ core {Editor $editor asking the site of BlockId $block} Editor {editor with [$as
 
 # The address of a block with something of another site, or an empty text.
 core {address of the site in BlockContent $content} U8String {
-  content match [
-    $bookmark {U8String of (_ $address)},
-    $video {U8String of _},
-    [
-      $written,
-      $divider,
-      $formula,
-      $image,
-      $gallery,
-      $file,
-      $outline,
-      $page,
-      $database,
-      $linked,
-      $columns,
-      $column,
-      $table,
-      $row,
-      $cell
-    ] {""}
+  ($bookmark in content) match [
+    $some {U8String of (_ $address)},
+    $none {($video in content) match [$some {U8String of _}, $none {""}]}
   ]
 }.
 

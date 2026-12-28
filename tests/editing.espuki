@@ -14,11 +14,11 @@ import "../backend/editing.espuki".
 
 import "../backend/identifiers.espuki" only [BlockId].
 
-import "../backend/rich_text.espuki".
-
 import "tools/cases.espuki".
 
 import "tools/outline.espuki".
+
+import "../backend/rich_text.espuki" only [Mark].
 
 core {bold} Mark {Mark [$bold nothing]}.
 
@@ -106,17 +106,17 @@ core {delete cases} (List of Case) {
 core {tab cases} (List of Case) {
   [
     # indent_command_test.dart, outdent_command_test.dart
-    it should "put an item inside the one before" giving (outline of ((draft "b One\nb Two|") with tab)) as "b One\n  b Two|",
-    it should "put an item after the ones inside the one before" giving (outline of ((draft "b One\n  b Two\nb Three|") with tab)) as "b One\n  b Two\n  b Three|",
-    it should "keep the first item" giving (outline of ((draft "b One|\nb Two") with tab)) as "b One|\nb Two",
-    it should "take the blocks inside along" giving (outline of ((draft "b One\nb Two|\n  b Three") with tab)) as "b One\n  b Two|\n    b Three",
-    it should "indent all the selected items" giving (outline of ((draft "b One\nb T«wo\nb Thr»ee") with tab)) as "b One\n  b T«wo\n  b Thr»ee",
-    it should "not put anything inside a heading" giving (outline of ((draft "h1 One\np Two|") with tab)) as "h1 One\np Two|",
-    it should "not indent a heading" giving (outline of ((draft "p One\nh1 Two|") with tab)) as "p One\nh1 Two|",
-    it should "take an item out" giving (outline of ((draft "b One\n  b Two|\n  b Three") with shift and tab)) as "b One\n  b Three\nb Two|",
-    it should "keep an item that is not inside another one" giving (outline of ((draft "b One|") with shift and tab)) as "b One|",
-    it should "indent the lines of code" giving (outline of ((draft "code o«ne/tw»o/three") with tab)) as "code   o«ne/  tw»o/three",
-    it should "take back the margin of the lines of code" giving (outline of ((draft "code   one/  tw|o") with shift and tab)) as "code   one/tw|o"
+    it should "put an item inside the one before" giving (outline of ((draft "b One\nb Two|") with tab back false)) as "b One\n  b Two|",
+    it should "put an item after the ones inside the one before" giving (outline of ((draft "b One\n  b Two\nb Three|") with tab back false)) as "b One\n  b Two\n  b Three|",
+    it should "keep the first item" giving (outline of ((draft "b One|\nb Two") with tab back false)) as "b One|\nb Two",
+    it should "take the blocks inside along" giving (outline of ((draft "b One\nb Two|\n  b Three") with tab back false)) as "b One\n  b Two|\n    b Three",
+    it should "indent all the selected items" giving (outline of ((draft "b One\nb T«wo\nb Thr»ee") with tab back false)) as "b One\n  b T«wo\n  b Thr»ee",
+    it should "not put anything inside a heading" giving (outline of ((draft "h1 One\np Two|") with tab back false)) as "h1 One\np Two|",
+    it should "not indent a heading" giving (outline of ((draft "p One\nh1 Two|") with tab back false)) as "p One\nh1 Two|",
+    it should "take an item out" giving (outline of ((draft "b One\n  b Two|\n  b Three") with tab back true)) as "b One\n  b Three\nb Two|",
+    it should "keep an item that is not inside another one" giving (outline of ((draft "b One|") with tab back true)) as "b One|",
+    it should "indent the lines of code" giving (outline of ((draft "code o«ne/tw»o/three") with tab back false)) as "code   o«ne/  tw»o/three",
+    it should "take back the margin of the lines of code" giving (outline of ((draft "code   one/  tw|o") with tab back true)) as "code   one/tw|o"
   ]
 }.
 

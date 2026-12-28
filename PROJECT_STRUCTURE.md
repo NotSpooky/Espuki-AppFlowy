@@ -377,6 +377,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `sites.mjs` | Previews, videos, fonts and photos of other sites, with a server of this computer in their place, and what the app refuses |
 | `failures.mjs` | The report of a failure does not have the access key for Unsplash |
 | `mentions.espuki` | Mentions, links to pages, the menus of `@`, `:`, `+` and `[[`, and the pages whose blocks come and go |
+| `panels.espuki` | What the panels of a block show of the way it looks now, and of an address that is none |
 | `pasting.espuki` | Pasted pages and Markdown |
 | `archives.espuki` | The pages, links and types in a ZIP file of Notion |
 | `workspace.espuki` | The tree, the favorites and the trash, with the results of the original |
