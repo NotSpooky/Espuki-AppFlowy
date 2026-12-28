@@ -340,6 +340,18 @@ h2, h3 { font-size: var(--letters-small); font-weight: var(--weight-medium); col
 
 .banner.problem { background: var(--back-red); position: sticky; top: 0; z-index: 3; }
 
+/* What the page says about its connection, over everything but a dialog (`words about the connection of _` in `page_view.espuki`). `ui/client.js` gives
+ * `html` the attributes. A press goes to what is below. Most interruptions end before the words show. */
+.connection { position: fixed; z-index: 9; inset-inline: var(--space-xl); inset-block-end: calc(var(--keyboard) + var(--space-xl)); display: flex; justify-content: center; pointer-events: none; }
+
+.connection > p { display: none; margin: 0; padding: var(--space-m) var(--space-xl); background: var(--back-orange); border: 1px solid var(--edge); border-radius: var(--corner-m); box-shadow: var(--shadow); }
+
+:root[data-disconnected] .connection > .lost { display: block; animation: connection-lost 0s 1.5s backwards; }
+
+:root[data-unanswered]:not([data-disconnected]) .connection > .anew { display: block; }
+
+@keyframes connection-lost { from { visibility: hidden; } }
+
 .answers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-l); margin: 20px 0 0; }
 
 .answers > button { min-height: 36px; padding: 0 var(--space-xl); border-radius: var(--corner-m); }
@@ -1073,6 +1085,8 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 /* On a small screen or with a finger, the toolbar is above the keyboard and the menus are over it. */
 @media (max-width: 720px), (pointer: coarse) {
   .toolbar { left: 0; right: 0; bottom: var(--keyboard); border-radius: 0; border-width: 1px 0 0; overflow-x: auto; overscroll-behavior-x: contain; box-shadow: none; }
+
+  .connection { inset-block-end: calc(var(--keyboard) + 58px); }
 
   .panel { left: 0; right: 0; bottom: calc(var(--keyboard) + 50px); width: auto; border-radius: var(--corner-l) var(--corner-l) 0 0; }
 

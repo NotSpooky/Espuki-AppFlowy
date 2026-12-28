@@ -849,6 +849,16 @@ core {notice of App $app} (Html of AppEvent) {
   ]
 }.
 
+# What the page says when the program does not answer, and when it had to start again and nobody knows whether the last change arrived. The words
+# are always there, and `ui/app.css` shows the right ones, since the program cannot send anything then.
+core {words about the connection of App $app} (Html of AppEvent) {
+  app $labels → labels.
+  $div [$class "connection", $role "status"] [
+    $p [$class "lost"] (labels $connectionLost),
+    $p [$class "anew"] (labels $connectionAnew)
+  ]
+}.
+
 # The reminders that came, for the messages of the system (`ui/notifier.js`), and whether the person wants them.
 # @contract system-messages
 Struct [
@@ -931,6 +941,7 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
         $damaged {message (labels $cannotOpenPage) with (_ $problem) in app}
       ]
     ],
+    words about the connection of app,
     dialog of app,
     media of app,
     system messages in app,

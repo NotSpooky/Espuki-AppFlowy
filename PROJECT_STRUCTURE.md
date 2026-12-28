@@ -116,7 +116,8 @@ starts empty, and its program sends `$started` itself.
 
 In a browser, `ui/client.js` notices when the program does not answer for some seconds, also when the connection stays open. The page
 connects again and gives the program what it does not have yet, each thing once. Meanwhile `html` has the attribute
-`data-disconnected`, which no style shows yet. All of this is in `connect`. The window only uses `openPage`, since its messages go
+`data-disconnected`, and the page says so at its lower edge. When it could not go on and nobody knows whether the last change arrived,
+`html` has `data-unanswered`, and the page asks the person to look (`words about the connection of _` in `page_view.espuki`, shown by `ui/app.css`). All of this is in `connect`. The window only uses `openPage`, since its messages go
 through pipes to a program of its own: when that program ends, `ui/main.js` says so, and it can work as long as it needs.
 
 ## The search

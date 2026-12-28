@@ -1360,6 +1360,33 @@ const tests = {
     assert.deepEqual(await movements({ ...PHONE, isStill: true }, small), []);
   },
 
+  async 'should say that the program does not answer until it does, and that a page started again, with nothing in the way of a press'(open, again, app) {
+    for (const options of [{}, PHONE]) {
+      const page = await open(options);
+      const said = () => page.run("[...document.querySelectorAll('.connection > p')].filter((node) => node.checkVisibility({ visibilityProperty: true })).map((node) => node.className)");
+      assert.deepEqual(await said(), []);
+      await page.click('css=.tail');
+      process.kill(app().pid, 'SIGSTOP');
+      try {
+        await page.type('While it is away');
+        for (const end = Date.now() + 20_000; (await said()).length === 0 && Date.now() < end;) await page.pause(100);
+        assert.deepEqual(await said(), ['lost']);
+        const box = await page.first('.connection > .lost');
+        const { width, height } = await page.run('({ width: innerWidth, height: innerHeight })');
+        assert(box.left >= 0 && box.right <= width && box.bottom < height, JSON.stringify(box));
+        assert.equal(await page.run(`document.elementFromPoint(${box.x}, ${box.y}).closest('.connection')`), null);
+      } finally {
+        process.kill(app().pid, 'SIGCONT');
+      }
+      for (const end = Date.now() + 20_000; (await said()).length > 0 && Date.now() < end;) await page.pause(100);
+      assert.deepEqual(await said(), []);
+      assert((await page.blocks()).some((text) => text.includes('While it is away')));
+      await page.run("document.documentElement.setAttribute('data-unanswered', '')");
+      assert.deepEqual(await said(), ['anew']);
+      await page.close();
+    }
+  },
+
   async 'should have the toolbar at the bottom and rows as cards on a phone'(open) {
     const desk = await open();
     await desk.add(DOCUMENT, 'Words');
@@ -1408,7 +1435,7 @@ try {
       app = await start(folder);
     };
     try {
-      await test(open, again);
+      await test(open, again, () => app);
       assert.deepEqual(pages.flatMap(({ problems }) => problems), [], 'The browser found something wrong.');
       console.log(`passed ${name}`);
     } catch (problem) {
