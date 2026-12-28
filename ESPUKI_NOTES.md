@@ -119,6 +119,9 @@ most expensive ones come first in each section. Each note says what the app need
 - **The same function in two modules of the library.** "files" and "programs" both have `(Result of Nothing or SystemError)
   $first and then (Result of Nothing or SystemError) $second`. A file that imports it from both gets "matches several
   functions equally well". One of them could import the other.
+- **An import that a diff lacks twice (`a5b720f`).** A diff that used a new function of `lists.espuki` with two types of items needed its
+  import. The tool wanted to add `{_ with _ where _ is _}, {_ with _ where _ is _}` in one statement, which it cannot read, and
+  ended with an assertion. The diff works with an `add import` of its own.
 - **Unused functions in imported files.** `espuki build` does not report them. `espuki search backend/browser.espuki
   is:unused` does, among the ones of the libraries.
 - **The proofs of a build.** `espuki build` takes 20 seconds for this app and 4 with `--without-proofs`, so the tests use

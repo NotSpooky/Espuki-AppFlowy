@@ -4,7 +4,7 @@ import "texts" only [{trimmed _}].
 
 import "../../backend/table_changes.espuki" only [{cell with _ in _}].
 
-import "../../backend/conversions.espuki" only [RowTimes, {cell in _ for _}, {text of _ with _ in _}, Field, {names in _}].
+import "../../backend/conversions.espuki" only [RowTimes, {cell in _ for _}, Field, {names in _}].
 
 import "../../backend/media.espuki" only [{new file _ as _ after _}, MediaType].
 
@@ -21,6 +21,10 @@ import "../../backend/identifiers.espuki".
 import "../../backend/moments.espuki" only [{moment of _}, DateFormat, Moment, TimeFormat].
 
 import "algorithms" only [{_ starts with _}].
+
+import "../../backend/arranging.espuki" only [{text of _ in _ of _}].
+
+import "../../backend/table_editor.espuki" only [{main view of _}].
 
 core {test names} Names {names from "0123456789abcdef"}.
 
@@ -185,13 +189,9 @@ core {original board} Database {
   ]
 }.
 
-core {text of RowId $row and FieldId $field in Database $database} U8String {
-  text of row with ((row row of database)! $times) in ((field field of database)! $column)
-}.
+core {text of RowId $row and FieldId $field in Database $database} U8String {text of row in ((field field of database)! $column) of database}.
 
 core {(List of RowId) $rows in field NaturalNumber $place of Database $database} U8String {rows map {text of _ and (field place) in database}; separated by ","}.
-
-core {main view of Database $database} View {(database $views) at 0}.
 
 # The database with other settings in its view.
 core {
