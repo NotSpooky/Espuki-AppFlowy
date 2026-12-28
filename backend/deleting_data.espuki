@@ -1,9 +1,14 @@
 # Deletes the files of a workspace. It only deletes files with a name of the app in the four folders of a workspace, and then the
 # folders that are empty. So a file of somebody else stays, and the folder with it, and so does each link, also one with a name
 # of the app or in the place of a folder. The library has nothing that lists a folder, so the program `ls` of the system does it.
-import "lists.espuki" only [{_ without the empty ones}, {_ without the _}, {rest of _}].
+import "loops" only [
+  {for each of _ starting with _ do _},
+  {for each of _ starting with _ until a failure of _ do _}
+].
 
-import "results" only [{failed with _}].
+import "lists.espuki" only [{_ without the empty ones}, {_ without the _}].
+
+import "results" only [{failed with _}, {_ then _}].
 
 import "files.espuki".
 
@@ -160,17 +165,15 @@ core {
 
 core {found U8String $names} (Result of (U8String?) or U8String) {[$succeeded names]}.
 
-core {first problem of SaveResult $before and SaveResult $after} SaveResult {before match [$failed {before}, $saved {after}]}.
+core {
+  first problem of (Result of Nothing or U8String) $before and (Result of Nothing or U8String) $after
+} (Result of Nothing or U8String) {before match [$failed {before}, $succeeded {after}]}.
 
-shell {forget all of (List of KeptFile) $files} SaveResult {
-  (first of files) match [
-    $none {saved},
-    $some {
-      forget _ → forgotten.
-      forget all of (rest of files) → others.
-      first problem of forgotten and others
-    }
-  ]
+shell {forget all of (List of KeptFile) $files} (Result of Nothing or U8String) {
+  for each of files starting with (saved) do {
+    _ → step.
+    first problem of (step $accumulated) and (forget (step $item))
+  }
 }.
 
 # What is in a folder, or nothing when it is not there.
@@ -187,39 +190,27 @@ shell {names in KeptFile $place} (Result of (U8String?) or U8String) {
   ]
 }.
 
-shell {empty (List of FolderPart) $parts of DataFolder $folder} SaveResult {
-  (first of parts) match [
-    $none {saved},
-    $some {
-      _ → part.
-      names in (part of folder); match [
-        $failed {failure _},
-        $succeeded {
-          _ match [
-            # The folder is not there, maybe because it went away before the computer stopped.
-            $none {saved},
-            $some {forget all of (files of part in folder among _)}
-          ]
-        }
-      ] → emptied.
+shell {empty (List of FolderPart) $parts of DataFolder $folder} (Result of Nothing or U8String) {
+  for each of parts starting with (nothing) until a failure of U8String do {
+    _ $item → part.
+    names in (part of folder); then {
+      _ match [
+        # The folder is not there, maybe because it went away before the computer stopped.
+        $none {saved},
+        $some {forget all of (files of part in folder among _)}
+      ]
+    }; then {
       # The folder of a part goes when nothing else is there. The one of the workspace goes at the end.
-      (emptied is saved) match [$true {delete the empty folder (part of folder)}, $false {nothing}].
-      emptied match [$failed {emptied}, $saved {empty (rest of parts) of folder}]
+      delete the empty folder (part of folder).
+      saved
     }
-  ]
+  }
 }.
 
-core {SaveResult $result is saved} Boolean {
-  result match [
-    $saved {true},
-    $failed {false because "the question is only whether it was saved"}
-  ]
-}.
-
-core {deletion after SaveResult $emptied with U8String? $left} Deletion {
+core {deletion after (Result of Nothing or U8String) $emptied with U8String? $left} Deletion {
   emptied match [
     $failed {Deletion [$failed _]},
-    $saved {
+    $succeeded {
       left match [
         $none {Deletion [$deleted nothing]},
         $some {Deletion [$others ((_ split by "\n") without the empty ones)]}

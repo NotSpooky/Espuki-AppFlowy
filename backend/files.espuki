@@ -5,6 +5,8 @@
 # A whole file goes to a new one first, which then takes the place of the old one in one step, after the disk has it. So
 # a crash or a full disk leaves the old file or the new one (`replace file _ with _` of the library). A change is a line at the end of a file. When only a part of
 # the line gets there, the reader leaves it out (`kept.espuki`), and the next save writes the whole file.
+import "loops" only [{for each of _ do _}].
+
 import "files" only [
   {_ and then _},
   {sync the folder _ to the disk},
@@ -12,7 +14,7 @@ import "files" only [
   {folder of _}
 ].
 
-import "results" only [{failed because _}, {failed with _}, {succeeded with _}].
+import "results" only [{failed because _}, {failed with _}, {succeeded with _}, {_ then _}].
 
 import "c".
 
@@ -33,8 +35,6 @@ import "streams" only [
   {utf8 bytes of _},
   {write _ to _}
 ].
-
-import "lists.espuki" only [{rest of _}].
 
 core {file system} CLibrary {
   CLibrary [$name "c", $headers ["stdio.h", "unistd.h", "sys/stat.h", "sys/file.h"]]
@@ -69,24 +69,9 @@ core {content (byte list) $bytes} FileContent {
 
 core {file path KeptFile $file} FilePath {FilePath of (path of file)}.
 
-input {read KeptFile $file} (Result of FileContent) {
-  open file (file path file) to read; match [
-    $failed {readable FileContent as (content _)},
-    $succeeded {
-      _ → stream.
-      all bytes of stream → bytes.
-      close stream; match [
-        $failed {readable FileContent as (content _)},
-        $succeeded {
-          bytes match [
-            $failed {readable FileContent as (content _)},
-            $succeeded {readable FileContent as (content _)}
-          ]
-        }
-      ]
-    }
-  ]
-}.
+core {content (Result of (byte list) or SystemError) $read} FileContent {read match [$failed {content _}, $succeeded {content _}]}.
+
+shell {content of KeptFile $file} FileContent {content (all the bytes of file)}.
 
 # The names of the files in a folder of the app that this app did not make are of no interest, so there is no list of
 # files: the workspace knows its pages.
@@ -129,52 +114,47 @@ core {(Result of integer32) $result is success} Boolean {
 
 # --- Writing ---
 
-Sum [$saved Nothing, $failed U8String] → SaveResult.
+core {saved} (Result of Nothing or U8String) {[$succeeded nothing]}.
 
-core {saved} SaveResult {SaveResult [$saved nothing]}.
+# A result with the problem in words, as the person gets it.
+core {(Result of (Type $value) or SystemError) $result in words} (Result of value or U8String) {result match [$failed {[$failed (message of _)]}, $succeeded {[$succeeded _]}]}.
 
-core {failure U8String $problem} SaveResult {SaveResult [$failed problem]}.
+core {(Result of (Type $value)) $result in words} (Result of value or U8String) {result match [$failed {[$failed (_ $message)]}, $succeeded {[$succeeded _]}]}.
 
-core {save failure SystemError $problem} SaveResult {failure (message of problem)}.
-
-core {refusal to U8String $action KeptFile $file} SaveResult {
-  SaveResult [
+core {refusal to U8String $action KeptFile $file} (Result of Nothing or U8String) {
+  [
     $failed (["The system refused to ", action, " ", path of file, "."] separated by "")
   ]
 }.
 
-core {refusal to U8String $action KeptFile $file because U8String $reason} SaveResult {
-  SaveResult [
+core {refusal to U8String $action KeptFile $file because U8String $reason} (Result of Nothing or U8String) {
+  [
     $failed (["The system refused to ", action, " ", path of file, ": ", reason] separated by "")
   ]
 }.
 
-core {save (Result of Nothing or SystemError) $result} SaveResult {result match [$failed {save failure _}, $succeeded {saved}]}.
+core {U8String $action of KeptFile $file after (Result of integer32) $answer} (Result of Nothing or U8String) {(answer is success) match [$true {saved}, $false {refusal to action file}]}.
 
 # Writes some text to a stream and closes it, also when the write fails.
-shell {put U8String $text in SystemStream $stream} SaveResult {put the bytes (utf8 bytes of text) in stream}.
+shell {put U8String $text in SystemStream $stream} (Result of Nothing or U8String) {put the bytes (utf8 bytes of text) in stream}.
 
 # Writes some bytes to a stream and closes it, also when the write fails.
-shell {put the bytes (byte list) $bytes in SystemStream $stream} SaveResult {
+shell {put the bytes (byte list) $bytes in SystemStream $stream} (Result of Nothing or U8String) {
   write bytes to stream → written.
   close stream → closed.
-  written match [
-    $failed {save failure _},
-    $succeeded {closed match [$failed {save failure _}, $succeeded {saved}]}
-  ]
+  (written and then closed) in words
 }.
 
 # A part of a file that is arriving. The first one starts it again.
-shell {receive (byte list) $bytes as the first Boolean $isFirst in KeptFile $file} SaveResult {
+shell {receive (byte list) $bytes as the first Boolean $isFirst in KeptFile $file} (Result of Nothing or U8String) {
   isFirst match [
     $true {open file (file path file) to write},
     $false {open file (file path file) to append}
-  ]; match [$failed {save failure _}, $succeeded {put the bytes bytes in _}]
+  ]; _ in words; then {put the bytes bytes in _}
 }.
 
-core {bytes or a problem (Result of (byte list) or SystemError) $read} (Result of (byte list)) {read match [$failed {[$failed (error of _)]}, $succeeded {[$succeeded _]}]}.
-
-core {no bytes because SystemError $problem} (Result of (byte list)) {[$failed (error of problem)]}.
+# The whole of a new file, which is on the disk when this ends.
+shell {keep (byte list) $bytes in KeptFile $file} (Result of Nothing or U8String) {receive bytes as the first true in file; then {flush file}}.
 
 # A part of a file, and how many bytes the whole file has.
 Struct [$bytes (byte list), $size NaturalNumber] → FileRange.
@@ -202,13 +182,14 @@ input {
   part of a file with (read got of natural8 at memory) of size after the ways end and place
 }.
 
-input {read bytes of KeptFile $file} (Result of (byte list)) {
+input {all the bytes of KeptFile $file} (Result of (byte list) or SystemError) {
   open file (file path file) to read; match [
-    $failed {no bytes because _},
+    $failed {failed with _},
     $succeeded {
       _ → stream.
       all bytes of stream → bytes.
-      close stream; match [$failed {no bytes because _}, $succeeded {bytes or a problem bytes}]
+      close stream → closed.
+      closed then {bytes}
     }
   ]
 }.
@@ -238,20 +219,15 @@ input {read NaturalNumber $count bytes of KeptFile $file from NaturalNumber $sta
 }.
 
 # Adds a line at the end of a file that exists.
-shell {add U8String $line to KeptFile $file} SaveResult {
-  open file (file path file) to append; match [$failed {save failure _}, $succeeded {put line in _}]
-}.
+shell {add U8String $line to KeptFile $file} (Result of Nothing or U8String) {open file (file path file) to append; _ in words; then {put line in _}}.
 
 core {new version of KeptFile $file} KeptFile {file with [$name ((file $name) joined with ".new")]}.
 
 # Makes an empty file, and never takes the place of one that is there (`x`).
-shell {create KeptFile $file} SaveResult {
+shell {create KeptFile $file} (Result of Nothing or U8String) {
   file handle of (path of file) as "wxe"; match [
     $failed {refusal to "create" file because (_ $message)},
-    $succeeded {
-      ended handle _ → closing.
-      (closing is success) match [$true {saved}, $false {refusal to "close" file}]
-    }
+    $succeeded {"close" of file after (ended handle _)}
   ]
 }.
 
@@ -283,58 +259,36 @@ input {file made private U8String $path} (Result of integer32) {
 }.
 
 # Puts a secret in a new file, which nobody else can read, also before the secret is there.
-shell {keep the secret U8String $text in KeptFile $file} SaveResult {
+shell {keep the secret U8String $text in KeptFile $file} (Result of Nothing or U8String) {
   hide text in error messages.
-  (forget file) match [
-    $failed {failure _},
-    $saved {
-      (create file) match [
-        $failed {failure _},
-        $saved {
-          (file made private (path of file)) → privacy.
-          (privacy is success) match [
-            $false {refusal to "protect" file},
-            $true {
-              (receive (utf8 bytes of text) as the first true in file) match [$failed {failure _}, $saved {flush file}]
-            }
-          ]
-        }
-      ]
-    }
-  ]
+  forget file; then {create file}; then {"protect" of file after (file made private (path of file))}; then {keep (utf8 bytes of text) in file}
 }.
 
 # Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
-shell {flush KeptFile $file} SaveResult {
-  open file (file path file) to read; match [
-    $failed {save failure _},
-    $succeeded {
-      _ → opened.
-      sync opened to the disk → synced.
-      close opened → closed.
-      save (synced and then closed)
-    }
-  ]
+shell {flush KeptFile $file} (Result of Nothing or U8String) {
+  open file (file path file) to read; _ in words; then {
+    _ → opened.
+    sync opened to the disk → synced.
+    close opened → closed.
+    (synced and then closed) in words
+  }
 }.
 
 # Gives a file another name, as one step. It takes the place of a file with that name.
-shell {rename KeptFile $file to KeptFile $other} SaveResult {
-  move file (file path file) over (file path other); match [
-    $failed {save failure _},
-    $succeeded {save (sync the folder (folder of (file path other)) to the disk)}
-  ]
+shell {rename KeptFile $file to KeptFile $other} (Result of Nothing or U8String) {
+  move file (file path file) over (file path other); then {sync the folder (folder of (file path other)) to the disk}; _ in words
 }.
 
 # Puts a text in a file in the place of what it has, as one step. The new file always has the same name, so one that a crash
 # leaves goes away with the next save. No other program writes there, since this one has the folder for itself.
-shell {save U8String $text in KeptFile $file} SaveResult {
-  save (replace file (file path file) with text through (file path (new version of file)))
+shell {save U8String $text in KeptFile $file} (Result of Nothing or U8String) {
+  (replace file (file path file) with text through (file path (new version of file))) in words
 }.
 
-core {deletion FileContent $refusal} SaveResult {refusal match [[$missing, $text] {saved}, $problem {failure _}]}.
+core {deletion FileContent $refusal} (Result of Nothing or U8String) {refusal match [[$missing, $text] {saved}, $problem {[$failed _]}]}.
 
 # Deletes a file. One that does not exist is what the caller wants.
-shell {forget KeptFile $file} SaveResult {
+shell {forget KeptFile $file} (Result of Nothing or U8String) {
   delete file (file path file); match [$succeeded {saved}, $failed {deletion (content _)}]
 }.
 
@@ -347,13 +301,7 @@ core {folders down to U8String $path} (List of U8String) {
 
 # Makes some folders. The system refuses the ones that exist, and the first save says when one is really missing.
 shell {make the folders (List of U8String) $folders} Nothing {
-  (first of folders) match [
-    $none {nothing},
-    $some {
-      (made folder _) match [$failed {throw (_ $message)}, $succeeded {nothing}].
-      make the folders (rest of folders)
-    }
-  ]
+  for each of folders do {made folder _; match [$failed {throw (_ $message)}, $succeeded {nothing}]}
 }.
 
 # Deletes a folder without anything in it. The system refuses one that has something, and a link, and those stay.

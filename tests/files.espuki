@@ -20,20 +20,15 @@ core {file U8String $name in DataFolder $folder} KeptFile {KeptFile [$folder fol
 
 core {file on a full disk} KeptFile {KeptFile [$folder (data folder at "/dev")!, $name "full"]}.
 
-core {said SaveResult $result} U8String {
+core {said (Result of Nothing or U8String) $result} U8String {
   result match [
-    $saved {"saved"},
+    $succeeded {"saved"},
     $failed {"failed" because "the case only looks at the kind of the answer"}
   ]
 }.
 
-core {said (Result of FileContent) $result} U8String {
-  result match [
-    $failed {"invalid" because "the case only looks at the kind of the answer"},
-    $succeeded {
-      _ match [$missing {"missing"}, $text {"text " joined with _}, $problem {"problem"}]
-    }
-  ]
+core {said FileContent $content} U8String {
+  content match [$missing {"missing"}, $text {"text " joined with _}, $problem {"problem"}]
 }.
 
 core {said Claim $claim} U8String {claim match [$ours {"ours"}, $taken {"taken"}, $refused {"refused"}]}.
@@ -43,13 +38,13 @@ shell {main} Nothing {
   claim the folder folder → first.
   claim the folder folder → second.
   forget (file "a" in folder) → cleaned.
-  read (file "a" in folder) → before.
+  content of (file "a" in folder) → before.
   save "one\n" in (file "a" in folder) → written.
   add "two\n" to (file "a" in folder) → added.
-  read (file "a" in folder) → both.
+  content of (file "a" in folder) → both.
   save "three\n" in (file "a" in folder) → replaced.
-  read (file "a" in folder) → after.
-  read (file "a.new" in folder) → fresh.
+  content of (file "a" in folder) → after.
+  content of (file "a.new" in folder) → fresh.
   add "more" to (file on a full disk) → full.
   save "x" in (file "missing/a" in folder) → lost.
   forget (file "a" in folder) → gone.
@@ -58,7 +53,7 @@ shell {main} Nothing {
 }.
 
 core {
-  cases for claims Claim $first and Claim $second reads (Sum [$failed ValidationError, $succeeded FileContent]) $before and (Sum [$failed ValidationError, $succeeded FileContent]) $both and (Sum [$failed ValidationError, $succeeded FileContent]) $after and (Sum [$failed ValidationError, $succeeded FileContent]) $fresh saves SaveResult $cleaned and SaveResult $written and SaveResult $added and SaveResult $replaced and SaveResult $full and SaveResult $lost and SaveResult $gone and SaveResult $again
+  cases for claims Claim $first and Claim $second reads FileContent $before and FileContent $both and FileContent $after and FileContent $fresh saves (Result of Nothing or U8String) $cleaned and (Result of Nothing or U8String) $written and (Result of Nothing or U8String) $added and (Result of Nothing or U8String) $replaced and (Result of Nothing or U8String) $full and (Result of Nothing or U8String) $lost and (Result of Nothing or U8String) $gone and (Result of Nothing or U8String) $again
 } (List of Case) {
   [
     it should "claim a folder" giving (said first) as "ours",

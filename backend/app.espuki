@@ -4,6 +4,11 @@
 # Only one page at a time works on the workspace. The pages of one program share a queue with the number of the page that
 # has it, and a page that another one took it from says so. The queue (`$owner`) always has one value, and a page that does
 # something keeps it until it ends, so nothing of two pages mixes. Between programs, the folder has a lock.
+import "loops" only [
+  {for each of _ do _},
+  {for each of _ starting with _ until a failure of _ do _}
+].
+
 import "json_values.espuki" only [{json from _}].
 
 import "site_answers.espuki" only [{letters of the key in _}, {key _ from its file}, RequestSecret].
@@ -16,7 +21,6 @@ import "desktop.espuki" only [
   {ask the first of _},
   {programs for _},
   {programs for a folder with the title _},
-  DesktopMessage,
   DesktopAnswer
 ].
 
@@ -102,7 +106,6 @@ import "files.espuki".
 import "identifiers.espuki" only [
   WorkspaceId,
   RowPage,
-  {whole page _},
   PageSpot,
   BlockPlace,
   Names,
@@ -120,7 +123,8 @@ import "kept.espuki" only [
   {document in the file _},
   {the file _ holds a database},
   {whole file of _},
-  {workspace in the file _}
+  {workspace in the file _},
+  {page in the file _}
 ].
 
 import "moments.espuki" only [Moment].
@@ -164,48 +168,31 @@ core {names from the bytes (List of (Bounded [$minimum 0, $maximum 255])) $bytes
 
 # --- Tasks ---
 
-# The app after some tasks, or why one of them failed.
-Sum [$done App, $failed U8String] → TaskResult.
-
-core {done App $app} TaskResult {TaskResult [$done app]}.
-
-core {failed U8String $problem} TaskResult {TaskResult [$failed problem]}.
+core {done App $app} (Result of App or U8String) {[$succeeded app]}.
 
 # The text of the file of a page, or why there is none.
-core {text of a page in (Result of FileContent) $read} (Result of U8String or U8String) {
-  read match [
-    $failed {[$failed (_ $message)]},
-    $succeeded {
-      _ match [
-        $missing {[$failed "The file of the page is not there."]},
-        $problem {[$failed _]},
-        $text {[$succeeded _]}
-      ]
-    }
+core {text of a page in FileContent $content} (Result of U8String or U8String) {
+  content match [
+    $missing {[$failed "The file of the page is not there."]},
+    $problem {[$failed _]},
+    $text {[$succeeded _]}
   ]
 }.
 
 core {
-  App $app with the file of PageId $page having (Result of FileContent) $read at Moment $now
+  App $app with the file of PageId $page having FileContent $content at Moment $now
 } App {
-  (text of a page in read) match [
+  (text of a page in content) match [
     $failed {app without the file of page because _},
     $succeeded {app with the file of page having _ at now}
   ]
 }.
 
-core {
-  App $app with the document of RowPage $row having (Result of FileContent) $read
-} App {
-  read match [
-    $failed {app without the document of row because (_ $message)},
-    $succeeded {
-      _ match [
-        $missing {app with the document of row having nothing},
-        $problem {app without the document of row because _},
-        $text {app with the document of row having _}
-      ]
-    }
+core {App $app with the document of RowPage $row having FileContent $content} App {
+  content match [
+    $missing {app with the document of row having nothing},
+    $problem {app without the document of row because _},
+    $text {app with the document of row having _}
   ]
 }.
 
@@ -214,91 +201,51 @@ Struct [$text U8String, $rows (List of RowId), $names Names] → CopiedFile.
 
 # The copy of a file, or why there is none. Blocks get names of their own, and rows keep theirs, because a link to a row also
 # has the page of its database.
-core {
-  copy of the file (Result of FileContent) $read for CopiedPage $copied with Names $names
-} (Result of CopiedFile) {
-  read match [
-    $failed {[$failed _]},
-    $succeeded {
-      _ match [
-        $missing {(failed because "The file of the page is not there.")},
-        $problem {(failed because _)},
-        $text {
-          _ → text.
-          (the file text holds a database) match [
-            $true {
-              (database in the file text) match [
-                $damaged {(failed because _)},
-                $kept {
-                  _ $value → database.
-                  database linking to (copied $copy) and not to (copied $page) → own.
-                  [
-                    $succeeded (CopiedFile [
-                      $text ((own equals database) match [$true {text}, $false {(whole file of own) $text}]),
-                      $rows (rows with documents in database),
-                      $names names
-                    ])
-                  ]
-                }
-              ]
-            },
-            $false {
-              (document in the file text) match [
-                $damaged {(failed because _)},
-                $kept {
-                  copies of (trees of (_ $value)) with names → made.
-                  [
-                    $succeeded (CopiedFile [
-                      $text ((whole file of (document of (made $trees))!) $text),
-                      $rows [],
-                      $names (made $names)
-                    ])
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    }
-  ]
+core {copy of the file FileContent $content for CopiedPage $copied with Names $names} (Result of CopiedFile or U8String) {
+  text of a page in content; then {
+    _ → text.
+    (page in the file text) match [
+      $damaged {[$failed _]},
+      $database {
+        _ → database.
+        database linking to (copied $copy) and not to (copied $page) → own.
+        [
+          $succeeded (CopiedFile [
+            $text ((own equals database) match [$true {text}, $false {(whole file of own) $text}]),
+            $rows (rows with documents in database),
+            $names names
+          ])
+        ]
+      },
+      $document {
+        copies of (trees of _) with names → made.
+        [
+          $succeeded (CopiedFile [
+            $text ((whole file of (document of (made $trees))!) $text),
+            $rows [],
+            $names (made $names)
+          ])
+        ]
+      }
+    ] → (Result of CopiedFile or U8String) result.
+    result
+  }
 }.
-
-core {result of App $app after SaveResult $result} TaskResult {result match [$saved {done app}, $failed {failed _}]}.
 
 core {names for the copy PageId $copy} Names {names from (U8String of copy)}.
 
 core {RowId $row of the page PageId $page} RowPage {RowPage [$page page, $row row]}.
 
-core {(Result of FileContent) $read is missing} Boolean {
-  read match [
-    $failed {false because "a file that nobody can read is there"},
-    $succeeded {_ match [$missing {true}, [$text, $problem] {false}]}
-  ]
-}.
+core {FileContent $content is missing} Boolean {content match [$missing {true}, [$text, $problem] {false}]}.
 
-# Reads the databases that the open ones link to, one after another. Each one is known after that, also when nobody can read
-# it, so this ends.
-shell {App $app reading its related databases in DataFolder $folder at Moment $now} App {
-  (first of (related pages to read in app)) match [
+# Reads the files that the open page misses, one after another. Each one is known after that, also when nobody can read it, so this ends.
+shell {App $app reading what it misses in DataFolder $folder at Moment $now} App {
+  (first missing file of app) match [
     $none {app},
     $some {
-      _ → page.
-      text of a page in (read (file for (file of page) in folder)) → content.
-      (app with the related file of page having content at now) reading its related databases in folder at now
-    }
-  ]
-}.
-
-# Reads the documents with the blocks that the open one names, one after another. Each block is known after that, also when
-# nobody can read it, so this ends.
-shell {App $app reading the blocks that its document names in DataFolder $folder} App {
-  (first of (blocks to read in app)) match [
-    $none {app},
-    $some {
-      _ → place.
-      text of a page in (read (file for (file of place) in folder)) → content.
-      (app with the document around place having content) reading the blocks that its document names in folder
+      _ → missing.
+      text of a page in (content of (file for (file of missing) in folder)) → text.
+      (app with missing having text at now) reading what it misses in folder at now
     }
   ]
 }.
@@ -307,28 +254,22 @@ shell {App $app reading the blocks that its document names in DataFolder $folder
 # when the app stopped right before it saved it.
 shell {
   App $app copying the rows (List of RowId) $rows for CopiedPage $copied with Names $names in DataFolder $folder at Moment $now
-} TaskResult {
+} (Result of App or U8String) {
   (first of rows) match [
     $none {done app},
     $some {
       _ → row.
-      read (file for (file of (row of the page (copied $page))) in folder) → content.
+      content of (file for (file of (row of the page (copied $page))) in folder) → content.
       (content is missing) match [
         $true {app copying the rows (rest of rows) for copied with names in folder at now},
         $false {
-          copy of the file content for copied with names; match [
-            $failed {failed (_ $message)},
-            $succeeded {
-              _ → made.
-              row of the page (copied $copy) → place.
-              (save (made $text) in (file for (file of place) in folder)) match [
-                $failed {failed _},
-                $saved {
-                  (app with the reminders of the file (made $text) of (file of place) at now) copying the rows (rest of rows) for copied with (made $names) in folder at now
-                }
-              ]
+          copy of the file content for copied with names; then {
+            _ → made.
+            file of (row of the page (copied $copy)) → place.
+            save (made $text) in (file for place in folder); then {
+              (app with the reminders of the file (made $text) of place at now) copying the rows (rest of rows) for copied with (made $names) in folder at now
             }
-          ]
+          }
         }
       ]
     }
@@ -337,75 +278,60 @@ shell {
 
 shell {
   App $app copying (List of CopiedPage) $pages in DataFolder $folder at Moment $now
-} TaskResult {
-  (first of pages) match [
-    $none {done app},
-    $some {
-      _ → copied.
-      copied $copy → copy.
-      copy of the file (read (file for (file of (copied $page)) in folder)) for copied with (names for the copy copy); match [
-        $failed {failed (_ $message)},
-        $succeeded {
-          _ → made.
-          (app copying the rows (made $rows) for copied with (made $names) in folder at now) match [
-            $failed {failed _},
-            $done {
-              _ → next.
-              (save (made $text) in (file for (file of copy) in folder)) match [
-                $failed {failed _},
-                $saved {
-                  (next with the reminders of the file (made $text) of (file of (whole page copy)) at now) copying (rest of pages) in folder at now
-                }
-              ]
-            }
-          ]
-        }
-      ]
+} (Result of App or U8String) {
+  for each of pages starting with app until a failure of U8String do {
+    _ → step.
+    step $item → copied.
+    file of (copied $copy) → place.
+    copy of the file (content of (file for (file of (copied $page)) in folder)) for copied with (names for the copy (copied $copy)); then {
+      _ → made.
+      (step $accumulated) copying the rows (made $rows) for copied with (made $names) in folder at now; then {
+        _ → next.
+        save (made $text) in (file for place in folder); then {done (next with the reminders of the file (made $text) of place at now)}
+      }
     }
-  ]
+  }
 }.
 
 shell {
   App $app doing Task $task in Home $home on (Page of AppEvent) $browser at Moment $now
-} TaskResult {
+} (Result of App or U8String) {
   home $folder → folder.
   task match [
     $create {
       _ → created.
-      result of (app with the reminders of the file (created $text) of (file of (whole page (created $page))) at now) after (save (created $text) in (file for (file of (created $page)) in folder))
+      file of (created $page) → place.
+      save (created $text) in (file for place in folder); then {done (app with the reminders of the file (created $text) of place at now)}
     },
     $createRow {
       _ → created.
-      result of (app with the reminders of the file (created $text) of (file of (created $row)) at now) after (save (created $text) in (file for (file of (created $row)) in folder))
+      file of (created $row) → place.
+      save (created $text) in (file for place in folder); then {done (app with the reminders of the file (created $text) of place at now)}
     },
     $copy {app copying _ in folder at now},
     $read {
       _ → spot.
-      app with the file of (page of spot) having (read (file for (file of (page of spot)) in folder)) at now; _ naming its views → opened.
-      done (((((opened reading its related databases in folder at now) at the view of the tree at now) reading the blocks that its document names in folder) at spot) finding the reminders of (only (file of spot)) at now)
+      app with the file of (page of spot) having (content of (file for (file of spot) in folder)) at now; _ naming its views; _ reading what it misses in folder at now → opened.
+      done (((opened at the view of the tree at now) at spot) finding the reminders of (only (file of spot)) at now)
     },
-    $readDatabase {
-      _ → next.
-      text of a page in (read (file for (file of next) in folder)) → content.
-      done ((((app with the database of next having content at now) reading its related databases in folder at now) with the views of its blocks at now) finding the reminders of (only (file of (whole page next))) at now)
+    $readMissing {
+      done ((app reading what it misses in folder at now) with the views of its blocks at now)
     },
-    $readRelated {
-      done ((app reading its related databases in folder at now) with the views of its blocks at now)
-    },
-    $readNamed {done (app reading the blocks that its document names in folder)},
     $readRow {
       _ → spot.
-      done ((((app with the document of (row of spot) having (read (file for (file of (row of spot)) in folder))) reading the blocks that its document names in folder) at the block of spot) finding the reminders of (only (file of (row of spot))) at now)
+      file of (row of spot) → place.
+      (app with the document of (row of spot) having (content of (file for place in folder))) reading what it misses in folder at now → opened.
+      done ((opened at the block of spot) finding the reminders of (only place) at now)
     },
     $forget {
       forget the pages _ in folder.
       done app
     },
     $forgetRows {
-      forget the rows _ in folder.
+      for each of _ do {clean (file for (file of _) in folder)}.
       done app
     },
-    $flush {result of app after (flush all of _ in folder)},
+    $flush {flush all of _ in folder; then {done app}},
     $flushLater {
       async {
         wait (time before a flush) milliseconds.
@@ -423,21 +349,11 @@ shell {
     },
     $receive {
       _ → part.
-      result of app after (receive (part $bytes) as the first (part $isFirst) in (arriving file in folder))
+      receive (part $bytes) as the first (part $isFirst) in (arriving file in folder); then {done app}
     },
     $keep {
       _ → file.
-      (note the files (only file) in folder) match [
-        $failed {failed _},
-        $saved {
-          (flush (arriving file in folder)) match [
-            $failed {failed _},
-            $saved {
-              result of app after (rename (arriving file in folder) to (file for media file in folder))
-            }
-          ]
-        }
-      ]
+      note the files (only file) in folder; then {flush (arriving file in folder)}; then {rename (arriving file in folder) to (file for media file in folder)}; then {done app}
     },
     $forgetArriving {
       clean (arriving file in folder).
@@ -452,7 +368,7 @@ shell {
       _ → wanted.
       (move the data of (app $workspace) from folder to wanted) match [
         $failed {done (app with its data where it was because _)},
-        $saved {done (app with its data in wanted)}
+        $succeeded {done (app with its data in wanted)}
       ]
     },
     $findWorkspace {
@@ -488,14 +404,13 @@ shell {
     },
     $keepKey {
       _ match [
-        $none {result of app after (forget (key file in home))},
-        $some {
-          result of app after (keep the secret (letters of the secret _) in (key file in home))
-        }
-      ]
+        $none {forget (key file in home)},
+        $some {keep the secret (letters of the secret _) in (key file in home)}
+      ]; then {done app}
     },
+    # A font that stays, because the system refuses to delete it, does no harm.
     $forgetFonts {
-      forget fonts _ in home.
+      for each of _ do {clean (place of _ in folder or home)}.
       done app
     },
     $keepBytes {
@@ -506,16 +421,18 @@ shell {
           saved
         },
         $false {note the files (only (file to keep given)) in folder}
-      ]; match [
-        $failed {failed _},
-        $saved {
-          result of app after (keep (bytes to keep given) in (place of (file to keep given) in folder or home))
-        }
-      ]
+      ]; then {
+        keep (bytes to keep given) in (place of (file to keep given) in folder or home)
+      }; then {done app}
     },
+    # Without a program for messages, the reminders are still in the page.
     $say {
       _ → messages.
-      async {say messages}.
+      async {
+        for each of messages do {
+          (ask the first of (programs for _)) match [[$answer, $closed, $missing] {nothing}]
+        }
+      }.
       done app
     }
   ]
@@ -533,22 +450,6 @@ core {place of FileName $file in DataFolder $folder or Home $home} KeptFile {
 
 core {path of fonts in Home $home} U8String {[U8String of (home $base), "fonts"] separated by "/"}.
 
-# The whole of a new file, which is on the disk when this ends.
-shell {keep (byte list) $bytes in KeptFile $file} SaveResult {
-  (receive bytes as the first true in file) match [$failed {failure _}, $saved {flush file}]
-}.
-
-# A font that stays, because the system refuses to delete it, does no harm.
-shell {forget fonts (List of FileName) $files in Home $home} Nothing {
-  (first of files) match [
-    $none {nothing},
-    $some {
-      (forget (place of _ in (home $folder) or home)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
-      forget fonts (rest of files) in home
-    }
-  ]
-}.
-
 # The access key for Unsplash is beside the workspaces, in a file that only the person can read.
 core {key file in Home $home} KeptFile {KeptFile [$folder (home $base), $name "unsplash.txt"]}.
 
@@ -558,10 +459,7 @@ core {text in FileContent $content} U8String {content match [[$missing, $problem
 
 # The report of a failure shows what the functions receive, so the key is hidden before the ones that use it.
 shell {kept key in Home $home} RequestSecret? {
-  read (key file in home); match [
-    $failed {"" because "without the key, the app asks for it again"},
-    $succeeded {text in _}
-  ] → written.
+  text in (content of (key file in home)) → written.
   hide (letters of the key in written) in error messages.
   key written from its file
 }.
@@ -573,17 +471,6 @@ core {network of Home $home} SiteNetwork {home $network}.
 core {file to keep (Struct [$file FileName, $bytes (byte list)]) $given} FileName {given $file}.
 
 core {bytes to keep (Struct [$file FileName, $bytes (byte list)]) $given} (byte list) {given $bytes}.
-
-# Without a program for messages, the reminders are still in the page.
-shell {say (List of DesktopMessage) $messages} Nothing {
-  (first of messages) match [
-    $none {nothing},
-    $some {
-      (ask the first of (programs for _)) match [[$answer, $closed, $missing] {nothing}].
-      say (rest of messages)
-    }
-  ]
-}.
 
 core {page of PageSpot $spot} PageId {spot $page}.
 
@@ -606,7 +493,7 @@ core {what (Result of FileRange) $read has} FileRange? {
 
 core {lines of (List of FileName) $files} U8String {(files map {[U8String of _, "\n"] separated by ""}) separated by ""}.
 
-shell {note the files (List of FileName) $files in DataFolder $folder} SaveResult {
+shell {note the files (List of FileName) $files in DataFolder $folder} (Result of Nothing or U8String) {
   (first of files) match [$none {saved}, $some {add (lines of files) to (list of files in folder)}]
 }.
 
@@ -635,19 +522,14 @@ core {search for (List of FileName) $files in Workspace $workspace} FileSearch {
   ]
 }.
 
-core {files in the list (Result of FileContent) $read} (List of FileName) {
-  read match [
-    $failed {[] because "a list that nobody can read names no file"},
-    $succeeded {
-      _ match [
-        [$missing, $problem] {[]},
-        $text {
-          (_ split by "\n") map {file name from _}; values in _ → names.
-          names fold from ((List of FileName) of []) {
-            ((_ $accumulated) contains (_ $item)) match [$true {_ $accumulated}, $false {(_ $accumulated) followed by [_ $item]}]
-          }
-        }
-      ]
+core {files in the list FileContent $content} (List of FileName) {
+  content match [
+    [$missing, $problem] {[]},
+    $text {
+      (_ split by "\n") map {file name from _}; values in _ → names.
+      names fold from ((List of FileName) of []) {
+        ((_ $accumulated) contains (_ $item)) match [$true {_ $accumulated}, $false {(_ $accumulated) followed by [_ $item]}]
+      }
     }
   ]
 }.
@@ -655,42 +537,32 @@ core {files in the list (Result of FileContent) $read} (List of FileName) {
 core {FileSearch $search without (List of FileName) $found} FileSearch {search with [$files ((search $files) keep {not (found contains _)})]}.
 
 # What is left after a file.
-core {FileSearch $search after (Result of FileContent) $read of PageId $page} FileSearch {
+core {FileSearch $search after FileContent $content of PageId $page} FileSearch {
   search with [$pages ((search $pages) without first 1)] → rest.
-  read match [
-    $failed {(search broken) because "a broken search deletes no file"},
-    $succeeded {
-      _ match [
-        $missing {rest},
-        $problem {search broken},
-        $text {
-          _ → text.
-          (the file text holds a database) match [
-            $true {
-              (database in the file text) match [
-                $damaged {search broken},
-                $kept {
-                  _ $value → database.
-                  (rest without (files in the database database)) with [$rows ((rows with documents in database) map {_ of the page page})]
-                }
-              ]
-            },
-            $false {rest after the document text}
+  content match [
+    $missing {rest},
+    $problem {search broken},
+    $text {
+      _ → text.
+      (the file text holds a database) match [
+        $true {
+          (database in the file text) match [
+            $damaged {search broken},
+            $kept {
+              _ $value → database.
+              (rest without (files in the database database)) with [$rows ((rows with documents in database) map {_ of the page page})]
+            }
           ]
-        }
+        },
+        $false {rest after the document text}
       ]
     }
   ]
 }.
 
-core {FileSearch $search after the row (Result of FileContent) $read} FileSearch {
+core {FileSearch $search after the row FileContent $content} FileSearch {
   search with [$rows ((search $rows) without first 1)] → rest.
-  read match [
-    $failed {(search broken) because "a broken search deletes no file"},
-    $succeeded {
-      _ match [$missing {rest}, $problem {search broken}, $text {rest after the document _}]
-    }
-  ]
+  content match [$missing {rest}, $problem {search broken}, $text {rest after the document _}]
 }.
 
 # Only a document that has one of the names needs a closer look.
@@ -725,23 +597,13 @@ shell {end of FileSearch $search in DataFolder $folder} FileSearch {
     $false {
       (next row of search) match [
         $some {
-          end of (search after the row (read (file for (file of _) in folder))) in folder
+          end of (search after the row (content of (file for (file of _) in folder))) in folder
         },
         $none {
           next page of search → page.
-          end of (search after (read (file for (file of page) in folder)) of page) in folder
+          end of (search after (content of (file for (file of page) in folder)) of page) in folder
         }
       ]
-    }
-  ]
-}.
-
-shell {forget the files (List of FileName) $files in DataFolder $folder} Nothing {
-  (first of files) match [
-    $none {nothing},
-    $some {
-      (forget (file for media _ in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
-      forget the files (rest of files) in folder
     }
   ]
 }.
@@ -753,12 +615,12 @@ core {(List of FileName) $files are none} Boolean {(length of files) equals 0}.
 shell {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
   # The parts of a file that was arriving when the app stopped.
   clean (arriving file in folder).
-  files in the list (read (list of files in folder)) → changed.
+  files in the list (content of (list of files in folder)) → changed.
   (changed are none) match [
     $true {nothing},
     $false {
       end of (search for changed in workspace) in folder → search.
-      forget the files (files that search did not find) in folder.
+      for each of (files that search did not find) do {clean (file for media _ in folder)}.
       (search found out) match [$true {clean (list of files in folder)}, $false {nothing}]
     }
   ]
@@ -771,45 +633,18 @@ core {flushing} AppEvent {AppEvent [$flushed nothing]}.
 
 core {waited} AppEvent {AppEvent [$waited nothing]}.
 
-shell {flush all of (List of SavedFile) $files in DataFolder $folder} SaveResult {
-  (first of files) match [
-    $none {saved},
-    $some {
-      (flush (file for _ in folder)) match [$failed {failure _}, $saved {flush all of (rest of files) in folder}]
-    }
-  ]
-}.
-
-# Deletes the documents of rows that their database does not have any more.
-shell {forget the rows (List of RowPage) $rows in DataFolder $folder} Nothing {
-  (first of rows) match [
-    $none {nothing},
-    $some {
-      (forget (file for (file of _) in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
-      forget the rows (rest of rows) in folder
-    }
-  ]
+shell {flush all of (List of SavedFile) $files in DataFolder $folder} (Result of Nothing or U8String) {
+  for each of files starting with (nothing) until a failure of U8String do {flush (file for (_ $item) in folder)}
 }.
 
 # The rows with documents of a page that goes away. Nobody can read the ones of a damaged file, and they stay.
-core {rows of the page PageId $page in (Result of FileContent) $read} (List of RowPage) {
-  read match [
-    $failed {[] because "the rows of a file that nobody can read stay"},
-    $succeeded {
-      _ match [
-        [$missing, $problem] {[]},
-        $text {
-          _ → text.
-          (the file text holds a database) match [
-            $false {[]},
-            $true {
-              (database in the file text) match [
-                $damaged {[]},
-                $kept {(rows with documents in (_ $value)) map {_ of the page page}}
-              ]
-            }
-          ]
-        }
+core {rows of the page PageId $page in FileContent $content} (List of RowPage) {
+  content match [
+    [$missing, $problem] {[]},
+    $text {
+      (page in the file _) match [
+        [$damaged, $document] {[]},
+        $database {(rows with documents in _) map {_ of the page page}}
       ]
     }
   ]
@@ -817,31 +652,23 @@ core {rows of the page PageId $page in (Result of FileContent) $read} (List of R
 
 # Deletes the files of pages that the workspace does not have any more. One that stays there does no harm.
 shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
-  (first of pages) match [
-    $none {nothing},
-    $some {
-      _ → page.
-      forget the rows (rows of the page page in (read (file for (file of page) in folder))) in folder.
-      (forget (file for (file of page) in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
-      forget the pages (rest of pages) in folder
-    }
-  ]
+  for each of pages do {
+    _ → page.
+    file for (file of page) in folder → file.
+    for each of (rows of the page page in (content of file)) do {clean (file for (file of _) in folder)}.
+    clean file
+  }
 }.
 
 core {warning U8String $problem} U8String {["A file that nothing needs is still there. ", problem] separated by ""}.
 
 shell {
   App $app doing all of (List of Task) $tasks in Home $home on (Page of AppEvent) $page at Moment $now
-} TaskResult {
-  (first of tasks) match [
-    $none {done app},
-    $some {
-      (app doing _ in home on page at now) match [
-        $failed {failed _},
-        $done {_ doing all of (rest of tasks) in home on page at now}
-      ]
-    }
-  ]
+} (Result of App or U8String) {
+  for each of tasks starting with app until a failure of U8String do {
+    _ → step.
+    (step $accumulated) doing (step $item) in home on page at now
+  }
 }.
 
 core {folder of SavedFile $file in Home $home} DataFolder {
@@ -851,21 +678,15 @@ core {folder of SavedFile $file in Home $home} DataFolder {
   ]
 }.
 
-# Puts some texts on the disk, one after another, until one fails.
-shell {keep (List of Save) $saves in Home $home} SaveResult {
-  (first of saves) match [
-    $none {saved},
-    $some {
-      _ → next.
+# Puts some texts on the disk, one after another, until one fails. The files that they name are noted before that, so that none gets lost.
+shell {keep all of (List of Save) $saves in Home $home} (Result of Nothing or U8String) {
+  note the files (files in the saves saves) in (home $folder); then {
+    for each of saves starting with (nothing) until a failure of U8String do {
+      _ $item → next.
       file for (next $file) in (folder of (next $file) in home) → file.
-      ((next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]) match [$failed {failure _}, $saved {keep (rest of saves) in home}]
+      (next $isWhole) match [$true {save (next $text) in file}, $false {add (next $text) to file}]
     }
-  ]
-}.
-
-# Notes the files that the saves name before it does them, so that none gets lost.
-shell {keep all of (List of Save) $saves in Home $home} SaveResult {
-  (note the files (files in the saves saves) in (home $folder)) match [$failed {failure _}, $saved {keep saves in home}]
+  }
 }.
 
 # --- Events ---
@@ -895,19 +716,19 @@ shell {
   ((step $app) doing all of (step $before) in home on page at now) match [
     # A part of a file that the disk did not take is not there for the next one.
     $failed {(before without its upload) waiting to save because _ on page},
-    $done {
+    $succeeded {
       _ → changed.
       saving changed at now → saving.
       (keep all of (saving $saves) in home) match [
         $failed {changed waiting to save because _ on page},
-        $saved {
+        $succeeded {
           saving kept at now → kept.
           tell the searching program of home that (files with texts in (saving $saves)) changed.
           ((kept $app) doing all of (step $after) in home on page at now) match [
             $failed {(kept $app) waiting to save because _ on page},
-            $done {
+            $succeeded {
               _ → last.
-              (last doing all of (kept $after) in home on page at now) match [$failed {last waiting to save because _ on page}, $done {_}]
+              (last doing all of (kept $after) in home on page at now) match [$failed {last waiting to save because _ on page}, $succeeded {_}]
             }
           ]
         }
@@ -930,18 +751,11 @@ core {
   (Found of value) [$value usual, $notice ([notice, damaged $name, problem] separated by " ")]
 }.
 
-core {
-  value in (Result of FileContent) $read as U8String $what or (Type $value) $usual
-} (Result of value or U8String) {
-  read match [
-    $failed {[$failed (_ $message)]},
-    $succeeded {
-      _ match [
-        $missing {[$succeeded usual]},
-        $problem {[$failed _]},
-        $text {value of value in the file _ holding what}
-      ]
-    }
+core {value in FileContent $content as U8String $what or (Type $value) $usual} (Result of value or U8String) {
+  content match [
+    $missing {[$succeeded usual]},
+    $problem {[$failed _]},
+    $text {value of value in the file _ holding what}
   ]
 }.
 
@@ -955,14 +769,14 @@ core {file for the damaged KeptFile $file of U8String $what at Moment $now} Kept
 shell {
   value of KeptFile $file as U8String $what or (Type $value) $usual at Moment $now telling U8String $notice
 } (Result of (Found of value) or U8String) {
-  (value in (read file) as what or usual) match [
+  (value in (content of file) as what or usual) match [
     $succeeded {succeeded with (found _)},
     $failed {
       _ → problem.
       file for the damaged file of what at now → damaged.
       (rename file to damaged) match [
         $failed {failed with _},
-        $saved {succeeded with (usual usual telling notice about damaged with problem)}
+        $succeeded {succeeded with (usual usual telling notice about damaged with problem)}
       ]
     }
   ]
@@ -1009,17 +823,12 @@ shell {device of Home $home at Moment $now} (Found of Device) {
 # What the folder has when the app starts.
 Sum [$new Nothing, $old (Kept of Workspace), $refused U8String] → FolderContent.
 
-core {folder with the workspace (Result of FileContent) $read} FolderContent {
-  read match [
-    $failed {FolderContent [$refused (_ $message)]},
-    $succeeded {
-      _ match [
-        $missing {FolderContent [$new nothing]},
-        $problem {FolderContent [$refused _]},
-        $text {
-          (workspace in the file _) match [$damaged {FolderContent [$refused _]}, $kept {FolderContent [$old _]}]
-        }
-      ]
+core {folder with the workspace FileContent $content} FolderContent {
+  content match [
+    $missing {FolderContent [$new nothing]},
+    $problem {FolderContent [$refused _]},
+    $text {
+      (workspace in the file _) match [$damaged {FolderContent [$refused _]}, $kept {FolderContent [$old _]}]
     }
   ]
 }.
@@ -1073,7 +882,7 @@ shell {first step in DataFolder $folder of Device $device at Moment $now} (Resul
     $failed {failed with (message of _)},
     $succeeded {
       names from the bytes _ → names.
-      folder with the workspace (read (file for (workspace file) in folder)); match [
+      folder with the workspace (content of (file for (workspace file) in folder)); match [
         $refused {failed with _},
         $new {succeeded with (first app with names of device)},
         $old {opening _ in folder with names of device at now}
@@ -1276,7 +1085,7 @@ shell {
 } Step {
   ((step $app) doing all of (step $before) in home on page at now) match [
     $failed {step of ((step $app) waiting to save because _ on page)},
-    $done {step after its first tasks with _}
+    $succeeded {step after its first tasks with _}
   ]
 }.
 
@@ -1380,7 +1189,7 @@ core {Session $session after FolderProblem $problem} Session {
 
 # Deletes a file that nothing needs any more. When it cannot go, the app only says so in the terminal.
 shell {clean KeptFile $file} Nothing {
-  (forget file) match [$saved {nothing}, $failed {tell the terminal (warning _)}]
+  (forget file) match [$succeeded {nothing}, $failed {tell the terminal (warning _)}]
 }.
 
 core {Session $session still without its files because U8String $problem} Session {
@@ -1425,7 +1234,7 @@ shell {
   (problem of opened) match [
     $some {session still without its files because _},
     $none {
-      (save (text of the list of device) in (device file (SavedFile [$workspaces nothing]) of home)) match [$saved {opened}, $failed {session still without its files because _}]
+      (save (text of the list of device) in (device file (SavedFile [$workspaces nothing]) of home)) match [$succeeded {opened}, $failed {session still without its files because _}]
     }
   ]
 }.

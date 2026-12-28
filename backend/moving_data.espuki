@@ -25,7 +25,7 @@ import "workspace.espuki" only [Workspace, {all pages of _}, {files in the works
 
 import "lists.espuki" only [{rest of _}].
 
-import "results" only [{failed because _}].
+import "results" only [{_ then _}, {failed with _}].
 
 # A file to copy. A page and a row can name other files, which come after them.
 Sum [$written WrittenFile, $media FileName, $other KeptFile] → DataFile.
@@ -47,7 +47,7 @@ core {rows of PageId $page in Database $database} (List of DataFile) {
 }.
 
 # The files that a copied one names, or why nobody can know them.
-core {files that DataFile $copied names in (byte list) $bytes} (Result of (List of DataFile)) {
+core {files that DataFile $copied names in (byte list) $bytes} (Result of (List of DataFile) or U8String) {
   copied match [
     [$media, $other] {[$succeeded []]},
     $written {
@@ -57,7 +57,7 @@ core {files that DataFile $copied names in (byte list) $bytes} (Result of (List 
         $false {[$succeeded (names of files in bytes)]},
         $true {
           (database in the file text) match [
-            $damaged {(failed because _)},
+            $damaged {[$failed _]},
             $kept {
               [
                 $succeeded ((rows of page in (_ $value)) followed by (names of files in bytes))
@@ -90,27 +90,21 @@ core {FileRange $range goes on} Boolean {(length of (range $bytes)) greater than
 
 shell {
   copy the bytes of KeptFile $source to KeptFile $target from NaturalNumber $start
-} SaveResult {
-  read (bytes at once) bytes of source from start; match [
-    $failed {failure (_ $message)},
-    $succeeded {
-      _ → range.
-      (receive (bytes in range) as the first (start is the start) in target) match [
-        $failed {failure _},
-        $saved {
-          (range from start is the last one) match [
-            $true {saved},
-            $false {
-              (range goes on) match [
-                $true {copy the bytes of source to target from (start after range from start)},
-                $false {failure (another content in source)}
-              ]
-            }
+} (Result of Nothing or U8String) {
+  (read (bytes at once) bytes of source from start) in words; then {
+    _ → range.
+    receive (bytes in range) as the first (start is the start) in target; then {
+      (range from start is the last one) match [
+        $true {saved},
+        $false {
+          (range goes on) match [
+            $true {copy the bytes of source to target from (start after range from start)},
+            $false {failed with (another content in source)}
           ]
         }
       ]
     }
-  ]
+  }
 }.
 
 core {(Result of FileRange) $one is like (Result of FileRange) $other} Boolean {
@@ -144,10 +138,10 @@ core {start after the read (Result of FileRange) $read from NaturalNumber $start
 
 shell {
   compare the bytes of KeptFile $source and KeptFile $target from NaturalNumber $start
-} SaveResult {
+} (Result of Nothing or U8String) {
   read (bytes at once) bytes of source from start → range.
   (range is like (read (bytes at once) bytes of target from start)) match [
-    $false {failure (another content in target)},
+    $false {failed with (another content in target)},
     $true {
       (range from start has the end) match [
         $true {saved},
@@ -160,24 +154,16 @@ shell {
 }.
 
 # A new file with the bytes of another one, which the app then reads again.
-shell {put a copy of KeptFile $source in KeptFile $target} SaveResult {
-  (create target) match [
-    $failed {failure _},
-    $saved {
-      (copy the bytes of source to target from 0) match [
-        $failed {failure _},
-        $saved {
-          (flush target) match [$failed {failure _}, $saved {compare the bytes of source and target from 0}]
-        }
-      ]
-    }
-  ]
+shell {put a copy of KeptFile $source in KeptFile $target} (Result of Nothing or U8String) {
+  create target; then {copy the bytes of source to target from 0}; then {flush target}; then {compare the bytes of source and target from 0}
 }.
 
 # The bytes of a file that can name others. The rest are only copied, and one of them can be large.
-input {bytes with names of DataFile $wanted at KeptFile $file} (Result of (byte list)) {wanted match [$written {read bytes of file}, [$media, $other] {no names}]}.
+shell {bytes with names of DataFile $wanted at KeptFile $file} (Result of (byte list) or U8String) {
+  wanted match [$written {(all the bytes of file) in words}, [$media, $other] {no names}]
+}.
 
-core {no names} (Result of (byte list)) {[$succeeded []]}.
+core {no names} (Result of (byte list) or U8String) {[$succeeded []]}.
 
 core {(List of DataFile) $done and DataFile $file too} (List of DataFile) {done followed by [file]}.
 
@@ -186,7 +172,7 @@ core {(List of DataFile) $done has the first of (List of DataFile) $files} Boole
 # Copies one file after another. A file that a page names and that is not there was missing before too.
 shell {
   copy (List of DataFile) $files from DataFolder $from to DataFolder $to after (List of DataFile) $done
-} SaveResult {
+} (Result of Nothing or U8String) {
   (first of files) match [
     $none {saved},
     $some {
@@ -195,32 +181,17 @@ shell {
         $true {copy (rest of files) from from to to after done},
         $false {
           file next in from → source.
-          (existence of source) match [
-            $failed {failure (_ $message)},
-            $succeeded {
-              _ match [
-                $false {copy (rest of files) from from to to after done},
-                $true {
-                  (bytes with names of next at source) match [
-                    $failed {failure (_ $message)},
-                    $succeeded {
-                      _ → bytes.
-                      (files that next names in bytes) match [
-                        $failed {failure (_ $message)},
-                        $succeeded {
-                          _ → named.
-                          (put a copy of source in (file next in to)) match [
-                            $failed {failure _},
-                            $saved {copy (named and (rest of files)) from from to to after (done and next too)}
-                          ]
-                        }
-                      ]
-                    }
-                  ]
+          (existence of source) in words; then {
+            _ match [
+              $false {copy (rest of files) from from to to after done},
+              $true {
+                bytes with names of next at source; then {files that next names in _}; then {
+                  _ → named.
+                  put a copy of source in (file next in to); then {copy (named and (rest of files)) from from to to after (done and next too)}
                 }
-              ]
-            }
-          ]
+              }
+            ]
+          }
         }
       ]
     }
@@ -240,15 +211,12 @@ core {files of the workspace Workspace $workspace in DataFolder $folder} (List o
 core {workspace file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "workspace.txt"]}.
 
 # Puts a copy of a workspace in another folder, which cannot have one already.
-shell {move the data of Workspace $workspace from DataFolder $from to DataFolder $to} SaveResult {
+shell {move the data of Workspace $workspace from DataFolder $from to DataFolder $to} (Result of Nothing or U8String) {
   get to ready.
-  (existence of (workspace file in to)) match [
-    $failed {failure (_ $message)},
-    $succeeded {
-      _ match [
-        $true {failure "The folder has a workspace already."},
-        $false {copy (files of the workspace workspace in from) from from to to after []}
-      ]
-    }
-  ]
+  (existence of (workspace file in to)) in words; then {
+    _ match [
+      $true {failed with "The folder has a workspace already."},
+      $false {copy (files of the workspace workspace in from) from from to to after []}
+    ]
+  }
 }.

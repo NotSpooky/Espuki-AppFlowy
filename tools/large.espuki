@@ -26,14 +26,7 @@ import "../backend/database.espuki" only [
 
 import "../backend/document.espuki" only [{document of _}].
 
-import "../backend/files.espuki" only [
-  FileContent,
-  KeptFile,
-  SaveResult,
-  {claim the folder _},
-  {read _},
-  {save _ in _}
-].
+import "../backend/files.espuki" only [FileContent, KeptFile, {claim the folder _}, {save _ in _}, {content of _}].
 
 import "../backend/identifiers.espuki".
 
@@ -219,16 +212,7 @@ core {open settings with PageId $last} U8String {
   (start of a file with (json from settings) holding "settings") $text
 }.
 
-core {(SaveResult) $result is good} Boolean {
-  result match [
-    $saved {true},
-    $failed {false because "the question is only whether it was saved"}
-  ]
-}.
-
-shell {save well U8String $text in KeptFile $file} Nothing {
-  ((save text in file) is good) match [$true {nothing}, $false {throw "The folder cannot have the files."}]
-}.
+shell {save well U8String $text in KeptFile $file} Nothing {save text in file; match [$failed {throw _}, $succeeded {nothing}]}.
 
 # The folder, and the page that opens.
 Struct [$folder DataFolder, $last PageId, $document U8String, $database U8String] → Wanted.
@@ -258,19 +242,14 @@ core {wanted in (List of U8String) $arguments} (Result of Wanted) {
 
 input {wanted} (Result of Wanted) {wanted in (program arguments)}.
 
-core {(Result of FileContent) $read is missing} Boolean {
-  read match [
-    $failed {false because "a file that nobody can read is there"},
-    $succeeded {_ match [$missing {true}, $text {false}, $problem {false}]}
-  ]
-}.
+core {FileContent $content is missing} Boolean {content match [$missing {true}, [$text, $problem] {false}]}.
 
 shell {main} Nothing {
   wanted; match [$failed {throw (_ $message)}, $succeeded {_}] → given.
   given $folder → folder.
   # It never takes the place of a workspace that somebody has.
   file for (SavedFile [$workspace nothing]) in folder → file.
-  ((read file) is missing) match [$true {nothing}, $false {throw "The folder has a workspace already."}].
+  ((content of file) is missing) match [$true {nothing}, $false {throw "The folder has a workspace already."}].
   (claim the folder folder) match [$ours {nothing}, $taken {throw "The app has the folder."}, $refused {throw _}].
   save well (given $document) in (file for (file of (page 0)) in folder).
   save well (given $database) in (file for (file of (page 1)) in folder).

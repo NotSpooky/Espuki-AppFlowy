@@ -1,12 +1,12 @@
 # The program that searches in the files of a workspace. The app starts it (`search_program.espuki`), writes a message in each
 # line of its input and reads an answer for each query. The index stays here, so only the files that change are read again.
-import "identifiers.espuki" only [RowPage].
+import "results" only [{failed because _}].
 
 import "kept_files.espuki" only [{file for _ in _}].
 
 import "known_workspaces.espuki" only [{data folder at _}, DataFolder].
 
-import "files.espuki" only [FileContent, KeptFile, {read _}].
+import "files.espuki" only [FileContent, {content of _}].
 
 import "json_values.espuki" only [{json from _}, {_ in the json _}].
 
@@ -16,16 +16,8 @@ import "searching.espuki".
 
 import "streams".
 
-import "results" only [{failed because _}].
-
-core {index of (Result of FileContent) $read} IndexedFile {
-  read match [
-    $failed {
-      (no texts) because "a file that nobody can read has no texts, and its page says why"
-    },
-    $succeeded {_ match [[$missing, $problem] {no texts}, $text {index of the file _}]}
-  ]
-}.
+# A file that nobody can read has no texts, and its page says why.
+core {index of FileContent $content} IndexedFile {content match [[$missing, $problem] {no texts}, $text {index of the file _}]}.
 
 # A search until it has enough texts or no file is left. It reads the files that the index does not have.
 shell {end of TextSearch $search in DataFolder $folder} TextSearch {
@@ -36,7 +28,7 @@ shell {end of TextSearch $search in DataFolder $folder} TextSearch {
       (index of search for file) match [
         $some {end of (search after _ of file) in folder},
         $none {
-          index of (read (file for file in folder)) → indexed.
+          index of (content of (file for file in folder)) → indexed.
           end of ((search with indexed for file) after indexed of file) in folder
         }
       ]

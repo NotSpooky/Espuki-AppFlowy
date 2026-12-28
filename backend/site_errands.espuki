@@ -1,6 +1,10 @@
 # What a person can want from a site, and what comes back: for now the preview of a link. The state gives an errand only after an
 # action of the person, and the answer comes later as an event.
 
+import "results" only [{_ then _}, {failed with _}, {succeeded with _}].
+
+import "loops" only [{for each of _ starting with _ until a failure of _ do _}].
+
 import "transfers.espuki" only [MediaTarget].
 
 import "photos.espuki" only [{photos in _}, {address for photos of _}, Photo].
@@ -31,8 +35,6 @@ import "sites.espuki" only [SiteNetwork, SiteProblem, {ask _ on _}, {site answer
 import "streams" only [{byte list}].
 
 import "texts" only [{lowercase of _}, {_ has the text _}, {_ with _ replaced by _}].
-
-import "lists.espuki" only [{rest of _}].
 
 # A photo that the person chose, and where it goes.
 Struct [$photo Photo, $target MediaTarget] → ChosenPhoto.
@@ -67,14 +69,14 @@ Sum [
 
 # --- Previews ---
 
-# The start of a page says what the page is, so a long one ends there.
-core {page request to SiteAddress $address} SiteRequest {
-  SiteRequest [$address address, $limit 1500000, $isPartEnough true, $secret nothing]
+core {request to SiteAddress $address for at most NaturalNumber $limit bytes} SiteRequest {
+  SiteRequest [$address address, $limit limit, $isPartEnough false, $secret nothing]
 }.
 
-core {image request to SiteAddress $address} SiteRequest {
-  SiteRequest [$address address, $limit 10000000, $isPartEnough false, $secret nothing]
-}.
+# The start of a page says what the page is, so a long one ends there.
+core {page request to SiteAddress $address} SiteRequest {(request to address for at most 1500000 bytes) with [$isPartEnough true]}.
+
+core {image request to SiteAddress $address} SiteRequest {request to address for at most 10000000 bytes}.
 
 # YouTube describes a video at another address, as the original asks it.
 core {SiteAddress $address is of youTube} Boolean {
@@ -158,77 +160,48 @@ core {preview with PageDescription $description and ((site answer)?) $image} (Re
   [$succeeded preview]
 }.
 
-core {no preview because SiteProblem $problem} (Result of SitePreview or SiteProblem) {[$failed problem]}.
-
 core {nothing asked} (site answer)? {nothing}.
 
 core {asked (site answer) $given} (site answer)? {given}.
 
 shell {preview of SiteAddress $address on SiteNetwork $network} (Result of SitePreview or SiteProblem) {
-  ask (page request to (address of the description of address)) on network; match [
-    $failed {no preview because _},
-    $succeeded {
-      description in _ → description.
-      (image address in description) match [$none {nothing asked}, $some {asked (ask (image request to _) on network)}] → image.
-      preview with description and image
-    }
-  ]
+  ask (page request to (address of the description of address)) on network; then {
+    description in _ → description.
+    (image address in description) match [$none {nothing asked}, $some {asked (ask (image request to _) on network)}] → image.
+    preview with description and image
+  }
 }.
 
 # --- Fonts ---
 
-core {list request for FontName $name in four forms Boolean $isWhole} SiteRequest {
-  SiteRequest [
-    $address (address of name in four forms isWhole),
-    $limit 1000000,
-    $isPartEnough false,
-    $secret nothing
-  ]
-}.
+core {list request for FontName $name in four forms Boolean $isWhole} SiteRequest {request to (address of name in four forms isWhole) for at most 1000000 bytes}.
 
-core {file request for GoogleFace $face} SiteRequest {
-  SiteRequest [
-    $address (face $address),
-    $limit 20000000,
-    $isPartEnough false,
-    $secret nothing
-  ]
-}.
+core {file request for GoogleFace $face} SiteRequest {request to (face $address) for at most 20000000 bytes}.
 
 core {faces in SiteAnswer $answer} (List of GoogleFace) {faces in (letters of a page (answer $bytes))}.
 
 # A list without files, which an answer that is not the one of Google can be.
 core {garbled answer} SiteProblem {SiteProblem [$garbled nothing]}.
 
-core {no font because SiteProblem $problem} (Result of (List of CameFace) or SiteProblem) {[$failed problem]}.
-
-core {font of (List of CameFace) $faces} (Result of (List of CameFace) or SiteProblem) {[$succeeded faces]}.
-
 core {(List of CameFace) $came with GoogleFace $face as SiteAnswer $answer} (List of CameFace) {came followed by [CameFace [$face face, $bytes (answer $bytes)]]}.
 
 core {SiteAnswer $answer has a font} Boolean {(answer $bytes) are a font}.
 
 # Brings one file after another. A font without one of its files would show other letters, so it needs all of them.
-shell {
-  files of (List of GoogleFace) $faces on SiteNetwork $network after (List of CameFace) $came
-} (Result of (List of CameFace) or SiteProblem) {
-  (first of faces) match [
-    $none {font of came},
-    $some {
-      _ → face.
-      ask (file request for face) on network; match [
-        $failed {no font because _},
-        $succeeded {
-          _ → answer.
-          (answer has a font) match [
-            $false {no font because (garbled answer)},
-            $true {files of (rest of faces) on network after (came with face as answer)}
-          ]
-        }
+shell {files of (List of GoogleFace) $faces on SiteNetwork $network} (Result of (List of CameFace) or SiteProblem) {
+  for each of faces starting with (no files) until a failure of SiteProblem do {
+    _ → step.
+    ask (file request for (step $item)) on network; then {
+      _ → answer.
+      (answer has a font) match [
+        $false {failed with (garbled answer)},
+        $true {succeeded with ((step $accumulated) with (step $item) as answer)}
       ]
     }
-  ]
+  }
 }.
+
+core {no files} (List of CameFace) {[]}.
 
 core {there are some of (List of GoogleFace) $faces} Boolean {(length of faces) greater than 0}.
 
@@ -239,17 +212,11 @@ shell {font FontName $name in four forms Boolean $isWhole on SiteNetwork $networ
   ask (list request for name in four forms isWhole) on network; match [
     $failed {
       _ → problem.
-      (problem is about the four forms isWhole) match [
-        $true {font name in four forms false on network},
-        $false {no font because problem}
-      ]
+      (problem is about the four forms isWhole) match [$true {font name in four forms false on network}, $false {failed with problem}]
     },
     $succeeded {
       faces in _ → faces.
-      (there are some of faces) match [
-        $true {files of faces on network after []},
-        $false {no font because (garbled answer)}
-      ]
+      (there are some of faces) match [$true {files of faces on network}, $false {failed with (garbled answer)}]
     }
   ]
 }.
@@ -260,9 +227,7 @@ core {
 
 # --- Photos ---
 
-core {SiteAddress $address with the key RequestSecret $key} SiteRequest {
-  SiteRequest [$address address, $limit 2000000, $isPartEnough false, $secret key]
-}.
+core {SiteAddress $address with the key RequestSecret $key} SiteRequest {(request to address for at most 2000000 bytes) with [$secret key]}.
 
 core {request for photos of U8String $words with RequestSecret $key} SiteRequest {(address for photos of words) with the key key}.
 

@@ -753,12 +753,8 @@ Sum [
   $copy (List of CopiedPage),
   $read PageSpot,
   $readRow DocumentSpot,
-  # The database of a block of the open document.
-  $readDatabase PageId,
-  # The databases that the fields of the open ones link to.
-  $readRelated Nothing,
-  # The documents with the blocks that the open one names.
-  $readNamed Nothing,
+  # The files that the open page needs and that the app did not read yet.
+  $readMissing Nothing,
   $forget (List of PageId),
   $forgetRows (List of RowPage),
   # Waits until the disk has some files, or sends `$flushed` after a moment.
@@ -1582,8 +1578,47 @@ core {
   app changing its document with {_ with [$named ((_ $named) followed by more)]}
 }.
 
-core {Step $step reading the blocks that its document names} Step {
-  ((length of (blocks to read in (step $app))) equals 0) match [$true {step}, $false {step and then (Task [$readNamed nothing])}]
+# A file that the open page needs and that the app did not try to read: the database of a block, a database that an open one links
+# to, and a document with a block that the open one names.
+Sum [$database PageId, $related PageId, $named BlockPlace] → MissingFile.
+
+core {file of MissingFile $missing} WrittenFile {
+  missing match [
+    [$database, $related] {file of _},
+    $named {WrittenFile [$page (_ $page), $row (_ $row)]}
+  ]
+}.
+
+core {first missing file of App $app} MissingFile? {
+  (first of (databases to read in app)) match [
+    $some {MissingFile [$database _]},
+    $none {
+      (first of (related pages to read in app)) match [
+        $some {MissingFile [$related _]},
+        $none {
+          (first of (blocks to read in app)) match [$none {nothing}, $some {MissingFile [$named _]}]
+        }
+      ]
+    }
+  ]
+}.
+
+# The app after it tried to read a file that it missed, which it knows after that.
+core {
+  App $app with MissingFile $missing having (Result of U8String or U8String) $read at Moment $now
+} App {
+  missing match [
+    $database {
+      _ → page.
+      (app with the database of page having read at now) finding the reminders of [file of page] at now
+    },
+    $related {app with the related file of _ having read at now},
+    $named {app with the document around _ having read}
+  ]
+}.
+
+core {Step $step reading what its page misses} Step {
+  ((first missing file of (step $app)) equals nothing) match [$true {step}, $false {step and then (Task [$readMissing nothing])}]
 }.
 
 # --- The databases that the open ones link to ---
@@ -1632,14 +1667,6 @@ core {
     $succeeded {(database in the file _) match [$damaged {nothing}, $kept {_ $value}]}
   ] → (Database?) database.
   app with the related database of page at now
-}.
-
-core {Step $step reading the related databases} Step {
-  ((length of (related pages to read in (step $app))) equals 0) match [$true {step}, $false {step and then (Task [$readRelated nothing])}]
-}.
-
-core {Step $step reading the databases of its document} Step {
-  (databases to read in (step $app)) fold from step {(_ $accumulated) and then (Task [$readDatabase (_ $item)])}
 }.
 
 # The app after it read the file with the database of a block, or why it cannot.
@@ -2875,7 +2902,7 @@ core {App $app after AppEvent $event at Moment $moment} Step {
     $app ((((step $app) unless the lock of ready) following its blocks since ready at moment) naming its views)
   ]) with pages of their own for its new blocks since ready for event at moment → followed.
   (((followed $app) with one thing over it since ready) with its last copy) with the views of its blocks at moment → next.
-  (followed with [$app next]) asking the sites of its blocks; _ reading the databases of its document; _ reading the related databases; _ reading the blocks that its document names
+  (followed with [$app next]) asking the sites of its blocks; _ reading what its page misses
 }.
 
 core {dialog for the name of PageId $page with Page $content} Dialog {Dialog [$rename [$page page, $name (content $name)]]}.
