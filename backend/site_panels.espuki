@@ -15,7 +15,8 @@ import "menu_parts.espuki" only [
   {copy button for _ called _ in _},
   {doing _},
   {panel called _ as _ around _},
-  {address that the person types}
+  {address _ called _ that is wrong _ accepted by _ in _ like _},
+  {panel with fields called _ as _ around _}
 ].
 
 import "rich_text.espuki" only [LinkAddress].
@@ -47,20 +48,8 @@ core {
 } (Html of AppEvent) {
   open $kind → kind.
   name of kind in labels → name.
-  $div [$class ["panel", "for-block"], $role "group", $ariaLabel name] [
-    $form [$class "field", $onsubmit (doing (EditorCommand [$embedded nothing]))] [
-      $input [
-        $value (open $address),
-        $ariaLabel (labels $siteAddress),
-        $placeholder "https://",
-        $inputmode "url",
-        $autofocus true,
-        $oninput (address that the person types),
-        $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
-      ] [],
-      $button [$type "submit", $class "main"] name
-    ],
-    ($p [$role "alert"] (labels $wrongAddress)) when (open $isWrong),
+  panel with fields called name as ["panel", "for-block"] around [
+    address (open $address) called (labels $siteAddress) that is wrong (open $isWrong) accepted by name in labels like "https://",
     $p [$class "quiet"] (what the site learns for kind when the app asks no site isAlone in labels)
   ]
 }.

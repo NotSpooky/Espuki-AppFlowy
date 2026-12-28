@@ -104,18 +104,44 @@ core {look choices of BlockContent $content} LookChoices {
   ]
 }.
 
+# How a block looks now, with nothing for what it cannot have.
+core {look of BlockContent $content} BlockStyle {
+  content match [
+    $written {_ $style},
+    [$image, $table] {(usual look) with [$alignment (_ $alignment)]},
+    $outline {(usual look) with [$background (_ $background)]},
+    $row {_},
+    [
+      $divider,
+      $formula,
+      $gallery,
+      $file,
+      $bookmark,
+      $video,
+      $page,
+      $database,
+      $linked,
+      $columns,
+      $column,
+      $cell
+    ] {usual look}
+  ]
+}.
+
 core {
   Draft $draft with BlockId $block after (Block [$input BlockContent, $result BlockContent]) $change
 } Draft {draft with the content (change of (content of block in draft)) in block}.
 
+# The selected blocks that have a text.
+core {selected blocks in Draft $draft} (List of BlockId) {
+  (range in draft) match [$none {[]}, $some {(_ $blocks) keep {(written _ in draft) has a value}}]
+}.
+
+core {selected contents in Draft $draft} (List of BlockContent) {(selected blocks in draft) map {content of _ in draft}}.
+
 # The same change for every block with a text that is selected.
 core {Draft $draft with the selected blocks after LookChange $change} Draft {
-  (range in draft) match [
-    $none {draft},
-    $some {
-      ((_ $blocks) keep {(written _ in draft) has a value}) fold from draft {(_ $accumulated) with (_ $item) after {_ looking after change}}
-    }
-  ]
+  (selected blocks in draft) fold from draft {(_ $accumulated) with (_ $item) after {_ looking after change}}
 }.
 
 # What a person does with the images of a gallery.

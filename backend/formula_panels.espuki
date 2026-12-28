@@ -19,7 +19,7 @@ import "editor_commands.espuki" only [EditorCommand].
 
 import "editor.espuki" only [OpenFormula].
 
-import "menu_parts.espuki" only [{doing _}].
+import "menu_parts.espuki" only [{doing _}, {panel with fields called _ as _ around _}].
 
 import "sheets_view.espuki" only [{dialog _ in _ closed by _ around _}].
 
@@ -114,11 +114,7 @@ core {formula panel for OpenFormula $open in Labels $labels} (Html of AppEvent) 
       ]
     },
     $some {
-      $div [
-        $class ["panel", "for-selection"],
-        $role "group",
-        $ariaLabel (labels $editFormula)
-      ] [
+      panel with fields called (labels $editFormula) as ["panel", "for-selection"] around [
         $form [$class "field", $onsubmit save] [
           $input [
             $value tex,
@@ -129,8 +125,7 @@ core {formula panel for OpenFormula $open in Labels $labels} (Html of AppEvent) 
             $autocomplete "off",
             $spellcheck "false",
             $enterkeyhint "done",
-            $oninput type,
-            $onkeydown (close on key "Escape")
+            $oninput type
           ] [],
           $button [$type "submit", $class "main"] (labels $done)
         ]

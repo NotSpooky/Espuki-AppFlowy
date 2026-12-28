@@ -15,7 +15,7 @@ import "rich_text.espuki" only [
   {size of _}
 ].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {type of _ in _}].
 
 import "texts.espuki" only [{short number in _}].
 
@@ -80,6 +80,11 @@ Sum [$leftToRight Nothing, $rightToLeft Nothing] → Direction.
 Struct [$background BackgroundColor?, $alignment Alignment?, $direction Direction?] → BlockStyle.
 
 core {usual look} BlockStyle {BlockStyle [$background nothing, $alignment nothing, $direction nothing]}.
+
+# A value of a sum type after a change of what one of its variants has. A value with another variant stays as it is.
+core {
+  (Type $sum) $value with its Symbol $variant after (Block [$input (type of variant in sum), $result (type of variant in sum)]) $change
+} sum {(variant in value) match [$none {value}, $some {sum [variant (change of _)]}]}.
 
 # A block with a text.
 Struct [$kind TextKind, $text RichText, $style BlockStyle] made by [
