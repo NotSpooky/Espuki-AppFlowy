@@ -260,6 +260,8 @@ Sum [
   $viewSet (Struct [$view ViewId, $before ViewSettings, $after ViewSettings])
 ] → DatabaseOperation.
 
+core {(Type $change) $made turned around} change {made with [$before (made $after), $after (made $before)]}.
+
 core {inverse of DatabaseOperation $operation} DatabaseOperation {
   operation match [
     $rowAdded {DatabaseOperation [$rowRemoved _]},
@@ -272,51 +274,26 @@ core {inverse of DatabaseOperation $operation} DatabaseOperation {
       _ → noted.
       DatabaseOperation [$rowNoted (noted with [$hasDocument (not (noted $hasDocument))])]
     },
-    $rowDressed {
-      _ → dressed.
-      DatabaseOperation [
-        $rowDressed (dressed with [$before (dressed $after), $after (dressed $before)])
-      ]
-    },
+    $rowDressed {DatabaseOperation [$rowDressed (_ turned around)]},
     $cellSet {
       _ → set.
       DatabaseOperation [
-        $cellSet (set with [
-          $before (set $after),
-          $after (set $before),
-          $modifiedBefore (set $modifiedAfter),
-          $modifiedAfter (set $modifiedBefore)
-        ])
+        $cellSet ((set turned around) with [$modifiedBefore (set $modifiedAfter), $modifiedAfter (set $modifiedBefore)])
       ]
     },
     $fieldAdded {DatabaseOperation [$fieldRemoved _]},
     $fieldRemoved {DatabaseOperation [$fieldAdded _]},
-    $fieldNamed {
-      _ → named.
-      DatabaseOperation [$fieldNamed (named with [$before (named $after), $after (named $before)])]
-    },
-    $fieldMarked {
-      _ → marked.
-      DatabaseOperation [$fieldMarked (marked with [$before (marked $after), $after (marked $before)])]
-    },
-    $fieldSet {
-      _ → set.
-      DatabaseOperation [$fieldSet (set with [$before (set $after), $after (set $before)])]
-    },
-    $fieldTurned {
-      _ → turned.
-      DatabaseOperation [$fieldTurned (turned with [$before (turned $after), $after (turned $before)])]
-    },
+    $fieldNamed {DatabaseOperation [$fieldNamed (_ turned around)]},
+    $fieldMarked {DatabaseOperation [$fieldMarked (_ turned around)]},
+    $fieldSet {DatabaseOperation [$fieldSet (_ turned around)]},
+    $fieldTurned {DatabaseOperation [$fieldTurned (_ turned around)]},
     $viewAdded {DatabaseOperation [$viewRemoved _]},
     $viewRemoved {DatabaseOperation [$viewAdded _]},
     $viewMoved {
       _ → moved.
       DatabaseOperation [$viewMoved (moved with [$from (moved $to), $to (moved $from)])]
     },
-    $viewSet {
-      _ → set.
-      DatabaseOperation [$viewSet (set with [$before (set $after), $after (set $before)])]
-    }
+    $viewSet {DatabaseOperation [$viewSet (_ turned around)]}
   ]
 }.
 

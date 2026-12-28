@@ -5,9 +5,9 @@
 # text that would start as one leaves with a `'` before it. A spreadsheet that opens the file can show this sign, and it
 # goes away when the app reads its own file again. A text such as `-5` is a number for a spreadsheet and stays as it is, and
 # so does what the app itself writes for numbers, dates and times, such as `-$5.00`.
-import "columns.espuki" only [Column, FieldKind, {_ having _ for _}, {empty column for _}, Cell].
+import "columns.espuki" only [Column, FieldKind, {_ having _ for _}, {empty column for _}].
 
-import "conversions.espuki" only [Field, {text of _ with _ in _}].
+import "conversions.espuki" only [Field, {text of _ with _ in _}, {cell in _ for _}].
 
 import "database.espuki".
 
@@ -214,9 +214,7 @@ core {
   (rows paired with lines) fold from (empty column for (FieldKind [$text nothing])) {
     _ → step.
     (step $item) $second; _ at place place or nothing → text.
-    text with its formula again → given.
-    (given equals "") match [$true {nothing}, $false {Cell [$text given]}] → (Cell?) cell.
-    ((step $accumulated) having cell for ((step $item) $first))!
+    ((step $accumulated) having (cell in (text with its formula again) for (FieldKind [$text nothing])) for ((step $item) $first))!
   }
 }.
 

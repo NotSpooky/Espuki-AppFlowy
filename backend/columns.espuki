@@ -219,6 +219,11 @@ core {Symbol $kind cell of RowId $row in Column $column} (type of kind in Cell)?
 # The same for a cell that code already has.
 core {Symbol $kind part of Cell? $cell} (type of kind in Cell)? {cell match [$none {nothing}, $some {kind in _}]}.
 
+# The cell with a list, since a cell with an empty one is not there.
+core {cell Symbol $kind with (List of (Type $item)) $items} Cell? {
+  ((length of items) equals 0) match [$true {nothing}, $false {Cell [kind items]}]
+}.
+
 core {
   (ColumnOf (Type $settings) and (Type $cell)) $column with (cell?) $given at RowId $row
 } (ColumnOf settings and cell) {
@@ -248,6 +253,16 @@ core {Column $column having Cell? $cell for RowId $row} Column? {
         ]
       }
     ]
+  }
+}.
+
+# An empty column with what a function gives for each row.
+core {
+  Column $empty with the cells of (List of RowId) $rows from (Block [$input RowId, $result Cell?]) $give
+} Column {
+  rows fold from empty {
+    _ → step.
+    ((step $accumulated) having (give of (step $item)) for (step $item))!
   }
 }.
 

@@ -26,12 +26,13 @@ import "lists.espuki" only [
   {_ with _ one place _ among _},
   {_ with _ after _},
   {_ without the _},
-  {item before _ in _}
+  {item before _ in _},
+  {_ with _ where _ is _}
 ].
 
 import "moments.espuki" only [ClockTime, DateFormat, Day, TimeFormat].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ is _}].
 
 # --- Settings of a view ---
 
@@ -75,14 +76,7 @@ Sum [
 
 core {
   ViewSettings $settings with (Block [$input ShownField, $result ShownField]) $change of FieldId $field
-} ViewSettings {
-  settings with [
-    $fields ((settings $fields) map {
-      _ → shown.
-      ((shown $field) equals field) match [$true {change of shown}, $false {shown}]
-    })
-  ]
-}.
+} ViewSettings {settings with [$fields ((settings $fields) with change where $field is field)]}.
 
 core {(List of (Type $item)) $items with (item) $changed at NaturalNumber $place} (List of item) {
   (place less than (length of items)) match [$true {items with [changed] in the place of 1 at place}, $false {items}]
@@ -235,7 +229,7 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
     $sortSet {
       _ → set.
       settings with [
-        $sorts ((settings $sorts) map {((_ $field) equals (set $field)) match [$true {set}, $false {_}]})
+        $sorts ((settings $sorts) with {_ with [$isDescending (set $isDescending)]} where $field is (set $field))
       ]
     },
     $sortShifted {
@@ -394,19 +388,6 @@ core {
   ]; _ in order
 }.
 
-core {checklist of (List of ChecklistItem) $items} Cell? {
-  ((length of items) equals 0) match [$true {nothing}, $false {Cell [$checklist items]}]
-}.
-
-core {
-  (List of ChecklistItem) $items with (Block [$input ChecklistItem, $result ChecklistItem]) $change of OptionId $id
-} (List of ChecklistItem) {
-  items map {
-    _ → item.
-    ((item $id) equals id) match [$true {change of item}, $false {item}]
-  }
-}.
-
 core {date of DateCell $date} Cell? {Cell [$date date]}.
 
 core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
@@ -416,15 +397,14 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
     $checked {Cell [$checkbox _]},
     $option {
       _ → option.
-      (($multiple in kind) has a value) match [
+      (kind is $multiple) match [
         $false {
           Cell [$single option] → chosen.
           (cell equals chosen) match [$true {nothing}, $false {chosen}]
         },
         $true {
           ($multiple part of cell) or [] → before.
-          (before contains option) match [$true {before without the option}, $false {before followed by [option]}] → after.
-          ((length of after) equals 0) match [$true {nothing}, $false {Cell [$multiple after]}]
+          cell $multiple with ((before contains option) match [$true {before without the option}, $false {before followed by [option]}])
         }
       ]
     },
@@ -481,17 +461,17 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
       _ → choice.
       ($date part of cell) match [$none {cell}, $some {date of (_ with [$reminder choice])}]
     },
-    $itemAdded {checklist of ((($checklist part of cell) or []) followed by [_])},
+    $itemAdded {cell $checklist with ((($checklist part of cell) or []) followed by [_])},
     $itemSwitched {
-      checklist of ((($checklist part of cell) or []) with {_ with [$isDone (not (_ $isDone))]} of _)
+      cell $checklist with ((($checklist part of cell) or []) with {_ with [$isDone (not (_ $isDone))]} where $id is _)
     },
     $itemNamed {
       _ → named.
-      checklist of ((($checklist part of cell) or []) with {_ with [$name (named $name)]} of (named $item))
+      cell $checklist with ((($checklist part of cell) or []) with {_ with [$name (named $name)]} where $id is (named $item))
     },
     $itemRemoved {
       _ → id.
-      checklist of ((($checklist part of cell) or []) keep {not ((_ $id) equals id)})
+      cell $checklist with ((($checklist part of cell) or []) keep {not ((_ $id) equals id)})
     },
     $itemShifted {
       _ → shifted.
@@ -501,15 +481,14 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
         $some {
           _ → moved.
           items keep {not ((shifted $isAmongOpen) and (_ $isDone))} → shown.
-          checklist of (items with moved one place (shifted $isUp) among shown)
+          cell $checklist with (items with moved one place (shifted $isUp) among shown)
         }
       ]
     },
     $fileAdded {Cell [$media ((($media part of cell) or []) followed by [_])]},
     $fileRemoved {
       _ → file.
-      (($media part of cell) or []) keep {not ((_ $file) equals file)} → left.
-      ((length of left) equals 0) match [$true {nothing}, $false {Cell [$media left]}]
+      cell $media with ((($media part of cell) or []) keep {not ((_ $file) equals file)})
     }
   ]
 }.
@@ -535,15 +514,6 @@ core {
   FieldKind $kind with the options after (Block [$input (List of SelectOption), $result (List of SelectOption)]) $change
 } FieldKind {
   (options of kind kind) match [$none {kind}, $some {kind with options (change of _)}]
-}.
-
-core {
-  (List of SelectOption) $options with (Block [$input SelectOption, $result SelectOption]) $change of OptionId $id
-} (List of SelectOption) {
-  options map {
-    _ → option.
-    ((option $id) equals id) match [$true {change of option}, $false {option}]
-  }
 }.
 
 core {
@@ -577,11 +547,11 @@ core {FieldKind $kind after KindChange $change} FieldKind {
     },
     $optionNamed {
       _ → named.
-      kind with the options after {_ with {_ with [$name (named $name)]} of (named $option)}
+      kind with the options after {_ with {_ with [$name (named $name)]} where $id is (named $option)}
     },
     $optionColored {
       _ → colored.
-      kind with the options after {_ with {_ with [$color (colored $color)]} of (colored $option)}
+      kind with the options after {_ with {_ with [$color (colored $color)]} where $id is (colored $option)}
     },
     $optionRemoved {
       _ → id.
@@ -599,7 +569,7 @@ core {FieldKind $kind after KindChange $change} FieldKind {
     },
     $numbers {
       _ → format.
-      (($number in kind) has a value) match [$true {FieldKind [$number format]}, $false {kind}]
+      (kind is $number) match [$true {FieldKind [$number format]}, $false {kind}]
     },
     $dates {
       _ → format.
@@ -611,11 +581,11 @@ core {FieldKind $kind after KindChange $change} FieldKind {
     },
     $related {
       _ → page.
-      (($relation in kind) has a value) match [$true {FieldKind [$relation (RelationShape [$page page])]}, $false {kind}]
+      (kind is $relation) match [$true {FieldKind [$relation (RelationShape [$page page])]}, $false {kind}]
     },
     $gathered {
       _ → shape.
-      (($rollup in kind) has a value) match [$true {FieldKind [$rollup shape]}, $false {kind}]
+      (kind is $rollup) match [$true {FieldKind [$rollup shape]}, $false {kind}]
     },
     $hasTime {
       _ → hasTime.

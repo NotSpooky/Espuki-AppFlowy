@@ -9,7 +9,7 @@ import "texts" only [{_ has the text _}, {lowercase of _}].
 
 import "durations.espuki" only [{duration in _}].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ is _}].
 
 import "conversions.espuki" only [{text of _ with _ in _}, RowTimes, {options of _ in _}].
 
@@ -40,16 +40,11 @@ import "moments.espuki" only [
   {first day of the year of _}
 ].
 
-import "algorithms" only [{_ starts with _}, {sum of _}].
+import "algorithms" only [{_ starts with _}, {_ ends with _}, {sum of _}].
 
 import "texts.espuki" only [{_ is a digit}].
 
 # --- Filters ---
-
-core {U8String $text ends with U8String $end} Boolean {
-  (List of Char) of text → letters.
-  (U8String of (last (length of end) of letters)) equals end
-}.
 
 core {U8String $text passes TextCondition $how with U8String $value} Boolean {
   lowercase of text → given.
@@ -146,6 +141,8 @@ core {
 }.
 
 core {times of RowId $row in Database $database} RowTimes {(row row of database)! $times}.
+
+core {text of RowId $row in Column $column of Database $database} U8String {text of row with (times of row in database) in column}.
 
 core {chosen options of RowId $row in Column $column} (List of OptionId) {(options of (cell of row in column) in column) map {_ $id}}.
 
@@ -554,14 +551,12 @@ core {option of GroupKey $key} OptionId? {key match [$option {_}, [$none, $check
 core {
   cell for GroupKey $to after GroupKey $from with Cell? $before in Column $column
 } Cell? {
-  ($multiple in column) has a value → isMultiple.
-  isMultiple match [
+  (column is $multiple) match [
     $true {
       option of from → old.
       option of to → new.
       (options of before) keep {not ((old equals _) or (new equals _))} → left.
-      new match [$none {left}, $some {left followed by [_]}] → ids.
-      ((length of ids) equals 0) match [$true {nothing}, $false {Cell [$multiple ids]}]
+      cell $multiple with (new match [$none {left}, $some {left followed by [_]}])
     },
     $false {
       to match [
@@ -572,7 +567,7 @@ core {
         $day {
           _ → day.
           # Nobody can set when a row was created or changed.
-          (($date in column) has a value) match [$true {date cell on day}, $false {nothing}]
+          (column is $date) match [$true {date cell on day}, $false {nothing}]
         }
       ]
     }
@@ -581,7 +576,7 @@ core {
 
 # --- Calculations ---
 
-core {RowId $row is empty in Column $column of Database $database} Boolean {(text of row with (times of row in database) in column) equals ""}.
+core {RowId $row is empty in Column $column of Database $database} Boolean {(text of row in column of database) equals ""}.
 
 # A number with two decimals, as the original shows the results.
 core {LargeInteger $digits with NaturalNumber $places places as a result} U8String {plain text of (digits with places places shared by 1)}.
