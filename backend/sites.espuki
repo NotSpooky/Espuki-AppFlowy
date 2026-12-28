@@ -104,10 +104,13 @@ shell {
   ]
 }.
 
+# Most sites do not have ML-KEM-1024 yet, so this also takes the weaker keys of X25519MLKEM768 from the ones that have nothing better.
 shell {encrypted SystemStream $stream for host U8String $host on SiteNetwork $network} (Result of SystemEncryption or SystemError) {
   network match [
-    $internet {encrypt stream for host host},
-    $standIn {encrypt stream for host host trusting (_ $certificates)}
+    $internet {encrypt stream for host host even with x25519mlkem768},
+    $standIn {
+      encrypt stream for host host even with x25519mlkem768 trusting (_ $certificates)
+    }
   ]
 }.
 

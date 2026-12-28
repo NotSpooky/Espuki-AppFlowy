@@ -164,6 +164,13 @@ const tests = {
     other.close();
   },
 
+  async 'should talk with a site that only has the weaker keys, as most of them'() {
+    const sites = await startSites(() => answer('x'), { groups: 'X25519MLKEM768' });
+    assert.notDeepEqual(await ask(sites, 'https://example.com/'), ['weak']);
+    assert.equal(sites.asked.length, 1);
+    sites.close();
+  },
+
   async 'should offer ways to show a pasted address, and ask its site only for a preview'() {
     await inPage(async (page, writer, folder, sites) => {
       paste(writer, 'https://example.com/article');
