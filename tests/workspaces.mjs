@@ -34,8 +34,7 @@ const give = async (page, action, path) => {
   await list(page);
   page.press(action);
   await page.until(() => page.field(PATH), 'the path');
-  page.fill(PATH, path);
-  page.field(PATH).parentNode.dispatch('submit');
+  page.send(PATH, path);
 };
 
 const tests = {
@@ -124,8 +123,7 @@ const tests = {
     await list(page);
     page.press('Rename workspace');
     await page.until(() => page.field('Rename workspace'), 'its name');
-    page.fill('Rename workspace', 'Garden');
-    page.field('Rename workspace').parentNode.dispatch('submit');
+    page.send('Rename workspace', 'Garden');
     await page.until(() => page.offers('Garden'), 'the new name');
     await list(page, 'Garden');
     page.press('Icon of the workspace');
@@ -218,8 +216,7 @@ const tests = {
     page.press('Close');
     await give(page, 'Move the data to another folder', 'notes');
     await page.until(() => page.has('Write the whole path, which starts with /.'), 'the hint');
-    page.fill(PATH, join(folder, 'inside'));
-    page.field(PATH).parentNode.dispatch('submit');
+    page.send(PATH, join(folder, 'inside'));
     await page.until(() => page.has('Choose a folder that is not inside the one of now.'), 'the other hint');
     page.close();
     await app.stop();
@@ -281,8 +278,7 @@ const tests = {
       await list(page);
       page.press('Rename workspace');
       await page.until(() => page.field('Rename workspace'), 'its name');
-      page.fill('Rename workspace', title);
-      page.field('Rename workspace').parentNode.dispatch('submit');
+      page.send('Rename workspace', title);
       await page.until(() => page.offers(title), 'the new name');
     };
     // The only workspace stays.
@@ -417,7 +413,7 @@ const tests = {
     await writeFile(answer, `${chosen}\n`);
     page.press('Choose a folder');
     await page.until(() => page.field(PATH).value === chosen, 'the folder of the dialog');
-    page.field(PATH).parentNode.dispatch('submit');
+    page.send(PATH);
     await page.until(() => page.has('The workspace is in the new folder now.'), 'the notice');
     assert(await isThere(join(chosen, 'workspace.txt')));
     page.close();

@@ -184,9 +184,7 @@ const tests = {
 
   async 'should put blocks beside each other with the pointer, and again below'() {
     await inNewPage(async (page, writer) => {
-      writer.type('One');
-      writer.press('Enter');
-      writer.type('Two');
+      writer.lines('One', 'Two');
       await page.shows('p One\np Two|');
       const [first, second] = page.all('.block');
       const [, grip] = page.all('.handle')[0].childNodes;
@@ -206,9 +204,7 @@ const tests = {
 
   async 'should open the menu of a block without a text with the right click, and leave a text to the browser'() {
     await inNewPage(async (page, writer) => {
-      writer.type('Words');
-      writer.press('Enter');
-      writer.type('--- ');
+      writer.lines('Words', '--- ');
       await page.until(() => page.plain().startsWith('p Words\n---'), 'the line');
       assert(!writer.texts[0].dispatch('contextmenu').defaultPrevented);
       const line = page.all((node) => node.localName === 'hr')[0];

@@ -23,11 +23,6 @@ function copiedFile(name, bytes) {
   return clipboard;
 }
 
-async function pick(page, label, name, bytes) {
-  const field = page.field(label);
-  field.files = [new File([bytes], name)];
-  field.dispatch('change');
-}
 
 const shownBytes = async (page) => Buffer.from(await (await fetchBlob(page.all('img')[0].getAttribute('src'))).arrayBuffer());
 
@@ -58,10 +53,8 @@ const tests = {
       await page.until(() => page.field('Add images'), 'the panel');
       assert.equal(page.plain(), 'gallery 0 images\np');
       // Three images of different sizes at once, and a text that is no image.
-      const field = page.field('Add images');
-      assert(field.hasAttribute('multiple'));
-      field.files = [300, 400, 500].map((size) => new File([picture(size)], `${size}.png`)).concat(new File(['words'], 'notes.txt'));
-      field.dispatch('change');
+      assert(page.field('Add images').hasAttribute('multiple'));
+      page.give('Add images', ...[300, 400, 500].map((size) => new File([picture(size)], `${size}.png`)).concat(new File(['words'], 'notes.txt')));
       await page.until(() => page.plain() === 'gallery 3 images\np', 'the images');
       assert.equal((await files(folder)).length, 3);
       const small = () => page.all('.gallery-choice').map((node) => node.querySelector('img')).filter(Boolean);
@@ -86,14 +79,10 @@ const tests = {
     await inNewPage(async (page, writer) => {
       await page.insert('gallery', 'Photo gallery');
       await page.until(() => page.field('Add images'), 'the panel');
-      const field = page.field('Add images');
-      field.files = [300, 400].map((size) => new File([picture(size)], `${size}.png`));
-      field.dispatch('change');
+      page.give('Add images', ...[300, 400].map((size) => new File([picture(size)], `${size}.png`)));
       await page.until(() => page.plain() === 'gallery 2 images\np', 'the images');
-      page.fill('Image URL', 'nothing');
-      page.field('Image URL').parentNode.dispatch('submit');
-      page.fill('Image URL', 'https://appflowy.com/a.png');
-      page.field('Image URL').parentNode.dispatch('submit');
+      page.send('Image URL', 'nothing');
+      page.send('Image URL', 'https://appflowy.com/a.png');
       await page.until(() => page.plain() === 'gallery 3 images\np', 'the image of the internet');
       // The panel stays for the next one.
       await page.until(() => page.field('Image URL').value === '', 'an empty field');
@@ -123,7 +112,7 @@ const tests = {
     await inNewPage(async (page, writer) => {
       await page.insert('image', 'Image');
       await page.until(() => page.field('Choose an image'), 'the panel');
-      await pick(page, 'Choose an image', 'cat.png', picture());
+      page.give('Choose an image', new File([picture()], 'cat.png'));
       await page.until(() => page.plain() === 'image blob\np', 'the image');
       const [side] = page.all('.of-right');
       side.dispatch('pointerdown', { clientX: 500, pointerId: 1 });
@@ -150,7 +139,7 @@ const tests = {
       await page.until(() => page.dialog(), 'the picker');
       page.press('Upload');
       await page.until(() => page.field('Choose an image'), 'the field for an image');
-      await pick(page, 'Choose an image', 'logo.png', picture());
+      page.give('Choose an image', new File([picture()], 'logo.png'));
       await page.until(() => !page.dialog() && page.all('.page-icon').some((node) => node.querySelector('img')), 'the image in the tree');
       page.writer.put(0, 0);
       await page.insert('callout', 'Callout');
@@ -159,7 +148,7 @@ const tests = {
       await page.until(() => page.panel('Change icon'), 'the picker of the callout');
       page.press('Upload');
       await page.until(() => page.field('Choose an image'), 'the field for an image');
-      await pick(page, 'Choose an image', 'other.png', picture(5000));
+      page.give('Choose an image', new File([picture(5000)], 'other.png'));
       await page.until(() => page.all('.callout-icon')[0].querySelector('img') && !page.panel('Change icon'), 'the image in the callout');
       assert.equal((await files(folder)).length, 2);
       ({ app, page } = await again({ app, page }));
@@ -219,7 +208,7 @@ const tests = {
     await inNewPage(async (page, writer, folder) => {
       await page.insert('image', 'Image');
       await page.until(() => page.field('Choose an image'), 'the panel');
-      await pick(page, 'Choose an image', 'cat.png', bytes);
+      page.give('Choose an image', new File([bytes], 'cat.png'));
       await page.until(() => page.has('The image format is not supported.'), 'the notice');
       assert.deepEqual(await files(folder), []);
       writer.paste(copiedFile('cat.png', bytes));
@@ -297,10 +286,8 @@ const tests = {
     await inNewPage(async (page, writer) => {
       await page.insert('image', 'Image');
       await page.until(() => page.field('Image URL'), 'the panel');
-      page.fill('Image URL', 'javascript:alert(1)');
-      page.field('Image URL').parentNode.dispatch('submit');
-      page.fill('Image URL', 'https://appflowy.com/a.png');
-      page.field('Image URL').parentNode.dispatch('submit');
+      page.send('Image URL', 'javascript:alert(1)');
+      page.send('Image URL', 'https://appflowy.com/a.png');
       await page.until(() => page.plain() === 'image https://appflowy.com/a.pngLoad image\np', 'the address');
       assert.equal(page.all('img').length, 0);
       page.press('Load image');
@@ -328,12 +315,12 @@ const tests = {
       const cell = () => page.cell(0, 'Files & media');
       cell().querySelector('button').dispatch('click');
       await page.until(() => page.field('Choose a file'), 'the panel of the cell');
-      await pick(page, 'Choose a file', 'cat.png', picture());
+      page.give('Choose a file', new File([picture()], 'cat.png'));
       await page.until(() => cell().textContent.includes('cat.png'), 'the file in the cell');
       await page.until(() => page.dialog().querySelector('img'), 'the image in the panel');
-      await pick(page, 'Choose a file', 'notes.txt', Buffer.from('Some notes'));
+      page.give('Choose a file', new File([Buffer.from('Some notes')], 'notes.txt'));
       await page.until(() => cell().textContent.includes('notes.txt'), 'the other file');
-      await pick(page, 'Choose a file', 'song.wav', Buffer.from('RIFFabcdWAVEfmt '));
+      page.give('Choose a file', new File([Buffer.from('RIFFabcdWAVEfmt ')], 'song.wav'));
       await page.until(() => page.dialog().querySelector('audio'), 'the sound in the panel');
       page.press('Delete: song.wav');
       await page.until(() => !cell().textContent.includes('song.wav'), 'no sound');

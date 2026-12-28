@@ -102,9 +102,7 @@ const tests = {
     let now = await openNew();
     await now.page.addEmpty();
     const { writer } = now.page;
-    writer.type('One');
-    writer.press('Enter');
-    writer.type('Two');
+    writer.lines('One', 'Two');
     await now.page.shows('p One\np Two|');
     const directions = () => now.page.all('.document')[0].querySelectorAll('.line').map((line) => line.getAttribute('dir')).join();
     const colors = () => ['--caret-color', '--selection-color'].map(setting).join();

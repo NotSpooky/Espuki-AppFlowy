@@ -469,7 +469,7 @@ const tests = {
     await page.until(() => page.board()[0] === 'No Status: Card 3', 'the card in the first group');
     page.all('.dragged')[0].dispatch('dragend');
     await page.until(() => page.board().join() === 'No Status,To Do: Card 1,Doing: Card 3: Card 2,Done', 'the cards as before');
-    page.fill('New group', 'Later').parentNode.dispatch('submit');
+    page.send('New group', 'Later');
     await page.until(() => page.board()[4] === 'Later', 'a new group');
     page.press('Group', 0);
     await page.until(() => page.dialog(), 'the menu of the group');
@@ -654,9 +654,7 @@ const tests = {
     await page.until(() => page.all('.title-icon').some((node) => node.textContent === '📌'), 'the icon over the title');
     page.press('Add Cover', -1);
     await page.until(() => page.field('Choose an image'), 'the covers');
-    const field = page.field('Choose an image');
-    field.files = [new File([Buffer.from('GIF89a and more')], 'a.gif')];
-    field.dispatch('change');
+    page.give('Choose an image', new File([Buffer.from('GIF89a and more')], 'a.gif'));
     await page.until(() => page.all('.cover')[0]?.querySelector('img') && !page.dialog(), 'the image');
     page.press('Back to Board');
     const card = () => page.all('.card').find((node) => node.querySelector('.card-title')?.textContent === '📌Trip');

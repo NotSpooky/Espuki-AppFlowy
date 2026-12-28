@@ -66,9 +66,7 @@ const tests = {
       await page.until(() => page.panel('Link to page'), 'the pages again');
       writer.press('Enter');
       await page.until(() => page.plain() === 'p See [Getting started] and [Getting started]', 'the second mention');
-      writer.type(', 1 + 2');
-      writer.press('Enter');
-      writer.type('C++');
+      writer.lines(', 1 + 2', 'C++');
       await page.until(() => page.plain() === 'p See [Getting started] and [Getting started], 1 + 2\np C++', 'the sum');
       assert(!page.panel('Link to page'));
     });
@@ -101,9 +99,7 @@ const tests = {
     await page.until(() => page.tree().includes('Plans'), 'its name');
     let { writer } = page;
     writer.put(0, 0);
-    writer.type('First line');
-    writer.press('Enter');
-    writer.type('See ');
+    writer.lines('First line', 'See ');
     await page.shows('p First line\np See |');
     const address = await copyAddress(page, 'First line');
     pasteAt(writer, address, 1, 4);
@@ -143,10 +139,7 @@ const tests = {
     await inNewPage(async (page, writer) => {
       page.fill('Page name', 'Outside');
       await page.until(() => page.tree().includes('Outside'), 'its name');
-      await page.add('Grid');
-      await page.until(() => page.grid && page.rows().length === 3, 'the grid');
-      page.fill('Page name', 'Things');
-      await page.until(() => page.tree().includes('Things'), 'the name of the grid');
+      await page.addGrid('Things');
       page.press('Open as a page', 1);
       await page.shows('p');
       writer.put(0, 0);
@@ -206,7 +199,7 @@ const tests = {
       await page.until(() => page.field('Math Equation'), 'the field');
       // A person writes the new formula over the old one.
       assert.equal(page.field('Math Equation').selected, 'x^2');
-      page.fill('Math Equation', '\\sqrt{x}').parentNode.dispatch('submit');
+      page.send('Math Equation', '\\sqrt{x}');
       await page.until(() => page.plain() === 'p Of $\\sqrt{x}$ and more', 'the other formula');
       // The second formula of a text has a place of its own.
       writer.put(0, 9, 0, 13);
@@ -348,8 +341,7 @@ const tests = {
       await page.until(() => page.offers('Link'), 'the toolbar');
       page.press('Link');
       await page.until(() => page.panel('Link'), 'the panel');
-      page.fill('Link', 'https://appflowy.com');
-      page.field('Link').parentNode.dispatch('submit');
+      page.send('Link', 'https://appflowy.com');
       await page.until(() => page.plain() === 'p Go to <l https://appflowy.com:appflowy>', 'the link');
       const press = () => page.all('.run').find((node) => node.localName === 'a').dispatch('click', { ctrlKey: false });
       press();

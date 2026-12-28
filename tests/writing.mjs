@@ -41,9 +41,7 @@ const tests = {
 
   async 'should turn Markdown into blocks while the person goes on typing'() {
     await inNewPage(async (page, writer) => {
-      writer.type('# Title');
-      writer.press('Enter');
-      writer.type('- one');
+      writer.lines('# Title', '- one');
       writer.press('Enter');
       writer.press('Tab');
       writer.type('two **bold** x');
@@ -100,9 +98,7 @@ const tests = {
 
   async 'should put styles on a selection of several blocks'() {
     await inNewPage(async (page, writer) => {
-      writer.type('first');
-      writer.press('Enter');
-      writer.type('second');
+      writer.lines('first', 'second');
       await page.shows('p first\np second|');
       writer.put(0, 2, 1, 3);
       await hasToolbar(page);
@@ -204,10 +200,10 @@ const tests = {
       await hasToolbar(page);
       page.press('Link');
       await page.until(() => page.field('Link'), 'the field');
-      page.fill('Link', 'javascript:alert(1)').parentNode.dispatch('submit');
+      page.send('Link', 'javascript:alert(1)');
       await new Promise((resolve) => { setTimeout(resolve, 100); });
       assert(page.field('Link'));
-      page.fill('Link', 'appflowy.com').parentNode.dispatch('submit');
+      page.send('Link', 'appflowy.com');
       await page.until(() => !page.field('Link'), 'no field');
       await page.shows('p a <l https://appflowy.com:link|>');
       const opened = [];
@@ -243,9 +239,7 @@ const tests = {
 
   async 'should copy blocks with their kinds and styles'() {
     await inNewPage(async (page, writer) => {
-      writer.type('- one *it*');
-      writer.press('Enter');
-      writer.type('two');
+      writer.lines('- one *it*', 'two');
       await page.shows('b one <i:it>\nb two|');
       writer.put(0, 0, 1, 3);
       writer.copy();
@@ -298,9 +292,7 @@ const tests = {
       await page.shows('x task|');
       writer.press('Enter');
       writer.press('Enter');
-      writer.type('> toggle');
-      writer.press('Enter');
-      writer.type('inside');
+      writer.lines('> toggle', 'inside');
       await page.shows('x task\ng toggle\n  p inside|');
       page.press('Open or close');
       await page.until(() => page.outline().includes('g- toggle'), 'a closed toggle');
@@ -309,9 +301,7 @@ const tests = {
 
   async 'should move, copy, turn and delete a block with its menu'() {
     await inNewPage(async (page, writer) => {
-      writer.type('one');
-      writer.press('Enter');
-      writer.type('two');
+      writer.lines('one', 'two');
       await page.shows('p one\np two|');
       const inMenu = async (name) => {
         page.press('Actions of the block');
@@ -368,9 +358,7 @@ const tests = {
 
   async 'should delete a selection of blocks before composed letters'() {
     await inNewPage(async (page, writer) => {
-      writer.type('first');
-      writer.press('Enter');
-      writer.type('second');
+      writer.lines('first', 'second');
       await page.shows('p first\np second|');
       writer.put(0, 2, 1, 3);
       writer.editor.dispatch('compositionstart');

@@ -40,6 +40,11 @@ function helped(page) {
         await page.type(line);
       }
     },
+    // Closes with Escape what a selector finds.
+    async escape(selector, what) {
+      await page.press('Escape');
+      await page.until(`document.querySelector(${JSON.stringify(selector)}) === null`, what);
+    },
     // A new calendar with the window of a new row on one of its days.
     async addEvent() {
       await page.click('Add a new page');
@@ -195,8 +200,7 @@ const tests = {
     await page.until("document.querySelector('.panel') !== null", 'the fonts and the sizes');
     assert.equal(await page.run("(() => { const node = document.querySelector('.panel'); return node.scrollHeight - node.clientHeight; })()"), 0);
     assert((await page.first('.panel')).bottom <= 800);
-    await page.press('Escape');
-    await page.until("document.querySelector('.panel') === null", 'no fonts');
+    await page.escape('.panel', 'no fonts');
     // The menu of a block takes its place, and Escape closes that.
     await page.hover(await page.first('.block', 1));
     const handle = await page.first('.handle');
@@ -204,16 +208,13 @@ const tests = {
     await page.until("document.querySelector('.panel') !== null", 'the menu of the block');
     assert.equal(await isShown(), false);
     assert(Math.abs((await page.first('.handle')).top - handle.top) < 2, 'The buttons should stay beside the block.');
-    await page.press('Escape');
-    await page.until("document.querySelector('.panel') === null", 'no menu');
+    await page.escape('.panel', 'no menu');
   },
 
   async 'should go on writing after a press below the last block'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Below');
-    await page.type('/table');
-    await page.until("document.querySelector('.panel button.chosen, .panel .chosen') !== null", 'the menu');
-    await page.press('Enter');
+    await choose(page, 'table');
     await page.becomes(page.blocks, ['table']);
     await page.click({ x: 700, y: 650 });
     await page.type('After');
@@ -261,8 +262,7 @@ const tests = {
         const oneLine = await page.run("[...document.querySelectorAll('dialog .actions .wide')].every((node) => node.getBoundingClientRect().height < 40)");
         assert(menu.right - menu.left >= 200 && oneLine && menu.left >= 0 && menu.right <= width && menu.bottom <= 800, `The menu of ${name} goes from ${menu.left} to ${menu.right}.`);
         assert(menu.top >= button.bottom - 1 && menu.top - button.bottom < 12, `The menu of ${name} is at ${menu.top}, and the button ends at ${button.bottom}.`);
-        await page.press('Escape');
-        await page.until("document.querySelector('dialog') === null", 'no menu');
+        await page.escape('dialog', 'no menu');
       }
       assert(count >= 2, 'The menus of the view and of the page should open.');
       await page.close();
@@ -285,9 +285,7 @@ const tests = {
     assert.deepEqual(await desk.texts('.mention annotation'), ['y_1']);
     await desk.press('End');
     await desk.press('Enter');
-    await desk.type('/formula');
-    await desk.until("document.querySelector('.panel .chosen') !== null", 'the menu');
-    await desk.press('Enter');
+    await choose(desk, 'formula');
     await desk.until("document.activeElement.localName === 'textarea'", 'the dialog');
     await desk.type(Array.from({ length: 30 }, (_, place) => `x_{${place}}`).join('+'));
     await desk.press('Enter');
@@ -306,9 +304,7 @@ const tests = {
   async 'should color code while a person writes it'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Code');
-    await page.type('/code');
-    await page.until("document.querySelector('.panel .chosen') !== null", 'the menu');
-    await page.press('Enter');
+    await choose(page, 'code');
     await page.until("document.querySelector('.block').dataset.kind === 'code'", 'the code');
     await inLanguage(page, 'JavaScript');
     // An emoji is one character for the program, and two units of the text for the browser.
@@ -369,9 +365,7 @@ const tests = {
   async 'should show the images of a gallery over the whole screen, larger with the keys and moved with the mouse'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Photos');
-    await page.type('/gallery');
-    await page.until("document.querySelector('.panel .chosen') !== null", 'the menu');
-    await page.press('Enter');
+    await choose(page, 'gallery');
     await page.until("document.querySelector('.panel input[type=file]') !== null", 'the panel');
     await page.run(`(async () => {
       const data = new DataTransfer();
@@ -398,8 +392,7 @@ const tests = {
     await page.becomes(() => page.run(`Math.abs(${image}.getBoundingClientRect().height - ${height * 2}) < 20`), true, 'The image should be twice as large.');
     await page.drag({ x: 640, y: 500 }, { x: 640, y: 300 });
     assert.equal(await page.run("document.querySelector('.viewer-room').scrollTop"), 200);
-    await page.press('Escape');
-    await page.until("document.querySelector('.viewer') === null", 'no viewer');
+    await page.escape('.viewer', 'no viewer');
   },
 
   async 'should go from day to day with the keys, also on a small screen'(open) {
@@ -476,19 +469,16 @@ const tests = {
     await page.click('Settings');
     await page.until("document.querySelector('dialog select') !== null", 'the settings');
     await screen('The settings');
-    await page.press('Escape');
-    await page.until("document.querySelector('dialog') === null", 'no settings');
+    await page.escape('dialog', 'no settings');
     await page.click('css=.section-head .space-name');
     await page.click('Create a new space');
     await page.until("document.querySelector('.new-space') !== null", 'the new space');
     await screen('A new space');
-    await page.press('Escape');
-    await page.until("document.querySelector('dialog') === null", 'no new space');
+    await page.escape('dialog', 'no new space');
     await page.click('Notifications');
     await page.until("document.querySelector('.notifications') !== null", 'the notifications');
     await screen('The notifications');
-    await page.press('Escape');
-    await page.until("document.querySelector('dialog') === null", 'no notifications');
+    await page.escape('dialog', 'no notifications');
     await page.click('css=.tree > footer > button');
     await page.until("document.querySelector('.trash-page') !== null", 'the trash');
     await screen('The trash');
@@ -530,8 +520,7 @@ const tests = {
       }
     };
     await inBoth('The settings');
-    await page.press('Escape');
-    await page.until("document.querySelector('dialog') === null", 'the page');
+    await page.escape('dialog', 'the page');
     await inBoth('The first page');
     await page.hover('css=.tree .page-text');
     await inBoth('The tree under the pointer');
@@ -543,9 +532,7 @@ const tests = {
   async 'should only color the lines of long code that a person sees'(open) {
     const page = await open();
     await page.add(DOCUMENT, 'Long');
-    await page.type('/code');
-    await page.until("document.querySelector('.panel .chosen') !== null", 'the menu');
-    await page.press('Enter');
+    await choose(page, 'code');
     await inLanguage(page, 'JavaScript');
     const code = Array.from({ length: 3000 }, (_, place) => (place === 10 ? '/*' : place === 2900 ? '*/' : `const value${place} = "text"; // comment`)).join('\n');
     await page.run(`(() => { const data = new DataTransfer(); data.setData('text/plain', ${JSON.stringify(code)}); document.querySelector('.document').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); })()`);
@@ -681,8 +668,7 @@ const tests = {
     await page.click('Click to open menu. Drag to move');
     await page.click('Color and alignment');
     await page.click('Align center');
-    await page.press('Escape');
-    await page.until("document.querySelector('.panel, dialog') === null", 'no menu');
+    await page.escape('.panel, dialog', 'no menu');
     isNear(await pull('right', 40), 80, 'The image in the middle', 4);
 
     await page.click('css=.tree li:nth-child(2) .page-name');
@@ -736,8 +722,7 @@ const tests = {
     await page.click('Settings');
     await page.run("(() => { const node = [...document.querySelectorAll('select')].find((one) => [...one.options].some((each) => each.textContent === 'العربية')); node.value = [...node.options].find((each) => each.textContent === 'العربية').value; node.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await page.until("document.querySelector('.app').dir === 'rtl'", 'the page from right to left');
-    await page.press('Escape');
-    await page.until("document.querySelector('dialog') === null", 'the page');
+    await page.escape('dialog', 'the page');
     // The tree is at the right, and its edge at its left. The one of a column is at the left of the column too.
     for (const [edge, part] of [['.beside-tree .edge', '.tree'], ['[data-kind="cell"] .edge', '[data-kind="cell"]'], ['[data-kind="column"] .edge', '[data-kind="column"]'], ['.grid-field .edge', '.grid-field']]) {
       const [line, box, before] = [await page.first(edge), await page.first(part), await widthOf(part)];
@@ -779,8 +764,7 @@ const tests = {
     await desk.click('css=.grid-field:nth-child(3) .field-name');
     await desk.click('Property type: Select');
     await desk.click('URL');
-    await desk.press('Escape');
-    await desk.until("document.querySelector('dialog') === null", 'the grid');
+    await desk.escape('dialog', 'the grid');
     await desk.click('css=.grid-row .cell.url .cell-text');
     await desk.type('appflowy.com');
     await desk.press('Enter');
@@ -831,8 +815,7 @@ const tests = {
     const isTicked = (card) => page.run(`${boxOf(card)}.ariaChecked`);
     const isOpen = () => page.run("document.querySelector('.row-window') !== null");
     const close = async () => {
-      await page.press('Escape');
-      await page.until("document.querySelector('dialog') === null", 'the cards again');
+      await page.escape('dialog', 'the cards again');
     };
     const cards = () => page.run("[...document.querySelectorAll('.group .cards')].map((group) => [...group.querySelectorAll('.card')].map((card) => `${card.querySelector('.card-title').textContent} ${card.querySelector('.check').ariaChecked}`).join())");
 
@@ -1152,8 +1135,7 @@ const tests = {
     assert.deepEqual([await fields(), await page.run("document.activeElement.matches('.cell-input')")], ['Name,Done,Type', true]);
 
     await page.addEvent();
-    await page.press('Escape');
-    await page.until("document.querySelector('dialog') === null", 'the calendar again');
+    await page.escape('dialog', 'the calendar again');
     const day = () => page.run("[...document.querySelectorAll('.day')].findIndex((each) => each.querySelector('.event') !== null)");
     await page.drag('css=.day .event', await page.first('.day', 13));
     await page.becomes(focused, 'card-open Untitled');
@@ -1200,8 +1182,7 @@ const tests = {
       await page.click(name);
       await page.until("document.querySelector('.sheet') !== null", name);
       await check(page, name);
-      await page.press('Escape');
-      await page.until("document.querySelector('.sheet') === null", `no ${name}`);
+      await page.escape('.sheet', `no ${name}`);
     }
     await page.click('Trash');
     await check(page, 'the trash');

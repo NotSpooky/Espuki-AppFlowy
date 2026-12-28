@@ -261,6 +261,11 @@ export async function inNewPage(act, { reopen = async () => {}, ...options } = {
 // The text of an element, with the signs that the styles draw.
 const textOf = (node) => node.data ?? node.getAttribute?.('data-sign') ?? node.childNodes.map(textOf).join('');
 
+function choose(field, files) {
+  field.files = files;
+  field.dispatch('change');
+}
+
 // What a test does in a page. `show` puts it in front again after the test opened another one.
 function page(root, streams, own, show) {
   const { told, options } = own;
@@ -290,6 +295,13 @@ function page(root, streams, own, show) {
       // The page under the dialog can have a button with the same name, such as the view of a grid.
       this.press(kind, -1);
       await this.until(() => all((node) => node.localName === 'dialog').length === 0, 'the new page');
+    },
+    // A new grid with a name, which has three empty rows.
+    async addGrid(name) {
+      await this.add('Grid');
+      await this.until(() => this.grid && this.rows().length === 3, 'the grid');
+      this.fill('Page name', name);
+      await this.until(() => this.tree().includes(name), 'its name');
     },
     // A new document with the caret in its empty line.
     async addEmpty() {
@@ -332,10 +344,10 @@ function page(root, streams, own, show) {
       this.press('Add a new page');
       const field = () => all((node) => node.getAttribute('type') === 'file')[0];
       await this.until(field, 'the field for a file');
-      const chosen = field();
-      chosen.files = files;
-      chosen.dispatch('change');
+      choose(field(), files);
     },
+    // Chooses some files in the field with a label, as a person does in the dialog of the browser.
+    give(label, ...files) { choose(this.field(label), files); },
     // Writes in a cell as a person with a keyboard: a press, the letters and Enter.
     async writeInCell(row, name, text) {
       const field = () => this.cell(row, name).querySelector('.cell-input');
@@ -353,6 +365,8 @@ function page(root, streams, own, show) {
       field.dispatch('input');
       return field;
     },
+    // Presses Enter in a field, after writing a text there when one comes.
+    send(label, text) { (text === undefined ? this.field(label) : this.fill(label, text)).parentNode.dispatch('submit'); },
     // The names in the tree, with a space for each page around them.
     // The settings, and one of their pages.
     async openSettings(name) {

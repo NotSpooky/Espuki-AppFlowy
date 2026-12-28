@@ -40,9 +40,7 @@ const tests = {
   async 'should find pages by their names and by their words, and go to the block'() {
     await inNewPage(async (page, writer, folder) => {
       page.fill('Page name', 'Shopping');
-      writer.type('Milk');
-      writer.press('Enter');
-      writer.type('Green shoes for the party');
+      writer.lines('Milk', 'Green shoes for the party');
       await page.shows('p Milk\np Green shoes for the party|');
       await page.add();
       await named(page, 'Shoes');
@@ -60,7 +58,7 @@ const tests = {
       await page.until(() => chosen(page) === 0, 'the first item after the last one');
       press(page, 'ArrowUp');
       await page.until(() => chosen(page) === 1, 'the last item before the first one');
-      page.field(HINT).parentNode.dispatch('submit');
+      page.send(HINT);
       await page.until(() => title(page) === 'Shopping' && !page.dialog(), 'the page');
       // The caret is in the block that has the words.
       await page.shows('p Milk\np |Green shoes for the party');

@@ -473,6 +473,14 @@ export class Writer {
     selection.setBaseAndExtent(...letterPlace(this.texts[place], offset), ...letterPlace(this.texts[untilPlace], untilOffset));
   }
 
+  // Writes some lines, with Enter between them.
+  lines(...texts) {
+    for (const [place, text] of texts.entries()) {
+      if (place > 0) this.press('Enter');
+      this.type(text);
+    }
+  }
+
   key(key, details = {}) {
     return this.hasKeys ? this.editor.dispatch('keydown', { key, ...details }) : { defaultPrevented: false };
   }

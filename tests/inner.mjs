@@ -107,10 +107,7 @@ const tests = {
 
   async 'should show a database in two views of the document, each one with its own look'() {
     let { app, page } = await openNew();
-    await page.add('Grid');
-    await page.until(() => page.grid && page.rows().length === 3, 'the grid');
-    page.fill('Page name', 'Things');
-    await page.until(() => page.tree().includes('Things'), 'its name');
+    await page.addGrid('Things');
     await page.add();
     await page.until(() => !page.grid && page.outline() !== '', 'the document');
     page.fill('Page name', 'Plans');
@@ -264,9 +261,7 @@ const tests = {
 
   async 'should show the database of another page, which stays when its block goes'() {
     await inNewPage(async (page, writer) => {
-      await page.add('Grid');
-      await page.until(() => page.grid && page.rows().length === 3, 'the page of a grid');
-      page.fill('Page name', 'Tasks');
+      await page.addGrid('Tasks');
       await page.writeInCell(0, 'Name', 'Shoes');
       page.press('Untitled');
       await page.until(() => !page.grid, 'the document');

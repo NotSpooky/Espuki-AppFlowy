@@ -51,9 +51,7 @@ async function exported(page, form, name) {
 async function importFile(page, name, text) {
   page.press('Add a new page');
   await page.until(() => page.field('Import CSV, Markdown, HTML, text or ZIP'), 'the kinds of page');
-  const field = page.field('Import CSV, Markdown, HTML, text or ZIP');
-  field.files = [new File([text], name)];
-  field.dispatch('change');
+  page.give('Import CSV, Markdown, HTML, text or ZIP', new File([text], name));
   await page.until(() => !page.dialog(), 'the new page');
 }
 
@@ -90,9 +88,7 @@ const tests = {
 
   async 'should find words and replace them'() {
     await inNewPage(async (page, writer) => {
-      writer.type('One two');
-      writer.press('Enter');
-      writer.type('TWO and two');
+      writer.lines('One two', 'TWO and two');
       await page.shows('p One two\np TWO and two|');
       writer.press('f', { ctrlKey: true });
       await page.until(() => page.field('Find'), 'the search');
@@ -121,9 +117,7 @@ const tests = {
 
   async 'should keep a document and its undo when the person opens the open page again'() {
     await inNewPage(async (page, writer) => {
-      writer.type('One');
-      writer.press('Enter');
-      writer.type('Two');
+      writer.lines('One', 'Two');
       await page.shows('p One\np Two|');
       page.press('Untitled');
       await page.settled();
@@ -165,9 +159,7 @@ const tests = {
       await page.until(() => page.all('.cover-sunset').length === 1 && !page.dialog(), 'the gradient');
       page.press('Change Cover');
       await page.until(() => page.field('Choose an image'), 'the covers again');
-      const field = page.field('Choose an image');
-      field.files = [new File([Buffer.from('GIF89a and more')], 'a.gif')];
-      field.dispatch('change');
+      page.give('Choose an image', new File([Buffer.from('GIF89a and more')], 'a.gif'));
       await page.until(() => page.all('.cover').length === 1 && page.all('.cover')[0].querySelector('img'), 'the image');
       page.press('Change Cover');
       await page.until(() => page.offers('Remove cover'), 'the covers');

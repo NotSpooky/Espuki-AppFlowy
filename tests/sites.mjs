@@ -224,7 +224,7 @@ const tests = {
       await act('Replace');
       await page.until(() => page.field('Address'), 'the field for the address');
       assert.equal(page.field('Address').value, 'https://example.com/plain');
-      const send = (text) => { page.fill('Address', text); page.field('Address').parentNode.dispatch('submit'); };
+      const send = (text) => { page.send('Address', text); };
       send('no address');
       await page.until(() => page.has('This is not the address of a site.'), 'what is wrong');
       send('example.com/article');
@@ -356,8 +356,7 @@ const tests = {
       await page.until(() => page.field('Search photos'), 'the search');
       await page.settled();
       assert.equal(sites.asked.length, 0);
-      page.fill('Search photos', 'two trees');
-      page.field('Search photos').parentNode.dispatch('submit');
+      page.send('Search photos', 'two trees');
       await page.until(() => page.all('.photo').length > 0, 'the photos');
       assert.deepEqual(page.all('.photo').map((node) => node.querySelector('figcaption').textContent), ['Photo by Ada', 'Photo by Bo']);
       assert.equal(page.all('.photo')[0].querySelector('img').getAttribute('src'), 'https://images.unsplash.com/one?w=400');
@@ -393,7 +392,7 @@ const tests = {
   async 'should put a photo of Unsplash in a document'() {
     await inPage(async (page, writer, folder, sites) => {
       await openPhotos(page, writer, KEY);
-      page.field('Search photos').parentNode.dispatch('submit');
+      page.send('Search photos');
       await page.until(() => page.offers('Trees one'), 'any photos');
       page.press('Trees one');
       await page.until(() => /^image .+\.png\np$/.test(page.plain()) || page.plain() === 'image blob\np', 'the photo in the document');
@@ -404,7 +403,7 @@ const tests = {
   async 'should say when Unsplash refuses the key'() {
     await inPage(async (page, writer, folder, sites) => {
       await openPhotos(page, writer, 'another-key-123456');
-      page.field('Search photos').parentNode.dispatch('submit');
+      page.send('Search photos');
       await page.until(() => page.has('Unsplash refused the access key'), 'the reason');
       assert(!page.has('another-key-123456'));
       assert.equal(sites.asked.length, 1);
