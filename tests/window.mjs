@@ -41,6 +41,8 @@ async function openWindow(folder) {
   root.setAttribute('id', 'page');
   current = {
     invoke: (name, { command, value }) => new Promise((resolve) => {
+      // Nothing of a window runs after somebody closed it.
+      if (child.stdin.writableEnded) return;
       last += 1;
       waiting.set(String(last), resolve);
       child.stdin.write(`${last}\t${command}\t${value}\n`);

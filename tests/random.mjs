@@ -67,11 +67,14 @@ async function pressing(seed) {
     assert.equal(app.errors(), '', `The program failed with the seed ${seed}.`);
   }
   // The first view, without anything open over it or a cell that the person writes in. The answer to an earlier press can
-  // still open a panel, so nothing is on its way when this presses Close.
+  // still open a panel, so nothing is on its way when this presses Close. A panel can be over another one, and each has its button.
   const closed = async () => {
     await page.settled();
-    // A notice has a button with this name too, before the one of the panel.
-    if (page.dialog()) page.press('Close', -1);
+    for (let presses = 0; page.dialog() && presses < 5; presses += 1) {
+      // A notice has a button with this name too, before the one of the panel.
+      page.press('Close', -1);
+      await page.settled();
+    }
     await page.until(() => !page.dialog(), 'no panel');
   };
   await new Promise((resolve) => { setTimeout(resolve, 200); });

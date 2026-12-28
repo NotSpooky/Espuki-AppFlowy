@@ -275,7 +275,7 @@ write the reader is an open question.
 
 ## Languages
 
-The app has 709 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
+The app has 711 texts. `tools/translations.mjs` takes the ones that the original has with the same words in English, and
 the others stay in English. The names of the days and months come from the browser. The names of the kinds of amounts, the
 words that find a block in the menu of `/`, and the first page are only in English, as the dates in the cells of a
 database are in the original. `ga-IE` has fewer than ten of these texts, so the app does not offer it, and neither does the
@@ -283,26 +283,26 @@ original.
 
 | Language | Texts | Part of our texts |
 | --- | --- | --- |
-| 繁體中文 (`zh-TW`) | 458 | 65 % |
+| 繁體中文 (`zh-TW`) | 458 | 64 % |
 | العربية (`ar-SA`) | 455 | 64 % |
 | русский (`ru-RU`) | 455 | 64 % |
-| English (GB) (`en-GB`) | 451 | 64 % |
+| English (GB) (`en-GB`) | 451 | 63 % |
 | 한국어 (`ko-KR`) | 448 | 63 % |
 | Français (FR) (`fr-FR`) | 439 | 62 % |
-| 日本語 (`ja-JP`) | 437 | 62 % |
+| 日本語 (`ja-JP`) | 437 | 61 % |
 | Türkçe (`tr-TR`) | 436 | 61 % |
 | ไทย (`th-TH`) | 434 | 61 % |
 | Tiếng Việt (`vi-VN`) | 414 | 58 % |
 | українська (`uk-UA`) | 409 | 58 % |
 | Deutsch (`de-DE`) | 407 | 57 % |
-| मराठी (`mr-IN`) | 394 | 56 % |
+| मराठी (`mr-IN`) | 394 | 55 % |
 | עברית (`he`) | 386 | 54 % |
 | 简体中文 (`zh-CN`) | 378 | 53 % |
 | Español (`es-VE`) | 345 | 49 % |
 | Italiano (`it-IT`) | 335 | 47 % |
 | Français (CA) (`fr-CA`) | 310 | 44 % |
 | Português (`pt-BR`) | 307 | 43 % |
-| Čeština (`cs-CZ`) | 295 | 42 % |
+| Čeština (`cs-CZ`) | 295 | 41 % |
 | Polski (`pl-PL`) | 281 | 40 % |
 | Bahasa Indonesia (`id-ID`) | 253 | 36 % |
 | کوردی سۆرانی (`ckb-KU`) | 241 | 34 % |
@@ -313,9 +313,9 @@ original.
 | اردو (`ur`) | 206 | 29 % |
 | فارسی (`fa`) | 196 | 28 % |
 | Euskera (`eu-ES`) | 169 | 24 % |
-| Svenska (`sv-SE`) | 167 | 24 % |
+| Svenska (`sv-SE`) | 167 | 23 % |
 | Magyar (`hu-HU`) | 166 | 23 % |
-| Ελληνικά (`el-GR`) | 110 | 16 % |
+| Ελληνικά (`el-GR`) | 110 | 15 % |
 
 ## What is different on purpose
 
