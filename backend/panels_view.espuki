@@ -58,6 +58,10 @@ core {
   panel U8String $title in Labels $labels around (List of (Html of TableEvent)) $parts
 } (Html of TableEvent) {sheet title in labels closed by (closing the panel) around parts}.
 
+core {
+  panel U8String $title in Labels $labels of (List of (Item of TableEvent)) $items
+} (Html of TableEvent) {panel title in labels around [actions items]}.
+
 # --- Choices ---
 
 core {kinds to choose} (List of FieldKind) {
@@ -114,22 +118,18 @@ core {icons for FieldId $id in TableEditor $editor in Labels $labels} (Html of T
 }.
 
 core {new field at FieldSpot $spot in Labels $labels} (Html of TableEvent) {
-  panel (labels $newProperty) in labels around [
-    $ul [$class "actions"] ((kinds to choose) map {
-      _ → kind.
-      name of kind kind in labels → name.
-      action name shown as (sign of kind) sending (doing (TableAction [$fieldAdded [$kind kind, $name name, $spot spot]]))
-    })
-  ]
+  panel (labels $newProperty) in labels of ((kinds to choose) map {
+    _ → kind.
+    name of kind kind in labels → name.
+    action name shown as (sign of kind) sending (doing (TableAction [$fieldAdded [$kind kind, $name name, $spot spot]]))
+  })
 }.
 
 core {kinds for FieldId $field in Labels $labels} (Html of TableEvent) {
-  panel (labels $propertyType) in labels around [
-    $ul [$class "actions"] ((kinds to choose) map {
-      _ → kind.
-      action (name of kind kind in labels) shown as (sign of kind) sending (doing (TableAction [$fieldTurned [$field field, $kind kind]]))
-    })
-  ]
+  panel (labels $propertyType) in labels of ((kinds to choose) map {
+    _ → kind.
+    action (name of kind kind in labels) shown as (sign of kind) sending (doing (TableAction [$fieldTurned [$field field, $kind kind]]))
+  })
 }.
 
 core {date formats in Labels $labels} (List of (Struct [$value DateFormat, $name U8String])) {
@@ -178,7 +178,7 @@ core {
 } (Html of TableEvent) {
   group of [
     $h3 [] (labels $options),
-    $ul [$class "actions"] (options map {
+    actions (options map {
       _ → option.
       $li [$key (U8String of (option $id))] [
         $button [
@@ -334,7 +334,7 @@ core {
             switch (labels $wrapText) on (not isOneLine) sending (setting (SettingsChange [$oneLine [$field id, $isOn (not isOneLine)]]))
           }
         ],
-        $ul [$class "actions"] [
+        actions [
           action (labels $insertLeft) shown as "⇤" sending (opening (TablePanel [$newField (FieldSpot [$before id])])),
           action (labels $insertRight) shown as "⇥" sending (opening (TablePanel [$newField (FieldSpot [$after id])])),
           action (labels $moveLeft) shown as "←" sending (setting (SettingsChange [$shifted [$field id, $isLeft true]])),
@@ -380,7 +380,7 @@ core {
             $onclick (changing field with (KindChange [$optionColored [$option id, $color color]]))
           ] name
         }),
-        $ul [$class "actions"] [
+        actions [
           action (labels $moveUp) shown as "↑" sending (changing field with (KindChange [$optionShifted [$option id, $isUp true]])),
           action (labels $moveDown) shown as "↓" sending (changing field with (KindChange [$optionShifted [$option id, $isUp false]])),
           action (labels $deleteOption) shown as "🗑" sending (changing field with (KindChange [$optionRemoved id]))
@@ -430,13 +430,11 @@ core {calculations for FieldId $field in TableEditor $editor in Labels $labels} 
     $none {no html},
     $some {
       kind of (_ $column) → kind.
-      panel (labels $calculate) in labels around [
-        $ul [$class "actions"] [
-          action (labels $calcNone) shown as "" sending (setting (SettingsChange [$calculated [$field field, $calculation nothing]])),
-          group of (((calculations) keep {_ is for kind}) map {
-            action (name of (_) in labels) shown as "Σ" sending (setting (SettingsChange [$calculated [$field field, $calculation _]]))
-          })
-        ]
+      panel (labels $calculate) in labels of [
+        action (labels $calcNone) shown as "" sending (setting (SettingsChange [$calculated [$field field, $calculation nothing]])),
+        group of (((calculations) keep {_ is for kind}) map {
+          action (name of (_) in labels) shown as "Σ" sending (setting (SettingsChange [$calculated [$field field, $calculation _]]))
+        })
       ]
     }
   ]
@@ -445,7 +443,7 @@ core {calculations for FieldId $field in TableEditor $editor in Labels $labels} 
 core {properties of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   panel (labels $properties) in labels around [
-    $ul [$class "actions"] (((open view of editor) $settings) $fields; map {
+    actions (((open view of editor) $settings) $fields; map {
       _ → shown.
       shown $field → id.
       (field id of database)! → given.
@@ -581,7 +579,7 @@ core {
         (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [
           $true {no html},
           $false {
-            $ul [$class "actions"] (options map {
+            actions (options map {
               _ → option.
               (asked $value) contains (option $id) → isChosen.
               (isChosen match [
@@ -648,7 +646,7 @@ core {
             $p [$class "quiet"] (isWhole match [$true {labels $noFilters}, $false {labels $emptyFilterGroup}])
           },
           $false {
-            $ul [$class "actions"] [
+            actions [
               group of (((group $filters) numbered) map {
                 _ → place.
                 field action ((place $item) $field) of editor sending (opening (TablePanel [$filter (FilterSpot [$path path, $place (place $index)])])) in labels
@@ -685,7 +683,7 @@ core {
       (options of kind kind) or [] → (List of SelectOption) options.
       panel ([labels $filter, name of given in labels] separated by ": ") in labels around [
         condition (filter $condition) at spot for options with (picker at (PickerPlace [$filter spot]) of editor as (shape of the dates of kind) with weeks from start in labels) in labels,
-        $ul [$class "actions"] [
+        actions [
           action (labels $deleteFilter) shown as "🗑" sending (setting (SettingsChange [$filterRemoved spot]))
         ]
       ]
@@ -697,13 +695,11 @@ core {
   new filter at (List of NaturalNumber) $path in TableEditor $editor in Labels $labels
 } (Html of TableEvent) {
   database seen in editor → database.
-  panel (labels $addFilter) in labels around [
-    $ul [$class "actions"] ((all fields of editor) map {
-      _ → id.
-      (first condition for (kind of ((field id of database)! $column)))! → condition.
-      field action id of editor sending (setting (SettingsChange [$filterAdded [$path path, $filter (Filter [$field id, $condition condition])]])) in labels
-    })
-  ]
+  panel (labels $addFilter) in labels of ((all fields of editor) map {
+    _ → id.
+    (first condition for (kind of ((field id of database)! $column)))! → condition.
+    field action id of editor sending (setting (SettingsChange [$filterAdded [$path path, $filter (Filter [$field id, $condition condition])]])) in labels
+  })
 }.
 
 # --- Sorts ---
@@ -712,21 +708,16 @@ core {sorts of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   editor $database → database.
   ((open view of editor) $settings) $sorts → sorts.
   panel (labels $sort) in labels around [
-    ((length of sorts) equals 0) match [
-      $true {$p [$class "quiet"] (labels $noSorts)},
-      $false {
-        $ul [$class "actions"] (sorts map {
-          _ → sort.
-          (field (sort $field) of database)! → given.
-          name of given in labels → name.
-          $li [$key (U8String of (sort $field)), $class "option-row"] [
-            choice of name among ((labels $ascending) for false or else (labels $descending)) chosen (sort $isDescending) giving {setting (SettingsChange [$sortSet (sort with [$isDescending _])])},
-            arrows for name in labels sending {setting (SettingsChange [$sortShifted [$field (sort $field), $isUp _]])},
-            button (labels $deleteSort) of name shown as "✕" sending (setting (SettingsChange [$sortRemoved (sort $field)]))
-          ]
-        })
-      }
-    ],
+    actions (sorts map {
+      _ → sort.
+      (field (sort $field) of database)! → given.
+      name of given in labels → name.
+      $li [$key (U8String of (sort $field)), $class "option-row"] [
+        choice of name among ((labels $ascending) for false or else (labels $descending)) chosen (sort $isDescending) giving {setting (SettingsChange [$sortSet (sort with [$isDescending _])])},
+        arrows for name in labels sending {setting (SettingsChange [$sortShifted [$field (sort $field), $isUp _]])},
+        button (labels $deleteSort) of name shown as "✕" sending (setting (SettingsChange [$sortRemoved (sort $field)]))
+      ]
+    }) or (labels $noSorts),
     button (labels $addSort) beside "+" as "wide" sending (opening (TablePanel [$newSort nothing])),
     ($button [$class "wide", $onclick (setting (SettingsChange [$sortsRemoved nothing]))] (labels $deleteAllSorts)) when ((length of sorts) greater than 0)
   ]
@@ -736,14 +727,9 @@ core {new sort in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   ((open view of editor) $settings) $sorts; map {_ $field} → used.
   (all fields of editor) keep {not (used contains _)} → left.
   panel (labels $addSort) in labels around [
-    ((length of left) equals 0) match [
-      $true {$p [$class "quiet"] (labels $noFieldLeft)},
-      $false {
-        $ul [$class "actions"] (left map {
-          field action _ of editor sending (setting (SettingsChange [$sortAdded (Sort [$field _, $isDescending false])])) in labels
-        })
-      }
-    ]
+    actions (left map {
+      field action _ of editor sending (setting (SettingsChange [$sortAdded (Sort [$field _, $isDescending false])])) in labels
+    }) or (labels $noFieldLeft)
   ]
 }.
 
@@ -756,7 +742,7 @@ core {groupings of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   (all fields of editor) keep {(kind of ((field _ of database)! $column)) can make groups} → able.
   (chosen match [$none {false}, $some {(kind of ((field _ of database)! $column)) is of a date}]) → isDate.
   panel (labels $groupBy) in labels around [
-    $ul [$class "actions"] (able map {
+    actions (able map {
       _ → id.
       (field id of database)! → given.
       $li [$key (U8String of id)] [
@@ -786,7 +772,7 @@ core {settings of the calendar of TableEditor $editor in Labels $labels} (Html o
   (calendar match [$none {nothing}, $some {_ $field}]) → (FieldId?) chosen.
   panel (labels $calendarSettings) in labels around [
     $p [$class "quiet"] (labels $layoutBy),
-    $ul [$class "actions"] (((all fields of editor) keep {_ of database has days}) map {
+    actions (((all fields of editor) keep {_ of database has days}) map {
       _ → id.
       (field id of database)! → given.
       $li [$key (U8String of id)] [
@@ -806,17 +792,12 @@ core {rows without a day of TableEditor $editor in Labels $labels} (Html of Tabl
   editor $database → database.
   ((editor $arranged) $calendar) $noDay → rows.
   panel (labels $unscheduled) in labels around [
-    ((length of rows) equals 0) match [
-      $true {$p [$class "quiet"] (labels $noUnscheduled)},
-      $false {
-        $ul [$class "actions"] (rows map {
-          _ → row.
-          $li [$key (U8String of row)] [
-            $button [$class "wide", $onclick (doing (TableAction [$rowOpened row]))] [title of the row row in database in labels]
-          ]
-        })
-      }
-    ]
+    actions (rows map {
+      _ → row.
+      $li [$key (U8String of row)] [
+        $button [$class "wide", $onclick (doing (TableAction [$rowOpened row]))] [title of the row row in database in labels]
+      ]
+    }) or (labels $noUnscheduled)
   ]
 }.
 
@@ -838,7 +819,7 @@ core {menu of group GroupKey $key in TableEditor $editor in Labels $labels} (Htm
       ]) → (List of TableEvent) editing.
       panel (labels $group) in labels around [
         $p [] [title of key in editor in labels],
-        $ul [$class "actions"] [
+        actions [
           group of (editing map {action (labels $editOption) shown as "✎" sending _}),
           action (labels $moveLeft) shown as "←" sending (doing (TableAction [$groupShifted [$key key, $isLeft true]])),
           action (labels $moveRight) shown as "→" sending (doing (TableAction [$groupShifted [$key key, $isLeft false]])),
@@ -887,11 +868,9 @@ core {opening the row RowId $row in Labels $labels} (Item of TableEvent) {
 }.
 
 core {menu of row RowId $row in TableEditor $editor in Labels $labels} (Html of TableEvent) {
-  panel (labels $rowActions) in labels around [
-    $ul [$class "actions"] [
-      (opening the row row in labels) when (not ((editor $row) equals row)),
-      actions for row in nothing of editor in labels
-    ]
+  panel (labels $rowActions) in labels of [
+    (opening the row row in labels) when (not ((editor $row) equals row)),
+    actions for row in nothing of editor in labels
   ]
 }.
 
@@ -900,9 +879,9 @@ core {
 } (Html of TableEvent) {
   (editor $arranged) $groups; keep {not ((_ $key) equals group)} → others.
   panel (labels $rowActions) in labels around [
-    $ul [$class "actions"] [opening the row row in labels, actions for row in group of editor in labels],
+    actions [opening the row row in labels, actions for row in group of editor in labels],
     $h3 [] (labels $moveToGroup),
-    $ul [$class "actions"] (others map {
+    actions (others map {
       _ $key → key.
       $li [] [
         $button [
@@ -923,12 +902,10 @@ core {
 # --- Views ---
 
 core {new view in Labels $labels} (Html of TableEvent) {
-  panel (labels $newView) in labels around [
-    $ul [$class "actions"] [
-      action (labels $grid) shown as "▦" sending (doing (TableAction [$viewAdded [$layout (Layout [$grid nothing]), $name (labels $grid)]])),
-      action (labels $board) shown as "▥" sending (doing (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name (labels $board)]])),
-      action (labels $calendar) shown as "▤" sending (doing (TableAction [$viewAdded [$layout (Layout [$calendar nothing]), $name (labels $calendar)]]))
-    ]
+  panel (labels $newView) in labels of [
+    action (labels $grid) shown as "▦" sending (doing (TableAction [$viewAdded [$layout (Layout [$grid nothing]), $name (labels $grid)]])),
+    action (labels $board) shown as "▥" sending (doing (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name (labels $board)]])),
+    action (labels $calendar) shown as "▤" sending (doing (TableAction [$viewAdded [$layout (Layout [$calendar nothing]), $name (labels $calendar)]]))
   ]
 }.
 
@@ -949,7 +926,7 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
       [$value (Layout [$calendar nothing]), $name (labels $calendar)]
     ]) chosen layout giving {doing (TableAction [$laidOut _])},
     (switch (labels $compactMode) on (settings $isCompact) sending (setting (SettingsChange [$compact (not (settings $isCompact))]))) when (not (layout equals (Layout [$calendar nothing]))),
-    $ul [$class "actions"] [
+    actions [
       (group of [
         action (labels $moveLeft) shown as "←" sending (doing (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft true]])),
         action (labels $moveRight) shown as "→" sending (doing (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft false]]))

@@ -107,6 +107,8 @@ core {
   sheet U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
 } (Html of AppEvent) {sheet title in labels closed by closing around parts}.
 
+core {menu U8String $title in Labels $labels of (List of (Item of AppEvent)) $items} (Html of AppEvent) {sheet title in labels around [actions items]}.
+
 core {
   dialog U8String $title in Labels $labels around (List of (Html of AppEvent)) $parts
 } (Html of AppEvent) {dialog title in labels closed by closing around parts}.
@@ -136,26 +138,24 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
     $some {
       _ $content → content.
       page is a favorite in (app $workspace) → isFavorite.
-      sheet (name of content in labels) in labels around [
-        $ul [$class "actions"] [
-          # The order of the original (`view_more_action_button.dart`), with what only this app has beside the most similar action.
-          action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as (isFavorite match [$true {"★"}, $false {"☆"}]) sending (AppEvent [$marked page]),
-          divider,
-          action (labels $rename) shown as "✎" sending (opening of dialog (dialog for the name of page with content)),
-          change of the icon of page in labels,
-          action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])])),
-          action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
-          action (labels $moveTo) shown as "➜" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
-          moves of page in labels,
-          action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
-          action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page]),
-          divider,
-          (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when ((whole page page) is in the open document of app),
-          (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when ((whole page page) is in the open document of app),
-          action (labels $collapseAll) shown as "⤡" sending (AppEvent [$collapsedAll page]),
-          divider,
-          action (labels $openInTab) shown as "↗" sending (AppEvent [$openedInTab page])
-        ]
+      menu (name of content in labels) in labels of [
+        # The order of the original (`view_more_action_button.dart`), with what only this app has beside the most similar action.
+        action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as (isFavorite match [$true {"★"}, $false {"☆"}]) sending (AppEvent [$marked page]),
+        divider,
+        action (labels $rename) shown as "✎" sending (opening of dialog (dialog for the name of page with content)),
+        change of the icon of page in labels,
+        action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])])),
+        action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
+        action (labels $moveTo) shown as "➜" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
+        moves of page in labels,
+        action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
+        action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page]),
+        divider,
+        (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when ((whole page page) is in the open document of app),
+        (action (labels $exportPage) shown as "⭳" sending (opening of dialog (Dialog [$export [$page page, $file nothing]]))) when ((whole page page) is in the open document of app),
+        action (labels $collapseAll) shown as "⤡" sending (AppEvent [$collapsedAll page]),
+        divider,
+        action (labels $openInTab) shown as "↗" sending (AppEvent [$openedInTab page])
       ]
     }
   ]
@@ -182,14 +182,12 @@ core {menu of the tab TabNumber $number in App $app} (Html of AppEvent) {
           }
         ]
       } → (Block [$input Boolean, $result Boolean]) canMove.
-      sheet (name of (tab $spot) in app) in labels around [
-        $ul [$class "actions"] [
-          (action (labels $close) shown as "✕" sending (AppEvent [$closedTab number])) when ((not isPinned) and ((length of row) greater than 1)),
-          (action (labels $closeOtherTabs) shown as "⌫" sending (AppEvent [$closedOtherTabs number])) when hasOthers,
-          action (isPinned match [$true {labels $unpinTab}, $false {labels $pinTab}]) shown as "📌" sending (AppEvent [$pinnedTab number]),
-          (action (labels $moveLeft) shown as "←" sending (AppEvent [$shiftedTab [$tab number, $isLeft true]])) when (canMove of true),
-          (action (labels $moveRight) shown as "→" sending (AppEvent [$shiftedTab [$tab number, $isLeft false]])) when (canMove of false)
-        ]
+      menu (name of (tab $spot) in app) in labels of [
+        (action (labels $close) shown as "✕" sending (AppEvent [$closedTab number])) when ((not isPinned) and ((length of row) greater than 1)),
+        (action (labels $closeOtherTabs) shown as "⌫" sending (AppEvent [$closedOtherTabs number])) when hasOthers,
+        action (isPinned match [$true {labels $unpinTab}, $false {labels $pinTab}]) shown as "📌" sending (AppEvent [$pinnedTab number]),
+        (action (labels $moveLeft) shown as "←" sending (AppEvent [$shiftedTab [$tab number, $isLeft true]])) when (canMove of true),
+        (action (labels $moveRight) shown as "→" sending (AppEvent [$shiftedTab [$tab number, $isLeft false]])) when (canMove of false)
       ]
     }
   ]
@@ -201,7 +199,7 @@ core {adding PageKind $kind inside PageId? $parent} AppEvent {AppEvent [$added [
 core {new page inside PageId? $parent in App $app} (Html of AppEvent) {
   app $labels → labels.
   sheet (labels $newPage) in labels around [
-    $ul [$class "actions"] [
+    actions [
       action (labels $document) shown as "📄" sending (adding (PageKind [$document nothing]) inside parent),
       action (labels $grid) shown as "▦" sending (adding (PageKind [$grid nothing]) inside parent),
       action (labels $board) shown as "▥" sending (adding (PageKind [$board nothing]) inside parent),
@@ -269,7 +267,7 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
   } → places.
   sheet (labels $movePageTo) in labels around [
     search field search called (labels $searchPages),
-    $ul [$class "actions"] [
+    actions [
       (action (labels $topOfWorkspace) shown as "⌂" sending (AppEvent [$movedInside nothing])) when (search equals ""),
       group of (places map {
         _ → place.
@@ -347,16 +345,14 @@ core {DeletionQuestion $question whether to delete in App $app} (Html of AppEven
 core {workspaces in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $known → known.
-  sheet (labels $workspaces) in labels around [
-    $ul [$class "actions"] [
-      group of ((workspaces to show of known) map {item of _ in app}),
-      divider,
-      action (labels $createWorkspace) shown as "+" sending (AppEvent [$addedWorkspace nothing]),
-      action (labels $renameWorkspace) shown as "✎" sending (opening of dialog (Dialog [$workspaceName ((open one of known) $name)])),
-      action (labels $workspaceIcon) shown as "🙂" sending (opening of dialog (Dialog [$workspaceIcon ""])),
-      action (labels $openFolder) shown as "🗂" sending (opening of dialog (question about a folder that moves false)),
-      action (labels $moveFolder) shown as "➜" sending (opening of dialog (question about a folder that moves true))
-    ]
+  menu (labels $workspaces) in labels of [
+    group of ((workspaces to show of known) map {item of _ in app}),
+    divider,
+    action (labels $createWorkspace) shown as "+" sending (AppEvent [$addedWorkspace nothing]),
+    action (labels $renameWorkspace) shown as "✎" sending (opening of dialog (Dialog [$workspaceName ((open one of known) $name)])),
+    action (labels $workspaceIcon) shown as "🙂" sending (opening of dialog (Dialog [$workspaceIcon ""])),
+    action (labels $openFolder) shown as "🗂" sending (opening of dialog (question about a folder that moves false)),
+    action (labels $moveFolder) shown as "➜" sending (opening of dialog (question about a folder that moves true))
   ]
 }.
 
@@ -436,13 +432,11 @@ core {space PageId? $space in App $app} (Item of AppEvent) {
 core {spaces in App $app} (Html of AppEvent) {
   app $labels → labels.
   spaces of (app $workspace) → spaces.
-  sheet (labels $spaces) in labels around [
-    $ul [$class "actions"] [
-      space nothing in app,
-      group of (spaces map {space _ in app}),
-      divider,
-      action (labels $createSpace) shown as "+" sending (opening of dialog (Dialog [$newSpace (plan of a new space)]))
-    ]
+  menu (labels $spaces) in labels of [
+    space nothing in app,
+    group of (spaces map {space _ in app}),
+    divider,
+    action (labels $createSpace) shown as "+" sending (opening of dialog (Dialog [$newSpace (plan of a new space)]))
   ]
 }.
 
@@ -452,18 +446,16 @@ core {menu of the space PageId $space in App $app} (Html of AppEvent) {
     $none {no html},
     $some {
       _ $content → content.
-      sheet (name of content in labels) in labels around [
-        $ul [$class "actions"] [
-          action (labels $renameSpace) shown as "✎" sending (opening of dialog (dialog for the name of space with content)),
-          change of the icon of space in labels,
-          action (labels $spaceColor) shown as "🎨" sending (opening of dialog (Dialog [$spaceColor space])),
-          action (labels $duplicateSpace) shown as "⧉" sending (AppEvent [$duplicated space]),
-          moves of space in labels,
-          divider,
-          action (labels $collapsePages) shown as "⤡" sending (AppEvent [$collapsedAll space]),
-          divider,
-          action (labels $deleteSpace) shown as "🗑" sending (opening of dialog (Dialog [$deleteSpace space]))
-        ]
+      menu (name of content in labels) in labels of [
+        action (labels $renameSpace) shown as "✎" sending (opening of dialog (dialog for the name of space with content)),
+        change of the icon of space in labels,
+        action (labels $spaceColor) shown as "🎨" sending (opening of dialog (Dialog [$spaceColor space])),
+        action (labels $duplicateSpace) shown as "⧉" sending (AppEvent [$duplicated space]),
+        moves of space in labels,
+        divider,
+        action (labels $collapsePages) shown as "⤡" sending (AppEvent [$collapsedAll space]),
+        divider,
+        action (labels $deleteSpace) shown as "🗑" sending (opening of dialog (Dialog [$deleteSpace space]))
       ]
     }
   ]
@@ -532,17 +524,15 @@ core {new space SpacePlan $plan in Labels $labels} (Html of AppEvent) {
 
 core {order of the favorites in App $app} (Html of AppEvent) {
   app $labels → labels.
-  sheet (labels $sortFavorites) in labels around [
-    $ul [$class "actions"] (((app $workspace) $favorites) map {
-      _ → page.
-      (page of (app $workspace))! $content → content.
-      name of content in labels → name.
-      $li [$key (U8String of page), $class "option-row"] [
-        $span [$class "choice"] [picture of content, $span [] name],
-        arrows for name in labels sending {AppEvent [$shiftedFavorite [$page page, $isUp _]]}
-      ]
-    })
-  ]
+  menu (labels $sortFavorites) in labels of (((app $workspace) $favorites) map {
+    _ → page.
+    (page of (app $workspace))! $content → content.
+    name of content in labels → name.
+    $li [$key (U8String of page), $class "option-row"] [
+      $span [$class "choice"] [picture of content, $span [] name],
+      arrows for name in labels sending {AppEvent [$shiftedFavorite [$page page, $isUp _]]}
+    ]
+  })
 }.
 
 # --- Reminders ---
@@ -632,7 +622,7 @@ core {notifications ReminderList $list of App $app} (Html of AppEvent) {
               ]
             }
           ],
-          $ul [$class "actions"] (shown map {_ in list of app})
+          actions (shown map {_ in list of app})
         ]
       }
     ]
@@ -829,7 +819,7 @@ core {cover of Dressed $dressed in Labels $labels} (Html of AppEvent) {
 # The forms of a file for other programs, and then the button that saves it.
 core {export with ExportedFile? $file in Labels $labels} (Html of AppEvent) {
   sheet (labels $exportPage) in labels around [
-    $ul [$class "actions"] [
+    actions [
       action "Markdown" shown as "M↓" sending (AppEvent [$exported (ExportFormat [$markdown nothing])]),
       action "HTML" shown as "</>" sending (AppEvent [$exported (ExportFormat [$html nothing])]),
       action (labels $text) shown as "T" sending (AppEvent [$exported (ExportFormat [$text nothing])])

@@ -372,10 +372,13 @@ core {event of ShortcutName $name in App $app} AppEvent? {
   ]
 }.
 
+# A script of the page that shows nothing.
+core {hidden (Html of (Type $event)) $widget} (Html of event) {$div [$class "hidden", $ariaHidden true] widget}.
+
 # @contract app-keys
 core {keys of App $app} (Html of AppEvent) {
   (bound keys in ((app $device) $preferences)) keep {not ((_ $name) is of the text)} → bound.
-  $div [$class "hidden", $ariaHidden true] (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
+  hidden (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
     (first of (bound without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {(event of (_ $name) in app)!}]
   })
 }.
@@ -393,7 +396,7 @@ core {preferences of App $app} (Html of AppEvent) {
     $font (preferences $font),
     $fonts (preferences $ownFonts)
   ] → wanted.
-  $div [$class "hidden", $ariaHidden true] (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
+  hidden (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.
 
 core {buttons of page PageId $page in App $app} (Html of AppEvent) {
@@ -461,7 +464,7 @@ core {media of App $app} (Html of AppEvent) {
     $taken ((app $upload) match [$none {nothing}, $some {[$upload (_ $number), $parts (_ $parts)]}]),
     $stopped (app $stoppedUpload)
   ] → shown.
-  $div [$class "hidden", $ariaHidden true] (widget (url "media.js") showing (json from shown) sending Json as {AppEvent [$media _]})
+  hidden (widget (url "media.js") showing (json from shown) sending Json as {AppEvent [$media _]})
 }.
 
 # How much of a large file arrived, with a way to end it.
@@ -530,7 +533,7 @@ core {keys for the changes in App $app} (Html of TableEvent) {
     $undo ((bound keep {(_ $name) equals (ShortcutName [$undo nothing])}) map {_ $keys}),
     $redo ((bound keep {(_ $name) equals (ShortcutName [$redo nothing])}) map {_ $keys})
   ] → shown.
-  $div [$class "hidden", $ariaHidden true] (widget (url "undo.js") showing shown sending Boolean as {
+  hidden (widget (url "undo.js") showing shown sending Boolean as {
     doing (_ match [$true {TableAction [$undone nothing]}, $false {TableAction [$redone nothing]}])
   })
 }.
@@ -875,7 +878,7 @@ core {system messages in App $app} (Html of AppEvent) {
       [$key (reminder $key), $title (message $title), $text (message $text)]
     })
   ] → shown.
-  $div [$class "hidden", $ariaHidden true] (widget (url "notifier.js") showing (json from shown) sending Json as {AppEvent [$answeredMessage _]})
+  hidden (widget (url "notifier.js") showing (json from shown) sending Json as {AppEvent [$answeredMessage _]})
 }.
 
 # The reminders that came. One of them opens from here, and several from the list.
