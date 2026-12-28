@@ -5,7 +5,7 @@
 
 import "lists.espuki" only [{_ without the empty ones}].
 
-import "maps" only [{_ grouped by _}].
+import "maps" only [{_ grouped by _}, {last value for each key in _}].
 
 import "optionals" only [{_ or _}].
 
@@ -18,6 +18,8 @@ import "sets" only [
 ].
 
 import "texts" only [{lowercase of _}, {_ with _ replaced by _}].
+
+import "types" only [{_ with the fields of _ and _}].
 
 # What a part of the code is. `ui/code.css` has a color for each one.
 # @contract code-kinds
@@ -202,23 +204,12 @@ core {table of CodeRules $rules} CodeTable {
     }
   ] → classes.
   (rules $hasNames) match [$true {CodeClass [$other nothing]}, $false {CodeClass [$nothing nothing]}] → others.
-  CodeTable [
-    $kind (rules $kind),
+  CodeTable with the fields of rules and [
     $classes ((slots) map {(classes at _) or others}),
     $areInNames ((parts of names) with the signs ((rules $atNames) joined with (rules $inNames)) and not (rules $notInNames)),
     $areInNumbers ((parts of names) with the signs (rules $inNumbers) and not ""),
     $starts ((slots) map {(starts at _) or ((List of CodeRule) of [])}),
-    $words ((rules $words) fold from ((Map [$key U8String, $value CodeWord]) of []) {
-      _ → step.
-      (step $accumulated) with ((step $item) $key) as ((step $item) $value)
-    }),
-    $isCaseless (rules $isCaseless),
-    $followers (rules $followers),
-    $access (rules $access),
-    $firstName (rules $firstName),
-    $capitalized (rules $capitalized),
-    $capitals (rules $capitals),
-    $otherName (rules $otherName)
+    $words (last value for each key in (rules $words))
   ]
 }.
 

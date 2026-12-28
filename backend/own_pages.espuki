@@ -460,22 +460,16 @@ core {variant of Type $sum named U8String? $name} sum? {
   ]
 }.
 
-core {color in the word U8String? $word} TextColor? {
-  (word match [$none {nothing}, $some {color from _}]) match [$some {TextColor [$own _]}, $none {variant of TextColor named word}]
-}.
-
-core {background in the word U8String? $word} BackgroundColor? {
-  (word match [$none {nothing}, $some {color from _}]) match [
-    $some {BackgroundColor [$own _]},
-    $none {variant of BackgroundColor named word}
-  ]
+# A color of the text or of its background, by its name or its numbers.
+core {Type $paint in the word U8String? $word} paint? {
+  (word match [$none {nothing}, $some {color from _}]) match [$some {paint [$own _]}, $none {variant of paint named word}]
 }.
 
 core {size in the word U8String? $word} TextSize? {TextSize around (word match [$none {nothing}, $some {NaturalNumber from _}])}.
 
 core {look in (List of U8String) $marks} BlockStyle {
   BlockStyle [
-    $background (background in the word (value after "on-" in marks)),
+    $background (BackgroundColor in the word (value after "on-" in marks)),
     $alignment (variant of Alignment named (value after "align-" in marks)),
     $direction (variant of Direction named (value after "to-" in marks))
   ]
@@ -488,10 +482,10 @@ core {style in (List of U8String) $marks} TextStyle {
     $underline (marks have "underline"),
     $strikethrough (marks have "struck"),
     $code (marks have "code"),
-    $color (color in the word (value after "color-" in marks)),
+    $color (TextColor in the word (value after "color-" in marks)),
     $font ((value after "font-" in marks) match [$none {nothing}, $some {font named _}]),
     $size (size in the word (value after "pixels-" in marks)),
-    $background (background in the word (value after "on-" in marks)),
+    $background (BackgroundColor in the word (value after "on-" in marks)),
     $link ((value after "link-" in marks) match [$none {nothing}, $some {link to _}]),
     $mention nothing
   ]
