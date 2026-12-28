@@ -120,7 +120,12 @@ input {locked (integer32) $descriptor} (Result of integer32) {
   number (call "flock" of (file system) with [descriptor, one program without waiting] giving integer32)
 }.
 
-core {(Result of integer32) $result is success} Boolean {result match [$failed {false}, $succeeded {_ equals 0}]}.
+core {(Result of integer32) $result is success} Boolean {
+  result match [
+    $failed {false because "the question is only whether it succeeded"},
+    $succeeded {_ equals 0}
+  ]
+}.
 
 # --- Writing ---
 
@@ -135,6 +140,12 @@ core {save failure SystemError $problem} SaveResult {failure (message of problem
 core {refusal to U8String $action KeptFile $file} SaveResult {
   SaveResult [
     $failed (["The system refused to ", action, " ", path of file, "."] separated by "")
+  ]
+}.
+
+core {refusal to U8String $action KeptFile $file because U8String $reason} SaveResult {
+  SaveResult [
+    $failed (["The system refused to ", action, " ", path of file, ": ", reason] separated by "")
   ]
 }.
 
@@ -216,7 +227,12 @@ input {read NaturalNumber $count bytes of KeptFile $file from NaturalNumber $sta
             try {read count bytes at memory from start of the open opened} finally {free memory at memory.}
           }
         ]
-      } finally {ended handle opened; match [$failed {nothing}, $succeeded {nothing}].}
+      } finally {
+        ended handle opened; match [
+          $failed {nothing because "nothing was written, so the bytes that were read are right"},
+          $succeeded {nothing}
+        ].
+      }
     }
   ]
 }.
@@ -231,7 +247,7 @@ core {new version of KeptFile $file} KeptFile {file with [$name ((file $name) jo
 # Makes an empty file, and never takes the place of one that is there (`x`).
 shell {create KeptFile $file} SaveResult {
   file handle of (path of file) as "wxe"; match [
-    $failed {refusal to "create" file},
+    $failed {refusal to "create" file because (_ $message)},
     $succeeded {
       ended handle _ → closing.
       (closing is success) match [$true {saved}, $false {refusal to "close" file}]
@@ -383,5 +399,8 @@ core {line for the terminal U8String $line} TerminalText {TerminalText of line}.
 # Says something to who started the app. The standard output has the messages for the window.
 shell {tell the terminal U8String $line} Nothing {
   # Without a terminal there is nobody to tell.
-  print (line for the terminal line) to the standard error; match [$failed {nothing}, $succeeded {nothing}]
+  print (line for the terminal line) to the standard error; match [
+    $failed {nothing because "without a terminal there is nobody to tell"},
+    $succeeded {nothing}
+  ]
 }.

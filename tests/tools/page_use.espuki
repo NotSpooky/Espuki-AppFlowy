@@ -48,7 +48,10 @@ core {App $app hearing EditorAction $action with Selection? $selection} App {
   (editor in app)! $answered → before.
   EditorMessage [$number (before plus 1)!, $seen 1, $selection selection, $action action] → message.
   (moment of ((Integer of ((today) $milliseconds)) plus ((Integer of before)! times 1000)!)!)! → time.
-  (json value of ((json from message) $text)) match [$failed {app}, $succeeded {(app after (AppEvent [$said _]) at time) $app}]
+  (json value of ((json from message) $text)) match [
+    $failed {app because "the message comes from its own JSON"},
+    $succeeded {(app after (AppEvent [$said _]) at time) $app}
+  ]
 }.
 
 # The app after a person wrote some letters where the caret is.

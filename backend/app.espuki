@@ -274,7 +274,7 @@ core {RowId $row of the page PageId $page} RowPage {RowPage [$page page, $row ro
 
 core {(Result of FileContent) $read is missing} Boolean {
   read match [
-    $failed {false},
+    $failed {false because "a file that nobody can read is there"},
     $succeeded {_ match [$missing {true}, [$text, $problem] {false}]}
   ]
 }.
@@ -567,7 +567,10 @@ core {text in FileContent $content} U8String {content match [[$missing, $problem
 
 # The report of a failure shows what the functions receive, so the key is hidden before the ones that use it.
 shell {kept key in Home $home} RequestSecret? {
-  read (key file in home); match [$failed {""}, $succeeded {text in _}] → written.
+  read (key file in home); match [
+    $failed {"" because "without the key, the app asks for it again"},
+    $succeeded {text in _}
+  ] → written.
   hide (letters of the key in written) in error messages.
   key written from its file
 }.
@@ -599,7 +602,12 @@ core {file of PageSpot $spot} ReminderSource {source of the page (spot $page)}.
 
 core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
 
-core {what (Result of FileRange) $read has} FileRange? {read match [$failed {nothing}, $succeeded {_}]}.
+core {what (Result of FileRange) $read has} FileRange? {
+  read match [
+    $failed {nothing because "the page shows a file that it cannot have as missing"},
+    $succeeded {_}
+  ]
+}.
 
 # --- Images and files ---
 
@@ -636,7 +644,7 @@ core {search for (List of FileName) $files in Workspace $workspace} FileSearch {
 
 core {files in the list (Result of FileContent) $read} (List of FileName) {
   read match [
-    $failed {[]},
+    $failed {[] because "a list that nobody can read names no file"},
     $succeeded {
       _ match [
         [$missing, $problem] {[]},
@@ -657,7 +665,7 @@ core {FileSearch $search without (List of FileName) $found} FileSearch {search w
 core {FileSearch $search after (Result of FileContent) $read of PageId $page} FileSearch {
   search with [$pages ((search $pages) without first 1)] → rest.
   read match [
-    $failed {search broken},
+    $failed {(search broken) because "a broken search deletes no file"},
     $succeeded {
       _ match [
         $missing {rest},
@@ -685,7 +693,7 @@ core {FileSearch $search after (Result of FileContent) $read of PageId $page} Fi
 core {FileSearch $search after the row (Result of FileContent) $read} FileSearch {
   search with [$rows ((search $rows) without first 1)] → rest.
   read match [
-    $failed {search broken},
+    $failed {(search broken) because "a broken search deletes no file"},
     $succeeded {
       _ match [$missing {rest}, $problem {search broken}, $text {rest after the document _}]
     }
@@ -791,7 +799,7 @@ shell {forget the rows (List of RowPage) $rows in DataFolder $folder} Nothing {
 # The rows with documents of a page that goes away. Nobody can read the ones of a damaged file, and they stay.
 core {rows of the page PageId $page in (Result of FileContent) $read} (List of RowPage) {
   read match [
-    $failed {[]},
+    $failed {[] because "the rows of a file that nobody can read stay"},
     $succeeded {
       _ match [
         [$missing, $problem] {[]},

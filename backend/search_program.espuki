@@ -25,6 +25,8 @@ import "streams".
 
 import "html:pages.espuki" only [{Page of _}, {send _ to _}].
 
+import "html:sessions.espuki" only [{end _}].
+
 # The searching program that runs, and the number of the session whose queries it answers.
 Struct [$messages (Queue of FinderMessage), $number NaturalNumber] → Finder.
 
@@ -53,7 +55,10 @@ core {this program} FilePath {FilePath of "/proc/self/exe"}.
 core {bytes of the line for FinderMessage $message} (byte list) {utf8 bytes of (line of message)}.
 
 core {answer in U8String $line} FinderAnswer? {
-  (json value of line) match [$failed {nothing}, $succeeded {value of FinderAnswer in _}]
+  (json value of line) match [
+    $failed {nothing because "the terminal gets a sentence about it"},
+    $succeeded {value of FinderAnswer in _}
+  ]
 }.
 
 core {found FinderAnswer $answer} AppEvent {AppEvent [$found answer]}.
@@ -63,11 +68,14 @@ core {search over} AppEvent {AppEvent [$finderEnded nothing]}.
 # Passes the messages on until the queue closes, and then ends the program.
 shell {pass (Queue of FinderMessage) $messages on to SystemStream $input} Nothing {
   (take from messages) match [
-    $none {close input; match [$failed {}, $succeeded {}]},
+    $none {end input},
     $some {
       write (bytes of the line for _) to input; match [
         # The program ended. `hear the answers` says it.
-        $failed {close input; match [$failed {}, $succeeded {}]},
+        $failed {
+          end input.
+          nothing because "the program ended, and `hear the answers` says it"
+        },
         $succeeded {pass messages on to input}
       ]
     }
@@ -79,7 +87,7 @@ shell {
   hear the answers of SystemStream $output after (byte list) $before for (Page of AppEvent) $page
 } Nothing {
   next line of output after before; match [
-    $failed {nothing},
+    $failed {nothing because "the page hears that the search is over"},
     $succeeded {
       _ → received.
       (received $line) match [
@@ -99,7 +107,12 @@ shell {
 }.
 
 # What the program says about a problem, for the terminal.
-core {problem in (Result of (byte list) or SystemError) $read} U8String {read match [$failed {""}, $succeeded {(text from _) or ""}]}.
+core {problem in (Result of (byte list) or SystemError) $read} U8String {
+  read match [
+    $failed {"" because "the output for problems is itself what failed"},
+    $succeeded {(text from _) or ""}
+  ]
+}.
 
 core {Finder? $finder is of the session of Home $home} Boolean {finder match [$none {false}, $some {(_ $number) equals (home $number)}]}.
 
@@ -152,9 +165,12 @@ shell {
           $errors {all bytes of (started $errors)}
         ]) → ended.
         # The program must not wait for a reader before it ends.
-        close (started $output); match [$failed {}, $succeeded {}].
-        close (started $errors); match [$failed {}, $succeeded {}].
-        end of (started $process) asking after 1 milliseconds; match [$failed {nothing}, $succeeded {nothing}].
+        end (started $output).
+        end (started $errors).
+        end of (started $process) asking after 1 milliseconds; match [
+          $failed {nothing because "the search is over in each case"},
+          $succeeded {nothing}
+        ].
         tell the terminal (problem in (ended $errors)).
         say that the search of home is over for page.
       }.

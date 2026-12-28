@@ -250,7 +250,7 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
         $true {
           (json value of content) match [
             $failed {
-              checked with [$problem (["Line ", U8String of number, " is not JSON."] separated by "")]
+              (checked with [$problem (["Line ", U8String of number, " is not JSON."] separated by "")]) because "the number of the line says where the file is damaged"
             },
             $succeeded {checked with [$lines ((checked $lines) followed by [_]), $code code]}
           ]
@@ -262,7 +262,9 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
 
 core {problem in the heading U8String $line for U8String $what} U8String? {
   (json value of line) match [
-    $failed {"The first line is not the one of a file of this app."},
+    $failed {
+      "The first line is not the one of a file of this app." because "the sentence says everything that a person needs"
+    },
     $succeeded {
       (value of Heading in _) match [
         $none {"The first line is not the one of a file of this app."},
@@ -295,7 +297,7 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
 # Whether a file says that it has a database, whatever comes after that.
 core {the file U8String $text holds a database} Boolean {
   (json value of ((text split by "\n") at 0)) match [
-    $failed {false},
+    $failed {false because "a file without a heading holds no database"},
     $succeeded {
       (value of Heading in _) match [$none {false}, $some {(_ $holds) equals "database"}]
     }
@@ -304,7 +306,7 @@ core {the file U8String $text holds a database} Boolean {
 
 core {U8String $heading has an older form} Boolean {
   (json value of heading) match [
-    $failed {false},
+    $failed {false because "a line that is no heading has no form"},
     $succeeded {
       (value of Heading in _) match [$none {false}, $some {(_ $version) less than (form version)}]
     }

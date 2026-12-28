@@ -219,7 +219,12 @@ core {open settings with PageId $last} U8String {
   (start of a file with (json from settings) holding "settings") $text
 }.
 
-core {(SaveResult) $result is good} Boolean {result match [$saved {true}, $failed {false}]}.
+core {(SaveResult) $result is good} Boolean {
+  result match [
+    $saved {true},
+    $failed {false because "the question is only whether it was saved"}
+  ]
+}.
 
 shell {save well U8String $text in KeptFile $file} Nothing {
   ((save text in file) is good) match [$true {nothing}, $false {throw "The folder cannot have the files."}]
@@ -255,7 +260,7 @@ input {wanted} (Result of Wanted) {wanted in (program arguments)}.
 
 core {(Result of FileContent) $read is missing} Boolean {
   read match [
-    $failed {false},
+    $failed {false because "a file that nobody can read is there"},
     $succeeded {_ match [$missing {true}, $text {false}, $problem {false}]}
   ]
 }.

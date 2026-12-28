@@ -631,7 +631,10 @@ core {DatabaseOperation $operation with other names by Chance $chance} (List of 
     _ → name.
     (name $item) split by "\"" → parts.
     ([U8String of ((chance after (name $index)) below 14)] followed by (parts without first 1)) separated by "\"" → changed.
-    (json value of ((pieces with [changed] in the place of 1 at (name $index)) separated by start)) match [$failed {nothing}, $succeeded {value of DatabaseOperation in _}]
+    (json value of ((pieces with [changed] in the place of 1 at (name $index)) separated by start)) match [
+      $failed {nothing because "a change that is no JSON is no operation"},
+      $succeeded {value of DatabaseOperation in _}
+    ]
   }; values in _
 }.
 

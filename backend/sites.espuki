@@ -84,7 +84,12 @@ shell {
 core {
   connected (Result of (Result of SystemStream or SystemError) or TimeLimit) $ended
 } SystemStream? {
-  ended match [$failed {nothing}, $succeeded {_ match [$failed {nothing}, $succeeded {_}]}]
+  ended match [
+    $failed {nothing because "the next address gets its turn"},
+    $succeeded {
+      _ match [$failed {nothing because "the next address gets its turn"}, $succeeded {_}]
+    }
+  ]
 }.
 
 # The first address that answers. Each one was checked, and the system does not look the name up again.
@@ -133,7 +138,9 @@ shell {
   answer from SystemStream $stream after ArrivingAnswer $before for SiteRequest $request
 } (site answer) {
   next bytes of stream; match [
-    $failed {no answer because (unreachable)},
+    $failed {
+      (no answer because (unreachable)) because "the person reads that nobody can reach the site"
+    },
     $succeeded {
       (before after _ for request) match [
         $more {answer from stream after _ for request},
@@ -152,7 +159,9 @@ shell {
     $failed {no answer because (weak encryption _)},
     $succeeded {
       write (bytes of request) to stream; match [
-        $failed {no answer because (unreachable)},
+        $failed {
+          (no answer because (unreachable)) because "the person reads that nobody can reach the site"
+        },
         $succeeded {answer from stream after (nothing from (request $address) yet) for request}
       ]
     }
@@ -176,7 +185,9 @@ core {unknown site} SiteProblem {SiteProblem [$unknown nothing]}.
 
 shell {answer for SiteRequest $request on SiteNetwork $network} (site answer) {
   addresses of (host of request) on network; match [
-    $failed {no answer because (unknown site)},
+    $failed {
+      (no answer because (unknown site)) because "the person reads that nobody knows the site"
+    },
     $succeeded {
       _ → found.
       ((ones of the internet among found) has some) match [
@@ -249,7 +260,12 @@ shell {
 }.
 
 core {answer in time (Result of (site answer) or TimeLimit) $ended} (site answer) {
-  ended match [$failed {no answer because (SiteProblem [$late nothing])}, $succeeded {_}]
+  ended match [
+    $failed {
+      (no answer because (SiteProblem [$late nothing])) because "the person reads that the site was too late"
+    },
+    $succeeded {_}
+  ]
 }.
 
 # What a site answers, or why there is nothing.

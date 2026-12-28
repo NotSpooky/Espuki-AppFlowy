@@ -29,7 +29,9 @@ core {file of SearchedFile $file in DataFolder $folder} KeptFile {
 
 core {index of (Result of FileContent) $read} IndexedFile {
   read match [
-    $failed {no texts},
+    $failed {
+      (no texts) because "a file that nobody can read has no texts, and its page says why"
+    },
     $succeeded {_ match [[$missing, $problem] {no texts}, $text {index of the file _}]}
   ]
 }.
@@ -52,7 +54,10 @@ shell {end of TextSearch $search in DataFolder $folder} TextSearch {
 }.
 
 core {message in U8String $line} FinderMessage? {
-  (json value of line) match [$failed {nothing}, $succeeded {value of FinderMessage in _}]
+  (json value of line) match [
+    $failed {nothing because "the searching program ends at a line that is no message"},
+    $succeeded {value of FinderMessage in _}
+  ]
 }.
 
 core {answer line of TextSearch $search for Query $query} TerminalText {

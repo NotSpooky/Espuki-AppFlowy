@@ -37,11 +37,17 @@ core {problem in U8String $tex} U8String {
 }.
 
 core {block of U8String $tex} U8String {
-  (formula in tex) match [$succeeded {drawing of (block with _)}, $failed {problem in tex}]
+  (formula in tex) match [
+    $succeeded {drawing of (block with _)},
+    $failed {(problem in tex) because "the text of the formula gives the problem again"}
+  ]
 }.
 
 core {line of U8String $tex} U8String {
-  (formula in tex) match [$succeeded {drawing of (line with _)}, $failed {problem in tex}]
+  (formula in tex) match [
+    $succeeded {drawing of (line with _)},
+    $failed {(problem in tex) because "the text of the formula gives the problem again"}
+  ]
 }.
 
 # Only the letters and signs that a formula shows.
@@ -123,7 +129,7 @@ core {cases for letters and signs} (List of Case) {
     it should "join the fonts of texts inside others" giving (block of "\\textbf{a\\textit b}") as "<mrow><mtext class=\"formula-serif formula-bold\">a</mtext><mtext class=\"formula-serif formula-bold formula-italic\">b</mtext></mrow>",
     it should "never make elements from a text" giving (block of "\\text{<b>}<") as "<mtext>&lt;b&gt;</mtext><mo lspace=\"0.278em\">&lt;</mo>",
     it should "keep the text of the formula for copies and screen readers" giving ((formula in "a<b") match [
-      $failed {""},
+      $failed {"" because "the case expects nothing for a problem"},
       $succeeded {
         (U8String of (written (line with _))) between "<annotation " and "</semantics>"
       }

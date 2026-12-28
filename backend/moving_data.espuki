@@ -117,17 +117,32 @@ shell {
 
 core {(Result of FileRange) $one is like (Result of FileRange) $other} Boolean {
   one match [
-    $failed {false},
+    $failed {false because "a part that nobody can read is like no other"},
     $succeeded {
       _ → range.
-      other match [$failed {false}, $succeeded {_ equals range}]
+      other match [
+        $failed {false because "a part that nobody can read is like no other"},
+        $succeeded {_ equals range}
+      ]
     }
   ]
 }.
 
-core {(Result of FileRange) $read from NaturalNumber $start has the end} Boolean {read match [$failed {true}, $succeeded {_ from start is the last one}]}.
+core {(Result of FileRange) $read from NaturalNumber $start has the end} Boolean {
+  read match [
+    $failed {
+      true because "nothing more can be read, and the comparison said before that the files differ"
+    },
+    $succeeded {_ from start is the last one}
+  ]
+}.
 
-core {start after the read (Result of FileRange) $read from NaturalNumber $start} NaturalNumber {read match [$failed {start}, $succeeded {start after _ from start}]}.
+core {start after the read (Result of FileRange) $read from NaturalNumber $start} NaturalNumber {
+  read match [
+    $failed {start because "the comparison said before that the files differ"},
+    $succeeded {start after _ from start}
+  ]
+}.
 
 shell {
   compare the bytes of KeptFile $source and KeptFile $target from NaturalNumber $start
