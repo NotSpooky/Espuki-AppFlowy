@@ -192,6 +192,44 @@ core {option colors} (List of OptionColor) {
   ]
 }.
 
+# The colors of some more options, one after another. Each one gets the first of the colors that the fewest options have, as in the
+# original (`new_select_option_color`).
+core {
+  colors for NaturalNumber $count more options after (List of SelectOption) $options
+} (List of OptionColor) {
+  (option colors) map {
+    _ → color.
+    [$color color, $uses (length of (options keep {(_ $color) equals color}))]
+  } → used.
+  (minimum of (used map {_ $uses}))! → fewest.
+  first count of (flattened ((0 until (Integer of count)!) map {
+    (fewest plus (NaturalNumber of _)!)! → round.
+    (used keep {(_ $uses) at most round}) map {_ $color}
+  }))
+}.
+
+core {color after (List of SelectOption) $options} OptionColor {(colors for 1 more options after options) at 0}.
+
+# The options for the steps of some work, with the colors that the original gives them.
+core {
+  options for the steps (List of U8String) $steps numbered from NaturalNumber $first after Names $names
+} (List of SelectOption) {
+  [
+    OptionColor [$purple nothing],
+    OptionColor [$orange nothing],
+    OptionColor [$yellow nothing]
+  ] → colors.
+  ((steps paired with colors) numbered) map {
+    _ → place.
+    place $item → step.
+    SelectOption [
+      $id (new option (first plus (place $index))! after names),
+      $name (step $first),
+      $color (step $second)
+    ]
+  }
+}.
+
 # Some options with the ones for more names, each with the next color, and the names that are left for others.
 Struct [$options (List of SelectOption), $names Names] → GrownOptions.
 
@@ -199,6 +237,7 @@ core {
   (List of SelectOption) $options with (List of U8String) $wanted after Names $names
 } GrownOptions {
   set of (options map {_ $name}) → known.
+  colors for (length of wanted) more options after options → colors.
   Growing [$grown (GrownOptions [$options options, $names names]), $known known] → start.
   wanted fold from start {
     _ → step.
@@ -208,7 +247,7 @@ core {
     ((growing $known) has name) match [
       $true {growing},
       $false {
-        (option colors) at (remainder of (length of (grown $options)) divided by 8) → color.
+        colors at ((length of (grown $options)) minus (length of options))! → color.
         SelectOption [$id (new option 0 after (grown $names)), $name name, $color color] → option.
         Growing [
           $grown (GrownOptions [

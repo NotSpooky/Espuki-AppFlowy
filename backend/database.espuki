@@ -27,7 +27,8 @@ import "lists.espuki" only [
   {_ are the ones of _},
   {_ with _ after _},
   {_ without the _},
-  {item before _ in _}
+  {item before _ in _},
+  {_ with _ where _ is _}
 ].
 
 import "moments.espuki" only [Day, Moment].
@@ -312,13 +313,6 @@ core {DatabaseParts $parts with Field $field named FieldId $id} DatabaseParts {p
 
 core {view ViewId $id in (List of View) $views} View? {first of views where {(_ $id) equals id}}.
 
-core {(List of View) $views with View $changed} (List of View) {
-  views map {
-    _ → view.
-    ((view $id) equals (changed $id)) match [$true {changed}, $false {view}]
-  }
-}.
-
 core {field names in ViewSettings $settings} (List of FieldId) {(settings $fields) map {_ $field}}.
 
 # Whether the settings of a view only name fields that are there, each one once.
@@ -512,10 +506,6 @@ core {DatabaseParts $parts with the times RowTimes $times of RowId $row} Databas
   parts with [$rows ((parts $rows) with row as changed)]
 }.
 
-core {DatabaseParts $parts with View? $view} DatabaseParts? {
-  view match [$none {nothing}, $some {parts with [$views ((parts $views) with _)]}]
-}.
-
 # The database with another field in the place of one, if its cells are of rows that are there.
 core {
   DatabaseParts $parts turning FieldId $field from Field $before into Field $after
@@ -526,58 +516,75 @@ core {
   (fits and isRight) match [$true {parts with after named field}, $false {nothing}]
 }.
 
+# The parts with a change of one field, or nothing when the field is not there or the change does not fit it.
+core {
+  DatabaseParts $parts with the field FieldId $id after (Block [$input Field, $result Field?]) $change
+} DatabaseParts? {
+  ((parts $fields) at id) match [
+    $none {nothing},
+    $some {(change of _) match [$none {nothing}, $some {parts with _ named id}]}
+  ]
+}.
+
+core {
+  DatabaseParts $parts with the row RowId $id after (Block [$input Row, $result Row?]) $change
+} DatabaseParts? {
+  ((parts $rows) at id) match [
+    $none {nothing},
+    $some {
+      (change of _) match [$none {nothing}, $some {parts with [$rows ((parts $rows) with id as _)]}]
+    }
+  ]
+}.
+
+core {
+  DatabaseParts $parts with the view ViewId $id after (Block [$input View, $result View?]) $change
+} DatabaseParts? {
+  (view id in (parts $views)) match [
+    $none {nothing},
+    $some {
+      (change of _) match [
+        $none {nothing},
+        $some {
+          _ → changed.
+          parts with [$views ((parts $views) with {changed} where $id is id)]
+        }
+      ]
+    }
+  ]
+}.
+
 core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabaseParts? {
   operation match [
     [$rowAdded, $fieldAdded] {parts adding _},
     [$rowRemoved, $fieldRemoved] {parts removing _},
     $rowMoved {
       _ → moved.
-      (view (moved $view) in (parts $views)) match [
-        $none {nothing},
-        $some {
-          _ → view.
-          (((view $rows) contains (moved $row)) and ((item before (moved $row) in (view $rows)) equals (moved $from))) match [
-            $false {nothing},
-            $true {
-              view with [$rows ((view $rows) without the (moved $row))] → left.
-              parts with (left with (moved $row) after (moved $to))
-            }
-          ]
-        }
-      ]
+      parts with the view (moved $view) after {
+        _ → view.
+        view $rows → rows.
+        ((rows contains (moved $row)) and ((item before (moved $row) in rows) equals (moved $from))) match [
+          $false {nothing},
+          $true {
+            (view with [$rows (rows without the (moved $row))]) with (moved $row) after (moved $to)
+          }
+        ]
+      }
     },
     $rowNoted {
       _ → noted.
-      ((parts $rows) at (noted $row)) match [
-        $none {nothing},
-        $some {
-          ((_ $hasDocument) equals (noted $hasDocument)) match [
-            $true {nothing},
-            $false {
-              (((parts $rows) at (noted $row))! with [$hasDocument (noted $hasDocument)]) → row.
-              parts with [$rows ((parts $rows) with (noted $row) as row)]
-            }
-          ]
-        }
-      ]
+      parts with the row (noted $row) after {
+        _ → row.
+        ((row $hasDocument) equals (noted $hasDocument)) match [$true {nothing}, $false {row with [$hasDocument (noted $hasDocument)]}]
+      }
     },
     $rowDressed {
       _ → dressed.
       dressed $after → look.
-      ((parts $rows) at (dressed $row)) match [
-        $none {nothing},
-        $some {
-          _ → row.
-          ((look of row) equals (dressed $before)) match [
-            $true {
-              parts with [
-                $rows ((parts $rows) with (dressed $row) as (row with [$icon (look $icon), $cover (look $cover)]))
-              ]
-            },
-            $false {nothing}
-          ]
-        }
-      ]
+      parts with the row (dressed $row) after {
+        _ → row.
+        ((look of row) equals (dressed $before)) match [$true {row with [$icon (look $icon), $cover (look $cover)]}, $false {nothing}]
+      }
     },
     $cellSet {
       _ → set.
@@ -600,47 +607,29 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
     },
     $fieldMarked {
       _ → marked.
-      ((parts $fields) at (marked $field)) match [
-        $none {nothing},
-        $some {
-          _ → field.
-          ((field $icon) equals (marked $before)) match [
-            $true {parts with (field with [$icon (marked $after)]) named (marked $field)},
-            $false {nothing}
-          ]
-        }
-      ]
+      parts with the field (marked $field) after {
+        _ → field.
+        ((field $icon) equals (marked $before)) match [$true {field with [$icon (marked $after)]}, $false {nothing}]
+      }
     },
     $fieldNamed {
       _ → named.
-      ((parts $fields) at (named $field)) match [
-        $none {nothing},
-        $some {
-          _ → field.
-          ((field $name) equals (named $before)) match [
-            $true {parts with (field with [$name (named $after)]) named (named $field)},
-            $false {nothing}
-          ]
-        }
-      ]
+      parts with the field (named $field) after {
+        _ → field.
+        ((field $name) equals (named $before)) match [$true {field with [$name (named $after)]}, $false {nothing}]
+      }
     },
     $fieldSet {
       _ → set.
-      ((parts $fields) at (set $field)) match [
-        $none {nothing},
-        $some {
-          _ → field.
-          ((kind of (field $column)) equals (set $before)) match [
-            $false {nothing},
-            $true {
-              ((field $column) with the settings of (set $after)) match [
-                $none {nothing},
-                $some {parts with (field with [$column _]) named (set $field)}
-              ]
-            }
-          ]
-        }
-      ]
+      parts with the field (set $field) after {
+        _ → field.
+        ((kind of (field $column)) equals (set $before)) match [
+          $false {nothing},
+          $true {
+            ((field $column) with the settings of (set $after)) match [$none {nothing}, $some {field with [$column _]}]
+          }
+        ]
+      }
     },
     $fieldTurned {
       _ → turned.
@@ -694,16 +683,10 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
     },
     $viewSet {
       _ → set.
-      (view (set $view) in (parts $views)) match [
-        $none {nothing},
-        $some {
-          _ → view.
-          (((view $settings) equals (set $before)) and ((set $after) fit (parts $fields))) match [
-            $true {parts with [$views ((parts $views) with (view with [$settings (set $after)]))]},
-            $false {nothing}
-          ]
-        }
-      ]
+      parts with the view (set $view) after {
+        _ → view.
+        (((view $settings) equals (set $before)) and ((set $after) fit (parts $fields))) match [$true {view with [$settings (set $after)]}, $false {nothing}]
+      }
     }
   ]
 }.

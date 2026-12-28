@@ -54,46 +54,6 @@ core {U8String $written in quotes} U8String {
   ]; ["`", _, "`"] separated by ""
 }.
 
-# What a person reads about a problem.
-core {message of FormulaProblem $problem} U8String {
-  (problem $mistake) match [
-    $unknownCommand {["Formulas do not have the command ", _ in quotes, "."] separated by ""},
-    $unknownTable {["Formulas do not have the table ", _ in quotes, "."] separated by ""},
-    $unpaired {
-      [(_ $sign) in quotes, " needs its ", (_ $partner) in quotes, "."] separated by ""
-    },
-    $incomplete {["Something is missing after ", _ in quotes, "."] separated by ""},
-    $noFence {
-      [_ in quotes, " needs a sign after it, such as `(`, `[`, `|` or `.` for none."] separated by ""
-    },
-    $noLength {
-      [_ in quotes, " is not a length from -100em to 100em, such as `1em` or `5pt`."] separated by ""
-    },
-    $noColor {[_ in quotes, " is not a color such as `red` or `#ff8800`."] separated by ""},
-    $noColumns {
-      [
-        _ in quotes,
-        " does not say the columns. Write a letter for each one, as in `lcr`, and `|` for a line."
-      ] separated by ""
-    },
-    $repeated {[_ in quotes, " is there twice. Put the first part in `{}`."] separated by ""},
-    $misplaced {[_ in quotes, " cannot be here."] separated by ""},
-    $dollar {"A formula has no `$` around it."},
-    $hiddenCharacter {"There is a character here that nobody can see. Delete it."},
-    $long {
-      ["A formula can have ", U8String of (longest formula), " characters."] separated by ""
-    },
-    $deep {
-      [
-        "A formula can have ",
-        U8String of (deepest formula),
-        " groups inside each other."
-      ] separated by ""
-    },
-    $wide {["A table can have ", U8String of (most columns), " columns."] separated by ""}
-  ]
-}.
-
 # --- Tokens ---
 
 # A command such as `\frac` or `\{`, a character, a space for several ones, or no text at the end of the formula.
@@ -585,38 +545,8 @@ core {Surroundings $around in the style MathStyle? $style} Surroundings {
   style match [$none {around}, $some {around with [$look ((around $look) with [$style _])]}]
 }.
 
-# The line with a script. After primes, as in `f'^2`, it goes on with them.
-core {
-  Line $line with script (List of FormulaPart) $script below Boolean $isBelow at Token $token
-} (Result of Line or FormulaProblem) {
-  isBelow match [
-    $true {
-      (line $below) match [
-        $none {succeeded with (line with [$below script])},
-        $some {(FormulaMistake [$repeated "_"]) for token}
-      ]
-    },
-    $false {
-      (((line $above) equals nothing) or (line $hasOnlyPrimes)) match [
-        $true {
-          succeeded with (line with [$above (((line $above) or []) followed by script), $hasOnlyPrimes false])
-        },
-        $false {(FormulaMistake [$repeated "^"]) for token}
-      ]
-    }
-  ]
-}.
-
 core {Line $line with a prime at Token $token} (Result of Line or FormulaProblem) {
-  (((line $above) equals nothing) or (line $hasOnlyPrimes)) match [
-    $true {
-      succeeded with (line with [
-        $above (((line $above) or []) followed by [plain (sign "′" of the class (ordinary))]),
-        $hasOnlyPrimes true
-      ])
-    },
-    $false {(FormulaMistake [$repeated "^"]) for token}
-  ]
+  line with script [plain (sign "′" of the class (ordinary))] below false at token only primes true
 }.
 
 # --- Reading lines ---
@@ -877,6 +807,13 @@ core {(Read of (List of FormulaPart)) $read as one part in Surroundings $around}
   succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
 }.
 
+# What a command makes of what it read.
+core {
+  (Read of (Type $value)) $read as a part in Surroundings $around from (Block [$input value, $result PartShape]) $make
+} (reading of (List of FormulaPart)) {
+  succeeded with ([(part (make of (read $value)) in around)] before (read $rest))
+}.
+
 # The parts that a command or a character makes.
 core {
   parts for PartMeaning $meaning of Token $token before (List of Token) $rest in Surroundings $around
@@ -908,19 +845,13 @@ core {
       (argument in brackets after rest in around); then {
         _ → degree.
         (argument after (degree $rest) for token in around); then {
-          _ → read.
-          succeeded with ([
-            (part (PartShape [$root (Root [$parts (read $value), $degree (degree $value)])]) in around)
-          ] before (read $rest))
+          _ as a part in around from {PartShape [$root (Root [$parts _, $degree (degree $value)])]}
         }
       }
     },
     $mark {
       _ → mark.
-      (argument after rest for token in around); then {
-        _ → read.
-        succeeded with ([(part (PartShape [$mark [$mark mark, $parts (read $value)]]) in around)] before (read $rest))
-      }
+      (argument after rest for token in around); then {_ as a part in around from {PartShape [$mark [$mark mark, $parts _]]}}
     },
     $stack {
       _ → stack.
@@ -968,10 +899,7 @@ core {
       _ → class.
       (class equals (operator)) match [$true {below in blocks}, $false {beside}] → place.
       (argument after rest for token in around); then {
-        _ → read.
-        succeeded with ([
-          (part (PartShape [$group (PartGroup [$class class, $place place, $parts (read $value)])]) in around)
-        ] before (read $rest))
+        _ as a part in around from {PartShape [$group (PartGroup [$class class, $place place, $parts _])]}
       }
     },
     $room {
@@ -982,14 +910,11 @@ core {
         $false {succeeded with (((U8String?) of nothing) before rest)}
       ]; then {
         _ → side.
-        (argument after (side $rest) for token in around); then {
-          _ → read.
-          room with [
-            $hasHeight ((room $hasHeight) or ((side $value) equals "b")),
-            $hasDepth ((room $hasDepth) or ((side $value) equals "t"))
-          ] → kept.
-          succeeded with ([(part (PartShape [$room [$room kept, $parts (read $value)]]) in around)] before (read $rest))
-        }
+        room with [
+          $hasHeight ((room $hasHeight) or ((side $value) equals "b")),
+          $hasDepth ((room $hasDepth) or ((side $value) equals "t"))
+        ] → kept.
+        (argument after (side $rest) for token in around); then {_ as a part in around from {PartShape [$room [$room kept, $parts _]]}}
       }
     },
     $between {
@@ -1006,16 +931,10 @@ core {
     },
     $functionName {
       _ → place.
-      (argument after rest for token in (around with [$alphabet (Alphabet [$upright nothing])])); then {
-        _ → read.
-        succeeded with ([(part (function with the name (read $value) and scripts place) in around)] before (read $rest))
-      }
+      (argument after rest for token in (around with [$alphabet (Alphabet [$upright nothing])])); then {_ as a part in around from {function with the name _ and scripts place}}
     },
     $negation {
-      (argument after rest for token in around); then {
-        _ → read.
-        succeeded with ([(part (negated (read $value)) in around)] before (read $rest))
-      }
+      (argument after rest for token in around); then {_ as a part in around from {negated _}}
     },
     $words {
       _ → change.
@@ -1027,10 +946,7 @@ core {
         $true {words argument after rest for token in around},
         $false {argument after rest for token in around}
       ]; then {
-        _ → read.
-        succeeded with ([
-          (part (PartShape [$frame [$frame (frame $frame), $parts (read $value)]]) in around)
-        ] before (read $rest))
+        _ as a part in around from {PartShape [$frame [$frame (frame $frame), $parts _]]}
       }
     },
     $colorBox {
@@ -1048,10 +964,7 @@ core {
         (color after (border $rest) for token); then {
           _ → fill.
           Frame [$box [$border (border $value), $fill (fill $value), $hasBorder hasBorder]] → box.
-          (words argument after (fill $rest) for token in around); then {
-            _ → read.
-            succeeded with ([(part (PartShape [$frame [$frame box, $parts (read $value)]]) in around)] before (read $rest))
-          }
+          (words argument after (fill $rest) for token in around); then {_ as a part in around from {PartShape [$frame [$frame box, $parts _]]}}
         }
       }
     },
@@ -1072,18 +985,13 @@ core {
     $letterMark {
       _ → mark.
       (text after rest for token); then {
-        _ → read.
-        (List of Char) of (read $value) → letters.
-        U8String of (((first 1 of letters) followed by ((List of Char) of mark)) followed by (letters without first 1)) → marked.
-        succeeded with ([(part (letter marked upright true) in around)] before (read $rest))
+        _ as a part in around from {
+          (List of Char) of _ → letters.
+          letter (U8String of (((first 1 of letters) followed by ((List of Char) of mark)) followed by (letters without first 1))) upright true
+        }
       }
     },
-    $space {
-      (length after rest for token); then {
-        _ → read.
-        succeeded with ([(part (space (read $value)) in around)] before (read $rest))
-      }
-    },
+    $space {(length after rest for token); then {_ as a part in around from {space _}}},
     $high {
       _ → high.
       (fence after rest for token); then {
@@ -1126,6 +1034,28 @@ core {
     },
     $begin {table after rest for token in around},
     $stackedRows {stacked rows after rest for token in around}
+  ]
+}.
+
+# The line with a script. After primes, as in `f'^2`, it goes on with them.
+core {
+  Line $line with script (List of FormulaPart) $script below Boolean $isBelow at Token $token (only primes Boolean $isPrime or false)
+} (Result of Line or FormulaProblem) {
+  isBelow match [
+    $true {
+      (line $below) match [
+        $none {succeeded with (line with [$below script])},
+        $some {(FormulaMistake [$repeated "_"]) for token}
+      ]
+    },
+    $false {
+      (((line $above) equals nothing) or (line $hasOnlyPrimes)) match [
+        $true {
+          succeeded with (line with [$above (((line $above) or []) followed by script), $hasOnlyPrimes isPrime])
+        },
+        $false {(FormulaMistake [$repeated "^"]) for token}
+      ]
+    }
   ]
 }.
 

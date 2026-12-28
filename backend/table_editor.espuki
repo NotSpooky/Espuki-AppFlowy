@@ -44,8 +44,9 @@ import "conversions.espuki" only [
   {new field of the type _ named _},
   {options of kind _},
   {_ as _ after _},
-  {option colors},
-  Field
+  Field,
+  {options for the steps _ numbered from _ after _},
+  {color after _}
 ].
 
 import "arranging.espuki" only [
@@ -1361,11 +1362,6 @@ core {
   ]
 }.
 
-# The next color for an option, as the original gives them.
-core {color after (List of SelectOption) $options} OptionColor {
-  (option colors) at (remainder of (length of options) divided by (length of (option colors)))
-}.
-
 # Adds the option with the name in the panel, or finds the one that is there, and puts it in the cell when there is one.
 core {
   TableEditor $editor making the option of FieldId $field for CellPlace? $place at Moment $now
@@ -1420,15 +1416,8 @@ core {TableEditor $editor with a field for groups named in LayoutWords $words} F
   (field for groups in database without nothing) match [
     $some {FieldForLayout [$field _, $names (editor $names), $operations []]},
     $none {
-      words $options → options.
-      (options numbered) map {
-        SelectOption [
-          $id (new option ((_ $index) plus 1)! after (editor $names)),
-          $name (_ $item),
-          $color ((option colors) at (remainder of (_ $index) divided by 9))
-        ]
-      } → made.
-      editor with the field (FieldKind [$single made]) named (words $status) for its layout giving ((length of options) plus 1)!
+      options for the steps (words $options) numbered from 1 after (editor $names) → made.
+      editor with the field (FieldKind [$single made]) named (words $status) for its layout giving ((length of made) plus 1)!
     }
   ]
 }.

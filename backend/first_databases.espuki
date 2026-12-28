@@ -2,7 +2,11 @@
 # three empty rows, a board with three cards, and an empty calendar.
 import "columns.espuki".
 
-import "conversions.espuki" only [{new field of the type _ named _}, Field].
+import "conversions.espuki" only [
+  {new field of the type _ named _},
+  Field,
+  {options for the steps _ numbered from _ after _}
+].
 
 import "database.espuki".
 
@@ -46,21 +50,7 @@ core {first grid in Labels $labels with Names $names at Moment $now} Database {
 core {Field $field with Cell $cell in RowId $row} Field {field with [$column ((field $column) having cell for row)!]}.
 
 core {first board in Labels $labels with Names $names at Moment $now} Database {
-  [labels $statusToDo, labels $statusDoing, labels $statusDone] → words.
-  [
-    OptionColor [$purple nothing],
-    OptionColor [$orange nothing],
-    OptionColor [$yellow nothing]
-  ] → colors.
-  ((words paired with colors) numbered) map {
-    _ → place.
-    place $item → pair.
-    SelectOption [
-      $id (new option (place $index) after names),
-      $name (pair $first),
-      $color (pair $second)
-    ]
-  } → options.
+  options for the steps [labels $statusToDo, labels $statusDoing, labels $statusDone] numbered from 0 after names → options.
   ["1", "2", "3"] numbered → numbers.
   numbers map {new row ((_ $index) plus 3)! after names} → rows.
   started field of (FieldKind [$text nothing]) named (labels $firstDescription) as 6 with names → titles.
