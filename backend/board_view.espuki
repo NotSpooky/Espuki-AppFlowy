@@ -14,7 +14,7 @@ import "arranging.espuki" only [{text of _}, Group].
 
 import "cell_view.espuki".
 
-import "conversions.espuki" only [{option _ in _}, {options of kind _}, {text of _ with _ in _}].
+import "conversions.espuki" only [{option _ in _}, {options of kind _}].
 
 import "columns.espuki".
 
@@ -42,6 +42,10 @@ import "sheets_view.espuki" only [
   {button _ beside _ as _ sending _},
   {button _ of _ shown as _ as _ sending _}
 ].
+
+import "page_names.espuki" only [{shown name of _ in _}].
+
+import "relations.espuki" only [{title of _ in _}].
 
 # How many cards a group shows, and how many more each time that the person asks.
 core {cards at once} NaturalNumber {50}.
@@ -125,17 +129,15 @@ core {
     $ondragenter (doing (TableAction [$draggedOver place]))
   ] [
     $div [$class "going-look", $inert true] [
-      look of the card (($card in (editor $dragged)!)! $row) in (editor $database) with fields and the focus false in labels
+      look of the card ((the dragged $card in editor)! $row) in (editor $database) with fields and the focus false in labels
     ]
   ]
 }.
 
 # What a drag over a place for a card does. A group that a person drags goes beside the whole group, which answers then.
 core {placing the dragged card at CardPlace $place in TableEditor $editor} TableEvent? {
-  (the dragged group in editor) match [$none {doing (TableAction [$draggedOver place])}, $some {nothing}]
+  (the dragged $group in editor) match [$none {doing (TableAction [$draggedOver place])}, $some {nothing}]
 }.
-
-core {the dragged group in TableEditor $editor} DraggedGroup? {(editor $dragged) match [$none {nothing}, $some {$group in _}]}.
 
 # The title of a group. A press on the one of an option changes its name, as in the original. Firefox does not drag a `button`.
 core {head of GroupKey $key in TableEditor $editor in Labels $labels} (Html of TableEvent) {
@@ -182,15 +184,10 @@ core {
   card RowId $row of Group $group in TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
   editor $database → database.
-  text of row with ((row row of database)! $times) in ((field (database $primary) of database)! $column) → title.
-  (editor $dragged) match [
+  shown name of (title of row in database) in labels → title.
+  (the dragged $card in editor) match [
     $none {false},
-    $some {
-      ($card in _) match [
-        $none {false},
-        $some {((_ $row) equals row) and ((_ $group) equals (group $key))}
-      ]
-    }
+    $some {((_ $row) equals row) and ((_ $group) equals (group $key))}
   ] → isDragged.
   $div [
     $class [
@@ -218,7 +215,7 @@ core {
 Struct [$order Integer, $isDragged Boolean, $place GroupPlace] → GroupTurn.
 
 core {turn of GroupKey $key among (List of GroupKey) $shown in TableEditor $editor} GroupTurn? {
-  (the dragged group in editor) match [
+  (the dragged $group in editor) match [
     $none {nothing},
     $some {
       _ → dragged.

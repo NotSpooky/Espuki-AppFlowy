@@ -4,7 +4,7 @@ import "../backend/database.espuki" only [{row _ of _}, {field _ of _}].
 
 import "../backend/amounts.espuki" only [AmountFormat].
 
-import "../backend/columns.espuki" only [FieldKind, {kind of _}].
+import "../backend/columns.espuki" only [FieldKind, {kind of _}, OptionColor].
 
 import "../backend/conversions.espuki".
 
@@ -47,6 +47,14 @@ core {texts of files Field $field} U8String {
   }; separated by "|"
 }.
 
+# The colors of more options after some that have colors already.
+core {
+  colors of the next NaturalNumber $count options after (List of OptionColor) $given
+} U8String {
+  (options ["a", "b", "c"] from 0) paired with given; map {(_ $first) with [$color (_ $second)]} → options.
+  (colors for count more options after options) map {U8String of (_ match {_ $name})}; separated by ","
+}.
+
 core {cases} (List of Case) {
   [
     # get_cell_data / csv_test: the texts of the grid
@@ -66,6 +74,11 @@ core {cases} (List of Case) {
     it should "take the first option when only one fits" giving (texts of (field 4 as (FieldKind [$single []]))) as "Google|Google|Facebook||Facebook|Facebook|",
     it should "keep the options of a field with several" giving (option names of (field 4 as (FieldKind [$single []]))) as "Google,Facebook,Twitter",
     it should "make options of texts" giving (option names of (field 0 as (FieldKind [$multiple []]))) as "A,C,DA,AE,CB",
+    it should "give the next options the colors that the fewest options have" giving (colors of the next 9 options after [
+      OptionColor [$lightPink nothing],
+      OptionColor [$purple nothing],
+      OptionColor [$purple nothing]
+    ]) as "pink,orange,yellow,lime,green,aqua,blue,pink,lightPink",
     it should "read the options of texts" giving (texts of ((field 4 as (text kind)) then as (FieldKind [$multiple []]))) as "Google,Facebook|Google,Twitter|Facebook,Google,Twitter||Facebook,Twitter|Facebook|",
     # grid_switch_from_number_to_text_test and back
     it should "read numbers of texts" giving (texts of ((field 1 as (text kind)) then as (FieldKind [$number (AmountFormat [$plain nothing])]))) as "1|2|3|14||5|",

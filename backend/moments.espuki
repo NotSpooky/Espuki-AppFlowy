@@ -15,7 +15,7 @@ import "texts" only [{_ with _ replaced by _}, {lowercase of _}, {trimmed _}].
 
 import "algorithms" only [{_ ends with _}, {_ starts with _}].
 
-import "optionals" only [{_ has a value}].
+import "optionals" only [{_ has a value}, {values in _}].
 
 import "texts.espuki" only [{_ is a digit}].
 
@@ -287,19 +287,15 @@ core {
   ]
 }.
 
-core {first there of (List of (Day?)) $days} Day? {
-  first of days where {not (_ equals nothing)}; match [$none {nothing}, $some {_}]
-}.
-
 # The day that a text says, in the order in which the original tries its forms: `3/4/2022` is 4 March.
 core {day in U8String $text} Day? {
-  first there of [
+  first of (values in [
     day in text between "-" with year at 0 and month at 1 and day at 2,
     day in text between "/" with year at 0 and month at 1 and day at 2,
     day in text between "/" with year at 2 and month at 0 and day at 1,
     day after the name of a month in text among (all month names),
     day in text between "/" with year at 2 and month at 1 and day at 0
-  ]
+  ])
 }.
 
 # The day that a person writes, which can be in the form that the app shows: `3/4/2022` is 3 April where the day goes first. The
@@ -308,14 +304,14 @@ core {
   day written as U8String $text for DateFormat $format among (List of U8String) $names
 } Day? {
   lowercase of (trimmed text) → letters.
-  first there of [
+  first of (values in [
     format match [
       $dayMonthYear {day in letters between "/" with year at 2 and month at 1 and day at 0},
       [$monthDayYear, $yearMonthDay, $iso, $friendly, $full] {nothing}
     ],
     day in letters,
     day after the name of a month in letters among ((names followed by (all month names)) map {lowercase of _})
-  ]; match [
+  ]); match [
     $none {nothing},
     $some {
       _ → written.

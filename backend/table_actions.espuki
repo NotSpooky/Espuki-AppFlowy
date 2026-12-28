@@ -1,7 +1,7 @@
 # What each action of a person does to an open database. `table_editor.espuki` has the parts of the changes.
 import "day_picker.espuki" only [{_ on _ after _}, {new picker sight}, PickedChange].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ is _}].
 
 import "texts" only [{trimmed _}].
 
@@ -33,7 +33,7 @@ core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor
         $true {editor without what it was writing at now},
         $false {
           (editor $selected)! → place.
-          (kind at place in (editor $database)) match [$none {false}, $some {_ equals (FieldKind [$checkbox nothing])}] → isBox.
+          (kind at place in (editor $database)) match [$none {false}, $some {_ is $checkbox}] → isBox.
           isBox match [
             $true {editor switching the box at place at now},
             $false {editor choosing place at now}
@@ -43,7 +43,7 @@ core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor
     },
     $escaped {
       (((editor $writing) has a value) or (not ((editor $panel) equals (no table panel)))) match [
-        $true {(editor without what it was writing at now) with [$panel (no table panel)]},
+        $true {(editor without what it was writing at now) without a panel},
         $false {editor with [$selected nothing]}
       ]
     },
@@ -87,7 +87,7 @@ core {
 
 core {TableEditor $editor switching the box at CellPlace $place at Moment $now} TableEditor {
   (cell of (place $row) and (place $field) in (editor $database)) match [$none {false}, $some {_ equals (Cell [$checkbox true])}] → isChecked.
-  (editor without what it was writing at now) with [$selected place, $panel (no table panel)] → ready.
+  ((editor without what it was writing at now) without a panel) with [$selected place] → ready.
   ready doing (changing place with (CellChange [$checked (not isChecked)]) in (editor $database) at now) at now
 }.
 
@@ -95,7 +95,7 @@ core {
   TableEditor $editor changing its view with SettingsChange $change at Moment $now
 } TableEditor {
   open view of editor → view.
-  editor doing (setting view to ((view $settings) after change)) at now
+  editor doing [setting view to ((view $settings) after change)] at now
 }.
 
 # The panel that is open after a change of the settings that it shows.
@@ -142,8 +142,6 @@ core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
     ] {editor $panel}
   ]
 }.
-
-core {TableEditor $editor without a panel} TableEditor {editor with [$panel (no table panel), $typed ""]}.
 
 core {
   TableEditor $editor with PickedChange $change at PickerPlace $place at Moment $now
@@ -219,18 +217,11 @@ core {(List of Group) $groups with GroupKey $key moved left Boolean $isLeft} (Li
 }.
 
 core {TableEditor $editor dropping what it drags before RowId $next at Moment $now} TableEditor {
-  open view of editor → view.
-  (editor $dragged) match [
-    $none {editor},
-    $some {
-      _ match [
-        $row {(editor with [$dragged nothing]) doing (moving _ before next in view) at now},
-        $card {
-          (editor with [$dragged nothing]) doing (moving (_ $row) before next in view) at now
-        },
-        [$field, $group] {editor with [$dragged nothing]}
-      ]
-    }
+  editor with [$dragged nothing] → ready.
+  (the dragged $card in editor) match [$none {the dragged $row in editor}, $some {_ $row}] → (RowId?) row.
+  row match [
+    $none {ready},
+    $some {ready doing (moving _ before next in (open view of editor)) at now}
   ]
 }.
 
@@ -255,29 +246,7 @@ core {
     $finished {editor without what it was writing at now},
     $cell {
       _ → changed.
-      (kind at (changed $place) in database) match [
-        $none {false},
-        $some {
-          _ match [
-            $single {true},
-            [
-              $text,
-              $number,
-              $date,
-              $multiple,
-              $checkbox,
-              $checklist,
-              $url,
-              $media,
-              $duration,
-              $relation,
-              $rollup,
-              $created,
-              $modified
-            ] {false}
-          ]
-        }
-      ] → isSingle.
+      (kind at (changed $place) in database) match [$none {false}, $some {_ is $single}] → isSingle.
       (editor doing (changing (changed $place) with (changed $change) in database at now) at now) → next.
       # One option is all that such a cell takes.
       isSingle match [$true {next without a panel}, $false {next}]
@@ -322,10 +291,7 @@ core {
     $droppedOnDay {
       _ → day.
       editor with [$dragged nothing] → ready.
-      (editor $dragged) match [
-        $none {editor},
-        $some {_ match [$row {ready moving _ to day at now}, [$card, $field, $group] {ready}]}
-      ]
+      (the dragged $row in editor) match [$none {ready}, $some {ready moving _ to day at now}]
     },
     $monthShown {editor showing the month of _},
     $dayChosen {editor with [$day _]},
@@ -358,12 +324,11 @@ core {
     $doneSwitched {editor with [$hidesDone (not (editor $hidesDone))]},
     $rowDressed {
       _ → dressed.
-      dressed $row → row.
-      (row row of database) match [
+      (row (dressed $row) of database) match [
         $none {editor},
         $some {
           editor doing [
-            DatabaseOperation [$rowDressed [$row row, $before (look of _), $after (dressed $look)]]
+            DatabaseOperation [$rowDressed [$row (dressed $row), $before (look of _), $after (dressed $look)]]
           ] at now
         }
       ]
@@ -376,70 +341,51 @@ core {
     $droppedOnRow {editor dropping what it drags before _ at now},
     $droppedOnField {
       _ → next.
-      (editor $dragged) match [
-        $none {editor},
+      editor with [$dragged nothing] → ready.
+      (the dragged $field in editor) match [
+        $none {ready},
         $some {
-          _ match [
-            $field {
-              (editor with [$dragged nothing]) changing its view with (SettingsChange [$dropped [$field _, $before next]]) at now
-            },
-            [$row, $card, $group] {editor with [$dragged nothing]}
-          ]
+          ready changing its view with (SettingsChange [$dropped [$field _, $before next]]) at now
         }
       ]
     },
     $draggedOver {
       _ → place.
-      (editor $dragged) match [
+      (the dragged $card in editor) match [
         $none {editor},
-        $some {
-          _ match [
-            $card {editor with [$dragged (Dragged [$card (_ with [$over place])])]},
-            [$row, $field, $group] {editor}
-          ]
-        }
+        $some {editor with [$dragged (Dragged [$card (_ with [$over place])])]}
       ]
     },
     $groupDraggedOver {
       _ → place.
-      (editor $dragged) match [
+      (the dragged $group in editor) match [
         $none {editor},
-        $some {
-          _ match [
-            $group {editor with [$dragged (Dragged [$group (_ with [$over place])])]},
-            [$row, $field, $card] {editor}
-          ]
-        }
+        $some {editor with [$dragged (Dragged [$group (_ with [$over place])])]}
       ]
     },
     $droppedOnBoard {
       editor with [$dragged nothing] → ready.
-      (editor $dragged) match [
-        $none {editor},
+      (the dragged $group in editor) match [
+        $none {
+          (place for the dragged card in editor) match [
+            $none {ready},
+            $some {
+              _ → place.
+              (the dragged $card in editor)! → card.
+              editor moving the card of (card $row) from (card $group) to (place $group) before (place $before) at now
+            }
+          ]
+        },
         $some {
-          _ match [
-            $card {
-              _ → card.
-              (place for the dragged card in editor) match [
-                $none {ready},
-                $some {
-                  editor moving the card of (card $row) from (card $group) to (_ $group) before (_ $before) at now
-                }
-              ]
-            },
-            $group {
-              _ → group.
-              (editor $arranged) $groups → groups.
-              groups keep {not (_ $isHidden)}; map {_ $key} → shown.
-              ((shown with group in its place) equals shown) match [
-                $true {ready},
-                $false {
-                  (groups map {_ $key}) with group in its place → order.
-                  ready changing its view with (SettingsChange [$groupsPlaced order]) at now
-                }
-              ]
-            },
-            [$row, $field] {ready}
+          _ → group.
+          (editor $arranged) $groups → groups.
+          groups keep {not (_ $isHidden)}; map {_ $key} → shown.
+          ((shown with group in its place) equals shown) match [
+            $true {ready},
+            $false {
+              (groups map {_ $key}) with group in its place → order.
+              ready changing its view with (SettingsChange [$groupsPlaced order]) at now
+            }
           ]
         }
       ]
@@ -454,15 +400,9 @@ core {
       (field (named $field) of database) match [
         $none {editor},
         $some {
-          _ $name → before.
-          (before equals (named $name)) match [
-            $true {editor},
-            $false {
-              editor doing [
-                DatabaseOperation [$fieldNamed [$field (named $field), $before before, $after (named $name)]]
-              ] at now
-            }
-          ]
+          editor doing [
+            DatabaseOperation [$fieldNamed [$field (named $field), $before (_ $name), $after (named $name)]]
+          ] at now
         }
       ]
     },
@@ -472,16 +412,9 @@ core {
       (field id of database) match [
         $none {editor},
         $some {
-          _ $icon → before.
-          (before equals (marked $icon)) match [
-            $true {[]},
-            $false {
-              [
-                DatabaseOperation [$fieldMarked [$field id, $before before, $after (marked $icon)]]
-              ]
-            }
-          ] → operations.
-          (editor with [$panel (TablePanel [$field id]), $typed ""]) doing operations at now
+          (editor with [$panel (TablePanel [$field id]), $typed ""]) doing [
+            DatabaseOperation [$fieldMarked [$field id, $before (_ $icon), $after (marked $icon)]]
+          ] at now
         }
       ]
     },

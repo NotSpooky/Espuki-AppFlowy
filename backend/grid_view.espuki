@@ -8,7 +8,7 @@ import "cell_view.espuki".
 
 import "columns.espuki".
 
-import "conversions.espuki" only [Field, RowTimes, {text of _ with _ in _}].
+import "conversions.espuki" only [Field].
 
 import "database.espuki".
 
@@ -29,6 +29,12 @@ import "html:html.espuki".
 import "html:widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
 import "sheets_view.espuki" only [{button _ beside _ as _ sending _}, {button _ shown as _ as _ sending _}].
+
+import "arranging.espuki" only [{_ is empty in _ of _}, {_ is checked in _}, {text of _ in _ of _}].
+
+import "page_names.espuki" only [{shown name of _ in _}].
+
+import "relations.espuki" only [{title of _ in _}].
 
 # What `ui/grid.js` needs: the rows that the page has, how many there are, the chosen cell and its text for the clipboard.
 # @contract grid-messages
@@ -81,16 +87,10 @@ core {icon of the row RowId $row in Database $database} (Html of Never) {
   ((row row of database)! $icon) match [$none {no html}, $some {$span [$class "row-icon"] [drawing of _]}]
 }.
 
-core {RowId $row is ticked in Column $column} Boolean {(cell of row in column) equals (Cell [$checkbox true])}.
-
 # The title of a row, for a list or a card.
 core {title of the row RowId $row in Database $database in Labels $labels} (Html of Never) {
-  ((row row of database)! $times) → times.
-  text of row with times in ((field (database $primary) of database)! $column) → title.
-  $strong [$class ["card-title", "quiet" when (title equals "")]] [
-    icon of the row row in database,
-    text ((title equals "") match [$true {labels $untitled}, $false {title}])
-  ]
+  title of row in database → title.
+  $strong [$class ["card-title", "quiet" when (title equals "")]] [icon of the row row in database, text (shown name of title in labels)]
 }.
 
 # What a card says of a row: its title, and the other fields that have something. A press anywhere on the card opens the row, and the
@@ -98,7 +98,6 @@ core {title of the row RowId $row in Database $database in Labels $labels} (Html
 core {
   face of RowId $row in Database $database with (List of GridField) $fields and the focus Boolean $hasFocus in Labels $labels
 } (Html of TableEvent) {
-  ((row row of database)! $times) → times.
   doing (TableAction [$rowOpened row]) → opening.
   group of [
     # Firefox does not drag a `button`.
@@ -114,14 +113,14 @@ core {
       given $id → id.
       given $seen → column.
       ((kind of column) equals (FieldKind [$checkbox nothing])) → isBox.
-      (((text of row with times in column) equals "") and (not isBox)) → isEmpty.
+      ((row is empty in column of database) and (not isBox)) → isEmpty.
       ((id equals (database $primary)) or isEmpty) match [
         $true {no html},
         $false {
           $div [$class "card-field"] [
             isBox match [
               $true {
-                box at (CellPlace [$row row, $field id]) checked (row is ticked in column) called (name of (given $field) in labels) with the name beside it true
+                box at (CellPlace [$row row, $field id]) checked (row is checked in column) called (name of (given $field) in labels) with the name beside it true
               },
               $false {shown cell of row in column of database}
             ]
@@ -132,9 +131,7 @@ core {
   ]
 }.
 
-core {name of Field $field in Labels $labels} U8String {
-  ((field $name) equals "") match [$true {labels $untitled}, $false {field $name}]
-}.
+core {name of Field $field in Labels $labels} U8String {shown name of (field $name) in labels}.
 
 core {head GridField $given of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
@@ -182,7 +179,7 @@ core {
   (place $field) equals (database $primary) → isTitle.
   ((kind of column) equals (FieldKind [$checkbox nothing])) match [
     $true {
-      box at place checked (row is ticked in column) called name with the name beside it false
+      box at place checked (row is checked in column) called name with the name beside it false
     },
     $false {
       group of [
@@ -358,14 +355,10 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
 
 # The text of a cell for the clipboard.
 core {text at CellPlace $place in Database $database} U8String {
-  ((row (place $row) of database) match [$none {nothing}, $some {(_ $times)}]) → (RowTimes?) times.
-  (field (place $field) of database) match [
-    $none {""},
-    $some {
-      times match [
-        $none {""},
-        $some {text of (place $row) with _ in ((field (place $field) of database)! $column)}
-      ]
+  ((row (place $row) of database) has a value) match [
+    $false {""},
+    $true {
+      (field (place $field) of database) match [$none {""}, $some {text of (place $row) in (_ $column) of database}]
     }
   ]
 }.

@@ -5,7 +5,7 @@
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
 import "day_picker.espuki" only [DayAction, PickedDates, {new picker sight}, PickerSight].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ is _}, {type of _ in _}].
 
 import "covers.espuki" only [Look].
 
@@ -23,9 +23,9 @@ import "relations.espuki" only [
   {no related databases},
   {_ seen beside _},
   {_ with _ of _},
-  {page of the rows in _},
   {pages related to _},
-  RelatedDatabases
+  RelatedDatabases,
+  {database for the links of _ among _}
 ].
 
 import "durations.espuki" only [{_ as a duration}].
@@ -44,8 +44,9 @@ import "conversions.espuki" only [
   {new field of the type _ named _},
   {options of kind _},
   {_ as _ after _},
-  {option colors},
-  Field
+  Field,
+  {options for the steps _ numbered from _ after _},
+  {color after _}
 ].
 
 import "arranging.espuki" only [
@@ -389,35 +390,21 @@ core {no table panel} TablePanel {TablePanel [$nothing nothing]}.
 
 core {main view of Database $database} View {(database $views) at 0}.
 
+# What the person drags, when it is of a kind, as in `the dragged $card in editor`.
+core {the dragged Symbol $kind in TableEditor $editor} (type of kind in Dragged)? {(editor $dragged) match [$none {nothing}, $some {kind in _}]}.
+
+# Without an open panel, the text is the one of a new group, which stays.
+core {TableEditor $editor without a panel} TableEditor {
+  ((editor $panel) equals (no table panel)) match [$true {editor}, $false {editor with [$panel (no table panel), $typed ""]}]
+}.
+
 # The view that a person sees.
 core {open view of TableEditor $editor} View {
   (view (editor $view) of (editor $database)) match [$none {main view of (editor $database)}, $some {_}]
 }.
 
 core {FieldId $field of Database $database has days} Boolean {
-  (field field of database) match [
-    $none {false},
-    $some {
-      (kind of (_ $column)) match [
-        $date {true},
-        [
-          $text,
-          $number,
-          $single,
-          $multiple,
-          $checkbox,
-          $checklist,
-          $url,
-          $media,
-          $duration,
-          $relation,
-          $rollup,
-          $created,
-          $modified
-        ] {false}
-      ]
-    }
-  ]
+  (field field of database) match [$none {false}, $some {(kind of (_ $column)) is $date}]
 }.
 
 # The field of a calendar, while it still has dates. A person can give it another type.
@@ -473,9 +460,7 @@ core {databases beside TableEditor $editor} RelatedDatabases {
 core {database seen in TableEditor $editor} Database {(editor $arranged) $seen}.
 
 # The database that a field links to, if the app has it.
-core {database that Column $column links to in TableEditor $editor} Database? {
-  (page of the rows in column) match [$none {nothing}, $some {database of _ among (databases beside editor)}]
-}.
+core {database that Column $column links to in TableEditor $editor} Database? {database for the links of column among (databases beside editor)}.
 
 core {
   TableEditor $editor with the related Database? $database of PageId $page at Moment $now
@@ -618,22 +603,31 @@ core {TableEditor $editor checked} TableEditor {
   editor with [$selected selected, $row row, $view ((open view of editor) $id)]
 }.
 
+# The history with more operations in its last change, or with a change of its own.
+core {
+  (History of DatabaseOperation and CellPlace) $history after (List of DatabaseOperation) $operations from CellPlace? $before to CellPlace? $after going on Boolean $goesOn
+} (History of DatabaseOperation and CellPlace) {
+  goesOn match [
+    $true {history with operations in its last change selecting after at nothing},
+    $false {
+      history after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before before, $after after]) at nothing
+    }
+  ]
+}.
+
 # Does some operations as one change for undo.
 core {
   TableEditor $editor doing (List of DatabaseOperation) $operations at Moment $now
 } TableEditor {
-  ((length of operations) equals 0) match [
+  # What leaves everything as it was is no step for undo.
+  operations keep {not (_ equals (inverse of _))} → changing.
+  ((length of changing) equals 0) match [
     $true {editor},
     $false {
-      (editor $history) → history.
       editor $selected → selected.
-      ((editor $goesOn) match [
-        $true {history with operations in its last change selecting selected at nothing},
-        $false {
-          history after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before selected, $after selected]) at nothing
-        }
-      ]) → longer.
-      ((editor with operations done) with [$history longer]) checked; _ arranged at now
+      ((editor with changing done) with [
+        $history ((editor $history) after changing from selected to selected going on (editor $goesOn))
+      ]) checked; _ arranged at now
     }
   ]
 }.
@@ -641,7 +635,7 @@ core {
 core {
   TableEditor $editor after the operations of (List of DatabaseOperation) $operations selecting CellPlace? $selected at Moment $now
 } TableEditor {
-  (editor with operations done) with [$selected selected, $writing nothing, $panel (no table panel)]; _ checked; _ arranged at now
+  ((editor with operations done) without a panel) with [$selected selected, $writing nothing]; _ checked; _ arranged at now
 }.
 
 core {inverses of (List of DatabaseOperation) $operations} (List of DatabaseOperation) {(reversed operations) map {inverse of _}}.
@@ -817,14 +811,7 @@ core {TableEditor $editor writing U8String $text at CellPlace $place at Moment $
     $true {ready with [$writing (Writing [$place place, $text text, $hasChanged goesOn])]},
     $false {
       # The rows stay where they are until the person ends, and undo takes everything back at once.
-      (goesOn match [
-        $true {
-          (editor $history) with operations in its last change selecting place at nothing
-        },
-        $false {
-          (editor $history) after ((Change of DatabaseOperation and CellPlace) [$operations operations, $before place, $after place]) at nothing
-        }
-      ]) → history.
+      (editor $history) after operations from place to place going on goesOn → history.
       (ready with operations done) with [
         $history history,
         $writing (Writing [$place place, $text text, $hasChanged true])
@@ -873,7 +860,7 @@ core {CellPlace $place moved Direction $direction in TableEditor $editor} CellPl
 core {TableEditor $editor moving Direction $direction at Moment $now} TableEditor {
   editor without what it was writing at now → next.
   (next $selected) match [
-    $some {next with [$selected (_ moved direction in next), $panel (no table panel)]},
+    $some {(next without a panel) with [$selected (_ moved direction in next)]},
     $none {
       ((first of ((next $arranged) $rows)) equals nothing) match [
         $true {next},
@@ -947,7 +934,7 @@ core {
   open view of ready → view.
   new row 0 after (ready $names) → id.
   given followed by (cells that pass in view of database for a new id) → cells.
-  (ready after naming something) with [$panel (no table panel)]; _ doing [
+  (ready after naming something) without a panel; _ doing [
     adding id with cells looking as (no look) at spot of (view $id) in database at now
   ] at now → added.
   opens match [
@@ -987,7 +974,7 @@ core {dates at PickerPlace $place of TableEditor $editor} PickedDates {
   PickedDates [$start nothing, $end nothing, $isRange false] → none.
   place match [
     $cell {
-      (dates of (cell of (_ $row) and (_ $field) in (editor $database))) match [
+      ($date part of (cell of (_ $row) and (_ $field) in (editor $database))) match [
         $none {none},
         $some {
           PickedDates [$start (_ $start), $end (_ $end), $isRange ((_ $end) has a value)]
@@ -1034,7 +1021,7 @@ core {TableEditor $editor duplicating RowId $row at Moment $now} TableEditor {
       copied $cells → cells.
       look of (copied $row) → look.
       new row 0 after (editor $names) → id.
-      ((editor after naming something) with [$panel (no table panel)]) doing [
+      ((editor after naming something) without a panel) doing [
         adding id with cells looking as look at (RowSpot [$below row]) of ((open view of editor) $id) in database at now
       ] at now
     }
@@ -1045,7 +1032,7 @@ core {TableEditor $editor removing the row RowId $row at Moment $now} TableEdito
   (row row with its cells in (editor $database)) match [
     $none {editor},
     $some {
-      (editor with [$panel (no table panel), $writing nothing]) doing [DatabaseOperation [$rowRemoved _]] at now
+      ((editor without a panel) with [$writing nothing]) doing [DatabaseOperation [$rowRemoved _]] at now
     }
   ]
 }.
@@ -1112,7 +1099,7 @@ core {
         },
         $some {moving row before _ in view}
       ] → moves.
-      (editor with [$panel (no table panel), $dragged nothing]) doing (set followed by moves) at now
+      ((editor without a panel) with [$dragged nothing]) doing (set followed by moves) at now
     }
   ]
 }.
@@ -1121,22 +1108,17 @@ core {TableEditor $editor has just moved Dragged $part} Boolean {(editor $moved)
 
 # Where the card that a person drags goes when they let it go, or nothing when it stays where it is.
 core {place for the dragged card in TableEditor $editor} CardPlace? {
-  (editor $dragged) match [
+  (the dragged $card in editor) match [
     $none {nothing},
     $some {
-      _ match [
-        [$row, $field, $group] {nothing},
-        $card {
-          _ → card.
-          (the group (card $group) of editor) match [$none {nothing}, $some {(_ $rows) beside (card $row) going up false}] → (RowId?) next.
-          (card $over) match [
-            $none {nothing},
-            $some {
-              _ → place.
-              ((place $before) equals ((RowId?) [$some (card $row)])) or ((place $before) equals next) → isBeside.
-              (((place $group) equals (card $group)) and isBeside) match [$true {nothing}, $false {place}]
-            }
-          ]
+      _ → card.
+      (the group (card $group) of editor) match [$none {nothing}, $some {(_ $rows) beside (card $row) going up false}] → (RowId?) next.
+      (card $over) match [
+        $none {nothing},
+        $some {
+          _ → place.
+          ((place $before) equals ((RowId?) [$some (card $row)])) or ((place $before) equals next) → isBeside.
+          (((place $group) equals (card $group)) and isBeside) match [$true {nothing}, $false {place}]
         }
       ]
     }
@@ -1164,23 +1146,8 @@ core {(List of GroupKey) $keys with DraggedGroup $dragged in its place} (List of
 
 # The option of a group, which gives it its name.
 core {option of GroupKey $key in TableEditor $editor} SelectOption? {
-  (((open view of editor) $settings) $grouping) match [
-    $none {nothing},
-    $some {
-      (field (_ $field) of (editor $database)) match [
-        $none {nothing},
-        $some {
-          (options of kind (kind of (_ $column))) match [
-            $none {nothing},
-            $some {
-              _ → options.
-              ($option in key) match [$none {nothing}, $some {option _ in options}]
-            }
-          ]
-        }
-      ]
-    }
-  ]
+  (((open view of editor) $settings) $grouping) match [$none {nothing}, $some {options of the field (_ $field) in editor}] → ((List of SelectOption)?) options.
+  ((options has a value) and (key is $option)) match [$true {option ($option in key)! in options!}, $false {nothing}]
 }.
 
 # --- Fields ---
@@ -1236,30 +1203,23 @@ core {TableEditor $editor turning FieldId $field into FieldKind $kind at Moment 
   ]
 }.
 
-core {setting View $view to ViewSettings $after} (List of DatabaseOperation) {
-  ((view $settings) equals after) match [
-    $true {[]},
-    $false {
-      [
-        DatabaseOperation [$viewSet [$view (view $id), $before (view $settings), $after after]]
-      ]
-    }
-  ]
+core {setting View $view to ViewSettings $after} DatabaseOperation {
+  DatabaseOperation [$viewSet [$view (view $id), $before (view $settings), $after after]]
 }.
 
 core {
   operations for the views of Database $database without the filters of FieldId $field
 } (List of DatabaseOperation) {
-  flattened ((database $views) map {
+  (database $views) map {
     _ → shown.
     shown $settings → settings.
     setting shown to (settings with the filters ((filters of settings) without the ones of field))
-  })
+  }
 }.
 
 # The views without anything that looks at a field, before it goes.
 core {operations for the views of Database $database leaving FieldId $field} (List of DatabaseOperation) {
-  flattened ((database $views) map {
+  (database $views) map {
     _ → shown.
     shown $settings → settings.
     (settings $grouping) match [$none {false}, $some {(_ $field) equals field}] → groups.
@@ -1278,7 +1238,7 @@ core {operations for the views of Database $database leaving FieldId $field} (Li
       $grouping grouping,
       $calendar calendar
     ])
-  })
+  }
 }.
 
 # The first field that can make the groups of a board, if there is one. A field with options goes first, as in the original.
@@ -1308,7 +1268,7 @@ core {TableEditor $editor removing the field FieldId $field at Moment $now} Tabl
     $false {
       operations for the views of database leaving field → cleaned.
       ((database after all of cleaned)!) → ready.
-      (editor with [$panel (no table panel), $writing nothing]) doing (cleaned followed by [DatabaseOperation [$fieldRemoved (field field with its cells in ready)!]]) at now
+      ((editor without a panel) with [$writing nothing]) doing (cleaned followed by [DatabaseOperation [$fieldRemoved (field field with its cells in ready)!]]) at now
     }
   ]
 }.
@@ -1319,12 +1279,7 @@ core {clearing FieldId $field in Database $database} (List of DatabaseOperation)
     $some {
       _ → before.
       before with [$column (empty column for (kind of (before $column))), $earlier []] → after.
-      (before equals after) match [
-        $true {[]},
-        $false {
-          [DatabaseOperation [$fieldTurned [$field field, $before before, $after after]]]
-        }
-      ]
+      [DatabaseOperation [$fieldTurned [$field field, $before before, $after after]]]
     }
   ]
 }.
@@ -1383,18 +1338,13 @@ core {
   ]
 }.
 
-# The next color for an option, as the original gives them.
-core {color after (List of SelectOption) $options} OptionColor {
-  (option colors) at (remainder of (length of options) divided by (length of (option colors)))
-}.
-
 # Adds the option with the name in the panel, or finds the one that is there, and puts it in the cell when there is one.
 core {
   TableEditor $editor making the option of FieldId $field for CellPlace? $place at Moment $now
 } TableEditor {
   trimmed (editor $typed) → name.
   editor $database → database.
-  (field field of database) match [$none {nothing}, $some {options of kind (kind of (_ $column))}] → ((List of SelectOption)?) known.
+  options of the field field in editor → known.
   ((name equals "") or (known equals nothing)) match [
     $true {editor},
     $false {
@@ -1437,50 +1387,36 @@ core {
 # app makes it, as the original does.
 Struct [$field FieldId?, $names Names, $operations (List of DatabaseOperation)] → FieldForLayout.
 
-core {TableEditor $editor with a field for groups named in LayoutWords $words} FieldForLayout {
-  editor $database → database.
-  (field for groups in database without nothing) match [
-    $some {FieldForLayout [$field _, $names (editor $names), $operations []]},
+# A field that is there, or else a new one at the end.
+core {
+  TableEditor $editor with FieldId? $found or else the field FieldKind $kind named U8String $name giving NaturalNumber $used
+} FieldForLayout {
+  editor $names → names.
+  found match [
+    $some {FieldForLayout [$field _, $names names, $operations []]},
     $none {
-      words $options → options.
-      (options numbered) map {
-        SelectOption [
-          $id (new option ((_ $index) plus 1)! after (editor $names)),
-          $name (_ $item),
-          $color ((option colors) at (remainder of (_ $index) divided by 9))
+      new field 0 after names → id.
+      FieldForLayout [
+        $field id,
+        $names (names after giving used),
+        $operations [
+          adding id as (new field of the type kind named name) at (FieldSpot [$atEnd nothing]) of ((open view of editor) $id) in (editor $database)
         ]
-      } → made.
-      editor with the field (FieldKind [$single made]) named (words $status) for its layout giving ((length of options) plus 1)!
+      ]
     }
   ]
 }.
 
-# The field is a new one at the end.
-core {
-  TableEditor $editor with the field FieldKind $kind named U8String $name for its layout giving NaturalNumber $used
-} FieldForLayout {
-  new field 0 after (editor $names) → id.
-  new field of the type kind named name → field.
-  FieldForLayout [
-    $field id,
-    $names ((editor $names) after giving used),
-    $operations [
-      adding id as field at (FieldSpot [$atEnd nothing]) of ((open view of editor) $id) in (editor $database)
-    ]
-  ]
-}.
-
 core {TableEditor $editor with what Layout $layout needs named in LayoutWords $words} FieldForLayout {
+  editor $database → database.
   layout match [
     $grid {FieldForLayout [$field nothing, $names (editor $names), $operations []]},
-    $board {editor with a field for groups named in words},
+    $board {
+      options for the steps (words $options) numbered from 1 after (editor $names) → options.
+      editor with (field for groups in database without nothing) or else the field (FieldKind [$single options]) named (words $status) giving ((length of options) plus 1)!
+    },
     $calendar {
-      (field for days in (editor $database) without nothing) match [
-        $some {FieldForLayout [$field _, $names (editor $names), $operations []]},
-        $none {
-          editor with the field (FieldKind [$date (first shape of dates)]) named (words $date) for its layout giving 1
-        }
-      ]
+      editor with (field for days in database without nothing) or else the field (FieldKind [$date (first shape of dates)]) named (words $date) giving 1
     }
   ]
 }.
@@ -1537,12 +1473,7 @@ core {
   NewView [
     $names (made $names),
     $operations ((made $operations) followed by [
-      DatabaseOperation [
-        $viewAdded [
-          $view view,
-          $after ((last of (database $views)) match [$none {nothing}, $some {_ $id}])
-        ]
-      ]
+      DatabaseOperation [$viewAdded [$view view, $after (last of ((database $views) map {_ $id}))]]
     ])
   ]
 }.
@@ -1554,7 +1485,7 @@ core {
   new view 0 after (before $names) → id.
   before after naming something → ready.
   view id as layout named name for ready with words → made.
-  (ready with [$names (made $names), $panel (no table panel), $view id]) doing (made $operations) at now
+  ((ready without a panel) with [$names (made $names), $view id]) doing (made $operations) at now
 }.
 
 # The view that a document gets for one of its blocks. Undo in the database does not take it away from there.
@@ -1572,39 +1503,37 @@ core {
   ready with what layout needs named in words → made.
   ((ready $database) after all of (made $operations))! → database.
   (view ((open view of ready) $id) of database)! → view.
-  (ready with [$names (made $names), $panel (no table panel)]) doing ((made $operations) followed by (setting view to ((view $settings) as layout with (made $field) in database and weeks from (words $weekStart)))) at now
+  ((ready without a panel) with [$names (made $names)]) doing ((made $operations) followed by [
+    setting view to ((view $settings) as layout with (made $field) in database and weeks from (words $weekStart))
+  ]) at now
 }.
 
 # A view one place to the left or to the right. The first one is the one of the page.
 core {TableEditor $editor shifting ViewId $id left Boolean $isLeft at Moment $now} TableEditor {
-  (editor $database) $views → views.
-  (view id of (editor $database)) match [
-    $none {editor},
-    $some {
-      _ → view.
-      views with view one place isLeft among views → next.
-      ((item before view in views) match [$none {nothing}, $some {_ $id}]) → (ViewId?) from.
-      ((item before view in next) match [$none {nothing}, $some {_ $id}]) → (ViewId?) to.
-      (from equals to) match [
-        $true {editor},
-        $false {
-          editor doing [DatabaseOperation [$viewMoved [$view id, $from from, $to to]]] at now
-        }
-      ]
+  ((editor $database) $views) map {_ $id} → before.
+  (before contains id) match [
+    $false {editor},
+    $true {
+      before with id one place isLeft among before → after.
+      editor doing [
+        DatabaseOperation [
+          $viewMoved [$view id, $from (item before id in before), $to (item before id in after)]
+        ]
+      ] at now
     }
   ]
 }.
 
 core {TableEditor $editor removing its view at Moment $now} TableEditor {
-  editor $database → database.
-  ((length of (database $views)) less than 2) match [
-    $true {editor with [$panel (no table panel)]},
+  (editor $database) $views → views.
+  editor without a panel → closed.
+  ((length of views) less than 2) match [
+    $true {closed},
     $false {
       open view of editor → view.
-      item before view in (database $views) → before.
-      (editor with [$panel (no table panel), $writing nothing]) doing [
+      (closed with [$writing nothing]) doing [
         DatabaseOperation [
-          $viewRemoved [$view view, $after (before match [$none {nothing}, $some {_ $id}])]
+          $viewRemoved [$view view, $after (item before (view $id) in (views map {_ $id}))]
         ]
       ] at now
     }

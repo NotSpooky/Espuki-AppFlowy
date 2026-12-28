@@ -7,7 +7,7 @@ import "optionals" only [{_ or _}].
 
 import "reminder_times.espuki" only [ReminderChoice].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {type of _ in _}].
 
 import "blocks.espuki" only [Attachment].
 
@@ -212,6 +212,18 @@ core {cell of RowId $row in Column $column} Cell? {
   }
 }.
 
+# What the cell of a row has when its column has a kind, as in `$date cell of row in column`. A new kind does not stop the code that
+# uses it, so a `match` is better when each kind needs a decision.
+core {Symbol $kind cell of RowId $row in Column $column} (type of kind in Cell)? {(kind in column) match [$none {nothing}, $some {(_ $cells) at row}]}.
+
+# The same for a cell that code already has.
+core {Symbol $kind part of Cell? $cell} (type of kind in Cell)? {cell match [$none {nothing}, $some {kind in _}]}.
+
+# The cell with a list, since a cell with an empty one is not there.
+core {cell Symbol $kind with (List of (Type $item)) $items} Cell? {
+  ((length of items) equals 0) match [$true {nothing}, $false {Cell [kind items]}]
+}.
+
 core {
   (ColumnOf (Type $settings) and (Type $cell)) $column with (cell?) $given at RowId $row
 } (ColumnOf settings and cell) {
@@ -244,6 +256,16 @@ core {Column $column having Cell? $cell for RowId $row} Column? {
   }
 }.
 
+# An empty column with what a function gives for each row.
+core {
+  Column $empty with the cells of (List of RowId) $rows from (Block [$input RowId, $result Cell?]) $give
+} Column {
+  rows fold from empty {
+    _ → step.
+    ((step $accumulated) having (give of (step $item)) for (step $item))!
+  }
+}.
+
 core {
   (ColumnOf (Type $settings) and (Type $cell)) $column with the settings Symbol $name of FieldKind $kind
 } (ColumnOf settings and cell)? {
@@ -261,4 +283,4 @@ core {Column $column with the settings of FieldKind $kind} Column? {
   }
 }.
 
-core {files of RowId $row in Column $column} (List of Attachment) {($media in column) match [$none {[]}, $some {((_ $cells) at row) or []}]}.
+core {files of RowId $row in Column $column} (List of Attachment) {($media cell of row in column) or []}.
