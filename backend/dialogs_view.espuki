@@ -135,19 +135,20 @@ core {menu of PageId $page in App $app} (Html of AppEvent) {
     $none {no html},
     $some {
       _ $content → content.
+      content $isLocked → isLocked.
       page is a favorite in (app $workspace) → isFavorite.
       sheet (name of content in labels) in labels around [
         $ul [$class "actions"] [
           # The order of the original (`view_more_action_button.dart`), with what only this app has beside the most similar action.
           action (isFavorite match [$true {labels $removeFromFavorites}, $false {labels $addToFavorites}]) shown as (isFavorite match [$true {"★"}, $false {"☆"}]) sending (AppEvent [$marked page]),
           divider,
-          action (labels $rename) shown as "✎" sending (opening of dialog (dialog for the name of page with content)),
-          change of the icon of page in labels,
-          action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])])),
+          (action (labels $rename) shown as "✎" sending (opening of dialog (dialog for the name of page with content))) when (not isLocked),
+          (change of the icon of page in labels) when (not isLocked),
+          (action (labels $changeCover) shown as "🖼" sending (opening of dialog (Dialog [$cover (Dressed [$page page])]))) when (not isLocked),
           action (labels $duplicate) shown as "⧉" sending (AppEvent [$duplicated page]),
           action (labels $moveTo) shown as "➜" sending (opening of dialog (Dialog [$move [$page page, $search ""]])),
           moves of page in labels,
-          action ((content $isLocked) match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
+          action (isLocked match [$true {labels $unlockPage}, $false {labels $lockPage}]) shown as "🔒" sending (AppEvent [$locked page]),
           action (labels $delete) shown as "🗑" sending (AppEvent [$trashed page]),
           divider,
           (action (labels $findReplace) shown as "🔍" sending (AppEvent [$command (EditorCommand [$showFind nothing])])) when ((whole page page) is in the open document of app),

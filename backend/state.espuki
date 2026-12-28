@@ -983,27 +983,29 @@ core {App $app remembering that PageId $page is open} App {
   app remembering (((app $settings) after opening page) with [$space (space of page in (app $workspace))])
 }.
 
-# Opens a page in the open tab, or goes to the tab that has it already. A page whose changes are not on the disk stays open.
-# A document that is open already stays as it is, with everything that undo can take back.
+# Opens a page in the open tab, or goes to the tab that has it already. A page whose changes are not on the disk stays open, and
+# nothing happens when the wanted one is gone. A document that is open already stays as it is, with everything that undo can take back.
 core {App $app opening PageSpot $wanted} Step {
   Spot [$page (wanted $page)] → spot.
   place of (app $shown) → left.
   app $tabs → tabs.
-  ((app $problem) has a value) match [
-    $true {app alone},
-    $false {
-      (tab at spot beside the open one of tabs) match [
-        $some {(tabs opening _ at left) match [$none {tabs}, $some {_ $tabs}]},
-        $none {(left equals spot) match [$true {tabs}, $false {tabs going from left}]}
-      ] → next.
-      app with [$tabs next] → ready.
-      (wanted is in the open document of app) match [
-        $true {
-          ((ready remembering that (wanted $page) is open) without a dialog) with [$isTreeOpen false] → there.
-          (wanted $block) match [$none {there}, $some {there at _ of its document}]; _ alone
-        },
-        $false {ready loading wanted}
-      ]
+  (spot is there in (app $workspace)) match [
+    $false {app alone},
+    $true {
+      app unless a save failed {
+        (tab at spot beside the open one of tabs) match [
+          $some {(tabs opening _ at left) match [$none {tabs}, $some {_ $tabs}]},
+          $none {(left equals spot) match [$true {tabs}, $false {tabs going from left}]}
+        ] → next.
+        app with [$tabs next] → ready.
+        (wanted is in the open document of app) match [
+          $true {
+            ((ready remembering that (wanted $page) is open) without a dialog) with [$isTreeOpen false] → there.
+            (wanted $block) match [$none {there}, $some {there at _ of its document}]; _ alone
+          },
+          $false {ready loading wanted}
+        ]
+      }
     }
   ]
 }.
@@ -1027,16 +1029,19 @@ core {App $app showing the trash} Step {
 
 # The app after a step of its tabs, which can show a page, the trash or nothing.
 core {App $app after TabsStep? $step} Step {
-  (((app $problem) has a value) or (step equals nothing)) match [
-    $true {app alone},
-    $false {
-      app with [$tabs (step! $tabs)] → next.
-      (step! $spot) match [
-        $none {
-          ((next without a dialog) with [$shown (Shown [$nothing nothing])]) alone; _ leaving the rows of app
-        },
-        $some {_ match [$page {next loading (whole page _)}, $trash {next showing the trash}]}
-      ]
+  step match [
+    $none {app alone},
+    $some {
+      _ → opened.
+      app unless a save failed {
+        app with [$tabs (opened $tabs)] → next.
+        (opened $spot) match [
+          $none {
+            ((next without a dialog) with [$shown (Shown [$nothing nothing])]) alone; _ leaving the rows of app
+          },
+          $some {_ match [$page {next loading (whole page _)}, $trash {next showing the trash}]}
+        ]
+      }
     }
   ]
 }.
@@ -1049,11 +1054,16 @@ core {App $app with the tabs of TabsStep? $step} Step {
   ]
 }.
 
+# A step after which the disk has to have the changes of the app, or none while a save fails.
+core {App $app unless a save failed (Block [$input App, $result Step]) $next} Step {((app $problem) has a value) match [$true {app alone}, $false {next of app}]}.
+
 core {App $app opening PageId $page in a new tab} Step {
-  (((app $problem) has a value) or (not ((page page in (app $workspace)) has a value))) match [
-    $true {app alone},
-    $false {
-      (app with [$tabs ((app $tabs) with a new one at (place of (app $shown)))]) loading (whole page page)
+  ((Spot [$page page]) is there in (app $workspace)) match [
+    $false {app alone},
+    $true {
+      app unless a save failed {
+        (app with [$tabs ((app $tabs) with a new one at (place of (app $shown)))]) loading (whole page page)
+      }
     }
   ]
 }.
@@ -1092,14 +1102,14 @@ core {
 }.
 
 # The files of the documents of the rows that a person deleted go when their database closes, since undo cannot bring the
-# rows back after that.
+# rows back after that. While a save fails, the disk still names them.
 core {Step $step leaving the rows of App $app} Step {
   flattened ((pages with open databases in app) map {
     _ → page.
     (database of page in app)! $editor → editor.
     (editor $gone) keep {(row _ of (editor $database)) equals nothing}; map {RowPage [$page page, $row _]}
   }) → rows.
-  ((length of rows) equals 0) match [
+  (((length of rows) equals 0) or ((app $problem) has a value)) match [
     $true {step},
     $false {
       step $app → left.
@@ -1766,12 +1776,13 @@ core {
 }.
 
 core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment $now} Step {
-  (parent match [$none {true}, $some {(_ of (app $workspace)) has a value}]) → hasPlace.
-  (((app $problem) has a value) or (not hasPlace)) match [
-    $true {app alone},
-    $false {
-      names for a page after ((app $names) after giving 1) → names.
-      (app after naming something) adding a page as kind named "" inside parent with file (file text for kind with names in app at now)
+  (parent match [$none {true}, $some {(_ of (app $workspace)) has a value}]) match [
+    $false {app alone},
+    $true {
+      app unless a save failed {
+        names for a page after ((app $names) after giving 1) → names.
+        (app after naming something) adding a page as kind named "" inside parent with file (file text for kind with names in app at now)
+      }
     }
   ]
 }.
@@ -2005,15 +2016,16 @@ core {name shown for U8String $name in App $app} U8String {(name is blank) match
 # A copy of a page with the ones inside it, right after it. It opens, as in the original.
 core {App $app duplicating PageId $page} Step {
   app $workspace → workspace.
-  ((page of workspace) has a value) and (not ((app $problem) has a value)) → canCopy.
-  canCopy match [
+  ((page of workspace) has a value) match [
     $false {app alone},
     $true {
-      app with a copy of page → made.
-      made $copies → copies.
-      # A space has no file.
-      copies keep {not ((_ $page) is a space of workspace)} → written.
-      ((made $app) opening ((copies at 0) $copy)) after first (Task [$copy written])
+      app unless a save failed {
+        app with a copy of page → made.
+        made $copies → copies.
+        # A space has no file.
+        copies keep {not ((_ $page) is a space of workspace)} → written.
+        ((made $app) opening ((copies at 0) $copy)) after first (Task [$copy written])
+      }
     }
   ]
 }.
@@ -2040,19 +2052,22 @@ core {App $app restoring (List of Trashed) $pages} App {
 
 # Deletes some pages of the trash for good. Their files go after the workspace does not name them any more.
 core {App $app deleting (List of Trashed) $pages} Step {
-  flattened (pages map {names in (_ $tree)}) → gone.
-  (app without a dialog) changing [WorkspaceChange [$deleted pages]] → next.
-  (page in (next $shown)) match [$none {false}, $some {gone contains _}] → wasOpen.
-  (wasOpen match [$true {next with [$shown (Shown [$trash nothing])]}, $false {next}]) with tabs of its pages → left.
-  left with [$reminders ((left $reminders) keep {not (gone contains (page of _))})] → known.
-  known flushing no file that {
-    _ → file.
-    (($page in file) match [
-      $none {($row in file) match [$none {nothing}, $some {_ $page}]},
-      $some {(PageId?) of _}
-    ]) match [$none {false}, $some {gone contains _}]
-  } → forgetting.
-  (forgetting alone) and then (Task [$forget gone])
+  (app without a dialog) unless a save failed {
+    _ → ready.
+    flattened (pages map {names in (_ $tree)}) → gone.
+    ready changing [WorkspaceChange [$deleted pages]] → next.
+    (page in (next $shown)) match [$none {false}, $some {gone contains _}] → wasOpen.
+    (wasOpen match [$true {next with [$shown (Shown [$trash nothing])]}, $false {next}]) with tabs of its pages → left.
+    left with [$reminders ((left $reminders) keep {not (gone contains (page of _))})] → known.
+    known flushing no file that {
+      _ → file.
+      (($page in file) match [
+        $none {($row in file) match [$none {nothing}, $some {_ $page}]},
+        $some {(PageId?) of _}
+      ]) match [$none {false}, $some {gone contains _}]
+    } → forgetting.
+    (forgetting alone) and then (Task [$forget gone])
+  }
 }.
 
 # A page moved to the end of another one, which opens so that the person sees where the page went.
@@ -2090,7 +2105,8 @@ core {App $app renaming PageId $page to U8String $name} App {
   (page of (app $workspace)) match [
     $none {app},
     $some {
-      (((_ $content) $name) equals name) match [$true {app}, $false {app changing [renaming page to name in (app $workspace)]}]
+      _ $content → content.
+      ((content $isLocked) or ((content $name) equals name)) match [$true {app}, $false {app changing [renaming page to name in (app $workspace)]}]
     }
   ]
 }.
@@ -2196,15 +2212,23 @@ core {App $app giving Dressed $dressed the look Look $look at Moment $now} App {
   dressed match [
     $page {
       _ → page.
-      ((page of (app $workspace)) has a value) match [
-        $true {app changing [giving page the look look in (app $workspace)]},
-        $false {app}
+      ((page of (app $workspace)) match [$none {true}, $some {(_ $content) $isLocked}]) match [
+        $true {app},
+        $false {app changing [giving page the look look in (app $workspace)]}
       ]
     },
     $row {
       _ → place.
       (app doing (TableAction [$rowDressed [$row (place $row), $look look]]) in the database of (place $page) at now) $app
     }
+  ]
+}.
+
+# Asks a site for something and says so, unless the person turned the other sites off.
+core {App $app asking SiteErrand $errand telling U8String $words} Step {
+  (app asks no site) match [
+    $true {(app telling ((app $labels) $sitesAreOff)) alone},
+    $false {(app telling words) alone; _ and then (Task [$askSite errand])}
   ]
 }.
 
@@ -2598,27 +2622,29 @@ core {App $app linking the database of PageId $page at Moment $now} App {
 
 # Makes a page inside the open one and names it in the document. A new document opens at once, as in the original.
 core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
-  page in (app $shown) → holder.
-  new page 0 after (app $names) → page.
-  names for a page after (app $names) → names.
-  file text for (wanted $kind) with names in app at now → text.
-  app after naming something → named.
-  named changing [
-    adding page as (wanted $kind) named (wanted $name) inside holder in (app $workspace)
-  ] → added.
-  (wanted $isBlock) match [
-    $true {Choice [$blocks [new (link to the page page as (wanted $kind)) around []]]},
-    $false {Choice [$mention (Mention [$page page])]}
-  ] → choice.
-  (holder match [$none {added}, $some {added with _ expanded}]) putting choice in its document at now → changed.
-  (changed alone) after first (Task [$create [$page page, $text text]]) → step.
-  ((wanted $isBlock) and (not ((wanted $kind) is a database))) match [
-    $true {
-      (step $app) with [$tabs (((step $app) $tabs) going from (place of (app $shown)))] → next.
-      (step with [$app next]) and then (Task [$read (whole page page)]); _ leaving the rows of app
-    },
-    $false {step}
-  ]
+  app unless a save failed {
+    page in (app $shown) → holder.
+    new page 0 after (app $names) → page.
+    names for a page after (app $names) → names.
+    file text for (wanted $kind) with names in app at now → text.
+    app after naming something → named.
+    named changing [
+      adding page as (wanted $kind) named (wanted $name) inside holder in (app $workspace)
+    ] → added.
+    (wanted $isBlock) match [
+      $true {Choice [$blocks [new (link to the page page as (wanted $kind)) around []]]},
+      $false {Choice [$mention (Mention [$page page])]}
+    ] → choice.
+    (holder match [$none {added}, $some {added with _ expanded}]) putting choice in its document at now → changed.
+    (changed alone) after first (Task [$create [$page page, $text text]]) → step.
+    ((wanted $isBlock) and (not ((wanted $kind) is a database))) match [
+      $true {
+        (step $app) with [$tabs (((step $app) $tabs) going from (place of (app $shown)))] → next.
+        (step with [$app next]) and then (Task [$read (whole page page)]); _ leaving the rows of app
+      },
+      $false {step}
+    ]
+  }
 }.
 
 core {link to the page PageId $page as PageKind $kind} BlockContent {
@@ -2965,11 +2991,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $cancelledUpload {(app without its upload) alone; _ and then (Task [$forgetArriving nothing])},
     $opened {app opening _},
-    $openedSpot {
-      _ → spot.
-      # What a search found can be gone since then.
-      ((page (spot $page) in (app $workspace)) has a value) match [$true {app opening spot}, $false {app alone}]
-    },
+    $openedSpot {app opening _},
     $openedView {
       _ → wanted.
       wanted $page → page.
@@ -3055,12 +3077,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $titled {
       _ → name.
-      (page in (app $shown)) match [
-        $none {app},
-        $some {
-          (_ is locked in (app $workspace)) match [$true {app}, $false {app renaming _ to name}]
-        }
-      ]; _ alone
+      (page in (app $shown)) match [$none {app}, $some {app renaming _ to name}]; _ alone
     },
     $leftTitle {(app changing its editor with {_ entered from the title}) alone},
     $openedDialog {(app with [$dialog _]) alone},
@@ -3211,16 +3228,13 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $theme (isDark match [$true {Theme [$light nothing]}, $false {Theme [$dark nothing]}])
       ])) alone
     },
-    $openedWorkspace {(app going to the workspace _) alone},
+    $openedWorkspace {app going to the workspace _},
     $addedWorkspace {
-      (app $problem) match [
-        $some {app alone},
-        $none {
-          new workspace 0 after (app $names) → id.
-          (app $device) $known → known.
-          ((app after naming something) with the workspaces (known and id in (folder for a new workspace id beside known))) without a dialog; _ alone
-        }
-      ]
+      app unless a save failed {
+        new workspace 0 after (app $names) → id.
+        (app $device) $known → known.
+        ((app after naming something) with the workspaces (known and id in (folder for a new workspace id beside known))) without a dialog; _ alone
+      }
     },
     $forgotWorkspace {(app with the workspaces (((app $device) $known) without _)) alone},
     $askedToDelete {
@@ -3228,12 +3242,8 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     },
     $deletedWorkspace {
       # Its files go after that (`app.espuki`), once another one is open. The changes of a failed save have to reach the disk first.
-      (app $problem) match [
-        $some {app without a dialog; _ alone},
-        $none {
-          app with the workspaces (((app $device) $known) deleting _); _ without a dialog; _ alone
-        }
-      ]
+      _ → deleted.
+      (app without a dialog) unless a save failed {(_ with the workspaces (((app $device) $known) deleting deleted)) alone}
     },
     $gaveWorkspaceIcon {
       (app with the workspaces (((app $device) $known) giving the open one the icon _)) without a dialog; _ alone
@@ -3284,13 +3294,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
     $gotNews {app after the news _ at moment},
     $wantedFont {
       _ → name.
-      app $labels → labels.
-      (app asks no site) match [
-        $true {(app telling (labels $sitesAreOff)) alone},
-        $false {
-          (app telling ([labels $askingFont, U8String of name] separated by "")) alone; _ and then (Task [$askSite (SiteErrand [$font name])])
-        }
-      ]
+      app asking (SiteErrand [$font name]) telling ([(app $labels) $askingFont, U8String of name] separated by "")
     },
     $gavePhotoKey {
       (key _ of an application) match [
@@ -3328,16 +3332,16 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
         $none {app alone},
         $some {
           _ → search.
-          (app telling ([(app $labels) $askingPhoto, photo $author] separated by "")) alone; _ and then (Task [
-            $askSite (SiteErrand [$photo (ChosenPhoto [$photo photo, $target (search $target)])])
-          ])
+          app asking (SiteErrand [$photo (ChosenPhoto [$photo photo, $target (search $target)])]) telling ([(app $labels) $askingPhoto, photo $author] separated by "")
         }
       ]
     },
     $removedFont {
       _ → name.
-      files of the font name in app → files.
-      (app preferring (PreferenceChange [$fontRemoved name])) alone; _ and then (Task [$forgetFonts files])
+      app unless a save failed {
+        files of the font name in app → files.
+        (app preferring (PreferenceChange [$fontRemoved name])) alone; _ and then (Task [$forgetFonts files])
+      }
     },
     $answeredMessage {(value of SystemAnswer in _) match [$none {app alone}, $some {app after _}]}
   ]
@@ -3571,11 +3575,10 @@ core {App $app with the workspaces KnownWorkspaces $known} App {app with [$devic
 # --- Workspaces and their folders ---
 
 # While a save fails, the app stays in the workspace that has the changes.
-core {App $app going to the workspace WorkspaceId $id} App {
-  ((app $problem) has a value) match [
-    $true {app},
-    $false {(app with the workspaces (((app $device) $known) opening id)) without a dialog}
-  ]
+core {App $app going to the workspace WorkspaceId $id} Step {
+  app unless a save failed {
+    (app with the workspaces (((app $device) $known) opening id)) without a dialog; _ alone
+  }
 }.
 
 # The folder that the app gives to a new workspace, inside the one of the first workspace of the device.
@@ -3610,7 +3613,7 @@ core {App $app using the folder of its dialog} Step {
                 $true {(app alone) and then (Task [$moveData folder])},
                 $false {
                   (workspace of ((app $device) $known) in folder) match [
-                    $some {(app going to the workspace (_ $id)) alone},
+                    $some {app going to the workspace (_ $id)},
                     $none {(app alone) and then (Task [$findWorkspace folder])}
                   ]
                 }

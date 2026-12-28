@@ -8,6 +8,8 @@ import "tools/cases.espuki".
 
 import "tools/page_use.espuki" only [{app before any page}].
 
+import "../backend/workspace.espuki" only [{_ of _}].
+
 core {start} App {
   app before any page → app.
   # The first save of a workspace writes a whole file, which is flushed at once.
@@ -66,6 +68,22 @@ core {timer at Integer $now after (List of Integer) $times} U8String {
   tasks of (((app changed at times) $app) after (AppEvent [$flushed nothing]) at (moment now))
 }.
 
+# The app after an event of a person, a second after the start.
+core {App $app with the event AppEvent $event} App {(app after event at (moment 1000)) $app}.
+
+core {app that cannot save} App {
+  start → app.
+  (app with the event (AppEvent [$trashed ((first page of app)!)])) after a save that failed because "The disk is full."
+}.
+
+core {name of the locked page after a person renames it} U8String {
+  start → app.
+  (first page of app)! → page.
+  app with the event (AppEvent [$locked page]) → locked.
+  locked with the event (AppEvent [$openedDialog (Dialog [$rename [$page page, $name "Another"]])]); _ with the event (AppEvent [$acceptedName nothing]) → renamed.
+  ((page of (renamed $workspace))! $content) $name
+}.
+
 core {cases} (List of Case) {
   [
     it should "wait after the first line" giving (tasks of (app changed at [1000])) as "later",
@@ -75,7 +93,10 @@ core {cases} (List of Case) {
     it should "flush after ten seconds of writing" giving (timer at 11000 after [1000, 5000, 10900]) as "flush 1",
     it should "have nothing to flush without lines" giving (timer at 2000 after []) as "",
     it should "flush at once when the app ends" giving (tasks of (((app changed at [1000]) $app) after (AppEvent [$ended nothing]) at (moment 1001))) as "flush 1",
-    it should "flush before it opens another page" giving (tasks of (((app changed at [1000]) $app) after (AppEvent [$opened ((first page of (start))!)]) at (moment 1001))) as "flush 1, read"
+    it should "flush before it opens another page" giving (tasks of (((app changed at [1000]) $app) after (AppEvent [$opened ((first page of (start))!)]) at (moment 1001))) as "flush 1, read",
+    it should "keep the files of the trash while a save fails" giving (tasks of ((app that cannot save) after (AppEvent [$deletedAll nothing]) at (moment 1001))) as "",
+    it should "keep the open document while a save fails" giving (tasks of ((app that cannot save) after (AppEvent [$showedTrash nothing]) at (moment 1001))) as "",
+    it should "not rename a locked page" giving (name of the locked page after a person renames it) as "Getting started"
   ]
 }.
 
