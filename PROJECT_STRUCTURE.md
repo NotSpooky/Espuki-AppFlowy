@@ -114,6 +114,11 @@ The theme, the colors and the sizes that the person chose are attributes and var
 variables of `.app`, because the program writes the whole attribute `style` of `html`. The window has no first answer: its page
 starts empty, and its program sends `$started` itself.
 
+In a browser, `ui/client.js` notices when the program does not answer for some seconds, also when the connection stays open. The page
+connects again and gives the program what it does not have yet, each thing once. Meanwhile `html` has the attribute
+`data-disconnected`, which no style shows yet. All of this is in `connect`. The window only uses `openPage`, since its messages go
+through pipes to a program of its own: when that program ends, `ui/main.js` says so, and it can work as long as it needs.
+
 ## The search
 
 Reading 1,000 files takes about a second, and Espuki runs one async block at a time, so the app starts itself again as
@@ -431,6 +436,7 @@ languages from the original.
 ## Contracts
 
 These shapes are agreed on by files that no compiler compares. `grep -rn "@contract <name>" backend ui` finds them.
+The ones of `ui/client.js` are in espuki-html.
 
 | Name | What it is |
 | --- | --- |

@@ -51,6 +51,7 @@ async function openWindow(folder) {
   await import(`../ui/main.js?${performance.now()}`);
   return {
     root,
+    pid: child.pid,
     writer: new Writer(root),
     outline: () => outline(find(root, (node) => node.getAttribute?.('class') === 'document')),
     async until(isTrue, what) {
@@ -78,6 +79,22 @@ const tests = {
     const second = await openWindow(folder);
     await second.until(() => second.outline().startsWith('h1 Hello. \np Welcome'), 'the text again');
     assert.equal(await second.close(), 0);
+  },
+
+  async 'should never say that a connection is lost, however long the program works'() {
+    const window = await openWindow(await newFolder());
+    await window.until(() => window.outline().startsWith('h1 Welcome'), 'the first page');
+    const states = () => ['data-disconnected', 'data-unanswered'].filter((name) => globalThis.document.documentElement.hasAttribute(name));
+    process.kill(window.pid, 'SIGSTOP');
+    window.writer.put(0, 0);
+    window.writer.type('Hello. ');
+    // A page of a server notices a silence after 13 seconds at most (`ui/client.js`).
+    await new Promise((resolve) => { setTimeout(resolve, 16_000); });
+    assert.deepEqual(states(), []);
+    process.kill(window.pid, 'SIGCONT');
+    await window.until(() => window.outline().startsWith('h1 Hello. |Welcome') && !window.writer.editor.parentNode.hasAttribute('data-waiting'), 'the letters');
+    assert.deepEqual(states(), []);
+    assert.equal(await window.close(), 0);
   },
 
   async 'should keep a pasted image in the window'() {

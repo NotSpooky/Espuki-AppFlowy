@@ -84,9 +84,10 @@ export async function start(folder, variables = {}) {
 // The pages of the tests are of one browser, which has the cookies of each site.
 const jars = new Map();
 
-// The names of the pages that somebody closed. A browser runs nothing more of them, but here all the pages share one process, so a
-// message that goes again after an interruption would reach the program of a later page.
-const closed = new Set();
+// The page of each name that a server gave: how it asks its server, what it told, and whether somebody closed it. All the pages share
+// one process here, with the `fetch` and the `EventSource` of the last one, and each page asks its server by itself whether it is there.
+// A browser runs nothing more of a page that somebody closed, so its requests never get an answer.
+const pageOf = new Map();
 
 // Opens a page of a program that runs. With `delay`, what the page says takes so many milliseconds to reach the program, as on
 // a computer with much to do. `change` changes an event before the program gets it. `meanwhile` is what happens between the
@@ -95,35 +96,43 @@ export async function openPage(address, options = {}) {
   const site = new URL(address);
   const cookies = jars.get(site.host) ?? new Map();
   jars.set(site.host, cookies);
-  const ask = (path, { method = 'GET', body } = {}) => new Promise((resolve, reject) => {
+  const request = (path, options) => {
     const cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
-    const request = http.request({ host: site.hostname, port: site.port, path, method, headers: { ...cookie && { cookie }, origin: site.origin }, agent: false });
-    request.on('response', (answer) => {
+    return http.request({ host: site.hostname, port: site.port, path, headers: { ...cookie && { cookie }, origin: site.origin }, agent: false, ...options });
+  };
+  const ask = (path, { method = 'GET', body, signal } = {}) => new Promise((resolve, reject) => {
+    // The page says why it does not wait any more.
+    const fail = (problem) => reject(signal?.aborted ? signal.reason : problem);
+    const asked = request(path, { method, signal });
+    asked.on('response', (answer) => {
       for (const line of answer.headers['set-cookie'] ?? []) cookies.set(...line.split(';')[0].split('='));
       let text = '';
       answer.setEncoding('utf8');
       answer.on('data', (part) => { text += part; });
       answer.on('end', () => resolve({ status: answer.statusCode, text }));
-      answer.on('error', reject);
+      answer.on('error', fail);
     });
-    request.on('error', reject);
-    request.end(body);
+    asked.on('error', fail);
+    asked.end(body);
   });
   await ask(site.pathname + site.search);
   const [, attributes, inHead, content] = /<html([^>]*)><head>(.*)<\/head><body>(.*)<\/body>/s.exec((await ask('/')).text);
   await options.meanwhile?.();
   const streams = [];
   // The last event that the page told, the last one that the program answered, and the requests on their way.
-  const told = { sent: 0, answered: 0, requests: 0, names: new Set() };
+  const told = { sent: 0, answered: 0, requests: 0 };
+  const own = { request, ask, streams, told, options, isClosed: false };
   const root = openDocument(content, inHead, attributes);
   globalThis.EventSource = class {
     #heard = {};
 
     constructor(path) {
-      streams.push(this);
-      const cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+      const from = pageOf.get(new URL(path, site).searchParams.get('session')) ?? own;
+      if (from.isClosed) return;
+      from.streams.push(this);
       const fail = () => { if (!this.isClosed) this.#heard.error(); };
-      this.request = http.get({ host: site.hostname, port: site.port, path, headers: { cookie }, agent: false }, (answer) => {
+      this.request = from.request(path);
+      this.request.on('response', (answer) => {
         if (answer.statusCode !== 200) { fail(); return; }
         let rest = '';
         answer.setEncoding('utf8');
@@ -133,24 +142,30 @@ export async function openPage(address, options = {}) {
           for (const event of events) {
             if (event.startsWith(':')) continue;
             const fields = Object.fromEntries(event.split('\n').map((line) => /^(\w+): (.*)$/s.exec(line).slice(1)));
-            if (fields.event === undefined) told.answered = Math.max(told.answered, JSON.parse(fields.data).answered ?? 0);
+            if (fields.event === 'session') pageOf.set(fields.data, from);
+            if (fields.event === undefined) from.told.answered = Math.max(from.told.answered, JSON.parse(fields.data).answered ?? 0);
             this.#heard[fields.event ?? 'message']({ data: fields.data });
           }
         });
         answer.on('close', fail);
       });
       this.request.on('error', fail);
+      this.request.end();
     }
 
     addEventListener(name, hear) { this.#heard[name] = hear; }
 
-    close() { this.isClosed = true; this.request.destroy(); }
+    close() { this.isClosed = true; this.request?.destroy(); }
   };
-  globalThis.fetch = async (path, { method, body: written } = {}) => {
+  globalThis.fetch = async (path, { method, body: written, signal } = {}) => {
     // A module asks for a file beside it, which here is on the disk, and in a browser on the server.
     const isFile = path instanceof URL && path.protocol === 'file:';
+    const name = isFile ? undefined : /^\/(?:events|files|visitor)\/(\w+)/.exec(path)?.[1];
+    const { ask, told, options, isClosed } = pageOf.get(name) ?? own;
+    if (isClosed) return new Promise(() => {});
     let body = written;
-    if (String(path).startsWith('/events/')) {
+    // Without messages, a request only asks whether the page is there.
+    if (String(path).startsWith('/events/') && body !== '') {
       const messages = body.split('\n').map((line) => JSON.parse(line));
       for (const { event } of messages) {
         if (!event) continue;
@@ -159,14 +174,11 @@ export async function openPage(address, options = {}) {
       }
       body = messages.map((message) => JSON.stringify(message)).join('\n');
     }
-    const name = isFile ? undefined : /^\/(?:events|files|visitor)\/(\w+)/.exec(path)?.[1];
-    if (closed.has(name)) return new Promise(() => {});
-    if (name !== undefined) told.names.add(name);
     told.requests += 1;
     try {
       if (options.delay && !isFile) await new Promise((resolve) => { setTimeout(resolve, options.delay); });
-      const answer = await ask(isFile ? path.href.slice(new URL('../../ui', import.meta.url).href.length) : path, { method, body });
-      if (closed.has(name)) return new Promise(() => {});
+      const answer = await ask(isFile ? path.href.slice(new URL('../../ui', import.meta.url).href.length) : path, { method, body, signal });
+      if (pageOf.get(name)?.isClosed) return new Promise(() => {});
       // The page starts again after a message that the program refuses, and counts from the start.
       if (answer.status >= 400) Object.assign(told, { sent: 0, answered: 0 });
       return { ...answer, ok: answer.status === 200, statusText: '', json: async () => JSON.parse(answer.text) };
@@ -181,7 +193,7 @@ export async function openPage(address, options = {}) {
   connect(root);
   const { document, EventSource, fetch, location } = globalThis;
   assert(await eventually(() => root.hasAttribute('data-joined')), `The page did not start: ${root.textContent}`);
-  return page(root, streams, told, options, () => Object.assign(globalThis, { document, EventSource, fetch, location }));
+  return page(root, streams, own, () => Object.assign(globalThis, { document, EventSource, fetch, location }));
 }
 
 // What a page gives to the clipboard outside of a copy event.
@@ -250,7 +262,8 @@ export async function inNewPage(act, { reopen = async () => {}, ...options } = {
 const textOf = (node) => node.data ?? node.getAttribute?.('data-sign') ?? node.childNodes.map(textOf).join('');
 
 // What a test does in a page. `show` puts it in front again after the test opened another one.
-function page(root, streams, told, options, show) {
+function page(root, streams, own, show) {
+  const { told, options } = own;
   // The elements for which a check gives true, or that have a class, as `.block`.
   const all = (check) => (typeof check === 'string' ? root.querySelectorAll(check) : findAll(root, (node) => node.localName !== undefined && check(node)));
   // The words of a button without its signs.
@@ -443,7 +456,7 @@ function page(root, streams, told, options, show) {
       this.close();
     },
     close() {
-      for (const name of told.names) closed.add(name);
+      own.isClosed = true;
       for (const stream of streams) stream.close();
     },
   };

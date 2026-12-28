@@ -75,9 +75,9 @@ if (script.replace(/\\(.)/gs, (_, letter) => escapes[letter] ?? letter) !== read
 const policy = JSON.parse(read('src-tauri/tauri.conf.json')).app.security.csp;
 if (/url\("data:/.test(read('ui/signs.css')) && !/img-src[^;]* data:/.test(policy)) problems.push('The policy in src-tauri/tauri.conf.json does not let the window show the drawings of ui/signs.css.');
 
+// The contracts of the script of the library are with its own files.
 const tagged = new Map();
-for (const file of files) for (const [, name] of read(file).matchAll(/@contract ([\w-]+)/g)) tagged.set(name, new Set(tagged.get(name)).add(file));
-tagged.delete('page-messages');
+for (const file of files.filter((name) => name !== 'ui/client.js')) for (const [, name] of read(file).matchAll(/@contract ([\w-]+)/g)) tagged.set(name, new Set(tagged.get(name)).add(file));
 for (const [name, places] of tagged) {
   if (!structure.includes(`| \`${name}\``)) problems.push(`The contract ${name} has no row in PROJECT_STRUCTURE.md.`);
   if (places.size < 2) problems.push(`Only ${[...places]} has the contract ${name}.`);

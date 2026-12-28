@@ -372,6 +372,7 @@ export function openDocument(content = '<div></div>', inHead = '', attributes = 
     body,
     activeElement: body,
     hasFocus: () => true,
+    hidden: false,
     selection,
     getSelection: () => selection,
     createElement: (name) => new Element(name, HTML),

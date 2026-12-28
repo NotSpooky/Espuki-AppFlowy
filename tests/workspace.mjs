@@ -528,6 +528,27 @@ const tests = {
     await app.stop();
   },
 
+  async 'should notice that the program is silent, and give it each letter once when it is back'() {
+    const { app, page } = await openNew();
+    await add(page, 'One');
+    page.writer.put(0, 0);
+    page.writer.type('before');
+    await page.settled();
+    const isLost = () => globalThis.document.documentElement.hasAttribute('data-disconnected');
+    // The connections stay open, and nothing answers.
+    process.kill(app.pid, 'SIGSTOP');
+    page.writer.type(' and after');
+    await page.until(isLost, 'the page without an answer');
+    page.writer.type(' it');
+    process.kill(app.pid, 'SIGCONT');
+    await page.until(() => !isLost(), 'the connection');
+    await page.settled();
+    assert.equal(page.outline(), 'p before and after it|');
+    const now = await again({ app, page });
+    assert.equal(now.page.outline().replace('|', ''), 'p before and after it');
+    await leave(now);
+  },
+
   async 'should let one program and one page at a time change the workspace'() {
     const { app, page } = await openNew();
     const { folder } = app;
