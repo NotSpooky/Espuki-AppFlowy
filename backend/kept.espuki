@@ -42,7 +42,7 @@ import "identifiers.espuki" only [FieldId, PageId, RowId].
 
 import "json" only [Json, JsonText, {json value of _}, {text of _}].
 
-import "json_values.espuki" only [{json from _}, {value of _ in _}].
+import "json_values.espuki" only [{json from _}, {value of _ in _}, {_ in the json _}].
 
 import "lists.espuki" only [{_ are different}].
 
@@ -261,31 +261,24 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
 }.
 
 core {problem in the heading U8String $line for U8String $what} U8String? {
-  (json value of line) match [
-    $failed {
-      "The first line is not the one of a file of this app." because "the sentence says everything that a person needs"
-    },
-    $succeeded {
-      (value of Heading in _) match [
-        $none {"The first line is not the one of a file of this app."},
-        $some {
-          _ → heading.
-          ((heading $holds) equals what) match [
+  (Heading in the json line) match [
+    $none {"The first line is not the one of a file of this app."},
+    $some {
+      _ → heading.
+      ((heading $holds) equals what) match [
+        $false {
+          ["The file holds a ", heading $holds, " and not a ", what, "."] separated by ""
+        },
+        $true {
+          (((heading $version) at least 1) and ((heading $version) at most (form version))) match [
+            $true {nothing},
             $false {
-              ["The file holds a ", heading $holds, " and not a ", what, "."] separated by ""
-            },
-            $true {
-              (((heading $version) at least 1) and ((heading $version) at most (form version))) match [
-                $true {nothing},
-                $false {
-                  heading $version → version.
-                  (version greater than (form version)) match [
-                    $true {"A newer version of the app wrote the file. It has the form "},
-                    $false {"The app does not know the form of the file, "}
-                  ] → start.
-                  [start, U8String of version, "."] separated by ""
-                }
-              ]
+              heading $version → version.
+              (version greater than (form version)) match [
+                $true {"A newer version of the app wrote the file. It has the form "},
+                $false {"The app does not know the form of the file, "}
+              ] → start.
+              [start, U8String of version, "."] separated by ""
             }
           ]
         }
@@ -296,19 +289,47 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
 
 # Whether a file says that it has a database, whatever comes after that.
 core {the file U8String $text holds a database} Boolean {
-  (json value of ((text split by "\n") at 0)) match [
-    $failed {false because "a file without a heading holds no database"},
-    $succeeded {
-      (value of Heading in _) match [$none {false}, $some {(_ $holds) equals "database"}]
-    }
-  ]
+  (Heading in the json ((text split by "\n") at 0)) match [$none {false}, $some {(_ $holds) equals "database"}]
 }.
 
 core {U8String $heading has an older form} Boolean {
-  (json value of heading) match [
-    $failed {false because "a line that is no heading has no form"},
-    $succeeded {
-      (value of Heading in _) match [$none {false}, $some {(_ $version) less than (form version)}]
+  (Heading in the json heading) match [$none {false}, $some {(_ $version) less than (form version)}]
+}.
+
+# The value of a file: the one of its first line after the changes of the others.
+core {
+  Type $value after the changes of Type $change in U8String $text holding U8String $what starting with (Block [$input Json, $result value?]) $start
+} (FileReading of value) {
+  lines of the file text holding what → checked.
+  checked $lines → lines.
+  (checked $problem) match [
+    $some {(FileReading of value) [$damaged _]},
+    $none {
+      (lines without first 1) fold from (start of (lines at 0)) {
+        _ → step.
+        (step $accumulated) match [
+          $none {nothing},
+          $some {
+            _ → before.
+            (value of (List of change) in (step $item)) match [$none {nothing}, $some {before after all of _}]
+          }
+        ]
+      }; match [
+        $none {
+          (FileReading of value) [$damaged "A change in the file does not fit with what is before it."]
+        },
+        $some {
+          (FileReading of value) [
+            $kept ((Kept of value) [
+              $value _,
+              $code (checked $code),
+              $changes ((length of lines) minus 1)!,
+              $isTorn (text ends in the middle of a line),
+              $isOld (checked $isOld)
+            ])
+          ]
+        }
+      ]
     }
   ]
 }.
@@ -334,38 +355,6 @@ core {U8String $text ends in the middle of a line} Boolean {
   (List of Char) of text; last of _; match [$none {true}, $some {not (_ equals "\n")}]
 }.
 
-# The value of a file: the one of its first line after the changes of the others.
-core {
-  Type $value kept in U8String $text holding U8String $what starting with (Block [$input Json, $result value?]) $start and changing with (Block [$input (Struct [$value value, $change Json]), $result value?]) $change
-} (FileReading of value) {
-  lines of the file text holding what → checked.
-  checked $lines → lines.
-  (checked $problem) match [
-    $some {(FileReading of value) [$damaged _]},
-    $none {
-      ((lines without first 1) numbered) fold from (start of (lines at 0)) {
-        _ → step.
-        (step $accumulated) match [$none {nothing}, $some {change of [$value _, $change ((step $item) $item)]}]
-      }; match [
-        $none {
-          (FileReading of value) [$damaged "A change in the file does not fit with what is before it."]
-        },
-        $some {
-          (FileReading of value) [
-            $kept ((Kept of value) [
-              $value _,
-              $code (checked $code),
-              $changes ((length of lines) minus 1)!,
-              $isTorn (text ends in the middle of a line),
-              $isOld (checked $isOld)
-            ])
-          ]
-        }
-      ]
-    }
-  ]
-}.
-
 core {document in the file U8String $text} (FileReading of Document) {
   document kept in the file text → reading.
   reading match [
@@ -384,26 +373,31 @@ core {document in the file U8String $text} (FileReading of Document) {
 }.
 
 core {document kept in the file U8String $text} (FileReading of Document) {
-  Document kept in text holding "document" starting with {
+  Document after the changes of Operation in text holding "document" starting with {
     (value of (List of BlockTree) in _) match [$none {nothing}, $some {document of _}]
-  } and changing with {
-    _ → step.
-    (value of (List of Operation) in (step $change)) match [$none {nothing}, $some {(step $value) after all of _}]
   }
 }.
 
 core {workspace in the file U8String $text} (FileReading of Workspace) {
-  Workspace kept in text holding "workspace" starting with {
+  Workspace after the changes of WorkspaceChange in text holding "workspace" starting with {
     (value of KeptWorkspace in _) match [$none {nothing}, $some {workspace from _}]
-  } and changing with {
-    _ → step.
-    (value of (List of WorkspaceChange) in (step $change)) match [$none {nothing}, $some {(step $value) after all of _}]
   }
 }.
 
 core {database in the file U8String $text} (FileReading of Database) {
-  Database kept in text holding "database" starting with {(value of KeptDatabase in _) match [$none {nothing}, $some {database from _}]} and changing with {
-    _ → step.
-    (value of (List of DatabaseOperation) in (step $change)) match [$none {nothing}, $some {(step $value) after all of _}]
-  }
+  Database after the changes of DatabaseOperation in text holding "database" starting with {(value of KeptDatabase in _) match [$none {nothing}, $some {database from _}]}
+}.
+
+# What the file of a page has, as its first line says.
+Sum [$document Document, $database Database, $damaged U8String] → PageFile.
+
+core {page in the file U8String $text} PageFile {
+  (the file text holds a database) match [
+    $true {
+      (database in the file text) match [$damaged {PageFile [$damaged _]}, $kept {PageFile [$database (_ $value)]}]
+    },
+    $false {
+      (document in the file text) match [$damaged {PageFile [$damaged _]}, $kept {PageFile [$document (_ $value)]}]
+    }
+  ]
 }.

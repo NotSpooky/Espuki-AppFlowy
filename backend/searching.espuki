@@ -26,11 +26,7 @@ import "document.espuki" only [{trees of _}].
 
 import "identifiers.espuki" only [BlockId, PageId, RowId].
 
-import "kept.espuki" only [
-  {the file _ holds a database},
-  {database in the file _},
-  {document in the file _}
-].
+import "kept.espuki" only [{page in the file _}].
 
 import "rich_text.espuki" only [{letters with the formulas of _}, {letters of _}].
 
@@ -125,22 +121,13 @@ core {no texts} IndexedFile {index of [] with the documents of []}.
 
 # A file that the app cannot read has no texts here. The person learns why when they open it.
 core {index of the file U8String $text} IndexedFile {
-  (the file text holds a database) match [
-    $true {
-      (database in the file text) match [
-        $damaged {no texts},
-        $kept {
-          _ $value → database.
-          index of (texts of database) with the documents of ((entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key})
-        }
-      ]
+  (page in the file text) match [
+    $damaged {no texts},
+    $database {
+      _ → database.
+      index of (texts of database) with the documents of ((entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key})
     },
-    $false {
-      (document in the file text) match [
-        $damaged {no texts},
-        $kept {index of (texts of (trees of (_ $value))) with the documents of []}
-      ]
-    }
+    $document {index of (texts of (trees of _)) with the documents of []}
   ]
 }.
 

@@ -5,13 +5,11 @@ import "texts" only [{lowercase of _}].
 
 import "regions.espuki" only [{_ for _}].
 
-import "json_values.espuki" only [{value of _ in _}].
+import "json_values.espuki" only [{_ in the json _}].
 
 import "pasted_pages.espuki" only [{blocks in the page _}, PagePart].
 
 import "own_pages.espuki" only [{blocks in the own page _}, {page of _ called _ named by _}].
-
-import "json" only [{json value of _}].
 
 import "markdown.espuki" only [{blocks in the plain text _}, {blocks in the markdown _}].
 
@@ -78,16 +76,11 @@ core {title of the file U8String $file} U8String {
 
 # The blocks of a page of HTML, which the page reads first and gives as the JSON of its parts (`ui/clipboard.js`).
 core {blocks in the html parts U8String $json} (List of BlockTree)? {
-  (json value of json) match [
-    $failed {nothing because "the page only says that the app cannot read it"},
-    $succeeded {
-      (value of (List of PagePart) in _) match [
-        $none {nothing},
-        $some {
-          _ → parts.
-          (blocks in the own page parts) match [$some {_}, $none {blocks in the page parts}]
-        }
-      ]
+  ((List of PagePart) in the json json) match [
+    $none {nothing},
+    $some {
+      _ → parts.
+      (blocks in the own page parts) match [$some {_}, $none {blocks in the page parts}]
     }
   ]
 }.

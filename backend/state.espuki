@@ -1104,10 +1104,9 @@ core {
 # The files of the documents of the rows that a person deleted go when their database closes, since undo cannot bring the
 # rows back after that. While a save fails, the disk still names them.
 core {Step $step leaving the rows of App $app} Step {
-  flattened ((pages with open databases in app) map {
-    _ → page.
-    (database of page in app)! $editor → editor.
-    (editor $gone) keep {(row _ of (editor $database)) equals nothing}; map {RowPage [$page page, $row _]}
+  flattened ((open databases in app) map {
+    _ $editor → editor.
+    (editor $gone) keep {(row _ of (editor $database)) equals nothing}; map {RowPage [$page (editor $page), $row _]}
   }) → rows.
   (((length of rows) equals 0) or ((app $problem) has a value)) match [
     $true {step},
@@ -1199,16 +1198,16 @@ core {App $app at the view of the tree at Moment $now} App {
 
 # The tree has the names of the views of each open database as they are now.
 core {App $app naming its views} App {
-  (pages with open databases in app) fold from app {
+  (open databases in app) fold from app {
     _ → step.
     step $accumulated → before.
-    step $item → page.
-    ((((database of page in before)! $editor) $database) $views) map {
+    (step $item) $editor → editor.
+    ((editor $database) $views) map {
       _ → view.
       view $settings → settings.
       ViewName [$id (view $id), $name (settings $name), $layout (settings $layout)]
     } → views.
-    (naming views of page in (before $workspace)) match [$none {before}, $some {before changing [_]}]
+    before trying (naming views of (editor $page) in (before $workspace))
   }
 }.
 
@@ -1276,6 +1275,11 @@ core {document in PageContent $content} OpenDocument? {content match [$document 
 # The document that a person writes in: the one of the page, or the one of the row that is open.
 core {document in App $app} OpenDocument? {(open page in app) match [$none {nothing}, $some {document in (_ $content)}]}.
 
+# The app after a change of the document that a person writes in, if one is open.
+core {
+  App $app changing its document with (Block [$input OpenDocument, $result OpenDocument]) $change
+} App {(document in app) match [$none {app}, $some {app with (change of _)}]}.
+
 # --- The databases that are open ---
 
 core {database in InnerDatabase $inner} OpenDatabase? {(inner $content) match [$database {_}, $damaged {nothing}]}.
@@ -1295,14 +1299,12 @@ core {database of PageId $page in App $app} OpenDatabase? {
 }.
 
 core {App $app with InnerDatabase $inner in its document} App {
-  (document in app) match [
-    $none {app},
-    $some {
-      _ → document.
-      (document $databases) keep {not ((_ $page) equals (inner $page))} → others.
-      app with (document with [$databases (others followed by [inner])])
-    }
-  ]
+  app changing its document with {
+    _ → document.
+    document with [
+      $databases ((document $databases) keep {not ((_ $page) equals (inner $page))}; _ followed by [inner])
+    ]
+  }
 }.
 
 core {App $app with OpenDatabase $database of PageId $page} App {
@@ -1461,30 +1463,27 @@ core {
 }.
 
 core {App $app with the views of its blocks at Moment $now} App {
-  (document in app) match [
-    $none {app},
-    $some {
-      _ → document.
-      document $editor → editor.
-      ((length of (document $databases)) equals 0) match [
-        $true {app},
-        $false {
-          (editor $placed) map {database block _ in (editor $document)}; values in _ → blocks.
-          document $wanted → wanted.
-          (document $databases) map {
-            _ → inner.
-            (((length of wanted) equals 0) match [$true {nothing}, $false {database in inner}]) match [
-              $none {inner},
-              $some {inner with [$content [$database (_ with the views wanted of app at now)]]}
-            ] → ready.
-            ready for (blocks keep {(_ $page) equals (inner $page)}) at now
-          } → databases.
-          databases map {_ $page} → pages.
-          app with (document with [$databases databases, $wanted (wanted keep {not (pages contains (_ $page))})])
-        }
-      ]
-    }
-  ]
+  app changing its document with {
+    _ → document.
+    document $editor → editor.
+    ((length of (document $databases)) equals 0) match [
+      $true {document},
+      $false {
+        (editor $placed) map {database block _ in (editor $document)}; values in _ → blocks.
+        document $wanted → wanted.
+        (document $databases) map {
+          _ → inner.
+          (((length of wanted) equals 0) match [$true {nothing}, $false {database in inner}]) match [
+            $none {inner},
+            $some {inner with [$content [$database (_ with the views wanted of app at now)]]}
+          ] → ready.
+          ready for (blocks keep {(_ $page) equals (inner $page)}) at now
+        } → databases.
+        databases map {_ $page} → pages.
+        document with [$databases databases, $wanted (wanted keep {not (pages contains (_ $page))})]
+      }
+    ]
+  }
 }.
 
 # The databases of the blocks that the page shows and that the app did not read yet. The database of the open page is not
@@ -1583,7 +1582,7 @@ core {
       $letters (found match [$none {""}, $some {letters of (wanted $block) in _ for app}])
     ]
   } → more.
-  (document in app) match [$none {app}, $some {app with (_ with [$named ((_ $named) followed by more)])}]
+  app changing its document with {_ with [$named ((_ $named) followed by more)]}
 }.
 
 core {Step $step reading the blocks that its document names} Step {
@@ -1593,6 +1592,17 @@ core {Step $step reading the blocks that its document names} Step {
 # --- The databases that the open ones link to ---
 
 core {open databases in App $app} (List of OpenDatabase) {(pages with open databases in app) map {database of _ in app}; values in _}.
+
+# The app after the same change of every open database.
+core {
+  App $app changing its open databases with (Block [$input OpenDatabase, $result OpenDatabase]) $change
+} App {
+  (open databases in app) fold from app {
+    _ → step.
+    step $item → open.
+    (step $accumulated) with (change of open) of ((open $editor) $page)
+  }
+}.
 
 # The pages that the fields of the open databases link to and that the app did not try to read. A database can link to
 # itself, and it has its own rows already.
@@ -1605,22 +1615,12 @@ core {related pages to read in App $app} (List of PageId) {
 
 # The open databases that link to a page, with what it has now, or without it when the app cannot read it.
 core {App $app with the related Database? $database of PageId $page at Moment $now} App {
-  (pages with open databases in app) fold from app {
-    _ → step.
-    step $accumulated → next.
-    step $item → holder.
-    (database of holder in next) match [
-      $none {next},
-      $some {
-        _ → open.
-        open $editor → editor.
-        ((not (holder equals page)) and ((pages related to (editor $database)) contains page)) match [
-          $true {
-            next with (open with [$editor (editor with the related database of page at now)]) of holder
-          },
-          $false {next}
-        ]
-      }
+  app changing its open databases with {
+    _ → open.
+    open $editor → editor.
+    ((not ((editor $page) equals page)) and ((pages related to (editor $database)) contains page)) match [
+      $true {open with [$editor (editor with the related database of page at now)]},
+      $false {open}
     ]
   }
 }.
@@ -1714,10 +1714,7 @@ core {PageContent $content noting its document} PageContent {
 }.
 
 core {App $app with Editor $editor} App {
-  (document in app) match [
-    $none {app},
-    $some {app with (_ with [$editor (editor with the colors of its code)])}
-  ]
+  app changing its document with {_ with [$editor (editor with the colors of its code)]}
 }.
 
 core {
@@ -2246,10 +2243,7 @@ core {open icon picker in App $app} (Struct [$holder IconHolder, $picker IconPic
 
 core {App $app giving IconHolder $holder the icon ChosenIcon? $icon at Moment $now} App {
   holder match [
-    $dressed {
-      _ → dressed.
-      (look of dressed in app) match [$none {app}, $some {app giving dressed the look (_ with [$icon icon]) at now}]
-    },
+    $dressed {app changing the look of _ with {_ with [$icon icon]} at now},
     $callout {
       _ → block.
       app changing its editor with {
@@ -2358,13 +2352,7 @@ core {App $app going to the row RowId? $row of PageId $page} Step {
 }.
 
 core {App $app without the database of PageId $page in its document} App {
-  (document in app) match [
-    $none {app},
-    $some {
-      _ → document.
-      app with (document with [$databases ((document $databases) keep {not ((_ $page) equals page)})])
-    }
-  ]
+  app changing its document with {_ with [$databases ((_ $databases) keep {not ((_ $page) equals page)})]}
 }.
 
 # The rows that a block shows change without the person, so this does not take them from the block where they are.
@@ -2613,11 +2601,7 @@ core {App $app putting Choice $choice in its document at Moment $now} App {
 core {App $app linking the database of PageId $page at Moment $now} App {
   LinkedView [$page page, $view (new view 0 after (app $names))] → linked.
   Choice [$blocks [new (BlockContent [$linked linked]) around []]] → choice.
-  (app after naming something) putting choice in its document at now → next.
-  (document in next) match [
-    $none {next},
-    $some {next with (_ with [$wanted ((_ $wanted) followed by [linked])])}
-  ]
+  (app after naming something) putting choice in its document at now; _ changing its document with {_ with [$wanted ((_ $wanted) followed by [linked])]}
 }.
 
 # Makes a page inside the open one and names it in the document. A new document opens at once, as in the original.
@@ -2876,15 +2860,19 @@ core {App $after with one thing over it since App $before} App {
         $true {nothing},
         $false {first of ((pages keep {not (_ has a panel in before)}) followed by pages)}
       ] → (PageId?) kept.
-      (pages keep {not (kept equals _)}) fold from (kept match [$none {after}, $some {after without a dialog}]) {
-        _ → step.
-        step $accumulated → now.
-        (database of (step $item) in now)! → open.
-        now with (open with [$editor ((open $editor) with [$panel (no table panel)])]) of (step $item)
+      (kept match [$none {after}, $some {after without a dialog}]) changing its open databases with {
+        _ → open.
+        (kept equals ((open $editor) $page)) match [
+          $true {open},
+          $false {open with [$editor ((open $editor) with [$panel (no table panel)])]}
+        ]
       }
     }
   ]
 }.
+
+# A document or a database after the changes of its editor went to the saves.
+core {(Type $open) $given after SavedChanges $saved} open {given with [$editor ((given $editor) with [$unsaved []]), $file (saved $file)]}.
 
 # What a person copied stays when they open another document.
 core {App $app with its last copy} App {
@@ -3101,13 +3089,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
       _ → cover.
       ($cover in (app $dialog)) match [
         $none {app},
-        $some {
-          _ → dressed.
-          (look of dressed in app) match [
-            $none {app},
-            $some {app giving dressed the look (_ with [$cover cover]) at moment}
-          ]
-        }
+        $some {app changing the look of _ with {_ with [$cover cover]} at moment}
       ] → next.
       (next without a dialog) alone
     },
@@ -3390,16 +3372,10 @@ core {
   (text has the text "\"reminder\":") match [
     $false {app},
     $true {
-      (the file text holds a database) match [
-        $true {
-          (database in the file text) match [$damaged {[]}, $kept {reminders of (_ $value) on (source $page)}]
-        },
-        $false {
-          (document in the file text) match [
-            $damaged {[]},
-            $kept {reminders of (_ $value) in source named by (names in app)}
-          ]
-        }
+      (page in the file text) match [
+        $damaged {[]},
+        $database {reminders of _ on (source $page)},
+        $document {reminders of _ in source named by (names in app)}
       ] → found.
       app with [
         $reminders ((app $reminders) with found in source at (minutes on the clock of now))
@@ -3416,10 +3392,10 @@ core {open row in App $app} RowId? {
 # The open files whose changes, which the disk does not have yet, can have changed a reminder.
 core {files with other reminders in App $app} (List of ReminderSource) {
   app $reminders → known.
-  (pages with open databases in app) keep {
-    _ → page.
-    ((database of page in app)! $editor) $unsaved; any {_ changes the reminders known of page}
-  }; map {source of the page _} → databases.
+  (open databases in app) keep {
+    _ $editor → editor.
+    (editor $unsaved) any {_ changes the reminders known of (editor $page)}
+  }; map {source of the page ((_ $editor) $page)} → databases.
   (document in app) match [
     $none {databases},
     $some {
@@ -3432,6 +3408,20 @@ core {files with other reminders in App $app} (List of ReminderSource) {
       ]
     }
   ]
+}.
+
+# The app after a change of the workspaces that the device knows, which closes the dialog where the person chose it.
+core {
+  App $app changing its workspaces with (Block [$input KnownWorkspaces, $result KnownWorkspaces]) $change
+} App {
+  (app with [$device ((app $device) with [$known (change of ((app $device) $known))])]) without a dialog
+}.
+
+# The app after a change of the look of something that is still there.
+core {
+  App $app changing the look of Dressed $dressed with (Block [$input Look, $result Look]) $change at Moment $now
+} App {
+  (look of dressed in app) match [$none {app}, $some {app giving dressed the look (change of _) at now}]
 }.
 
 # The reminders whose page is in the tree, and whose row is there as far as the app can see.
@@ -3978,13 +3968,7 @@ core {App $app placing Attachment $file at MediaTarget $target at Moment $now} A
       app with [$archive (archive with [$files ((archive $files) with path as file)])]
     },
     $cover {
-      _ → dressed.
-      (look of dressed in app) match [
-        $none {app},
-        $some {
-          app giving dressed the look (_ with [$cover (Cover [$file (file $file)])]) at now
-        }
-      ]; _ without a dialog
+      app changing the look of _ with {_ with [$cover (Cover [$file (file $file)])]} at now; _ without a dialog
     },
     $icon {
       IconHolder [$dressed _] → holder.
@@ -4338,8 +4322,6 @@ core {
 
 core {Saving $saving with SavedChanges $saved and App $app} Saving {Saving [$app app, $saves ((saving $saves) followed by (saved $saves))]}.
 
-core {OpenDocument $open after SavedChanges $saved} OpenDocument {open with [$editor ((open $editor) with [$unsaved []]), $file (saved $file)]}.
-
 core {saving OpenDocument $open in SavedFile $name} SavedChanges {
   open $editor → editor.
   saving (editor $unsaved) of (editor $document) in name as (open $file)
@@ -4372,21 +4354,13 @@ core {Saving $saving with the open document} Saving {
 }.
 
 core {Saving $saving with the open databases} Saving {
-  (pages with open databases in (saving $app)) fold from saving {
+  (open databases in (saving $app)) fold from saving {
     _ → step.
     step $accumulated → now.
-    step $item → page.
-    now $app → app.
-    (database of page in app)! → database.
-    database $editor → editor.
-    ((length of (editor $unsaved)) equals 0) match [
-      $true {now},
-      $false {
-        saving (editor $unsaved) of (editor $database) in (SavedFile [$page page]) as (database $file) → saved.
-        OpenDatabase [$editor (editor with [$unsaved []]), $file (saved $file)] → left.
-        now with saved and (app with left of page)
-      }
-    ]
+    step $item → open.
+    open $editor → editor.
+    saving (editor $unsaved) of (editor $database) in (SavedFile [$page (editor $page)]) as (open $file) → saved.
+    now with saved and ((now $app) with (open after saved) of (editor $page))
   }
 }.
 
