@@ -14,7 +14,7 @@ import "reminder_times.espuki".
 
 import "moments.espuki" only [ClockMinute, ClockTime, Day].
 
-import "identifiers.espuki" only [BlockId, FieldId, PageId, RowId, RowPage].
+import "identifiers.espuki" only [BlockId, FieldId, PageId, RowId, WrittenFile, {file of _}].
 
 import "document.espuki" only [Document, Operation, {_ of _}].
 
@@ -47,21 +47,14 @@ Struct [
   $state ReminderState
 ] → Reminder.
 
-# A file that can have reminders: the one of a page or the one of the document of a row.
-Struct [$page PageId, $row RowId?] → ReminderSource.
-
-core {source of ReminderPlace $place} ReminderSource {
+core {file of ReminderPlace $place} WrittenFile {
   place match [
-    $text {ReminderSource [$page (_ $page), $row (_ $row)]},
-    $cell {source of the page (_ $page)}
+    $text {WrittenFile [$page (_ $page), $row (_ $row)]},
+    $cell {file of (_ $page)}
   ]
 }.
 
-core {source of the page PageId $page} ReminderSource {ReminderSource [$page page, $row nothing]}.
-
-core {source of RowPage $row} ReminderSource {ReminderSource [$page (row $page), $row (row $row)]}.
-
-core {page of Reminder $reminder} PageId {((source of ((reminder $key) $place)) $page)}.
+core {page of Reminder $reminder} PageId {((file of ((reminder $key) $place)) $page)}.
 
 # How much of a text the list keeps.
 core {letters of a reminder} NaturalNumber {200}.
@@ -90,7 +83,7 @@ core {moments with reminders in BlockContent $content} (List of NamedMoment) {
 }.
 
 core {
-  reminders of Document $document in ReminderSource $source named by PageNamer $name
+  reminders of Document $document in WrittenFile $source named by PageNamer $name
 } (List of Reminder) {
   flattened ((entries of (document $placed)) map {
     _ → entry.
@@ -203,9 +196,9 @@ core {(List of Reminder) $kept with each one once} (List of Reminder) {entries o
 # The list after the app looked for the reminders of a file, at a time in minutes on the clock. The ones that it knew stay
 # as they were. A new one whose time is over is there without a message, as in the original.
 core {
-  (List of Reminder) $known with (List of Reminder) $found in ReminderSource $source at Integer $now
+  (List of Reminder) $known with (List of Reminder) $found in WrittenFile $source at Integer $now
 } (List of Reminder) {
-  known keep {(source of ((_ $key) $place)) equals source} → before.
+  known keep {(file of ((_ $key) $place)) equals source} → before.
   ((length of before) equals 0) and ((length of found) equals 0) → hasNone.
   hasNone match [
     $true {known},
@@ -228,7 +221,7 @@ core {
       (before equals after) match [
         $true {known},
         $false {
-          (known keep {not ((source of ((_ $key) $place)) equals source)}) followed by after
+          (known keep {not ((file of ((_ $key) $place)) equals source)}) followed by after
         }
       ]
     }

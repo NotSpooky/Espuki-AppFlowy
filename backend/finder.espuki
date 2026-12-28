@@ -2,7 +2,7 @@
 # line of its input and reads an answer for each query. The index stays here, so only the files that change are read again.
 import "identifiers.espuki" only [RowPage].
 
-import "kept_files.espuki" only [{file for row _ in _}, {file for page _ in _}].
+import "kept_files.espuki" only [{file for _ in _}].
 
 import "known_workspaces.espuki" only [{data folder at _}, DataFolder].
 
@@ -17,13 +17,6 @@ import "searching.espuki".
 import "streams".
 
 import "results" only [{failed because _}].
-
-core {file of SearchedFile $file in DataFolder $folder} KeptFile {
-  (file $row) match [
-    $none {file for page (file $page) in folder},
-    $some {file for row (RowPage [$page (file $page), $row _]) in folder}
-  ]
-}.
 
 core {index of (Result of FileContent) $read} IndexedFile {
   read match [
@@ -43,7 +36,7 @@ shell {end of TextSearch $search in DataFolder $folder} TextSearch {
       (index of search for file) match [
         $some {end of (search after _ of file) in folder},
         $none {
-          index of (read (file of file in folder)) → indexed.
+          index of (read (file for file in folder)) → indexed.
           end of ((search with indexed for file) after indexed of file) in folder
         }
       ]

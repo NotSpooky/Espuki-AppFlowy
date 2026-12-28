@@ -37,7 +37,7 @@ import "types" only [{_ in _}].
 
 import "optionals" only [{_ has a value}, {_ or _}, {values in _}].
 
-import "reminders.espuki" only [ReminderSource, Reminder, {source of _}, {source of the page _}].
+import "reminders.espuki" only [Reminder].
 
 import "relations.espuki" only [{_ linking to _ and not to _}].
 
@@ -50,12 +50,10 @@ import "moving_data.espuki" only [{move the data of _ from _ to _}].
 import "kept_files.espuki" only [
   {file for font _ in _},
   {arriving file in _},
-  {file for _ in _},
   {file for media _ in _},
   {list of files in _},
-  {file for page _ in _},
-  {file for row _ in _},
-  {rows with documents in _}
+  {rows with documents in _},
+  {file for _ in _}
 ].
 
 import "known_workspaces.espuki" only [
@@ -80,8 +78,6 @@ import "search_program.espuki" only [
   Home,
   {end the searching program of _}
 ].
-
-import "searching.espuki" only [SearchedFile].
 
 import "transfers.espuki" only [
   {start of the part _},
@@ -112,7 +108,9 @@ import "identifiers.espuki" only [
   Names,
   PageId,
   RowId,
-  {names from _}
+  {names from _},
+  WrittenFile,
+  {file of _}
 ].
 
 import "kept.espuki" only [
@@ -286,7 +284,7 @@ shell {App $app reading its related databases in DataFolder $folder at Moment $n
     $none {app},
     $some {
       _ → page.
-      text of a page in (read (file for page page in folder)) → content.
+      text of a page in (read (file for (file of page) in folder)) → content.
       (app with the related file of page having content at now) reading its related databases in folder at now
     }
   ]
@@ -299,16 +297,9 @@ shell {App $app reading the blocks that its document names in DataFolder $folder
     $none {app},
     $some {
       _ → place.
-      text of a page in (read (file with place in folder)) → content.
+      text of a page in (read (file for (file of place) in folder)) → content.
       (app with the document around place having content) reading the blocks that its document names in folder
     }
-  ]
-}.
-
-core {file with BlockPlace $place in DataFolder $folder} KeptFile {
-  (place $row) match [
-    $none {file for page (place $page) in folder},
-    $some {file for row (_ of the page (place $page)) in folder}
   ]
 }.
 
@@ -321,7 +312,7 @@ shell {
     $none {done app},
     $some {
       _ → row.
-      read (file for row (row of the page (copied $page)) in folder) → content.
+      read (file for (file of (row of the page (copied $page))) in folder) → content.
       (content is missing) match [
         $true {app copying the rows (rest of rows) for copied with names in folder at now},
         $false {
@@ -330,10 +321,10 @@ shell {
             $succeeded {
               _ → made.
               row of the page (copied $copy) → place.
-              (save (made $text) in (file for row place in folder)) match [
+              (save (made $text) in (file for (file of place) in folder)) match [
                 $failed {failed _},
                 $saved {
-                  (app with the reminders of the file (made $text) of (source of place) at now) copying the rows (rest of rows) for copied with (made $names) in folder at now
+                  (app with the reminders of the file (made $text) of (file of place) at now) copying the rows (rest of rows) for copied with (made $names) in folder at now
                 }
               ]
             }
@@ -352,7 +343,7 @@ shell {
     $some {
       _ → copied.
       copied $copy → copy.
-      copy of the file (read (file for page (copied $page) in folder)) for copied with (names for the copy copy); match [
+      copy of the file (read (file for (file of (copied $page)) in folder)) for copied with (names for the copy copy); match [
         $failed {failed (_ $message)},
         $succeeded {
           _ → made.
@@ -360,7 +351,7 @@ shell {
             $failed {failed _},
             $done {
               _ → next.
-              (save (made $text) in (file for page copy in folder)) match [
+              (save (made $text) in (file for (file of copy) in folder)) match [
                 $failed {failed _},
                 $saved {
                   (next with the reminders of the file (made $text) of (file of (whole page copy)) at now) copying (rest of pages) in folder at now
@@ -381,21 +372,21 @@ shell {
   task match [
     $create {
       _ → created.
-      result of (app with the reminders of the file (created $text) of (file of (whole page (created $page))) at now) after (save (created $text) in (file for page (created $page) in folder))
+      result of (app with the reminders of the file (created $text) of (file of (whole page (created $page))) at now) after (save (created $text) in (file for (file of (created $page)) in folder))
     },
     $createRow {
       _ → created.
-      result of (app with the reminders of the file (created $text) of (source of (created $row)) at now) after (save (created $text) in (file for row (created $row) in folder))
+      result of (app with the reminders of the file (created $text) of (file of (created $row)) at now) after (save (created $text) in (file for (file of (created $row)) in folder))
     },
     $copy {app copying _ in folder at now},
     $read {
       _ → spot.
-      app with the file of (page of spot) having (read (file for page (page of spot) in folder)) at now; _ naming its views → opened.
+      app with the file of (page of spot) having (read (file for (file of (page of spot)) in folder)) at now; _ naming its views → opened.
       done (((((opened reading its related databases in folder at now) at the view of the tree at now) reading the blocks that its document names in folder) at spot) finding the reminders of (only (file of spot)) at now)
     },
     $readDatabase {
       _ → next.
-      text of a page in (read (file for page next in folder)) → content.
+      text of a page in (read (file for (file of next) in folder)) → content.
       done ((((app with the database of next having content at now) reading its related databases in folder at now) with the views of its blocks at now) finding the reminders of (only (file of (whole page next))) at now)
     },
     $readRelated {
@@ -404,7 +395,7 @@ shell {
     $readNamed {done (app reading the blocks that its document names in folder)},
     $readRow {
       _ → spot.
-      done ((((app with the document of (row of spot) having (read (file for row (row of spot) in folder))) reading the blocks that its document names in folder) at the block of spot) finding the reminders of (only (source of (row of spot))) at now)
+      done ((((app with the document of (row of spot) having (read (file for (file of (row of spot)) in folder))) reading the blocks that its document names in folder) at the block of spot) finding the reminders of (only (file of (row of spot))) at now)
     },
     $forget {
       forget the pages _ in folder.
@@ -598,7 +589,9 @@ core {page of PageSpot $spot} PageId {spot $page}.
 
 core {row of DocumentSpot $spot} RowPage {spot $row}.
 
-core {file of PageSpot $spot} ReminderSource {source of the page (spot $page)}.
+core {file of BlockPlace $place} WrittenFile {WrittenFile [$page (place $page), $row (place $row)]}.
+
+core {file of PageSpot $spot} WrittenFile {file of (spot $page)}.
 
 core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
 
@@ -731,10 +724,12 @@ shell {end of FileSearch $search in DataFolder $folder} FileSearch {
     $true {search},
     $false {
       (next row of search) match [
-        $some {end of (search after the row (read (file for row _ in folder))) in folder},
+        $some {
+          end of (search after the row (read (file for (file of _) in folder))) in folder
+        },
         $none {
           next page of search → page.
-          end of (search after (read (file for page page in folder)) of page) in folder
+          end of (search after (read (file for (file of page) in folder)) of page) in folder
         }
       ]
     }
@@ -790,7 +785,7 @@ shell {forget the rows (List of RowPage) $rows in DataFolder $folder} Nothing {
   (first of rows) match [
     $none {nothing},
     $some {
-      (forget (file for row _ in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      (forget (file for (file of _) in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
       forget the rows (rest of rows) in folder
     }
   ]
@@ -826,8 +821,8 @@ shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
     $none {nothing},
     $some {
       _ → page.
-      forget the rows (rows of the page page in (read (file for page page in folder))) in folder.
-      (forget (file for page page in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
+      forget the rows (rows of the page page in (read (file for (file of page) in folder))) in folder.
+      (forget (file for (file of page) in folder)) match [$saved {nothing}, $failed {tell the terminal (warning _)}].
       forget the pages (rest of pages) in folder
     }
   ]
@@ -852,7 +847,7 @@ shell {
 core {folder of SavedFile $file in Home $home} DataFolder {
   file match [
     [$workspaces, $preferences, $words] {home $base},
-    [$workspace, $settings, $reminders, $page, $row] {home $folder}
+    [$workspace, $settings, $reminders, $written] {home $folder}
   ]
 }.
 
@@ -890,15 +885,7 @@ shell {App $app waiting to save because U8String $problem on (Page of AppEvent) 
 }.
 
 # The files of some saves that a search reads.
-core {files with texts in (List of Save) $saves} (List of SearchedFile) {
-  flattened (saves map {
-    (_ $file) match [
-      $page {[SearchedFile [$page _, $row nothing]]},
-      $row {[SearchedFile [$page (_ $page), $row (_ $row)]]},
-      [$workspace, $settings, $workspaces, $preferences, $words, $reminders] {[]}
-    ]
-  })
-}.
+core {files with texts in (List of Save) $saves} (List of WrittenFile) {values in (saves map {$written in (_ $file)})}.
 
 # Does a step: its first tasks, the saves and its last tasks. When one of the first tasks fails, the app is the one of
 # before the event, so the workspace never names a page without a file.

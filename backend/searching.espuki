@@ -24,7 +24,7 @@ import "database.espuki" only [Database, {field _ of _}, {row _ of _}].
 
 import "document.espuki" only [{trees of _}].
 
-import "identifiers.espuki" only [BlockId, PageId, RowId].
+import "identifiers.espuki" only [BlockId, PageId, RowId, WrittenFile, {file of _}].
 
 import "kept.espuki" only [{page in the file _}].
 
@@ -218,14 +218,14 @@ core {title of RowId $row in IndexedFile $file} U8String {
 Struct [
   $words (List of U8String),
   $pages (List of PageId),
-  $files (List of SearchedFile),
+  $files (List of WrittenFile),
   # The second time over the files, when none of them had the words as the person wrote them.
   $isClose Boolean,
   $index SearchIndex,
   $found (List of FoundText)
 ] → TextSearch.
 
-core {key of SearchedFile $file} U8String {
+core {key of WrittenFile $file} U8String {
   (file $row) match [
     $none {U8String of (file $page)},
     $some {[U8String of (file $page), U8String of _] separated by "."}
@@ -234,15 +234,15 @@ core {key of SearchedFile $file} U8String {
 
 core {empty index} SearchIndex {SearchIndex of ((Map [$key U8String, $value IndexedFile]) of [])}.
 
-core {index of TextSearch $search for SearchedFile $file} IndexedFile? {
+core {index of TextSearch $search for WrittenFile $file} IndexedFile? {
   ((Map [$key U8String, $value IndexedFile]) of (search $index)) at (key of file)
 }.
 
-core {SearchIndex $index without (List of SearchedFile) $files} SearchIndex {
+core {SearchIndex $index without (List of WrittenFile) $files} SearchIndex {
   SearchIndex of (files fold from ((Map [$key U8String, $value IndexedFile]) of index) {(_ $accumulated) without (key of (_ $item))})
 }.
 
-core {files of (List of PageId) $pages} (List of SearchedFile) {pages map {SearchedFile [$page _, $row nothing]}}.
+core {files of (List of PageId) $pages} (List of WrittenFile) {pages map {file of _}}.
 
 core {search for Query $query with SearchIndex $index} TextSearch {
   TextSearch [
@@ -255,7 +255,7 @@ core {search for Query $query with SearchIndex $index} TextSearch {
   ]
 }.
 
-core {TextSearch $search with IndexedFile $indexed for SearchedFile $file} TextSearch {
+core {TextSearch $search with IndexedFile $indexed for WrittenFile $file} TextSearch {
   search with [
     $index (SearchIndex of (((Map [$key U8String, $value IndexedFile]) of (search $index)) with (key of file) as indexed))
   ]
@@ -263,13 +263,13 @@ core {TextSearch $search with IndexedFile $indexed for SearchedFile $file} TextS
 
 # The search after a file whose index it has. The documents of the rows of a database come after it. Without words it only
 # makes the index.
-core {TextSearch $search after IndexedFile $indexed of SearchedFile $file} TextSearch {
+core {TextSearch $search after IndexedFile $indexed of WrittenFile $file} TextSearch {
   file $page → page.
   (file $row) match [
     $none {nothing},
     $some {
       _ → row.
-      (index of search for (SearchedFile [$page page, $row nothing])) match [$none {""}, $some {title of row in _}] → title.
+      (index of search for (file of page)) match [$none {""}, $some {title of row in _}] → title.
       (FoundRow?) of (FoundRow [$row row, $title title])
     }
   ] → row.
@@ -280,7 +280,7 @@ core {TextSearch $search after IndexedFile $indexed of SearchedFile $file} TextS
     }
   ] → (List of FoundText) more.
   (search with [
-    $files (((indexed $documents) map {SearchedFile [$page page, $row _]}) followed by ((search $files) without first 1)),
+    $files (((indexed $documents) map {WrittenFile [$page page, $row _]}) followed by ((search $files) without first 1)),
     $found ((search $found) followed by more)
   ]) or again with close words
 }.
@@ -295,7 +295,7 @@ core {TextSearch $search or again with close words} TextSearch {
   ]
 }.
 
-core {next file of TextSearch $search} SearchedFile? {
+core {next file of TextSearch $search} WrittenFile? {
   ((length of (search $found)) at least (most found texts)) match [$true {nothing}, $false {first of (search $files)}]
 }.
 
@@ -304,10 +304,7 @@ core {next file of TextSearch $search} SearchedFile? {
 # A file that changed, or a query over some pages in their order. The answer has the number of the query.
 Struct [$number NaturalNumber, $words U8String, $pages (List of PageId)] → Query.
 
-# A file with the texts of a page, or with the ones of a row.
-Struct [$page PageId, $row RowId?] → SearchedFile.
-
-Sum [$changed (List of SearchedFile), $sought Query] → FinderMessage.
+Sum [$changed (List of WrittenFile), $sought Query] → FinderMessage.
 
 Struct [$number NaturalNumber, $texts (List of FoundText)] → FinderAnswer.
 

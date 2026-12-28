@@ -1,6 +1,8 @@
 # The program that searches, as the app uses it: this same program with other arguments (`finder.espuki`). It reads the
 # files by itself, so a large one never holds up what a person writes. It ends when its input closes, also when the app
 # stops all at once.
+import "identifiers.espuki" only [WrittenFile].
+
 import "sites.espuki" only [SiteNetwork].
 
 import "optionals" only [{_ or _}].
@@ -13,7 +15,7 @@ import "json_values.espuki" only [{_ in the json _}].
 
 import "lines.espuki".
 
-import "searching.espuki" only [FinderAnswer, FinderMessage, SearchedFile, {line of _}].
+import "searching.espuki" only [FinderAnswer, FinderMessage, {line of _}].
 
 import "state.espuki" only [AppEvent].
 
@@ -214,11 +216,11 @@ shell {end the searching program of Home $home} Nothing {
   put (no finder) in (finder of home).
 }.
 
-core {changed (List of SearchedFile) $files} FinderMessage {FinderMessage [$changed files]}.
+core {changed (List of WrittenFile) $files} FinderMessage {FinderMessage [$changed files]}.
 
 # Says which files changed to a program that runs. Another one reads them when it starts.
 shell {
-  tell the searching program of Home $home that (List of SearchedFile) $files changed
+  tell the searching program of Home $home that (List of WrittenFile) $files changed
 } Nothing {
   finder that runs in home → running.
   (running is of the session of home) match [$true {give (changed files) to running}, $false {nothing}].

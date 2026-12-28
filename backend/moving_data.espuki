@@ -7,7 +7,7 @@ import "database.espuki" only [Database].
 
 import "files.espuki".
 
-import "identifiers.espuki" only [RowPage, PageId].
+import "identifiers.espuki" only [WrittenFile, PageId, {file of _}].
 
 import "kept.espuki" only [{database in the file _}, {the file _ holds a database}].
 
@@ -28,12 +28,11 @@ import "lists.espuki" only [{rest of _}].
 import "results" only [{failed because _}].
 
 # A file to copy. A page and a row can name other files, which come after them.
-Sum [$page PageId, $row RowPage, $media FileName, $other KeptFile] → DataFile.
+Sum [$written WrittenFile, $media FileName, $other KeptFile] → DataFile.
 
 core {file DataFile $wanted in DataFolder $folder} KeptFile {
   wanted match [
-    $page {file for page _ in folder},
-    $row {file for row _ in folder},
+    $written {file for _ in folder},
     $media {file for media _ in folder},
     $other {_ with [$folder folder]}
   ]
@@ -44,16 +43,15 @@ core {names of files in (byte list) $bytes} (List of DataFile) {
 }.
 
 core {rows of PageId $page in Database $database} (List of DataFile) {
-  (rows with documents in database) map {DataFile [$row (RowPage [$page page, $row _])]}
+  (rows with documents in database) map {DataFile [$written (WrittenFile [$page page, $row _])]}
 }.
 
 # The files that a copied one names, or why nobody can know them.
 core {files that DataFile $copied names in (byte list) $bytes} (Result of (List of DataFile)) {
   copied match [
     [$media, $other] {[$succeeded []]},
-    $row {[$succeeded (names of files in bytes)]},
-    $page {
-      _ → page.
+    $written {
+      _ $page → page.
       (text from bytes) or "" → text.
       (the file text holds a database) match [
         $false {[$succeeded (names of files in bytes)]},
@@ -177,7 +175,7 @@ shell {put a copy of KeptFile $source in KeptFile $target} SaveResult {
 }.
 
 # The bytes of a file that can name others. The rest are only copied, and one of them can be large.
-input {bytes with names of DataFile $wanted at KeptFile $file} (Result of (byte list)) {wanted match [[$page, $row] {read bytes of file}, [$media, $other] {no names}]}.
+input {bytes with names of DataFile $wanted at KeptFile $file} (Result of (byte list)) {wanted match [$written {read bytes of file}, [$media, $other] {no names}]}.
 
 core {no names} (Result of (byte list)) {[$succeeded []]}.
 
@@ -232,7 +230,7 @@ shell {
 # The files of a workspace that no page names, with the one that says that the folder has a workspace at the end.
 core {files of the workspace Workspace $workspace in DataFolder $folder} (List of DataFile) {
   flattened [
-    (all pages of workspace) map {DataFile [$page _]},
+    (all pages of workspace) map {DataFile [$written (file of _)]},
     (files in the workspace workspace) map {DataFile [$media _]},
     [DataFile [$other (list of files in folder)]],
     (own files of a workspace) map {DataFile [$other (file for _ in folder)]}

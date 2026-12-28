@@ -79,15 +79,13 @@ import "reminders.espuki" only [
   {_ changes the reminders _ of _},
   {reminders of _ on _},
   {page of _},
-  {source of _},
+  {file of _},
   {_ waits},
   {_ is unread},
-  ReminderSource,
   ReminderState,
   ReminderKey,
   Reminder,
-  ReminderList,
-  {source of the page _}
+  ReminderList
 ].
 
 import "block_looks.espuki" only [
@@ -295,7 +293,9 @@ import "identifiers.espuki" only [
   {_ after giving _},
   {names from _},
   {new page _ after _},
-  {_ after naming something}
+  {_ after naming something},
+  WrittenFile,
+  {file of _}
 ].
 
 import "json" only [Json].
@@ -1084,18 +1084,21 @@ core {Step $step flushing first} Step {
   ]
 }.
 
-# The files that go away need no flush, which would not find them.
+# The app without the reminders of some files that go away, and without a flush for them, which would not find them.
 core {
-  App $app flushing no file that (Block [$input SavedFile, $result Boolean]) $isGone
+  App $app forgetting the files that (Block [$input WrittenFile, $result Boolean]) $areGone
 } App {
-  (app $unflushed) match [
-    $none {app},
+  app with [
+    $reminders ((app $reminders) keep {not (areGone of (file of ((_ $key) $place)))})
+  ] → known.
+  (known $unflushed) match [
+    $none {known},
     $some {
       _ → unflushed.
-      (unflushed $files) keep {not (isGone of _)} → left.
+      (unflushed $files) keep {($written in _) match [$none {true}, $some {not (areGone of _)}]} → left.
       ((length of left) equals 0) match [
-        $true {app with [$unflushed nothing]},
-        $false {app with [$unflushed (unflushed with [$files left])]}
+        $true {known with [$unflushed nothing]},
+        $false {known with [$unflushed (unflushed with [$files left])]}
       ]
     }
   ]
@@ -1111,14 +1114,8 @@ core {Step $step leaving the rows of App $app} Step {
   (((length of rows) equals 0) or ((app $problem) has a value)) match [
     $true {step},
     $false {
-      step $app → left.
-      rows map {source of _} → sources.
-      left with [
-        $reminders ((left $reminders) keep {not (sources contains (source of ((_ $key) $place)))})
-      ] → known.
-      (step with [
-        $app (known flushing no file that {($row in _) match [$none {false}, $some {rows contains _}]})
-      ]) and then (Task [$forgetRows rows])
+      rows map {file of _} → files.
+      (step with [$app ((step $app) forgetting the files that {files contains _})]) and then (Task [$forgetRows rows])
     }
   ]
 }.
@@ -2055,15 +2052,7 @@ core {App $app deleting (List of Trashed) $pages} Step {
     ready changing [WorkspaceChange [$deleted pages]] → next.
     (page in (next $shown)) match [$none {false}, $some {gone contains _}] → wasOpen.
     (wasOpen match [$true {next with [$shown (Shown [$trash nothing])]}, $false {next}]) with tabs of its pages → left.
-    left with [$reminders ((left $reminders) keep {not (gone contains (page of _))})] → known.
-    known flushing no file that {
-      _ → file.
-      (($page in file) match [
-        $none {($row in file) match [$none {nothing}, $some {_ $page}]},
-        $some {(PageId?) of _}
-      ]) match [$none {false}, $some {gone contains _}]
-    } → forgetting.
-    (forgetting alone) and then (Task [$forget gone])
+    ((left forgetting the files that {gone contains (_ $page)}) alone) and then (Task [$forget gone])
   }
 }.
 
@@ -3333,7 +3322,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
 
 # The app after it looked for the reminders of some files that are open.
 core {
-  App $app finding the reminders of (List of ReminderSource) $sources at Moment $now
+  App $app finding the reminders of (List of WrittenFile) $sources at Moment $now
 } App {
   names in app → name.
   sources fold from app {
@@ -3367,7 +3356,7 @@ core {
 # The app after the disk got the file of a page or of a row that is not open, such as a copy or an imported one. Only a file with
 # a member for a reminder is read again. A text of a person cannot look like one, because its quotes have a `\` before them.
 core {
-  App $app with the reminders of the file U8String $text of ReminderSource $source at Moment $now
+  App $app with the reminders of the file U8String $text of WrittenFile $source at Moment $now
 } App {
   (text has the text "\"reminder\":") match [
     $false {app},
@@ -3390,19 +3379,19 @@ core {open row in App $app} RowId? {
 }.
 
 # The open files whose changes, which the disk does not have yet, can have changed a reminder.
-core {files with other reminders in App $app} (List of ReminderSource) {
+core {files with other reminders in App $app} (List of WrittenFile) {
   app $reminders → known.
   (open databases in app) keep {
     _ $editor → editor.
     (editor $unsaved) any {_ changes the reminders known of (editor $page)}
-  }; map {source of the page ((_ $editor) $page)} → databases.
+  }; map {file of ((_ $editor) $page)} → databases.
   (document in app) match [
     $none {databases},
     $some {
       _ $editor → editor.
       ((editor $unsaved) any {_ changes the reminders of (editor $document)}) match [
         $true {
-          databases followed by [ReminderSource [$page (page in (app $shown))!, $row (open row in app)]]
+          databases followed by [WrittenFile [$page (page in (app $shown))!, $row (open row in app)]]
         },
         $false {databases}
       ]
@@ -4265,8 +4254,7 @@ Sum [
   $preferences Nothing,
   $words Nothing,
   $reminders Nothing,
-  $page PageId,
-  $row RowPage
+  $written WrittenFile
 ] → SavedFile.
 
 Struct [$file SavedFile, $isWhole Boolean, $text U8String] → Save.
@@ -4334,21 +4322,10 @@ core {Saving $saving with OpenDocument $document in SavedFile $name} Saving {
 
 core {Saving $saving with the open document} Saving {
   saving $app → app.
-  (open page in app) match [
+  (document in app) match [
     $none {saving},
     $some {
-      _ → open.
-      (document in app) match [
-        $none {saving},
-        $some {
-          _ → document.
-          (open $content) match [
-            $document {SavedFile [$page (open $page)]},
-            $database {SavedFile [$row (RowPage [$page (open $page), $row ((_ $row)! $row)])]}
-          ] → name.
-          saving with document in name
-        }
-      ]
+      saving with _ in (SavedFile [$written (WrittenFile [$page (page in (app $shown))!, $row (open row in app)])])
     }
   ]
 }.
@@ -4359,7 +4336,7 @@ core {Saving $saving with the open databases} Saving {
     step $accumulated → now.
     step $item → open.
     open $editor → editor.
-    saving (editor $unsaved) of (editor $database) in (SavedFile [$page (editor $page)]) as (open $file) → saved.
+    saving (editor $unsaved) of (editor $database) in (SavedFile [$written (file of (editor $page))]) as (open $file) → saved.
     now with saved and ((now $app) with (open after saved) of (editor $page))
   }
 }.

@@ -1,8 +1,9 @@
 # The search in the files of the pages. The original gives this work to a package (`rust-lib/flowy-search`), so what it finds
 # comes here from the rule: a text has every word of the query, in small or capital letters.
+
 import "optionals" only [{_ has a value}].
 
-import "../backend/identifiers.espuki" only [PageId, {names from _}, {new page _ after _}].
+import "../backend/identifiers.espuki" only [PageId, {names from _}, {new page _ after _}, WrittenFile].
 
 import "../backend/kept.espuki" only [{whole file of _}].
 
@@ -49,7 +50,7 @@ core {long text} U8String {
 core {query U8String $words} Query {Query [$number 1, $words words, $pages [page 0, page 1]]}.
 
 # What is in the files of two pages: a document, and a grid whose first row has the same document.
-core {content of SearchedFile $file} IndexedFile {
+core {content of WrittenFile $file} IndexedFile {
   (((file $row) equals nothing) and ((file $page) equals (page 1))) match [$true {(grid) with [$documents [row 0]]}, $false {document}]
 }.
 
@@ -93,13 +94,13 @@ core {cases} (List of Case) {
     it should "not guess a short word" giving (written ((found with "grn") $found)) as "",
     it should "look in the documents of rows, with the title of the row" giving (written ((found with "socks") $found)) as "<Socks> and shoes\nA: <Socks> and shoes",
     it should "make an index without looking for anything" giving (written ((found with " ") $found)) as "",
-    it should "keep the texts of a file" giving (((index of (found with "socks") for (SearchedFile [$page (page 0), $row nothing])) has a value) match [$true {"kept"}, $false {"gone"}]) as "kept",
+    it should "keep the texts of a file" giving (((index of (found with "socks") for (WrittenFile [$page (page 0), $row nothing])) has a value) match [$true {"kept"}, $false {"gone"}]) as "kept",
     it should "forget the files that changed" giving ((((found with "socks") with [
-      $index (((found with "socks") $index) without [SearchedFile [$page (page 0), $row nothing]])
+      $index (((found with "socks") $index) without [WrittenFile [$page (page 0), $row nothing]])
     ]) lacks (page 0)) match [$true {"gone"}, $false {"kept"}]) as "gone"
   ]
 }.
 
-core {(TextSearch) $search lacks PageId $page} Boolean {(index of search for (SearchedFile [$page page, $row nothing])) equals nothing}.
+core {(TextSearch) $search lacks PageId $page} Boolean {(index of search for (WrittenFile [$page page, $row nothing])) equals nothing}.
 
 shell {main} Nothing {check cases}.
