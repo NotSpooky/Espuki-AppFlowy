@@ -512,22 +512,27 @@ core {date conditions in Labels $labels} (List of (Struct [$value DateCondition,
 
 core {setting filter FilterSpot $spot to Condition $condition} TableEvent {setting (SettingsChange [$filterSet [$spot spot, $condition condition]])}.
 
+# What a filter asks. It only compares with something when it does not ask whether a cell is empty.
 core {
-  value field of Condition $condition at FilterSpot $place with U8String $value and U8String $keyboard in Labels $labels giving (Block [$input U8String, $result Condition]) $give
+  asking (Type $question) $asked among (List of (Struct [$value question, $name U8String])) $offered at FilterSpot $place in Labels $labels giving (Block [$input question, $result Condition]) $give comparing with (Html of TableEvent) $compared
 } (Html of TableEvent) {
-  condition match [
-    [$text, $number] {
-      $input [
-        $value value,
-        $ariaLabel (labels $typeValue),
-        $placeholder (labels $typeValue),
-        $inputmode keyboard,
-        $autocomplete "off",
-        $oninput (with text {setting filter place to (give of _)})
-      ] []
-    },
-    [$options, $date, $checkbox, $checklist, $media] {no html}
+  group of [
+    choice of (labels $condition) among offered chosen asked giving {setting filter place to (give of _)},
+    compared when (not ([question [$isEmpty nothing], question [$isNotEmpty nothing]] contains asked))
   ]
+}.
+
+core {
+  value field at FilterSpot $place with U8String $value and U8String $keyboard in Labels $labels giving (Block [$input U8String, $result Condition]) $give
+} (Html of TableEvent) {
+  $input [
+    $value value,
+    $ariaLabel (labels $typeValue),
+    $placeholder (labels $typeValue),
+    $inputmode keyboard,
+    $autocomplete "off",
+    $oninput (with text {setting filter place to (give of _)})
+  ] []
 }.
 
 # What a filter asks, with a field for what it compares with, or the picker of the days.
@@ -537,60 +542,36 @@ core {
   condition match [
     $text {
       _ → asked.
-      group of [
-        choice of (labels $condition) among (text conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$text (asked with [$how _])])},
-        (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [
-          $true {no html},
-          $false {
-            value field of condition at place with (asked $value) and "text" in labels giving {Condition [$text (asked with [$value _])]}
-          }
-        ]
-      ]
+      value field at place with (asked $value) and "text" in labels giving {Condition [$text (asked with [$value _])]} → field.
+      asking (asked $how) among (text conditions in labels) at place in labels giving {Condition [$text (asked with [$how _])]} comparing with field
     },
     $number {
       _ → asked.
-      group of [
-        choice of (labels $condition) among (number conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$number (asked with [$how _])])},
-        (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [
-          $true {no html},
-          $false {
-            value field of condition at place with (asked $value) and "decimal" in labels giving {Condition [$number (asked with [$value _])]}
-          }
-        ]
-      ]
+      value field at place with (asked $value) and "decimal" in labels giving {Condition [$number (asked with [$value _])]} → field.
+      asking (asked $how) among (number conditions in labels) at place in labels giving {Condition [$number (asked with [$how _])]} comparing with field
     },
     $options {
       _ → asked.
-      group of [
-        choice of (labels $condition) among (option conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$options (asked with [$how _])])},
-        (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [
-          $true {no html},
-          $false {
-            actions (options map {
-              _ → option.
-              (asked $value) contains (option $id) → isChosen.
-              (isChosen match [
-                $true {(asked $value) without the (option $id)},
-                $false {(asked $value) followed by [option $id]}
-              ]) → next.
-              $li [$key (U8String of (option $id))] [
-                $button [
-                  $class ["wide", "chosen" when isChosen],
-                  $ariaPressed isChosen,
-                  $onclick (setting filter place to (Condition [$options (asked with [$value next])]))
-                ] [chip option]
-              ]
-            })
-          }
+      actions (options map {
+        _ → option.
+        (asked $value) contains (option $id) → isChosen.
+        (isChosen match [
+          $true {(asked $value) without the (option $id)},
+          $false {(asked $value) followed by [option $id]}
+        ]) → next.
+        $li [$key (U8String of (option $id))] [
+          $button [
+            $class ["wide", "chosen" when isChosen],
+            $ariaPressed isChosen,
+            $onclick (setting filter place to (Condition [$options (asked with [$value next])]))
+          ] [chip option]
         ]
-      ]
+      }) → choices.
+      asking (asked $how) among (option conditions in labels) at place in labels giving {Condition [$options (asked with [$how _])]} comparing with choices
     },
     $date {
       _ → asked.
-      group of [
-        choice of (labels $condition) among (date conditions in labels) chosen (asked $how) giving {setting filter place to (Condition [$date (asked with [$how _])])},
-        (["isEmpty", "isNotEmpty"] contains ((asked $how) match {U8String of (_ $name)})) match [$true {no html}, $false {picker}]
-      ]
+      asking (asked $how) among (date conditions in labels) at place in labels giving {Condition [$date (asked with [$how _])]} comparing with picker
     },
     $checkbox {
       choice of (labels $condition) among ((labels $checked) for true or else (labels $unchecked)) chosen _ giving {setting filter place to (Condition [$checkbox _])}
@@ -886,14 +867,22 @@ core {
   question answer with question answered by answer that destroys true sending (doing action) or (closing the panel) in labels
 }.
 
+core {sign of Layout $layout} U8String {layout match [$grid {"▦"}, $board {"▥"}, $calendar {"▤"}]}.
+
+core {layouts in Labels $labels} (List of (Struct [$value Layout, $name U8String])) {
+  [
+    [$value (Layout [$grid nothing]), $name (labels $grid)],
+    [$value (Layout [$board nothing]), $name (labels $board)],
+    [$value (Layout [$calendar nothing]), $name (labels $calendar)]
+  ]
+}.
+
 # --- Views ---
 
 core {new view in Labels $labels} (Html of TableEvent) {
-  panel (labels $newView) in labels of [
-    action (labels $grid) shown as "▦" sending (doing (TableAction [$viewAdded [$layout (Layout [$grid nothing]), $name (labels $grid)]])),
-    action (labels $board) shown as "▥" sending (doing (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name (labels $board)]])),
-    action (labels $calendar) shown as "▤" sending (doing (TableAction [$viewAdded [$layout (Layout [$calendar nothing]), $name (labels $calendar)]]))
-  ]
+  panel (labels $newView) in labels of ((layouts in labels) map {
+    action (_ $name) shown as (sign of (_ $value)) sending (doing (TableAction [$viewAdded [$layout (_ $value), $name (_ $name)]]))
+  })
 }.
 
 core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableEvent) {
@@ -907,11 +896,7 @@ core {menu of the view of TableEditor $editor in Labels $labels} (Html of TableE
       $autocomplete "off",
       $oninput (with text {setting (SettingsChange [$named _])})
     ] [],
-    choice of (labels $layout) among ([
-      [$value (Layout [$grid nothing]), $name (labels $grid)],
-      [$value (Layout [$board nothing]), $name (labels $board)],
-      [$value (Layout [$calendar nothing]), $name (labels $calendar)]
-    ]) chosen layout giving {doing (TableAction [$laidOut _])},
+    choice of (labels $layout) among (layouts in labels) chosen layout giving {doing (TableAction [$laidOut _])},
     (switch (labels $compactMode) on (settings $isCompact) sending (setting (SettingsChange [$compact (not (settings $isCompact))]))) when (not (layout equals (Layout [$calendar nothing]))),
     actions [
       (group of [

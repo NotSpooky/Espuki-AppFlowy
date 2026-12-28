@@ -6,7 +6,7 @@ import "photos_view.espuki" only [{photos for _ in _}].
 
 import "deleting_data.espuki" only [WorkspaceContents].
 
-import "covers.espuki" only [{gradients}, Cover, Gradient].
+import "covers.espuki" only [{gradients}, Cover].
 
 import "trails.espuki" only [
   {tab beside _ to the left _ in _},
@@ -251,10 +251,7 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
         _ → place.
         (place of workspace)! $content → content.
         $li [$key (U8String of place)] [
-          $button [$class "wide", $onclick (AppEvent [$movedInside place])] [
-            $span [$class "action-icon"] [picture of content],
-            text (name of content in labels)
-          ]
+          wide button (name of content in labels) beside (picture of content) sending (AppEvent [$movedInside place])
         ]
       })
     ]
@@ -738,15 +735,12 @@ core {dialog of App $app} (Html of AppEvent) {
   ]
 }.
 
-core {gradient Gradient $gradient called U8String $name} (Html of AppEvent) {
+core {cover Cover $cover called U8String $name as U8String $class} (Html of AppEvent) {
   $button [
-    $class [
-      "cover-choice",
-      ["cover", U8String of (gradient match {_ $name})] separated by "-"
-    ],
+    $class ["cover-choice", class],
     $ariaLabel name,
     $title name,
-    $onclick (AppEvent [$gaveCover (Cover [$gradient gradient])])
+    $onclick (AppEvent [$gaveCover cover])
   ] []
 }.
 
@@ -755,16 +749,13 @@ core {cover of Dressed $dressed in Labels $labels} (Html of AppEvent) {
     $h3 [] (labels $colors),
     $div [$class "covers"] ((backgrounds in labels) map {
       _ → named.
-      $button [
-        $class ["cover-choice", ["background", word of (named $color)] separated by "-"],
-        $ariaLabel (named $name),
-        $title (named $name),
-        $onclick (AppEvent [$gaveCover (Cover [$color (named $color)])])
-      ] []
+      cover (Cover [$color (named $color)]) called (named $name) as (["background", word of (named $color)] separated by "-")
     }),
     $h3 [] (labels $gradients),
     $div [$class "covers"] ((gradients) numbered; map {
-      gradient (_ $item) called ([labels $gradient, U8String of ((_ $index) plus 1)!] separated by " ")
+      _ → place.
+      place $item → gradient.
+      cover (Cover [$gradient gradient]) called ([labels $gradient, U8String of ((place $index) plus 1)!] separated by " ") as (["cover", U8String of (gradient match {_ $name})] separated by "-")
     }),
     picker of an image true called (labels $pickImage) for (MediaTarget [$cover dressed]) in labels,
     button for photos at (MediaTarget [$cover dressed]),
