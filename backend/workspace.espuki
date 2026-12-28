@@ -459,13 +459,20 @@ core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChang
 # The page with the views that its database has now, or nothing when it has them already.
 core {naming (List of ViewName) $views of PageId $page in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$views views]} in workspace}.
 
-core {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceChange {
-  WorkspaceChange [
-    $trashed (Trashed [
-      $tree (tree of page in workspace),
-      $place (place of page in workspace),
-      $time now
-    ])
+# A page in the trash. A locked page does not go there, as in the original, which looks at the lock of the page itself: one inside of a page that
+# goes there goes with it.
+core {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceChange? {
+  (page is locked in workspace) match [
+    $true {nothing},
+    $false {
+      WorkspaceChange [
+        $trashed (Trashed [
+          $tree (tree of page in workspace),
+          $place (place of page in workspace),
+          $time now
+        ])
+      ]
+    }
   ]
 }.
 
@@ -498,11 +505,13 @@ core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolea
   hasPlace and (not (parent is in [page] of (workspace $pages)))
 }.
 
+# A locked page stays in its place, as in the original, and goes along with a page around it.
 core {moving PageId $page to PagePlace $place in Workspace $workspace} WorkspaceChange? {
   place of page in workspace → from.
   # A place names the page before it, which cannot be the one that moves.
   ((place $after) equals page) match [$true {from}, $false {place}] → to.
-  ((page can go inside (to $parent) in workspace) and (not (from equals to))) match [
+  (page can go inside (to $parent) in workspace) and (not (page is locked in workspace)) → canMove.
+  (canMove and (not (from equals to))) match [
     $true {WorkspaceChange [$moved [$pages [page], $from from, $to to]]},
     $false {nothing}
   ]

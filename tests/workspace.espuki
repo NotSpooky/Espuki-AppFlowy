@@ -49,11 +49,19 @@ core {seen Workspace $workspace} U8String {
   ] separated by " | "
 }.
 
-core {Workspace $workspace throwing away U8String $name} Workspace {workspace doing (trashing (page name) in workspace at ((moment of 0)!))}.
+core {Workspace $workspace throwing away U8String $name} Workspace {workspace trying (trashing (page name) in workspace at ((moment of 0)!))}.
 
 core {Workspace $workspace marking U8String $name} Workspace {workspace trying (switching the mark of (page name) in workspace)}.
 
 core {Workspace $workspace restoring U8String $name} Workspace {workspace doing (restoring (trashed (page name) in workspace)! in workspace)}.
+
+# The workspace after a person locks a page and tries a change.
+core {
+  Workspace $workspace locking U8String $name with (Block [$input Workspace, $result WorkspaceChange?]) $change
+} Workspace {
+  workspace trying (switching the lock of (page name) in workspace) → locked.
+  locked trying (change of locked)
+}.
 
 core {document called U8String $name} Page {
   Page [
@@ -106,6 +114,16 @@ core {cases} (List of Case) {
     it should "move a page inside another one" giving (seen (given trying (moving (page "e") to (end of (page "c") in given) in given))) as "a(b c(d e)) |  | ",
     it should "move a page before another one" giving (seen (given trying (moving (page "c") to (place before (page "b") in given) in given))) as "a(c(d) b) e |  | ",
     it should "not move a page inside itself" giving (seen (given trying (moving (page "a") to (end of (page "d") in given) in given))) as "a(b c(d)) e |  | ",
+    it should "keep a locked page in its place" giving ([
+      seen (given locking "b" with {moving (page "b") down in _}),
+      seen (given locking "e" with {moving (page "e") up in _}),
+      seen (given locking "b" with {moving (page "b") to (end of (page "e") in _) in _}),
+      seen (given locking "b" with {trashing (page "b") in _ at ((moment of 0)!)})
+    ] separated by "; ") as "a(b c(d)) e |  | ; a(b c(d)) e |  | ; a(b c(d)) e |  | ; a(b c(d)) e |  | ",
+    it should "take a locked page along with the one around it" giving ([
+      seen (given locking "b" with {moving (page "a") down in _}),
+      seen (given locking "b" with {trashing (page "a") in _ at ((moment of 0)!)})
+    ] separated by "; ") as "e a(b c(d)) |  | ; e |  | a(b c(d))",
     it should "move a page up and down" giving ([
       seen (given trying (moving (page "c") up in given)),
       seen (given trying (moving (page "b") down in given)),

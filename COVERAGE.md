@@ -30,7 +30,7 @@ The paths in the column "Original" are short:
 | Banner of a page that is in the trash | `lib/plugins/document/presentation/banner.dart` | done | `workspace.mjs` |
 | Way to a page above its title | `lib/workspace/presentation/widgets/view_title_bar.dart` | done | `workspace.mjs` |
 | Collapse all the pages inside one | `lib/workspace/presentation/home/menu/view/view_action_type.dart` | done | `workspace.mjs` |
-| Lock a page | `lib/features/page_access_level`, `lib/workspace/presentation/widgets/more_view_actions` | done | `pages.mjs`, `inner.mjs`. The state refuses the changes, and not only the page |
+| Lock a page | `lib/features/page_access_level`, `lib/workspace/presentation/widgets/more_view_actions` | done | `pages.mjs`, `inner.mjs`, `mentions.mjs`, `workspace.espuki`. The state refuses the changes, and not only the page. A locked page also stays in its place and out of the trash, and goes along with a page around it |
 | Spaces | `lib/workspace/presentation/home/menu/sidebar/space` | part | `workspace.espuki`, `workspace.mjs`: add, choose, rename, icon, color, duplicate, collapse and delete, and pages without a space. Who can see one waits for the server |
 | Recent pages | `lib/workspace/application/recent` | done | `search.mjs`. The search shows them before the first letter, as the original does on a computer |
 | Tabs, back and forward | `lib/workspace/application/tabs` | done | `trails.espuki`, `search.mjs`: pin, close the others, and the order by dragging or with the menu. The tabs come back after a new start, which the original does not do |
@@ -338,6 +338,7 @@ original.
 | A photo of Unsplash is a copy in the workspace, so a page that opens asks nobody. The rules of Unsplash for apps that many people use want its own address in the page | The address of the photo, which every page that opens asks |
 | The preview of a link comes once, after the person asks for it, and stays in the workspace. Each request says what the site learns, only goes to addresses of the internet, and needs the encryption of Espuki. One switch in the settings turns off everything of other sites | Every page that opens asks the site of each link again, and another service for its icon |
 | In a calendar, a row with an end can go to another day, and its end moves as many days | Nothing happens |
+| An amount in shekels has the sign `₪`, and one in dollars of Hong Kong `HK$` | `Kč`, the sign of the Czech koruna, and `HZ$` |
 
 ## How it looks
 

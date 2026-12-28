@@ -2066,12 +2066,12 @@ core {App $app duplicating PageId $page} Step {
 }.
 
 core {App $app throwing away PageId $page at Moment $now} Step {
-  ((page of (app $workspace)) has a value) match [
-    $false {(app without a dialog) alone},
-    $true {
-      names in (tree of page in (app $workspace)) → gone.
-      ((app without a dialog) with gone collapsed) changing [trashing page in (app $workspace) at now] → next.
-      next alone
+  app $workspace → workspace.
+  app without a dialog → ready.
+  ((page of workspace) match [$none {nothing}, $some {trashing page in workspace at now}]) match [
+    $none {ready alone},
+    $some {
+      ((ready with (names in (tree of page in workspace)) collapsed) changing [_]) alone
     }
   ]
 }.
@@ -2712,7 +2712,7 @@ core {operations in App $after since App $before} (List of Operation) {
 }.
 
 # A page inside the open one goes to the trash with its block, and comes back with it, as in the original. While another
-# block of the document names it, it stays. A page that comes back in another document goes there with its block.
+# block of the document names it, it stays, and so does a locked one. A page that comes back in another document goes there with its block.
 core {App $after following its blocks since App $before at Moment $moment} App {
   operations in after since before → added.
   pages that came true with added → came.
@@ -2735,7 +2735,7 @@ core {App $after following its blocks since App $before at Moment $moment} App {
       } → back.
       gone fold from after {
         _ → step.
-        (step $accumulated) changing [trashing (step $item) in ((step $accumulated) $workspace) at moment]
+        (step $accumulated) trying (trashing (step $item) in ((step $accumulated) $workspace) at moment)
       } → left.
       back fold from left {
         _ → step.

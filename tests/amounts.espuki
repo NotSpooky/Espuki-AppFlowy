@@ -65,6 +65,14 @@ core {cases} (List of Case) {
     it should "read other currencies as dollars" in dollars for ["€0.2", "$0.2", "-€0.2", "-$0.2", "-CN¥0.2", "-$0.2", "CN¥0.2", "$0.2"],
     it should "show euros" in euros for ["0.2", "€0,2", "1000", "€1.000", "1234.56", "€1.234,56"],
     it should "show rupees in the groups of India" in (AmountFormat [$rupee nothing]) for ["1234567.5", "₹12,34,567.5"],
+    it should "show shekels and the dollars of Hong Kong with their own signs" giving ([
+      "1234.5" shown as (AmountFormat [$shekel nothing]),
+      "1234.5" shown as (AmountFormat [$hongKongDollar nothing])
+    ] separated by " | ") as "1 234,5₪ | HK$1,234.5",
+    it should "read the texts that earlier versions wrote with other signs" giving ([
+      "1 234Kč" shown as (AmountFormat [$shekel nothing]),
+      "HZ$1,234" shown as (AmountFormat [$hongKongDollar nothing])
+    ] separated by " | ") as "1 234₪ | HK$1,234",
     it should "show percents" in (AmountFormat [$percent nothing]) for ["12.5", "12.5%"],
     it should "read an exponent" in plain for ["1.5e3", "1500", "25e-3", "0.025", "1e999", "1"],
     it should "compute a mean with two decimals" giving (plain text of ((LargeInteger of 25) with 0 places shared by 6)) as "4.17",

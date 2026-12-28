@@ -3,7 +3,7 @@
 //   node tests/mentions.mjs <program built from backend/browser.espuki> [part of the name of a test]
 
 import assert from 'node:assert/strict';
-import { again, inNewPage, openNew, runTests } from './tools/app.mjs';
+import { again, inMenu, inNewPage, openNew, runTests } from './tools/app.mjs';
 import { Clipboard } from './tools/dom.mjs';
 
 // Copies the address of a block with its menu, and pastes it at a place of the document.
@@ -284,6 +284,26 @@ const tests = {
       await page.until(() => page.field('Page name')?.value === 'Inside', 'the page inside');
       page.press('Outside');
       await page.until(() => page.outline().startsWith('page Inside'), 'the page around it');
+    });
+  },
+
+  async 'should keep a locked page in its place, also when its block goes'() {
+    await withPageInside(async (page) => {
+      await page.until(() => page.tree()[1] === ' Inside', 'its name');
+      await inMenu(page, 'Inside', 'Lock page');
+      page.press('Remove, rename, and more...: Inside');
+      await page.until(() => page.dialog(), 'the menu of the page');
+      const actions = page.dialog().querySelectorAll('button').map((button) => button.textContent);
+      for (const name of ['Rename', 'Move to', 'Move up', 'Delete']) assert(!actions.some((action) => action.endsWith(name)), `${name} is in the menu.`);
+      assert(actions.some((action) => action.endsWith('Duplicate')));
+      page.press('Close');
+      page.press('Outside');
+      await page.until(() => page.plain() === 'page Inside\np', 'the block of the page');
+      await page.openBlockMenu(page.all('.page-link')[0]);
+      page.press('Delete');
+      await page.until(() => page.plain() === 'p', 'no block');
+      await page.settled();
+      assert(page.tree().includes(' Inside'), 'The locked page stays in the tree.');
     });
   },
 
