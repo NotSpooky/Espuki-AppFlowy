@@ -5,14 +5,25 @@ import "../backend/known_workspaces.espuki" only [{data folder at _}].
 
 import "tools/cases.espuki".
 
+import "../backend/moving_data.espuki" only [{files of the workspace _ in _}, {file _ in _}].
+
+import "../backend/workspace.espuki" only [{empty workspace}].
+
 core {deleted in FolderPart $part among (List of U8String) $names} U8String {
   (files of part in (data folder at "/w")! among (names separated by "\n")) map {_ $name}; separated by " "
 }.
 
 core {counted FolderPart $part among (List of U8String) $names} U8String {U8String of (number of part among (names separated by "\n"))}.
 
+# The files that a workspace without pages takes to another folder.
+core {moved files of an empty workspace} (List of U8String) {
+  (data folder at "/w")! → folder.
+  (files of the workspace (empty workspace) in folder) map {(file _ in folder) $name}
+}.
+
 core {cases} (List of Case) {
   [
+    it should "take the settings and the reminders to another folder, and the workspace after them" giving ((moved files of an empty workspace) separated by " ") as "files/changed.txt settings.txt reminders.txt workspace.txt",
     it should "delete the files of pages" giving (deleted in (FolderPart [$pages nothing]) among [
       "f5c4ab5e8de6165c-1.txt",
       "f5c4ab5e8de6165c-12.txt.new",
