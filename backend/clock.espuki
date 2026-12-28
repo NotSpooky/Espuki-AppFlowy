@@ -18,20 +18,18 @@ core {bytes before the text} NaturalNumber {128}.
 # The seconds as a C function takes them by their address.
 core {seconds in Integer $nanoseconds} (List of Integer) {[(nanoseconds divided by 1000000000)!]}.
 
+# The `struct tm` that a call fills in the memory of the program.
+CAddress ended by nothing because "it is in memory that the code gives back" → LocalTime.
+
 # What the clocks of this place show is `+0100` when they are one hour ahead of UTC.
 input {clock distance at Integer $nanoseconds in CAddress $memory} (Result of U8String) {
   memory moved by (bytes before the text) bytes → place.
-  call "localtime_r" of (time functions) with [seconds in nanoseconds, pointer to memory] giving CAddress? → found.
+  call "localtime_r" of (time functions) with [seconds in nanoseconds, pointer to memory] giving LocalTime? → found.
   address from found or "The system does not know the time of this place."; match [
     $failed {failed with _},
     $succeeded {
       _ → local.
-      call "strftime" of (time functions) with [
-        pointer to place,
-        NaturalNumber of 16,
-        bytes of terminated text "%z",
-        pointer to local
-      ] giving NaturalNumber → length.
+      call "strftime" of (time functions) with [pointer to place, NaturalNumber of 16, bytes of terminated text "%z", local] giving NaturalNumber → length.
       text of (read length of natural8 at place)
     }
   ]

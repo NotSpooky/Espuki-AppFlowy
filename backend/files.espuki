@@ -19,6 +19,12 @@ import "c".
 import "known_workspaces.espuki" only [DataFolder].
 
 import "streams" only [
+  SystemStream,
+  {close _},
+  {open file _ to append},
+  {open file _ to read},
+  {open file _ to write},
+  {sync _ to the disk},
   {print _ to the standard error},
   {all bytes of _},
   {byte list},
@@ -96,13 +102,16 @@ input {made folder U8String $path} (Result of (integer32)) {
   number (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving integer32)
 }.
 
-input {file handle of U8String $path as U8String $mode} (Result of CAddress) {
-  address from (call "fopen" of (file system) with [bytes of terminated text path, bytes of terminated text mode] giving CAddress?) or "The system refused to open a file."
+# A file of the C library. The one with the lock of a folder stays open until the program ends.
+CAddress ended by nothing because "`ended handle _` closes it where its answer says whether the system wrote everything, and the lock of a folder needs it open" → FileHandle.
+
+input {file handle of U8String $path as U8String $mode} (Result of FileHandle) {
+  address from (call "fopen" of (file system) with [bytes of terminated text path, bytes of terminated text mode] giving FileHandle?) or "The system refused to open a file."
 }.
 
-input {descriptor of CAddress $file} (Result of (integer32)) {number (call "fileno" of (file system) with [file] giving integer32)}.
+input {descriptor of FileHandle $file} (Result of (integer32)) {number (call "fileno" of (file system) with [file] giving integer32)}.
 
-input {ended handle CAddress $file} (Result of (integer32)) {number (call "fclose" of (file system) with [file] giving integer32)}.
+input {ended handle FileHandle $file} (Result of (integer32)) {number (call "fclose" of (file system) with [file] giving integer32)}.
 
 # 6 is LOCK_EX with LOCK_NB: the lock is for one program, and the call does not wait for another one.
 core {one program without waiting} integer32 {6}.
@@ -172,7 +181,7 @@ core {
 core {offset of NaturalNumber $start} Integer {(Integer of start)!}.
 
 input {
-  read NaturalNumber $count bytes at CAddress $memory from NaturalNumber $start of the open CAddress $file
+  read NaturalNumber $count bytes at CAddress $memory from NaturalNumber $start of the open FileHandle $file
 } (Result of FileRange) {
   # 2 is SEEK_END and 0 is SEEK_SET: the size is the place of the end.
   call "fseek" of (file system) with [file, Integer of 0, (integer32) of 2] giving integer32 → end.

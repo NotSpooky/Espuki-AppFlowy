@@ -19,7 +19,7 @@ import "searching.espuki" only [FinderAnswer, FinderMessage, SearchedFile, {line
 
 import "state.espuki" only [AppEvent].
 
-import "programs" only [{end of _ asking after _ milliseconds}].
+import "programs" only [{end of _ asking after _ milliseconds}, {start program _ with arguments _}].
 
 import "streams".
 
@@ -63,11 +63,11 @@ core {search over} AppEvent {AppEvent [$finderEnded nothing]}.
 # Passes the messages on until the queue closes, and then ends the program.
 shell {pass (Queue of FinderMessage) $messages on to SystemStream $input} Nothing {
   (take from messages) match [
-    $none {make sure to close input},
+    $none {close input; match [$failed {}, $succeeded {}]},
     $some {
       write (bytes of the line for _) to input; match [
         # The program ended. `hear the answers` says it.
-        $failed {make sure to close input},
+        $failed {close input; match [$failed {}, $succeeded {}]},
         $succeeded {pass messages on to input}
       ]
     }
@@ -151,8 +151,9 @@ shell {
           },
           $errors {all bytes of (started $errors)}
         ]) → ended.
-        make sure to close (started $output).
-        make sure to close (started $errors).
+        # The program must not wait for a reader before it ends.
+        close (started $output); match [$failed {}, $succeeded {}].
+        close (started $errors); match [$failed {}, $succeeded {}].
         end of (started $process) asking after 1 milliseconds; match [$failed {nothing}, $succeeded {nothing}].
         tell the terminal (problem in (ended $errors)).
         say that the search of home is over for page.
