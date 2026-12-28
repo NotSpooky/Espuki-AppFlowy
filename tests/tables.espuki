@@ -38,6 +38,16 @@ import "tools/sheet.espuki".
 
 import "tools/table_use.espuki".
 
+import "html:writing.espuki" only [{written _}].
+
+import "../backend/labels.espuki" only [{english labels}].
+
+import "../backend/board_view.espuki" only [{board of _ in _}].
+
+import "../backend/cell_view.espuki" only [{options for _ among _ chosen _ with _ in _}].
+
+import "texts" only [{_ has the text _}].
+
 core {start} TableEditor {grid of (original grid)}.
 
 core {place NaturalNumber $row and NaturalNumber $field} CellPlace {CellPlace [$row (row row), $field (field field)]}.
@@ -138,6 +148,12 @@ core {time after U8String $text} U8String {
   text of (row 0) and (field 1) in (editor $database)
 }.
 
+core {the first row with a pin} TableAction {
+  TableAction [
+    $rowDressed [$row (row 0), $look (Look [$icon (ChosenIcon [$emoji "📌"]), $cover nothing])]
+  ]
+}.
+
 core {cases of orders} (List of Case) {
   [
     it should "move a view to the left" giving (views of ((two views) with its view moved left true)) as "Board,Grid",
@@ -170,6 +186,7 @@ core {cases of rows} (List of Case) {
     ])) then (TableAction [$rowDuplicated (row 2)]))) as "-,-,📌 sea,📌 sea,-,-,-,-",
     it should "duplicate a row after itself" giving (titles of ((start) then (TableAction [$rowDuplicated (row 2)]))) as "A,,C,C,DA,AE,AE,CB",
     it should "delete a row" giving (titles of ((start) then (TableAction [$rowRemoved (row 2)]))) as "A,,DA,AE,AE,CB",
+    it should "make no step to undo of an icon that a row has already" giving (steps to undo in (((start) then (the first row with a pin)) then (the first row with a pin))) as "1",
     it should "move a row up" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 2), $isUp true, $group nothing]]))) as "A,C,,DA,AE,AE,CB",
     it should "move a row down" giving (titles of ((start) then (TableAction [$rowShifted [$row (row 2), $isUp false, $group nothing]]))) as "A,,DA,C,AE,AE,CB",
     it should "do nothing for a row or a field that is not there any more" giving ([titles of (late actions), fields of (late actions)] separated by " / ") as ",C,DA,AE,AE,CB / Name,Time,Status,Platform,is urgent,link,TODO",
@@ -190,6 +207,8 @@ core {cases of cells} (List of Case) {
   } → written.
   [
     it should "write a text" giving (wrote "new" in 0) as "new",
+    it should "offer no new option that only has another space" giving (a new option is offered for "Planned ") as "no",
+    it should "offer a new option" giving (a new option is offered for "Later") as "yes",
     it should "write a number in its format" giving (wrote "1234.5" in 1) as "$1,234.5",
     it should "leave a number empty when the text is none" giving (wrote "abc" in 1) as "",
     it should "take back at once what a person wrote in a cell" giving (titles of (written then (TableAction [$undone nothing]))) as "A,,C,DA,AE,AE,CB",
@@ -333,10 +352,40 @@ core {place of the moved card in TableEditor $editor} U8String {
   ]
 }.
 
+# The colors of the options that a board makes for its groups.
+core {colors of the groups of a new board} U8String {
+  (grid of (only titles)) then (TableAction [$laidOut (Layout [$board nothing])]) → board.
+  (options of the field ((((open view of board) $settings) $grouping)! $field) in board)! map {U8String of ((_ $color) match {_ $name})}; separated by ","
+}.
+
+# What the field for a new group has after the text in it, or in a panel, and an action.
+core {text after TableAction $action with Boolean $isInPanel in a panel} U8String {
+  isInPanel match [
+    $true {(board start) then (TableAction [$opened (TablePanel [$sorts nothing])])},
+    $false {board start}
+  ] → open.
+  ((open then (TableAction [$typed "Later"])) then action) $typed
+}.
+
+core {U8String $sought is on the board} U8String {
+  board of ((grid of (original grid)) then (TableAction [$laidOut (Layout [$board nothing])])) in (english labels) → drawn.
+  (U8String of (written drawn)) has the text sought; _ match [$true {"yes"}, $false {"no"}]
+}.
+
+# Whether the panel of a cell offers an option with the text that a person wrote.
+core {a new option is offered for U8String $text} U8String {
+  options for (place 0 and 3) among (status options) chosen [] with text in (english labels) → drawn.
+  (U8String of (written drawn)) has the text "Create"; _ match [$true {"yes"}, $false {"no"}]
+}.
+
 core {cases of boards} (List of Case) {
   [
     # group_group_by_single_select, group_move_row_test, group_move_group_row_test
     it should "group by the first field with options" giving (board of (board start)) as " | A,B | C,DA | AE",
+    it should "make the groups in the colors of the original" giving (colors of the groups of a new board) as "purple,orange,yellow",
+    it should "leave no text of a panel in the field for a new group" giving (text after (TableAction [$undone nothing]) with true in a panel) as "",
+    it should "keep the text for a new group when a card moves" giving (text after (cards moved from (option 0) to (option 1)) with false in a panel) as "Later",
+    it should "name the menu of a card without a title" giving (": Untitled\"" is on the board) as "yes",
     it should "move a card to another group" giving (board of ((board start) then (cards moved from (option 0) to (option 1)))) as " | B | C,DA,A | AE",
     it should "take the option away in the group without one" giving (board of ((board start) then (cards moved from (option 0) to (no group)))) as "A | B | C,DA | AE",
     it should "drop a card before another one" giving (board of (dropping the first card at (CardPlace [$group (option 1), $before (row 3)]))) as " | B | C,A,DA | AE",
