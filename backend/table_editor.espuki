@@ -5,7 +5,7 @@
 # does with keys. `grid_view.espuki` and `board_view.espuki` have everything else of the page.
 import "day_picker.espuki" only [DayAction, PickedDates, {new picker sight}, PickerSight].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ is _}].
 
 import "covers.espuki" only [Look].
 
@@ -395,29 +395,7 @@ core {open view of TableEditor $editor} View {
 }.
 
 core {FieldId $field of Database $database has days} Boolean {
-  (field field of database) match [
-    $none {false},
-    $some {
-      (kind of (_ $column)) match [
-        $date {true},
-        [
-          $text,
-          $number,
-          $single,
-          $multiple,
-          $checkbox,
-          $checklist,
-          $url,
-          $media,
-          $duration,
-          $relation,
-          $rollup,
-          $created,
-          $modified
-        ] {false}
-      ]
-    }
-  ]
+  (field field of database) match [$none {false}, $some {(kind of (_ $column)) is $date}]
 }.
 
 # The field of a calendar, while it still has dates. A person can give it another type.
@@ -987,7 +965,7 @@ core {dates at PickerPlace $place of TableEditor $editor} PickedDates {
   PickedDates [$start nothing, $end nothing, $isRange false] → none.
   place match [
     $cell {
-      (dates of (cell of (_ $row) and (_ $field) in (editor $database))) match [
+      ($date part of (cell of (_ $row) and (_ $field) in (editor $database))) match [
         $none {none},
         $some {
           PickedDates [$start (_ $start), $end (_ $end), $isRange ((_ $end) has a value)]

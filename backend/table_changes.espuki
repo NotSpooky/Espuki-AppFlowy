@@ -394,12 +394,6 @@ core {
   ]; _ in order
 }.
 
-core {dates of Cell? $cell} DateCell? {cell match [$none {nothing}, $some {$date in _}]}.
-
-core {items of Cell? $cell} (List of ChecklistItem) {cell match [$none {[]}, $some {($checklist in _) or []}]}.
-
-core {files in Cell? $cell} (List of Attachment) {cell match [$none {[]}, $some {($media in _) or []}]}.
-
 core {checklist of (List of ChecklistItem) $items} Cell? {
   ((length of items) equals 0) match [$true {nothing}, $false {Cell [$checklist items]}]
 }.
@@ -428,7 +422,7 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
           (cell equals chosen) match [$true {nothing}, $false {chosen}]
         },
         $true {
-          cell match [$none {[]}, $some {($multiple in _) or []}] → (List of OptionId) before.
+          ($multiple part of cell) or [] → before.
           (before contains option) match [$true {before without the option}, $false {before followed by [option]}] → after.
           ((length of after) equals 0) match [$true {nothing}, $false {Cell [$multiple after]}]
         }
@@ -437,14 +431,14 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
     $day {
       _ → set.
       DateSpot [$day (set $day), $time nothing] → spot.
-      (dates of cell) match [
+      ($date part of cell) match [
         $none {date of (only spot)},
         $some {date of (_ with {_ with [$day (set $day)]} at the end (set $isEnd))}
       ]
     },
     $days {
       _ → set.
-      (dates of cell) or (only (DateSpot [$day (set $start), $time nothing])) → dates.
+      ($date part of cell) or (only (DateSpot [$day (set $start), $time nothing])) → dates.
       (dates $end) or (dates $start) → end.
       date of ((dates with [
         $start ((dates $start) with [$day (set $start)]),
@@ -453,14 +447,14 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
     },
     $time {
       _ → set.
-      (dates of cell) match [
+      ($date part of cell) match [
         $none {cell},
         $some {date of (_ with {_ with [$time (set $time)]} at the end (set $isEnd))}
       ]
     },
     $timeShown {
       _ → time.
-      (dates of cell) match [
+      ($date part of cell) match [
         $none {cell},
         $some {
           _ → dates.
@@ -475,7 +469,7 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
     },
     $endShown {
       _ → isShown.
-      (dates of cell) match [
+      ($date part of cell) match [
         $none {cell},
         $some {
           _ → dates.
@@ -485,21 +479,23 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
     },
     $reminder {
       _ → choice.
-      (dates of cell) match [$none {cell}, $some {date of (_ with [$reminder choice])}]
+      ($date part of cell) match [$none {cell}, $some {date of (_ with [$reminder choice])}]
     },
-    $itemAdded {checklist of ((items of cell) followed by [_])},
-    $itemSwitched {checklist of ((items of cell) with {_ with [$isDone (not (_ $isDone))]} of _)},
+    $itemAdded {checklist of ((($checklist part of cell) or []) followed by [_])},
+    $itemSwitched {
+      checklist of ((($checklist part of cell) or []) with {_ with [$isDone (not (_ $isDone))]} of _)
+    },
     $itemNamed {
       _ → named.
-      checklist of ((items of cell) with {_ with [$name (named $name)]} of (named $item))
+      checklist of ((($checklist part of cell) or []) with {_ with [$name (named $name)]} of (named $item))
     },
     $itemRemoved {
       _ → id.
-      checklist of ((items of cell) keep {not ((_ $id) equals id)})
+      checklist of ((($checklist part of cell) or []) keep {not ((_ $id) equals id)})
     },
     $itemShifted {
       _ → shifted.
-      items of cell → items.
+      ($checklist part of cell) or [] → items.
       (first of items where {(_ $id) equals (shifted $item)}) match [
         $none {cell},
         $some {
@@ -509,10 +505,10 @@ core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
         }
       ]
     },
-    $fileAdded {Cell [$media ((files in cell) followed by [_])]},
+    $fileAdded {Cell [$media ((($media part of cell) or []) followed by [_])]},
     $fileRemoved {
       _ → file.
-      (files in cell) keep {not ((_ $file) equals file)} → left.
+      (($media part of cell) or []) keep {not ((_ $file) equals file)} → left.
       ((length of left) equals 0) match [$true {nothing}, $false {Cell [$media left]}]
     }
   ]

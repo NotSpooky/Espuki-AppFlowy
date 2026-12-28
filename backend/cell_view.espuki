@@ -56,7 +56,7 @@ import "moments.espuki" only [{time in _}, {_ as _}].
 
 import "rich_text.espuki" only [LinkAddress, {link to _}].
 
-import "table_changes.espuki" only [{dates of _}, KindChange, CellChange].
+import "table_changes.espuki" only [KindChange, CellChange].
 
 import "table_editor.espuki".
 
@@ -179,26 +179,7 @@ core {
 }.
 
 # The address of a cell, if a click on it is safe.
-core {link in RowId $row of Column $column} LinkAddress? {
-  column match [
-    $url {((_ $cells) at row) match [$none {nothing}, $some {link to _}]},
-    [
-      $text,
-      $number,
-      $date,
-      $single,
-      $multiple,
-      $checkbox,
-      $checklist,
-      $media,
-      $duration,
-      $relation,
-      $rollup,
-      $created,
-      $modified
-    ] {nothing}
-  ]
-}.
+core {link in RowId $row of Column $column} LinkAddress? {($url cell of row in column) match [$none {nothing}, $some {link to _}]}.
 
 # The button that opens the address of a cell. The one of a page of the app is no address for a browser.
 core {way out to LinkAddress? $address in Labels $labels} (Html of TableEvent) {
@@ -339,7 +320,7 @@ core {
 core {
   dates of CellPlace $place in TableEditor $editor as DateShape $shape with weeks from WeekStart $start in Labels $labels
 } (Html of TableEvent) {
-  dates of (cell of (place $row) and (place $field) in (editor $database)) → date.
+  $date part of (cell of (place $row) and (place $field) in (editor $database)) → date.
   PickerPlace [$cell place] → pickerPlace.
   group of [
     picker at pickerPlace of editor as shape with weeks from start in labels with the focus true,

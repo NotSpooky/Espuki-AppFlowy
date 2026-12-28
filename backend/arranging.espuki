@@ -171,90 +171,18 @@ core {day of RowId $row in Column $column of Database $database} Day? {
   ]
 }.
 
-core {written RowId $row in Column $column} U8String {
-  column match [
-    [$text, $url] {((_ $cells) at row) or ""},
-    [
-      $number,
-      $date,
-      $single,
-      $multiple,
-      $checkbox,
-      $checklist,
-      $media,
-      $duration,
-      $relation,
-      $rollup,
-      $created,
-      $modified
-    ] {""}
-  ]
-}.
+core {written RowId $row in Column $column} U8String {($text cell of row in column) or (($url cell of row in column) or "")}.
 
 core {amount of RowId $row in Column $column} Amount? {
-  column match [
-    $number {(_ $cells) at row},
-    $duration {
-      ((_ $cells) at row) match [$none {nothing}, $some {Amount [$digits (LargeInteger of _), $places 0]}]
-    },
-    [
-      $text,
-      $url,
-      $date,
-      $single,
-      $multiple,
-      $checkbox,
-      $checklist,
-      $media,
-      $relation,
-      $rollup,
-      $created,
-      $modified
-    ] {nothing}
+  ($duration cell of row in column) match [
+    $none {$number cell of row in column},
+    $some {Amount [$digits (LargeInteger of _), $places 0]}
   ]
 }.
 
-core {RowId $row is checked in Column $column} Boolean {
-  column match [
-    $checkbox {((_ $cells) at row) equals true},
-    [
-      $number,
-      $text,
-      $url,
-      $date,
-      $single,
-      $multiple,
-      $checklist,
-      $media,
-      $duration,
-      $relation,
-      $rollup,
-      $created,
-      $modified
-    ] {false}
-  ]
-}.
+core {RowId $row is checked in Column $column} Boolean {($checkbox cell of row in column) equals true}.
 
-core {items of RowId $row in Column $column} (List of ChecklistItem) {
-  column match [
-    $checklist {((_ $cells) at row) or []},
-    [
-      $checkbox,
-      $number,
-      $text,
-      $url,
-      $date,
-      $single,
-      $multiple,
-      $media,
-      $duration,
-      $relation,
-      $rollup,
-      $created,
-      $modified
-    ] {[]}
-  ]
-}.
+core {items of RowId $row in Column $column} (List of ChecklistItem) {($checklist cell of row in column) or []}.
 
 core {(List of ChecklistItem) $items are complete} Boolean {((length of items) greater than 0) and (items all {_ $isDone})}.
 
@@ -616,26 +544,7 @@ core {
 }.
 
 core {options of Cell? $cell} (List of OptionId) {
-  cell match [
-    $none {[]},
-    $some {
-      _ match [
-        $multiple {_},
-        $single {[_]},
-        [
-          $text,
-          $number,
-          $date,
-          $checkbox,
-          $checklist,
-          $media,
-          $url,
-          $duration,
-          $relation
-        ] {[]}
-      ]
-    }
-  ]
+  ($single part of cell) match [$none {($multiple part of cell) or []}, $some {[_]}]
 }.
 
 core {option of GroupKey $key} OptionId? {key match [$option {_}, [$none, $checked, $url, $day] {nothing}]}.

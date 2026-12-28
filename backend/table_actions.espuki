@@ -1,7 +1,7 @@
 # What each action of a person does to an open database. `table_editor.espuki` has the parts of the changes.
 import "day_picker.espuki" only [{_ on _ after _}, {new picker sight}, PickedChange].
 
-import "types" only [{_ in _}].
+import "types" only [{_ in _}, {_ is _}].
 
 import "texts" only [{trimmed _}].
 
@@ -33,7 +33,7 @@ core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor
         $true {editor without what it was writing at now},
         $false {
           (editor $selected)! → place.
-          (kind at place in (editor $database)) match [$none {false}, $some {_ equals (FieldKind [$checkbox nothing])}] → isBox.
+          (kind at place in (editor $database)) match [$none {false}, $some {_ is $checkbox}] → isBox.
           isBox match [
             $true {editor switching the box at place at now},
             $false {editor choosing place at now}
@@ -255,29 +255,7 @@ core {
     $finished {editor without what it was writing at now},
     $cell {
       _ → changed.
-      (kind at (changed $place) in database) match [
-        $none {false},
-        $some {
-          _ match [
-            $single {true},
-            [
-              $text,
-              $number,
-              $date,
-              $multiple,
-              $checkbox,
-              $checklist,
-              $url,
-              $media,
-              $duration,
-              $relation,
-              $rollup,
-              $created,
-              $modified
-            ] {false}
-          ]
-        }
-      ] → isSingle.
+      (kind at (changed $place) in database) match [$none {false}, $some {_ is $single}] → isSingle.
       (editor doing (changing (changed $place) with (changed $change) in database at now) at now) → next.
       # One option is all that such a cell takes.
       isSingle match [$true {next without a panel}, $false {next}]

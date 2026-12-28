@@ -5,7 +5,7 @@ import "optionals" only [{_ or _}].
 
 import "algorithms" only [{runs of _ where _}].
 
-import "columns.espuki" only [{only _}, {minutes of _}, {cell of _ in _}, Cell, DateSpot].
+import "columns.espuki" only [{only _}, {minutes of _}, {cell of _ in _}, Cell, DateSpot, {_ part of _}].
 
 import "database.espuki" only [Database, WeekStart, {field _ of _}].
 
@@ -47,28 +47,7 @@ core {days around the month of Day $day in weeks from WeekStart $start} (List of
 }.
 
 # Where a row is in the calendar, which only a date can say.
-core {start of Cell? $cell} DateSpot? {
-  cell match [
-    $none {nothing},
-    $some {
-      _ match [
-        $date {(DateSpot?) of (_ $start)},
-        [
-          $text,
-          $number,
-          $single,
-          $multiple,
-          $checkbox,
-          $checklist,
-          $url,
-          $media,
-          $duration,
-          $relation
-        ] {nothing}
-      ]
-    }
-  ]
-}.
+core {start of Cell? $cell} DateSpot? {($date part of cell) match [$none {nothing}, $some {_ $start}]}.
 
 # A row of the calendar with its start.
 Struct [$row RowId, $start DateSpot] → DatedRow.
@@ -96,33 +75,16 @@ core {rows of Day $day in CalendarRows $calendar} (List of RowId) {((calendar $d
 
 # The cell of a row that goes to a day. It keeps its time, and an end goes as many days forward or back as the start.
 core {cell on Day $day after Cell? $cell} Cell {
-  only (DateSpot [$day day, $time nothing]) → fresh.
-  cell match [
-    $none {Cell [$date fresh]},
+  ($date part of cell) match [
+    $none {Cell [$date (only (DateSpot [$day day, $time nothing]))]},
     $some {
-      _ match [
-        $date {
-          _ → date.
-          days from ((date $start) $day) to day → distance.
-          Cell [
-            $date (date with [
-              $start ((date $start) with [$day day]),
-              $end ((date $end) match [$none {nothing}, $some {_ with [$day ((_ $day) moved by distance)]}])
-            ])
-          ]
-        },
-        [
-          $text,
-          $number,
-          $single,
-          $multiple,
-          $checkbox,
-          $checklist,
-          $url,
-          $media,
-          $duration,
-          $relation
-        ] {Cell [$date fresh]}
+      _ → date.
+      days from ((date $start) $day) to day → distance.
+      Cell [
+        $date (date with [
+          $start ((date $start) with [$day day]),
+          $end ((date $end) match [$none {nothing}, $some {_ with [$day ((_ $day) moved by distance)]}])
+        ])
       ]
     }
   ]
