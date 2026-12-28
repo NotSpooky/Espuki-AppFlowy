@@ -28,7 +28,9 @@ import "sheets_view.espuki" only [
   {reminders with _ for a time _ as _ in _ sending _},
   {wide button _ beside _ sending _},
   {wide link _ beside _ to _},
-  {button _ shown as _ as _ sending _}
+  {button _ shown as _ as _ sending _},
+  {field _ with _ typing _ then _ by _ like _ as an address _},
+  {search field _ called _ sending _}
 ].
 
 import "reminder_times.espuki" only [{_ with the time _}, {morning}].
@@ -53,7 +55,6 @@ import "block_panels.espuki" only [
   {panel for _ in _ and _},
   {block menu for _ with the address _ in _},
   {option _ shown as _ chosen _ doing _},
-  {search _ called _},
   {icon panel for _ with _ in _},
   {media panel for _ in _},
   {table panel for _ in _ and _},
@@ -537,18 +538,7 @@ core {
 core {link panel with U8String $address in App $app} (Html of AppEvent) {
   app $labels → labels.
   $div [$class ["panel", "for-selection"], $role "group", $ariaLabel (labels $link)] [
-    $form [$class "field", $onsubmit (doing (EditorCommand [$acceptedLink nothing]))] [
-      $input [
-        $value address,
-        $ariaLabel (labels $link),
-        $placeholder (labels $linkHint),
-        $autofocus true,
-        $inputmode "url",
-        $oninput (with text {doing (EditorCommand [$typedLink _])}),
-        $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
-      ] [],
-      $button [$type "submit", $class "main"] (labels $save)
-    ],
+    field (labels $link) with address typing (with text {doing (EditorCommand [$typedLink _])}) then (doing (EditorCommand [$acceptedLink nothing])) by (labels $save) like (labels $linkHint) as an address true,
     $p [$class "quiet"] (labels $wrongLink),
     $ul [] (pages to link for address in app),
     $button [$class "wide", $onclick (doing (EditorCommand [$removedLink nothing]))] (labels $removeLink)
@@ -610,7 +600,7 @@ core {emojis panel for U8String $search in Labels $labels} (Html of AppEvent) {
     $role "group",
     $ariaLabel (labels $emojiKind)
   ] [
-    search search called (labels $searchEmoji),
+    search field search called (labels $searchEmoji) sending {doing (EditorCommand [$searched _])},
     emojis for search in nothing in labels giving {doing (EditorCommand [$emoji _])}
   ]
 }.

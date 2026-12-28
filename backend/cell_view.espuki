@@ -28,7 +28,9 @@ import "sheets_view.espuki" only [
   {reminders with _ for a time _ as _ in _ sending _},
   {arrows for _ in _ sending _},
   {button _ of _ shown as _ sending _},
-  {actions _}
+  {actions _},
+  {field _ with _ typing _ then _ by _},
+  {search field _ called _ sending _}
 ].
 
 import "durations.espuki" only [{_ as a duration}].
@@ -401,18 +403,7 @@ core {
       }
     ],
     actions ((items keep {not (hidesDone and (_ $isDone))}) map {task _ of place among the open ones hidesDone in labels}),
-    $form [$class "field", $onsubmit (doing (TableAction [$itemMade place]))] [
-      $input [
-        $value typed,
-        $ariaLabel (labels $addTask),
-        $placeholder (labels $addTask),
-        $autofocus true,
-        $autocomplete "off",
-        $enterkeyhint "done",
-        $oninput (what the person types)
-      ] [],
-      $button [$type "submit", $class "main"] (labels $create)
-    ]
+    field (labels $addTask) with typed typing (what the person types) then (doing (TableAction [$itemMade place])) by (labels $create)
   ]
 }.
 
@@ -530,16 +521,7 @@ core {
         $onclick (TableEvent [$visited [$page page, $row nothing]])
       ] name
     ],
-    $input [
-      $type "search",
-      $class "search",
-      $value typed,
-      $ariaLabel (labels $searchRows),
-      $placeholder (labels $searchRows),
-      $autofocus true,
-      $autocomplete "off",
-      $oninput (what the person types)
-    ] [],
+    search field typed called (labels $searchRows) sending {doing (TableAction [$typed _])},
     ((length of found) equals 0) match [
       $true {no html},
       $false {

@@ -107,16 +107,7 @@ core {fonts from the web with U8String $letters in App $app} (Html of AppEvent) 
   (app $device) $preferences → preferences.
   (preferences $ownFonts) map {_ $name} → own.
   dialog (labels $googleFonts) in labels closed by (opening of dialog (settings of the workspace)) around [
-    $input [
-      $class "search",
-      $value letters,
-      $ariaLabel (labels $searchFonts),
-      $placeholder (labels $searchFonts),
-      $autofocus true,
-      $autocomplete "off",
-      $spellcheck "false",
-      $oninput (with text {opening of dialog (Dialog [$googleFonts _])})
-    ] [],
+    search field letters called (labels $searchFonts) sending {opening of dialog (Dialog [$googleFonts _])},
     $p [$class "quiet"] ((app asks no site) match [$true {labels $sitesAreOff}, $false {labels $googleFontsHint}]),
     ($ul [$class ["actions", "fonts"]] ((google fonts for letters) map {
       _ → name.
@@ -134,8 +125,7 @@ core {fonts from the web with U8String $letters in App $app} (Html of AppEvent) 
 core {
   slider U8String $label at NaturalNumber $value from NaturalNumber $least to NaturalNumber $most by NaturalNumber $step sending (Block [$input NaturalNumber, $result PreferenceChange]) $change
 } (Html of AppEvent) {
-  $label [$class "choice"] [
-    $span [] label,
+  (group of [
     $input [
       $type "range",
       $ariaLabel label,
@@ -146,7 +136,7 @@ core {
       $onchange (with text {preferring (change of ((NaturalNumber from _) or value))})
     ] [],
     $output [] (U8String of value)
-  ]
+  ]) named label
 }.
 
 # The main color of the usual theme shows until the person chooses one.
@@ -154,16 +144,13 @@ core {
   color U8String $label at OwnColor? $chosen sending (Block [$input OwnColor, $result PreferenceChange]) $change
 } (Html of AppEvent) {
   chosen match [$none {"#00bcf0"}, $some {U8String of _}] → shown.
-  $label [$class "choice"] [
-    $span [] label,
-    $input [
-      $type "color",
-      $ariaLabel label,
-      $value shown,
-      # The browser only gives colors.
-      $onchange (with text {(color from _) match [$none {closing}, $some {preferring (change of _)}]})
-    ] []
-  ]
+  ($input [
+    $type "color",
+    $ariaLabel label,
+    $value shown,
+    # The browser only gives colors.
+    $onchange (with text {(color from _) match [$none {closing}, $some {preferring (change of _)}]})
+  ] []) named label
 }.
 
 core {directions in Labels $labels} (List of (Struct [$value Direction?, $name U8String])) {
@@ -176,18 +163,15 @@ core {directions in Labels $labels} (List of (Struct [$value Direction?, $name U
 
 core {documents with Preferences $preferences in Labels $labels} (Html of AppEvent) {
   group of [
-    $label [$class "choice"] [
-      $span [] (labels $fontFamily),
-      $input [
-        $value ((preferences $font) match [$none {""}, $some {U8String of _}]),
-        $list "known-fonts",
-        $ariaLabel (labels $fontFamily),
-        $placeholder (labels $usualFont),
-        $autocomplete "off",
-        $spellcheck "false",
-        $onchange (with text {preferring (PreferenceChange [$font _])})
-      ] []
-    ],
+    ($input [
+      $value ((preferences $font) match [$none {""}, $some {U8String of _}]),
+      $list "known-fonts",
+      $ariaLabel (labels $fontFamily),
+      $placeholder (labels $usualFont),
+      $autocomplete "off",
+      $spellcheck "false",
+      $onchange (with text {preferring (PreferenceChange [$font _])})
+    ] []) named (labels $fontFamily),
     $datalist [$id "known-fonts"] (((known fonts) followed by ((preferences $ownFonts) map {_ $name})) map {$option [$value (U8String of _)] (U8String of _)}),
     actions [
       action (labels $googleFonts) shown as "⭳" sending (opening of dialog (Dialog [$googleFonts ""])),
@@ -411,14 +395,7 @@ core {shortcuts with U8String $search in App $app} (Html of AppEvent) {
   small letters of search → wanted.
   group of [
     $div [$class "field"] [
-      $input [
-        $type "search",
-        $class "search",
-        $value search,
-        $ariaLabel (labels $searchShortcuts),
-        $placeholder (labels $search),
-        $oninput (with text {opening of dialog (Dialog [$settings (SettingsPage [$shortcuts _])])})
-      ] [],
+      search field search called (labels $searchShortcuts) sending {opening of dialog (Dialog [$settings (SettingsPage [$shortcuts _])])} like (labels $search) with the focus false,
       button (labels $resetShortcuts) beside "↺" as "plain" sending (preferring (PreferenceChange [$usualShortcuts nothing]))
     ],
     $p [$class "quiet"] (labels $notAShortcut),

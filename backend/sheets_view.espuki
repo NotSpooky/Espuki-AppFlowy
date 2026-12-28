@@ -12,6 +12,8 @@ import "labels.espuki" only [Labels].
 
 import "html:html.espuki".
 
+import "optionals" only [{_ or _}].
+
 core {
   sheet U8String $title in Labels $labels closed by (Type $event) $close as (List of U8String) $classes around (List of (Html of event)) $parts
 } (Html of event) {
@@ -78,15 +80,55 @@ core {
   choice of U8String $label among (List of (Struct [$value (Type $item), $name U8String])) $choices chosen (item) $chosen giving (Block [$input item, $result (Type $event)]) $give
 } (Html of event) {
   choices map {_ $value} → values.
-  $label [$class "choice"] [
-    $span [] label,
-    $select [
+  ($select [
+    $ariaLabel label,
+    $value (chosen among values),
+    $onchange (with one of values give)
+  ] (options for choices named by {_ $name})) named label
+}.
+
+# A field with a button that ends it, as Enter does. An address has no letters to correct, and a phone shows its keyboard for one.
+core {
+  field U8String $label with U8String $value typing (Handler of (Type $event)) $type then (event) $submit by U8String $button (like U8String? $hint or nothing) (all of it selected Boolean $isSelected or false) (as an address Boolean $isAddress or false) (with the focus Boolean $takesFocus or true)
+} (Html of event) {
+  $form [$class "field", $onsubmit submit] [
+    $input [
+      $value value,
       $ariaLabel label,
-      $value (chosen among values),
-      $onchange (with one of values give)
-    ] (options for choices named by {_ $name})
+      $placeholder (hint or label),
+      $inputmode (isAddress match [$true {"url"}, $false {nothing}]),
+      $autofocus takesFocus,
+      $autoselect isSelected,
+      $autocomplete "off",
+      $spellcheck (isAddress match [$true {"false"}, $false {nothing}]),
+      $enterkeyhint "done",
+      $oninput type
+    ] [],
+    $button [$type "submit", $class "main"] button
   ]
 }.
+
+# Looks for something among what is below it, while the person writes.
+core {
+  search field U8String $text called U8String $label sending (Block [$input U8String, $result (Type $event)]) $search (like U8String? $hint or nothing) (with the focus Boolean $takesFocus or true)
+} (Html of event) {
+  # Another field for each name, so that the new one gets the caret.
+  $input [
+    $key label,
+    $type "search",
+    $class "search",
+    $value text,
+    $ariaLabel label,
+    $placeholder (hint or label),
+    $autofocus takesFocus,
+    $autocomplete "off",
+    $spellcheck "false",
+    $oninput (with text search)
+  ] []
+}.
+
+# Something to change, beside its name.
+core {(Html of (Type $event)) $field named U8String $label} (Html of event) {$label [$class "choice"] [$span [] label, field]}.
 
 # The box of a task, a cell or a choice, as `ui/editor.js` draws it.
 core {drawn box checked Boolean $isChecked} (Html of Never) {

@@ -20,7 +20,8 @@ import "sheets_view.espuki" only [
   {arrows for _ in _ sending _},
   {button _ of _ shown as _ sending _},
   {wide button _ beside _ sending _},
-  {actions _}
+  {actions _},
+  {search field _ called _ sending _}
 ].
 
 import "json_values.espuki" only [{json from _}].
@@ -272,19 +273,6 @@ core {depths for BlockId? $block having BlockContent? $content in Labels $labels
 
 # --- Callouts and code ---
 
-core {search U8String $text called U8String $name} (Html of AppEvent) {
-  $input [
-    $type "search",
-    $class "search",
-    $value text,
-    $ariaLabel name,
-    $placeholder name,
-    $autofocus true,
-    $oninput (with text {doing (EditorCommand [$searched _])}),
-    $onkeydown ((doing (EditorCommand [$close nothing])) on key "Escape")
-  ] []
-}.
-
 core {
   icon panel for BlockIcon $panel with Preferences $preferences in Labels $labels
 } (Html of AppEvent) {
@@ -307,7 +295,7 @@ core {
     $role "group",
     $ariaLabel (labels $language)
   ] [
-    search (panel $search) called (labels $searchLanguage),
+    search field (panel $search) called (labels $searchLanguage) sending {doing (EditorCommand [$searched _])},
     ((length of found) equals 0) match [$true {$p [$class "quiet"] (labels $noLanguage)}, $false {no html}],
     $ul [] [
       (language (labels $autoLanguage) chosen (now equals nothing) giving nothing for block) when ((panel $search) equals ""),

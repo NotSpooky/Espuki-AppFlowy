@@ -21,7 +21,6 @@ import "icon_picker.espuki" only [
   {icons for _ in _ giving _},
   {icon colors after none _ with _ chosen in _ giving _},
   {emojis for _ in _ in _ giving _},
-  {search field _ called _ sending _},
   {_ with _ and _ removing _ in _ doing _}
 ].
 
@@ -224,30 +223,9 @@ core {name that the person types} (Handler of AppEvent) {with text {AppEvent [$t
 
 core {rename U8String $name in Labels $labels} (Html of AppEvent) {
   sheet (labels $rename) in labels around [
-    $form [$class "field", $onsubmit (AppEvent [$acceptedName nothing])] [
-      $input [
-        $value name,
-        $ariaLabel (labels $pageName),
-        $placeholder (labels $untitled),
-        $autofocus true,
-        # The new name goes in the place of the old one, as in the original.
-        $autoselect true,
-        $oninput (name that the person types)
-      ] [],
-      $button [$type "submit", $class "main"] (labels $save)
-    ]
+    # The new name goes in the place of the old one, as in the original.
+    field (labels $pageName) with name typing (name that the person types) then (AppEvent [$acceptedName nothing]) by (labels $save) like (labels $untitled) all of it selected true
   ]
-}.
-
-core {search field U8String $text called U8String $label} (Html of AppEvent) {
-  $input [
-    $type "search",
-    $class "search",
-    $value text,
-    $ariaLabel label,
-    $placeholder label,
-    $oninput (with text {AppEvent [$searched _]})
-  ] []
 }.
 
 core {picker IconPicker $picker of an icon for Dressed $dressed in App $app} (Html of AppEvent) {
@@ -266,7 +244,7 @@ core {move PageId $page with U8String $search in App $app} (Html of AppEvent) {
     (page can go inside (_) in workspace) and ((lowercase of (name of ((_ of workspace)! $content) in labels)) has the text wanted)
   } → places.
   sheet (labels $movePageTo) in labels around [
-    search field search called (labels $searchPages),
+    search field search called (labels $searchPages) sending {AppEvent [$searched _]} with the focus false,
     actions [
       (action (labels $topOfWorkspace) shown as "⌂" sending (AppEvent [$movedInside nothing])) when (search equals ""),
       group of (places map {
@@ -358,18 +336,7 @@ core {workspaces in App $app} (Html of AppEvent) {
 
 core {name U8String $name of the workspace in Labels $labels} (Html of AppEvent) {
   dialog (labels $renameWorkspace) in labels around [
-    $form [$class "field", $onsubmit (AppEvent [$acceptedName nothing])] [
-      $input [
-        $value name,
-        $ariaLabel (labels $renameWorkspace),
-        $placeholder (labels $workspace),
-        $autofocus true,
-        $autoselect true,
-        $autocomplete "off",
-        $oninput (name that the person types)
-      ] [],
-      $button [$type "submit", $class "main"] (labels $save)
-    ]
+    field (labels $renameWorkspace) with name typing (name that the person types) then (AppEvent [$acceptedName nothing]) by (labels $save) like (labels $workspace) all of it selected true
   ]
 }.
 
@@ -389,18 +356,7 @@ core {FolderQuestion $question in Labels $labels} (Html of AppEvent) {
   question $isMove → isMove.
   dialog (isMove match [$true {labels $moveFolder}, $false {labels $openFolder}]) in labels around [
     ($p [$class "quiet"] (labels $moveFolderHint)) when isMove,
-    $form [$class "field", $onsubmit (AppEvent [$gaveFolder nothing])] [
-      $input [
-        $value (question $path),
-        $ariaLabel (labels $folderPath),
-        $placeholder (labels $folderPath),
-        $autofocus true,
-        $autocomplete "off",
-        $spellcheck "false",
-        $oninput (name that the person types)
-      ] [],
-      $button [$type "submit", $class "main"] (isMove match [$true {labels $move}, $false {labels $open}])
-    ],
+    field (labels $folderPath) with (question $path) typing (name that the person types) then (AppEvent [$gaveFolder nothing]) by (isMove match [$true {labels $move}, $false {labels $open}]) as an address true,
     $button [
       $class "wide",
       $disabled (question $isAsking),

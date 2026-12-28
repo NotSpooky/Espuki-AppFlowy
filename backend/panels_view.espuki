@@ -1,6 +1,6 @@
 # What opens over a database: the menus of fields, rows, groups and views, the filters, the sorts and the calculations.
 # Everything that a person can do with a drag is also here.
-import "icon_picker.espuki" only [{icons for _ in _ giving _}, {search field _ called _ sending _}].
+import "icon_picker.espuki" only [{icons for _ in _ giving _}].
 
 import "optionals" only [{_ or _}, {_ has a value}].
 
@@ -187,17 +187,7 @@ core {
         ] [chip option]
       ]
     }),
-    $form [$class "field", $onsubmit (doing (TableAction [$optionAdded field]))] [
-      $input [
-        $value typed,
-        $ariaLabel (labels $addOption),
-        $placeholder (labels $addOption),
-        $autocomplete "off",
-        $enterkeyhint "done",
-        $oninput (what the person types)
-      ] [],
-      $button [$type "submit", $class "main"] (labels $create)
-    ]
+    field (labels $addOption) with typed typing (what the person types) then (doing (TableAction [$optionAdded field])) by (labels $create) with the focus false
   ]
 }.
 
@@ -308,23 +298,20 @@ core {
         shown match [
           $none {no html},
           $some {
-            $label [$class "choice"] [
-              $span [] (labels $columnWidth),
-              $input [
-                $type "number",
-                $min "60",
-                $max "1200",
-                $step "10",
-                $inputmode "numeric",
-                $value (NaturalNumber of (_ $width)),
-                $onchange (with text {
-                  (NaturalNumber from _) match [
-                    $none {doing (TableAction [$finished nothing])},
-                    $some {setting (SettingsChange [$widened [$field id, $width _]])}
-                  ]
-                })
-              ] []
-            ]
+            ($input [
+              $type "number",
+              $min "60",
+              $max "1200",
+              $step "10",
+              $inputmode "numeric",
+              $value (NaturalNumber of (_ $width)),
+              $onchange (with text {
+                (NaturalNumber from _) match [
+                  $none {doing (TableAction [$finished nothing])},
+                  $some {setting (SettingsChange [$widened [$field id, $width _]])}
+                ]
+              })
+            ] []) named (labels $columnWidth)
           }
         ],
         shown match [
