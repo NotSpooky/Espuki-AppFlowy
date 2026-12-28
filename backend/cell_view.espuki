@@ -5,13 +5,13 @@ import "day_picker_view.espuki" only [{picker of _ seen as _ on _ in _ and _ sen
 
 import "icons.espuki" only [DrawnIcon, ChosenIcon].
 
-import "page_names.espuki" only [Icon].
+import "page_names.espuki" only [Icon, {shown name of _ in _}].
 
 import "sets" only [{_ has _}, {set of _}].
 
 import "optionals" only [{_ or _}, {_ has a value}].
 
-import "texts" only [{_ has the text _}, {lowercase of _}].
+import "texts" only [{_ has the text _}, {lowercase of _}, {trimmed _}].
 
 import "signs.espuki" only [{viewer words in _}, PictureWidget, {drawing of _}].
 
@@ -44,7 +44,7 @@ import "media.espuki" only [FileName, {_ is an image}, {_ is a video or a sound}
 
 import "columns.espuki".
 
-import "conversions.espuki" only [Field, {options of _ in _}, {options of kind _}, {text of _ with _ in _}].
+import "conversions.espuki" only [Field, {options of _ in _}, {options of kind _}].
 
 import "database.espuki" only [{cell of _ and _ in _}, WeekStart, Database, {field _ of _}, {row _ of _}].
 
@@ -63,6 +63,8 @@ import "table_editor.espuki".
 import "html:widgets.espuki" only [{widget _ showing _}].
 
 import "html:html.espuki".
+
+import "arranging.espuki" only [{text of _ in _ of _}].
 
 core {doing TableAction $action} TableEvent {TableEvent [$did action]}.
 
@@ -140,7 +142,7 @@ core {progress of (List of ChecklistItem) $items} U8String {
 # A cell without what writes in it.
 core {shown cell of RowId $row in Column $column of Database $database} (Html of Never) {
   cell of row in column → cell.
-  text of row with ((row row of database)! $times) in column → words.
+  text of row in column of database → words.
   column match [
     [$single, $multiple] {group of ((options of cell in column) map {chip _})},
     $checklist {
@@ -287,7 +289,9 @@ core {
 } (Html of TableEvent) {
   lowercase of typed → wanted.
   options keep {(lowercase of (_ $name)) has the text wanted} → found.
-  (not (typed equals "")) and (not (options any {(_ $name) equals typed})) → isNew.
+  # What the button makes, whose name has no spaces at its ends.
+  trimmed typed → name.
+  (not (name equals "")) and (not (options any {(_ $name) equals name})) → isNew.
   group of [
     $form [$onsubmit (doing (TableAction [$optionMade place]))] [
       $input [
@@ -300,7 +304,7 @@ core {
         $enterkeyhint "done",
         $oninput (what the person types)
       ] [],
-      ($button [$class ["wide", "main"], $type "submit"] ([labels $create, typed] separated by " ")) when isNew
+      ($button [$class ["wide", "main"], $type "submit"] ([labels $create, name] separated by " ")) when isNew
     ],
     $ul [$class "actions"] (found map {
       _ → option.
@@ -478,8 +482,7 @@ core {databases for FieldId $field among (List of NamedDatabase) $databases} (Ht
 core {
   link to RowId $row of Database $other on PageId $page for CellPlace $place linked Boolean $isLinked in Labels $labels
 } (Item of TableEvent) {
-  title of row in other → title.
-  (title equals "") match [$true {labels $untitled}, $false {title}] → name.
+  shown name of (title of row in other) in labels → name.
   $li [$key (U8String of row), $class "option-row"] [
     $button [
       $class ["wide", "chosen" when isLinked],

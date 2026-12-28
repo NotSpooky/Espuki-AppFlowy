@@ -470,7 +470,7 @@ core {places of FieldId $field in DatabaseParts $parts} (List of FieldPlace) {
     _ → view.
     (view $settings) $fields → fields.
     (first of fields where {(_ $field) equals field})! → shown.
-    (item before shown in fields) match [$none {nothing}, $some {_ $field}] → (FieldId?) before.
+    item before field in (fields map {_ $field}) → before.
     FieldPlace [$view (view $id), $after before, $shown shown]
   }
 }.
@@ -669,7 +669,7 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
         $none {nothing},
         $some {
           _ → view.
-          ((item before view in views) match [$none {nothing}, $some {_ $id}]) → (ViewId?) before.
+          item before (moved $view) in (views map {_ $id}) → before.
           views without the view → left.
           (moved $to) match [$none {(View?) of nothing}, $some {view _ in left}] → target.
           ((before equals (moved $from)) and ((target has a value) equals ((moved $to) has a value))) match [

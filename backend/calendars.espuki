@@ -27,6 +27,12 @@ core {place of Day $day in a week from WeekStart $start} Integer {
   ]
 }.
 
+# The first day that a calendar shows: the start of the week with the first day of the month.
+core {first day shown for the month of Day $day in weeks from WeekStart $start} Day {
+  first day of the month of day → first.
+  first moved by (0 minus (place of first in a week from start))!
+}.
+
 core {first day after the month of Day $day} Day {
   # The 28th and four days more are always in the next month.
   first day of the month of ((first day of the month of day) moved by 31)
@@ -37,12 +43,10 @@ core {month before the one of Day $day} Day {first day of the month of ((first d
 # All the days that the calendar of a month shows, from the start of the week with its first day to the end of the one with
 # its last day.
 core {days around the month of Day $day in weeks from WeekStart $start} (List of Day) {
-  first day of the month of day → first.
-  place of first in a week from start → before.
-  (before plus (days from first to (first day after the month of day)))! → used.
+  first day shown for the month of day in weeks from start → shown.
+  days from shown to (first day after the month of day) → used.
   # Whole weeks.
   (((used plus 6)! shared by 7) times 7)! → count.
-  first moved by (0 minus before)! → shown.
   (0 until count) map {shown moved by _}
 }.
 
