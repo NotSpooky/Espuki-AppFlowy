@@ -2,15 +2,21 @@
 
 A workspace app for this computer: a tree of pages, documents made of blocks, and databases as grids, boards and calendars. It is a
 migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with the same features and new code inside.
-The license is the one of the original, AGPL-3.0 (`LICENSE`). The drawings of the buttons in `ui/signs.css` are icons of the original, with
-its license, without their colors, and the logo in the sidebar is the one of AppFlowy (`tools/signs.mjs`). The icons in `ui/icons.svg` are the free set "Core Solid" of
-[Streamline](https://www.streamlinehq.com), as in the original, with the license
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tools/icons.mjs` made them smaller and took their color away.
-The font of the formulas, `ui/fonts/STIXTwoMath-Regular.woff2`, is [STIX Two Math](https://github.com/stipub/stixfonts) with the
-SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
 
-This is a first version, with the workspace, the documents and the databases. [COVERAGE.md](COVERAGE.md) lists the
-features of the original and their state here, what is different on purpose, and which browsers it needs.
+## Licenses
+
+The app has the same license as the original, AGPL-3.0 (`LICENSE`). These files come from others:
+
+- `ui/signs.css` has the button icons of the original, without their colors and under the same license. The logo in the sidebar is
+  AppFlowy's (`tools/signs.mjs`).
+- `ui/icons.svg` has the free set "Core Solid" of [Streamline](https://www.streamlinehq.com), which the original also uses, under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We made the icons smaller and removed their color with
+  `tools/icons.mjs`.
+- `ui/fonts/STIXTwoMath-Regular.woff2`, the font for formulas, is [STIX Two Math](https://github.com/stipub/stixfonts), under the
+  SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
+
+This is a first version, with the workspace, the documents and the databases. In [COVERAGE.md](COVERAGE.md) you can see which
+features of the original are here, what is different on purpose, and which browsers work.
 
 ## Try it in a browser
 
@@ -22,15 +28,17 @@ espuki build backend/browser.espuki appflowy
 ./appflowy
 ```
 
-The first line copies the libraries of `libraries.espuki` to `.espuki`. A new clone needs it once, and again after a change of that file.
+The first command copies the libraries listed in `libraries.espuki` to `.espuki`. Run it once in a new clone, and again when that
+file changes.
 
-It prints an address with a key, which only works on this computer. `New page` adds a document. The `+` beside `Workspace`
-also offers a grid, a board, a calendar, a space, or a file (Markdown, text, HTML, CSV, or a ZIP file of Notion). The pages go to `~/.local/share/espuki-appflowy`, or to the folder in `ESPUKI_APPFLOWY_FOLDER`.
+The app prints an address with a key, which only works on this computer. `New page` adds a document. The `+` beside `Workspace`
+also offers a grid, a board, a calendar, a space, or a file (Markdown, text, HTML, CSV, or a ZIP file of Notion). Your pages are
+saved in `~/.local/share/espuki-appflowy`, or in the folder that you set in `ESPUKI_APPFLOWY_FOLDER`.
 
 ## Open it in its window
 
-You also need Rust and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). A new clone needs
-`espuki library fetch .` first, as above.
+You also need Rust and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). In a new clone, run `espuki
+library fetch .` first, as above.
 
 ```sh
 cd src-tauri
@@ -39,6 +47,6 @@ cargo run --locked
 
 ## Change it
 
-[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) says how the app works and what each file has, and
-[COMMANDS.md](COMMANDS.md) has the commands for tests and measurements. [ESPUKI_NOTES.md](ESPUKI_NOTES.md) lists where
-the language or its tools got in the way.
+[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) explains how the app works and what is in each file, and [COMMANDS.md](COMMANDS.md)
+has the commands for tests and measurements. The problems that we had with the language or its tools are in
+[ESPUKI_NOTES.md](ESPUKI_NOTES.md).
