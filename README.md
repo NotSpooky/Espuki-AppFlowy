@@ -1,26 +1,14 @@
 # AppFlowy in Espuki
 
-A workspace app for this computer: a tree of pages, documents made of blocks, and databases as grids, boards and calendars. It is a
-migration of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) to Espuki, with the same features and new code inside.
+This is a workspace app for your computer. You can organize your notes as a tree of pages, write documents made of blocks, and keep databases
+as grids, boards or calendars.
 
-## Licenses
+It's a version of [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) written in Espuki, with the same features and new code. Not everything
+is ready yet. See [COVERAGE.md](COVERAGE.md) for the state of each feature, the intended differences and the supported browsers.
 
-The app has the same license as the original, AGPL-3.0 (`LICENSE`). These files come from others:
+## Getting started
 
-- `ui/signs.css` has the button icons of the original, without their colors and under the same license. The logo in the sidebar is
-  AppFlowy's (`tools/signs.mjs`).
-- `ui/icons.svg` has the free set "Core Solid" of [Streamline](https://www.streamlinehq.com), which the original also uses, under
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We made the icons smaller and removed their color with
-  `tools/icons.mjs`.
-- `ui/fonts/STIXTwoMath-Regular.woff2`, the font for formulas, is [STIX Two Math](https://github.com/stipub/stixfonts), under the
-  SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
-
-This is a first version, with the workspace, the documents and the databases. In [COVERAGE.md](COVERAGE.md) you can see which
-features of the original are here, what is different on purpose, and which browsers work.
-
-## Try it in a browser
-
-You need the `espuki` compiler and clang.
+You will need the `espuki` compiler and clang. To use the app in your browser:
 
 ```sh
 espuki library fetch .
@@ -28,25 +16,39 @@ espuki build backend/browser.espuki appflowy
 ./appflowy
 ```
 
-The first command copies the libraries listed in `libraries.espuki` to `.espuki`. Run it once in a new clone, and again when that
-file changes.
+Open the address that is printed at the end. It includes a key and only works on your own computer.
 
-The app prints an address with a key, which only works on this computer. `New page` adds a document. The `+` beside `Workspace`
-also offers a grid, a board, a calendar, a space, or a file (Markdown, text, HTML, CSV, or a ZIP file of Notion). Your pages are
-saved in `~/.local/share/espuki-appflowy`, or in the folder that you set in `ESPUKI_APPFLOWY_FOLDER`.
+Click on `New page` to write your first document. For anything else, use the `+` next to `Workspace`: grids, boards, calendars and spaces, or
+files that you want to import (Markdown, text, HTML, CSV, or a ZIP file from Notion).
 
-## Open it in its window
+Your pages are saved in `~/.local/share/espuki-appflowy`. To use another folder, set `ESPUKI_APPFLOWY_FOLDER`.
 
-You also need Rust and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). In a new clone, run `espuki
-library fetch .` first, as above.
+After pulling new changes, run `espuki library fetch .` again if `libraries.espuki` is different.
+
+### Desktop window
+
+To use the app in its own window, you will also need Rust and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). Run
+`espuki library fetch .` first, if you haven't yet, and then:
 
 ```sh
 cd src-tauri
 cargo run --locked
 ```
 
-## Change it
+## Contributing
 
-[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) explains how the app works and what is in each file, and [COMMANDS.md](COMMANDS.md)
-has the commands for tests and measurements. The problems that we had with the language or its tools are in
-[ESPUKI_NOTES.md](ESPUKI_NOTES.md).
+* [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md): how the app works, and the contents of each file
+* [COMMANDS.md](COMMANDS.md): tests and measurements
+* [ESPUKI_NOTES.md](ESPUKI_NOTES.md): problems we have had with the language and its tools
+
+## License
+
+The license is AGPL-3.0, the same as the original (see `LICENSE`). Some files are from other projects:
+
+* The button icons in `ui/signs.css` and the logo in the sidebar are from AppFlowy, with the same license. We removed the colors of the icons.
+  See `tools/signs.mjs`.
+* The icons in `ui/icons.svg` are the free set "Core Solid" by [Streamline](https://www.streamlinehq.com), with the license
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original also uses them. We made them smaller and removed the colors with
+  `tools/icons.mjs`.
+* The font for formulas, `ui/fonts/STIXTwoMath-Regular.woff2`, is [STIX Two Math](https://github.com/stipub/stixfonts), with the SIL Open Font
+  License 1.1 (see `ui/fonts/OFL.txt`).
