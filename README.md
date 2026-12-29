@@ -8,7 +8,7 @@ is ready yet. See [COVERAGE.md](COVERAGE.md) for the state of each feature, the 
 
 ## Getting started
 
-You will need the `espuki` compiler and clang. To use the app in your browser:
+You will need the [`espuki` compiler](https://github.com/NotSpooky/Espuki) and clang. To use the app in your browser:
 
 ```sh
 espuki library fetch .
