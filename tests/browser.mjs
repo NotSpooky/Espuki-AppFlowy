@@ -131,6 +131,8 @@ const tests = {
     await first.click('Dark');
     await first.run("(() => { const field = [...document.querySelectorAll('select')].find((one) => [...one.options].some(({ textContent }) => textContent === 'Lavender')); field.selectedIndex = [...field.options].findIndex(({ textContent }) => textContent === 'Lavender'); field.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await first.press('Escape');
+    // A dialog that closes gives the focus back, so the panel only gets it afterwards.
+    await first.until("document.querySelector('dialog') === null", 'the end of the settings');
     await first.run("document.querySelector('.of-tree').focus()");
     await first.press('ArrowRight');
     const seen = (page) => page.run("[document.documentElement.dataset.theme, document.documentElement.dataset.colors, getComputedStyle(document.documentElement).colorScheme, getComputedStyle(document.querySelector('.app')).backgroundColor, document.querySelector('.tree').getBoundingClientRect().width, document.querySelectorAll('.tree .page-name').length]");
