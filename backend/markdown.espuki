@@ -71,13 +71,13 @@ import "types" only [{_ is _}].
 # A line as it is, how many spaces and tabs it starts with, and the rest with its escapes hidden.
 Struct [$raw U8String, $margin NaturalNumber, $text U8String] → SourceLine.
 
-core {U8String $line without its margin NaturalNumber $margin} U8String {
+The {U8String $line without its margin NaturalNumber $margin} U8String {
   (List of Char) of line → letters.
   leading count of letters while {_ is a space} → spaces.
   U8String of (letters without first ((spaces less than margin) match [$true {spaces}, $false {margin}]))
 }.
 
-core {source line U8String $raw} SourceLine {
+The {source line U8String $raw} SourceLine {
   (List of Char) of raw → letters.
   leading count of letters while {_ is a space} → margin.
   SourceLine [
@@ -88,9 +88,9 @@ core {source line U8String $raw} SourceLine {
 }.
 
 # How many quotes can be inside each other. Nobody writes more, and a file with a line of a million `>` would fill the memory.
-core {most quotes} NaturalNumber {100}.
+The {most quotes} NaturalNumber {100}.
 
-core {U8String $line without quotes that are too deep} U8String {
+The {U8String $line without quotes that are too deep} U8String {
   (List of Char) of line → letters.
   leading count of letters while {(_ equals ">") or (_ is a space)} → end.
   (first end of letters) keep {_ equals ">"} → quotes.
@@ -102,13 +102,13 @@ core {U8String $line without quotes that are too deep} U8String {
   ]
 }.
 
-core {SourceLine $line is empty} Boolean {(line $text) equals ""}.
+The {SourceLine $line is empty} Boolean {(line $text) equals ""}.
 
 # Some blocks, and the place of the first line after them.
 Struct [$blocks (List of BlockTree), $next NaturalNumber] → FoundBlocks.
 
 # The place of the first line, from one on, that does not go on with a block.
-core {
+The {
   end of (List of SourceLine) $lines from NaturalNumber $start until NaturalNumber $end while (Block [$input SourceLine, $result Boolean]) $goesOn
 } NaturalNumber {
   (start at least end) match [
@@ -122,7 +122,7 @@ core {
   ]
 }.
 
-core {
+The {
   blocks of (List of SourceLine) $lines from NaturalNumber $start until NaturalNumber $end after (List of BlockTree) $blocks
 } (List of BlockTree) {
   (start at least end) match [
@@ -134,7 +134,7 @@ core {
   ]
 }.
 
-core {
+The {
   block of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks {
   lines at start → line.
@@ -165,7 +165,7 @@ core {
 
 # --- Code ---
 
-core {
+The {
   code of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks {
   lines at start → line.
@@ -192,7 +192,7 @@ core {
 # --- Formulas ---
 
 # A formula between two `$$`, alone in its lines, or nothing when they are around something else.
-core {
+The {
   formula of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks? {
   lines at start → line.
@@ -236,13 +236,13 @@ core {
 
 # For Markdown only a space, a tab and the end of a line are around a text. The library also takes away the other spaces, such
 # as the one that keeps two words in a line, and here they are letters that the person wrote.
-core {trimmed U8String $text} U8String {U8String of (((List of Char) of text) stripped where {_ is a space})}.
+The {trimmed U8String $text} U8String {U8String of (((List of Char) of text) stripped where {_ is a space})}.
 
 # --- Quotes and callouts ---
 
 # The lines that start with `>` are one quote: its text, and the blocks inside it. With an emoji alone in the first one, it is
 # a callout, as the original writes them.
-core {
+The {
   quote of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks {
   end of lines from start until end while {(_ $text) starts with ">"} → last.
@@ -268,7 +268,7 @@ core {
 }.
 
 # An empty line before other ones is a block without letters, with the others inside it.
-core {TextKind $kind in the lines (List of SourceLine) $lines} BlockTree {
+The {TextKind $kind in the lines (List of SourceLine) $lines} BlockTree {
   blocks of lines from 0 until (length of lines) after [] → blocks.
   ((lines at 0) is empty) match [
     $true {new (kind written with (no text)) around blocks},
@@ -277,7 +277,7 @@ core {TextKind $kind in the lines (List of SourceLine) $lines} BlockTree {
 }.
 
 # Some blocks as one: the text of the first one when it is a paragraph, with the others inside.
-core {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
+The {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
   ((first of blocks) match [$none {nothing}, $some {written part of (_ $content)}]) → (WrittenBlock?) first.
   (first match [$none {false}, $some {(_ $kind) equals paragraph}]) match [
     $true {
@@ -289,13 +289,13 @@ core {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
 
 # --- Tables ---
 
-core {cells in SourceLine $line} (List of U8String) {
+The {cells in SourceLine $line} (List of U8String) {
   trimmed (line $text) → text.
   (text split by "|") without first 1 → parts.
   ((last of parts) equals ("")) match [$true {parts without last 1}, $false {parts}]; map {trimmed _}
 }.
 
-core {SourceLine $line is between a header and its rows} Boolean {
+The {SourceLine $line is between a header and its rows} Boolean {
   cells in line → cells.
   ((length of cells) greater than 0) and (cells all {
     (List of Char) of _ → signs.
@@ -303,7 +303,7 @@ core {SourceLine $line is between a header and its rows} Boolean {
   })
 }.
 
-core {alignment in the cell U8String $cell} Alignment? {
+The {alignment in the cell U8String $cell} Alignment? {
   (cell starts with ":") → isLeft.
   (last of ((List of Char) of cell)) equals (":") → isRight.
   (isLeft and isRight) match [
@@ -317,7 +317,7 @@ core {alignment in the cell U8String $cell} Alignment? {
   ]
 }.
 
-core {
+The {
   table of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks {
   end of lines from start until end while {(_ $text) starts with "|"} → last.
@@ -350,7 +350,7 @@ core {
 
 Struct [$sign U8String, $kind TextKind] → LineStart.
 
-core {line starts} (List of LineStart) {
+The {line starts} (List of LineStart) {
   ((["# ", "## ", "### ", "#### ", "##### ", "###### "] numbered) map {
     LineStart [
       $sign (_ $item),
@@ -367,10 +367,10 @@ core {line starts} (List of LineStart) {
   }))
 }.
 
-core {number at the start of U8String $line} ListNumber? {(line cut at ". ") match [$none {nothing}, $some {list number in (_ $before)}]}.
+The {number at the start of U8String $line} ListNumber? {(line cut at ". ") match [$none {nothing}, $some {list number in (_ $before)}]}.
 
 # A line that is only a sign, as an empty item, has no space after it.
-core {written content of the line U8String $given} BlockContent {
+The {written content of the line U8String $given} BlockContent {
   [given, " "] separated by "" → line.
   first of (line starts) where {line starts with (_ $sign)}; match [
     $some {
@@ -388,7 +388,7 @@ core {written content of the line U8String $given} BlockContent {
 }.
 
 # A formula alone in a cell. The signs of the line are hidden.
-core {formula alone in the line U8String $line} BlockContent? {
+The {formula alone in the line U8String $line} BlockContent? {
   line split by "$$" → parts.
   (((length of parts) equals 3) and (((parts at 0) equals "") and ((parts at 2) equals ""))) match [
     $true {BlockContent [$formula ((parts at 1) with its signs back in code true)]},
@@ -397,7 +397,7 @@ core {formula alone in the line U8String $line} BlockContent? {
 }.
 
 # An image, a file or a page alone in its line. `![` is an image, and the words after an address say what another one is.
-core {block alone in the line U8String $line} BlockContent? {
+The {block alone in the line U8String $line} BlockContent? {
   (line starts with "!") → isImage.
   (link at the start of (isImage match [$true {line without first "!"}, $false {line}])) match [
     $none {nothing},
@@ -464,20 +464,20 @@ core {block alone in the line U8String $line} BlockContent? {
   ]
 }.
 
-core {size in the title U8String $title} NaturalNumber {(NaturalNumber from ((title split by " ") at 0)) or 0}.
+The {size in the title U8String $title} NaturalNumber {(NaturalNumber from ((title split by " ") at 0)) or 0}.
 
-core {file in the address U8String $address} FileName? {
+The {file in the address U8String $address} FileName? {
   (address starts with "files/") match [$true {file name from (address without first "files/")}, $false {nothing}]
 }.
 
-core {image source in U8String $address} ImageSource? {
+The {image source in U8String $address} ImageSource? {
   (file in the address address) match [
     $some {(_ is an image) match [$true {ImageSource [$file _]}, $false {nothing}]},
     $none {(link to address) match [$none {nothing}, $some {ImageSource [$address _]}]}
   ]
 }.
 
-core {content of the line U8String $line} BlockContent {
+The {content of the line U8String $line} BlockContent {
   (["---", "***", "___"] contains line) match [
     $true {divider},
     $false {
@@ -494,7 +494,7 @@ core {content of the line U8String $line} BlockContent {
 }.
 
 # A line with the ones inside it, which start further to the right.
-core {
+The {
   item of (List of SourceLine) $lines at NaturalNumber $start until NaturalNumber $end
 } FoundBlocks {
   lines at start → line.
@@ -514,7 +514,7 @@ core {
 }.
 
 # In a list with numbers, only the first item says one.
-core {(List of BlockTree) $trees with numbers that go on} (List of BlockTree) {
+The {(List of BlockTree) $trees with numbers that go on} (List of BlockTree) {
   trees numbered; map {
     _ → place.
     place $item → tree.
@@ -530,17 +530,17 @@ core {(List of BlockTree) $trees with numbers that go on} (List of BlockTree) {
   }
 }.
 
-core {BlockTree $tree is numbered} Boolean {
+The {BlockTree $tree is numbered} Boolean {
   (written part of (tree $content)) match [$none {false}, $some {(_ $kind) is $numbered}]
 }.
 
 # The blocks of a text in Markdown.
-core {blocks in the markdown U8String $text} (List of BlockTree) {
+The {blocks in the markdown U8String $text} (List of BlockTree) {
   (text with "\r" replaced by "") split by "\n"; map {source line (_ without quotes that are too deep)} → lines.
   blocks of lines from 0 until (length of lines) after []; _ with numbers that go on
 }.
 
 # The blocks of a text without any signs: a paragraph for each line, as the original pastes plain text.
-core {blocks in the plain text U8String $text} (List of BlockTree) {
+The {blocks in the plain text U8String $text} (List of BlockTree) {
   (text with "\r" replaced by "") split by "\n"; map {new (paragraph written with (plain _)) around []}
 }.

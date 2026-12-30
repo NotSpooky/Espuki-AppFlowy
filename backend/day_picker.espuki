@@ -26,7 +26,7 @@ Struct [
   $unread UnreadText?
 ] → PickerSight.
 
-core {new picker sight} PickerSight {PickerSight [$month nothing, $first nothing, $unread nothing]}.
+The {new picker sight} PickerSight {PickerSight [$month nothing, $first nothing, $unread nothing]}.
 
 # What a person does in a picker. A field says what it read in the text, or nothing for a text that is no day or no time.
 Sum [
@@ -48,16 +48,16 @@ Sum [
 
 Struct [$sight PickerSight, $change PickedChange?] → PickerStep.
 
-core {range between Day $one and Day $other} PickedChange {
+The {range between Day $one and Day $other} PickedChange {
   ((days from one to other) less than 0) match [
     $true {PickedChange [$days [$start other, $end one]]},
     $false {PickedChange [$days [$start one, $end other]]}
   ]
 }.
 
-core {day of DateSpot? $spot} Day? {spot match [$none {nothing}, $some {_ $day}]}.
+The {day of DateSpot? $spot} Day? {spot match [$none {nothing}, $some {_ $day}]}.
 
-core {PickerSight $sight on PickedDates $dates after DayAction $action} PickerStep {
+The {PickerSight $sight on PickedDates $dates after DayAction $action} PickerStep {
   sight with [$unread nothing] → ready.
   action match [
     $turned {PickerStep [$sight (sight with [$month _]), $change nothing]},
@@ -124,7 +124,7 @@ core {PickerSight $sight on PickedDates $dates after DayAction $action} PickerSt
 }.
 
 # The dates that the calendar shows. While a person picks a range, that is only its first day.
-core {PickedDates $dates seen as PickerSight $sight} PickedDates {
+The {PickedDates $dates seen as PickerSight $sight} PickedDates {
   (sight $first) match [
     $none {dates},
     $some {
@@ -140,12 +140,12 @@ core {PickedDates $dates seen as PickerSight $sight} PickedDates {
   ]
 }.
 
-core {month of PickerSight $sight on PickedDates $dates at Day $today} Day {
+The {month of PickerSight $sight on PickedDates $dates at Day $today} Day {
   (sight $month) match [$none {(day of (dates $start)) match [$none {today}, $some {_}]}, $some {_}]; first day of the month of _
 }.
 
 # Six weeks, so that every month has the same size: from the start of the week with the first day of the month.
-core {days of the picker for Day $month in weeks from WeekStart $start} (List of Day) {
+The {days of the picker for Day $month in weeks from WeekStart $start} (List of Day) {
   first day shown for the month of month in weeks from start → shown.
   (0 until 42) map {shown moved by _}
 }.
@@ -153,7 +153,7 @@ core {days of the picker for Day $month in weeks from WeekStart $start} (List of
 # How a day of the calendar looks: one of the picked ones, or one between them.
 Sum [$picked Nothing, $between Nothing, $other Nothing] → DayLook.
 
-core {look of Day $day among PickedDates $dates} DayLook {
+The {look of Day $day among PickedDates $dates} DayLook {
   day of (dates $start) → start.
   (dates $isRange) match [$true {day of (dates $end)}, $false {nothing}] → (Day?) end.
   ((start equals day) or (end equals day)) match [

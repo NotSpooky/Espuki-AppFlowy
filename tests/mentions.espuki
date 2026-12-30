@@ -42,13 +42,13 @@ import "tools/outline.espuki".
 
 import "tools/page_use.espuki".
 
-core {page U8String $name} PageId {(page identifier from name)!}.
+The {page U8String $name} PageId {(page identifier from name)!}.
 
 # --- Texts ---
 
-core {named PageId $page} TextStyle {(plain style) with [$mention (Mention [$page page])]}.
+The {named PageId $page} TextStyle {(plain style) with [$mention (Mention [$page page])]}.
 
-core {text cases} (List of Case) {
+The {text cases} (List of Case) {
   mention of (Mention [$page (page "a1")]) → name.
   ((plain "See ") and name) and (plain " now") → text.
   [
@@ -63,7 +63,7 @@ core {text cases} (List of Case) {
 
 # --- Blocks ---
 
-core {place in U8String $address} U8String {
+The {place in U8String $address} U8String {
   (block in the address address) match [
     $none {"nothing"},
     $some {
@@ -78,14 +78,14 @@ core {place in U8String $address} U8String {
   ]
 }.
 
-core {App $app after pasting U8String $text} App {
+The {App $app after pasting U8String $text} App {
   (editor in app)! → editor.
   (editor $selection) or (caret at 0 of (first of ((editor $document) $top))!) → selection.
   app hearing (EditorAction [$pasted [$copy nothing, $page [], $text text, $isPlain false]]) with selection
 }.
 
 # What the page shows for everything that the document names.
-core {names of App $app} U8String {
+The {names of App $app} U8String {
   ((editor in app)! $named) map {
     _ as app names it → named.
     [
@@ -99,7 +99,7 @@ core {names of App $app} U8String {
   }; separated by ", "
 }.
 
-core {places cases} (List of Case) {
+The {places cases} (List of Case) {
   app with the pages ["Open", "Other"] → app.
   (page in (app $shown))! → open.
   app writing "One" → one.
@@ -146,25 +146,25 @@ core {places cases} (List of Case) {
 
 # --- Menus ---
 
-core {items after U8String $letters in App $app} U8String {
+The {items after U8String $letters in App $app} U8String {
   (items of the menu in (app writing letters)) match [$none {"nothing"}, $some {(_ map {_ $name}) separated by ", "}]
 }.
 
 # The app after the person opened a page and came back.
-core {App $app after a look at U8String $name} App {
+The {App $app after a look at U8String $name} App {
   (first of (order of (app $workspace)) where {((page _ in (app $workspace))! $name) equals name})! → visited.
   (app remembering that visited is open) remembering that (page in (app $shown))! is open
 }.
 
 # The text after the first item of the menu.
-core {choice after U8String $letters in App $app} U8String {
+The {choice after U8String $letters in App $app} U8String {
   app writing letters → ready.
   (items of the menu in ready)! at 0 → item.
   (ready choosing (item $gives) at (today)) $app → chosen.
   trimmed (plain text of (trees of ((editor in chosen)! $document)) named by (names in chosen))
 }.
 
-core {menu cases} (List of Case) {
+The {menu cases} (List of Case) {
   app with the pages ["Open", "One", "Two", "Three", "Four", "Five", "Six"] → app.
   [
     it should "offer only pages after [[" giving (items after "[[" in app) as "One, Two, Three, Four, Five",
@@ -193,7 +193,7 @@ core {menu cases} (List of Case) {
 
 # --- Pages in a document ---
 
-core {pages of App $app} U8String {
+The {pages of App $app} U8String {
   app $workspace → workspace.
   [
     "pages: ",
@@ -203,9 +203,9 @@ core {pages of App $app} U8String {
   ] separated by ""
 }.
 
-core {App $app choosing Choice $choice there} App {(app choosing choice at (today)) $app}.
+The {App $app choosing Choice $choice there} App {(app choosing choice at (today)) $app}.
 
-core {App $app with an empty document in U8String $name} App {
+The {App $app with an empty document in U8String $name} App {
   (first of (order of (app $workspace)) where {(name of (page _ in (app $workspace))! in (app $labels)) equals name})! → other.
   app with the file of other having ((whole file of (document of [
     BlockTree [
@@ -216,12 +216,12 @@ core {App $app with an empty document in U8String $name} App {
   ])!) $text) at (today)
 }.
 
-core {App $app after a paste of U8String $copy} App {
+The {App $app after a paste of U8String $copy} App {
   (first of (((editor in app)! $document) $top))! → block.
   app hearing (EditorAction [$pasted [$copy copy, $page [], $text "", $isPlain false]]) with (caret at 0 of block)
 }.
 
-core {block cases} (List of Case) {
+The {block cases} (List of Case) {
   app with the pages ["Open"] → app.
   Choice [
     $newPage (NewPage [$kind (PageKind [$document nothing]), $name "Inside", $isBlock true])
@@ -259,7 +259,7 @@ core {block cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   check (text cases).
   check (places cases).
   check (menu cases).

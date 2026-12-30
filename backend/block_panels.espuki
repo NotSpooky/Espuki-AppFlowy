@@ -88,7 +88,7 @@ Struct [
   $cell BlockId?
 ] → ChosenBlock.
 
-core {chosen BlockId $block in Draft $draft} ChosenBlock? {
+The {chosen BlockId $block in Draft $draft} ChosenBlock? {
   (block of (draft $document)) match [
     $none {nothing},
     $some {
@@ -102,7 +102,7 @@ core {chosen BlockId $block in Draft $draft} ChosenBlock? {
   ]
 }.
 
-core {
+The {
   block menu for ChosenBlock $chosen with the address U8String $address in Labels $labels
 } (Html of AppEvent) {
   chosen $block → block.
@@ -153,7 +153,7 @@ core {
 # --- How blocks look ---
 
 # Up to which level the outline shows headings.
-core {depths for BlockId? $block having BlockContent? $content in Labels $labels} (Html of AppEvent) {
+The {depths for BlockId? $block having BlockContent? $content in Labels $labels} (Html of AppEvent) {
   (content match [$none {nothing}, $some {$outline in _}]) match [
     $none {no html},
     $some {
@@ -172,7 +172,7 @@ core {depths for BlockId? $block having BlockContent? $content in Labels $labels
 
 # --- Callouts and code ---
 
-core {
+The {
   icon panel for BlockIcon $panel with Preferences $preferences in Labels $labels
 } (Html of AppEvent) {
   panel with fields called (labels $changeIcon) as ["panel", "for-block", "icon-panel"] around [
@@ -180,7 +180,7 @@ core {
   ]
 }.
 
-core {
+The {
   languages panel for BlockSearch $panel with U8String? $now chosen in Labels $labels
 } (Html of AppEvent) {
   panel $block → block.
@@ -198,7 +198,7 @@ core {
   ]
 }.
 
-core {
+The {
   language U8String $name chosen Boolean $isChosen giving U8String? $language for BlockId $block
 } (Item of AppEvent) {
   $li [$key name] [
@@ -212,14 +212,14 @@ core {
 
 # --- Tables ---
 
-core {
+The {
   table action U8String $name shown as U8String $icon at BlockId $cell doing TableChange $change
 } (Item of AppEvent) {
   block action name shown as icon doing (EditorCommand [$table [$cell cell, $change change]])
 }.
 
 # What a person can do with the row and the column of a cell.
-core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of AppEvent) {
+The {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of AppEvent) {
   (spot of cell in draft) match [
     $none {no html},
     $some {
@@ -262,7 +262,7 @@ core {table panel for BlockId $cell in Draft $draft and Labels $labels} (Html of
   ]
 }.
 
-core {TableColumn $column narrower} NaturalNumber {
+The {TableColumn $column narrower} NaturalNumber {
   NaturalNumber of (column $width) → width.
   (width greater than 40) match [$true {(width minus 40)!}, $false {0}]
 }.
@@ -270,7 +270,7 @@ core {TableColumn $column narrower} NaturalNumber {
 # --- Images and files ---
 
 # Some widths for an image. A person can also drag its side.
-core {widths for BlockId? $block having BlockContent? $content in Labels $labels} (Html of AppEvent) {
+The {widths for BlockId? $block having BlockContent? $content in Labels $labels} (Html of AppEvent) {
   (content match [$none {nothing}, $some {$image in _}]) match [
     $none {no html},
     $some {
@@ -287,7 +287,7 @@ core {widths for BlockId? $block having BlockContent? $content in Labels $labels
 # @contract picker-widget
 Struct [$name U8String, $busy U8String, $accept U8String, $target MediaTarget] → PickerWidget.
 
-core {
+The {
   picker of an image Boolean $isImage called U8String $name for MediaTarget $target in Labels $labels
 } (Html of Never) {
   widget (url "picker.js") showing (json from (PickerWidget [
@@ -298,7 +298,7 @@ core {
   ]))
 }.
 
-core {button for photos at MediaTarget $target} (Html of AppEvent) {
+The {button for photos at MediaTarget $target} (Html of AppEvent) {
   wide button "Unsplash" beside "🖼" sending (AppEvent [
     $openedDialog (Dialog [
       $photos (PhotoSearch [$target target, $words "", $isAsking false, $photos nothing])
@@ -306,13 +306,13 @@ core {button for photos at MediaTarget $target} (Html of AppEvent) {
   ])
 }.
 
-core {
+The {
   image address U8String $address that is wrong Boolean $isWrong in Labels $labels
 } (Html of AppEvent) {
   address address called (labels $imageAddress) that is wrong isWrong accepted by (labels $embedImage) in labels with the focus false
 }.
 
-core {media panel for MediaPanel $panel in Labels $labels} (Html of AppEvent) {
+The {media panel for MediaPanel $panel in Labels $labels} (Html of AppEvent) {
   panel $isImage → isImage.
   isImage match [$true {labels $image}, $false {labels $file}] → name.
   panel with fields called name as ["panel", "for-block"] around [
@@ -324,7 +324,7 @@ core {media panel for MediaPanel $panel in Labels $labels} (Html of AppEvent) {
 }.
 
 # An image in the list of a gallery, with buttons that move it and take it away.
-core {
+The {
   image ImageSource $source at NaturalNumber $place of BlockId $block in Labels $labels
 } (Item of AppEvent) {
   [labels $imageNumber, U8String of (place plus 1)!] separated by " " → name.
@@ -351,7 +351,7 @@ core {
   ]
 }.
 
-core {panel for GalleryPanel $open in Draft $draft and Labels $labels} (Html of AppEvent) {
+The {panel for GalleryPanel $open in Draft $draft and Labels $labels} (Html of AppEvent) {
   open $block → block.
   ((block of (draft $document)) match [$none {nothing}, $some {$gallery in (_ $content)}]) match [
     $none {no html},
@@ -372,7 +372,7 @@ core {panel for GalleryPanel $open in Draft $draft and Labels $labels} (Html of 
   ]
 }.
 
-core {alignments in Labels $labels} (List of (Struct [$value Alignment?, $sign U8String, $name U8String])) {
+The {alignments in Labels $labels} (List of (Struct [$value Alignment?, $sign U8String, $name U8String])) {
   [
     [$value nothing, $sign "—", $name (labels $alignDefault)],
     [$value (Alignment [$left nothing]), $sign "⊢", $name (labels $alignLeft)],
@@ -381,7 +381,7 @@ core {alignments in Labels $labels} (List of (Struct [$value Alignment?, $sign U
   ]
 }.
 
-core {directions in Labels $labels} (List of (Struct [$value Direction?, $sign U8String, $name U8String])) {
+The {directions in Labels $labels} (List of (Struct [$value Direction?, $sign U8String, $name U8String])) {
   [
     [$value nothing, $sign "A↔", $name (labels $autoDirection)],
     [
@@ -398,7 +398,7 @@ core {directions in Labels $labels} (List of (Struct [$value Direction?, $sign U
 }.
 
 # For one block, or with nothing for the selected ones.
-core {
+The {
   look panel for BlockId? $block having (List of BlockContent) $contents with LookChoices $looks in Labels $labels
 } (Html of AppEvent) {
   contents map {look of _} → now.
@@ -419,7 +419,7 @@ core {
   ]
 }.
 
-core {
+The {
   alignments panel (List of (Alignment?)) $now for (Block [$input Alignment?, $result EditorCommand]) $make in Labels $labels
 } (Html of AppEvent) {
   options called (labels $alignment) among (alignments in labels) chosen now for make

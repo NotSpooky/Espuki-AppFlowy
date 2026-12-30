@@ -8,12 +8,12 @@ import "optionals" only [{_ has a value}].
 import "texts" only [{_ has the text _}, {lowercase of _}].
 
 # These are computed while the program is compiled.
-core {emojis} (List of EmojiChoice) {flattened (emoji groups)}.
+The {emojis} (List of EmojiChoice) {flattened (emoji groups)}.
 
-core {emojis with tones} (Set of U8String) {set of ((emojis) keep {_ $hasTones}; map {_ $emoji})}.
+The {emojis with tones} (Set of U8String) {set of ((emojis) keep {_ $hasTones}; map {_ $emoji})}.
 
 # Whether a text can be an icon: something short that is no letter, digit or sign of a keyboard.
-core {U8String $text is an emoji} Boolean {
+The {U8String $text is an emoji} Boolean {
   (List of Char) of text → letters.
   ((length of letters) greater than 0) and ((length of letters) at most 12) → hasSize.
   hasSize and (letters any {_ greater than "※"}); _ and (letters all {_ greater than "\u{9f}"})
@@ -29,7 +29,7 @@ Sum [
   $dark Nothing
 ] → SkinTone.
 
-core {skin tones} (List of SkinTone) {
+The {skin tones} (List of SkinTone) {
   [
     SkinTone [$light nothing],
     SkinTone [$mediumLight nothing],
@@ -40,7 +40,7 @@ core {skin tones} (List of SkinTone) {
 }.
 
 # The letter that goes after a person or a hand, in the place of the sign that asks for colors.
-core {letter for SkinTone $tone} U8String {
+The {letter for SkinTone $tone} U8String {
   tone match [
     $light {"🏻"},
     $mediumLight {"🏼"},
@@ -51,7 +51,7 @@ core {letter for SkinTone $tone} U8String {
 }.
 
 # An emoji with a skin tone, when it has a skin. The letter goes after the person and before what makes a job of them.
-core {U8String $emoji in SkinTone? $tone} U8String {
+The {U8String $emoji in SkinTone? $tone} U8String {
   ((tone has a value) and ((emojis with tones) has emoji)) match [
     $true {
       (List of Char) of emoji → letters.
@@ -66,7 +66,7 @@ core {U8String $emoji in SkinTone? $tone} U8String {
 # --- Looking for one ---
 
 # The emojis that some letters find, or one by itself.
-core {(List of EmojiChoice) $emojis for U8String $search} (List of EmojiChoice) {
+The {(List of EmojiChoice) $emojis for U8String $search} (List of EmojiChoice) {
   lowercase of search → wanted.
   (search equals "") match [
     $true {emojis},
@@ -75,7 +75,7 @@ core {(List of EmojiChoice) $emojis for U8String $search} (List of EmojiChoice) 
 }.
 
 # The same ones over all the groups. The ones where the letters start a word come first.
-core {emojis for U8String $search} (List of EmojiChoice) {
+The {emojis for U8String $search} (List of EmojiChoice) {
   [" ", lowercase of search] separated by "" → start.
   (emojis) for search → found.
   found map {([" ", _ $words] separated by "") has the text start} → starts.

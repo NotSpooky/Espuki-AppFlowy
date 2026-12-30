@@ -19,18 +19,18 @@ import "../backend/formula_panels.espuki" only [{message of _ in _}].
 import "../backend/labels.espuki" only [{english labels}].
 
 # The part of a drawing between two texts that it has once.
-core {U8String $text between U8String $start and U8String $end} U8String {
+The {U8String $text between U8String $start and U8String $end} U8String {
   (text split by start) without first 1; _ separated by start → after.
   (after split by end) at 0
 }.
 
 # What a page gets for a formula, without what most signs have: no growth and no spaces.
-core {drawing of (Html of Never) $html} U8String {
+The {drawing of (Html of Never) $html} U8String {
   (U8String of (written html)) between "<semantics><mrow>" and "</mrow><annotation" → drawn.
   [" stretchy=\"false\"", " lspace=\"0\"", " rspace=\"0\""] fold from drawn {(_ $accumulated) with (_ $item) replaced by ""}
 }.
 
-core {problem in U8String $tex} U8String {
+The {problem in U8String $tex} U8String {
   (formula in tex) match [
     $succeeded {"none"},
     $failed {
@@ -40,14 +40,14 @@ core {problem in U8String $tex} U8String {
   ]
 }.
 
-core {block of U8String $tex} U8String {
+The {block of U8String $tex} U8String {
   (formula in tex) match [
     $succeeded {drawing of (block with _)},
     $failed {(problem in tex) because "the text of the formula gives the problem again"}
   ]
 }.
 
-core {line of U8String $tex} U8String {
+The {line of U8String $tex} U8String {
   (formula in tex) match [
     $succeeded {drawing of (line with _)},
     $failed {(problem in tex) because "the text of the formula gives the problem again"}
@@ -55,11 +55,11 @@ core {line of U8String $tex} U8String {
 }.
 
 # Only the letters and signs that a formula shows.
-core {signs of U8String $tex} U8String {
+The {signs of U8String $tex} U8String {
   ((block of tex) split by "<") map {(_ split by ">") without first 1; _ separated by ">"}; _ separated by ""
 }.
 
-core {cases for spaces} (List of Case) {
+The {cases for spaces} (List of Case) {
   [
     it should "leave a space around a binary sign and a larger one around a relation" giving (block of "a+b=c") as "<mi>a</mi><mo lspace=\"0.222em\" rspace=\"0.222em\">+</mo><mi>b</mi><mo lspace=\"0.278em\" rspace=\"0.278em\">=</mo><mi>c</mi>",
     it should "see that a sign at the start has one side" giving (block of "-x") as "<mo>−</mo><mi>x</mi>",
@@ -88,7 +88,7 @@ core {cases for spaces} (List of Case) {
   ]
 }.
 
-core {cases for parts} (List of Case) {
+The {cases for parts} (List of Case) {
   [
     it should "put both scripts on a letter in any order" giving ([block of "x_i^2", block of "x^2_i"] separated by " ") as "<msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup> <msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup>",
     it should "take one digit as a script and a whole number as a base" giving (block of "12^34") as "<msup><mn>12</mn><mn>3</mn></msup><mn>4</mn>",
@@ -118,7 +118,7 @@ core {cases for parts} (List of Case) {
   ]
 }.
 
-core {cases for letters and signs} (List of Case) {
+The {cases for letters and signs} (List of Case) {
   [
     it should "take the letters of the alphabets of Unicode, also the older ones" giving (signs of "\\mathbb{RA1}\\mathcal{LA}\\mathfrak{CA}\\mathbf{A1\\Gamma}\\mathsf A\\mathtt A\\boldsymbol\\alpha") as "ℝ𝔸𝟙ℒ𝒜ℭ𝔄𝐀𝟏𝚪𝖠𝙰𝜶",
     it should "draw small Greek letters in italics and capital ones upright" giving (block of "\\gamma\\Gamma\\varGamma") as "<mi>γ</mi><mi mathvariant=\"normal\">Γ</mi><mi>Γ</mi>",
@@ -141,7 +141,7 @@ core {cases for letters and signs} (List of Case) {
   ]
 }.
 
-core {cases for tables} (List of Case) {
+The {cases for tables} (List of Case) {
   [
     it should "draw rows and cells, without an empty row after the last `\\\\`" giving (block of "\\begin{matrix}a&b\\\\c&d\\\\\\end{matrix}") as "<mtable displaystyle=\"false\" scriptlevel=\"0\"><mtr><mtd style=\"padding:0.200em 0.500em 0.200em 0\"><mi>a</mi></mtd><mtd style=\"padding:0.200em 0 0.200em 0.500em\"><mi>b</mi></mtd></mtr><mtr><mtd style=\"padding:0.200em 0.500em 0.200em 0\"><mi>c</mi></mtd><mtd style=\"padding:0.200em 0 0.200em 0.500em\"><mi>d</mi></mtd></mtr></mtable>",
     it should "fill a short row, and draw nothing for a table without rows" giving ([
@@ -157,7 +157,7 @@ core {cases for tables} (List of Case) {
 }.
 
 # What is wrong in a text, after the position of its first character.
-core {cases for problems} (List of Case) {
+The {cases for problems} (List of Case) {
   [
     it should "name a command that it does not have" giving (problem in "a+\\foo b") as "2 Formulas do not have the command `\\foo`.",
     it should "have no macros" giving (problem in "\\newcommand\\x{1}\\x") as "0 Formulas do not have the command `\\newcommand`.",
@@ -184,14 +184,14 @@ core {cases for problems} (List of Case) {
   ]
 }.
 
-core {U8String $text repeated NaturalNumber $count times} U8String {(0 until count) map {text}; separated by ""}.
+The {U8String $text repeated NaturalNumber $count times} U8String {(0 until count) map {text}; separated by ""}.
 
 # Whether a formula with this many groups inside each other draws, or says that they are too many.
-core {depth of U8String $start and U8String $end times NaturalNumber $count} U8String {
+The {depth of U8String $start and U8String $end times NaturalNumber $count} U8String {
   problem in ([start repeated count times, "x", end repeated count times] separated by "")
 }.
 
-core {cases for limits} (List of Case) {
+The {cases for limits} (List of Case) {
   [
     it should "read the longest formula" giving (problem in ("a" repeated 10000 times)) as "none",
     it should "refuse a longer one" giving (problem in ("a" repeated 10001 times)) as "10000 A formula can have 10000 characters.",
@@ -214,20 +214,20 @@ core {cases for limits} (List of Case) {
 }.
 
 # Pieces that fit together in many ways, and in many others that are wrong.
-core {pieces} (List of U8String) {
+The {pieces} (List of U8String) {
   "a|1|+|=|,|(|]|{|}|}|[|^|_|'|&|\\\\|$|%| |é|\\alpha |\\sum|\\int|\\lim|\\sin|\\frac|\\binom|\\sqrt|\\sqrt[|\\hat|\\overbrace|\\overset|\\xrightarrow|\\mathbb|\\text|\\text{|\\textbf{|\\mathrel|\\boxed|\\cancel|\\smash|\\mathclap|\\pmod|\\Set|\\operatorname|\\not|\\color{red}|\\textcolor{red}|\\colorbox{red}|\\hspace{1em}|\\kern1em|\\big(|\\left(|\\left.|\\middle|\\right)|\\right.|\\begin{matrix}|\\begin{matrix*}[r]|\\begin{array}{c|c}|\\begin{cases}|\\begin{aligned}|\\end{matrix}|\\end{matrix*}|\\end{array}|\\end{cases}|\\end{aligned}|\\substack{|\\hline|\\\\[1em]|\\displaystyle|\\large|\\bf|\\over|\\choose|\\limits|\\tag{1}|\\'e|\\quad|\\," split by "|"
 }.
 
-core {random formula NaturalNumber $seed} U8String {
+The {random formula NaturalNumber $seed} U8String {
   chance seed → chance.
   pieces → choices.
   (0 until ((chance below 12) plus 1)!) map {choices at ((chance after (_ plus 1)!) below (length of choices))}; separated by ""
 }.
 
-core {times of U8String $searched in U8String $text} Integer {((Integer of (length of (text split by searched))) minus 1)!}.
+The {times of U8String $searched in U8String $text} Integer {((Integer of (length of (text split by searched))) minus 1)!}.
 
 # Whether a text gives a problem with a place in it, or drawings where each element has its end.
-core {U8String $tex has an answer} Boolean {
+The {U8String $tex has an answer} Boolean {
   (formula in tex) match [
     $failed {(_ $place) at most (length of tex)},
     $succeeded {
@@ -240,12 +240,12 @@ core {U8String $tex has an answer} Boolean {
   ]
 }.
 
-core {cases for random texts} (List of Case) {
+The {cases for random texts} (List of Case) {
   ((NaturalNumber of 0) until 3000) map {random formula (_ times 7919)!}; keep {not (_ has an answer)} → stranger.
   [it should "answer to any text" giving (stranger separated by "\n") as ""]
 }.
 
-core {cases} (List of Case) {
+The {cases} (List of Case) {
   flattened [
     cases for spaces,
     cases for parts,
@@ -257,4 +257,4 @@ core {cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check cases}.
+To {main} Nothing {check cases}.

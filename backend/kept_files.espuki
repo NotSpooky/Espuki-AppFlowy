@@ -11,7 +11,7 @@ import "media.espuki" only [FileName].
 
 import "state.espuki" only [SavedFile].
 
-core {file for SavedFile $file in DataFolder $folder} KeptFile {
+The {file for SavedFile $file in DataFolder $folder} KeptFile {
   file match [
     $workspace {KeptFile [$folder folder, $name "workspace.txt"]},
     $settings {KeptFile [$folder folder, $name "settings.txt"]},
@@ -24,7 +24,7 @@ core {file for SavedFile $file in DataFolder $folder} KeptFile {
 }.
 
 # The files with one value that a workspace has. The one that says that a folder has a workspace is the last one.
-core {own files of a workspace} (List of SavedFile) {
+The {own files of a workspace} (List of SavedFile) {
   [
     SavedFile [$settings nothing],
     SavedFile [$reminders nothing],
@@ -34,7 +34,7 @@ core {own files of a workspace} (List of SavedFile) {
 
 # The name of a page or a row is only letters, digits and `-`, so it is always a file of this folder, and two rows never have the
 # same file, because a `.` is in no name.
-core {file for WrittenFile $file in DataFolder $folder} KeptFile {
+The {file for WrittenFile $file in DataFolder $folder} KeptFile {
   U8String of (file $page) → page.
   (file $row) match [
     $none {["pages/", page, ".txt"]},
@@ -43,17 +43,17 @@ core {file for WrittenFile $file in DataFolder $folder} KeptFile {
   KeptFile [$folder folder, $name (parts separated by "")]
 }.
 
-core {file for media FileName $name in DataFolder $folder} KeptFile {
+The {file for media FileName $name in DataFolder $folder} KeptFile {
   KeptFile [$folder folder, $name (["files", U8String of name] separated by "/")]
 }.
 
 # The fonts of the app are for all the workspaces, so they are beside the first one.
-core {file for font FileName $name in DataFolder $base} KeptFile {KeptFile [$folder base, $name (["fonts", U8String of name] separated by "/")]}.
+The {file for font FileName $name in DataFolder $base} KeptFile {KeptFile [$folder base, $name (["fonts", U8String of name] separated by "/")]}.
 
 # The file that is arriving from the page. Only one can, and another one takes its place.
-core {arriving file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/arriving"]}.
+The {arriving file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/arriving"]}.
 
 # The names of the files that a saved line has. At the next start, the app looks whether something still needs each one.
-core {list of files in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/changed.txt"]}.
+The {list of files in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "files/changed.txt"]}.
 
-core {rows with documents in Database $database} (List of RowId) {(entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key}}.
+The {rows with documents in Database $database} (List of RowId) {(entries of (database $rows)) keep {(_ $value) $hasDocument}; map {_ $key}}.

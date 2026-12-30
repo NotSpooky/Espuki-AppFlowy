@@ -66,9 +66,9 @@ Struct [
 ] → AmountShape.
 
 # The names of some formats, each one with its sign, and the form that they share.
-core {(List of (List of U8String)) $signs shown as AmountShape $shape} (List of (Struct [$key U8String, $value AmountShape])) {signs map {[$key (_ at 0), $value (shape with [$symbol (_ at 1)])]}}.
+The {(List of (List of U8String)) $signs shown as AmountShape $shape} (List of (Struct [$key U8String, $value AmountShape])) {signs map {[$key (_ at 0), $value (shape with [$symbol (_ at 1)])]}}.
 
-core {amount shapes} (Map [$key U8String, $value AmountShape]) {
+The {amount shapes} (Map [$key U8String, $value AmountShape]) {
   AmountShape [$symbol "", $isFirst true, $group ",", $point ".", $isIndian false] → usual.
   (Map [$key U8String, $value AmountShape]) of (flattened [
     [
@@ -107,12 +107,12 @@ core {amount shapes} (Map [$key U8String, $value AmountShape]) {
   ])
 }.
 
-core {name of AmountFormat $format} U8String {format match {U8String of (_ $name)}}.
+The {name of AmountFormat $format} U8String {format match {U8String of (_ $name)}}.
 
 # --- Reading ---
 
 # The digits of an amount and the ones after its point.
-core {amount with U8String $whole and U8String $after below zero Boolean $isNegative} Amount {
+The {amount with U8String $whole and U8String $after below zero Boolean $isNegative} Amount {
   LargeInteger from (whole joined with after) → digits.
   assert (not (digits equals nothing)) because "The parts of an amount are digits.".
   isNegative match [$true {(LargeInteger of 0) minus digits!}, $false {digits!}] → signed.
@@ -122,7 +122,7 @@ core {amount with U8String $whole and U8String $after below zero Boolean $isNega
 # A number at the start of some letters, as `12` or `12.5`, or nothing.
 Struct [$whole U8String, $after U8String, $rest (List of Char)] → ReadNumber.
 
-core {number at the start of (List of Char) $letters} ReadNumber? {
+The {number at the start of (List of Char) $letters} ReadNumber? {
   letters taken while {_ is a digit} → whole.
   ((length of whole) equals 0) match [
     $true {nothing},
@@ -138,7 +138,7 @@ core {number at the start of (List of Char) $letters} ReadNumber? {
 # Every number of a text, in order. A `-` right before a digit is of the number.
 Struct [$isNegative Boolean, $whole U8String, $after U8String] → FoundNumber.
 
-core {numbers in (List of Char) $letters} (List of FoundNumber) {
+The {numbers in (List of Char) $letters} (List of FoundNumber) {
   (first of letters) match [
     $none {[]},
     $some {
@@ -155,13 +155,13 @@ core {numbers in (List of Char) $letters} (List of FoundNumber) {
 }.
 
 # `.5` as `0.5`, and only at the start.
-core {U8String $text with a zero before its point} U8String {
+The {U8String $text with a zero before its point} U8String {
   (List of Char) of text → letters.
   (((length of letters) greater than 1) and (((letters at 0) equals ".") and ((letters at 1) is a digit))) match [$true {"0" joined with text}, $false {text}]
 }.
 
 # The exponent of a text such as `1.5e3`, with the part before it.
-core {scientific U8String $text} Amount? {
+The {scientific U8String $text} Amount? {
   text with "E" replaced by "e"; split by "e" → parts.
   ((length of parts) equals 2) match [
     $false {nothing},
@@ -181,15 +181,15 @@ core {scientific U8String $text} Amount? {
   ]
 }.
 
-core {U8String $text without plus} U8String {
+The {U8String $text without plus} U8String {
   (List of Char) of text → letters.
   ((first of letters) equals "+") match [$true {U8String of (letters without first 1)}, $false {text}]
 }.
 
-core {ten} LargeInteger {LargeInteger of 10}.
+The {ten} LargeInteger {LargeInteger of 10}.
 
 # The amount times ten to a power.
-core {Amount $amount moved by Integer $power places} Amount {
+The {Amount $amount moved by Integer $power places} Amount {
   ((Integer of (amount $places))! minus power)! → places.
   (places less than 0) match [
     $true {
@@ -202,7 +202,7 @@ core {Amount $amount moved by Integer $power places} Amount {
 
 # The amount that a text says in a column with a form, or nothing. In a plain column it is the first number of the text.
 # With a currency, all the digits count, because `99,999` has a sign between them.
-core {amount in U8String $text as AmountFormat $format} Amount? {
+The {amount in U8String $text as AmountFormat $format} Amount? {
   text with a zero before its point → filled.
   numbers in ((List of Char) of filled) → found.
   ((length of found) equals 0) match [
@@ -232,7 +232,7 @@ core {amount in U8String $text as AmountFormat $format} Amount? {
 # --- Showing ---
 
 # The digits in groups: the last three, and then groups of three, or of two in India.
-core {(List of Char) $digits in groups of NaturalNumber $size} (List of U8String) {
+The {(List of Char) $digits in groups of NaturalNumber $size} (List of U8String) {
   ((length of digits) at most size) match [
     $true {[U8String of digits]},
     $false {
@@ -241,7 +241,7 @@ core {(List of Char) $digits in groups of NaturalNumber $size} (List of U8String
   ]
 }.
 
-core {U8String $whole grouped as AmountShape $shape} U8String {
+The {U8String $whole grouped as AmountShape $shape} U8String {
   (List of Char) of whole → digits.
   ((length of digits) at most 3) match [
     $true {whole},
@@ -255,7 +255,7 @@ core {U8String $whole grouped as AmountShape $shape} U8String {
 # The digits before and after the point, without the sign.
 Struct [$whole U8String, $after U8String] → AmountDigits.
 
-core {digits of Amount $amount} AmountDigits {
+The {digits of Amount $amount} AmountDigits {
   (List of Char) of (U8String of (absolute value of (amount $digits))) → digits.
   amount $places → places.
   ((length of digits) greater than places) match [
@@ -270,10 +270,10 @@ core {digits of Amount $amount} AmountDigits {
   ]
 }.
 
-core {Amount $amount is below zero} Boolean {(amount $digits) less than 0}.
+The {Amount $amount is below zero} Boolean {(amount $digits) less than 0}.
 
 # The amount without a form, as a file or a field to write has it.
-core {plain text of Amount $amount} U8String {
+The {plain text of Amount $amount} U8String {
   digits of amount → digits.
   (amount is below zero) match [$true {"-"}, $false {""}] → sign.
   ((digits $after) equals "") match [
@@ -282,7 +282,7 @@ core {plain text of Amount $amount} U8String {
   ]
 }.
 
-core {Amount $amount as AmountFormat $format} U8String {
+The {Amount $amount as AmountFormat $format} U8String {
   ((amount shapes) at (name of format)) match [
     $none {plain text of amount},
     $some {
@@ -301,13 +301,13 @@ core {Amount $amount as AmountFormat $format} U8String {
 
 # --- Computing ---
 
-core {largest places of (List of Amount) $amounts} NaturalNumber {(maximum of (amounts map {_ $places})) or 0}.
+The {largest places of (List of Amount) $amounts} NaturalNumber {(maximum of (amounts map {_ $places})) or 0}.
 
 # The digits of an amount when it has more places after the point, so that amounts can be compared and added.
-core {digits of Amount $amount with NaturalNumber $places places} LargeInteger {(amount $digits) times ((ten) to the power (places minus (amount $places))!)}.
+The {digits of Amount $amount with NaturalNumber $places places} LargeInteger {(amount $digits) times ((ten) to the power (places minus (amount $places))!)}.
 
 # Whether an amount is less than another one, the same or more: -1, 0 or 1.
-core {order of Amount $first and Amount $second} Integer {
+The {order of Amount $first and Amount $second} Integer {
   largest places of [first, second] → places.
   digits of first with places places → one.
   digits of second with places places → two.
@@ -315,7 +315,7 @@ core {order of Amount $first and Amount $second} Integer {
 }.
 
 # A quotient with two decimals, rounded to the nearest one and away from zero in the middle.
-core {
+The {
   LargeInteger $digits with NaturalNumber $places places shared by NaturalNumber $count
 } Amount {
   digits times 100 → scaled.
@@ -327,7 +327,7 @@ core {
 }.
 
 # Every format, in the order in which the original offers them.
-core {amount formats} (List of AmountFormat) {
+The {amount formats} (List of AmountFormat) {
   [
     AmountFormat [$plain nothing],
     AmountFormat [$percent nothing],

@@ -149,24 +149,24 @@ import "page_names.espuki" only [{words for _ in _}].
 
 import "lists.espuki" only [{rest of _}].
 
-core {workspace file} SavedFile {SavedFile [$workspace nothing]}.
+The {workspace file} SavedFile {SavedFile [$workspace nothing]}.
 
-core {settings file} SavedFile {SavedFile [$settings nothing]}.
+The {settings file} SavedFile {SavedFile [$settings nothing]}.
 
-core {reminders file} SavedFile {SavedFile [$reminders nothing]}.
+The {reminders file} SavedFile {SavedFile [$reminders nothing]}.
 
-core {no reminders} (List of Reminder) {[]}.
+The {no reminders} (List of Reminder) {[]}.
 
 # --- Names ---
 
-core {names from the bytes (List of (Bounded [$minimum 0, $maximum 255])) $bytes} Names {names from (hexadecimal text of bytes)}.
+The {names from the bytes (List of (Bounded [$minimum 0, $maximum 255])) $bytes} Names {names from (hexadecimal text of bytes)}.
 
 # --- Tasks ---
 
-core {done App $app} (Result of App or U8String) {[$succeeded app]}.
+The {done App $app} (Result of App or U8String) {[$succeeded app]}.
 
 # The text of the file of a page, or why there is none.
-core {text of a page in FileContent $content} (Result of U8String or U8String) {
+The {text of a page in FileContent $content} (Result of U8String or U8String) {
   content match [
     $missing {[$failed "The file of the page is not there."]},
     $problem {[$failed _]},
@@ -174,7 +174,7 @@ core {text of a page in FileContent $content} (Result of U8String or U8String) {
   ]
 }.
 
-core {
+The {
   App $app with the file of PageId $page having FileContent $content at Moment $now
 } App {
   (text of a page in content) match [
@@ -183,7 +183,7 @@ core {
   ]
 }.
 
-core {App $app with the document of RowPage $row having FileContent $content} App {
+The {App $app with the document of RowPage $row having FileContent $content} App {
   content match [
     $missing {app with the document of row having nothing},
     $problem {app without the document of row because _},
@@ -196,7 +196,7 @@ Struct [$text U8String, $rows (List of RowId), $names Names] → CopiedFile.
 
 # The copy of a file, or why there is none. Blocks get names of their own, and rows keep theirs, because a link to a row also
 # has the page of its database.
-core {copy of the file FileContent $content for CopiedPage $copied with Names $names} (Result of CopiedFile or U8String) {
+The {copy of the file FileContent $content for CopiedPage $copied with Names $names} (Result of CopiedFile or U8String) {
   text of a page in content; then {
     _ → text.
     (page in the file text) match [
@@ -227,14 +227,14 @@ core {copy of the file FileContent $content for CopiedPage $copied with Names $n
   }
 }.
 
-core {names for the copy PageId $copy} Names {names from (U8String of copy)}.
+The {names for the copy PageId $copy} Names {names from (U8String of copy)}.
 
-core {RowId $row of the page PageId $page} RowPage {RowPage [$page page, $row row]}.
+The {RowId $row of the page PageId $page} RowPage {RowPage [$page page, $row row]}.
 
-core {FileContent $content is missing} Boolean {content match [$missing {true}, [$text, $problem] {false}]}.
+The {FileContent $content is missing} Boolean {content match [$missing {true}, [$text, $problem] {false}]}.
 
 # Reads the files that the open page misses, one after another. Each one is known after that, also when nobody can read it, so this ends.
-shell {App $app reading what it misses in DataFolder $folder at Moment $now} App {
+To {App $app reading what it misses in DataFolder $folder at Moment $now} App {
   (first missing file of app) match [
     $none {app},
     $some {
@@ -247,7 +247,7 @@ shell {App $app reading what it misses in DataFolder $folder at Moment $now} App
 
 # Copies the documents of some rows, one after another, until one fails. A row can say that it has one that is not there,
 # when the app stopped right before it saved it.
-shell {
+To {
   App $app copying the rows (List of RowId) $rows for CopiedPage $copied with Names $names in DataFolder $folder at Moment $now
 } (Result of App or U8String) {
   (first of rows) match [
@@ -271,7 +271,7 @@ shell {
   ]
 }.
 
-shell {
+To {
   App $app copying (List of CopiedPage) $pages in DataFolder $folder at Moment $now
 } (Result of App or U8String) {
   for each of pages starting with app until a failure of U8String do {
@@ -288,7 +288,7 @@ shell {
   }
 }.
 
-shell {
+To {
   App $app doing Task $task in Home $home on (Page of AppEvent) $browser at Moment $now
 } (Result of App or U8String) {
   home $folder → folder.
@@ -428,53 +428,53 @@ shell {
   ]
 }.
 
-core {folder answer DesktopAnswer $answer} AppEvent {AppEvent [$gotFolder answer]}.
+The {folder answer DesktopAnswer $answer} AppEvent {AppEvent [$gotFolder answer]}.
 
 # Where a file is that the page wants: in the open workspace, or beside all of them when it is a font.
-core {place of FileName $file in DataFolder $folder or Home $home} KeptFile {
+The {place of FileName $file in DataFolder $folder or Home $home} KeptFile {
   (file is a font) match [
     $true {file for font file in (home $base)},
     $false {file for media file in folder}
   ]
 }.
 
-core {path of fonts in Home $home} U8String {[U8String of (home $base), "fonts"] separated by "/"}.
+The {path of fonts in Home $home} U8String {[U8String of (home $base), "fonts"] separated by "/"}.
 
 # The access key for Unsplash is beside the workspaces, in a file that only the person can read.
-core {key file in Home $home} KeptFile {KeptFile [$folder (home $base), $name "unsplash.txt"]}.
+The {key file in Home $home} KeptFile {KeptFile [$folder (home $base), $name "unsplash.txt"]}.
 
-core {letters of the secret RequestSecret $key} U8String {U8String of key}.
+The {letters of the secret RequestSecret $key} U8String {U8String of key}.
 
-core {text in FileContent $content} U8String {content match [[$missing, $problem] {""}, $text {_}]}.
+The {text in FileContent $content} U8String {content match [[$missing, $problem] {""}, $text {_}]}.
 
 # The report of a failure shows what the functions receive, so the key is hidden before the ones that use it.
-shell {kept key in Home $home} RequestSecret? {
+To {kept key in Home $home} RequestSecret? {
   text in (content of (key file in home)) → written.
   hide (letters of the key in written) in error messages.
   key written from its file
 }.
 
-core {site event SiteNews $news} AppEvent {AppEvent [$gotNews news]}.
+The {site event SiteNews $news} AppEvent {AppEvent [$gotNews news]}.
 
-core {network of Home $home} SiteNetwork {home $network}.
+The {network of Home $home} SiteNetwork {home $network}.
 
-core {desktop of Home $home} (Queue of DesktopWish) {home $desktop}.
+The {desktop of Home $home} (Queue of DesktopWish) {home $desktop}.
 
-core {file to keep (Struct [$file FileName, $bytes (byte list)]) $given} FileName {given $file}.
+The {file to keep (Struct [$file FileName, $bytes (byte list)]) $given} FileName {given $file}.
 
-core {bytes to keep (Struct [$file FileName, $bytes (byte list)]) $given} (byte list) {given $bytes}.
+The {bytes to keep (Struct [$file FileName, $bytes (byte list)]) $given} (byte list) {given $bytes}.
 
-core {page of PageSpot $spot} PageId {spot $page}.
+The {page of PageSpot $spot} PageId {spot $page}.
 
-core {row of DocumentSpot $spot} RowPage {spot $row}.
+The {row of DocumentSpot $spot} RowPage {spot $row}.
 
-core {file of BlockPlace $place} WrittenFile {WrittenFile [$page (place $page), $row (place $row)]}.
+The {file of BlockPlace $place} WrittenFile {WrittenFile [$page (place $page), $row (place $row)]}.
 
-core {file of PageSpot $spot} WrittenFile {file of (spot $page)}.
+The {file of PageSpot $spot} WrittenFile {file of (spot $page)}.
 
-core {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
+The {App $app at the block of DocumentSpot $spot} App {(spot $block) match [$none {app}, $some {app at _ of its document}]}.
 
-core {what (Result of FileRange) $read has} FileRange? {
+The {what (Result of FileRange) $read has} FileRange? {
   read match [
     $failed {nothing because "the page shows a file that it cannot have as missing"},
     $succeeded {_}
@@ -483,15 +483,15 @@ core {what (Result of FileRange) $read has} FileRange? {
 
 # --- Images and files ---
 
-core {lines of (List of FileName) $files} U8String {(files map {[U8String of _, "\n"] separated by ""}) separated by ""}.
+The {lines of (List of FileName) $files} U8String {(files map {[U8String of _, "\n"] separated by ""}) separated by ""}.
 
-shell {note the files (List of FileName) $files in DataFolder $folder} (Result of Nothing or U8String) {
+To {note the files (List of FileName) $files in DataFolder $folder} (Result of Nothing or U8String) {
   (first of files) match [$none {saved}, $some {add (lines of files) to (list of files in folder)}]
 }.
 
-core {only (Type $item) $value} (List of item) {[value]}.
+The {only (Type $item) $value} (List of item) {[value]}.
 
-core {files in the saves (List of Save) $saves} (List of FileName) {flattened (saves map {files in the text (_ $text)})}.
+The {files in the saves (List of Save) $saves} (List of FileName) {flattened (saves map {files in the text (_ $text)})}.
 
 # The files that the app still has to find in something, and what it has to read for that. The rows of a page with a
 # database come after the page.
@@ -503,7 +503,7 @@ Struct [
   $isBroken Boolean
 ] → FileSearch.
 
-core {search for (List of FileName) $files in Workspace $workspace} FileSearch {
+The {search for (List of FileName) $files in Workspace $workspace} FileSearch {
   files in the workspace workspace → named.
   pages in the trash of workspace → trashed.
   FileSearch [
@@ -514,7 +514,7 @@ core {search for (List of FileName) $files in Workspace $workspace} FileSearch {
   ]
 }.
 
-core {files in the list FileContent $content} (List of FileName) {
+The {files in the list FileContent $content} (List of FileName) {
   content match [
     [$missing, $problem] {[]},
     $text {
@@ -526,10 +526,10 @@ core {files in the list FileContent $content} (List of FileName) {
   ]
 }.
 
-core {FileSearch $search without (List of FileName) $found} FileSearch {search with [$files ((search $files) keep {not (found contains _)})]}.
+The {FileSearch $search without (List of FileName) $found} FileSearch {search with [$files ((search $files) keep {not (found contains _)})]}.
 
 # What is left after a file.
-core {FileSearch $search after FileContent $content of PageId $page} FileSearch {
+The {FileSearch $search after FileContent $content of PageId $page} FileSearch {
   search with [$pages ((search $pages) without first 1)] → rest.
   content match [
     $missing {rest},
@@ -552,13 +552,13 @@ core {FileSearch $search after FileContent $content of PageId $page} FileSearch 
   ]
 }.
 
-core {FileSearch $search after the row FileContent $content} FileSearch {
+The {FileSearch $search after the row FileContent $content} FileSearch {
   search with [$rows ((search $rows) without first 1)] → rest.
   content match [$missing {rest}, $problem {search broken}, $text {rest after the document _}]
 }.
 
 # Only a document that has one of the names needs a closer look.
-core {FileSearch $search after the document U8String $text} FileSearch {
+The {FileSearch $search after the document U8String $text} FileSearch {
   ((files in the text text) any {(search $files) contains _}) match [
     $false {search},
     $true {
@@ -567,23 +567,23 @@ core {FileSearch $search after the document U8String $text} FileSearch {
   ]
 }.
 
-core {FileSearch $search broken} FileSearch {search with [$isBroken true]}.
+The {FileSearch $search broken} FileSearch {search with [$isBroken true]}.
 
-core {FileSearch $search is over} Boolean {
+The {FileSearch $search is over} Boolean {
   ((length of (search $pages)) equals 0) and ((length of (search $rows)) equals 0) → isEmpty.
   (isEmpty or (search $isBroken)) or ((length of (search $files)) equals 0)
 }.
 
-core {next row of FileSearch $search} RowPage? {first of (search $rows)}.
+The {next row of FileSearch $search} RowPage? {first of (search $rows)}.
 
-core {next page of FileSearch $search} PageId {(first of (search $pages))!}.
+The {next page of FileSearch $search} PageId {(first of (search $pages))!}.
 
-core {files that FileSearch $search did not find} (List of FileName) {(search $isBroken) match [$true {[]}, $false {search $files}]}.
+The {files that FileSearch $search did not find} (List of FileName) {(search $isBroken) match [$true {[]}, $false {search $files}]}.
 
-core {FileSearch $search found out} Boolean {not (search $isBroken)}.
+The {FileSearch $search found out} Boolean {not (search $isBroken)}.
 
 # Reads one file after another, until every name was found or nothing is left to read.
-shell {end of FileSearch $search in DataFolder $folder} FileSearch {
+To {end of FileSearch $search in DataFolder $folder} FileSearch {
   (search is over) match [
     $true {search},
     $false {
@@ -600,11 +600,11 @@ shell {end of FileSearch $search in DataFolder $folder} FileSearch {
   ]
 }.
 
-core {(List of FileName) $files are none} Boolean {(length of files) equals 0}.
+The {(List of FileName) $files are none} Boolean {(length of files) equals 0}.
 
 # Deletes the files that changed places since the last start and that nothing needs now. This happens before a page opens, when
 # no undo or copy can need one.
-shell {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
+To {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
   # The parts of a file that was arriving when the app stopped.
   clean (arriving file in folder).
   files in the list (content of (list of files in folder)) → changed.
@@ -619,18 +619,18 @@ shell {clean the files of Workspace $workspace in DataFolder $folder} Nothing {
 }.
 
 # How long a line waits until the app looks whether it is time to flush it.
-core {time before a flush} NaturalNumber {1000}.
+The {time before a flush} NaturalNumber {1000}.
 
-core {flushing} AppEvent {AppEvent [$flushed nothing]}.
+The {flushing} AppEvent {AppEvent [$flushed nothing]}.
 
-core {waited} AppEvent {AppEvent [$waited nothing]}.
+The {waited} AppEvent {AppEvent [$waited nothing]}.
 
-shell {flush all of (List of SavedFile) $files in DataFolder $folder} (Result of Nothing or U8String) {
+To {flush all of (List of SavedFile) $files in DataFolder $folder} (Result of Nothing or U8String) {
   for each of files starting with (nothing) until a failure of U8String do {flush (file for (_ $item) in folder)}
 }.
 
 # The rows with documents of a page that goes away. Nobody can read the ones of a damaged file, and they stay.
-core {rows of the page PageId $page in FileContent $content} (List of RowPage) {
+The {rows of the page PageId $page in FileContent $content} (List of RowPage) {
   content match [
     [$missing, $problem] {[]},
     $text {
@@ -643,7 +643,7 @@ core {rows of the page PageId $page in FileContent $content} (List of RowPage) {
 }.
 
 # Deletes the files of pages that the workspace does not have any more. One that stays there does no harm.
-shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
+To {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
   for each of pages do {
     _ → page.
     file for (file of page) in folder → file.
@@ -652,9 +652,9 @@ shell {forget the pages (List of PageId) $pages in DataFolder $folder} Nothing {
   }
 }.
 
-core {warning U8String $problem} U8String {["A file that nothing needs is still there. ", problem] separated by ""}.
+The {warning U8String $problem} U8String {["A file that nothing needs is still there. ", problem] separated by ""}.
 
-shell {
+To {
   App $app doing all of (List of Task) $tasks in Home $home on (Page of AppEvent) $page at Moment $now
 } (Result of App or U8String) {
   for each of tasks starting with app until a failure of U8String do {
@@ -663,7 +663,7 @@ shell {
   }
 }.
 
-core {folder of SavedFile $file in Home $home} DataFolder {
+The {folder of SavedFile $file in Home $home} DataFolder {
   file match [
     [$workspaces, $preferences, $words] {home $base},
     [$workspace, $settings, $reminders, $written] {home $folder}
@@ -671,7 +671,7 @@ core {folder of SavedFile $file in Home $home} DataFolder {
 }.
 
 # Puts some texts on the disk, one after another, until one fails. The files that they name are noted before that, so that none gets lost.
-shell {keep all of (List of Save) $saves in Home $home} (Result of Nothing or U8String) {
+To {keep all of (List of Save) $saves in Home $home} (Result of Nothing or U8String) {
   note the files (files in the saves saves) in (home $folder); then {
     for each of saves starting with (nothing) until a failure of U8String do {
       _ $item → next.
@@ -683,13 +683,13 @@ shell {keep all of (List of Save) $saves in Home $home} (Result of Nothing or U8
 
 # --- Events ---
 
-core {trying again} AppEvent {AppEvent [$triedAgain nothing]}.
+The {trying again} AppEvent {AppEvent [$triedAgain nothing]}.
 
 # The time between two attempts to save after one failed.
-core {time to try again} NaturalNumber {5000}.
+The {time to try again} NaturalNumber {5000}.
 
 # The app after a save failed. Everything stays in the state, and the app tries again by itself.
-shell {App $app waiting to save because U8String $problem on (Page of AppEvent) $page} App {
+To {App $app waiting to save because U8String $problem on (Page of AppEvent) $page} App {
   async {
     wait (time to try again) milliseconds.
     send (trying again) to page.
@@ -698,11 +698,11 @@ shell {App $app waiting to save because U8String $problem on (Page of AppEvent) 
 }.
 
 # The files of some saves that a search reads.
-core {files with texts in (List of Save) $saves} (List of WrittenFile) {values in (saves map {$written in (_ $file)})}.
+The {files with texts in (List of Save) $saves} (List of WrittenFile) {values in (saves map {$written in (_ $file)})}.
 
 # Does a step: its first tasks, the saves and its last tasks. When one of the first tasks fails, the app is the one of
 # before the event, so the workspace never names a page without a file.
-shell {
+To {
   App $before then Step $step in Home $home on (Page of AppEvent) $page at Moment $now
 } App {
   ((step $app) doing all of (step $before) in home on page at now) match [
@@ -732,18 +732,18 @@ shell {
 # --- Files with one value ---
 
 # What a file with one value had, and what the person should know about it.
-core {Found of Type $value} Type {Struct [$value value, $notice U8String?]}.
+The {Found of Type $value} Type {Struct [$value value, $notice U8String?]}.
 
-core {found (Type $value) $here} (Found of value) {(Found of value) [$value here, $notice nothing]}.
+The {found (Type $value) $here} (Found of value) {(Found of value) [$value here, $notice nothing]}.
 
 # The usual value beside a file that the app put away.
-core {
+The {
   usual (Type $value) $usual telling U8String $notice about KeptFile $damaged with U8String $problem
 } (Found of value) {
   (Found of value) [$value usual, $notice ([notice, damaged $name, problem] separated by " ")]
 }.
 
-core {value in FileContent $content as U8String $what or (Type $value) $usual} (Result of value or U8String) {
+The {value in FileContent $content as U8String $what or (Type $value) $usual} (Result of value or U8String) {
   content match [
     $missing {[$succeeded usual]},
     $problem {[$failed _]},
@@ -751,14 +751,14 @@ core {value in FileContent $content as U8String $what or (Type $value) $usual} (
   ]
 }.
 
-core {file for the damaged KeptFile $file of U8String $what at Moment $now} KeptFile {
+The {file for the damaged KeptFile $file of U8String $what at Moment $now} KeptFile {
   file with [
     $name ([what, "-damaged-", U8String of (now $milliseconds), ".txt"] separated by "")
   ]
 }.
 
 # A file that the app cannot read stays beside the new one with another name, and the person learns it.
-shell {
+To {
   value of KeptFile $file as U8String $what or (Type $value) $usual at Moment $now telling U8String $notice
 } (Result of (Found of value) or U8String) {
   (value in (content of file) as what or usual) match [
@@ -775,20 +775,20 @@ shell {
 }.
 
 # The same for the files of the device, without which the app does not start.
-shell {
+To {
   own value of KeptFile $file as U8String $what or (Type $value) $usual at Moment $now telling U8String $notice
 } (Found of value) {
   (value of file as what or usual at now telling notice) match [$failed {throw _}, $succeeded {_}]
 }.
 
-core {device file SavedFile $file of Home $home} KeptFile {file for file in (home $base)}.
+The {device file SavedFile $file of Home $home} KeptFile {file for file in (home $base)}.
 
-core {(List of (U8String?)) $notices in one} U8String? {
+The {(List of (U8String?)) $notices in one} U8String? {
   values in notices → texts.
   ((length of texts) equals 0) match [$true {nothing}, $false {texts separated by " "}]
 }.
 
-core {
+The {
   device in DataFolder $base of (Found of KnownWorkspaces) $known and (Found of Preferences) $preferences and (Found of (LanguageWords?)) $words
 } (Found of Device) {
   (Found of Device) [
@@ -801,10 +801,10 @@ core {
   ]
 }.
 
-core {labels of the words (Found of (LanguageWords?)) $words} Labels {labels of (words $value)}.
+The {labels of the words (Found of (LanguageWords?)) $words} Labels {labels of (words $value)}.
 
 # What the person has on the device beside their pages.
-shell {device of Home $home at Moment $now} (Found of Device) {
+To {device of Home $home at Moment $now} (Found of Device) {
   own value of (device file (SavedFile [$words nothing]) of home) as "words" or (no words) at now telling ((english labels) $damagedPreferences) → words.
   labels of the words words → labels.
   own value of (device file (SavedFile [$preferences nothing]) of home) as "preferences" or (no preferences) at now telling (labels $damagedPreferences) → preferences.
@@ -815,7 +815,7 @@ shell {device of Home $home at Moment $now} (Found of Device) {
 # What the folder has when the app starts.
 Sum [$new Nothing, $old (Kept of Workspace), $refused U8String] → FolderContent.
 
-core {folder with the workspace FileContent $content} FolderContent {
+The {folder with the workspace FileContent $content} FolderContent {
   content match [
     $missing {FolderContent [$new nothing]},
     $problem {FolderContent [$refused _]},
@@ -825,9 +825,9 @@ core {folder with the workspace FileContent $content} FolderContent {
   ]
 }.
 
-core {Step $step telling U8String $notice} Step {step with [$app ((step $app) telling notice)]}.
+The {Step $step telling U8String $notice} Step {step with [$app ((step $app) telling notice)]}.
 
-core {
+The {
   step for (Kept of Workspace) $kept and (Found of Settings) $settings and (Found of (List of Reminder)) $reminders with Names $names of Device $device
 } Step {
   app with kept and (settings $value) and (reminders $value) and names of device → step.
@@ -835,12 +835,12 @@ core {
   notice match [$none {step}, $some {step telling _}]
 }.
 
-core {labels of Device $device} Labels {labels of (device $words)}.
+The {labels of Device $device} Labels {labels of (device $words)}.
 
-core {workspace of (Kept of Workspace) $kept} Workspace {kept $value}.
+The {workspace of (Kept of Workspace) $kept} Workspace {kept $value}.
 
 # The step that opens a workspace.
-shell {
+To {
   opening (Kept of Workspace) $kept in DataFolder $folder with Names $names of Device $device at Moment $now
 } (Result of Step or U8String) {
   (value of (file for (settings file) in folder) as "settings" or (first settings) at now telling ((labels of device) $damagedSettings)) match [
@@ -855,9 +855,9 @@ shell {
   ]
 }.
 
-core {Home $home for KnownWorkspace $wanted} Home {home with [$folder (wanted $folder)]}.
+The {Home $home for KnownWorkspace $wanted} Home {home with [$folder (wanted $folder)]}.
 
-core {(Result of Step or U8String) $opened telling U8String? $notice} (Result of Step or U8String) {
+The {(Result of Step or U8String) $opened telling U8String? $notice} (Result of Step or U8String) {
   opened match [
     $failed {[$failed _]},
     $succeeded {
@@ -869,7 +869,7 @@ core {(Result of Step or U8String) $opened telling U8String? $notice} (Result of
 
 # The first step of an app in a folder, or why there is none. A workspace that had files and has none now is on a disk that
 # went away, and the app never starts another one there.
-shell {first step in DataFolder $folder of Device $device at Moment $now} (Result of Step or U8String) {
+To {first step in DataFolder $folder of Device $device at Moment $now} (Result of Step or U8String) {
   random list of 8 bytes; match [
     $failed {failed with (message of _)},
     $succeeded {
@@ -883,16 +883,16 @@ shell {first step in DataFolder $folder of Device $device at Moment $now} (Resul
   ]
 }.
 
-core {files of KnownWorkspace $wanted are gone Boolean $isThere} Boolean {(wanted $hasStarted) and (not isThere)}.
+The {files of KnownWorkspace $wanted are gone Boolean $isThere} Boolean {(wanted $hasStarted) and (not isThere)}.
 
-core {problem of gone files in DataFolder $folder in Labels $labels} U8String {[labels $workspaceGone, U8String of folder] separated by ""}.
+The {problem of gone files in DataFolder $folder in Labels $labels} U8String {[labels $workspaceGone, U8String of folder] separated by ""}.
 
-core {folder of KnownWorkspace $wanted} DataFolder {wanted $folder}.
+The {folder of KnownWorkspace $wanted} DataFolder {wanted $folder}.
 
-core {(List of DataFolder) $claimed has DataFolder $folder} Boolean {claimed contains folder}.
+The {(List of DataFolder) $claimed has DataFolder $folder} Boolean {claimed contains folder}.
 
 # Claims a folder, unless this program has it already.
-shell {claim DataFolder $folder after (List of DataFolder) $claimed} Claim {
+To {claim DataFolder $folder after (List of DataFolder) $claimed} Claim {
   (claimed has folder) match [
     $true {
       # Its folders can be gone since then, with a workspace that the person deleted.
@@ -903,18 +903,18 @@ shell {claim DataFolder $folder after (List of DataFolder) $claimed} Claim {
   ]
 }.
 
-core {open one of Device $device} KnownWorkspace {open one of (device $known)}.
+The {open one of Device $device} KnownWorkspace {open one of (device $known)}.
 
-core {
+The {
   session NaturalNumber $number of Device $device refused because U8String $problem
 } Session {session number refused because problem in (device $words)}.
 
-core {session NaturalNumber $number of Device $device without its files} Session {
+The {session NaturalNumber $number of Device $device without its files} Session {
   session number without the files of (device $known) after nothing in (device $words)
 }.
 
 # Opens the workspace that the list says, or makes it when it is a new one.
-shell {
+To {
   session with Device $device in Home $home after (List of DataFolder) $claimed telling U8String? $notice on (Page of AppEvent) $page at Moment $now
 } Session {
   home for (open one of device) → place.
@@ -945,7 +945,7 @@ shell {
   ]
 }.
 
-core {problem of Session $session} U8String? {
+The {problem of Session $session} U8String? {
   (session $screen) match [
     $refused {_},
     $gone {
@@ -955,14 +955,14 @@ core {problem of Session $session} U8String? {
   ]
 }.
 
-core {Device $device has its first workspace open} Boolean {((device $known) $open) equals (((device $known) $first) $id)}.
+The {Device $device has its first workspace open} Boolean {((device $known) $open) equals (((device $known) $first) $id)}.
 
-core {Device $device opening its first workspace} Device {device with [$known ((device $known) opening (((device $known) $first) $id))]}.
+The {Device $device opening its first workspace} Device {device with [$known ((device $known) opening (((device $known) $first) $id))]}.
 
-core {notice about another workspace of Device $device because U8String $problem} U8String {[(labels of device) $cannotOpenOther, problem] separated by ""}.
+The {notice about another workspace of Device $device because U8String $problem} U8String {[(labels of device) $cannotOpenOther, problem] separated by ""}.
 
 # Opens the workspace of the last time. When that one cannot open, it opens the first one and says why.
-shell {
+To {
   session with the last of Device $device in Home $home after (List of DataFolder) $claimed telling U8String? $notice on (Page of AppEvent) $page at Moment $now
 } Session {
   session with device in home after claimed telling notice on page at now → opened.
@@ -979,22 +979,22 @@ shell {
   ]
 }.
 
-core {App $app wants another folder than DataFolder $folder} Boolean {
+The {App $app wants another folder than DataFolder $folder} Boolean {
   ((app $problem) equals nothing) and (not (((open one of (app $device)) $folder) equals folder))
 }.
 
-core {App $app back in DataFolder $folder because U8String $problem} App {
+The {App $app back in DataFolder $folder because U8String $problem} App {
   (workspace of ((app $savedDevice) $known) in folder) match [$none {app}, $some {app back in the workspace (_ $id) because problem}]
 }.
 
-core {step of App $app} Step {app alone}.
+The {step of App $app} Step {app alone}.
 
-core {device of App $app} Device {app $device}.
+The {device of App $app} Device {app $device}.
 
-core {notice of App $app} U8String? {app $notice}.
+The {notice of App $app} U8String? {app $notice}.
 
 # Goes to another workspace once everything of this one is on the disk. When the other one cannot open, this one stays.
-shell {
+To {
   Session $session going to the workspace that App $app wants in Home $home after (List of DataFolder) $claimed on (Page of AppEvent) $page at Moment $now
 } Session {
   app then (step with the last lines of app) in home on page at now → left.
@@ -1015,38 +1015,38 @@ shell {
 }.
 
 # The queue with the one who has the workspace, which is nobody when the app starts.
-shell {new queue of the owner} (Queue of Owner) {
+To {new queue of the owner} (Queue of Owner) {
   queue Owner → owner.
   put (no owner) in owner.
   owner
 }.
 
 # The home for the next session after the last one that had it.
-core {Home $home after Owner $last} Home {home with [$number ((last $number) plus 1)!]}.
+The {Home $home after Owner $last} Home {home with [$number ((last $number) plus 1)!]}.
 
-core {our claim} Claim {Claim [$ours nothing]}.
+The {our claim} Claim {Claim [$ours nothing]}.
 
 # The event says that the person decided to leave what another page could not save.
-core {AppEvent $event leaves the changes of others} Boolean {event equals (AppEvent [$tookOverAnyway nothing])}.
+The {AppEvent $event leaves the changes of others} Boolean {event equals (AppEvent [$tookOverAnyway nothing])}.
 
-core {AppEvent $event ends the page} Boolean {event equals (AppEvent [$ended nothing])}.
+The {AppEvent $event ends the page} Boolean {event equals (AppEvent [$ended nothing])}.
 
-core {AppEvent $event asks for the workspace} Boolean {
+The {AppEvent $event asks for the workspace} Boolean {
   (event equals (AppEvent [$started nothing])) or (event equals (AppEvent [$tookOver nothing])); _ or (event leaves the changes of others)
 }.
 
 # Whether a page can take the workspace: not while the page that has it could not save its last changes, unless the person
 # decides to leave them.
-core {Owner $last gives it for AppEvent $event} Boolean {(not (last $isUnsaved)) or (event leaves the changes of others)}.
+The {Owner $last gives it for AppEvent $event} Boolean {(not (last $isUnsaved)) or (event leaves the changes of others)}.
 
 # What the page says about files that it could not read. It can read the workspace again before anybody sees it, and then these
 # files have another name already.
-core {notices of Session $session and (Found of Device) $device} U8String? {
+The {notices of Session $session and (Found of Device) $device} U8String? {
   [(app of session) match [$none {nothing}, $some {_ $notice}], device $notice] in one
 }.
 
 # Takes the workspace from the page that has it.
-shell {
+To {
   Session $session taking it from Owner $last after AppEvent $event in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   (last gives it for event) match [
@@ -1058,9 +1058,9 @@ shell {
   ]
 }.
 
-core {Session $session has what Owner $owner says} Boolean {(session $number) equals (owner $number)}.
+The {Session $session has what Owner $owner says} Boolean {(session $number) equals (owner $number)}.
 
-core {Session $after or the owner Owner $before} Owner {
+The {Session $after or the owner Owner $before} Owner {
   # A page that did not get the workspace leaves it to the one that has it.
   ((after $number) at least (before $number)) and (not ((after is held) or (after waits for its browser))) → isOwner.
   isOwner match [
@@ -1069,17 +1069,17 @@ core {Session $after or the owner Owner $before} Owner {
   ]
 }.
 
-core {step with the last lines of App $app} Step {(app alone) flushing first}.
+The {step with the last lines of App $app} Step {(app alone) flushing first}.
 
 # A page that has the workspace no more, and says when its last lines could not reach the disk.
-core {Session $session leaving App $before after App $left} Session {
+The {Session $session leaving App $before after App $left} Session {
   ((before $problem) equals nothing) match [$true {left $problem}, $false {nothing}]; match [$none {session elsewhere}, $some {session refused because _}]
 }.
 
-core {Step $step after its first tasks with App $app} Step {step with [$app app, $before []]}.
+The {Step $step after its first tasks with App $app} Step {step with [$app app, $before []]}.
 
 # Reads what a workspace shows first, and makes the first page of a new one. The rest of the step stays for later.
-shell {
+To {
   first tasks of Step $step in Home $home on (Page of AppEvent) $page at Moment $now
 } Step {
   ((step $app) doing all of (step $before) in home on page at now) match [
@@ -1089,10 +1089,10 @@ shell {
 }.
 
 # A page whose browser came takes the workspace as it read it.
-core {Session $session with its browser in Home $home} Session {session with [$number (home $number), $readAfter nothing]}.
+The {Session $session with its browser in Home $home} Session {session with [$number (home $number), $readAfter nothing]}.
 
 # What the page shows after an event, when no other page does anything.
-shell {
+To {
   Session $session answering AppEvent $event with Owner $last in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   (event asks for the workspace) match [
@@ -1154,7 +1154,7 @@ Sum [
   $nothing Nothing
 ] → GoneChoice.
 
-core {choice in AppEvent $event} GoneChoice {
+The {choice in AppEvent $event} GoneChoice {
   ($openedWorkspace in event) match [
     $some {GoneChoice [$known _]},
     $none {
@@ -1182,26 +1182,26 @@ core {choice in AppEvent $event} GoneChoice {
   ]
 }.
 
-core {Session $session after FolderProblem $problem} Session {
+The {Session $session after FolderProblem $problem} Session {
   session still without its files because (words for problem in (session $labels))
 }.
 
 # Deletes a file that nothing needs any more. When it cannot go, the app only says so in the terminal.
-shell {clean KeptFile $file} Nothing {
+To {clean KeptFile $file} Nothing {
   (forget file) match [$succeeded {nothing}, $failed {tell the terminal (warning _)}]
 }.
 
-core {Session $session still without its files because U8String $problem} Session {
+The {Session $session still without its files because U8String $problem} Session {
   (session $screen) match [
     $gone {session with [$screen (Screen [$gone (_ with [$problem problem])])]},
     [$starting, $refused, $ready, $elsewhere, $held] {session}
   ]
 }.
 
-core {Device $device opening WorkspaceId $id} Device {device with [$known ((device $known) opening id)]}.
+The {Device $device opening WorkspaceId $id} Device {device with [$known ((device $known) opening id)]}.
 
 # The folder is the new place of the workspace whose files are away, unless the list has the folder as another one.
-core {Device $device with the workspace in DataFolder $folder} Device {
+The {Device $device with the workspace in DataFolder $folder} Device {
   device $known → known.
   (workspace of known in folder) match [
     $some {device opening (_ $id)},
@@ -1210,23 +1210,23 @@ core {Device $device with the workspace in DataFolder $folder} Device {
 }.
 
 # The person chooses among the workspaces that the page shows.
-core {Device $device as Session $session shows it} Device {
+The {Device $device as Session $session shows it} Device {
   (session $screen) match [
     $gone {device with [$known (_ $known)]},
     [$starting, $refused, $ready, $elsewhere, $held] {device}
   ]
 }.
 
-core {text of the list of Device $device} U8String {(start of a file with (json from (device $known)) holding "workspaces") $text}.
+The {text of the list of Device $device} U8String {(start of a file with (json from (device $known)) holding "workspaces") $text}.
 
-core {no workspace in DataFolder $folder in Session $session} U8String {[(session $labels) $noWorkspaceThere, U8String of folder] separated by ""}.
+The {no workspace in DataFolder $folder in Session $session} U8String {[(session $labels) $noWorkspaceThere, U8String of folder] separated by ""}.
 
-core {title of the dialog in Session $session} U8String {(session $labels) $openFolder}.
+The {title of the dialog in Session $session} U8String {(session $labels) $openFolder}.
 
-core {value of (Found of Device) $known} Device {known $value}.
+The {value of (Found of Device) $known} Device {known $value}.
 
 # The list with the choice is on the disk before the page shows it, so the next start opens the same workspace.
-shell {
+To {
   Session $session opening Device $device after the choice with Owner $last in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   session with device in (home after last) after (last $claimed) telling nothing on page at now → opened.
@@ -1238,7 +1238,7 @@ shell {
   ]
 }.
 
-shell {
+To {
   Session $session choosing in AppEvent $event with Owner $last in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   (choice in event) match [
@@ -1276,7 +1276,7 @@ shell {
 
 # --- Deleted workspaces ---
 
-core {deleted workspaces of Session $session after AppEvent $event} (List of KnownWorkspace) {
+The {deleted workspaces of Session $session after AppEvent $event} (List of KnownWorkspace) {
   (event asks for the workspace) or (($deletedWorkspace in event) has a value) → isTime.
   (session $screen) match [
     $ready {
@@ -1287,9 +1287,9 @@ core {deleted workspaces of Session $session after AppEvent $event} (List of Kno
   ]
 }.
 
-core {app of Session $session} App? {$ready in (session $screen)}.
+The {app of Session $session} App? {$ready in (session $screen)}.
 
-shell {
+To {
   delete the files of KnownWorkspace $deleted after (List of DataFolder) $claimed
 } Deletion {
   folder of deleted → folder.
@@ -1313,7 +1313,7 @@ shell {
 
 # Deletes the files of the workspaces that the person deleted, one after another. One whose files cannot go now waits for the
 # next start of the app.
-shell {
+To {
   Session $session without the files of (List of KnownWorkspace) $deleted in Home $home after (List of DataFolder) $claimed on (Page of AppEvent) $page at Moment $now
 } Session {
   (first of deleted) match [
@@ -1334,23 +1334,23 @@ shell {
 }.
 
 # The searching program is of the session that has the workspace.
-core {Home $home of the session Session $session} Home {
+The {Home $home of the session Session $session} Home {
   home with [$number (session $number), $folder ((session $folder) or (home $base))]
 }.
 
 # The access key for Unsplash that a person gives. It can be a wrong one, with more than the key.
-core {key in AppEvent $event} U8String {($gavePhotoKey in event) or ""}.
+The {key in AppEvent $event} U8String {($gavePhotoKey in event) or ""}.
 
-core {step left in Session $session} Step? {
+The {step left in Session $session} Step? {
   (session waits for its browser) match [$true {nothing}, $false {session $left}]
 }.
 
-core {workspace that Step $step opens} Workspace {(step $app) $workspace}.
+The {workspace that Step $step opens} Workspace {(step $app) $workspace}.
 
-core {Session $session showing the opened App $app} Session {(session showing app after (flushing)) with [$left nothing]}.
+The {Session $session showing the opened App $app} Session {(session showing app after (flushing)) with [$left nothing]}.
 
 # Does what opening a workspace has to do on the disk, once the page has it.
-shell {
+To {
   Session $session opened in Home $home on (Page of AppEvent) $page at Moment $now
 } Session {
   (step left in session) match [
@@ -1365,7 +1365,7 @@ shell {
 
 # What the page shows after an event. The report of a failure shows the event too, so the key in it is hidden before anything
 # else happens.
-shell {
+To {
   Session $session after AppEvent $event with (Queue of Owner) $owner in Home $home on (Page of AppEvent) $page
 } Session {
   hide (key in event) in error messages.

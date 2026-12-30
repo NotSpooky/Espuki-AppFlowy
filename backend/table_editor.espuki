@@ -334,7 +334,7 @@ Struct [
   $hidesDone Boolean
 ] → ViewSight.
 
-core {sight of TableEditor $editor} ViewSight {
+The {sight of TableEditor $editor} ViewSight {
   ViewSight [
     $view (editor $view),
     $arranged (editor $arranged),
@@ -348,7 +348,7 @@ core {sight of TableEditor $editor} ViewSight {
 }.
 
 # The editor for another view. What was open in the one before stays there.
-core {TableEditor $editor at ViewSight $sight} TableEditor {
+The {TableEditor $editor at ViewSight $sight} TableEditor {
   editor with [
     $view (sight $view),
     $arranged (sight $arranged),
@@ -365,7 +365,7 @@ core {TableEditor $editor at ViewSight $sight} TableEditor {
 }.
 
 # The start of a view, where nobody was yet.
-core {start of ViewId $view in TableEditor $editor at Moment $now} ViewSight {
+The {start of ViewId $view in TableEditor $editor at Moment $now} ViewSight {
   (editor at (sight of editor)) with [
     $view view,
     $window (RowWindow [$first 0, $count 16]),
@@ -377,7 +377,7 @@ core {start of ViewId $view in TableEditor $editor at Moment $now} ViewSight {
 }.
 
 # The sight of a view after the database of the editor changed.
-core {ViewSight $sight again in TableEditor $editor at Moment $now} ViewSight {
+The {ViewSight $sight again in TableEditor $editor at Moment $now} ViewSight {
   ((sight $arrangements) equals (editor $arrangements)) match [
     $true {sight},
     $false {
@@ -386,29 +386,29 @@ core {ViewSight $sight again in TableEditor $editor at Moment $now} ViewSight {
   ]
 }.
 
-core {no table panel} TablePanel {TablePanel [$nothing nothing]}.
+The {no table panel} TablePanel {TablePanel [$nothing nothing]}.
 
-core {main view of Database $database} View {(database $views) at 0}.
+The {main view of Database $database} View {(database $views) at 0}.
 
 # What the person drags, when it is of a kind, as in `the dragged $card in editor`.
-core {the dragged Symbol $kind in TableEditor $editor} (type of kind in Dragged)? {(editor $dragged) match [$none {nothing}, $some {kind in _}]}.
+The {the dragged Symbol $kind in TableEditor $editor} (type of kind in Dragged)? {(editor $dragged) match [$none {nothing}, $some {kind in _}]}.
 
 # Without an open panel, the text is the one of a new group, which stays.
-core {TableEditor $editor without a panel} TableEditor {
+The {TableEditor $editor without a panel} TableEditor {
   ((editor $panel) equals (no table panel)) match [$true {editor}, $false {editor with [$panel (no table panel), $typed ""]}]
 }.
 
 # The view that a person sees.
-core {open view of TableEditor $editor} View {
+The {open view of TableEditor $editor} View {
   (view (editor $view) of (editor $database)) match [$none {main view of (editor $database)}, $some {_}]
 }.
 
-core {FieldId $field of Database $database has days} Boolean {
+The {FieldId $field of Database $database has days} Boolean {
   (field field of database) match [$none {false}, $some {(kind of (_ $column)) is $date}]
 }.
 
 # The field of a calendar, while it still has dates. A person can give it another type.
-core {field with the days of ViewSettings $settings in Database $database} FieldId? {
+The {field with the days of ViewSettings $settings in Database $database} FieldId? {
   (settings $calendar) match [
     $none {nothing},
     $some {
@@ -418,7 +418,7 @@ core {field with the days of ViewSettings $settings in Database $database} Field
   ]
 }.
 
-core {arrangement of View $view in Database $database at Day $today} Arrangement {
+The {arrangement of View $view in Database $database at Day $today} Arrangement {
   rows shown in view of database → rows.
   (view $settings) → settings.
   (settings $layout) match [
@@ -450,32 +450,32 @@ core {arrangement of View $view in Database $database at Day $today} Arrangement
 }.
 
 # The databases for the links of this one. It can link to its own rows, which are the ones of now.
-core {databases beside TableEditor $editor} RelatedDatabases {
+The {databases beside TableEditor $editor} RelatedDatabases {
   ((pages related to (editor $database)) contains (editor $page)) match [
     $true {(editor $related) with (editor $database) of (editor $page)},
     $false {editor $related}
   ]
 }.
 
-core {database seen in TableEditor $editor} Database {(editor $arranged) $seen}.
+The {database seen in TableEditor $editor} Database {(editor $arranged) $seen}.
 
 # The database that a field links to, if the app has it.
-core {database that Column $column links to in TableEditor $editor} Database? {database for the links of column among (databases beside editor)}.
+The {database that Column $column links to in TableEditor $editor} Database? {database for the links of column among (databases beside editor)}.
 
-core {
+The {
   TableEditor $editor with the related Database? $database of PageId $page at Moment $now
 } TableEditor {
   (editor with [$related ((editor $related) with database of page)]) arranged at now
 }.
 
-core {TableEditor $editor arranged at Moment $now} TableEditor {
+The {TableEditor $editor arranged at Moment $now} TableEditor {
   editor with [
     $arranged (arrangement of (open view of editor) in ((editor $database) seen beside (databases beside editor)) at (day of now)),
     $arrangements ((editor $arrangements) plus 1)!
   ]
 }.
 
-core {
+The {
   editor of Database $database of the page PageId $page with Names $names at Moment $now
 } TableEditor {
   main view of database → view.
@@ -519,7 +519,7 @@ core {
 # --- Changing ---
 
 # The rows with a document that an operation takes away.
-core {removed documents of DatabaseOperation $operation} (List of RowId) {
+The {removed documents of DatabaseOperation $operation} (List of RowId) {
   operation match [
     $rowRemoved {
       _ → removed.
@@ -545,9 +545,9 @@ core {removed documents of DatabaseOperation $operation} (List of RowId) {
   ]
 }.
 
-core {names of (List of DatabaseOperation) $operations} U8String {(operations map {_ match {U8String of (_ $name)}}) separated by ", "}.
+The {names of (List of DatabaseOperation) $operations} U8String {(operations map {_ match {U8String of (_ $name)}}) separated by ", "}.
 
-core {TableEditor $editor with (List of DatabaseOperation) $operations done} TableEditor {
+The {TableEditor $editor with (List of DatabaseOperation) $operations done} TableEditor {
   (editor $database) after all of operations → next.
   # The report of a failure shows the names.
   names of operations → changes.
@@ -562,7 +562,7 @@ core {TableEditor $editor with (List of DatabaseOperation) $operations done} Tab
 
 # The editor that knows that a row has a document. This is no change that a person can undo, so the changes that add or remove the
 # row have it from the start: undo and redo find the row as it is, and its document stays with it.
-core {TableEditor $editor noting the document of RowId $row} TableEditor {
+The {TableEditor $editor noting the document of RowId $row} TableEditor {
   editor with [DatabaseOperation [$rowNoted [$row row, $hasDocument true]]] done → noted.
   {
     _ → placed.
@@ -585,7 +585,7 @@ core {TableEditor $editor noting the document of RowId $row} TableEditor {
 }.
 
 # What a person had open goes away when what it is about is not there any more.
-core {TableEditor $editor checked} TableEditor {
+The {TableEditor $editor checked} TableEditor {
   editor $database → database.
   (editor $selected) match [
     $none {nothing},
@@ -604,7 +604,7 @@ core {TableEditor $editor checked} TableEditor {
 }.
 
 # The history with more operations in its last change, or with a change of its own.
-core {
+The {
   (History of DatabaseOperation and CellPlace) $history after (List of DatabaseOperation) $operations from CellPlace? $before to CellPlace? $after going on Boolean $goesOn
 } (History of DatabaseOperation and CellPlace) {
   goesOn match [
@@ -616,7 +616,7 @@ core {
 }.
 
 # Does some operations as one change for undo.
-core {
+The {
   TableEditor $editor doing (List of DatabaseOperation) $operations at Moment $now
 } TableEditor {
   # What leaves everything as it was is no step for undo.
@@ -632,15 +632,15 @@ core {
   ]
 }.
 
-core {
+The {
   TableEditor $editor after the operations of (List of DatabaseOperation) $operations selecting CellPlace? $selected at Moment $now
 } TableEditor {
   ((editor with operations done) without a panel) with [$selected selected, $writing nothing]; _ checked; _ arranged at now
 }.
 
-core {inverses of (List of DatabaseOperation) $operations} (List of DatabaseOperation) {(reversed operations) map {inverse of _}}.
+The {inverses of (List of DatabaseOperation) $operations} (List of DatabaseOperation) {(reversed operations) map {inverse of _}}.
 
-core {TableEditor $editor undoing at Moment $now} TableEditor {
+The {TableEditor $editor undoing at Moment $now} TableEditor {
   (last of ((editor $history) $undo)) match [
     $none {editor},
     $some {
@@ -650,7 +650,7 @@ core {TableEditor $editor undoing at Moment $now} TableEditor {
   ]
 }.
 
-core {TableEditor $editor redoing at Moment $now} TableEditor {
+The {TableEditor $editor redoing at Moment $now} TableEditor {
   (last of ((editor $history) $redo)) match [
     $none {editor},
     $some {
@@ -662,19 +662,19 @@ core {TableEditor $editor redoing at Moment $now} TableEditor {
 
 # --- Cells ---
 
-core {kind at CellPlace $place in Database $database} FieldKind? {
+The {kind at CellPlace $place in Database $database} FieldKind? {
   (field (place $field) of database) match [$none {nothing}, $some {kind of (_ $column)}]
 }.
 
 # Whether a cell has the type of a field. The field can have got another one after the page sent what a person did.
-core {Cell? $cell fits FieldKind $kind} Boolean {
+The {Cell? $cell fits FieldKind $kind} Boolean {
   cell match [
     $none {true},
     $some {(U8String of (_ match {_ $name})) equals (name of kind kind)}
   ]
 }.
 
-core {
+The {
   setting the cell at CellPlace $place to Cell? $cell in Database $database at Moment $now
 } (List of DatabaseOperation) {
   (row (place $row) of database) match [
@@ -704,7 +704,7 @@ core {
   ]
 }.
 
-core {
+The {
   changing CellPlace $place with CellChange $change in Database $database at Moment $now
 } (List of DatabaseOperation) {
   (kind at place in database) match [
@@ -717,7 +717,7 @@ core {
   ]
 }.
 
-core {FieldKind $kind is written as a text} Boolean {
+The {FieldKind $kind is written as a text} Boolean {
   kind match [
     [$text, $number, $url, $duration] {true},
     [
@@ -736,7 +736,7 @@ core {FieldKind $kind is written as a text} Boolean {
 }.
 
 # Whether a cell opens a panel to write in it.
-core {FieldKind $kind is written in a panel} Boolean {
+The {FieldKind $kind is written in a panel} Boolean {
   kind match [
     [$single, $multiple, $date, $checklist, $media, $relation] {true},
     [$text, $number, $url, $duration, $checkbox, $rollup, $created, $modified] {false}
@@ -744,7 +744,7 @@ core {FieldKind $kind is written in a panel} Boolean {
 }.
 
 # The text that a person changes in a cell. A number shows without its format.
-core {text to write at CellPlace $place in Database $database} U8String {
+The {text to write at CellPlace $place in Database $database} U8String {
   (cell of (place $row) and (place $field) in database) match [
     $none {""},
     $some {
@@ -758,7 +758,7 @@ core {text to write at CellPlace $place in Database $database} U8String {
   ]
 }.
 
-core {TableEditor $editor without what it was writing at Moment $now} TableEditor {
+The {TableEditor $editor without what it was writing at Moment $now} TableEditor {
   (editor $writing) match [
     $none {editor},
     # The row can have another place now.
@@ -767,7 +767,7 @@ core {TableEditor $editor without what it was writing at Moment $now} TableEdito
 }.
 
 # Chooses a cell, and opens what writes in it.
-core {TableEditor $editor choosing CellPlace $place at Moment $now} TableEditor {
+The {TableEditor $editor choosing CellPlace $place at Moment $now} TableEditor {
   editor without what it was writing at now; _ with [
     $selected place,
     $panel (no table panel),
@@ -796,7 +796,7 @@ core {TableEditor $editor choosing CellPlace $place at Moment $now} TableEditor 
   ]
 }.
 
-core {TableEditor $editor writing U8String $text at CellPlace $place at Moment $now} TableEditor {
+The {TableEditor $editor writing U8String $text at CellPlace $place at Moment $now} TableEditor {
   (editor $writing) match [
     $none {nothing},
     $some {((_ $place) equals place) match [$true {editor $writing}, $false {nothing}]}
@@ -820,14 +820,14 @@ core {TableEditor $editor writing U8String $text at CellPlace $place at Moment $
   ]
 }.
 
-core {names of the fields in View $view} (List of FieldId) {((view $settings) $fields) keep {not (_ $isHidden)}; map {_ $field}}.
+The {names of the fields in View $view} (List of FieldId) {((view $settings) $fields) keep {not (_ $isHidden)}; map {_ $field}}.
 
-core {(List of (Type $item)) $items at place Integer $place} item? {
+The {(List of (Type $item)) $items at place Integer $place} item? {
   ((place less than 0) or (place at least (Integer of (length of items))!)) match [$true {nothing}, $false {items at (NaturalNumber of place)!}]
 }.
 
 # The cell beside another one. After the last one of a row comes the first one of the next row.
-core {CellPlace $place moved Direction $direction in TableEditor $editor} CellPlace {
+The {CellPlace $place moved Direction $direction in TableEditor $editor} CellPlace {
   (editor $arranged) $rows → rows.
   names of the fields in (open view of editor) → fields.
   position in rows of (place $row) → row.
@@ -857,7 +857,7 @@ core {CellPlace $place moved Direction $direction in TableEditor $editor} CellPl
   ]
 }.
 
-core {TableEditor $editor moving Direction $direction at Moment $now} TableEditor {
+The {TableEditor $editor moving Direction $direction at Moment $now} TableEditor {
   editor without what it was writing at now → next.
   (next $selected) match [
     $some {(next without a panel) with [$selected (_ moved direction in next)]},
@@ -881,7 +881,7 @@ core {TableEditor $editor moving Direction $direction at Moment $now} TableEdito
 
 # The cells of a new row in the order that a database gives them. When a field is there twice, the first one counts. The
 # group of a card can be of the field before, when the person changes the groups while the page still shows the old ones.
-core {(List of FieldCell) $cells as Database $database has them} (List of FieldCell) {
+The {(List of FieldCell) $cells as Database $database has them} (List of FieldCell) {
   (entries of (database $fields)) map {
     _ → entry.
     kind of ((entry $value) $column) → kind.
@@ -889,7 +889,7 @@ core {(List of FieldCell) $cells as Database $database has them} (List of FieldC
   }; values in _
 }.
 
-core {RowSpot $spot in (List of RowId) $rows} RowId? {
+The {RowSpot $spot in (List of RowId) $rows} RowId? {
   spot match [
     $atStart {nothing},
     $atEnd {last of rows},
@@ -898,7 +898,7 @@ core {RowSpot $spot in (List of RowId) $rows} RowId? {
   ]
 }.
 
-core {
+The {
   adding RowId $id with (List of FieldCell) $cells looking as Look $look at RowSpot $spot of ViewId $view in Database $database at Moment $now
 } DatabaseOperation {
   DatabaseOperation [
@@ -916,7 +916,7 @@ core {
 }.
 
 # The cell that puts a row in a group, if it needs one.
-core {cells for GroupKey? $group in View $view of Database $database} (List of FieldCell) {
+The {cells for GroupKey? $group in View $view of Database $database} (List of FieldCell) {
   (((view $settings) $grouping) match [$none {nothing}, $some {_ $field}]) → (FieldId?) field.
   ((group equals nothing) or (field equals nothing)) match [
     $true {[]},
@@ -926,7 +926,7 @@ core {cells for GroupKey? $group in View $view of Database $database} (List of F
   ]
 }.
 
-core {
+The {
   TableEditor $editor adding a row at RowSpot $spot with (List of FieldCell) $given opening it Boolean $opens at Moment $now
 } TableEditor {
   editor without what it was writing at now → ready.
@@ -948,7 +948,7 @@ core {
 
 # --- The calendar ---
 
-core {TableEditor $editor adding a row on Day $day at Moment $now} TableEditor {
+The {TableEditor $editor adding a row on Day $day at Moment $now} TableEditor {
   (field with the days of ((open view of editor) $settings) in (editor $database)) match [
     $none {editor},
     $some {
@@ -957,7 +957,7 @@ core {TableEditor $editor adding a row on Day $day at Moment $now} TableEditor {
   ]
 }.
 
-core {TableEditor $editor moving RowId $row to Day $day at Moment $now} TableEditor {
+The {TableEditor $editor moving RowId $row to Day $day at Moment $now} TableEditor {
   editor $database → database.
   (field with the days of ((open view of editor) $settings) in database) match [
     $none {editor},
@@ -970,7 +970,7 @@ core {TableEditor $editor moving RowId $row to Day $day at Moment $now} TableEdi
 
 # Another month starts with its first day, and the one of today with today.
 # The dates of what a calendar to pick days is for.
-core {dates at PickerPlace $place of TableEditor $editor} PickedDates {
+The {dates at PickerPlace $place of TableEditor $editor} PickedDates {
   PickedDates [$start nothing, $end nothing, $isRange false] → none.
   place match [
     $cell {
@@ -1001,9 +1001,9 @@ core {dates at PickerPlace $place of TableEditor $editor} PickedDates {
   ]
 }.
 
-core {spot on Day? $day} DateSpot? {day match [$none {nothing}, $some {DateSpot [$day _, $time nothing]}]}.
+The {spot on Day? $day} DateSpot? {day match [$none {nothing}, $some {DateSpot [$day _, $time nothing]}]}.
 
-core {TableEditor $editor showing the month of Day $day} TableEditor {
+The {TableEditor $editor showing the month of Day $day} TableEditor {
   first day of the month of day → month.
   (editor $arranged) $today → today.
   editor with [
@@ -1012,7 +1012,7 @@ core {TableEditor $editor showing the month of Day $day} TableEditor {
   ]
 }.
 
-core {TableEditor $editor duplicating RowId $row at Moment $now} TableEditor {
+The {TableEditor $editor duplicating RowId $row at Moment $now} TableEditor {
   editor $database → database.
   (row row with its cells in database) match [
     $none {editor},
@@ -1028,7 +1028,7 @@ core {TableEditor $editor duplicating RowId $row at Moment $now} TableEditor {
   ]
 }.
 
-core {TableEditor $editor removing the row RowId $row at Moment $now} TableEditor {
+The {TableEditor $editor removing the row RowId $row at Moment $now} TableEditor {
   (row row with its cells in (editor $database)) match [
     $none {editor},
     $some {
@@ -1038,7 +1038,7 @@ core {TableEditor $editor removing the row RowId $row at Moment $now} TableEdito
 }.
 
 # Moves a row of the open view after another one, or to its start. With a sort, the rows have the places that it gives.
-core {moving RowId $row after RowId? $to in View $view} (List of DatabaseOperation) {
+The {moving RowId $row after RowId? $to in View $view} (List of DatabaseOperation) {
   view $rows → rows.
   item before row in rows → from.
   (length of ((view $settings) $sorts)) greater than 0 → isSorted.
@@ -1050,13 +1050,13 @@ core {moving RowId $row after RowId? $to in View $view} (List of DatabaseOperati
   ]
 }.
 
-core {moving RowId $row before RowId $next in View $view} (List of DatabaseOperation) {
+The {moving RowId $row before RowId $next in View $view} (List of DatabaseOperation) {
   item before next in (view $rows) → before.
   # It is there already when it is the one before.
   (((view $rows) contains next) and (not (before equals row))) match [$false {[]}, $true {moving row after before in view}]
 }.
 
-core {(List of RowId) $shown beside RowId $row going up Boolean $isUp} RowId? {
+The {(List of RowId) $shown beside RowId $row going up Boolean $isUp} RowId? {
   (position in shown of row) match [
     $none {nothing},
     $some {
@@ -1066,7 +1066,7 @@ core {(List of RowId) $shown beside RowId $row going up Boolean $isUp} RowId? {
 }.
 
 # One place up or down among the rows that show, or among the cards of its group.
-core {
+The {
   shifting RowId $row up Boolean $isUp among (List of RowId) $shown in View $view
 } (List of DatabaseOperation) {
   (shown beside row going up isUp) match [
@@ -1077,7 +1077,7 @@ core {
   ]
 }.
 
-core {
+The {
   TableEditor $editor moving the card of RowId $row from GroupKey $from to GroupKey $to before RowId? $next at Moment $now
 } TableEditor {
   editor $database → database.
@@ -1104,10 +1104,10 @@ core {
   ]
 }.
 
-core {TableEditor $editor has just moved Dragged $part} Boolean {(editor $moved) equals ((Dragged?) [$some part])}.
+The {TableEditor $editor has just moved Dragged $part} Boolean {(editor $moved) equals ((Dragged?) [$some part])}.
 
 # Where the card that a person drags goes when they let it go, or nothing when it stays where it is.
-core {place for the dragged card in TableEditor $editor} CardPlace? {
+The {place for the dragged card in TableEditor $editor} CardPlace? {
   (the dragged $card in editor) match [
     $none {nothing},
     $some {
@@ -1126,7 +1126,7 @@ core {place for the dragged card in TableEditor $editor} CardPlace? {
 }.
 
 # Some groups with the one that a person drags where it goes when they let it go.
-core {(List of GroupKey) $keys with DraggedGroup $dragged in its place} (List of GroupKey) {
+The {(List of GroupKey) $keys with DraggedGroup $dragged in its place} (List of GroupKey) {
   keys without the (dragged $key) → others.
   ((keys contains (dragged $key)) match [$true {dragged $over}, $false {nothing}]) match [
     $none {keys},
@@ -1145,14 +1145,14 @@ core {(List of GroupKey) $keys with DraggedGroup $dragged in its place} (List of
 }.
 
 # The option of a group, which gives it its name.
-core {option of GroupKey $key in TableEditor $editor} SelectOption? {
+The {option of GroupKey $key in TableEditor $editor} SelectOption? {
   (((open view of editor) $settings) $grouping) match [$none {nothing}, $some {options of the field (_ $field) in editor}] → ((List of SelectOption)?) options.
   ((options has a value) and (key is $option)) match [$true {option ($option in key)! in options!}, $false {nothing}]
 }.
 
 # --- Fields ---
 
-core {
+The {
   adding FieldId $id as Field $field at FieldSpot $spot of ViewId $view in Database $database
 } DatabaseOperation {
   DatabaseOperation [
@@ -1169,7 +1169,7 @@ core {
   ]
 }.
 
-core {
+The {
   TableEditor $editor adding FieldKind $kind called U8String $name at FieldSpot $spot at Moment $now
 } TableEditor {
   new field 0 after (editor $names) → id.
@@ -1183,7 +1183,7 @@ core {
   ] at now
 }.
 
-core {TableEditor $editor turning FieldId $field into FieldKind $kind at Moment $now} TableEditor {
+The {TableEditor $editor turning FieldId $field into FieldKind $kind at Moment $now} TableEditor {
   (field field of (editor $database)) match [
     $none {editor},
     $some {
@@ -1203,11 +1203,11 @@ core {TableEditor $editor turning FieldId $field into FieldKind $kind at Moment 
   ]
 }.
 
-core {setting View $view to ViewSettings $after} DatabaseOperation {
+The {setting View $view to ViewSettings $after} DatabaseOperation {
   DatabaseOperation [$viewSet [$view (view $id), $before (view $settings), $after after]]
 }.
 
-core {
+The {
   operations for the views of Database $database without the filters of FieldId $field
 } (List of DatabaseOperation) {
   (database $views) map {
@@ -1218,7 +1218,7 @@ core {
 }.
 
 # The views without anything that looks at a field, before it goes.
-core {operations for the views of Database $database leaving FieldId $field} (List of DatabaseOperation) {
+The {operations for the views of Database $database leaving FieldId $field} (List of DatabaseOperation) {
   (database $views) map {
     _ → shown.
     shown $settings → settings.
@@ -1242,7 +1242,7 @@ core {operations for the views of Database $database leaving FieldId $field} (Li
 }.
 
 # The first field that can make the groups of a board, if there is one. A field with options goes first, as in the original.
-core {field for groups in Database $database without FieldId? $gone} FieldId? {
+The {field for groups in Database $database without FieldId? $gone} FieldId? {
   (entries of (database $fields)) keep {
     ((kind of ((_ $value) $column)) can make groups) and (not (gone equals (_ $key)))
   } → able.
@@ -1253,15 +1253,15 @@ core {field for groups in Database $database without FieldId? $gone} FieldId? {
 }.
 
 # The first field with dates.
-core {field for days in Database $database without FieldId? $gone} FieldId? {
+The {field for days in Database $database without FieldId? $gone} FieldId? {
   (field names in ((main view of database) $settings)) keep {(_ of database has days) and (not (gone equals _))}; first of _
 }.
 
-core {another grouping than FieldId $field in Database $database} Grouping? {
+The {another grouping than FieldId $field in Database $database} Grouping? {
   (field for groups in database without field) match [$none {nothing}, $some {grouping by _}]
 }.
 
-core {TableEditor $editor removing the field FieldId $field at Moment $now} TableEditor {
+The {TableEditor $editor removing the field FieldId $field at Moment $now} TableEditor {
   editor $database → database.
   ((field equals (database $primary)) or ((field field of database) equals nothing)) match [
     $true {editor},
@@ -1273,7 +1273,7 @@ core {TableEditor $editor removing the field FieldId $field at Moment $now} Tabl
   ]
 }.
 
-core {clearing FieldId $field in Database $database} (List of DatabaseOperation) {
+The {clearing FieldId $field in Database $database} (List of DatabaseOperation) {
   (field field of database) match [
     $none {[]},
     $some {
@@ -1284,7 +1284,7 @@ core {clearing FieldId $field in Database $database} (List of DatabaseOperation)
   ]
 }.
 
-core {changing FieldId $field with KindChange $change in Database $database} (List of DatabaseOperation) {
+The {changing FieldId $field with KindChange $change in Database $database} (List of DatabaseOperation) {
   (field field of database) match [
     $none {[]},
     $some {
@@ -1319,7 +1319,7 @@ core {changing FieldId $field with KindChange $change in Database $database} (Li
   ]
 }.
 
-core {
+The {
   TableEditor $editor pressing the row RowId $pressed for CellPlace $place at Moment $now
 } TableEditor {
   editor $database → database.
@@ -1339,7 +1339,7 @@ core {
 }.
 
 # Adds the option with the name in the panel, or finds the one that is there, and puts it in the cell when there is one.
-core {
+The {
   TableEditor $editor making the option of FieldId $field for CellPlace? $place at Moment $now
 } TableEditor {
   trimmed (editor $typed) → name.
@@ -1388,7 +1388,7 @@ core {
 Struct [$field FieldId?, $names Names, $operations (List of DatabaseOperation)] → FieldForLayout.
 
 # A field that is there, or else a new one at the end.
-core {
+The {
   TableEditor $editor with FieldId? $found or else the field FieldKind $kind named U8String $name giving NaturalNumber $used
 } FieldForLayout {
   editor $names → names.
@@ -1407,7 +1407,7 @@ core {
   ]
 }.
 
-core {TableEditor $editor with what Layout $layout needs named in LayoutWords $words} FieldForLayout {
+The {TableEditor $editor with what Layout $layout needs named in LayoutWords $words} FieldForLayout {
   editor $database → database.
   layout match [
     $grid {FieldForLayout [$field nothing, $names (editor $names), $operations []]},
@@ -1430,7 +1430,7 @@ Struct [
 ] → LayoutWords.
 
 # A view that had the layout before keeps its field.
-core {
+The {
   ViewSettings $settings as Layout $layout with FieldId? $field in Database $database and weeks from WeekStart $start
 } ViewSettings {
   settings with [$layout layout] → laid.
@@ -1458,7 +1458,7 @@ core {
 Struct [$names Names, $operations (List of DatabaseOperation)] → NewView.
 
 # The new view has the rows and the fields of the first one, and nothing else.
-core {
+The {
   view ViewId $id as Layout $layout named U8String $name for TableEditor $editor with LayoutWords $words
 } NewView {
   editor with what layout needs named in words → made.
@@ -1478,7 +1478,7 @@ core {
   ]
 }.
 
-core {
+The {
   TableEditor $editor adding a view as Layout $layout named U8String $name with LayoutWords $words at Moment $now
 } TableEditor {
   editor without what it was writing at now → before.
@@ -1489,14 +1489,14 @@ core {
 }.
 
 # The view that a document gets for one of its blocks. Undo in the database does not take it away from there.
-core {
+The {
   TableEditor $editor with the view ViewId $id as Layout $layout named U8String $name with LayoutWords $words at Moment $now
 } TableEditor {
   view id as layout named name for editor with words → made.
   (editor with [$names (made $names)]) with (made $operations) done; _ arranged at now
 }.
 
-core {
+The {
   TableEditor $editor laying out as Layout $layout with LayoutWords $words at Moment $now
 } TableEditor {
   editor without what it was writing at now → ready.
@@ -1509,7 +1509,7 @@ core {
 }.
 
 # A view one place to the left or to the right. The first one is the one of the page.
-core {TableEditor $editor shifting ViewId $id left Boolean $isLeft at Moment $now} TableEditor {
+The {TableEditor $editor shifting ViewId $id left Boolean $isLeft at Moment $now} TableEditor {
   ((editor $database) $views) map {_ $id} → before.
   (before contains id) match [
     $false {editor},
@@ -1524,7 +1524,7 @@ core {TableEditor $editor shifting ViewId $id left Boolean $isLeft at Moment $no
   ]
 }.
 
-core {TableEditor $editor removing its view at Moment $now} TableEditor {
+The {TableEditor $editor removing its view at Moment $now} TableEditor {
   (editor $database) $views → views.
   editor without a panel → closed.
   ((length of views) less than 2) match [
@@ -1540,10 +1540,10 @@ core {TableEditor $editor removing its view at Moment $now} TableEditor {
   ]
 }.
 
-core {the title of GroupKey $key dragged} Dragged {Dragged [$group (DraggedGroup [$key key, $over nothing])]}.
+The {the title of GroupKey $key dragged} Dragged {Dragged [$group (DraggedGroup [$key key, $over nothing])]}.
 
-core {the group GroupKey $key of TableEditor $editor} Group? {first of ((editor $arranged) $groups) where {(_ $key) equals key}}.
+The {the group GroupKey $key of TableEditor $editor} Group? {first of ((editor $arranged) $groups) where {(_ $key) equals key}}.
 
-core {options of the field FieldId $field in TableEditor $editor} (List of SelectOption)? {
+The {options of the field FieldId $field in TableEditor $editor} (List of SelectOption)? {
   (field field of (editor $database)) match [$none {nothing}, $some {options of kind (kind of (_ $column))}]
 }.

@@ -227,11 +227,11 @@ Struct [
   $keys (List of BoundKeys)
 ] → ShownEditor.
 
-core {labels for the editor in Labels $labels} EditorLabels {
+The {labels for the editor in Labels $labels} EditorLabels {
   EditorLabels with the fields of labels and [$toggle (labels $toggleList), $viewer (viewer words in labels)]
 }.
 
-core {PageSpot $spot as App $app names it} NamedPage {
+The {PageSpot $spot as App $app names it} NamedPage {
   app $workspace → workspace.
   app $labels → labels.
   spot $page → page.
@@ -265,7 +265,7 @@ core {PageSpot $spot as App $app names it} NamedPage {
   ]
 }.
 
-core {shown Editor $editor in App $app} ShownEditor {
+The {shown Editor $editor in App $app} ShownEditor {
   matches in editor → matches.
   ShownEditor [
     $start (editor $start),
@@ -294,7 +294,7 @@ core {shown Editor $editor in App $app} ShownEditor {
 # The document, with parts of the page for some of its blocks. Each part has the name of its block, and `ui/editor.js` puts
 # it there.
 # @contract database-parts
-core {
+The {
   document Editor $editor in App $app holding (List of (Struct [$name U8String, $part (Html of AppEvent)])) $parts
 } (Html of AppEvent) {
   widget (url "editor.js") showing (json from (shown editor in app)) sending Json as {AppEvent [$said _]} holding parts
@@ -302,17 +302,17 @@ core {
 
 # --- Menus ---
 
-core {
+The {
   tool U8String $name shown as U8String $sign when on Boolean $isOn as U8String $class doing EditorCommand $command
 } (Html of AppEvent) {
   button name shown as sign as ["tool", class] pressed isOn sending (doing command)
 }.
 
-core {
+The {
   tool U8String $name shown as U8String $sign as U8String $class doing EditorCommand $command
 } (Html of AppEvent) {button name shown as sign as ["tool", class] sending (doing command)}.
 
-core {
+The {
   mark tool U8String $name shown as U8String $sign for Mark $mark in (List of TextStyle) $styles
 } (Html of AppEvent) {
   ((length of styles) greater than 0) and (styles all {_ has mark}) → isOn.
@@ -322,7 +322,7 @@ core {
 # The toolbar. On a wide page it is over the selected letters. On a small one, or with a finger, it is above the keyboard
 # all the time, with the actions that are keys in other places.
 # Whether something is open over the document that is no menu of a sign, which goes on with the letters.
-core {Editor $editor has a panel} Boolean {
+The {Editor $editor has a panel} Boolean {
   (editor $panel) match [
     [$nothing, $menu] {false},
     [
@@ -349,9 +349,9 @@ core {Editor $editor has a panel} Boolean {
   ]
 }.
 
-core {TextStyle $style is a formula} Boolean {(style $mention) match [$none {false}, $some {($formula in _) has a value}]}.
+The {TextStyle $style is a formula} Boolean {(style $mention) match [$none {false}, $some {($formula in _) has a value}]}.
 
-core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
+The {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
   draft of editor → draft.
   styles of the selection in draft → styles.
   (editor $selection) match [
@@ -390,7 +390,7 @@ core {toolbar of Editor $editor in Labels $labels} (Html of AppEvent) {
 }.
 
 # The items of the menu of a sign. Only the menu of `/` says that nothing was found, since people also write the other signs.
-core {
+The {
   menu of Sign $sign with (List of KindChoice) $items and NaturalNumber $chosen chosen in Labels $labels
 } (Html of AppEvent) {
   place chosen moved 0 among (length of items) → place.
@@ -413,9 +413,9 @@ core {
   ]
 }.
 
-core {styling with StyleChange $change} EditorCommand {EditorCommand [$style change]}.
+The {styling with StyleChange $change} EditorCommand {EditorCommand [$style change]}.
 
-core {colors panel for (List of TextStyle) $selected in Labels $labels} (Html of AppEvent) {
+The {colors panel for (List of TextStyle) $selected in Labels $labels} (Html of AppEvent) {
   ((length of selected) equals 0) match [$true {plain style}, $false {selected at 0}] → style.
   panel called (labels $color) as "for-selection" around [
     $h3 [] (labels $textColor),
@@ -428,7 +428,7 @@ core {colors panel for (List of TextStyle) $selected in Labels $labels} (Html of
 
 # The letters and the size of the selected text. What all of it has is the chosen one.
 # The fonts of the app are also the ones that came from Google.
-core {
+The {
   letters panel for (List of TextStyle) $selected with (List of FontName) $own in Labels $labels
 } (Html of AppEvent) {
   (known fonts) followed by own → fonts.
@@ -477,7 +477,7 @@ core {
 }.
 
 # The address for the selected letters, or a page of the workspace that the same letters find.
-core {link panel with U8String $address in App $app} (Html of AppEvent) {
+The {link panel with U8String $address in App $app} (Html of AppEvent) {
   app $labels → labels.
   panel with fields called (labels $link) as ["panel", "for-selection"] around [
     field (labels $link) with address typing (with text {doing (EditorCommand [$typedLink _])}) then (doing (EditorCommand [$acceptedLink nothing])) by (labels $save) like (labels $linkHint) as an address true,
@@ -487,7 +487,7 @@ core {link panel with U8String $address in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {pages to link for U8String $search in App $app} (List of (Item of AppEvent)) {
+The {pages to link for U8String $search in App $app} (List of (Item of AppEvent)) {
   flattened ((at most 5 pages for search from (menu source of app)) map {
     _ → choice.
     (($mention in (choice $gives)) match [$none {nothing}, $some {$page in _}]) match [
@@ -498,7 +498,7 @@ core {pages to link for U8String $search in App $app} (List of (Item of AppEvent
 }.
 
 # What to do with a link that the person pressed.
-core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
+The {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
   app $labels → labels.
   place $link → link.
   U8String of link → address.
@@ -517,7 +517,7 @@ core {link menu for LinkPlace $place in App $app} (Html of AppEvent) {
 }.
 
 # Another day for a mention, its time and its reminder.
-core {
+The {
   day panel for DayPlace $place in PickerForm $form on Day $today in Labels $labels
 } (Html of AppEvent) {
   place $named → named.
@@ -532,7 +532,7 @@ core {
   ]
 }.
 
-core {emojis panel for U8String $search in Labels $labels} (Html of AppEvent) {
+The {emojis panel for U8String $search in Labels $labels} (Html of AppEvent) {
   panel with fields called (labels $emojiKind) as ["panel", "for-selection", "list"] around [
     search field search called (labels $searchEmoji) sending {doing (EditorCommand [$searched _])},
     emojis for search in nothing in labels giving {doing (EditorCommand [$emoji _])}
@@ -540,7 +540,7 @@ core {emojis panel for U8String $search in Labels $labels} (Html of AppEvent) {
 }.
 
 # Find and replace, over the document.
-core {search bar of Editor $editor in Labels $labels} (Html of AppEvent) {
+The {search bar of Editor $editor in Labels $labels} (Html of AppEvent) {
   (editor $search) match [
     $none {no html},
     $some {
@@ -593,7 +593,7 @@ core {search bar of Editor $editor in Labels $labels} (Html of AppEvent) {
   ]
 }.
 
-core {menus of Editor $editor in App $app} (Html of AppEvent) {
+The {menus of Editor $editor in App $app} (Html of AppEvent) {
   app $labels → labels.
   draft of editor → draft.
   (editor $panel) match [

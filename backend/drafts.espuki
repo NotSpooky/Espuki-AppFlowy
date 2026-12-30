@@ -42,12 +42,12 @@ Struct [$block BlockId, $offset NaturalNumber] → Position.
 # What the person has selected, from where they started to where they are now, which can be before.
 Struct [$anchor Position, $focus Position] → Selection.
 
-core {caret at NaturalNumber $offset of BlockId $block} Selection {
+The {caret at NaturalNumber $offset of BlockId $block} Selection {
   Position [$block block, $offset offset] → position.
   Selection [$anchor position, $focus position]
 }.
 
-core {Selection $selection is a caret} Boolean {(selection $anchor) equals (selection $focus)}.
+The {Selection $selection is a caret} Boolean {(selection $anchor) equals (selection $focus)}.
 
 Struct [
   $document Document,
@@ -58,7 +58,7 @@ Struct [
   $operations (List of Operation)
 ] → Draft.
 
-core {draft of Document $document with Selection? $selection and Names $names} Draft {
+The {draft of Document $document with Selection? $selection and Names $names} Draft {
   Draft [
     $document document,
     $selection selection,
@@ -68,41 +68,41 @@ core {draft of Document $document with Selection? $selection and Names $names} D
   ]
 }.
 
-core {Draft $draft doing Operation $operation} Draft {
+The {Draft $draft doing Operation $operation} Draft {
   (draft $document) after operation → next.
   assert (next has a value) because "The operations that the app makes fit the document that it has.".
   draft with [$document next!, $operations ((draft $operations) followed by [operation])]
 }.
 
-core {Draft $draft with the caret at NaturalNumber $offset of BlockId $block} Draft {draft with [$selection (caret at offset of block)]}.
+The {Draft $draft with the caret at NaturalNumber $offset of BlockId $block} Draft {draft with [$selection (caret at offset of block)]}.
 
 # A new block, where the person goes on writing.
-core {Draft $draft going on in BlockContent $content at Place $place} Draft {
+The {Draft $draft going on in BlockContent $content at Place $place} Draft {
   draft adding content at place → added.
   (added $draft) with the caret at 0 of (added $block)
 }.
 
-core {Draft $draft with the caret at the end of BlockId $block} Draft {draft with the caret at (size of ((written block in draft)! $text)) of block}.
+The {Draft $draft with the caret at the end of BlockId $block} Draft {draft with the caret at (size of ((written block in draft)! $text)) of block}.
 
 # --- Asking ---
 
-core {content of BlockId $block in Draft $draft} BlockContent {(block of (draft $document))! $content}.
+The {content of BlockId $block in Draft $draft} BlockContent {(block of (draft $document))! $content}.
 
 # The text of a block and its kind, or nothing for a block without a text and for one that is not there.
-core {written BlockId $block in Draft $draft} WrittenBlock? {
+The {written BlockId $block in Draft $draft} WrittenBlock? {
   (block of (draft $document)) match [$none {nothing}, $some {written part of (_ $content)}]
 }.
 
-core {inside of BlockId $block in Draft $draft} (List of BlockId) {(block of (draft $document))! $inside}.
+The {inside of BlockId $block in Draft $draft} (List of BlockId) {(block of (draft $document))! $inside}.
 
-core {parent of BlockId $block in Draft $draft} BlockId? {(block of (draft $document))! $parent}.
+The {parent of BlockId $block in Draft $draft} BlockId? {(block of (draft $document))! $parent}.
 
-core {kind of BlockId $block in Draft $draft} TextKind? {(written block in draft) match [$none {nothing}, $some {(_ $kind)}]}.
+The {kind of BlockId $block in Draft $draft} TextKind? {(written block in draft) match [$none {nothing}, $some {(_ $kind)}]}.
 
 # --- Steps ---
 
 # Another text in the place of some letters of a block. Positions past the end are the end.
-core {
+The {
   Draft $draft writing RichText $added in BlockId $block at NaturalNumber $start in the place of NaturalNumber $count
 } Draft {
   (written block in draft) match [
@@ -124,7 +124,7 @@ core {
   ]
 }.
 
-core {Draft $draft with the content BlockContent $content in BlockId $block} Draft {
+The {Draft $draft with the content BlockContent $content in BlockId $block} Draft {
   content of block in draft → before.
   (before equals content) match [
     $true {draft},
@@ -135,7 +135,7 @@ core {Draft $draft with the content BlockContent $content in BlockId $block} Dra
 }.
 
 # Moves blocks that follow each other inside the same one. The place is one without them.
-core {Draft $draft moving (List of BlockId) $moved to Place $to} Draft {
+The {Draft $draft moving (List of BlockId) $moved to Place $to} Draft {
   (first of moved) match [
     $none {draft},
     $some {
@@ -148,7 +148,7 @@ core {Draft $draft moving (List of BlockId) $moved to Place $to} Draft {
   ]
 }.
 
-core {Draft $draft inserting (List of BlockTree) $trees at Place $place} Draft {
+The {Draft $draft inserting (List of BlockTree) $trees at Place $place} Draft {
   ((length of trees) equals 0) match [
     $true {draft},
     $false {draft doing (Operation [$inserted [$place place, $blocks trees]])}
@@ -156,7 +156,7 @@ core {Draft $draft inserting (List of BlockTree) $trees at Place $place} Draft {
 }.
 
 # Removes blocks that follow each other inside the same one.
-core {Draft $draft removing (List of BlockId) $removed} Draft {
+The {Draft $draft removing (List of BlockId) $removed} Draft {
   (first of removed) match [
     $none {draft},
     $some {
@@ -168,15 +168,15 @@ core {Draft $draft removing (List of BlockId) $removed} Draft {
   ]
 }.
 
-core {after BlockId $block in Draft $draft} Place {Place [$parent (parent of block in draft), $after block]}.
+The {after BlockId $block in Draft $draft} Place {Place [$parent (parent of block in draft), $after block]}.
 
-core {last place in BlockId $block of Draft $draft} Place {Place [$parent block, $after (last of (inside of block in draft))]}.
+The {last place in BlockId $block of Draft $draft} Place {Place [$parent block, $after (last of (inside of block in draft))]}.
 
-core {first place in BlockId $block} Place {Place [$parent block, $after nothing]}.
+The {first place in BlockId $block} Place {Place [$parent block, $after nothing]}.
 
 # Turns a block into another kind, with the text and the look that it has. When the new kind takes no blocks, the ones
 # inside go after it.
-core {Draft $draft turning BlockId $block into TextKind $kind} Draft {
+The {Draft $draft turning BlockId $block into TextKind $kind} Draft {
   (written block in draft) match [$none {empty kind}, $some {_ as kind}] → content.
   (content can hold blocks) match [
     $true {draft},
@@ -185,7 +185,7 @@ core {Draft $draft turning BlockId $block into TextKind $kind} Draft {
 }.
 
 # A block that the draft adds with a name of its own.
-core {Draft $draft adding BlockContent $content at Place $place} (Struct [$draft Draft, $block BlockId]) {
+The {Draft $draft adding BlockContent $content at Place $place} (Struct [$draft Draft, $block BlockId]) {
   new block 0 after (draft $names) → id.
   (draft after naming something) → named.
   [
@@ -194,10 +194,10 @@ core {Draft $draft adding BlockContent $content at Place $place} (Struct [$draft
   ]
 }.
 
-core {empty TextKind $kind} BlockContent {kind written with (no text)}.
+The {empty TextKind $kind} BlockContent {kind written with (no text)}.
 
 # The blocks of a part of a document, in its order, in groups inside the same one, so that each group is one operation.
-core {groups of (List of BlockId) $blocks in Draft $draft} (List of (List of BlockId)) {
+The {groups of (List of BlockId) $blocks in Draft $draft} (List of (List of BlockId)) {
   blocks fold from ((List of (List of BlockId)) of []) {
     _ → step.
     step $accumulated → groups.

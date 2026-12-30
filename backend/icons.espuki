@@ -17,16 +17,16 @@ import "media.espuki" only [FileName].
 # A group of icons as a line of the file: its name, and each icon with the words that find it.
 Struct [$group U8String, $lines (List of (List of U8String))] → IconLines.
 
-core {lines of the groups} (List of IconLines) {
+The {lines of the groups} (List of IconLines) {
   (icon lines) split by "\n"; map {
     _ split by "|" → parts.
     IconLines [$group (parts at 0), $lines ((parts without first 1) map {_ split by " "})]
   }
 }.
 
-core {icon U8String $name in the group U8String $group} U8String {[group, name] separated by "/"}.
+The {icon U8String $name in the group U8String $group} U8String {[group, name] separated by "/"}.
 
-core {names of the icons} (Set of U8String) {
+The {names of the icons} (Set of U8String) {
   set of (flattened ((lines of the groups) map {
     _ → lines.
     (lines $lines) map {icon (_ at 0) in the group (lines $group)}
@@ -35,7 +35,7 @@ core {names of the icons} (Set of U8String) {
 
 # The group and the name of an icon of the set: `interface_essential/add-1`.
 U8String made by [
-  core {icon named U8String $text} IconName? {
+  The {icon named U8String $text} IconName? {
     ((names of the icons) has text) match [$true {IconName of text}, $false {nothing}]
   }
 ] → IconName.
@@ -55,7 +55,7 @@ Struct [$name IconName, $title U8String, $words U8String] → IconChoice.
 Struct [$title U8String, $icons (List of IconChoice)] → IconGroup.
 
 # All the icons, computed while the program is compiled.
-core {icon groups} (List of IconGroup) {
+The {icon groups} (List of IconGroup) {
   (lines of the groups) map {
     _ → lines.
     IconGroup [
@@ -74,7 +74,7 @@ core {icon groups} (List of IconGroup) {
 }.
 
 # The groups with the icons that some letters find.
-core {icons for U8String $search} (List of IconGroup) {
+The {icons for U8String $search} (List of IconGroup) {
   lowercase of search → wanted.
   (search equals "") match [
     $true {icon groups},
@@ -88,7 +88,7 @@ core {icons for U8String $search} (List of IconGroup) {
 }.
 
 # The colors for an icon of the original (`space_icon_popup.dart`).
-core {colors for icons} (List of OwnColor) {
+The {colors for icons} (List of OwnColor) {
   [
     "#a34afd",
     "#fb006d",
@@ -108,10 +108,10 @@ core {colors for icons} (List of OwnColor) {
 # --- Icons as texts, for the files that other programs read ---
 
 # Another program has neither the drawings nor the image, so it gets the usual sign of a callout.
-core {ChosenIcon $icon as an emoji} U8String {icon match [$emoji {_}, [$drawn, $file] {"📌"}]}.
+The {ChosenIcon $icon as an emoji} U8String {icon match [$emoji {_}, [$drawn, $file] {"📌"}]}.
 
 # The text that a page of HTML of this app has for an icon. An image does not go with it.
-core {text of ChosenIcon $icon} U8String {
+The {text of ChosenIcon $icon} U8String {
   icon match [
     [$emoji, $file] {icon as an emoji},
     $drawn {
@@ -120,7 +120,7 @@ core {text of ChosenIcon $icon} U8String {
   ]
 }.
 
-core {icon in the text U8String $text} ChosenIcon? {
+The {icon in the text U8String $text} ChosenIcon? {
   text split by "#" → parts.
   (icon named (parts at 0)) match [
     $some {
@@ -135,9 +135,9 @@ core {icon in the text U8String $text} ChosenIcon? {
 # --- The ones that a person used last ---
 
 # As many as the original keeps.
-core {most recent icons} NaturalNumber {20}.
+The {most recent icons} NaturalNumber {20}.
 
-core {(List of (Equatable $iconType)) $recent after using (iconType) $icon} (List of iconType) {first (most recent icons) of (([icon] followed by recent) once each)}.
+The {(List of (Equatable $iconType)) $recent after using (iconType) $icon} (List of iconType) {first (most recent icons) of (([icon] followed by recent) once each)}.
 
 # --- What a person does in the picker ---
 
@@ -146,7 +146,7 @@ Sum [$emojis Nothing, $icons Nothing, $image Nothing] → IconTab.
 # The open picker: what it shows, the letters that a person looks for, and the color for the next icon of the set.
 Struct [$tab IconTab, $search U8String, $color OwnColor?] → IconPicker.
 
-core {new icon picker} IconPicker {IconPicker [$tab (IconTab [$emojis nothing]), $search "", $color nothing]}.
+The {new icon picker} IconPicker {IconPicker [$tab (IconTab [$emojis nothing]), $search "", $color nothing]}.
 
 Sum [
   $showed IconTab,
@@ -159,7 +159,7 @@ Sum [
   $removed Nothing
 ] → PickerAction.
 
-core {IconPicker $picker after PickerAction $action} IconPicker {
+The {IconPicker $picker after PickerAction $action} IconPicker {
   action match [
     $showed {picker with [$tab _, $search ""]},
     $searched {picker with [$search _]},
@@ -168,10 +168,10 @@ core {IconPicker $picker after PickerAction $action} IconPicker {
   ]
 }.
 
-core {(List of (Type $item)) $items at any place by NaturalNumber $chance} item {items at (remainder of chance divided by (length of items))}.
+The {(List of (Type $item)) $items at any place by NaturalNumber $chance} item {items at (remainder of chance divided by (length of items))}.
 
 # An icon that nobody chose, by a number that is another one each time.
-core {any icon of IconPicker $picker in SkinTone? $tone by NaturalNumber $chance} ChosenIcon {
+The {any icon of IconPicker $picker in SkinTone? $tone by NaturalNumber $chance} ChosenIcon {
   (picker $tab) match [
     [$emojis, $image] {ChosenIcon [$emoji ((((emojis) at any place by chance) $emoji) in tone)]},
     $icons {

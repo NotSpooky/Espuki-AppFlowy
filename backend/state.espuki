@@ -353,13 +353,13 @@ Struct [
   $tabs (List of KeptTab)
 ] → Settings.
 
-core {first settings} Settings {Settings [$expanded [], $last nothing, $recent [], $space nothing, $tabs []]}.
+The {first settings} Settings {Settings [$expanded [], $last nothing, $recent [], $space nothing, $tabs []]}.
 
 # What a person has on this device beside their pages: the list of workspaces, what they prefer, and the texts of their
 # language.
 Struct [$known KnownWorkspaces, $preferences Preferences, $words LanguageWords?] → Device.
 
-core {new device in DataFolder $folder} Device {
+The {new device in DataFolder $folder} Device {
   Device [
     $known (only the workspace in folder),
     $preferences (no preferences),
@@ -368,9 +368,9 @@ core {new device in DataFolder $folder} Device {
 }.
 
 # How many pages the app remembers, as in the original.
-core {most recent pages} NaturalNumber {20}.
+The {most recent pages} NaturalNumber {20}.
 
-core {Settings $settings after opening PageId $page} Settings {
+The {Settings $settings after opening PageId $page} Settings {
   (settings $recent) without the page → others.
   settings with [$last page, $recent (first (most recent pages) of ([page] followed by others))]
 }.
@@ -482,7 +482,7 @@ Sum [
 # A space that the person describes before the app makes it, with the letters that find its icon while the icons show.
 Struct [$new NewSpace, $search U8String?] → SpacePlan.
 
-core {plan of a new space} SpacePlan {
+The {plan of a new space} SpacePlan {
   SpacePlan [
     $new (NewSpace [$name "", $icon (usual icon of a space), $color ((colors for icons) at 0)]),
     $search nothing
@@ -491,7 +491,7 @@ core {plan of a new space} SpacePlan {
 
 Sum [$icon IconName, $color OwnColor, $search U8String?] → SpaceChoice.
 
-core {SpacePlan $plan after SpaceChoice $choice} SpacePlan {
+The {SpacePlan $plan after SpaceChoice $choice} SpacePlan {
   plan $new → new.
   choice match [
     $icon {SpacePlan [$new (new with [$icon _]), $search nothing]},
@@ -500,14 +500,14 @@ core {SpacePlan $plan after SpaceChoice $choice} SpacePlan {
   ]
 }.
 
-core {question about a folder that moves Boolean $isMove} Dialog {
+The {question about a folder that moves Boolean $isMove} Dialog {
   Dialog [
     $folder (FolderQuestion [$path "", $isMove isMove, $problem nothing, $isAsking false])
   ]
 }.
 
 # The settings with their first page.
-core {settings of the workspace} Dialog {Dialog [$settings (SettingsPage [$workspace nothing])]}.
+The {settings of the workspace} Dialog {Dialog [$settings (SettingsPage [$workspace nothing])]}.
 
 # Whether to delete a workspace, with what goes away then.
 Struct [$workspace WorkspaceId, $contents WorkspaceContents] → DeletionQuestion.
@@ -528,7 +528,7 @@ Struct [
 # A view in the tree, which opens with its menu when the person wants to name it, delete it or change something else there.
 Struct [$view ViewId, $hasMenu Boolean] → WantedView.
 
-core {showing WantedView $wanted} TableAction {
+The {showing WantedView $wanted} TableAction {
   (wanted $hasMenu) match [
     $true {TableAction [$viewMenu (wanted $view)]},
     $false {TableAction [$viewOpened (wanted $view)]}
@@ -738,7 +738,7 @@ Sum [
 ] → AppEvent.
 
 # Whether an event only has to do with what is in a page, so the tree of pages stays as it is.
-core {AppEvent $event is only about the text} Boolean {
+The {AppEvent $event is only about the text} Boolean {
   (($said in event) has a value) or (($command in event) has a value); _ or (($table in event) has a value); _ or (($media in event) has a value)
 }.
 
@@ -795,17 +795,17 @@ Struct [$row RowPage, $block BlockId?] → DocumentSpot.
 
 Struct [$app App, $before (List of Task), $after (List of Task)] → Step.
 
-core {App $app alone} Step {Step [$app app, $before [], $after []]}.
+The {App $app alone} Step {Step [$app app, $before [], $after []]}.
 
-core {Step $step after first Task $task} Step {step with [$before ([task] followed by (step $before))]}.
+The {Step $step after first Task $task} Step {step with [$before ([task] followed by (step $before))]}.
 
-core {Step $step and then Task $task} Step {step with [$after ((step $after) followed by [task])]}.
+The {Step $step and then Task $task} Step {step with [$after ((step $after) followed by [task])]}.
 
 # --- Opening ---
 
-core {new file} FileState {FileState [$code "", $isWhole true]}.
+The {new file} FileState {FileState [$code "", $isWhole true]}.
 
-core {file after (Kept of (Type $value)) $kept} FileState {
+The {file after (Kept of (Type $value)) $kept} FileState {
   # A long list of changes makes the file slow to read, so the next save writes it again without them.
   FileState [
     $code (kept $code),
@@ -814,12 +814,12 @@ core {file after (Kept of (Type $value)) $kept} FileState {
 }.
 
 # The names for the blocks of a page that opens, which come from a name that nothing else gets.
-core {names for a page after Names $names} Names {names from (U8String of (new page 0 after names))}.
+The {names for a page after Names $names} Names {names from (U8String of (new page 0 after names))}.
 
-core {text of a new page with (List of BlockTree) $trees} U8String {(whole file of (document of trees)!) $text}.
+The {text of a new page with (List of BlockTree) $trees} U8String {(whole file of (document of trees)!) $text}.
 
 # The app with a workspace of the disk or a new one, before anything opens.
-core {
+The {
   app with Workspace $workspace of FileState $file and Settings $settings and Names $names on Device $device
 } App {
   App [
@@ -862,7 +862,7 @@ core {
 }.
 
 # The app for a person who never used it: a workspace with a page that shows what a page can have, as in the original.
-core {first app with Names $names of Device $device} Step {
+The {first app with Names $names of Device $device} Step {
   app with (empty workspace) of (new file) and (first settings) and (names after giving 2) on device → app.
   app $labels → labels.
   new page 1 after names → page.
@@ -874,7 +874,7 @@ core {first app with Names $names of Device $device} Step {
 }.
 
 # The app with a workspace that was on the disk, which opens the last page again.
-core {
+The {
   app with (Kept of Workspace) $kept and Settings $settings and (List of Reminder) $reminders and Names $names of Device $device
 } Step {
   (app with (kept $value) of (file after kept) and settings and names on device) with [$reminders (reminders with each one once), $savedReminders reminders] → app.
@@ -888,7 +888,7 @@ core {
 }.
 
 # The tabs to start with. A page in the trash has none, and when it was the open one, that tab shows another page.
-core {tabs of Settings $settings that have a place in Workspace $workspace} (List of KeptTab) {
+The {tabs of Settings $settings that have a place in Workspace $workspace} (List of KeptTab) {
   (settings $tabs) map {
     _ → tab.
     ((tab $spot) match [$none {nothing}, $some {$page in _}]) match [
@@ -899,7 +899,7 @@ core {tabs of Settings $settings that have a place in Workspace $workspace} (Lis
 }.
 
 # The app at the last page that the person opened, or at the first one of the tree.
-core {App $app opening the last page of Settings $settings} Step {
+The {App $app opening the last page of Settings $settings} Step {
   app $workspace → workspace.
   (settings $last) match [
     $none {nothing},
@@ -913,24 +913,24 @@ core {App $app opening the last page of Settings $settings} Step {
   ]
 }.
 
-core {Spot $spot is there in Workspace $workspace} Boolean {spot match [$page {(page _ in workspace) has a value}, $trash {true}]}.
+The {Spot $spot is there in Workspace $workspace} Boolean {spot match [$page {(page _ in workspace) has a value}, $trash {true}]}.
 
-core {no dialog} Dialog {Dialog [$nothing nothing]}.
+The {no dialog} Dialog {Dialog [$nothing nothing]}.
 
-core {App $app without a dialog} App {app with [$dialog (no dialog)]}.
+The {App $app without a dialog} App {app with [$dialog (no dialog)]}.
 
 # A space only shows its pages in the tree.
-core {App $app opening PageId $page} Step {
+The {App $app opening PageId $page} Step {
   (page is a space of (app $workspace)) match [
     $true {(app choosing the space page) alone},
     $false {app opening (whole page page)}
   ]
 }.
 
-core {App $app choosing the space PageId? $space} App {(app remembering ((app $settings) with [$space space])) without a dialog}.
+The {App $app choosing the space PageId? $space} App {(app remembering ((app $settings) with [$space space])) without a dialog}.
 
 # The space whose pages the tree shows, while it is still there.
-core {chosen space in App $app} PageId? {
+The {chosen space in App $app} PageId? {
   (app $settings) $space → space.
   space match [
     $none {nothing},
@@ -938,7 +938,7 @@ core {chosen space in App $app} PageId? {
   ]
 }.
 
-core {space after the chosen one in App $app} PageId? {
+The {space after the chosen one in App $app} PageId? {
   # The pages without a space are the first ones, when there are some.
   app $workspace → workspace.
   spaces of workspace → spaces.
@@ -957,14 +957,14 @@ core {space after the chosen one in App $app} PageId? {
   ]
 }.
 
-core {App $app adding a space as NewSpace $new} App {
+The {App $app adding a space as NewSpace $new} App {
   new page 0 after (app $names) → space.
   ((new $name) is blank) match [$true {new with [$name ((app $labels) $usualSpaceName)]}, $false {new}] → named.
   (app after naming something) changing [adding a space space as named in (app $workspace)] → added.
   (added remembering ((added $settings) with [$space space])) without a dialog
 }.
 
-core {place of Shown $shown} Spot? {
+The {place of Shown $shown} Spot? {
   shown match [
     $nothing {nothing},
     $trash {(Spot?) of (Spot [$trash nothing])},
@@ -973,17 +973,17 @@ core {place of Shown $shown} Spot? {
 }.
 
 # Whether a place is in the document that a person writes in: the one of the page, or the one of the open row.
-core {PageSpot $spot is in the open document of App $app} Boolean {
+The {PageSpot $spot is in the open document of App $app} Boolean {
   ((page in (app $shown)) equals (spot $page)) and (((editor in app) has a value) and ((open row in app) equals (spot $row)))
 }.
 
-core {App $app remembering that PageId $page is open} App {
+The {App $app remembering that PageId $page is open} App {
   app remembering (((app $settings) after opening page) with [$space (space of page in (app $workspace))])
 }.
 
 # Opens a page in the open tab, or goes to the tab that has it already. A page whose changes are not on the disk stays open, and
 # nothing happens when the wanted one is gone. A document that is open already stays as it is, with everything that undo can take back.
-core {App $app opening PageSpot $wanted} Step {
+The {App $app opening PageSpot $wanted} Step {
   Spot [$page (wanted $page)] → spot.
   place of (app $shown) → left.
   app $tabs → tabs.
@@ -1009,7 +1009,7 @@ core {App $app opening PageSpot $wanted} Step {
 }.
 
 # The file is read after the changes of the page before are on the disk.
-core {App $app loading PageSpot $spot} Step {
+The {App $app loading PageSpot $spot} Step {
   ((app without a dialog) with [$isTreeOpen false]) alone; _ after first (Task [$read spot]); _ flushing first; _ leaving the rows of app → step.
   (spot $row) match [
     $none {step},
@@ -1021,12 +1021,12 @@ core {App $app loading PageSpot $spot} Step {
   ]
 }.
 
-core {App $app showing the trash} Step {
+The {App $app showing the trash} Step {
   ((app without a dialog) with [$shown (Shown [$trash nothing]), $isTreeOpen false]) alone; _ leaving the rows of app
 }.
 
 # The app after a step of its tabs, which can show a page, the trash or nothing.
-core {App $app after TabsStep? $step} Step {
+The {App $app after TabsStep? $step} Step {
   step match [
     $none {app alone},
     $some {
@@ -1045,7 +1045,7 @@ core {App $app after TabsStep? $step} Step {
 }.
 
 # The app after a step of its tabs that can leave the same one open. Then that one goes on, and nothing is read again.
-core {App $app with the tabs of TabsStep? $step} Step {
+The {App $app with the tabs of TabsStep? $step} Step {
   (step match [$none {true}, $some {not (((_ $tabs) $number) equals ((app $tabs) $number))}]) match [
     $true {app after step},
     $false {((app with [$tabs (step! $tabs)]) without a dialog) alone}
@@ -1053,9 +1053,9 @@ core {App $app with the tabs of TabsStep? $step} Step {
 }.
 
 # A step after which the disk has to have the changes of the app, or none while a save fails.
-core {App $app unless a save failed (Block [$input App, $result Step]) $next} Step {((app $problem) has a value) match [$true {app alone}, $false {next of app}]}.
+The {App $app unless a save failed (Block [$input App, $result Step]) $next} Step {((app $problem) has a value) match [$true {app alone}, $false {next of app}]}.
 
-core {App $app opening PageId $page in a new tab} Step {
+The {App $app opening PageId $page in a new tab} Step {
   ((Spot [$page page]) is there in (app $workspace)) match [
     $false {app alone},
     $true {
@@ -1067,13 +1067,13 @@ core {App $app opening PageId $page in a new tab} Step {
 }.
 
 # The tabs without the pages that are gone for good.
-core {App $app with tabs of its pages} App {
+The {App $app with tabs of its pages} App {
   app $workspace → workspace.
   app with [$tabs ((app $tabs) among {_ is there in workspace})]
 }.
 
 # Waits until the disk has everything, before anything else of a step.
-core {Step $step flushing first} Step {
+The {Step $step flushing first} Step {
   ((step $app) $unflushed) match [
     $none {step},
     $some {
@@ -1083,7 +1083,7 @@ core {Step $step flushing first} Step {
 }.
 
 # The app without the reminders of some files that go away, and without a flush for them, which would not find them.
-core {
+The {
   App $app forgetting the files that (Block [$input WrittenFile, $result Boolean]) $areGone
 } App {
   app with [
@@ -1104,7 +1104,7 @@ core {
 
 # The files of the documents of the rows that a person deleted go when their database closes, since undo cannot bring the
 # rows back after that. While a save fails, the disk still names them.
-core {Step $step leaving the rows of App $app} Step {
+The {Step $step leaving the rows of App $app} Step {
   flattened ((open databases in app) map {
     _ $editor → editor.
     (editor $gone) keep {(row _ of (editor $database)) equals nothing}; map {RowPage [$page (editor $page), $row _]}
@@ -1118,11 +1118,11 @@ core {Step $step leaving the rows of App $app} Step {
   ]
 }.
 
-core {App $app remembering Settings $settings} App {app with [$settings settings]}.
+The {App $app remembering Settings $settings} App {app with [$settings settings]}.
 
-core {OpenPage $open shown in App $app} App {app with [$shown (Shown [$page open])]}.
+The {OpenPage $open shown in App $app} App {app with [$shown (Shown [$page open])]}.
 
-core {document from (Kept of Document) $kept with Names $names and Copy? $copy} OpenDocument {
+The {document from (Kept of Document) $kept with Names $names and Copy? $copy} OpenDocument {
   OpenDocument [
     $editor ((editor of (kept $value) with names) with [$copy copy]),
     $file (file after kept),
@@ -1132,7 +1132,7 @@ core {document from (Kept of Document) $kept with Names $names and Copy? $copy} 
   ]
 }.
 
-core {
+The {
   database from (Kept of Database) $kept of the page PageId $page with Names $names at Moment $now
 } OpenDatabase {
   OpenDatabase [
@@ -1142,7 +1142,7 @@ core {
 }.
 
 # The app after it read the file of a page, which has a document or a database.
-core {App $app with the file of PageId $page having U8String $text at Moment $now} App {
+The {App $app with the file of PageId $page having U8String $text at Moment $now} App {
   app remembering that page is open → next.
   names for a page after (next $names) → names.
   next after naming something → named.
@@ -1177,7 +1177,7 @@ core {App $app with the file of PageId $page having U8String $text at Moment $no
 
 # The app at the view that the person chose in the tree, after it read the file of its page. A view that is gone since then
 # changes nothing.
-core {App $app at the view of the tree at Moment $now} App {
+The {App $app at the view of the tree at Moment $now} App {
   app with [$wantedView nothing] → next.
   (app $wantedView) match [
     $none {app},
@@ -1192,7 +1192,7 @@ core {App $app at the view of the tree at Moment $now} App {
 }.
 
 # The tree has the names of the views of each open database as they are now.
-core {App $app naming its views} App {
+The {App $app naming its views} App {
   (open databases in app) fold from app {
     _ → step.
     step $accumulated → before.
@@ -1207,12 +1207,12 @@ core {App $app naming its views} App {
 }.
 
 # The view of the database of the open page that a person sees.
-core {open view in App $app} ViewId? {
+The {open view in App $app} ViewId? {
   (database in app) match [$none {nothing}, $some {((_ $database) $editor) $view}]
 }.
 
 # The app at a place of the page that it opened, when the place is still there.
-core {App $app at PageSpot $spot} App {
+The {App $app at PageSpot $spot} App {
   (spot $row) match [
     $none {(spot $block) match [$none {app}, $some {app at _ of its document}]},
     $some {
@@ -1233,58 +1233,58 @@ core {App $app at PageSpot $spot} App {
   ]
 }.
 
-core {App $app at BlockId $block of its document} App {app changing its editor with {_ going to block}}.
+The {App $app at BlockId $block of its document} App {app changing its editor with {_ going to block}}.
 
-core {App $app without the file of PageId $page because U8String $problem} App {app with [$shown (Shown [$damaged [$page page, $problem problem]])]}.
+The {App $app without the file of PageId $page because U8String $problem} App {app with [$shown (Shown [$damaged [$page page, $problem problem]])]}.
 
 # The page that a person sees, if there is one.
-core {page in Shown $shown} PageId? {shown match [[$nothing, $trash] {nothing}, [$page, $damaged] {(_ $page)}]}.
+The {page in Shown $shown} PageId? {shown match [[$nothing, $trash] {nothing}, [$page, $damaged] {(_ $page)}]}.
 
-core {the open page of App $app is locked} Boolean {
+The {the open page of App $app is locked} Boolean {
   (page in (app $shown)) match [$none {false}, $some {_ is locked in (app $workspace)}]
 }.
 
-core {open page in App $app} OpenPage? {(app $shown) match [$page {_}, [$nothing, $trash, $damaged] {nothing}]}.
+The {open page in App $app} OpenPage? {(app $shown) match [$page {_}, [$nothing, $trash, $damaged] {nothing}]}.
 
-core {App $app with PageContent $content of the page} App {
+The {App $app with PageContent $content of the page} App {
   (open page in app) match [$none {app}, $some {(_ with [$content content]) shown in app}]
 }.
 
 # The page of the open database, if the page has one.
-core {database in App $app} DatabasePage? {
+The {database in App $app} DatabasePage? {
   (open page in app) match [
     $none {nothing},
     $some {(_ $content) match [$document {nothing}, $database {_}]}
   ]
 }.
 
-core {document in OpenRow? $row} OpenDocument? {
+The {document in OpenRow? $row} OpenDocument? {
   row match [
     $none {nothing},
     $some {(_ $content) match [$document {_}, $damaged {nothing}]}
   ]
 }.
 
-core {document in PageContent $content} OpenDocument? {content match [$document {_}, $database {document in (_ $row)}]}.
+The {document in PageContent $content} OpenDocument? {content match [$document {_}, $database {document in (_ $row)}]}.
 
 # The document that a person writes in: the one of the page, or the one of the row that is open.
-core {document in App $app} OpenDocument? {(open page in app) match [$none {nothing}, $some {document in (_ $content)}]}.
+The {document in App $app} OpenDocument? {(open page in app) match [$none {nothing}, $some {document in (_ $content)}]}.
 
 # The app after a change of the document that a person writes in, if one is open.
-core {
+The {
   App $app changing its document with (Block [$input OpenDocument, $result OpenDocument]) $change
 } App {(document in app) match [$none {app}, $some {app with (change of _)}]}.
 
 # --- The databases that are open ---
 
-core {database in InnerDatabase $inner} OpenDatabase? {(inner $content) match [$database {_}, $damaged {nothing}]}.
+The {database in InnerDatabase $inner} OpenDatabase? {(inner $content) match [$database {_}, $damaged {nothing}]}.
 
-core {database of the block page PageId $page in App $app} InnerDatabase? {
+The {database of the block page PageId $page in App $app} InnerDatabase? {
   (document in app) match [$none {nothing}, $some {first of (_ $databases) where {(_ $page) equals page}}]
 }.
 
 # The database of a page: the one of the open page, or one in the open document.
-core {database of PageId $page in App $app} OpenDatabase? {
+The {database of PageId $page in App $app} OpenDatabase? {
   ((page in (app $shown)) equals page) match [
     $true {(database in app) match [$none {nothing}, $some {_ $database}]},
     $false {
@@ -1293,7 +1293,7 @@ core {database of PageId $page in App $app} OpenDatabase? {
   ]
 }.
 
-core {App $app with InnerDatabase $inner in its document} App {
+The {App $app with InnerDatabase $inner in its document} App {
   app changing its document with {
     _ → document.
     document with [
@@ -1302,7 +1302,7 @@ core {App $app with InnerDatabase $inner in its document} App {
   }
 }.
 
-core {App $app with OpenDatabase $database of PageId $page} App {
+The {App $app with OpenDatabase $database of PageId $page} App {
   ((page in (app $shown)) equals page) match [
     $true {
       (database in app) match [
@@ -1319,11 +1319,11 @@ core {App $app with OpenDatabase $database of PageId $page} App {
   ]
 }.
 
-core {
+The {
   inner database of PageId $page with (Sum [$database OpenDatabase, $damaged U8String]) $content
 } InnerDatabase {InnerDatabase [$page page, $content content, $block nothing, $others []]}.
 
-core {pages with open databases in App $app} (List of PageId) {
+The {pages with open databases in App $app} (List of PageId) {
   (database in app) match [$none {[]}, $some {[(page in (app $shown))!]}] → (List of PageId) own.
   (document in app) match [
     $none {own},
@@ -1337,7 +1337,7 @@ core {pages with open databases in App $app} (List of PageId) {
 # A block with a database, and the view that it shows, or nothing for all of them.
 Struct [$block BlockId, $page PageId, $view ViewId?] → DatabaseBlock.
 
-core {database block BlockId $block in Document $document} DatabaseBlock? {
+The {database block BlockId $block in Document $document} DatabaseBlock? {
   (block of document) match [
     $none {nothing},
     $some {
@@ -1352,17 +1352,17 @@ core {database block BlockId $block in Document $document} DatabaseBlock? {
   ]
 }.
 
-core {database of the block BlockId $block in Document $document} PageId? {(database block block in document) match [$none {nothing}, $some {_ $page}]}.
+The {database of the block BlockId $block in Document $document} PageId? {(database block block in document) match [$none {nothing}, $some {_ $page}]}.
 
 # --- The views of the blocks ---
 
 # The view of a block, or the first one when it shows all of them or when its own is gone.
-core {view for DatabaseBlock $shown in Database $database} ViewId {
+The {view for DatabaseBlock $shown in Database $database} ViewId {
   ((shown $view) match [$none {nothing}, $some {view _ of database}]) match [$none {(main view of database) $id}, $some {_ $id}]
 }.
 
 # The database in the view of another block.
-core {InnerDatabase $inner in BlockId $block at Moment $now} InnerDatabase {
+The {InnerDatabase $inner in BlockId $block at Moment $now} InnerDatabase {
   (((inner $block) equals block) match [
     $true {nothing},
     $false {first of (inner $others) where {(_ $block) equals block}}
@@ -1391,7 +1391,7 @@ core {InnerDatabase $inner in BlockId $block at Moment $now} InnerDatabase {
 }.
 
 # The database with a place for each block that shows it, and for no other one.
-core {InnerDatabase $inner for (List of DatabaseBlock) $blocks at Moment $now} InnerDatabase {
+The {InnerDatabase $inner for (List of DatabaseBlock) $blocks at Moment $now} InnerDatabase {
   blocks map {_ $block} → names.
   (inner $others) keep {names contains (_ $block)} → others.
   (((database in inner) equals nothing) or ((length of blocks) equals 0)) match [
@@ -1434,7 +1434,7 @@ core {InnerDatabase $inner for (List of DatabaseBlock) $blocks at Moment $now} I
 
 # The database with the views that new blocks of the document need. A locked one gets none, and its block shows the ones that are
 # there.
-core {
+The {
   OpenDatabase $open with the views (List of LinkedView) $wanted of App $app at Moment $now
 } OpenDatabase {
   wanted fold from open {
@@ -1457,7 +1457,7 @@ core {
   }
 }.
 
-core {App $app with the views of its blocks at Moment $now} App {
+The {App $app with the views of its blocks at Moment $now} App {
   app changing its document with {
     _ → document.
     document $editor → editor.
@@ -1483,7 +1483,7 @@ core {App $app with the views of its blocks at Moment $now} App {
 
 # The databases of the blocks that the page shows and that the app did not read yet. The database of the open page is not
 # one of them: two copies of a database would write over each other.
-core {databases to read in App $app} (List of PageId) {
+The {databases to read in App $app} (List of PageId) {
   (document in app) match [
     $none {[]},
     $some {
@@ -1509,9 +1509,9 @@ core {databases to read in App $app} (List of PageId) {
 # --- The blocks that the document names ---
 
 # The most letters of a block that a mention shows. The line cuts a long one before that.
-core {most letters of a mention} NaturalNumber {300}.
+The {most letters of a mention} NaturalNumber {300}.
 
-core {letters of BlockId $block in Document $document for App $app} U8String {
+The {letters of BlockId $block in Document $document for App $app} U8String {
   ((block of document) match [$none {nothing}, $some {written part of (_ $content)}]) match [
     $none {""},
     $some {
@@ -1522,7 +1522,7 @@ core {letters of BlockId $block in Document $document for App $app} U8String {
 }.
 
 # The letters of a block that the document names. The ones of the same document are always as they are now.
-core {letters of BlockPlace $place for App $app} U8String {
+The {letters of BlockPlace $place for App $app} U8String {
   (document in app) match [
     $none {""},
     $some {
@@ -1538,7 +1538,7 @@ core {letters of BlockPlace $place for App $app} U8String {
 }.
 
 # The blocks of other documents that the open one names and that the app did not try to read.
-core {blocks to read in App $app} (List of BlockPlace) {
+The {blocks to read in App $app} (List of BlockPlace) {
   (document in app) match [
     $none {[]},
     $some {
@@ -1559,11 +1559,11 @@ core {blocks to read in App $app} (List of BlockPlace) {
   ]
 }.
 
-core {BlockPlace $one is in the document of BlockPlace $other} Boolean {((one $page) equals (other $page)) and ((one $row) equals (other $row))}.
+The {BlockPlace $one is in the document of BlockPlace $other} Boolean {((one $page) equals (other $page)) and ((one $row) equals (other $row))}.
 
 # The app after it read the document of a block, which can have other ones that the open document names. The mention of a block
 # in a file that nobody can read only shows the name of its page.
-core {
+The {
   App $app with the document around BlockPlace $place having (Result of U8String or U8String) $read
 } App {
   read match [
@@ -1584,14 +1584,14 @@ core {
 # to, and a document with a block that the open one names.
 Sum [$database PageId, $related PageId, $named BlockPlace] → MissingFile.
 
-core {file of MissingFile $missing} WrittenFile {
+The {file of MissingFile $missing} WrittenFile {
   missing match [
     [$database, $related] {file of _},
     $named {WrittenFile [$page (_ $page), $row (_ $row)]}
   ]
 }.
 
-core {first missing file of App $app} MissingFile? {
+The {first missing file of App $app} MissingFile? {
   (first of (databases to read in app)) match [
     $some {MissingFile [$database _]},
     $none {
@@ -1606,7 +1606,7 @@ core {first missing file of App $app} MissingFile? {
 }.
 
 # The app after it tried to read a file that it missed, which it knows after that.
-core {
+The {
   App $app with MissingFile $missing having (Result of U8String or U8String) $read at Moment $now
 } App {
   missing match [
@@ -1619,16 +1619,16 @@ core {
   ]
 }.
 
-core {Step $step reading what its page misses} Step {
+The {Step $step reading what its page misses} Step {
   ((first missing file of (step $app)) equals nothing) match [$true {step}, $false {step and then (Task [$readMissing nothing])}]
 }.
 
 # --- The databases that the open ones link to ---
 
-core {open databases in App $app} (List of OpenDatabase) {(pages with open databases in app) map {database of _ in app}; values in _}.
+The {open databases in App $app} (List of OpenDatabase) {(pages with open databases in app) map {database of _ in app}; values in _}.
 
 # The app after the same change of every open database.
-core {
+The {
   App $app changing its open databases with (Block [$input OpenDatabase, $result OpenDatabase]) $change
 } App {
   (open databases in app) fold from app {
@@ -1640,7 +1640,7 @@ core {
 
 # The pages that the fields of the open databases link to and that the app did not try to read. A database can link to
 # itself, and it has its own rows already.
-core {related pages to read in App $app} (List of PageId) {
+The {related pages to read in App $app} (List of PageId) {
   flattened ((open databases in app) map {
     _ $editor → editor.
     (pages related to (editor $database)) keep {(not (_ equals (editor $page))) and (not (_ is known in (editor $related)))}
@@ -1648,7 +1648,7 @@ core {related pages to read in App $app} (List of PageId) {
 }.
 
 # The open databases that link to a page, with what it has now, or without it when the app cannot read it.
-core {App $app with the related Database? $database of PageId $page at Moment $now} App {
+The {App $app with the related Database? $database of PageId $page at Moment $now} App {
   app changing its open databases with {
     _ → open.
     open $editor → editor.
@@ -1661,7 +1661,7 @@ core {App $app with the related Database? $database of PageId $page at Moment $n
 
 # The app after it read the file of a database that another one links to. The links of a file that nobody can read show
 # nothing, and stay as they are.
-core {
+The {
   App $app with the related file of PageId $page having (Result of U8String or U8String) $read at Moment $now
 } App {
   read match [
@@ -1672,7 +1672,7 @@ core {
 }.
 
 # The app after it read the file with the database of a block, or why it cannot.
-core {
+The {
   App $app with the database of PageId $page having (Result of U8String or U8String) $read at Moment $now
 } App {
   read match [
@@ -1689,9 +1689,9 @@ core {
   ]
 }.
 
-core {editor in App $app} Editor? {(document in app) match [$none {nothing}, $some {(_ $editor)}]}.
+The {editor in App $app} Editor? {(document in app) match [$none {nothing}, $some {(_ $editor)}]}.
 
-core {PageContent $content with OpenDocument $document} PageContent {
+The {PageContent $content with OpenDocument $document} PageContent {
   content match [
     $document {PageContent [$document document]},
     $database {
@@ -1706,7 +1706,7 @@ core {PageContent $content with OpenDocument $document} PageContent {
   ]
 }.
 
-core {App $app with OpenDocument $document} App {
+The {App $app with OpenDocument $document} App {
   (open page in app) match [
     $none {app},
     $some {app with (((_ $content) with document) noting its document) of the page}
@@ -1714,7 +1714,7 @@ core {App $app with OpenDocument $document} App {
 }.
 
 # The database that knows that its open row has a document, once somebody wrote there.
-core {PageContent $content noting its document} PageContent {
+The {PageContent $content noting its document} PageContent {
   content match [
     $document {content},
     $database {
@@ -1739,17 +1739,17 @@ core {PageContent $content noting its document} PageContent {
   ]
 }.
 
-core {App $app with Editor $editor} App {
+The {App $app with Editor $editor} App {
   app changing its document with {_ with [$editor (editor with the colors of its code)]}
 }.
 
-core {
+The {
   App $app changing its editor with (Block [$input Editor, $result Editor]) $change
 } App {(editor in app) match [$none {app}, $some {app with (change of _)}]}.
 
 # --- The workspace ---
 
-core {App $app changing (List of WorkspaceChange) $changes} App {
+The {App $app changing (List of WorkspaceChange) $changes} App {
   changes fold from app {
     _ → step.
     step $accumulated → now.
@@ -1764,9 +1764,9 @@ core {App $app changing (List of WorkspaceChange) $changes} App {
   }
 }.
 
-core {App $app trying WorkspaceChange? $change} App {change match [$none {app}, $some {app changing [_]}]}.
+The {App $app trying WorkspaceChange? $change} App {change match [$none {app}, $some {app changing [_]}]}.
 
-core {App $app with PageId $page expanded} App {
+The {App $app with PageId $page expanded} App {
   (app $settings) $expanded → expanded.
   (expanded contains page) match [
     $true {app},
@@ -1776,11 +1776,11 @@ core {App $app with PageId $page expanded} App {
   ]
 }.
 
-core {App $app with (List of PageId) $pages collapsed} App {
+The {App $app with (List of PageId) $pages collapsed} App {
   app remembering ((app $settings) with [$expanded (((app $settings) $expanded) keep {not (pages contains _)})])
 }.
 
-core {file text for PageKind $kind with Names $names in App $app at Moment $now} U8String {
+The {file text for PageKind $kind with Names $names in App $app at Moment $now} U8String {
   (layout of kind) match [
     $none {text of a new page with []},
     $some {
@@ -1790,7 +1790,7 @@ core {file text for PageKind $kind with Names $names in App $app at Moment $now}
 }.
 
 # A new page with its file, which opens at once, as in the original.
-core {
+The {
   App $app adding a page as PageKind $kind named U8String $name inside PageId? $parent with file U8String $text
 } Step {
   new page 0 after (app $names) → page.
@@ -1798,7 +1798,7 @@ core {
   ((parent match [$none {added}, $some {added with _ expanded}]) opening page) after first (Task [$create [$page page, $text text]])
 }.
 
-core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment $now} Step {
+The {App $app adding a page as PageKind $kind inside PageId? $parent at Moment $now} Step {
   (parent match [$none {true}, $some {(_ of (app $workspace)) has a value}]) match [
     $false {app alone},
     $true {
@@ -1813,11 +1813,11 @@ core {App $app adding a page as PageKind $kind inside PageId? $parent at Moment 
 # --- Files that a person imports ---
 
 # How many parts a file can have. `ui/files.js` sends at most 200,000 letters in each one.
-core {largest number of parts} NaturalNumber {150}.
+The {largest number of parts} NaturalNumber {150}.
 
-core {App $app after its import} App {(app with [$incoming [], $archive (empty archive)]) without a dialog}.
+The {App $app after its import} App {(app with [$incoming [], $archive (empty archive)]) without a dialog}.
 
-core {App $app importing U8String $text named U8String $file at Moment $now} Step {
+The {App $app importing U8String $text named U8String $file at Moment $now} Step {
   app $labels → labels.
   format of the file file → format.
   names for a page after (app $names) → names.
@@ -1857,7 +1857,7 @@ core {App $app importing U8String $text named U8String $file at Moment $now} Ste
 
 # --- ZIP files ---
 
-core {App $app after the archive message ArchiveMessage $message at Moment $now} Step {
+The {App $app after the archive message ArchiveMessage $message at Moment $now} Step {
   message match [
     $started {(app with [$incoming [], $archive (empty archive)]) alone},
     $texts {
@@ -1885,15 +1885,15 @@ core {App $app after the archive message ArchiveMessage $message at Moment $now}
   ]
 }.
 
-core {text of the blocks in the markdown U8String $text with Names $names} U8String {
+The {text of the blocks in the markdown U8String $text with Names $names} U8String {
   (blocks in the file text as (ImportFormat [$markdown nothing])) or [] → trees.
   text of a new page with ((copies of trees with names) $trees)
 }.
 
-core {one task Task $task} (List of Task) {[task]}.
+The {one task Task $task} (List of Task) {[task]}.
 
 # All the pages of a ZIP file, with the first one open. Each page has names of its own for its blocks and rows.
-core {
+The {
   App $app importing the archive called U8String $file without (List of U8String) $leftOut at Moment $now
 } Step {
   app $labels → labels.
@@ -2019,7 +2019,7 @@ core {
   ]
 }.
 
-core {App $app after FileMessage $message at Moment $now} Step {
+The {App $app after FileMessage $message at Moment $now} Step {
   app $labels → labels.
   message match [
     $archive {app after the archive message _ at now},
@@ -2046,10 +2046,10 @@ core {App $app after FileMessage $message at Moment $now} Step {
   ]
 }.
 
-core {name shown for U8String $name in App $app} U8String {(name is blank) match [$true {(app $labels) $untitled}, $false {name}]}.
+The {name shown for U8String $name in App $app} U8String {(name is blank) match [$true {(app $labels) $untitled}, $false {name}]}.
 
 # A copy of a page with the ones inside it, right after it. It opens, as in the original.
-core {App $app duplicating PageId $page} Step {
+The {App $app duplicating PageId $page} Step {
   app $workspace → workspace.
   ((page of workspace) has a value) match [
     $false {app alone},
@@ -2065,7 +2065,7 @@ core {App $app duplicating PageId $page} Step {
   ]
 }.
 
-core {App $app throwing away PageId $page at Moment $now} Step {
+The {App $app throwing away PageId $page at Moment $now} Step {
   app $workspace → workspace.
   app without a dialog → ready.
   ((page of workspace) match [$none {nothing}, $some {trashing page in workspace at now}]) match [
@@ -2077,7 +2077,7 @@ core {App $app throwing away PageId $page at Moment $now} Step {
 }.
 
 # Restores pages from the last one that went to the trash, so that each one finds the page that it was after.
-core {App $app restoring (List of Trashed) $pages} App {
+The {App $app restoring (List of Trashed) $pages} App {
   pages fold from app {
     _ → step.
     step $accumulated → now.
@@ -2086,7 +2086,7 @@ core {App $app restoring (List of Trashed) $pages} App {
 }.
 
 # Deletes some pages of the trash for good. Their files go after the workspace does not name them any more.
-core {App $app deleting (List of Trashed) $pages} Step {
+The {App $app deleting (List of Trashed) $pages} Step {
   (app without a dialog) unless a save failed {
     _ → ready.
     flattened (pages map {names in (_ $tree)}) → gone.
@@ -2098,7 +2098,7 @@ core {App $app deleting (List of Trashed) $pages} Step {
 }.
 
 # A page moved to the end of another one, which opens so that the person sees where the page went.
-core {App $app putting PageId $page inside PageId $holder} App {
+The {App $app putting PageId $page inside PageId $holder} App {
   app $workspace → workspace.
   (((page of workspace) has a value) and ((holder of workspace) has a value)) match [
     $true {moving page to (end of holder in workspace) in workspace},
@@ -2107,9 +2107,9 @@ core {App $app putting PageId $page inside PageId $holder} App {
   change match [$none {app}, $some {(app changing [_]) with holder expanded}]
 }.
 
-core {dragged page in App $app} PageId? {(app $dragged) match [$none {nothing}, $some {$page in _}]}.
+The {dragged page in App $app} PageId? {(app $dragged) match [$none {nothing}, $some {$page in _}]}.
 
-core {App $app dropping PageId $page at DropPlace $place} App {
+The {App $app dropping PageId $page at DropPlace $place} App {
   app $workspace → workspace.
   place match [
     $before {
@@ -2128,11 +2128,11 @@ core {App $app dropping PageId $page at DropPlace $place} App {
 
 # --- Dialogs ---
 
-core {App $app renaming PageId $page to U8String $name} App {
+The {App $app renaming PageId $page to U8String $name} App {
   (page is locked in (app $workspace)) match [$true {app}, $false {app trying (renaming page to name in (app $workspace))}]
 }.
 
-core {App $app accepting its dialog} App {
+The {App $app accepting its dialog} App {
   (app $dialog) match [
     $rename {(app renaming (_ $page) to (_ $name)) without a dialog},
     $workspaceName {
@@ -2171,7 +2171,7 @@ core {App $app accepting its dialog} App {
   ]
 }.
 
-core {App $app searching U8String $text} App {
+The {App $app searching U8String $text} App {
   (app $dialog) match [
     $find {app with [$dialog (Dialog [$find (_ with [$words text, $chosen 0])])]},
     $move {app with [$dialog (Dialog [$move (_ with [$search text])])]},
@@ -2217,7 +2217,7 @@ core {App $app searching U8String $text} App {
 # What the open picker of icons is for.
 Sum [$dressed Dressed, $callout BlockId] → IconHolder.
 
-core {look of Dressed $dressed in App $app} Look? {
+The {look of Dressed $dressed in App $app} Look? {
   dressed match [
     $page {(page _ in (app $workspace)) match [$none {nothing}, $some {look of _}]},
     $row {
@@ -2228,7 +2228,7 @@ core {look of Dressed $dressed in App $app} Look? {
   ]
 }.
 
-core {App $app giving Dressed $dressed the look Look $look at Moment $now} App {
+The {App $app giving Dressed $dressed the look Look $look at Moment $now} App {
   dressed match [
     $page {
       _ → page.
@@ -2245,14 +2245,14 @@ core {App $app giving Dressed $dressed the look Look $look at Moment $now} App {
 }.
 
 # Asks a site for something and says so, unless the person turned the other sites off.
-core {App $app asking SiteErrand $errand telling U8String $words} Step {
+The {App $app asking SiteErrand $errand telling U8String $words} Step {
   (app asks no site) match [
     $true {(app telling ((app $labels) $sitesAreOff)) alone},
     $false {(app telling words) alone; _ and then (Task [$askSite errand])}
   ]
 }.
 
-core {open icon picker in App $app} (Struct [$holder IconHolder, $picker IconPicker])? {
+The {open icon picker in App $app} (Struct [$holder IconHolder, $picker IconPicker])? {
   ($icon in (app $dialog)) match [
     $some {[$holder (IconHolder [$dressed (_ $dressed)]), $picker (_ $picker)]},
     $none {
@@ -2264,7 +2264,7 @@ core {open icon picker in App $app} (Struct [$holder IconHolder, $picker IconPic
   ]
 }.
 
-core {App $app giving IconHolder $holder the icon ChosenIcon? $icon at Moment $now} App {
+The {App $app giving IconHolder $holder the icon ChosenIcon? $icon at Moment $now} App {
   holder match [
     $dressed {app changing the look of _ with {_ with [$icon icon]} at now},
     $callout {
@@ -2276,18 +2276,18 @@ core {App $app giving IconHolder $holder the icon ChosenIcon? $icon at Moment $n
   ]
 }.
 
-core {App $app without the picker of IconHolder $holder} App {
+The {App $app without the picker of IconHolder $holder} App {
   holder match [
     $dressed {app without a dialog},
     $callout {app changing its editor with {_ and back to the text}}
   ]
 }.
 
-core {App $app giving IconHolder $holder the icon file FileName $file at Moment $now} App {
+The {App $app giving IconHolder $holder the icon file FileName $file at Moment $now} App {
   (app giving holder the icon (ChosenIcon [$file file]) at now) without the picker of holder
 }.
 
-core {App $app after PickerAction $action at Moment $now} App {
+The {App $app after PickerAction $action at Moment $now} App {
   (open icon picker in app) match [
     # The place of the icon can go away while its picker is open.
     $none {app},
@@ -2321,20 +2321,20 @@ core {App $app after PickerAction $action at Moment $now} App {
   ]
 }.
 
-core {page to move in App $app} PageId? {($move in (app $dialog)) match [$none {nothing}, $some {_ $page}]}.
+The {page to move in App $app} PageId? {($move in (app $dialog)) match [$none {nothing}, $some {_ $page}]}.
 
 # --- Events ---
 
 # --- Databases ---
 
-core {PageId $page is locked in App $app} Boolean {
+The {PageId $page is locked in App $app} Boolean {
   page in (app $shown) → open.
   app $workspace → workspace.
   (page is locked in workspace) or (open match [$none {false}, $some {_ is locked in workspace}])
 }.
 
 # What an action does to the database of a page, which can be in a document.
-core {
+The {
   App $app doing TableAction $action in the database of PageId $page at Moment $now
 } Step {
   (database of page in app) match [
@@ -2360,7 +2360,7 @@ core {
 
 # The page of a row opens after its document is read, and closes after the changes of the document are on the disk. A row
 # of a database in a document opens on the page of that database.
-core {App $app going to the row RowId? $row of PageId $page} Step {
+The {App $app going to the row RowId? $row of PageId $page} Step {
   DatabasePage [$database (database of page in app)!, $row nothing] → shown.
   OpenPage [$page page, $content (PageContent [$database shown])] → open.
   ((page in (app $shown)) equals page) match [
@@ -2378,12 +2378,12 @@ core {App $app going to the row RowId? $row of PageId $page} Step {
   ]
 }.
 
-core {App $app without the database of PageId $page in its document} App {
+The {App $app without the database of PageId $page in its document} App {
   app changing its document with {_ with [$databases ((_ $databases) keep {not ((_ $page) equals page)})]}
 }.
 
 # The rows that a block shows change without the person, so this does not take them from the block where they are.
-core {
+The {
   App $app hearing TableEvent $event in the database of PageId $page and the block BlockId? $block at Moment $now
 } Step {
   (block match [$none {nothing}, $some {database of the block page page in app}]) match [
@@ -2402,7 +2402,7 @@ core {
   ]
 }.
 
-core {
+The {
   InnerDatabase $inner showing BlockId? $block after GridMessage $message at Moment $now
 } InnerDatabase {
   (database in inner) match [
@@ -2426,7 +2426,7 @@ core {
   ]
 }.
 
-core {
+The {
   App $app hearing TableEvent $event in the database of PageId $page at Moment $now
 } Step {
   event match [
@@ -2453,7 +2453,7 @@ core {
   ]
 }.
 
-core {App $app showing OpenRow $row of PageId $page} App {
+The {App $app showing OpenRow $row of PageId $page} App {
   (open page in app) match [
     $none {app},
     $some {
@@ -2475,7 +2475,7 @@ core {App $app showing OpenRow $row of PageId $page} App {
 
 # The app with the page of a row, after it read the file of its document. A row without a file has an empty document, which
 # goes to the disk when somebody writes in it.
-core {App $app with the document of RowPage $row having U8String? $text} App {
+The {App $app with the document of RowPage $row having U8String? $text} App {
   app after naming something → next.
   names for a page after (app $names) → names.
   text match [
@@ -2508,12 +2508,12 @@ core {App $app with the document of RowPage $row having U8String? $text} App {
   ]
 }.
 
-core {App $app without the document of RowPage $row because U8String $problem} App {
+The {App $app without the document of RowPage $row because U8String $problem} App {
   app showing (OpenRow [$row (row $row), $content [$damaged problem]]) of (row $page)
 }.
 
 # A change of a page that another change may have taken away.
-core {
+The {
   App $app if PageId $page is there after (Block [$input Workspace, $result WorkspaceChange?]) $change
 } App {
   ((page of (app $workspace)) has a value) match [
@@ -2524,13 +2524,13 @@ core {
 
 # --- Files for other programs ---
 
-core {PageId $page by its name in App $app} U8String {
+The {PageId $page by its name in App $app} U8String {
   (page page in (app $workspace)) match [$none {(app $labels) $deletedPage}, $some {name of _ in (app $labels)}]
 }.
 
-core {names in App $app} PageNamer {{_ by its name in app}}.
+The {names in App $app} PageNamer {{_ by its name in app}}.
 
-core {name of Spot? $spot in App $app} U8String {
+The {name of Spot? $spot in App $app} U8String {
   app $labels → labels.
   spot match [
     $none {labels $noPageOpen},
@@ -2539,7 +2539,7 @@ core {name of Spot? $spot in App $app} U8String {
 }.
 
 # The dialog with the document of the open page as a file.
-core {App $app exporting its document as ExportFormat $format} App {
+The {App $app exporting its document as ExportFormat $format} App {
   ((($export in (app $dialog)) has a value) and ((editor in app) has a value)) match [
     $false {app},
     $true {
@@ -2554,7 +2554,7 @@ core {App $app exporting its document as ExportFormat $format} App {
 
 # A lock is for the page and everything in it: its name, its cover, its document and the databases, which look at it when
 # something changes them.
-core {App $after unless the lock of App $before} App {
+The {App $after unless the lock of App $before} App {
   page in (before $shown) → page.
   (page match [$none {false}, $some {_ is locked in (before $workspace)}]) match [
     $false {after},
@@ -2575,7 +2575,7 @@ core {App $after unless the lock of App $before} App {
   ]
 }.
 
-core {menu source of App $app} MenuSource {
+The {menu source of App $app} MenuSource {
   MenuSource [
     $labels (app $labels),
     $workspace (app $workspace),
@@ -2586,12 +2586,12 @@ core {menu source of App $app} MenuSource {
   ]
 }.
 
-core {items of the menu in App $app} (List of KindChoice)? {
+The {items of the menu in App $app} (List of KindChoice)? {
   (editor in app) match [$none {nothing}, $some {items in _ from (menu source of app)}]
 }.
 
 # What Enter does while a menu is open: it takes the chosen item. Without items, it closes the menu and is Enter.
-core {App $app taking the chosen item at Moment $now} Step {
+The {App $app taking the chosen item at Moment $now} Step {
   (editor in app) match [
     $none {app alone},
     $some {
@@ -2606,7 +2606,7 @@ core {App $app taking the chosen item at Moment $now} Step {
   ]
 }.
 
-core {App $app choosing Choice $choice at Moment $now} Step {
+The {App $app choosing Choice $choice at Moment $now} Step {
   ($newPage in choice) match [
     $some {app putting in a new page _ at now},
     $none {
@@ -2618,19 +2618,19 @@ core {App $app choosing Choice $choice at Moment $now} Step {
   ]
 }.
 
-core {App $app putting Choice $choice in its document at Moment $now} App {
+The {App $app putting Choice $choice in its document at Moment $now} App {
   app changing its editor with {_ after (EditorCommand [$chose choice]) at (now $milliseconds)}
 }.
 
 # Puts a database in the document, in a view that it gets for that, as in the original.
-core {App $app linking the database of PageId $page at Moment $now} App {
+The {App $app linking the database of PageId $page at Moment $now} App {
   LinkedView [$page page, $view (new view 0 after (app $names))] → linked.
   Choice [$blocks [new (BlockContent [$linked linked]) around []]] → choice.
   (app after naming something) putting choice in its document at now; _ changing its document with {_ with [$wanted ((_ $wanted) followed by [linked])]}
 }.
 
 # Makes a page inside the open one and names it in the document. A new document opens at once, as in the original.
-core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
+The {App $app putting in a new page NewPage $wanted at Moment $now} Step {
   app unless a save failed {
     page in (app $shown) → holder.
     new page 0 after (app $names) → page.
@@ -2656,15 +2656,15 @@ core {App $app putting in a new page NewPage $wanted at Moment $now} Step {
   }
 }.
 
-core {link to the page PageId $page as PageKind $kind} BlockContent {
+The {link to the page PageId $page as PageKind $kind} BlockContent {
   (kind is a database) match [$true {BlockContent [$database page]}, $false {BlockContent [$page page]}]
 }.
 
 # --- Pages in the document ---
 
-core {pages in (List of BlockTree) $trees} (List of PageId) {values in ((every tree in trees) map {page in (_ $content)})}.
+The {pages in (List of BlockTree) $trees} (List of PageId) {values in ((every tree in trees) map {page in (_ $content)})}.
 
-core {page in BlockContent $content} PageId? {
+The {page in BlockContent $content} PageId? {
   content match [
     [$page, $database] {(PageId?) [$some _]},
     # A view of another page stays there when the block goes.
@@ -2689,7 +2689,7 @@ core {page in BlockContent $content} PageId? {
 }.
 
 # The pages whose blocks came or went with some operations.
-core {pages that came Boolean $came with (List of Operation) $operations} (List of PageId) {
+The {pages that came Boolean $came with (List of Operation) $operations} (List of PageId) {
   flattened (operations map {
     _ match [
       $inserted {came match [$true {pages in (_ $blocks)}, $false {[]}]},
@@ -2704,7 +2704,7 @@ core {pages that came Boolean $came with (List of Operation) $operations} (List 
 }.
 
 # What an event did in the open document.
-core {operations in App $after since App $before} (List of Operation) {
+The {operations in App $after since App $before} (List of Operation) {
   ((page in (after $shown)) equals (page in (before $shown))) match [$true {editor in after}, $false {nothing}] → (Editor?) editor.
   (editor match [$none {[]}, $some {_ $unsaved}]) → operations.
   ((editor in before) match [$none {0}, $some {length of (_ $unsaved)}]) → known.
@@ -2713,7 +2713,7 @@ core {operations in App $after since App $before} (List of Operation) {
 
 # A page inside the open one goes to the trash with its block, and comes back with it, as in the original. While another
 # block of the document names it, it stays, and so does a locked one. A page that comes back in another document goes there with its block.
-core {App $after following its blocks since App $before at Moment $moment} App {
+The {App $after following its blocks since App $before at Moment $moment} App {
   operations in after since before → added.
   pages that came true with added → came.
   pages that came false with added → went.
@@ -2751,7 +2751,7 @@ core {App $after following its blocks since App $before at Moment $moment} App {
   ]
 }.
 
-core {App $app with PageId $page inside PageId $holder} App {
+The {App $app with PageId $page inside PageId $holder} App {
   ((page of (app $workspace)) match [$none {true}, $some {(_ $parent) equals holder}]) match [$true {app}, $false {app putting page inside holder}]
 }.
 
@@ -2760,7 +2760,7 @@ core {App $app with PageId $page inside PageId $holder} App {
 # A block that came with an event and that names a page.
 Struct [$block BlockId, $page PageId] → PageBlock.
 
-core {page blocks in (List of BlockTree) $trees} (List of PageBlock) {
+The {page blocks in (List of BlockTree) $trees} (List of PageBlock) {
   flattened (trees map {
     _ → tree.
     ($page in (tree $content)) match [
@@ -2773,7 +2773,7 @@ core {page blocks in (List of BlockTree) $trees} (List of PageBlock) {
 # Whether an event puts copies of blocks in the document, and whether they come from a cut. Undo and redo only bring blocks back.
 Sum [$nothing Nothing, $copied Nothing, $cut Nothing] → Copying.
 
-core {copying of AppEvent $event in App $app} Copying {
+The {copying of AppEvent $event in App $app} Copying {
   (($command in event) match [$none {false}, $some {($duplicate in _) has a value}]) → isDuplicate.
   (($said in event) match [$none {nothing}, $some {value of EditorMessage in _}]) → (EditorMessage?) message.
   (message match [
@@ -2798,7 +2798,7 @@ core {copying of AppEvent $event in App $app} Copying {
   ]
 }.
 
-core {App $app with a copy of PageId $page} (Struct [$app App, $copies (List of CopiedPage)]) {
+The {App $app with a copy of PageId $page} (Struct [$app App, $copies (List of CopiedPage)]) {
   app $workspace → workspace.
   names in (tree of page in workspace) → pages.
   (pages numbered) map {CopiedPage [$page (_ $item), $copy (new page (_ $index) after (app $names))]} → copies.
@@ -2814,7 +2814,7 @@ core {App $app with a copy of PageId $page} (Struct [$app App, $copies (List of 
 
 # A new block that names a page gets a page of its own, as in the original: the copy of a block a copy of the page, and the one of
 # a cut the page itself.
-core {
+The {
   Step $step with a page of its own for PageBlock $added in PageId $holder after a cut Boolean $isCut at Moment $now
 } Step {
   step $app → app.
@@ -2849,7 +2849,7 @@ core {
   ]
 }.
 
-core {
+The {
   Step $step with pages of their own for its new blocks since App $before for AppEvent $event at Moment $now
 } Step {
   copying of event in before → copying.
@@ -2864,13 +2864,13 @@ core {
   ]
 }.
 
-core {PageId $page has a panel in App $app} Boolean {
+The {PageId $page has a panel in App $app} Boolean {
   (database of page in app) match [$none {false}, $some {not (((_ $editor) $panel) equals (no table panel))}]
 }.
 
 # Two quick presses can each open something before the page shows the first answer. Only one thing is over the page at a time,
 # so the one that was there before goes away, as after a press beside it.
-core {App $after with one thing over it since App $before} App {
+The {App $after with one thing over it since App $before} App {
   (pages with open databases in after) keep {_ has a panel in after} → pages.
   not ((after $dialog) equals (no dialog)) → hasDialog.
   (((length of pages) equals 0) or (((length of pages) equals 1) and (not hasDialog))) match [
@@ -2892,14 +2892,14 @@ core {App $after with one thing over it since App $before} App {
 }.
 
 # A document or a database after the changes of its editor went to the saves.
-core {(Type $open) $given after SavedChanges $saved} open {given with [$editor ((given $editor) with [$unsaved []]), $file (saved $file)]}.
+The {(Type $open) $given after SavedChanges $saved} open {given with [$editor ((given $editor) with [$unsaved []]), $file (saved $file)]}.
 
 # What a person copied stays when they open another document.
-core {App $app with its last copy} App {
+The {App $app with its last copy} App {
   (editor in app) match [$none {app}, $some {(_ $copy) match [$none {app}, $some {app with [$copy _]}]}]
 }.
 
-core {App $app after AppEvent $event at Moment $moment} Step {
+The {App $app after AppEvent $event at Moment $moment} Step {
   app with [$today (day of moment)] → ready.
   ready answering event at moment → step.
   (step with [
@@ -2909,11 +2909,11 @@ core {App $app after AppEvent $event at Moment $moment} Step {
   (followed with [$app next]) asking the sites of its blocks; _ reading what its page misses
 }.
 
-core {dialog for the name of PageId $page with Page $content} Dialog {Dialog [$rename [$page page, $name (content $name)]]}.
+The {dialog for the name of PageId $page with Page $content} Dialog {Dialog [$rename [$page page, $name (content $name)]]}.
 
-core {dialog for the icon of Dressed $dressed} Dialog {Dialog [$icon [$dressed dressed, $picker (new icon picker)]]}.
+The {dialog for the icon of Dressed $dressed} Dialog {Dialog [$icon [$dressed dressed, $picker (new icon picker)]]}.
 
-core {App $app answering AppEvent $event at Moment $moment} Step {
+The {App $app answering AppEvent $event at Moment $moment} Step {
   moment $milliseconds → now.
   event match [
     [$started, $visited, $tookOver, $tookOverAnyway, $gaveAnotherFolder] {app alone},
@@ -3351,7 +3351,7 @@ core {App $app answering AppEvent $event at Moment $moment} Step {
 # --- Reminders ---
 
 # The app after it looked for the reminders of some files that are open.
-core {
+The {
   App $app finding the reminders of (List of WrittenFile) $sources at Moment $now
 } App {
   names in app → name.
@@ -3385,7 +3385,7 @@ core {
 
 # The app after the disk got the file of a page or of a row that is not open, such as a copy or an imported one. Only a file with
 # a member for a reminder is read again. A text of a person cannot look like one, because its quotes have a `\` before them.
-core {
+The {
   App $app with the reminders of the file U8String $text of WrittenFile $source at Moment $now
 } App {
   (text has the text "\"reminder\":") match [
@@ -3404,12 +3404,12 @@ core {
 }.
 
 # The row whose document is open.
-core {open row in App $app} RowId? {
+The {open row in App $app} RowId? {
   (database in app) match [$none {nothing}, $some {(_ $row) match [$none {nothing}, $some {_ $row}]}]
 }.
 
 # The open files whose changes, which the disk does not have yet, can have changed a reminder.
-core {files with other reminders in App $app} (List of WrittenFile) {
+The {files with other reminders in App $app} (List of WrittenFile) {
   app $reminders → known.
   (open databases in app) keep {
     _ $editor → editor.
@@ -3430,21 +3430,21 @@ core {files with other reminders in App $app} (List of WrittenFile) {
 }.
 
 # The app after a change of the workspaces that the device knows, which closes the dialog where the person chose it.
-core {
+The {
   App $app changing its workspaces with (Block [$input KnownWorkspaces, $result KnownWorkspaces]) $change
 } App {
   (app with [$device ((app $device) with [$known (change of ((app $device) $known))])]) without a dialog
 }.
 
 # The app after a change of the look of something that is still there.
-core {
+The {
   App $app changing the look of Dressed $dressed with (Block [$input Look, $result Look]) $change at Moment $now
 } App {
   (look of dressed in app) match [$none {app}, $some {app giving dressed the look (change of _) at now}]
 }.
 
 # The reminders whose page is in the tree, and whose row is there as far as the app can see.
-core {reminders in App $app} (List of Reminder) {
+The {reminders in App $app} (List of Reminder) {
   (app $reminders) keep {
     _ → reminder.
     page of reminder → page.
@@ -3455,12 +3455,12 @@ core {reminders in App $app} (List of Reminder) {
   }
 }.
 
-core {number of unread reminders in App $app} NaturalNumber {length of ((reminders in app) keep {_ is unread})}.
+The {number of unread reminders in App $app} NaturalNumber {length of ((reminders in app) keep {_ is unread})}.
 
 # The app looks at its reminders at least this often, in milliseconds, since a computer can sleep and its clock can change.
-core {longest wait for a reminder} Integer {30000}.
+The {longest wait for a reminder} Integer {30000}.
 
-core {Step $step waiting for its reminders at Moment $now} Step {
+The {Step $step waiting for its reminders at Moment $now} Step {
   step $app → app.
   (app $isWaiting) match [
     $true {step},
@@ -3479,7 +3479,7 @@ core {Step $step waiting for its reminders at Moment $now} Step {
   ]
 }.
 
-core {App $app with the reminders that came at Moment $now} App {
+The {App $app with the reminders that came at Moment $now} App {
   minutes on the clock of now → minute.
   (reminders in app) keep {(_ waits) and ((Integer of ((_ $key) $due)) at most minute)}; map {_ $key} → came.
   app with [$isWaiting false] → next.
@@ -3498,16 +3498,16 @@ core {App $app with the reminders that came at Moment $now} App {
 }.
 
 # Whether the person wants messages of the system, as in the original until they turn them off.
-core {system messages of App $app} Boolean {not (((app $device) $preferences) $isQuiet)}.
+The {system messages of App $app} Boolean {not (((app $device) $preferences) $isQuiet)}.
 
 # What `ui/notifier.js` says: a message that the person pressed, and the ones that the browser could not show.
 # @contract system-messages
 Sum [$opened ReminderKey, $told (Struct [$left (List of ReminderKey)])] → SystemAnswer.
 
 # A reminder as the title and the text of a message.
-core {message for Reminder $reminder in Labels $labels} DesktopMessage {DesktopMessage [$title (labels $reminder), $text (reminder $text)]}.
+The {message for Reminder $reminder in Labels $labels} DesktopMessage {DesktopMessage [$title (labels $reminder), $text (reminder $text)]}.
 
-core {App $app after SystemAnswer $answer} Step {
+The {App $app after SystemAnswer $answer} Step {
   answer match [
     $opened {app opening the reminder _ if it is there},
     $told {
@@ -3519,7 +3519,7 @@ core {App $app after SystemAnswer $answer} Step {
   ]
 }.
 
-core {App $app noting ReminderKey? $key as ReminderState $state} App {
+The {App $app noting ReminderKey? $key as ReminderState $state} App {
   (reminders in app) shown in (ReminderList [$inbox nothing]); map {_ $key} → inbox.
   app with [
     $reminders ((app $reminders) map {
@@ -3530,7 +3530,7 @@ core {App $app noting ReminderKey? $key as ReminderState $state} App {
 }.
 
 # Goes to the text or the row of a reminder, which the person has read then.
-core {App $app opening the reminder ReminderKey $key} Step {
+The {App $app opening the reminder ReminderKey $key} Step {
   ((app noting key as (ReminderState [$read nothing])) with [$came ((app $came) without the key)]) opening ((key $place) match [
     $text {PageSpot [$page (_ $page), $row (_ $row), $block (_ $block)]},
     $cell {PageSpot [$page (_ $page), $row (_ $row), $block nothing]}
@@ -3538,70 +3538,70 @@ core {App $app opening the reminder ReminderKey $key} Step {
 }.
 
 # Its page or its row can be gone since the page of the browser drew it.
-core {App $app opening the reminder ReminderKey $key if it is there} Step {
+The {App $app opening the reminder ReminderKey $key if it is there} Step {
   ((reminders in app) any {(_ $key) equals key}) match [$true {app opening the reminder key}, $false {app alone}]
 }.
 
 # --- What a person prefers ---
 
-core {App $app with Preferences $preferences} App {app with [$device ((app $device) with [$preferences preferences])]}.
+The {App $app with Preferences $preferences} App {app with [$device ((app $device) with [$preferences preferences])]}.
 
-core {App $app preferring PreferenceChange $change} App {
+The {App $app preferring PreferenceChange $change} App {
   app with (((app $device) $preferences) after change) → next.
   # English needs no texts from a file.
   ((language in next) equals (english)) match [$true {next with other words nothing}, $false {next}]
 }.
 
-core {language in App $app} Language {
+The {language in App $app} Language {
   (((app $device) $preferences) $language) match [$none {english}, $some {language with the code _}]
 }.
 
-core {App $app with other words LanguageWords? $words} App {
+The {App $app with other words LanguageWords? $words} App {
   app with [$labels (labels of words), $device ((app $device) with [$words words])]
 }.
 
-core {App $app with the words LanguageWords $words} App {
+The {App $app with the words LanguageWords $words} App {
   # The person can have chosen another language in the meantime.
   (((language in app) $code) equals (words $code)) match [$true {app with other words words}, $false {app}]
 }.
 
 # The day that new calendars start their weeks with: Sunday, as in the original, until the person chooses.
-core {first day of the week in App $app} WeekStart {
+The {first day of the week in App $app} WeekStart {
   (((app $device) $preferences) $weekStart) match [$none {WeekStart [$sunday nothing]}, $some {_}]
 }.
 
 # How the app writes the days outside of the databases, whose fields have their own form.
-core {date format of App $app} DateFormat {
+The {date format of App $app} DateFormat {
   (((app $device) $preferences) $dates) match [$none {DateFormat [$friendly nothing]}, $some {_}]
 }.
 
-core {time format of App $app} TimeFormat {
+The {time format of App $app} TimeFormat {
   (((app $device) $preferences) $times) match [$none {TimeFormat [$hours24 nothing]}, $some {_}]
 }.
 
-core {App $app with the workspaces KnownWorkspaces $known} App {app with [$device ((app $device) with [$known known])]}.
+The {App $app with the workspaces KnownWorkspaces $known} App {app with [$device ((app $device) with [$known known])]}.
 
 # --- Workspaces and their folders ---
 
 # While a save fails, the app stays in the workspace that has the changes.
-core {App $app going to the workspace WorkspaceId $id} Step {
+The {App $app going to the workspace WorkspaceId $id} Step {
   app unless a save failed {(app changing its workspaces with {_ opening id}) alone}
 }.
 
 # The folder that the app gives to a new workspace, inside the one of the first workspace of the device.
-core {folder for a new workspace WorkspaceId $id beside KnownWorkspaces $known} DataFolder {
+The {folder for a new workspace WorkspaceId $id beside KnownWorkspaces $known} DataFolder {
   (data folder at ([U8String of (known $base), "workspaces", U8String of id] separated by "/"))!
 }.
 
-core {
+The {
   App $app changing its folder question with (Block [$input FolderQuestion, $result FolderQuestion]) $change
 } App {
   ($folder in (app $dialog)) match [$none {app}, $some {app with [$dialog (Dialog [$folder (change of _)])]}]
 }.
 
-core {App $app asking for the folder again because FolderProblem $problem} App {app changing its folder question with {_ with [$problem problem]}}.
+The {App $app asking for the folder again because FolderProblem $problem} App {app changing its folder question with {_ with [$problem problem]}}.
 
-core {App $app using the folder of its dialog} Step {
+The {App $app using the folder of its dialog} Step {
   ($folder in (app $dialog)) match [
     $none {app alone},
     $some {
@@ -3635,17 +3635,17 @@ core {App $app using the folder of its dialog} Step {
 }.
 
 # The app after its files are in another folder, which it then opens, or why they are not there.
-core {App $app with its data in DataFolder $folder} App {
+The {App $app with its data in DataFolder $folder} App {
   (app $device) $known → known.
   (open one of known) $folder → before.
   (app changing its workspaces with {_ with its open one in folder}) telling ([(app $labels) $folderMoved, U8String of before] separated by "")
 }.
 
-core {App $app with its data where it was because U8String $problem} App {
+The {App $app with its data where it was because U8String $problem} App {
   (app without a dialog) telling ([(app $labels) $folderNotMoved, problem] separated by "")
 }.
 
-core {App $app with a workspace found Boolean $isFound in DataFolder $folder} App {
+The {App $app with a workspace found Boolean $isFound in DataFolder $folder} App {
   isFound match [
     $false {
       (app without a dialog) telling ([(app $labels) $noWorkspaceThere, U8String of folder] separated by "")
@@ -3657,7 +3657,7 @@ core {App $app with a workspace found Boolean $isFound in DataFolder $folder} Ap
   ]
 }.
 
-core {
+The {
   App $app asking whether to delete KnownWorkspace $known with WorkspaceContents $contents
 } App {
   app with [
@@ -3668,7 +3668,7 @@ core {
 }.
 
 # The app after the files of a deleted workspace went, or why they did not.
-core {App $app after deleting KnownWorkspace $deleted with Deletion $deletion} App {
+The {App $app after deleting KnownWorkspace $deleted with Deletion $deletion} App {
   app $labels → labels.
   ((app $device) $known) after the end of (deleted $id) → left.
   U8String of (deleted $folder) → folder.
@@ -3691,27 +3691,27 @@ core {App $app after deleting KnownWorkspace $deleted with Deletion $deletion} A
   ]
 }.
 
-core {App $app without its dialog because U8String $problem} App {(app without a dialog) telling problem}.
+The {App $app without its dialog because U8String $problem} App {(app without a dialog) telling problem}.
 
 # The app that stays in its workspace, because the other one cannot open.
-core {App $app back in the workspace WorkspaceId $id because U8String $problem} App {
+The {App $app back in the workspace WorkspaceId $id because U8String $problem} App {
   (app with the workspaces (((app $device) $known) opening id)) telling ([(app $labels) $cannotOpenOther, problem] separated by "")
 }.
 
 # --- The search over all the pages ---
 
-core {finding in App $app} Finding? {$find in (app $dialog)}.
+The {finding in App $app} Finding? {$find in (app $dialog)}.
 
-core {App $app with Finding $finding} App {app with [$dialog (Dialog [$find finding])]}.
+The {App $app with Finding $finding} App {app with [$dialog (Dialog [$find finding])]}.
 
 # The search opens with the pages of the last time. The program that reads the files starts at once and gets ready.
-core {App $app opening the search} Step {
+The {App $app opening the search} Step {
   (app with (Finding [$words "", $chosen 0, $texts [], $isBroken false])) with [$isTreeOpen false] → next.
   next asking for texts
 }.
 
 # Sends the words of the search when they are other ones than the last time and no query is on its way.
-core {App $app asking for texts} Step {
+The {App $app asking for texts} Step {
   (finding in app) match [
     $none {app alone},
     $some {
@@ -3731,7 +3731,7 @@ core {App $app asking for texts} Step {
   ]
 }.
 
-core {App $app after the answer FinderAnswer $answer} Step {
+The {App $app after the answer FinderAnswer $answer} Step {
   (app $query) → sent.
   app with [$query nothing] → next.
   (finding in app) match [
@@ -3748,7 +3748,7 @@ core {App $app after the answer FinderAnswer $answer} Step {
   ]
 }.
 
-core {App $app without the searching program} App {
+The {App $app without the searching program} App {
   app with [$query nothing] → next.
   (finding in app) match [$none {next}, $some {next with (_ with [$texts [], $isBroken true])}]
 }.
@@ -3757,10 +3757,10 @@ core {App $app without the searching program} App {
 Struct [$spot PageSpot, $row U8String?, $excerpt Excerpt?] → FoundItem.
 
 # How many pages the search shows by their names.
-core {most pages by name} NaturalNumber {10}.
+The {most pages by name} NaturalNumber {10}.
 
 # Without a name that has the words, the ones that have them with a wrong letter.
-core {pages named with (List of U8String) $words in App $app} (List of PageId) {
+The {pages named with (List of U8String) $words in App $app} (List of PageId) {
   app $workspace → workspace.
   (order of workspace) map {
     _ → page.
@@ -3791,7 +3791,7 @@ Struct [$page PageId, $name U8String] → SmallName.
 
 # What the search shows: the pages that the person opened last while there are no words, and then the pages with the words in
 # their names and the texts that have them.
-core {items of Finding $finding in App $app} (List of FoundItem) {
+The {items of Finding $finding in App $app} (List of FoundItem) {
   words sought with (finding $words) → words.
   app $workspace → workspace.
   ((length of words) equals 0) match [
@@ -3816,7 +3816,7 @@ core {items of Finding $finding in App $app} (List of FoundItem) {
   ]
 }.
 
-core {App $app moving in the search down Boolean $isDown} App {
+The {App $app moving in the search down Boolean $isDown} App {
   (finding in app) match [
     $none {app},
     $some {
@@ -3829,7 +3829,7 @@ core {App $app moving in the search down Boolean $isDown} App {
   ]
 }.
 
-core {App $app opening what the search chose} Step {
+The {App $app opening what the search chose} Step {
   (finding in app) match [
     $none {app alone},
     $some {
@@ -3841,7 +3841,7 @@ core {App $app opening what the search chose} Step {
 
 # --- Images and files ---
 
-core {App $app loading the next file} Step {
+The {App $app loading the next file} Step {
   (first of ((app $media) $next)) match [
     $none {(app with [$media (no media)]) alone},
     $some {
@@ -3853,10 +3853,10 @@ core {App $app loading the next file} Step {
   ]
 }.
 
-core {App $app sending Sending $sending} App {app with [$media ((app $media) with [$sending sending])]}.
+The {App $app sending Sending $sending} App {app with [$media ((app $media) with [$sending sending])]}.
 
 # The app after it read a part of a file for the page.
-core {App $app with the part WantedPart $wanted having FileRange? $read} App {
+The {App $app with the part WantedPart $wanted having FileRange? $read} App {
   app sending (read match [
     $none {(wanted $file) missing},
     $some {part (wanted $place) of (wanted $file) with _}
@@ -3864,11 +3864,11 @@ core {App $app with the part WantedPart $wanted having FileRange? $read} App {
 }.
 
 # The app when the file that is arriving does not go on. The page can still have parts of it on their way.
-core {App $app without its upload} App {
+The {App $app without its upload} App {
   (app $upload) match [$none {app}, $some {app with [$upload nothing, $stoppedUpload (_ $number)]}]
 }.
 
-core {App $app moving files after MediaMessage $message at Moment $now} Step {
+The {App $app moving files after MediaMessage $message at Moment $now} Step {
   app $labels → labels.
   message match [
     $wanted {
@@ -3915,7 +3915,7 @@ core {App $app moving files after MediaMessage $message at Moment $now} Step {
   ]
 }.
 
-core {App $app receiving UploadPart $part at Moment $now} Step {
+The {App $app receiving UploadPart $part at Moment $now} Step {
   app $labels → labels.
   app with [$upload nothing] → without.
   (part after (app $upload)) match [
@@ -3951,7 +3951,7 @@ core {App $app receiving UploadPart $part at Moment $now} Step {
   ]
 }.
 
-core {MediaTarget $target wants an image} Boolean {
+The {MediaTarget $target wants an image} Boolean {
   target match [
     $block {_ $isImage},
     [$cell, $archive] {false},
@@ -3961,7 +3961,7 @@ core {MediaTarget $target wants an image} Boolean {
 
 # The app with a new file in its place. When the place went away in the meantime, nothing names the file, and the next start
 # of the app deletes it.
-core {App $app placing Attachment $file at MediaTarget $target at Moment $now} App {
+The {App $app placing Attachment $file at MediaTarget $target at Moment $now} App {
   target match [
     $block {
       _ $block → block.
@@ -3992,7 +3992,7 @@ core {App $app placing Attachment $file at MediaTarget $target at Moment $now} A
   ]
 }.
 
-core {Attachment $file as a block} BlockContent {
+The {Attachment $file as a block} BlockContent {
   ((file $file) is an image) match [
     $true {
       BlockContent [
@@ -4003,7 +4003,7 @@ core {Attachment $file as a block} BlockContent {
   ]
 }.
 
-core {App $app putting BlockContent $content at BlockId $block at Moment $now} App {
+The {App $app putting BlockContent $content at BlockId $block at Moment $now} App {
   app changing its editor with {
     _ → editor.
     (editor opening (no panel)) if block is there after {_ choosing [new content around []] at block} at (now $milliseconds)
@@ -4013,10 +4013,10 @@ core {App $app putting BlockContent $content at BlockId $block at Moment $now} A
 # --- Other sites ---
 
 # Whether the person turned everything of other sites off.
-core {App $app asks no site} Boolean {((app $device) $preferences) $isAlone}.
+The {App $app asks no site} Boolean {((app $device) $preferences) $isAlone}.
 
 # Asks the sites of the blocks whose pages the person wants to see, and says which one hears of it.
-core {Step $step asking the sites of its blocks} Step {
+The {Step $step asking the sites of its blocks} Step {
   step $app → app.
   (editor in app) match [$none {[]}, $some {_ $asked}] → asked.
   ((length of asked) equals 0) match [
@@ -4057,7 +4057,7 @@ core {Step $step asking the sites of its blocks} Step {
 }.
 
 # Why a site gave nothing.
-core {SiteProblem $problem of the site U8String $host in Labels $labels} U8String {
+The {SiteProblem $problem of the site U8String $host in Labels $labels} U8String {
   problem match [
     $unknown {labels $siteUnknown},
     $private {labels $sitePrivate},
@@ -4078,12 +4078,12 @@ core {SiteProblem $problem of the site U8String $host in Labels $labels} U8Strin
 }.
 
 # The name of a new file for what a site sent as an image. What is no image, whatever the site says about it, does not stay.
-core {file for the image (byte list) $bytes in App $app} FileName? {
+The {file for the image (byte list) $bytes in App $app} FileName? {
   new file 0 as (media type of (first 4096 of bytes)) after (app $names) → file.
   (file is an image) match [$true {file}, $false {nothing}]
 }.
 
-core {App $app after the news SiteNews $news at Moment $now} Step {
+The {App $app after the news SiteNews $news at Moment $now} Step {
   app $labels → labels.
   news match [
     $preview {
@@ -4165,7 +4165,7 @@ core {App $app after the news SiteNews $news at Moment $now} Step {
 }.
 
 # Unsplash refuses a wrong key, and a right one after its number of requests for an hour.
-core {SiteProblem $problem of the photos in Labels $labels} U8String {
+The {SiteProblem $problem of the photos in Labels $labels} U8String {
   (problem match [
     $refused {((List of NaturalNumber) of [401, 403]) contains _},
     [$unknown, $private, $unreachable, $weak, $late, $tooLarge, $garbled, $lost] {false}
@@ -4175,18 +4175,18 @@ core {SiteProblem $problem of the photos in Labels $labels} U8String {
   ]
 }.
 
-core {
+The {
   App $app searching photos with (Block [$input PhotoSearch, $result PhotoSearch]) $change
 } App {
   ($photos in (app $dialog)) match [$none {app}, $some {app with [$dialog (Dialog [$photos (change of _)])]}]
 }.
 
-core {files of the font FontName $name in App $app} (List of FileName) {
+The {files of the font FontName $name in App $app} (List of FileName) {
   (own font name of ((app $device) $preferences)) match [$none {[]}, $some {(_ $faces) map {_ $file}}]
 }.
 
 # The app with the files of a font that came, which are on the disk before the preferences name them.
-core {App $app with the files (List of CameFace) $came of the font FontName $name} Step {
+The {App $app with the files (List of CameFace) $came of the font FontName $name} Step {
   app $names → names.
   (came numbered) map {
     [
@@ -4216,7 +4216,7 @@ core {App $app with the files (List of CameFace) $came of the font FontName $nam
   }
 }.
 
-core {
+The {
   App $app with the preview PageDescription $description and the image FileName? $file at BlockId $block at Moment $now
 } App {
   app changing its editor with {
@@ -4245,11 +4245,11 @@ core {
 
 # The disk has a line for good about a second after the last one, and a person who does not stop writing only makes it
 # wait up to the second time.
-core {milliseconds before a flush} Integer {1000}.
+The {milliseconds before a flush} Integer {1000}.
 
-core {milliseconds of writing before a flush} Integer {10000}.
+The {milliseconds of writing before a flush} Integer {10000}.
 
-core {App $app flushing at Integer $now} Step {
+The {App $app flushing at Integer $now} Step {
   (app $unflushed) match [
     $none {app alone},
     $some {
@@ -4282,7 +4282,7 @@ Struct [$app App, $saves (List of Save)] → Saving.
 
 # A step with the app after its saves are on the disk. The files that got a line are flushed later. A whole file is
 # flushed when it is written.
-core {Saving $saving kept at Moment $moment} Step {
+The {Saving $saving kept at Moment $moment} Step {
   moment $milliseconds → now.
   saving $app → app.
   (saving $saves) keep {not (_ $isWhole)}; map {_ $file} → files.
@@ -4308,7 +4308,7 @@ core {Saving $saving kept at Moment $moment} Step {
 # What a file needs for some changes of its value: a line, or the whole value.
 Struct [$file FileState, $saves (List of Save)] → SavedChanges.
 
-core {
+The {
   saving (List of (Type $change)) $changes of (Type $value) $whole in SavedFile $name as FileState $file
 } SavedChanges {
   ((length of changes) equals 0) match [
@@ -4326,19 +4326,19 @@ core {
   ]
 }.
 
-core {Saving $saving with SavedChanges $saved and App $app} Saving {Saving [$app app, $saves ((saving $saves) followed by (saved $saves))]}.
+The {Saving $saving with SavedChanges $saved and App $app} Saving {Saving [$app app, $saves ((saving $saves) followed by (saved $saves))]}.
 
-core {saving OpenDocument $open in SavedFile $name} SavedChanges {
+The {saving OpenDocument $open in SavedFile $name} SavedChanges {
   open $editor → editor.
   saving (editor $unsaved) of (editor $document) in name as (open $file)
 }.
 
-core {Saving $saving with OpenDocument $document in SavedFile $name} Saving {
+The {Saving $saving with OpenDocument $document in SavedFile $name} Saving {
   saving document in name → saved.
   saving with saved and ((saving $app) with (document after saved))
 }.
 
-core {Saving $saving with the open document} Saving {
+The {Saving $saving with the open document} Saving {
   saving $app → app.
   (document in app) match [
     $none {saving},
@@ -4348,7 +4348,7 @@ core {Saving $saving with the open document} Saving {
   ]
 }.
 
-core {Saving $saving with the open databases} Saving {
+The {Saving $saving with the open databases} Saving {
   (open databases in (saving $app)) fold from saving {
     _ → step.
     step $accumulated → now.
@@ -4359,27 +4359,27 @@ core {Saving $saving with the open databases} Saving {
   }
 }.
 
-core {Saving $saving with the workspace} Saving {
+The {Saving $saving with the workspace} Saving {
   saving $app → app.
   saving (app $unsaved) of (app $workspace) in (SavedFile [$workspace nothing]) as (app $file) → saved.
   saving with saved and (app with [$unsaved [], $file (saved $file)])
 }.
 
-core {Saving $saving with the settings} Saving {
+The {Saving $saving with the settings} Saving {
   saving $app → app.
   (app $settings) with [$tabs (kept (app $tabs) at (place of (app $shown)))] → settings.
   saving with [$app (app with [$savedSettings settings])] → next.
   next with settings unless it is (app $savedSettings) as "settings" in (SavedFile [$settings nothing])
 }.
 
-core {Saving $saving with the reminders} Saving {
+The {Saving $saving with the reminders} Saving {
   saving $app → app.
   saving with [$app (app with [$savedReminders (app $reminders)])] → next.
   next with (app $reminders) unless it is (app $savedReminders) as "reminders" in (SavedFile [$reminders nothing])
 }.
 
 # A file with one value, which goes whole to the disk when the value is another one.
-core {
+The {
   Saving $saving with (Type $value) $now unless it is (value) $before as U8String $what in SavedFile $file
 } Saving {
   (now equals before) match [
@@ -4398,7 +4398,7 @@ core {
   ]
 }.
 
-core {Saving $saving with the device} Saving {
+The {Saving $saving with the device} Saving {
   saving $app → app.
   app $device → now.
   app $savedDevice → before.
@@ -4407,7 +4407,7 @@ core {Saving $saving with the device} Saving {
 }.
 
 # The value of a file with one value.
-core {value of Type $wanted in the file U8String $text holding U8String $what} (Result of wanted or U8String) {
+The {value of Type $wanted in the file U8String $text holding U8String $what} (Result of wanted or U8String) {
   lines of the file text holding what → checked.
   (checked $problem) match [
     $some {[$failed _]},
@@ -4422,7 +4422,7 @@ core {value of Type $wanted in the file U8String $text holding U8String $what} (
 
 # What has to go to the disk after an event. After a save that failed, nothing goes there until the person or a timer
 # tries again, and everything stays in the state.
-core {saving App $app at Moment $now} Saving {
+The {saving App $app at Moment $now} Saving {
   ((app $problem) has a value) match [
     $true {Saving [$app app, $saves []]},
     # The document of a row goes before its database, which never names one that is not on the disk.
@@ -4433,22 +4433,22 @@ core {saving App $app at Moment $now} Saving {
   ]
 }.
 
-core {FileState $file to write whole} FileState {file with [$isWhole true]}.
+The {FileState $file to write whole} FileState {file with [$isWhole true]}.
 
-core {OpenDatabase $open to write whole} OpenDatabase {open with [$file ((open $file) to write whole)]}.
+The {OpenDatabase $open to write whole} OpenDatabase {open with [$file ((open $file) to write whole)]}.
 
-core {InnerDatabase $inner to write whole} InnerDatabase {
+The {InnerDatabase $inner to write whole} InnerDatabase {
   (database in inner) match [$none {inner}, $some {inner with [$content [$database (_ to write whole)]]}]
 }.
 
-core {OpenDocument $open to write whole} OpenDocument {
+The {OpenDocument $open to write whole} OpenDocument {
   open with [
     $file ((open $file) to write whole),
     $databases ((open $databases) map {_ to write whole})
   ]
 }.
 
-core {PageContent $content to write whole} PageContent {
+The {PageContent $content to write whole} PageContent {
   (document in content) match [$none {content}, $some {content with (_ to write whole)}] → next.
   next match [
     $document {next},
@@ -4460,9 +4460,9 @@ core {PageContent $content to write whole} PageContent {
 }.
 
 # The app after a save failed: the one before the save, whose files go whole to the disk the next time.
-core {App $app after a save that failed because U8String $problem} App {
+The {App $app after a save that failed because U8String $problem} App {
   app with [$problem problem, $file ((app $file) to write whole)] → failed.
   (open page in failed) match [$none {failed}, $some {failed with ((_ $content) to write whole) of the page}]
 }.
 
-core {App $app telling U8String $notice} App {app with [$notice notice]}.
+The {App $app telling U8String $notice} App {app with [$notice notice]}.

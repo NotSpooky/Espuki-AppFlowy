@@ -13,34 +13,34 @@ import "tools/cases.espuki".
 import "tools/sheet.espuki".
 
 # Whether a field has the same cells as one of the grid.
-core {cells of Field $field beside field NaturalNumber $place} U8String {
+The {cells of Field $field beside field NaturalNumber $place} U8String {
   ((field $column) equals ((field (field place) of (original grid))! $column)) match [$true {"the same"}, $false {"others"}]
 }.
 
-core {field NaturalNumber $place as FieldKind $kind} Field {
+The {field NaturalNumber $place as FieldKind $kind} Field {
   (((field (field place) of (original grid))!) as kind after (test names)) $field
 }.
 
-core {original places} (List of NaturalNumber) {[0, 1, 2, 3, 4, 5, 6]}.
+The {original places} (List of NaturalNumber) {[0, 1, 2, 3, 4, 5, 6]}.
 
 # The texts of a field in every row, with `|` between them.
-core {texts of Field $field} U8String {
+The {texts of Field $field} U8String {
   (original places) map {
     row _ → row.
     text of row with ((row row of (original grid))! $times) in (field $column)
   }; separated by "|"
 }.
 
-core {option names of Field $field} U8String {
+The {option names of Field $field} U8String {
   (options of kind (kind of (field $column))) match [$none {"no options"}, $some {(_ map {_ $name}) separated by ","}]
 }.
 
-core {text kind} FieldKind {FieldKind [$text nothing]}.
+The {text kind} FieldKind {FieldKind [$text nothing]}.
 
-core {files as FieldKind $kind} Field {((field (field 1) of (files grid))! as kind after (test names)) $field}.
+The {files as FieldKind $kind} Field {((field (field 1) of (files grid))! as kind after (test names)) $field}.
 
 # The texts of a field of `files grid`.
-core {texts of files Field $field} U8String {
+The {texts of files Field $field} U8String {
   ((List of NaturalNumber) of [0, 1, 2, 3]) map {
     row _ → row.
     text of row with ((row row of (files grid))! $times) in (field $column)
@@ -48,14 +48,14 @@ core {texts of files Field $field} U8String {
 }.
 
 # The colors of more options after some that have colors already.
-core {
+The {
   colors of the next NaturalNumber $count options after (List of OptionColor) $given
 } U8String {
   (options ["a", "b", "c"] from 0) paired with given; map {(_ $first) with [$color (_ $second)]} → options.
   (colors for count more options after options) map {U8String of (_ match {_ $name})}; separated by ","
 }.
 
-core {cases} (List of Case) {
+The {cases} (List of Case) {
   [
     # get_cell_data / csv_test: the texts of the grid
     it should "show texts" giving (texts of (field 0 as (text kind))) as "A||C|DA|AE|AE|CB",
@@ -92,6 +92,6 @@ core {cases} (List of Case) {
   ]
 }.
 
-core {Field $field then as FieldKind $kind} Field {(field as kind after (test names)) $field}.
+The {Field $field then as FieldKind $kind} Field {(field as kind after (test names)) $field}.
 
-shell {main} Nothing {check cases}.
+To {main} Nothing {check cases}.

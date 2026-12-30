@@ -36,16 +36,16 @@ import "html:site_settings.espuki" only [
 ].
 
 # The app has one address, where it starts.
-core {event at Address $address} AppEvent? {
+The {event at Address $address} AppEvent? {
   ((length of (address $parts)) equals 0) match [$true {AppEvent [$visited nothing]}, $false {nothing}]
 }.
 
 # The page takes the workspace when its browser has it, and not for each request that somebody makes.
-core {event for PageMoment $moment} AppEvent {
+The {event for PageMoment $moment} AppEvent {
   moment match [$joined {AppEvent [$started nothing]}, $ended {AppEvent [$ended nothing]}]
 }.
 
-core {port in (List of U8String) $arguments} (Result of (port number)) {
+The {port in (List of U8String) $arguments} (Result of (port number)) {
   (first of arguments) match [$none {0}, $some {Integer from _}] → number.
   number match [
     $none {(failed because "The first argument is the number of a port.")},
@@ -61,7 +61,7 @@ core {port in (List of U8String) $arguments} (Result of (port number)) {
 
 input {chosen port} (Result of (port number)) {port in (program arguments)}.
 
-shell {run the app on SiteNetwork $network} Nothing {
+To {run the app on SiteNetwork $network} Nothing {
   chosen port; match [$failed {throw (_ $message)}, $succeeded {_}] → sitePort.
   queue DesktopWish → desktop.
   async {answer the wishes in desktop with programs}.
@@ -74,7 +74,7 @@ shell {run the app on SiteNetwork $network} Nothing {
 }.
 
 # The program of the app, or the one that searches in its files, which the app starts from the same file.
-shell {start the app on SiteNetwork $network} Nothing {
+To {start the app on SiteNetwork $network} Nothing {
   folder of a search; match [
     $failed {
       (run the app on network) because "without the folder of a search this is the app"
@@ -84,7 +84,7 @@ shell {start the app on SiteNetwork $network} Nothing {
 }.
 
 # A person writes the addresses of pictures, sounds and videos of other sites in a document, so these can come from any site.
-core {settings of the app} SiteSettings {
+The {settings of the app} SiteSettings {
   (settings of the site "AppFlowy") with [
     $styles [
       url "/look.css",

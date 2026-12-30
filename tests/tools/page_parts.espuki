@@ -7,11 +7,11 @@ import "../../backend/texts.espuki" only [{_ with each of _ replaced}].
 # An element that is open, with the parts that it has so far.
 Struct [$element PageElement, $parts (List of PagePart)] → Open.
 
-core {letters of the html U8String $text} U8String {
+The {letters of the html U8String $text} U8String {
   text with each of [["&lt;", "<"], ["&gt;", ">"], ["&quot;", "\""], ["&amp;", "&"]] replaced
 }.
 
-core {attribute U8String $name in U8String $tag} U8String? {
+The {attribute U8String $name in U8String $tag} U8String? {
   tag split by ([" ", name, "=\""] separated by "") → parts.
   ((length of parts) greater than 1) match [
     $true {letters of the html (((parts at 1) split by "\"") at 0)},
@@ -19,7 +19,7 @@ core {attribute U8String $name in U8String $tag} U8String? {
   ]
 }.
 
-core {element U8String $tag} PageElement {
+The {element U8String $tag} PageElement {
   (tag split by " ") at 0 → name.
   (attribute "class" in tag) match [$none {[]}, $some {_ split by " "}] → (List of U8String) classes.
   PageElement [
@@ -38,13 +38,13 @@ core {element U8String $tag} PageElement {
   ]
 }.
 
-core {(List of Open) $open with PagePart $part} (List of Open) {
+The {(List of Open) $open with PagePart $part} (List of Open) {
   (last of open)! → inner.
   (open without last 1) followed by [inner with [$parts ((inner $parts) followed by [part])]]
 }.
 
 # Each piece is a tag and the text after it.
-core {(List of Open) $open after the piece U8String $piece} (List of Open) {
+The {(List of Open) $open after the piece U8String $piece} (List of Open) {
   piece split by ">" → halves.
   halves at 0 → tag.
   (halves without first 1) separated by ">" → text.
@@ -66,7 +66,7 @@ core {(List of Open) $open after the piece U8String $piece} (List of Open) {
 }.
 
 # The parts of the body of a page.
-core {parts of the html U8String $page} (List of PagePart) {
+The {parts of the html U8String $page} (List of PagePart) {
   ((((page split by "<body>") at 1) split by "</body>") at 0) split by "<" → pieces.
   (pieces without first 1) fold from [Open [$element (element "body"), $parts []]] {(_ $accumulated) after the piece (_ $item)} → open.
   (open at 0) $parts

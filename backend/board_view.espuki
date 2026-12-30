@@ -48,10 +48,10 @@ import "page_names.espuki" only [{shown name of _ in _}].
 import "relations.espuki" only [{title of _ in _}].
 
 # How many cards a group shows, and how many more each time that the person asks.
-core {cards at once} NaturalNumber {50}.
+The {cards at once} NaturalNumber {50}.
 
 # The names of the groups around today, as in the original. `relative` groups start at these distances from today.
-core {name of Day $day near Day $today in Labels $labels} U8String {
+The {name of Day $day near Day $today in Labels $labels} U8String {
   days from today to day → distance.
   (Map [$key Integer, $value U8String]) of [
     [$key -30, $value (labels $lastThirtyDays)],
@@ -65,7 +65,7 @@ core {name of Day $day near Day $today in Labels $labels} U8String {
   (names at distance) match [$some {_}, $none {month and year of day in labels}]
 }.
 
-core {name of Day $day by DateGrouping $dates at Day $today in Labels $labels} U8String {
+The {name of Day $day by DateGrouping $dates at Day $today in Labels $labels} U8String {
   DateFormat [$friendly nothing] → format.
   dates match [
     $relative {name of day near today in labels},
@@ -84,7 +84,7 @@ core {name of Day $day by DateGrouping $dates at Day $today in Labels $labels} U
 }.
 
 # The name of a group, which for an option is its chip.
-core {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of Never) {
+The {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of Never) {
   editor $database → database.
   ((open view of editor) $settings) $grouping → grouping.
   grouping match [
@@ -109,7 +109,7 @@ core {title of GroupKey $key in TableEditor $editor in Labels $labels} (Html of 
   ]
 }.
 
-core {
+The {
   look of the card RowId $row in Database $database with (List of GridField) $fields and the focus Boolean $hasFocus in Labels $labels
 } (Html of TableEvent) {
   group of [
@@ -119,7 +119,7 @@ core {
 }.
 
 # The card that a person drags, where it goes when they let it go. It is a place too, so nothing moves while the pointer stays on it.
-core {
+The {
   dragged card at CardPlace $place of TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
   $div [
@@ -135,12 +135,12 @@ core {
 }.
 
 # What a drag over a place for a card does. A group that a person drags goes beside the whole group, which answers then.
-core {placing the dragged card at CardPlace $place in TableEditor $editor} TableEvent? {
+The {placing the dragged card at CardPlace $place in TableEditor $editor} TableEvent? {
   (the dragged $group in editor) match [$none {doing (TableAction [$draggedOver place])}, $some {nothing}]
 }.
 
 # The title of a group. A press on the one of an option changes its name, as in the original. Firefox does not drag a `button`.
-core {head of GroupKey $key in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+The {head of GroupKey $key in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   title of key in editor in labels → title.
   doing (TableAction [$groupNaming key]) → naming.
   # After a key, the focus goes back to the title.
@@ -180,7 +180,7 @@ core {head of GroupKey $key in TableEditor $editor in Labels $labels} (Html of T
   ]
 }.
 
-core {
+The {
   card RowId $row of Group $group in TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
   editor $database → database.
@@ -214,7 +214,7 @@ core {
 # comes to it. The other one takes its place, and it goes to the place that this leaves, as in the original.
 Struct [$order Integer, $isDragged Boolean, $place GroupPlace] → GroupTurn.
 
-core {turn of GroupKey $key among (List of GroupKey) $shown in TableEditor $editor} GroupTurn? {
+The {turn of GroupKey $key among (List of GroupKey) $shown in TableEditor $editor} GroupTurn? {
   (the dragged $group in editor) match [
     $none {nothing},
     $some {
@@ -238,7 +238,7 @@ core {turn of GroupKey $key among (List of GroupKey) $shown in TableEditor $edit
   ]
 }.
 
-core {
+The {
   column Group $group among (List of GroupKey) $shown of TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
   group $key → key.
@@ -293,7 +293,7 @@ core {
 }.
 
 # A new option of the field makes a new group.
-core {new group of FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+The {new group of FieldId $field in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   options of the field field in editor → ((List of SelectOption)?) options.
   options match [
     $none {no html},
@@ -315,7 +315,7 @@ core {new group of FieldId $field in TableEditor $editor in Labels $labels} (Htm
   ]
 }.
 
-core {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+The {board of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   open view of editor → view.
   (editor $arranged) $groups → groups.
   groups keep {_ $isHidden} → hidden.

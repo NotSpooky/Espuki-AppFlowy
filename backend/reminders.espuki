@@ -49,19 +49,19 @@ Struct [
   $state ReminderState
 ] → Reminder.
 
-core {file of ReminderPlace $place} WrittenFile {
+The {file of ReminderPlace $place} WrittenFile {
   place match [
     $text {WrittenFile [$page (_ $page), $row (_ $row)]},
     $cell {file of (_ $page)}
   ]
 }.
 
-core {page of Reminder $reminder} PageId {((file of ((reminder $key) $place)) $page)}.
+The {page of Reminder $reminder} PageId {((file of ((reminder $key) $place)) $page)}.
 
 # How much of a text the list keeps.
-core {letters of a reminder} NaturalNumber {200}.
+The {letters of a reminder} NaturalNumber {200}.
 
-core {
+The {
   reminder at ReminderPlace $place for Day $day and ClockTime? $time with ReminderChoice $choice about U8String $text
 } Reminder {
   Reminder [
@@ -75,7 +75,7 @@ core {
 
 # --- In documents ---
 
-core {moments with reminders in BlockContent $content} (List of NamedMoment) {
+The {moments with reminders in BlockContent $content} (List of NamedMoment) {
   (written part of content) match [
     $none {[]},
     $some {
@@ -84,7 +84,7 @@ core {moments with reminders in BlockContent $content} (List of NamedMoment) {
   ]
 }.
 
-core {
+The {
   reminders of Document $document in WrittenFile $source named by PageNamer $name
 } (List of Reminder) {
   flattened ((entries of (document $placed)) map {
@@ -98,12 +98,12 @@ core {
   })
 }.
 
-core {(List of BlockTree) $trees have a reminder} Boolean {
+The {(List of BlockTree) $trees have a reminder} Boolean {
   (every tree in trees) any {(length of (moments with reminders in (_ $content))) greater than 0}
 }.
 
 # Whether a change of a document can have changed its reminders, or the text of one.
-core {Operation $operation changes the reminders of Document $document} Boolean {
+The {Operation $operation changes the reminders of Document $document} Boolean {
   operation match [
     [$inserted, $removed] {(_ $blocks) have a reminder},
     $moved {false},
@@ -122,21 +122,21 @@ core {Operation $operation changes the reminders of Document $document} Boolean 
 
 # --- In databases ---
 
-core {Column $column has a reminder} Boolean {
+The {Column $column has a reminder} Boolean {
   ($date in column) match [
     $none {false},
     $some {(entries of (_ $cells)) any {((_ $value) $reminder) has a value}}
   ]
 }.
 
-core {Cell? $cell has a reminder} Boolean {
+The {Cell? $cell has a reminder} Boolean {
   cell match [
     $none {false},
     $some {($date in _) match [$none {false}, $some {(_ $reminder) has a value}]}
   ]
 }.
 
-core {reminders of Database $database on PageId $page} (List of Reminder) {
+The {reminders of Database $database on PageId $page} (List of Reminder) {
   flattened ((entries of (database $fields)) map {
     _ → field.
     ($date in ((field $value) $column)) match [
@@ -153,12 +153,12 @@ core {reminders of Database $database on PageId $page} (List of Reminder) {
   })
 }.
 
-core {Reminder $reminder is in a cell of RowId $row on PageId $page} Boolean {
+The {Reminder $reminder is in a cell of RowId $row on PageId $page} Boolean {
   ((reminder $key) $place) match [$text {false}, $cell {((_ $page) equals page) and ((_ $row) equals row)}]
 }.
 
 # Whether a change of a database can have changed its reminders, or the title of a row with one.
-core {
+The {
   DatabaseOperation $operation changes the reminders (List of Reminder) $known of PageId $page
 } Boolean {
   operation match [
@@ -188,14 +188,14 @@ core {
 
 # --- The list ---
 
-core {Reminder $reminder in ReminderState $state} Reminder {reminder with [$state state]}.
+The {Reminder $reminder in ReminderState $state} Reminder {reminder with [$state state]}.
 
 # The reminders of a file, which can have the same one two times after a change by hand. The last one counts.
-core {(List of Reminder) $kept with each one once} (List of Reminder) {entries of (kept by the key {_ $key}); map {_ $value}}.
+The {(List of Reminder) $kept with each one once} (List of Reminder) {entries of (kept by the key {_ $key}); map {_ $value}}.
 
 # The list after the app looked for the reminders of a file, at a time in minutes on the clock. The ones that it knew stay
 # as they were. A new one whose time is over is there without a message, as in the original.
-core {
+The {
   (List of Reminder) $known with (List of Reminder) $found in WrittenFile $source at Integer $now
 } (List of Reminder) {
   known keep {(file of ((_ $key) $place)) equals source} → before.
@@ -228,14 +228,14 @@ core {
   ]
 }.
 
-core {Reminder $reminder waits} Boolean {(reminder $state) equals (ReminderState [$waiting nothing])}.
+The {Reminder $reminder waits} Boolean {(reminder $state) equals (ReminderState [$waiting nothing])}.
 
-core {Reminder $reminder is unread} Boolean {(reminder $state) equals (ReminderState [$unread nothing])}.
+The {Reminder $reminder is unread} Boolean {(reminder $state) equals (ReminderState [$unread nothing])}.
 
 # What the lists of the person show, the last one first.
 Sum [$inbox Nothing, $unread Nothing, $archived Nothing] → ReminderList.
 
-core {(List of Reminder) $reminders shown in ReminderList $list} (List of Reminder) {
+The {(List of Reminder) $reminders shown in ReminderList $list} (List of Reminder) {
   reminders keep {
     (_ $state) match [
       $waiting {false},

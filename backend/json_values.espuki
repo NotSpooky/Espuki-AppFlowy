@@ -38,7 +38,7 @@ import "workspace.espuki" only [PageKind].
 
 Struct [$name U8String, $value JsonText?] → Member.
 
-core {object with (List of Member) $members} JsonText {
+The {object with (List of Member) $members} JsonText {
   json of ((members keep {(_ $value) has a value}) fold from ((Map [$key U8String, $value JsonText]) of []) {
     _ → step.
     (step $accumulated) with ((step $item) $name) as ((step $item) $value)!
@@ -46,7 +46,7 @@ core {object with (List of Member) $members} JsonText {
 }.
 
 # The value of a member, or nothing for one that the reader fills in.
-core {member of (Type $given) $value} JsonText? {
+The {member of (Type $given) $value} JsonText? {
   (structure of given) match [
     $optional {value match [$none {nothing}, $some {json from _}]},
     $list {((length of value) equals 0) match [$true {nothing}, $false {json from value}]},
@@ -72,7 +72,7 @@ core {member of (Type $given) $value} JsonText? {
   ]
 }.
 
-core {json from (Type $given) $value} JsonText {
+The {json from (Type $given) $value} JsonText {
   (given equals RichText) match [
     $true {json from (value $runs)},
     $false {
@@ -129,7 +129,7 @@ core {json from (Type $given) $value} JsonText {
 }.
 
 # The texts that only their own functions make, all of them with an optional value.
-core {identifiers} (List of Type) {
+The {identifiers} (List of Type) {
   [
     BlockId,
     PageId,
@@ -147,9 +147,9 @@ core {identifiers} (List of Type) {
   ]
 }.
 
-core {is written as a text Type $given} Boolean {(identifiers contains given) or ([LinkAddress, LargeInteger] contains given)}.
+The {is written as a text Type $given} Boolean {(identifiers contains given) or ([LinkAddress, LargeInteger] contains given)}.
 
-core {json of variant (Type $given) $value} JsonText {
+The {json of variant (Type $given) $value} JsonText {
   value match {
     _ → variant.
     U8String of (variant $name) → name.
@@ -160,14 +160,14 @@ core {json of variant (Type $given) $value} JsonText {
   }
 }.
 
-core {no json for Type $given} JsonText {
+The {no json for Type $given} JsonText {
   assert (not (given equals given)) because "The app writes texts, numbers, Booleans, lists, maps, optional values, structs and sums.".
   json null
 }.
 
 # --- From JSON ---
 
-core {value of Type $wanted in Json $given} wanted? {
+The {value of Type $wanted in Json $given} wanted? {
   (identifiers contains wanted) match [
     $true {(text of given) match [$none {nothing}, $some {wanted named _}]},
     $false {
@@ -199,7 +199,7 @@ core {value of Type $wanted in Json $given} wanted? {
 }.
 
 # The identifier of a type with a text, if the text can be one.
-core {Type $wanted named U8String $text} wanted? {
+The {Type $wanted named U8String $text} wanted? {
   (wanted equals BlockId) match [
     $true {block identifier from text},
     $false {
@@ -264,7 +264,7 @@ core {Type $wanted named U8String $text} wanted? {
 }.
 
 # A map with the members of an object, or nothing when one of them is wrong.
-core {map from Type $key to Type $item in Json $given} (Map [$key key, $value item])? {
+The {map from Type $key to Type $item in Json $given} (Map [$key key, $value item])? {
   Map [$key key, $value item] → wanted.
   (members of given) match [
     $none {nothing},
@@ -290,7 +290,7 @@ core {map from Type $key to Type $item in Json $given} (Map [$key key, $value it
   ]
 }.
 
-core {written block in Json $given} WrittenBlock? {
+The {written block in Json $given} WrittenBlock? {
   (value of TextKind at "kind" in given) match [
     $none {nothing},
     $some {
@@ -303,11 +303,11 @@ core {written block in Json $given} WrittenBlock? {
 }.
 
 # The fields of a struct while the program reads them: each one is there or not.
-core {Parts of Type $wanted} Type {
+The {Parts of Type $wanted} Type {
   Struct ((fields of wanted)! map {TypeMember [$name (_ $name), $type ((_ $type)?)]})
 }.
 
-core {plain value of Type $wanted in Json $given} wanted? {
+The {plain value of Type $wanted in Json $given} wanted? {
   (structure of wanted) match [
     $struct {
       _ → members.
@@ -372,7 +372,7 @@ core {plain value of Type $wanted in Json $given} wanted? {
 }.
 
 # The variant with the name in a text, or in the only member of an object, which has its value.
-core {variant of Type $wanted in Json $given} wanted? {
+The {variant of Type $wanted in Json $given} wanted? {
   text of given → word.
   word match [
     $some {[]},
@@ -404,9 +404,9 @@ core {variant of Type $wanted in Json $given} wanted? {
   }
 }.
 
-core {Json $given is null} Boolean {(kind of given) equals (JsonKind [$null nothing])}.
+The {Json $given is null} Boolean {(kind of given) equals (JsonKind [$null nothing])}.
 
-core {value of Type $wanted at U8String $name in Json $object} wanted? {
+The {value of Type $wanted at U8String $name in Json $object} wanted? {
   (field name of object) match [
     $some {value of wanted in _},
     $none {
@@ -440,9 +440,9 @@ core {value of Type $wanted at U8String $name in Json $object} wanted? {
 
 # The largest whole number that JavaScript has exactly. The page never sends a larger one and the app never keeps one, so a
 # file or a message with it comes from somebody else, and no sum of a few of them leaves the range of the numbers.
-core {largest number of a file} NaturalNumber {9007199254740991}.
+The {largest number of a file} NaturalNumber {9007199254740991}.
 
-core {simple value of Type $wanted in Json $given} wanted? {
+The {simple value of Type $wanted in Json $given} wanted? {
   (wanted equals U8String) match [
     $true {text of given},
     $false {
@@ -481,20 +481,20 @@ core {simple value of Type $wanted in Json $given} wanted? {
   ]
 }.
 
-core {empty value of Type $wanted in Json $given} wanted? {
+The {empty value of Type $wanted in Json $given} wanted? {
   (wanted equals Nothing) match [
     $true {(given is null) match [$true {(wanted?) [$some nothing]}, $false {nothing}]},
     $false {no value of wanted}
   ]
 }.
 
-core {no value of Type $wanted} wanted? {
+The {no value of Type $wanted} wanted? {
   assert (not (wanted equals wanted)) because "The app reads texts, numbers, Booleans, lists, maps, optional values, structs and sums.".
   nothing
 }.
 
 # The value of a type that a text has as JSON, or nothing for any other text.
-core {Type $wanted in the json U8String $text} wanted? {
+The {Type $wanted in the json U8String $text} wanted? {
   (json value of text) match [
     $failed {
       nothing because "the one who asks says what is wrong with the whole line or file"

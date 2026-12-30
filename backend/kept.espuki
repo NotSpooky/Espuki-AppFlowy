@@ -64,7 +64,7 @@ import "workspace.espuki" only [
 # no videos or sounds, whose names had the end of any other file, the eighth one no opacity of own colors
 # or own color themes, and the ninth one no pages or videos of other sites in a document.
 # Their files are read as they are, since what they do not have means none, and the next save writes them whole.
-core {form version} NaturalNumber {10}.
+The {form version} NaturalNumber {10}.
 
 # A whole workspace in a file.
 Struct [
@@ -73,7 +73,7 @@ Struct [
   $trash (List of Trashed)
 ] → KeptWorkspace.
 
-core {Workspace $workspace as kept} KeptWorkspace {
+The {Workspace $workspace as kept} KeptWorkspace {
   KeptWorkspace [
     $pages (trees of workspace),
     $favorites (workspace $favorites),
@@ -81,11 +81,11 @@ core {Workspace $workspace as kept} KeptWorkspace {
   ]
 }.
 
-core {workspace from KeptWorkspace $kept} Workspace? {
+The {workspace from KeptWorkspace $kept} Workspace? {
   workspace with (kept $pages) and favorites (kept $favorites) and trash (kept $trash)
 }.
 
-core {Workspace $workspace after all of (List of WorkspaceChange) $changes} Workspace? {
+The {Workspace $workspace after all of (List of WorkspaceChange) $changes} Workspace? {
   changes fold from ((Workspace?) [$some workspace]) {
     _ → step.
     (step $accumulated) match [$none {nothing}, $some {_ after (step $item)}]
@@ -111,7 +111,7 @@ Struct [
   $views (List of View)
 ] → KeptDatabase.
 
-core {Database $database as kept} KeptDatabase {
+The {Database $database as kept} KeptDatabase {
   entries of (database $fields) → fields.
   KeptDatabase [
     $primary (database $primary),
@@ -138,7 +138,7 @@ core {Database $database as kept} KeptDatabase {
   ]
 }.
 
-core {column of KeptField $field at NaturalNumber $place in (List of KeptRow) $rows} Column? {
+The {column of KeptField $field at NaturalNumber $place in (List of KeptRow) $rows} Column? {
   rows fold from ((Column?) [$some (empty column for (field $kind))]) {
     _ → step.
     step $item → row.
@@ -146,7 +146,7 @@ core {column of KeptField $field at NaturalNumber $place in (List of KeptRow) $r
   }
 }.
 
-core {field of KeptField $kept with Column $column} Field {
+The {field of KeptField $kept with Column $column} Field {
   Field [
     $name (kept $name),
     $icon (kept $icon),
@@ -155,7 +155,7 @@ core {field of KeptField $kept with Column $column} Field {
   ]
 }.
 
-core {database from KeptDatabase $kept} Database? {
+The {database from KeptDatabase $kept} Database? {
   kept $fields → fields.
   kept $rows → rows.
   ((fields map {_ $id}) are different) and ((rows map {_ $id}) are different) → areDifferent.
@@ -184,14 +184,14 @@ core {database from KeptDatabase $kept} Database? {
 
 # --- Writing ---
 
-core {code of U8String $content after U8String $before} U8String {
+The {code of U8String $content after U8String $before} U8String {
   U8String of (first 16 of ((List of Char) of (hexadecimal text of (sha256 of (utf8 bytes of (before joined with content))))))
 }.
 
 # A line for a file, and its code, which the next line needs.
 Struct [$text U8String, $code U8String] → KeptLine.
 
-core {line with JsonText $json after U8String $code} KeptLine {
+The {line with JsonText $json after U8String $code} KeptLine {
   json $text → content.
   code of content after code → next.
   KeptLine [$text ([next, " ", content, "\n"] separated by ""), $code next]
@@ -200,24 +200,24 @@ core {line with JsonText $json after U8String $code} KeptLine {
 # What a file can hold.
 Struct [$app U8String, $holds U8String, $version NaturalNumber] → Heading.
 
-core {start of a file with JsonText $json holding U8String $what} KeptLine {
+The {start of a file with JsonText $json holding U8String $what} KeptLine {
   (json from (Heading [$app "espuki-appflowy", $holds what, $version (form version)])) $text → heading.
   line with json after heading → first.
   first with [$text ([heading, "\n", first $text] separated by "")]
 }.
 
-core {whole file of Document $document} KeptLine {start of a file with (json from (trees of document)) holding "document"}.
+The {whole file of Document $document} KeptLine {start of a file with (json from (trees of document)) holding "document"}.
 
-core {whole file of Workspace $workspace} KeptLine {start of a file with (json from (workspace as kept)) holding "workspace"}.
+The {whole file of Workspace $workspace} KeptLine {start of a file with (json from (workspace as kept)) holding "workspace"}.
 
-core {whole file of Database $database} KeptLine {start of a file with (json from (database as kept)) holding "database"}.
+The {whole file of Database $database} KeptLine {start of a file with (json from (database as kept)) holding "database"}.
 
 # --- Reading ---
 
 # What a file has: the value after all of its changes, the code of the last line, how many changes there were, and
 # whether the next save has to write everything: the last line has no end, because the app stopped while it wrote it, or
 # the file has an older form.
-core {Kept of Type $value} Type {
+The {Kept of Type $value} Type {
   Struct [
     $value value,
     $code U8String,
@@ -228,12 +228,12 @@ core {Kept of Type $value} Type {
 }.
 
 # A file that the app reads, or why it does not. A problem says what a person can do nothing about, for the ones who help.
-core {FileReading of Type $value} Type {Sum [$kept (Kept of value), $damaged U8String]}.
+The {FileReading of Type $value} Type {Sum [$kept (Kept of value), $damaged U8String]}.
 
 # The lines of a file as JSON, with the code of the last one, or the problem.
 Struct [$lines (List of Json), $code U8String, $problem U8String?, $isOld Boolean] → CheckedLines.
 
-core {CheckedLines $checked and then U8String $line} CheckedLines {
+The {CheckedLines $checked and then U8String $line} CheckedLines {
   (checked $problem) match [
     $some {checked},
     $none {
@@ -260,7 +260,7 @@ core {CheckedLines $checked and then U8String $line} CheckedLines {
   ]
 }.
 
-core {problem in the heading U8String $line for U8String $what} U8String? {
+The {problem in the heading U8String $line for U8String $what} U8String? {
   (Heading in the json line) match [
     $none {"The first line is not the one of a file of this app."},
     $some {
@@ -288,16 +288,16 @@ core {problem in the heading U8String $line for U8String $what} U8String? {
 }.
 
 # Whether a file says that it has a database, whatever comes after that.
-core {the file U8String $text holds a database} Boolean {
+The {the file U8String $text holds a database} Boolean {
   (Heading in the json ((text split by "\n") at 0)) match [$none {false}, $some {(_ $holds) equals "database"}]
 }.
 
-core {U8String $heading has an older form} Boolean {
+The {U8String $heading has an older form} Boolean {
   (Heading in the json heading) match [$none {false}, $some {(_ $version) less than (form version)}]
 }.
 
 # The value of a file: the one of its first line after the changes of the others.
-core {
+The {
   Type $value after the changes of Type $change in U8String $text holding U8String $what starting with (Block [$input Json, $result value?]) $start
 } (FileReading of value) {
   lines of the file text holding what → checked.
@@ -334,7 +334,7 @@ core {
   ]
 }.
 
-core {lines of the file U8String $text holding U8String $what} CheckedLines {
+The {lines of the file U8String $text holding U8String $what} CheckedLines {
   text split by "\n" → lines.
   lines at 0 → heading.
   CheckedLines [$lines [], $code heading, $problem nothing, $isOld (heading has an older form)] → start.
@@ -351,11 +351,11 @@ core {lines of the file U8String $text holding U8String $what} CheckedLines {
   ]
 }.
 
-core {U8String $text ends in the middle of a line} Boolean {
+The {U8String $text ends in the middle of a line} Boolean {
   (List of Char) of text; last of _; match [$none {true}, $some {not (_ equals "\n")}]
 }.
 
-core {document in the file U8String $text} (FileReading of Document) {
+The {document in the file U8String $text} (FileReading of Document) {
   document kept in the file text → reading.
   reading match [
     $damaged {reading},
@@ -372,26 +372,26 @@ core {document in the file U8String $text} (FileReading of Document) {
   ]
 }.
 
-core {document kept in the file U8String $text} (FileReading of Document) {
+The {document kept in the file U8String $text} (FileReading of Document) {
   Document after the changes of Operation in text holding "document" starting with {
     (value of (List of BlockTree) in _) match [$none {nothing}, $some {document of _}]
   }
 }.
 
-core {workspace in the file U8String $text} (FileReading of Workspace) {
+The {workspace in the file U8String $text} (FileReading of Workspace) {
   Workspace after the changes of WorkspaceChange in text holding "workspace" starting with {
     (value of KeptWorkspace in _) match [$none {nothing}, $some {workspace from _}]
   }
 }.
 
-core {database in the file U8String $text} (FileReading of Database) {
+The {database in the file U8String $text} (FileReading of Database) {
   Database after the changes of DatabaseOperation in text holding "database" starting with {(value of KeptDatabase in _) match [$none {nothing}, $some {database from _}]}
 }.
 
 # What the file of a page has, as its first line says.
 Sum [$document Document, $database Database, $damaged U8String] → PageFile.
 
-core {page in the file U8String $text} PageFile {
+The {page in the file U8String $text} PageFile {
   (the file text holds a database) match [
     $true {
       (database in the file text) match [$damaged {PageFile [$damaged _]}, $kept {PageFile [$database (_ $value)]}]

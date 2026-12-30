@@ -18,13 +18,13 @@ import "../backend/transfers.espuki".
 
 import "tools/cases.espuki".
 
-core {type of the bytes (byte list) $bytes} U8String {(media type of bytes) match {U8String of (_ $name)}}.
+The {type of the bytes (byte list) $bytes} U8String {(media type of bytes) match {U8String of (_ $name)}}.
 
-core {type of the text U8String $text} U8String {type of the bytes (utf8 bytes of text)}.
+The {type of the text U8String $text} U8String {type of the bytes (utf8 bytes of text)}.
 
-core {bytes from the codes U8String $codes} (byte list) {(codes split by " ") map {((byte) of (Integer from _)!)!}}.
+The {bytes from the codes U8String $codes} (byte list) {(codes split by " ") map {((byte) of (Integer from _)!)!}}.
 
-core {type cases} (List of Case) {
+The {type cases} (List of Case) {
   [
     it should "know a PNG" giving (type of the bytes (bytes from the codes "137 80 78 71 13 10 26 10 0 0 0 13")) as "png",
     it should "know a JPEG" giving (type of the bytes (bytes from the codes "255 216 255 224 0 16")) as "jpg",
@@ -64,11 +64,11 @@ core {type cases} (List of Case) {
   ]
 }.
 
-core {named U8String $text} U8String {
+The {named U8String $text} U8String {
   (file name from text) match [$none {"refused"}, $some {web type of (type of _)}]
 }.
 
-core {name cases} (List of Case) {
+The {name cases} (List of Case) {
   [
     it should "give a new file a name of the app with its type" giving (U8String of (new file 0 as (MediaType [$png nothing]) after (names from "0a1b2c3d"))) as "0a1b2c3d-0.png",
     it should "read its names" giving ([named "a-1.png", named "a-1.svg", named "a-1.file"] separated by " ") as "image/png image/svg+xml application/octet-stream",
@@ -79,7 +79,7 @@ core {name cases} (List of Case) {
 # --- Parts ---
 
 # A part of the upload 7.
-core {part U8String $data at NaturalNumber $place} UploadPart {
+The {part U8String $data at NaturalNumber $place} UploadPart {
   UploadPart [
     $target (MediaTarget [$cover (Dressed [$page (page identifier from "a")!])]),
     $name "a",
@@ -91,9 +91,9 @@ core {part U8String $data at NaturalNumber $place} UploadPart {
   ]
 }.
 
-core {small UploadPart $part} UploadPart {part with [$size 1000]}.
+The {small UploadPart $part} UploadPart {part with [$size 1000]}.
 
-core {arrived (Result of Arrival or UploadProblem) $result} U8String {
+The {arrived (Result of Arrival or UploadProblem) $result} U8String {
   result match [
     $failed {_ match {U8String of (_ $name)}},
     $succeeded {
@@ -107,15 +107,15 @@ core {arrived (Result of Arrival or UploadProblem) $result} U8String {
 }.
 
 # Two parts of an upload are there.
-core {upload NaturalNumber $number after NaturalNumber $arrived bytes} Upload? {
+The {upload NaturalNumber $number after NaturalNumber $arrived bytes} Upload? {
   Upload [$number number, $name "a", $parts 2, $arrived arrived, $size 1000, $start []]
 }.
 
-core {percent of NaturalNumber $arrived bytes among NaturalNumber $size} U8String {
+The {percent of NaturalNumber $arrived bytes among NaturalNumber $size} U8String {
   (progress of (Upload [$number 7, $name "a", $parts 2, $arrived arrived, $size size, $start []])) match [$none {"none"}, $some {U8String of _}]
 }.
 
-core {part cases} (List of Case) {
+The {part cases} (List of Case) {
   [
     it should "count the bytes and the parts" giving (arrived ((small (part "BwcH" at 2)) after (upload 7 after 9 bytes))) as "12 3 3",
     it should "start again with a first part" giving (arrived ((small (part "BwcH" at 0)) after (upload 7 after 9 bytes))) as "3 1 3",
@@ -141,7 +141,7 @@ core {part cases} (List of Case) {
 }.
 
 # The first three parts of a file with some bytes, as the page puts them together.
-core {places of a file with NaturalNumber $size bytes} U8String {
+The {places of a file with NaturalNumber $size bytes} U8String {
   (file name from "a.png")! → file.
   ((List of NaturalNumber) of [0, 1, 2]) map {
     _ → place.
@@ -154,7 +154,7 @@ core {places of a file with NaturalNumber $size bytes} U8String {
   }; separated by ", "
 }.
 
-core {sending cases} (List of Case) {
+The {sending cases} (List of Case) {
   [
     it should "say which part is the last one" giving (places of a file with 720000 bytes) as "0 more, 1 last, 2 last",
     it should "go on for one byte" giving (places of a file with 720001 bytes) as "0 more, 1 more, 2 last",
@@ -164,9 +164,9 @@ core {sending cases} (List of Case) {
 
 # --- Names in what the disk gets ---
 
-core {found in U8String $text} U8String {(files in the text text) map {U8String of _}; separated by " "}.
+The {found in U8String $text} U8String {(files in the text text) map {U8String of _}; separated by " "}.
 
-core {finding cases} (List of Case) {
+The {finding cases} (List of Case) {
   Attachment [
     $file (file name from "a-1.file")!,
     $name "\",\"file\":\"b.png\"",
@@ -183,7 +183,7 @@ core {finding cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   check (type cases).
   check (name cases).
   check (part cases).

@@ -69,22 +69,22 @@ import "html:html.espuki".
 
 import "arranging.espuki" only [{text of _ in _ of _}].
 
-core {doing TableAction $action} TableEvent {TableEvent [$did action]}.
+The {doing TableAction $action} TableEvent {TableEvent [$did action]}.
 
 # The letters of a field that only counts when the person ends it, such as the name of a new option.
-core {what the person types} (Handler of TableEvent) {with text {doing (TableAction [$typed _])}}.
+The {what the person types} (Handler of TableEvent) {with text {doing (TableAction [$typed _])}}.
 
-core {what the person writes at CellPlace $place} (Handler of TableEvent) {with text {doing (TableAction [$wrote [$place place, $text _]])}}.
+The {what the person writes at CellPlace $place} (Handler of TableEvent) {with text {doing (TableAction [$wrote [$place place, $text _]])}}.
 
-core {dragging the row RowId $row} TableEvent {doing (TableAction [$dragged (Dragged [$row row])])}.
+The {dragging the row RowId $row} TableEvent {doing (TableAction [$dragged (Dragged [$row row])])}.
 
-core {opening TablePanel $panel} TableEvent {doing (TableAction [$opened panel])}.
+The {opening TablePanel $panel} TableEvent {doing (TableAction [$opened panel])}.
 
-core {changing CellPlace $place with CellChange $change} TableEvent {doing (TableAction [$cell [$place place, $change change]])}.
+The {changing CellPlace $place with CellChange $change} TableEvent {doing (TableAction [$cell [$place place, $change change]])}.
 
 # --- Names ---
 
-core {name of kind FieldKind $kind in Labels $labels} U8String {
+The {name of kind FieldKind $kind in Labels $labels} U8String {
   kind match [
     $text {labels $kindText},
     $number {labels $kindNumber},
@@ -103,7 +103,7 @@ core {name of kind FieldKind $kind in Labels $labels} U8String {
   ]
 }.
 
-core {sign of FieldKind $kind} U8String {
+The {sign of FieldKind $kind} U8String {
   kind match [
     $text {"≡"},
     $number {"#"},
@@ -123,27 +123,27 @@ core {sign of FieldKind $kind} U8String {
 }.
 
 # What stands for a field: the icon that the person chose, or the sign of its type.
-core {icon of Field $field} Icon {
+The {icon of Field $field} Icon {
   (field $icon) match [
     $none {Icon [$sign (sign of (kind of (field $column)))]},
     $some {Icon [$chosen (ChosenIcon [$drawn (DrawnIcon [$name _, $color nothing])])]}
   ]
 }.
 
-core {color name of OptionColor $color} U8String {color match {U8String of (_ $name)}}.
+The {color name of OptionColor $color} U8String {color match {U8String of (_ $name)}}.
 
-core {chip SelectOption $option} (Html of Never) {$span [$class ["chip", color name of (option $color)]] (option $name)}.
+The {chip SelectOption $option} (Html of Never) {$span [$class ["chip", color name of (option $color)]] (option $name)}.
 
 # --- What a cell shows ---
 
 # How much of a checklist is done, in the words of the original.
-core {progress of (List of ChecklistItem) $items} U8String {
+The {progress of (List of ChecklistItem) $items} U8String {
   length of (items keep {_ $isDone}) → done.
   [U8String of (((done times 100)! divided by (length of items))), "%"] separated by ""
 }.
 
 # A cell without what writes in it.
-core {shown cell of RowId $row in Column $column of Database $database} (Html of Never) {
+The {shown cell of RowId $row in Column $column of Database $database} (Html of Never) {
   cell of row in column → cell.
   text of row in column of database → words.
   column match [
@@ -169,7 +169,7 @@ core {shown cell of RowId $row in Column $column of Database $database} (Html of
 
 # The box of a cell, with its name beside it when nothing else says it. Firefox does not drag a `button`, and a card moves with a
 # drag from its box too.
-core {
+The {
   box at CellPlace $place checked Boolean $isChecked called U8String $name with the name beside it Boolean $showsName
 } (Html of TableEvent) {
   $div [
@@ -184,10 +184,10 @@ core {
 }.
 
 # The address of a cell, if a click on it is safe.
-core {link in RowId $row of Column $column} LinkAddress? {($url cell of row in column) match [$none {nothing}, $some {link to _}]}.
+The {link in RowId $row of Column $column} LinkAddress? {($url cell of row in column) match [$none {nothing}, $some {link to _}]}.
 
 # The button that opens the address of a cell. The one of a page of the app is no address for a browser.
-core {way out to LinkAddress? $address in Labels $labels} (Html of TableEvent) {
+The {way out to LinkAddress? $address in Labels $labels} (Html of TableEvent) {
   (address match [$none {nothing}, $some {url from (U8String of _)}]) match [
     $none {no html},
     $some {
@@ -203,7 +203,7 @@ core {way out to LinkAddress? $address in Labels $labels} (Html of TableEvent) {
   ]
 }.
 
-core {keyboard for FieldKind $kind} U8String {
+The {keyboard for FieldKind $kind} U8String {
   kind match [
     $number {"decimal"},
     $url {"url"},
@@ -227,7 +227,7 @@ core {keyboard for FieldKind $kind} U8String {
 # The field where a person writes the text, the number or the address of a cell. Enter ends a number and an address, also
 # with a keyboard on a screen, because it sends the form. A text can have several lines, so there Enter only ends it in
 # the grid (`ui/grid.js`).
-core {
+The {
   writing field for CellPlace $place of FieldKind $kind with U8String $written called U8String $name focused Boolean $isFocused in Labels $labels
 } (Html of TableEvent) {
   what the person writes at place → writing.
@@ -265,7 +265,7 @@ core {
   ]
 }.
 
-core {(Writing?) $writing is at CellPlace $place} U8String? {
+The {(Writing?) $writing is at CellPlace $place} U8String? {
   writing match [
     $none {nothing},
     $some {((_ $place) equals place) match [$true {(writing! $text)}, $false {nothing}]}
@@ -274,7 +274,7 @@ core {(Writing?) $writing is at CellPlace $place} U8String? {
 
 # --- Panels that write in a cell ---
 
-core {
+The {
   option button SelectOption $option in CellPlace $place chosen Boolean $isChosen in Labels $labels
 } (Item of TableEvent) {
   $li [$key (U8String of (option $id)), $class "option-row"] [
@@ -287,7 +287,7 @@ core {
   ]
 }.
 
-core {
+The {
   options for CellPlace $place among (List of SelectOption) $options chosen (List of SelectOption) $chosen with U8String $typed in Labels $labels
 } (Html of TableEvent) {
   lowercase of typed → wanted.
@@ -317,14 +317,14 @@ core {
 }.
 
 # The calendar for a cell or for a filter.
-core {
+The {
   picker at PickerPlace $place of TableEditor $editor as DateShape $shape with weeks from WeekStart $start in Labels $labels (with the focus Boolean $takesFocus or false)
 } (Html of TableEvent) {
   PickerForm [$days (shape $date), $times (shape $time), $start start] → form.
   picker of (dates at place of editor) seen as (editor $picker) on ((editor $arranged) $today) in form and labels sending {doing (TableAction [$picked [$place place, $action _]])} with the focus takesFocus
 }.
 
-core {
+The {
   dates of CellPlace $place in TableEditor $editor as DateShape $shape with weeks from WeekStart $start in Labels $labels
 } (Html of TableEvent) {
   $date part of (cell of (place $row) and (place $field) in (editor $database)) → date.
@@ -348,7 +348,7 @@ core {
   ]
 }.
 
-core {
+The {
   task ChecklistItem $item of CellPlace $place among the open ones Boolean $isAmongOpen in Labels $labels
 } (Item of TableEvent) {
   item $id → id.
@@ -373,7 +373,7 @@ core {
   ]
 }.
 
-core {
+The {
   tasks of CellPlace $place with (List of ChecklistItem) $items and U8String $typed without the done ones Boolean $hidesDone in Labels $labels
 } (Html of TableEvent) {
   hidesDone match [$true {labels $showAllTasks}, $false {labels $hideDoneTasks}] → action.
@@ -393,7 +393,7 @@ core {
 }.
 
 # A file of a cell: what it is, a copy of it for the person, and the end of it.
-core {file Attachment $file of CellPlace $place in Labels $labels} (Item of TableEvent) {
+The {file Attachment $file of CellPlace $place in Labels $labels} (Item of TableEvent) {
   $li [$class "cell-file", $key (U8String of (file $file))] [
     ($div [$class "player"] (widget (url "player.js") showing (json from (PlayerWidget [
       $file (file $file),
@@ -444,7 +444,7 @@ Struct [
 # @contract save-widget
 Struct [$file FileName, $name U8String, $label U8String, $missing U8String] → SaveWidget.
 
-core {
+The {
   files of CellPlace $place of PageId $page with (List of Attachment) $files in Labels $labels
 } (Html of TableEvent) {
   group of [
@@ -456,10 +456,10 @@ core {
 
 # --- Links to the rows of another database ---
 
-core {changing FieldId $field with KindChange $change} TableEvent {doing (TableAction [$fieldSet [$field field, $change change]])}.
+The {changing FieldId $field with KindChange $change} TableEvent {doing (TableAction [$fieldSet [$field field, $change change]])}.
 
 # The databases that a field can link to.
-core {databases for FieldId $field among (List of NamedDatabase) $databases} (Html of TableEvent) {
+The {databases for FieldId $field among (List of NamedDatabase) $databases} (Html of TableEvent) {
   actions (databases map {
     $li [$key (U8String of (_ $page))] [
       $button [
@@ -471,7 +471,7 @@ core {databases for FieldId $field among (List of NamedDatabase) $databases} (Ht
 }.
 
 # A row of the other database: a press makes or takes away the link, and the button beside it opens the row.
-core {
+The {
   link to RowId $row of Database $other on PageId $page for CellPlace $place linked Boolean $isLinked in Labels $labels
 } (Item of TableEvent) {
   shown name of (title of row in other) in labels → name.
@@ -486,9 +486,9 @@ core {
 }.
 
 # How many rows without a link the panel shows. The search finds the others.
-core {rows to link at once} NaturalNumber {100}.
+The {rows to link at once} NaturalNumber {100}.
 
-core {
+The {
   links of CellPlace $place to Database $other on PageId $page called U8String $name with (List of RowId) $linked and U8String $typed in Labels $labels
 } (Html of TableEvent) {
   lowercase of typed → wanted.
@@ -527,7 +527,7 @@ core {
   ]
 }.
 
-core {
+The {
   links of CellPlace $place in TableEditor $editor beside (List of NamedDatabase) $databases in Labels $labels
 } (Html of TableEvent) {
   (field (place $field) of (editor $database))! $column → column.
@@ -550,7 +550,7 @@ core {
 }.
 
 # What writes in a cell that is not only a text.
-core {
+The {
   writer of CellPlace $place in TableEditor $editor beside (List of NamedDatabase) $databases with weeks from WeekStart $start in Labels $labels
 } (Html of TableEvent) {
   editor $database → database.

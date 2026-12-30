@@ -29,10 +29,10 @@ import "sheets_view.espuki" only [
 
 import "blocks.espuki" only [TextKind].
 
-core {doing EditorCommand $command} AppEvent {AppEvent [$command command]}.
+The {doing EditorCommand $command} AppEvent {AppEvent [$command command]}.
 
 # A panel whose parts leave the caret in the document, so that the person can go on writing there.
-core {
+The {
   panel called U8String $name as U8String $class around (List of (Html of AppEvent)) $parts
 } (Html of AppEvent) {
   $div [
@@ -44,12 +44,12 @@ core {
 }.
 
 # One with fields, which take the caret.
-core {
+The {
   panel with fields called U8String $name as (Type $style) $classes around (List of (Html of AppEvent)) $parts
 } (Html of AppEvent) {$div [$class classes, $role "group", $ariaLabel name] parts}.
 
 # The kinds that a block, or the selected ones, can turn into.
-core {
+The {
   kinds panel as U8String $class for (Block [$input TextKind, $result EditorCommand]) $make in Labels $labels
 } (Html of AppEvent) {
   panel called (labels $turnInto) as class around [
@@ -61,7 +61,7 @@ core {
 }.
 
 # The address that a person writes for something of another site, and what is wrong with it.
-core {
+The {
   address U8String $address called U8String $label that is wrong Boolean $isWrong accepted by U8String $button in Labels $labels (like U8String? $hint or nothing) (with the focus Boolean $takesFocus or true)
 } (Html of AppEvent) {
   group of [
@@ -71,7 +71,7 @@ core {
 }.
 
 # One of some values with a sign for each one, under their title. The chosen one is the one that everything the panel is for has.
-core {
+The {
   options called U8String $title among (List of (Struct [$value (Type $item), $sign U8String, $name U8String])) $offered chosen (List of item) $now for (Block [$input item, $result EditorCommand]) $make
 } (Html of AppEvent) {
   group of [
@@ -85,33 +85,33 @@ core {
 }.
 
 # One of some choices of a panel.
-core {
+The {
   option U8String $name shown as U8String $sign chosen Boolean $isChosen doing EditorCommand $command
 } (Html of AppEvent) {
   button name shown as sign as ["option", "chosen" when isChosen] pressed isChosen sending (doing command)
 }.
 
-core {choice KindChoice $choice chosen Boolean $isChosen sending AppEvent $event} (Item of AppEvent) {
+The {choice KindChoice $choice chosen Boolean $isChosen sending AppEvent $event} (Item of AppEvent) {
   $li [] [wide button (choice $name) beside (choice $icon) chosen isChosen sending event]
 }.
 
-core {
+The {
   block action U8String $name shown as U8String $icon doing EditorCommand $command
 } (Item of AppEvent) {action name shown as icon sending (doing command)}.
 
 # Colors with the names that a person reads.
-core {(List of Symbol) $names as colors Type $color in Labels $labels} (List of (Struct [$color color, $name U8String])) {
+The {(List of Symbol) $names as colors Type $color in Labels $labels} (List of (Struct [$color color, $name U8String])) {
   names map {
     _ → name.
     [$color (color [name nothing]), $name (labels name)]
   }
 }.
 
-core {text colors in Labels $labels} (List of (Struct [$color TextColor, $name U8String])) {
+The {text colors in Labels $labels} (List of (Struct [$color TextColor, $name U8String])) {
   [$gray, $brown, $orange, $yellow, $green, $blue, $purple, $pink, $red] as colors TextColor in labels
 }.
 
-core {backgrounds in Labels $labels} (List of (Struct [$color BackgroundColor, $name U8String])) {
+The {backgrounds in Labels $labels} (List of (Struct [$color BackgroundColor, $name U8String])) {
   [
     $gray,
     $brown,
@@ -128,7 +128,7 @@ core {backgrounds in Labels $labels} (List of (Struct [$color BackgroundColor, $
 }.
 
 # The colors that a person can choose, each one for a command, and before them none. The class of each one starts with a word.
-core {
+The {
   swatches of (List of (Struct [$color (Type $color), $name U8String])) $colors as U8String $start called U8String $label for (Block [$input (color?), $result EditorCommand]) $make in Labels $labels
 } (Html of AppEvent) {
   {
@@ -156,7 +156,7 @@ core {
 }.
 
 # The backgrounds that a person can choose, each one for a command.
-core {
+The {
   backgrounds called U8String $label now BackgroundColor? $now for (Block [$input BackgroundColor?, $result EditorCommand]) $make in Labels $labels
 } (Html of AppEvent) {
   group of [
@@ -170,7 +170,7 @@ core {
 Struct [$color OwnColor?, $name U8String, $label U8String, $opacity U8String] → ColorWidget.
 
 # A color that a person makes, starting with the one that is there now.
-core {
+The {
   own color called U8String $label now OwnColor? $now for (Block [$input OwnColor, $result EditorCommand]) $make in Labels $labels
 } (Html of AppEvent) {
   ColorWidget [
@@ -192,6 +192,6 @@ core {
 # @contract copy-widget
 Struct [$text U8String, $name U8String, $done U8String] → CopyWidget.
 
-core {copy button for U8String $copied called U8String $name in Labels $labels} (Html of AppEvent) {
+The {copy button for U8String $copied called U8String $name in Labels $labels} (Html of AppEvent) {
   widget (url "copy.js") showing (CopyWidget [$text copied, $name name, $done (labels $copiedCode)])
 }.

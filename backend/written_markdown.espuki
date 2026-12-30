@@ -48,11 +48,11 @@ Block [$input PageId, $result U8String] → PageNamer.
 
 # --- Letters ---
 
-core {Char $letter needs an escape} Boolean {
+The {Char $letter needs an escape} Boolean {
   ((List of Char) of ["\\", "`", "*", "_", "~", "[", "]", "<", "|", "&", "$"]) contains letter
 }.
 
-core {escaped U8String $text} U8String {
+The {escaped U8String $text} U8String {
   U8String of (flattened (((List of Char) of text) map {
     _ → letter.
     (letter needs an escape) match [$true {(List of Char) of ["\\", letter]}, $false {[letter]}]
@@ -60,7 +60,7 @@ core {escaped U8String $text} U8String {
 }.
 
 # The longest line of backquotes in some code, which the ones around it have to pass.
-core {backquotes in U8String $code} NaturalNumber {
+The {backquotes in U8String $code} NaturalNumber {
   ((List of Char) of code) fold from [$now (NaturalNumber of 0), $most (NaturalNumber of 0)] {
     _ → step.
     step $accumulated → before.
@@ -72,9 +72,9 @@ core {backquotes in U8String $code} NaturalNumber {
   }; _ $most
 }.
 
-core {NaturalNumber $count backquotes} U8String {(((0 until (Integer of count)!) map {"`"}) separated by "")}.
+The {NaturalNumber $count backquotes} U8String {(((0 until (Integer of count)!) map {"`"}) separated by "")}.
 
-core {code U8String $code between signs} U8String {
+The {code U8String $code between signs} U8String {
   (((backquotes in code) plus 1)! backquotes) → sign.
   (List of Char) of code → letters.
   ((first of letters) equals ("`")) or ((last of letters) equals ("`")) → touches.
@@ -87,7 +87,7 @@ core {code U8String $code between signs} U8String {
 
 Struct [$open U8String, $close U8String] → Signs.
 
-core {signs of TextStyle $style after Char? $last before Char? $next} (List of Signs) {
+The {signs of TextStyle $style after Char? $last before Char? $next} (List of Signs) {
   (last equals ("*")) → isAfterStar.
   # `_` does not count inside a word, so there the style is a tag.
   ((last is a part of a word) or (next is a part of a word)) and (not (style $bold)) → isInWord.
@@ -124,10 +124,10 @@ core {signs of TextStyle $style after Char? $last before Char? $next} (List of S
 }.
 
 # An address without the signs that end it.
-core {address U8String $address in a link} U8String {address with each of [["(", "%28"], [")", "%29"], [" ", "%20"]] replaced}.
+The {address U8String $address in a link} U8String {address with each of [["(", "%28"], [")", "%29"], [" ", "%20"]] replaced}.
 
 # A formula between its signs: a `$` in it gets a `\`, and a `\` at its end a space, or it would belong to the sign after it.
-core {U8String $tex between signs U8String $sign} U8String {
+The {U8String $tex between signs U8String $sign} U8String {
   (tex with its escapes hidden) with "$" replaced by "\\$" → hidden.
   (last of ((List of Char) of hidden)) equals ("\\") → isOpen.
   [
@@ -140,14 +140,14 @@ core {U8String $tex between signs U8String $sign} U8String {
 
 # A formula inside a line, as Notion and others write it. A line has no new line, and spaces at the ends of a formula mean nothing. An
 # empty one is nothing. Before a digit it needs two signs, because `$5` is an amount of money.
-core {formula U8String $tex before Char? $next} U8String {
+The {formula U8String $tex before Char? $next} U8String {
   trimmed (tex with "\n" replaced by " ") → letters.
   (next match [$none {false}, $some {_ is a digit}]) match [$true {"$$"}, $false {"$"}] → sign.
   (letters equals "") match [$true {""}, $false {letters between signs sign}]
 }.
 
 # A formula alone in its lines.
-core {lines of the formula U8String $tex} (List of U8String) {
+The {lines of the formula U8String $tex} (List of U8String) {
   tex split by "\n" → lines.
   ((length of lines) equals 1) match [
     $true {[tex between signs "$$"]},
@@ -156,12 +156,12 @@ core {lines of the formula U8String $tex} (List of U8String) {
 }.
 
 # A link in Markdown, whose name is in Markdown already.
-core {link to U8String $address called U8String $name (as U8String $title or "")} U8String {
+The {link to U8String $address called U8String $name (as U8String $title or "")} U8String {
   (title equals "") match [$true {""}, $false {[" \"", title, "\""] separated by ""}] → ending.
   ["[", name, "](", address, ending, ")"] separated by ""
 }.
 
-core {Mention $mention before Char? $next named by PageNamer $name} U8String {
+The {Mention $mention before Char? $next named by PageNamer $name} U8String {
   mention match [
     $formula {formula _ before next},
     $page {
@@ -178,11 +178,11 @@ core {Mention $mention before Char? $next named by PageNamer $name} U8String {
   ]
 }.
 
-core {spaces at the end of (List of Char) $letters} (List of Char) {last (leading count of (reversed letters) while {_ is a space}) of letters}.
+The {spaces at the end of (List of Char) $letters} (List of Char) {last (leading count of (reversed letters) while {_ is a space}) of letters}.
 
 # Some letters without a new line, with the signs of their style. The spaces at their ends go outside, since a sign beside a
 # space does not count.
-core {
+The {
   letters U8String $text in TextStyle $style after Char? $last before Char? $next
 } U8String {
   (List of Char) of text → letters.
@@ -210,7 +210,7 @@ core {
   ]
 }.
 
-core {
+The {
   TextRun $run after U8String $before and before Char? $next named by PageNamer $name
 } U8String {
   run $style → style.
@@ -236,7 +236,7 @@ core {
   ]
 }.
 
-core {RichText $text in markdown named by PageNamer $name} U8String {
+The {RichText $text in markdown named by PageNamer $name} U8String {
   text $runs → runs.
   (runs numbered) fold from "" {
     _ → step.
@@ -249,7 +249,7 @@ core {RichText $text in markdown named by PageNamer $name} U8String {
 }.
 
 # A text whose first letters would be the start of another kind of line.
-core {start of the line U8String $line} U8String {
+The {start of the line U8String $line} U8String {
   (List of Char) of line → letters.
   ((first of letters) match [$none {false}, $some {((List of Char) of ["#", "-", "+", ">"]) contains _}]) match [
     $true {["\\", line] separated by ""},
@@ -266,18 +266,18 @@ core {start of the line U8String $line} U8String {
   ]
 }.
 
-core {RichText $text as a line named by PageNamer $name} U8String {start of the line (trimmed (text in markdown named by name))}.
+The {RichText $text as a line named by PageNamer $name} U8String {start of the line (trimmed (text in markdown named by name))}.
 
 # --- Blocks ---
 
-core {U8String $start before (List of U8String) $lines} (List of U8String) {
+The {U8String $start before (List of U8String) $lines} (List of U8String) {
   lines map {
     _ → line.
     (line equals "") match [$true {trimmed start}, $false {[start, line] separated by ""}]
   }
 }.
 
-core {BlockTree $tree is an item of a list} Boolean {
+The {BlockTree $tree is an item of a list} Boolean {
   (written part of (tree $content)) match [
     $none {false},
     $some {
@@ -291,7 +291,7 @@ core {BlockTree $tree is an item of a list} Boolean {
 }.
 
 # The number that an item of a list shows: the one of the person for the first item, and one more for each one after it.
-core {numbers of (List of BlockTree) $trees} (List of NaturalNumber) {
+The {numbers of (List of BlockTree) $trees} (List of NaturalNumber) {
   trees fold from ((List of NaturalNumber) of []) {
     _ → step.
     step $accumulated → numbers.
@@ -316,7 +316,7 @@ core {numbers of (List of BlockTree) $trees} (List of NaturalNumber) {
   }
 }.
 
-core {markdown lines of (List of BlockTree) $trees named by PageNamer $name} (List of U8String) {
+The {markdown lines of (List of BlockTree) $trees named by PageNamer $name} (List of U8String) {
   numbers of trees → numbers.
   (trees numbered) fold from ((List of U8String) of []) {
     _ → step.
@@ -333,7 +333,7 @@ core {markdown lines of (List of BlockTree) $trees named by PageNamer $name} (Li
   }
 }.
 
-core {markdown image from ImageSource $source} U8String {
+The {markdown image from ImageSource $source} U8String {
   source match [
     $file {["files/", U8String of _] separated by ""},
     $address {address (U8String of _) in a link}
@@ -341,7 +341,7 @@ core {markdown image from ImageSource $source} U8String {
   ["![](", address, ")"] separated by ""
 }.
 
-core {
+The {
   markdown lines of the tree BlockTree $tree with number NaturalNumber $number named by PageNamer $name
 } (List of U8String) {
   tree $inside → inside.
@@ -391,7 +391,7 @@ core {
   ]
 }.
 
-core {
+The {
   markdown lines of WrittenBlock $written with number NaturalNumber $number around (List of BlockTree) $inside named by PageNamer $name
 } (List of U8String) {
   (written $text) as a line named by name → line.
@@ -432,14 +432,14 @@ core {
   ]
 }.
 
-core {heading signs of HeadingLevel $level before U8String $line} U8String {
+The {heading signs of HeadingLevel $level before U8String $line} U8String {
   [((1 through (Integer of level)) map {"#"}) separated by "", " ", line] separated by ""
 }.
 
 # A formula in a cell, where a `|` would end the cell. TeX has names for the lines that it draws.
-core {formula U8String $tex in a cell} U8String {tex with each of [["\\|", "\\Vert "], ["|", "\\vert "], ["\n", " "]] replaced}.
+The {formula U8String $tex in a cell} U8String {tex with each of [["\\|", "\\Vert "], ["|", "\\vert "], ["\n", " "]] replaced}.
 
-core {RichText $text with its formulas in a cell} RichText {
+The {RichText $text with its formulas in a cell} RichText {
   rich text of ((text $runs) map {
     _ → run.
     (formula in run) match [
@@ -454,7 +454,7 @@ core {RichText $text with its formulas in a cell} RichText {
 }.
 
 # All the text of a cell in one line, or its image.
-core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
+The {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
   flattened (inside map {
     _ → tree.
     (tree $content) match [
@@ -474,7 +474,7 @@ core {(List of BlockTree) $inside in a cell named by PageNamer $name} U8String {
   }); without the empty ones; separated by "<br>"
 }.
 
-core {
+The {
   markdown table of TableShape $shape with (List of BlockTree) $rows named by PageNamer $name
 } (List of U8String) {
   rows map {
@@ -491,12 +491,12 @@ core {
 }.
 
 # A document in Markdown.
-core {markdown of (List of BlockTree) $trees named by PageNamer $name} U8String {markdown lines of trees named by name; separated by "\n"; joined with "\n"}.
+The {markdown of (List of BlockTree) $trees named by PageNamer $name} U8String {markdown lines of trees named by name; separated by "\n"; joined with "\n"}.
 
 # --- Plain text ---
 
 # What a mention shows to a person, without its icon.
-core {Mention $mention in plain letters named by PageNamer $name} U8String {
+The {Mention $mention in plain letters named by PageNamer $name} U8String {
   mention match [
     $page {["@", name of _] separated by ""},
     $block {["@", name of (_ $page)] separated by ""},
@@ -505,14 +505,14 @@ core {Mention $mention in plain letters named by PageNamer $name} U8String {
   ]
 }.
 
-core {RichText $text in plain letters named by PageNamer $name} U8String {
+The {RichText $text in plain letters named by PageNamer $name} U8String {
   (text $runs) map {
     _ → run.
     ((run $style) $mention) match [$none {run $text}, $some {_ in plain letters named by name}]
   }; separated by ""
 }.
 
-core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List of U8String) {
+The {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List of U8String) {
   flattened (trees map {
     _ → tree.
     (tree $content) match [
@@ -530,4 +530,4 @@ core {plain lines of (List of BlockTree) $trees named by PageNamer $name} (List 
 }.
 
 # The letters of a document, with a line for each block.
-core {plain text of (List of BlockTree) $trees named by PageNamer $name} U8String {plain lines of trees named by name; separated by "\n"; joined with "\n"}.
+The {plain text of (List of BlockTree) $trees named by PageNamer $name} U8String {plain lines of trees named by name; separated by "\n"; joined with "\n"}.

@@ -26,16 +26,16 @@ import "../../backend/arranging.espuki" only [{text of _ in _ of _}].
 
 import "../../backend/table_editor.espuki" only [{main view of _}].
 
-core {test names} Names {names from "0123456789abcdef"}.
+The {test names} Names {names from "0123456789abcdef"}.
 
-core {row NaturalNumber $place} RowId {new row place after (test names)}.
+The {row NaturalNumber $place} RowId {new row place after (test names)}.
 
-core {field NaturalNumber $place} FieldId {new field place after (test names)}.
+The {field NaturalNumber $place} FieldId {new field place after (test names)}.
 
-core {test view} ViewId {new view 0 after (test names)}.
+The {test view} ViewId {new view 0 after (test names)}.
 
 # Options with a name each, whose identifiers are their places after a number.
-core {options (List of U8String) $names from NaturalNumber $start} (List of SelectOption) {
+The {options (List of U8String) $names from NaturalNumber $start} (List of SelectOption) {
   (names numbered) map {
     SelectOption [
       $id (new option (start plus (_ $index))! after (test names)),
@@ -45,11 +45,11 @@ core {options (List of U8String) $names from NaturalNumber $start} (List of Sele
   }
 }.
 
-core {status options} (List of SelectOption) {options ["Completed", "Planned", "Paused"] from 100}.
+The {status options} (List of SelectOption) {options ["Completed", "Planned", "Paused"] from 100}.
 
-core {platform options} (List of SelectOption) {options ["Google", "Facebook", "Twitter"] from 200}.
+The {platform options} (List of SelectOption) {options ["Google", "Facebook", "Twitter"] from 200}.
 
-core {test dates} DateShape {
+The {test dates} DateShape {
   DateShape [
     $date (DateFormat [$yearMonthDay nothing]),
     $time (TimeFormat [$hours24 nothing])
@@ -58,7 +58,7 @@ core {test dates} DateShape {
 
 Struct [$name U8String, $kind FieldKind] → TestField.
 
-core {original fields} (List of TestField) {
+The {original fields} (List of TestField) {
   [
     TestField [$name "Name", $kind (FieldKind [$text nothing])],
     TestField [$name "Price", $kind (FieldKind [$number (AmountFormat [$usd nothing])])],
@@ -71,7 +71,7 @@ core {original fields} (List of TestField) {
   ]
 }.
 
-core {items in U8String $text} Cell? {
+The {items in U8String $text} Cell? {
   (names in text) numbered; map {
     _ → name.
     (name $item) starts with "x " → isDone.
@@ -88,7 +88,7 @@ core {items in U8String $text} Cell? {
 }.
 
 # Files with these names, which are all plain files of 10 bytes.
-core {files called U8String $text} Cell? {
+The {files called U8String $text} Cell? {
   (names in text) numbered; map {
     _ → name.
     Attachment [
@@ -100,7 +100,7 @@ core {files called U8String $text} Cell? {
   ((length of files) equals 0) match [$true {nothing}, $false {Cell [$media files]}]
 }.
 
-core {cell U8String $text of FieldKind $kind} Cell? {
+The {cell U8String $text of FieldKind $kind} Cell? {
   kind match [
     $checklist {items in text},
     $media {files called text},
@@ -121,13 +121,13 @@ core {cell U8String $text of FieldKind $kind} Cell? {
   ]
 }.
 
-core {time NaturalNumber $minute} Moment {(moment of ((Integer of minute)! times 60000)!)!}.
+The {time NaturalNumber $minute} Moment {(moment of ((Integer of minute)! times 60000)!)!}.
 
-core {plain settings for (List of FieldId) $fields} ViewSettings {
+The {plain settings for (List of FieldId) $fields} ViewSettings {
   plain settings of (fields map {_ as at the start}) named "Grid" as (Layout [$grid nothing])
 }.
 
-core {database with (List of TestField) $fields and rows (List of U8String) $lines} Database {
+The {database with (List of TestField) $fields and rows (List of U8String) $lines} Database {
   (lines numbered) map {row (_ $index)} → rows.
   (fields numbered) map {
     _ → place.
@@ -159,7 +159,7 @@ core {database with (List of TestField) $fields and rows (List of U8String) $lin
   (database of parts)!
 }.
 
-core {original grid} Database {
+The {original grid} Database {
   database with (original fields) and rows [
     "A|1|1647251762||Google,Facebook|true|AppFlowy website - https://www.appflowy.io|First thing",
     "|2|1647251762||Google,Twitter|true||x Have breakfast,x Have lunch,Take a nap,x Have dinner,Shower and head to bed",
@@ -172,14 +172,14 @@ core {original grid} Database {
 }.
 
 # Rows with files and without them.
-core {files grid} Database {
+The {files grid} Database {
   database with [
     TestField [$name "Name", $kind (FieldKind [$text nothing])],
     TestField [$name "Files", $kind (FieldKind [$media nothing])]
   ] and rows ["A|cat.png,notes.txt", "B|", "C|plan.pdf", "D|"]
 }.
 
-core {original board} Database {
+The {original board} Database {
   database with (original fields) and rows [
     "A|1|1647251762|Completed|Google,Facebook|true|https://appflowy.io|",
     "B|2|1647251762|Completed|Google,Facebook|true||",
@@ -189,12 +189,12 @@ core {original board} Database {
   ]
 }.
 
-core {text of RowId $row and FieldId $field in Database $database} U8String {text of row in ((field field of database)! $column) of database}.
+The {text of RowId $row and FieldId $field in Database $database} U8String {text of row in ((field field of database)! $column) of database}.
 
-core {(List of RowId) $rows in field NaturalNumber $place of Database $database} U8String {rows map {text of _ and (field place) in database}; separated by ","}.
+The {(List of RowId) $rows in field NaturalNumber $place of Database $database} U8String {rows map {text of _ and (field place) in database}; separated by ","}.
 
 # The database with other settings in its view.
-core {
+The {
   Database $database with settings (Block [$input ViewSettings, $result ViewSettings]) $change
 } Database {
   main view of database → view.

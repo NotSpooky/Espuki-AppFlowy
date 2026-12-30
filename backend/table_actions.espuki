@@ -23,7 +23,7 @@ import "table_changes.espuki".
 
 import "table_editor.espuki".
 
-core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor {
+The {TableEditor $editor after GridMessage $message at Moment $now} TableEditor {
   message match [
     $seen {editor with [$window (RowWindow [$first (_ $first), $count (_ $count)])]},
     $moved {editor moving _ at now},
@@ -74,7 +74,7 @@ core {TableEditor $editor after GridMessage $message at Moment $now} TableEditor
   ]
 }.
 
-core {
+The {
   TableEditor $editor starting to write U8String $text at CellPlace $place at Moment $now
 } TableEditor {
   (kind at place in (editor $database)) match [
@@ -85,13 +85,13 @@ core {
   ]
 }.
 
-core {TableEditor $editor switching the box at CellPlace $place at Moment $now} TableEditor {
+The {TableEditor $editor switching the box at CellPlace $place at Moment $now} TableEditor {
   (cell of (place $row) and (place $field) in (editor $database)) match [$none {false}, $some {_ equals (Cell [$checkbox true])}] → isChecked.
   ((editor without what it was writing at now) without a panel) with [$selected place] → ready.
   ready doing (changing place with (CellChange [$checked (not isChecked)]) in (editor $database) at now) at now
 }.
 
-core {
+The {
   TableEditor $editor changing its view with SettingsChange $change at Moment $now
 } TableEditor {
   open view of editor → view.
@@ -99,7 +99,7 @@ core {
 }.
 
 # The panel that is open after a change of the settings that it shows.
-core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
+The {panel after SettingsChange $change in TableEditor $editor} TablePanel {
   change match [
     $filterAdded {
       _ $path → path.
@@ -143,7 +143,7 @@ core {panel after SettingsChange $change in TableEditor $editor} TablePanel {
   ]
 }.
 
-core {
+The {
   TableEditor $editor with PickedChange $change at PickerPlace $place at Moment $now
 } TableEditor {
   place match [
@@ -181,7 +181,7 @@ core {
 # A database while some operations change it, with the ones so far.
 Struct [$database Database, $operations (List of DatabaseOperation)] → ChangingDatabase.
 
-core {ChangingDatabase $changing with (List of DatabaseOperation) $operations} ChangingDatabase {
+The {ChangingDatabase $changing with (List of DatabaseOperation) $operations} ChangingDatabase {
   operations fold from changing {
     _ → step.
     step $accumulated → before.
@@ -193,7 +193,7 @@ core {ChangingDatabase $changing with (List of DatabaseOperation) $operations} C
 }.
 
 # Takes away the cards of a group that the person sees, and its option, as in the original. The other groups have no option.
-core {removing the group GroupKey $key of TableEditor $editor} (List of DatabaseOperation) {
+The {removing the group GroupKey $key of TableEditor $editor} (List of DatabaseOperation) {
   (((open view of editor) $settings) $grouping) → grouping.
   (the group key of editor) → group.
   (((($option in key) equals nothing) or (grouping equals nothing)) or (group equals nothing)) match [
@@ -210,13 +210,13 @@ core {removing the group GroupKey $key of TableEditor $editor} (List of Database
 }.
 
 # The groups that a board shows, with one of them a place to the left or to the right.
-core {(List of Group) $groups with GroupKey $key moved left Boolean $isLeft} (List of GroupKey) {
+The {(List of Group) $groups with GroupKey $key moved left Boolean $isLeft} (List of GroupKey) {
   groups map {_ $key} → keys.
   (groups keep {not (_ $isHidden)}) map {_ $key} → shown.
   keys with key one place isLeft among shown
 }.
 
-core {TableEditor $editor dropping what it drags before RowId $next at Moment $now} TableEditor {
+The {TableEditor $editor dropping what it drags before RowId $next at Moment $now} TableEditor {
   editor with [$dragged nothing] → ready.
   (the dragged $card in editor) match [$none {the dragged $row in editor}, $some {_ $row}] → (RowId?) row.
   row match [
@@ -225,7 +225,7 @@ core {TableEditor $editor dropping what it drags before RowId $next at Moment $n
   ]
 }.
 
-core {
+The {
   TableEditor $editor acting on TableAction $action with LayoutWords $words at Moment $now
 } TableEditor {
   editor $database → database.
@@ -541,7 +541,7 @@ core {
 }.
 
 # What a person is writing in a panel with an action, if it is some text.
-core {subject of TableAction $action} Subject? {
+The {subject of TableAction $action} Subject? {
   action match [
     $fieldNamed {Subject [$field (_ $field)]},
     $fieldMarked {nothing},
@@ -676,7 +676,7 @@ core {subject of TableAction $action} Subject? {
 
 # The names of a type inside a value, such as the fields that an action is about. What is in `$elsewhere` is of another
 # database.
-core {names of Type $wanted in (Type $given) $value} (List of wanted) {
+The {names of Type $wanted in (Type $given) $value} (List of wanted) {
   (given equals wanted) match [
     $true {[value]},
     $false {
@@ -703,14 +703,14 @@ core {names of Type $wanted in (Type $given) $value} (List of wanted) {
 
 # Whether what an action is about is still there. The page can say something about a row or a field that went away right
 # before, for example with undo.
-core {TableAction $action is about what Database $database has} Boolean {
+The {TableAction $action is about what Database $database has} Boolean {
   (names of RowId in action) all {(row _ of database) has a value} → hasRows.
   (names of FieldId in action) all {(field _ of database) has a value} → hasFields.
   hasRows and hasFields
 }.
 
 # What a person lets go with an action: what they dragged, in the group where it is then, or the title of a group after a key.
-core {what TableEditor $editor lets go with TableAction $action} Dragged? {
+The {what TableEditor $editor lets go with TableAction $action} Dragged? {
   ($droppedOnBoard in action) has a value → isOnBoard.
   [
     ($droppedOnRow in action) has a value,
@@ -745,7 +745,7 @@ core {what TableEditor $editor lets go with TableAction $action} Dragged? {
   ]
 }.
 
-core {
+The {
   TableEditor $editor after TableAction $action with LayoutWords $words at Moment $now
 } TableEditor {
   (action is about what (editor $database) has) match [

@@ -11,7 +11,7 @@ import "tools/cases.espuki".
 import "tools/outline.espuki".
 
 # The parts of a page as `ui/editor.js` sends them.
-core {page U8String $json} U8String {
+The {page U8String $json} U8String {
   (json value of json) match [
     $failed {_ $message},
     $succeeded {
@@ -23,9 +23,9 @@ core {page U8String $json} U8String {
   ]
 }.
 
-core {markdown U8String $text} U8String {(blocks in the markdown text) as an outline}.
+The {markdown U8String $text} U8String {(blocks in the markdown text) as an outline}.
 
-core {page cases} (List of Case) {
+The {page cases} (List of Case) {
   [
     it should "read headings and paragraphs" giving (page "[{\"element\":{\"tag\":\"h2\",\"parts\":[{\"text\":\"Title\"}]}},{\"text\":\"\\n  \"},{\"element\":{\"tag\":\"p\",\"parts\":[{\"text\":\"Some \\n   words\"}]}}]") as "h2 Title\np Some words",
     it should "read the styles of tags and of the page" giving (page "[{\"element\":{\"tag\":\"p\",\"parts\":[{\"element\":{\"tag\":\"strong\",\"parts\":[{\"text\":\"a\"}]}},{\"text\":\" \"},{\"element\":{\"tag\":\"span\",\"isItalic\":true,\"parts\":[{\"text\":\"b\"}]}}]}}]") as "p <b:a> <i:b>",
@@ -37,7 +37,7 @@ core {page cases} (List of Case) {
   ]
 }.
 
-core {markdown cases} (List of Case) {
+The {markdown cases} (List of Case) {
   [
     it should "read headings, lists and quotes" giving (markdown "# Title\n\nSome text\n- One\n  - Two\n1. Three\n> Four\n---\n- [ ] To do\n- [x] Done") as "h1 Title\np Some text\nb One\n  b Two\nn1 Three\nq Four\n---\nt To do\nx Done",
     it should "read the styles of a line" giving (markdown "a **bold** and *it* and `co*de` and ~~no~~ [link](https://a.b)") as "p a <b:bold> and <i:it> and <m:co*de> and <s:no> <l https://a.b:link>",
@@ -52,4 +52,4 @@ core {markdown cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check (flattened [page cases, markdown cases])}.
+To {main} Nothing {check (flattened [page cases, markdown cases])}.

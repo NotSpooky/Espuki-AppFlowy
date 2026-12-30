@@ -16,13 +16,13 @@ import "tools/sheet.espuki".
 
 import "tools/table_use.espuki".
 
-core {day U8String $text} Day {(day in text)!}.
+The {day U8String $text} Day {(day in text)!}.
 
-core {written Day $day} U8String {day as (DateFormat [$iso nothing])}.
+The {written Day $day} U8String {day as (DateFormat [$iso nothing])}.
 
 # --- The calendar ---
 
-core {month from U8String $day with weeks from WeekStart $start} U8String {
+The {month from U8String $day with weeks from WeekStart $start} U8String {
   days of the picker for (day day) in weeks from start → days.
   [
     written (days at 0),
@@ -32,7 +32,7 @@ core {month from U8String $day with weeks from WeekStart $start} U8String {
 }.
 
 # The days of a month that are not like the others: `*` for a picked one and `-` for one between them.
-core {marks of PickedDates $dates seen as PickerSight $sight} U8String {
+The {marks of PickedDates $dates seen as PickerSight $sight} U8String {
   dates seen as sight → shown.
   (days of the picker for (month of sight on dates at (day "2026-05-05")) in weeks from (WeekStart [$monday nothing])) map {
     _ → day.
@@ -46,16 +46,16 @@ core {marks of PickedDates $dates seen as PickerSight $sight} U8String {
 
 # --- A cell ---
 
-core {test table} TableEditor {
+The {test table} TableEditor {
   grid of (database with [
     TestField [$name "Name", $kind (FieldKind [$text nothing])],
     TestField [$name "Date", $kind (FieldKind [$date (test dates)])]
   ] and rows ["A|1678090778", "B|"])
 }.
 
-core {cell NaturalNumber $row} PickerPlace {PickerPlace [$cell (CellPlace [$row (row row), $field (field 1)])]}.
+The {cell NaturalNumber $row} PickerPlace {PickerPlace [$cell (CellPlace [$row (row row), $field (field 1)])]}.
 
-core {
+The {
   (TableEditor) $editor picking (List of DayAction) $actions in PickerPlace $place
 } TableEditor {
   actions fold from editor {
@@ -64,15 +64,15 @@ core {
   }
 }.
 
-core {pressing U8String $text} DayAction {DayAction [$pressed (day text)]}.
+The {pressing U8String $text} DayAction {DayAction [$pressed (day text)]}.
 
-core {writing U8String $text at the end Boolean $isEnd} DayAction {DayAction [$wroteDay [$isEnd isEnd, $text text, $day (day in text)]]}.
+The {writing U8String $text at the end Boolean $isEnd} DayAction {DayAction [$wroteDay [$isEnd isEnd, $text text, $day (day in text)]]}.
 
-core {writing the time U8String $text at the end Boolean $isEnd} DayAction {
+The {writing the time U8String $text at the end Boolean $isEnd} DayAction {
   DayAction [$wroteTime [$isEnd isEnd, $text text, $time (time written as text)]]
 }.
 
-core {after (List of DayAction) $actions} U8String {
+The {after (List of DayAction) $actions} U8String {
   (test table) picking actions in (cell 0) → editor.
   [
     date of 0 in editor,
@@ -82,15 +82,15 @@ core {after (List of DayAction) $actions} U8String {
 }.
 
 # The same after the date got a time and an end four days later.
-core {range} (List of DayAction) {[DayAction [$ranged true], pressing "2023/03/10"]}.
+The {range} (List of DayAction) {[DayAction [$ranged true], pressing "2023/03/10"]}.
 
-core {month after opening another cell} U8String {
+The {month after opening another cell} U8String {
   (test table) picking [DayAction [$turned (day "2023/05/01")]] in (cell 0) → turned.
   turned then (TableAction [$opened (TablePanel [$cell (CellPlace [$row (row 1), $field (field 1)])])]) → editor.
   written (month of (editor $picker) on (dates at (cell 1) of editor) at ((editor $arranged) $today))
 }.
 
-core {cases of a cell} (List of Case) {
+The {cases of a cell} (List of Case) {
   [
     it should "show six weeks from the start of the week" giving (month from "2026-08-31" with weeks from (WeekStart [$sunday nothing])) as "2026-07-26 2026-09-05 42",
     it should "show six weeks also for a short month" giving (month from "2026-02-10" with weeks from (WeekStart [$sunday nothing])) as "2026-02-01 2026-03-14 42",
@@ -123,4 +123,4 @@ core {cases of a cell} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check (cases of a cell).}.
+To {main} Nothing {check (cases of a cell).}.

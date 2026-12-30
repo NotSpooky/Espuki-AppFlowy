@@ -34,7 +34,7 @@ import "labels.espuki" only [Labels].
 # The signs that open a menu in a text: `/` for blocks, `@` for pages and days, `:` for emojis, and `+` and `[[` only for pages.
 Sum [$slash Nothing, $at Nothing, $colon Nothing, $plus Nothing, $brackets Nothing] → Sign.
 
-core {signs} (List of Sign) {
+The {signs} (List of Sign) {
   [
     Sign [$slash nothing],
     Sign [$at nothing],
@@ -44,7 +44,7 @@ core {signs} (List of Sign) {
   ]
 }.
 
-core {letters of the sign Sign $sign} U8String {
+The {letters of the sign Sign $sign} U8String {
   sign match [$slash {"/"}, $at {"@"}, $colon {":"}, $plus {"+"}, $brackets {"[["}]
 }.
 
@@ -76,7 +76,7 @@ Struct [$kind PageKind, $name U8String, $isBlock Boolean] → NewPage.
 
 Struct [$name U8String, $icon Icon, $words (List of U8String), $gives Choice] → KindChoice.
 
-core {
+The {
   choice U8String $name shown as U8String $icon found by U8String $words giving Choice $gives
 } KindChoice {
   KindChoice [
@@ -87,11 +87,11 @@ core {
   ]
 }.
 
-core {heading Integer $level} TextKind {TextKind [$heading (HeadingLevel of level)!]}.
+The {heading Integer $level} TextKind {TextKind [$heading (HeadingLevel of level)!]}.
 
-core {toggle heading Integer $level} TextKind {TextKind [$toggle (Toggle [$isClosed false, $level (HeadingLevel of level)!])]}.
+The {toggle heading Integer $level} TextKind {TextKind [$toggle (Toggle [$isClosed false, $level (HeadingLevel of level)!])]}.
 
-core {choices in Labels $labels} (List of KindChoice) {
+The {choices in Labels $labels} (List of KindChoice) {
   [
     choice (labels $text) shown as "T" found by "text, paragraph" giving (Choice [$kind paragraph]),
     choice (labels $heading1) shown as "H1" found by "heading 1, h1, heading1" giving (Choice [$kind (heading 1)]),
@@ -133,7 +133,7 @@ core {choices in Labels $labels} (List of KindChoice) {
 # A kind that a block with a text can turn into.
 Struct [$choice KindChoice, $kind TextKind] → TurnChoice.
 
-core {choices to turn into in Labels $labels} (List of TurnChoice) {
+The {choices to turn into in Labels $labels} (List of TurnChoice) {
   flattened ((choices in labels) map {
     _ → choice.
     ($kind in (choice $gives)) match [$none {[]}, $some {[TurnChoice [$choice choice, $kind _]]}]
@@ -141,14 +141,14 @@ core {choices to turn into in Labels $labels} (List of TurnChoice) {
 }.
 
 # The choices that some letters find, first the ones that have them in their name.
-core {choices for U8String $letters in Labels $labels} (List of KindChoice) {
+The {choices for U8String $letters in Labels $labels} (List of KindChoice) {
   lowercase of letters → wanted.
   partition of (choices in labels) where {(lowercase of (_ $name)) has the text wanted} → parts.
   (parts $matching) followed by ((parts $others) keep {(_ $words) any {_ has the text wanted}})
 }.
 
-core {new outline} BlockTree {
+The {new outline} BlockTree {
   new (BlockContent [$outline (Outline [$depth (HeadingLevel of 6), $background nothing])]) around []
 }.
 
-core {new block of PageKind $kind} Choice {Choice [$newPage (NewPage [$kind kind, $name "", $isBlock true])]}.
+The {new block of PageKind $kind} Choice {Choice [$newPage (NewPage [$kind kind, $name "", $isBlock true])]}.

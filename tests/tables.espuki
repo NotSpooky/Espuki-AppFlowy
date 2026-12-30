@@ -48,22 +48,22 @@ import "../backend/cell_view.espuki" only [{options for _ among _ chosen _ with 
 
 import "texts" only [{_ has the text _}].
 
-core {start} TableEditor {grid of (original grid)}.
+The {start} TableEditor {grid of (original grid)}.
 
-core {place NaturalNumber $row and NaturalNumber $field} CellPlace {CellPlace [$row (row row), $field (field field)]}.
+The {place NaturalNumber $row and NaturalNumber $field} CellPlace {CellPlace [$row (row row), $field (field field)]}.
 
-core {titles of (TableEditor) $editor} U8String {((editor $arranged) $rows) in field 0 of (editor $database)}.
+The {titles of (TableEditor) $editor} U8String {((editor $arranged) $rows) in field 0 of (editor $database)}.
 
-core {board of (TableEditor) $editor} U8String {
+The {board of (TableEditor) $editor} U8String {
   ((editor $arranged) $groups) map {(_ $rows) in field 0 of (editor $database)}; separated by " | "
 }.
 
 # --- What a person does ---
 
-core {changing the view with SettingsChange $change} TableAction {TableAction [$view change]}.
+The {changing the view with SettingsChange $change} TableAction {TableAction [$view change]}.
 
 # Something that the page says about a field and a row that are not there any more.
-core {late actions} TableEditor {
+The {late actions} TableEditor {
   ((start) then (TableAction [$fieldRemoved (field 1)])) then (TableAction [$rowRemoved (row 0)]) → left.
   [
     TableAction [
@@ -83,7 +83,7 @@ core {late actions} TableEditor {
 }.
 
 # The icon and the gradient of each row, in the order of the view.
-core {looks of (TableEditor) $editor} U8String {
+The {looks of (TableEditor) $editor} U8String {
   ((editor $arranged) $rows) map {
     look of (row _ of (editor $database))! → look.
     [
@@ -94,33 +94,33 @@ core {looks of (TableEditor) $editor} U8String {
   }; separated by ","
 }.
 
-core {two views} TableEditor {
+The {two views} TableEditor {
   (start) then (TableAction [$viewAdded [$layout (Layout [$board nothing]), $name "Board"]])
 }.
 
-core {views of (TableEditor) $editor} U8String {((editor $database) $views) map {(_ $settings) $name}; separated by ","}.
+The {views of (TableEditor) $editor} U8String {((editor $database) $views) map {(_ $settings) $name}; separated by ","}.
 
-core {(TableEditor) $editor with its view moved left Boolean $isLeft} TableEditor {
+The {(TableEditor) $editor with its view moved left Boolean $isLeft} TableEditor {
   editor then (TableAction [$viewShifted [$view ((open view of editor) $id), $isLeft isLeft]])
 }.
 
-core {sorted} TableEditor {
+The {sorted} TableEditor {
   [field 0, field 1] fold from (start) {
     (_ $accumulated) then (changing the view with (SettingsChange [$sortAdded (Sort [$field (_ $item), $isDescending false])]))
   }
 }.
 
-core {sorts after the second one moves up Boolean $isUp} U8String {
+The {sorts after the second one moves up Boolean $isUp} U8String {
   (sorted) then (changing the view with (SettingsChange [$sortShifted [$field (field 1), $isUp isUp]])) → editor.
   ((open view of editor) $settings) $sorts; map {(field (_ $field) of (editor $database))! $name}; separated by ","
 }.
 
-core {tasks at the start} (List of ChecklistItem) {
+The {tasks at the start} (List of ChecklistItem) {
   (cell of (row 5) and (field 7) in (original grid)) match [$none {[]}, $some {($checklist in _)!}]
 }.
 
 # The tasks of a row with three of them, after the first one moves.
-core {tasks after the first one moves up Boolean $isUp} U8String {
+The {tasks after the first one moves up Boolean $isUp} U8String {
   place 5 and 7 → place.
   CellChange [
     $itemShifted [$item (((tasks at the start) at 0) $id), $isUp isUp, $isAmongOpen false]
@@ -129,7 +129,7 @@ core {tasks after the first one moves up Boolean $isUp} U8String {
 }.
 
 # The tasks after the last one moves up, while the one that is done, the second, does not show. At the start the others are done.
-core {tasks after the last one moves over the hidden ones} U8String {
+The {tasks after the last one moves over the hidden ones} U8String {
   place 5 and 7 → place.
   tasks at the start → items.
   items fold from (start) {
@@ -140,7 +140,7 @@ core {tasks after the last one moves over the hidden ones} U8String {
 }.
 
 # What a cell of a field for times has after a person writes a text in it.
-core {time after U8String $text} U8String {
+The {time after U8String $text} U8String {
   (grid of (database with [
     TestField [$name "Name", $kind (FieldKind [$text nothing])],
     TestField [$name "Time", $kind (FieldKind [$duration nothing])]
@@ -148,13 +148,13 @@ core {time after U8String $text} U8String {
   text of (row 0) and (field 1) in (editor $database)
 }.
 
-core {the first row with a pin} TableAction {
+The {the first row with a pin} TableAction {
   TableAction [
     $rowDressed [$row (row 0), $look (Look [$icon (ChosenIcon [$emoji "📌"]), $cover nothing])]
   ]
 }.
 
-core {cases of orders} (List of Case) {
+The {cases of orders} (List of Case) {
   [
     it should "move a view to the left" giving (views of ((two views) with its view moved left true)) as "Board,Grid",
     it should "keep the first view at the start" giving (views of (((two views) with its view moved left true) with its view moved left true)) as "Board,Grid",
@@ -170,7 +170,7 @@ core {cases of orders} (List of Case) {
   ]
 }.
 
-core {cases of rows} (List of Case) {
+The {cases of rows} (List of Case) {
   (start) then (TableAction [$rowAdded [$spot (RowSpot [$below (row 0)]), $group nothing, $opens false]]) → added.
   [
     it should "add a row after another one" giving (titles of (added then (TableAction [$wrote [$place (added $selected)!, $text "new"]]))) as "A,new,,C,DA,AE,AE,CB",
@@ -195,12 +195,12 @@ core {cases of rows} (List of Case) {
   ]
 }.
 
-core {wrote U8String $text in NaturalNumber $field} U8String {
+The {wrote U8String $text in NaturalNumber $field} U8String {
   ((start) then (TableAction [$chose (place 0 and field)])) then (TableAction [$wrote [$place (place 0 and field), $text text]]); _ then (TableAction [$finished nothing]) → after.
   text of (row 0) and (field field) in (after $database)
 }.
 
-core {cases of cells} (List of Case) {
+The {cases of cells} (List of Case) {
   # Three letters one after another.
   ["n", "ne", "new"] fold from ((start) then (TableAction [$chose (place 0 and 0)])) {
     (_ $accumulated) then (TableAction [$wrote [$place (place 0 and 0), $text (_ $item)]])
@@ -217,7 +217,7 @@ core {cases of cells} (List of Case) {
   ]
 }.
 
-core {
+The {
   moved (List of Direction) $directions from NaturalNumber $row and NaturalNumber $field
 } U8String {
   directions fold from ((start) with [$selected (place row and field)]) {(_ $accumulated) then (TableAction [$said (GridMessage [$moved (_ $item)])])} → end.
@@ -228,11 +228,11 @@ core {
 }.
 
 # The number of an identifier, which is its place in the grid of the original.
-core {number in U8String $name} U8String {(last of (name split by "-"))!}.
+The {number in U8String $name} U8String {(last of (name split by "-"))!}.
 
-core {naming the first field} (List of TableAction) {["T", "Ti", "Tit"] map {TableAction [$fieldNamed [$field (field 0), $name _]]}}.
+The {naming the first field} (List of TableAction) {["T", "Ti", "Tit"] map {TableAction [$fieldNamed [$field (field 0), $name _]]}}.
 
-core {cases of panels} (List of Case) {
+The {cases of panels} (List of Case) {
   (naming the first field) fold from (start) {(_ $accumulated) then (_ $item)} → named.
   # Another action between two letters starts another change.
   (named then (TableAction [$closed nothing])) then (TableAction [$fieldNamed [$field (field 0), $name "Title"]]) → again.
@@ -243,9 +243,9 @@ core {cases of panels} (List of Case) {
   ]
 }.
 
-core {first field of (TableEditor) $editor} U8String {(field (field 0) of (editor $database))! $name}.
+The {first field of (TableEditor) $editor} U8String {(field (field 0) of (editor $database))! $name}.
 
-core {cases of keys} (List of Case) {
+The {cases of keys} (List of Case) {
   [
     it should "go down and to the right" giving (moved [Direction [$down nothing], Direction [$right nothing]] from 0 and 0) as "1 1",
     it should "stay at the start" giving (moved [Direction [$up nothing], Direction [$left nothing]] from 0 and 0) as "0 0",
@@ -254,15 +254,15 @@ core {cases of keys} (List of Case) {
   ]
 }.
 
-core {sorted by the title} TableEditor {
+The {sorted by the title} TableEditor {
   (start) then (changing the view with (SettingsChange [$sortAdded (Sort [$field (field 0), $isDescending false])]))
 }.
 
-core {fields of (TableEditor) $editor} U8String {
+The {fields of (TableEditor) $editor} U8String {
   ((open view of editor) $settings) $fields; keep {not (_ $isHidden)}; map {((field (_ $field) of (editor $database))! $name)}; separated by ","
 }.
 
-core {cases of views} (List of Case) {
+The {cases of views} (List of Case) {
   [
     it should "keep the order of the rows while a person writes in a sorted field" giving (titles of ((sorted by the title) then (TableAction [$wrote [$place (place 0 and 0), $text "Z"]]))) as "Z,AE,AE,C,CB,DA,",
     it should "sort again when the person ends" giving (titles of (((sorted by the title) then (TableAction [$wrote [$place (place 0 and 0), $text "Z"]])) then (TableAction [$finished nothing]))) as "AE,AE,C,CB,DA,Z,",
@@ -292,28 +292,28 @@ core {cases of views} (List of Case) {
 
 # --- Boards ---
 
-core {board start} TableEditor {
+The {board start} TableEditor {
   (grid of (original board)) then (TableAction [$laidOut (Layout [$board nothing])])
 }.
 
-core {option NaturalNumber $place} GroupKey {GroupKey [$option (((status options) at place) $id)]}.
+The {option NaturalNumber $place} GroupKey {GroupKey [$option (((status options) at place) $id)]}.
 
-core {no group} GroupKey {GroupKey [$none nothing]}.
+The {no group} GroupKey {GroupKey [$none nothing]}.
 
-core {cards moved from GroupKey $from to GroupKey $to} TableAction {TableAction [$cardMoved [$row (row 0), $from from, $to to]]}.
+The {cards moved from GroupKey $from to GroupKey $to} TableAction {TableAction [$cardMoved [$row (row 0), $from from, $to to]]}.
 
-core {dragging the first card over CardPlace $place} TableEditor {
+The {dragging the first card over CardPlace $place} TableEditor {
   ((board start) then (TableAction [
     $dragged (Dragged [$card (DraggedCard [$row (row 0), $group (option 0), $over nothing])])
   ])) then (TableAction [$draggedOver place])
 }.
 
-core {dropping the first card at CardPlace $place} TableEditor {
+The {dropping the first card at CardPlace $place} TableEditor {
   (dragging the first card over place) then (TableAction [$droppedOnBoard nothing])
 }.
 
 # The letters of some groups with one of them where a drag over the side of another one puts it.
-core {
+The {
   letters after dragging U8String $moved over U8String $target after it Boolean $isAfter
 } U8String {
   ["a", "b", "c", "d"] map {GroupKey [$url _]} → keys.
@@ -324,20 +324,20 @@ core {
   (keys with dragged in its place) map {($url in _)!}; separated by ""
 }.
 
-core {TableEditor $editor dragging GroupKey $key over GroupPlace $place} TableEditor {
+The {TableEditor $editor dragging GroupKey $key over GroupPlace $place} TableEditor {
   ((editor then (TableAction [$dragged (the title of key dragged)])) then (TableAction [$groupDraggedOver place])) then (TableAction [$droppedOnBoard nothing])
 }.
 
-core {TableEditor $editor naming the first group U8String $name} TableEditor {
+The {TableEditor $editor naming the first group U8String $name} TableEditor {
   ((editor then (TableAction [$groupNaming (option 0)])) then (TableAction [$typed name])) then (TableAction [$groupNamed true])
 }.
 
-core {steps to undo in TableEditor $editor} U8String {U8String of (length of ((editor $history) $undo))}.
+The {steps to undo in TableEditor $editor} U8String {U8String of (length of ((editor $history) $undo))}.
 
-core {name of the first group of TableEditor $editor} U8String {(option of (option 0) in editor)! $name}.
+The {name of the first group of TableEditor $editor} U8String {(option of (option 0) in editor)! $name}.
 
 # The group of the card that has the focus.
-core {place of the moved card in TableEditor $editor} U8String {
+The {place of the moved card in TableEditor $editor} U8String {
   (editor $moved) match [
     $none {"nowhere"},
     $some {
@@ -353,13 +353,13 @@ core {place of the moved card in TableEditor $editor} U8String {
 }.
 
 # The colors of the options that a board makes for its groups.
-core {colors of the groups of a new board} U8String {
+The {colors of the groups of a new board} U8String {
   (grid of (only titles)) then (TableAction [$laidOut (Layout [$board nothing])]) → board.
   (options of the field ((((open view of board) $settings) $grouping)! $field) in board)! map {U8String of ((_ $color) match {_ $name})}; separated by ","
 }.
 
 # What the field for a new group has after the text in it, or in a panel, and an action.
-core {text after TableAction $action with Boolean $isInPanel in a panel} U8String {
+The {text after TableAction $action with Boolean $isInPanel in a panel} U8String {
   isInPanel match [
     $true {(board start) then (TableAction [$opened (TablePanel [$sorts nothing])])},
     $false {board start}
@@ -367,18 +367,18 @@ core {text after TableAction $action with Boolean $isInPanel in a panel} U8Strin
   ((open then (TableAction [$typed "Later"])) then action) $typed
 }.
 
-core {U8String $sought is on the board} U8String {
+The {U8String $sought is on the board} U8String {
   board of ((grid of (original grid)) then (TableAction [$laidOut (Layout [$board nothing])])) in (english labels) → drawn.
   (U8String of (written drawn)) has the text sought; _ match [$true {"yes"}, $false {"no"}]
 }.
 
 # Whether the panel of a cell offers an option with the text that a person wrote.
-core {a new option is offered for U8String $text} U8String {
+The {a new option is offered for U8String $text} U8String {
   options for (place 0 and 3) among (status options) chosen [] with text in (english labels) → drawn.
   (U8String of (written drawn)) has the text "Create"; _ match [$true {"yes"}, $false {"no"}]
 }.
 
-core {cases of boards} (List of Case) {
+The {cases of boards} (List of Case) {
   [
     # group_group_by_single_select, group_move_row_test, group_move_group_row_test
     it should "group by the first field with options" giving (board of (board start)) as " | A,B | C,DA | AE",
@@ -442,7 +442,7 @@ core {cases of boards} (List of Case) {
   ]
 }.
 
-core {added by creation} U8String {
+The {added by creation} U8String {
   MomentShape [$shape (test dates), $hasTime true] → shape.
   (grid of (only titles)) then (TableAction [
     $fieldAdded [
@@ -457,11 +457,11 @@ core {added by creation} U8String {
   added then (TableAction [$wrote [$place (added $selected)!, $text "new"]]); titles of _
 }.
 
-core {only titles} Database {
+The {only titles} Database {
   database with [TestField [$name "Name", $kind (FieldKind [$text nothing])]] and rows ["A"]
 }.
 
-core {moved by date} U8String {
+The {moved by date} U8String {
   (board start) then (changing the view with (SettingsChange [$grouped (field 2)])) → board.
   board then (cards moved from (GroupKey [$day (day in "2022/03/01")!]) to (GroupKey [$day (day in "2022/11/01")!])) → after.
   text of (row 0) and (field 2) in (after $database)
@@ -469,17 +469,17 @@ core {moved by date} U8String {
 
 # --- Random actions ---
 
-core {Chance $chance row of TableEditor $editor} RowId {
+The {Chance $chance row of TableEditor $editor} RowId {
   (entries of ((editor $database) $rows)) map {_ $key} → rows.
   ((length of rows) equals 0) match [$true {row 0}, $false {rows at (chance below (length of rows))}]
 }.
 
-core {Chance $chance field of TableEditor $editor} FieldId {
+The {Chance $chance field of TableEditor $editor} FieldId {
   ((entries of ((editor $database) $fields)) map {_ $key}) → fields.
   fields at (chance below (length of fields))
 }.
 
-core {kinds} (List of FieldKind) {
+The {kinds} (List of FieldKind) {
   [
     FieldKind [$text nothing],
     FieldKind [$number (AmountFormat [$euro nothing])],
@@ -498,9 +498,9 @@ core {kinds} (List of FieldKind) {
 }.
 
 # A place in the groups of filters, which can be one that is not there.
-core {random path from NaturalNumber $length} (List of NaturalNumber) {(0 until length) map {remainder of _ divided by 2}}.
+The {random path from NaturalNumber $length} (List of NaturalNumber) {(0 until length) map {remainder of _ divided by 2}}.
 
-core {shift of the first item at CellPlace $place in TableEditor $editor} CellChange {
+The {shift of the first item at CellPlace $place in TableEditor $editor} CellChange {
   (cell of (place $row) and (place $field) in (editor $database)) match [$none {nothing}, $some {$checklist in _}]; match [
     $none {CellChange [$cleared nothing]},
     $some {
@@ -509,7 +509,7 @@ core {shift of the first item at CellPlace $place in TableEditor $editor} CellCh
   ]
 }.
 
-core {random action Chance $chance for TableEditor $editor} TableAction {
+The {random action Chance $chance for TableEditor $editor} TableAction {
   chance after 1 → second.
   chance after 2 → third.
   second row of editor → row.
@@ -622,7 +622,7 @@ core {random action Chance $chance for TableEditor $editor} TableAction {
   actions at (chance below (length of actions))
 }.
 
-core {run NaturalNumber $count from NaturalNumber $seed} (List of TableEditor) {
+The {run NaturalNumber $count from NaturalNumber $seed} (List of TableEditor) {
   chance seed → chance.
   (1 through count) fold from [start] {
     _ → step.
@@ -632,10 +632,10 @@ core {run NaturalNumber $count from NaturalNumber $seed} (List of TableEditor) {
   }
 }.
 
-core {text of Database $database} U8String {(whole file of database) $text}.
+The {text of Database $database} U8String {(whole file of database) $text}.
 
 # Whether undo gives the first database after all the changes, and redo the last one after that.
-core {undone (List of TableEditor) $editors} Boolean {
+The {undone (List of TableEditor) $editors} Boolean {
   (last of editors)! then (TableAction [$finished nothing]) → end.
   (1 through (length of ((end $history) $undo))) → times.
   times fold from end {(_ $accumulated) then (TableAction [$undone nothing])} → first.
@@ -643,7 +643,7 @@ core {undone (List of TableEditor) $editors} Boolean {
   ((text of (first $database)) equals (text of ((start) $database))) and ((text of (again $database)) equals (text of (end $database)))
 }.
 
-core {kept (List of TableEditor) $editors} Boolean {
+The {kept (List of TableEditor) $editors} Boolean {
   (last of editors)! → end.
   whole file of ((start) $database) → first.
   (end $unsaved) fold from first {
@@ -660,9 +660,9 @@ core {kept (List of TableEditor) $editors} Boolean {
   isSame and isWhole
 }.
 
-core {seeds} (List of NaturalNumber) {1 through 60}.
+The {seeds} (List of NaturalNumber) {1 through 60}.
 
-core {
+The {
   seeds that fail (Block [$input (List of TableEditor), $result Boolean]) $promise
 } U8String {
   (seeds) keep {not (promise of (run 40 from (_ times 104729)!))}; map {U8String of _}; separated by " "
@@ -672,7 +672,7 @@ core {
 
 # The operation with another number in the place of the one of one of its names, for each of its names. A file that somebody
 # changed can have any of them.
-core {DatabaseOperation $operation with other names by Chance $chance} (List of DatabaseOperation) {
+The {DatabaseOperation $operation with other names by Chance $chance} (List of DatabaseOperation) {
   # The names of the first database and the new ones end their first part with the same letter.
   "f-" → start.
   ((json from operation) $text) split by start → pieces.
@@ -688,7 +688,7 @@ core {DatabaseOperation $operation with other names by Chance $chance} (List of 
 }.
 
 # Whether every change that a database takes gives one whose parts fit together, whatever names the change has.
-core {whole (List of TableEditor) $editors} Boolean {
+The {whole (List of TableEditor) $editors} Boolean {
   ((last of editors)! $unsaved) numbered; fold from [$database ((Database?) [$some ((start) $database)]), $isWhole true] {
     _ → step.
     (step $accumulated) $database; _! → before.
@@ -704,7 +704,7 @@ core {whole (List of TableEditor) $editors} Boolean {
   }; _ $isWhole
 }.
 
-core {cases of random actions} (List of Case) {
+The {cases of random actions} (List of Case) {
   [
     it should "stay whole when a change names something else" giving (seeds that fail {whole _}) as "",
     it should "undo and redo every change" giving (seeds that fail {undone _}) as "",
@@ -712,7 +712,7 @@ core {cases of random actions} (List of Case) {
   ]
 }.
 
-core {all cases} (List of Case) {
+The {all cases} (List of Case) {
   flattened [
     cases of rows,
     cases of orders,
@@ -725,4 +725,4 @@ core {all cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check (all cases)}.
+To {main} Nothing {check (all cases)}.

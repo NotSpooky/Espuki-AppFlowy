@@ -44,7 +44,7 @@ import "types" only [{_ in _}].
 Struct [$table BlockId, $row NaturalNumber, $column NaturalNumber] → CellSpot.
 
 # The cell that a block is in, or that it is, or nothing outside of the tables.
-core {spot of BlockId $block in Draft $draft} CellSpot? {
+The {spot of BlockId $block in Draft $draft} CellSpot? {
   ((content of block in draft) is a cell) match [$true {block}, $false {region of block in draft}] → (BlockId?) region.
   region match [
     $none {nothing},
@@ -67,20 +67,20 @@ core {spot of BlockId $block in Draft $draft} CellSpot? {
   ]
 }.
 
-core {cells of BlockId $table in Draft $draft} (List of (List of BlockId)) {(inside of table in draft) map {inside of _ in draft}}.
+The {cells of BlockId $table in Draft $draft} (List of (List of BlockId)) {(inside of table in draft) map {inside of _ in draft}}.
 
-core {id of the cell at CellSpot $spot in Draft $draft} BlockId {((cells of (spot $table) in draft) at (spot $row)) at (spot $column)}.
+The {id of the cell at CellSpot $spot in Draft $draft} BlockId {((cells of (spot $table) in draft) at (spot $row)) at (spot $column)}.
 
-core {shape of BlockId $table in Draft $draft} TableShape {($table in (content of table in draft))!}.
+The {shape of BlockId $table in Draft $draft} TableShape {($table in (content of table in draft))!}.
 
-core {Draft $draft shaping BlockId $table as TableShape $shape} Draft {draft with the content (BlockContent [$table shape]) in table}.
+The {Draft $draft shaping BlockId $table as TableShape $shape} Draft {draft with the content (BlockContent [$table shape]) in table}.
 
 # --- The caret ---
 
-core {texts in BlockId $cell of Draft $draft} (List of BlockId) {(inside of cell in draft) keep {(written _ in draft) has a value}}.
+The {texts in BlockId $cell of Draft $draft} (List of BlockId) {(inside of cell in draft) keep {(written _ in draft) has a value}}.
 
 # The caret after the last letter of a cell.
-core {Draft $draft at the end of the cell BlockId $cell} Draft {
+The {Draft $draft at the end of the cell BlockId $cell} Draft {
   (last of (texts in cell of draft)) match [
     $none {draft with the caret at 0 of ((inside of cell in draft) at 0)},
     $some {draft with the caret at the end of _}
@@ -88,14 +88,14 @@ core {Draft $draft at the end of the cell BlockId $cell} Draft {
 }.
 
 # The caret in the cell at a place, or in the nearest one that the table has.
-core {Draft $draft near CellSpot $spot} Draft {
+The {Draft $draft near CellSpot $spot} Draft {
   cells of (spot $table) in draft → rows.
   (rows at (minimum of [spot $row, ((length of rows) minus 1)!])!) → cells.
   draft at the end of the cell (cells at (minimum of [spot $column, ((length of cells) minus 1)!])!)
 }.
 
 # What Tab and Shift+Tab do in a cell: the caret goes to the next one or to the one before, along the rows.
-core {Draft $draft in the cell after CellSpot $spot back Boolean $isBack} Draft {
+The {Draft $draft in the cell after CellSpot $spot back Boolean $isBack} Draft {
   flattened (cells of (spot $table) in draft) → cells.
   length of ((cells of (spot $table) in draft) at 0) → columns.
   (((spot $row) times columns)! plus (spot $column))! → place.
@@ -107,7 +107,7 @@ core {Draft $draft in the cell after CellSpot $spot back Boolean $isBack} Draft 
 
 # Tab moves a block inside the one before it, or the lines of some code. In a cell with nothing to move it goes to the next
 # cell, and Shift+Tab does the same the other way.
-core {Draft $draft after tab back Boolean $isBack} Draft {
+The {Draft $draft after tab back Boolean $isBack} Draft {
   draft with tab back isBack → moved.
   (((moved $operations) equals (draft $operations)) match [$true {draft $selection}, $false {nothing}]) match [
     $none {moved},
@@ -145,17 +145,17 @@ Sum [
 ] → TableChange.
 
 # Copies of some trees at a place, each block with a name of its own.
-core {
+The {
   Draft $draft with copies of (List of BlockTree) $trees at BlockId $holder after BlockId? $before
 } Draft {
   copies of trees with (draft $names) → copies.
   (draft with [$names (copies $names)]) inserting (copies $trees) at (Place [$parent holder, $after before])
 }.
 
-core {before NaturalNumber $place in (List of BlockId) $items} BlockId? {last of (first place of items)}.
+The {before NaturalNumber $place in (List of BlockId) $items} BlockId? {last of (first place of items)}.
 
 # A new column at a place: a cell in each row, from the ones that the row has.
-core {
+The {
   Draft $draft with TableColumn $column at NaturalNumber $place of BlockId $table and cells from (Block [$input (List of BlockId), $result BlockTree]) $make
 } Draft {
   shape of table in draft → shape.
@@ -168,7 +168,7 @@ core {
   }; _ shaping table as (shape with [$columns ((shape $columns) with [column] in the place of 0 at place)])
 }.
 
-core {Draft $draft without the text of (List of BlockId) $cells} Draft {
+The {Draft $draft without the text of (List of BlockId) $cells} Draft {
   cells fold from draft {
     _ → step.
     step $item → cell.
@@ -177,7 +177,7 @@ core {Draft $draft without the text of (List of BlockId) $cells} Draft {
   }
 }.
 
-core {
+The {
   Draft $draft with the column at CellSpot $spot after (Block [$input TableColumn, $result TableColumn]) $change
 } Draft {
   spot $table → table.
@@ -188,14 +188,14 @@ core {
   ])
 }.
 
-core {
+The {
   Draft $draft with the look of the row at CellSpot $spot after (Block [$input BlockStyle, $result BlockStyle]) $change
 } Draft {
   (inside of (spot $table) in draft) at (spot $row) → row.
   draft with the content (BlockContent [$row (change of ($row in (content of row in draft))!)]) in row
 }.
 
-core {place beside NaturalNumber $place back Boolean $isBack} NaturalNumber {
+The {place beside NaturalNumber $place back Boolean $isBack} NaturalNumber {
   isBack match [
     $true {(place equals 0) match [$true {0}, $false {(place minus 1)!}]},
     $false {(place plus 1)!}
@@ -203,7 +203,7 @@ core {place beside NaturalNumber $place back Boolean $isBack} NaturalNumber {
 }.
 
 # The row at another place among the rows, or at the end when the table has fewer.
-core {Draft $draft moving the row at CellSpot $spot to NaturalNumber $wanted} Draft {
+The {Draft $draft moving the row at CellSpot $spot to NaturalNumber $wanted} Draft {
   inside of (spot $table) in draft → rows.
   spot $row → place.
   (minimum of [wanted, ((length of rows) minus 1)!])! → next.
@@ -219,7 +219,7 @@ core {Draft $draft moving the row at CellSpot $spot to NaturalNumber $wanted} Dr
   ]
 }.
 
-core {Draft $draft moving the column at CellSpot $spot to NaturalNumber $wanted} Draft {
+The {Draft $draft moving the column at CellSpot $spot to NaturalNumber $wanted} Draft {
   spot $table → table.
   spot $column → place.
   shape of table in draft → shape.
@@ -243,7 +243,7 @@ core {Draft $draft moving the column at CellSpot $spot to NaturalNumber $wanted}
   ]
 }.
 
-core {Draft $draft changing the table at CellSpot $spot with TableChange $change} Draft {
+The {Draft $draft changing the table at CellSpot $spot with TableChange $change} Draft {
   spot $table → table.
   spot $row → rowPlace.
   spot $column → place.
@@ -318,7 +318,7 @@ core {Draft $draft changing the table at CellSpot $spot with TableChange $change
 }.
 
 # A row or a column at the end of a table.
-core {Draft $draft growing the table BlockId $table by a row Boolean $isRow} Draft {
+The {Draft $draft growing the table BlockId $table by a row Boolean $isRow} Draft {
   (($table in (content of table in draft)) has a value) match [
     $false {draft},
     $true {

@@ -46,11 +46,11 @@ import "../backend/workspace.espuki".
 
 import "results" only [{failed because _}].
 
-core {names} Names {names from "00000000000000aa"}.
+The {names} Names {names from "00000000000000aa"}.
 
-core {page NaturalNumber $place} PageId {new page place after names}.
+The {page NaturalNumber $place} PageId {new page place after names}.
 
-core {block NaturalNumber $place} BlockTree {
+The {block NaturalNumber $place} BlockTree {
   rich text of [
     TextRun [$text "Some words of a block with ", $style (plain style)],
     TextRun [$text "a part in bold", $style ((plain style) with [$bold true])],
@@ -67,12 +67,12 @@ core {block NaturalNumber $place} BlockTree {
   ]
 }.
 
-core {document of NaturalNumber $count blocks} U8String {
+The {document of NaturalNumber $count blocks} U8String {
   (whole file of (document of (((NaturalNumber of 0) until count) map {block _}))!) $text
 }.
 
 # 200 images, with a paragraph before each one.
-core {document with images} U8String {
+The {document with images} U8String {
   ((NaturalNumber of 0) until 200) map {
     _ → place.
     Picture [
@@ -93,7 +93,7 @@ core {document with images} U8String {
 }.
 
 # 100 pages with 9 pages inside each one.
-core {pages} (List of PageTree) {
+The {pages} (List of PageTree) {
   ((NaturalNumber of 0) until 100) map {
     _ → group.
     PageTree [
@@ -125,13 +125,13 @@ core {pages} (List of PageTree) {
   }
 }.
 
-core {large workspace} U8String {(whole file of (workspace with pages and favorites [] and trash [])!) $text}.
+The {large workspace} U8String {(whole file of (workspace with pages and favorites [] and trash [])!) $text}.
 
 # --- The grid ---
 
-core {row NaturalNumber $place} RowId {new row place after names}.
+The {row NaturalNumber $place} RowId {new row place after names}.
 
-core {options} (List of SelectOption) {
+The {options} (List of SelectOption) {
   (["To Do", "Doing", "Done", "Later", "Never"] numbered) map {
     SelectOption [
       $id (new option (_ $index) after names),
@@ -142,7 +142,7 @@ core {options} (List of SelectOption) {
 }.
 
 # The kinds of the 20 fields, again and again.
-core {kinds} (List of FieldKind) {
+The {kinds} (List of FieldKind) {
   [
     FieldKind [$text nothing],
     FieldKind [$number (AmountFormat [$usd nothing])],
@@ -154,7 +154,7 @@ core {kinds} (List of FieldKind) {
   ]
 }.
 
-core {cell NaturalNumber $row of field NaturalNumber $field} Cell {
+The {cell NaturalNumber $row of field NaturalNumber $field} Cell {
   # Numbers that look random, so that a sort has work to do.
   remainder of ((row times 7919)! plus (field times 104729)!)! divided by 10007 → number.
   remainder of field divided by 5 → kind.
@@ -185,7 +185,7 @@ core {cell NaturalNumber $row of field NaturalNumber $field} Cell {
   ]
 }.
 
-core {large database as Layout $layout} U8String {
+The {large database as Layout $layout} U8String {
   ((NaturalNumber of 0) until 10000) map {row _} → rows.
   Moment [$milliseconds 1767225600000, $offset 0] → now.
   ((NaturalNumber of 0) until 20) map {
@@ -207,17 +207,17 @@ core {large database as Layout $layout} U8String {
   (whole file of (new database with fields and rows rows in the view (new view 0 after names) named "Rows" as layout by nothing and (calendar of (new field 2 after names)) at now)) $text
 }.
 
-core {open settings with PageId $last} U8String {
+The {open settings with PageId $last} U8String {
   (first settings) with [$expanded (pages map {_ $id}), $last last] → settings.
   (start of a file with (json from settings) holding "settings") $text
 }.
 
-shell {save well U8String $text in KeptFile $file} Nothing {save text in file; match [$failed {throw _}, $succeeded {nothing}]}.
+To {save well U8String $text in KeptFile $file} Nothing {save text in file; match [$failed {throw _}, $succeeded {nothing}]}.
 
 # The folder, and the page that opens.
 Struct [$folder DataFolder, $last PageId, $document U8String, $database U8String] → Wanted.
 
-core {wanted in (List of U8String) $arguments} (Result of Wanted) {
+The {wanted in (List of U8String) $arguments} (Result of Wanted) {
   (first of arguments) match [
     $none {(failed because "The first argument is an empty folder.")},
     $some {
@@ -242,9 +242,9 @@ core {wanted in (List of U8String) $arguments} (Result of Wanted) {
 
 input {wanted} (Result of Wanted) {wanted in (program arguments)}.
 
-core {FileContent $content is missing} Boolean {content match [$missing {true}, [$text, $problem] {false}]}.
+The {FileContent $content is missing} Boolean {content match [$missing {true}, [$text, $problem] {false}]}.
 
-shell {main} Nothing {
+To {main} Nothing {
   wanted; match [$failed {throw (_ $message)}, $succeeded {_}] → given.
   given $folder → folder.
   # It never takes the place of a workspace that somebody has.

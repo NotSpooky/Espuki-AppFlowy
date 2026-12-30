@@ -20,7 +20,7 @@ import "rich_text.espuki" only [BackgroundColor].
 
 Sum [$background BackgroundColor?, $alignment Alignment?, $direction Direction?] → LookChange.
 
-core {BlockStyle $style after LookChange $change} BlockStyle {
+The {BlockStyle $style after LookChange $change} BlockStyle {
   change match [
     $background {style with [$background _]},
     $alignment {style with [$alignment _]},
@@ -28,7 +28,7 @@ core {BlockStyle $style after LookChange $change} BlockStyle {
   ]
 }.
 
-core {BlockContent $content looking after LookChange $change} BlockContent {
+The {BlockContent $content looking after LookChange $change} BlockContent {
   change match [
     $background {
       _ → color.
@@ -48,7 +48,7 @@ core {BlockContent $content looking after LookChange $change} BlockContent {
 # What the menu of a block offers, as in the original.
 Struct [$hasColor Boolean, $hasAlignment Boolean, $hasDirection Boolean] → LookChoices.
 
-core {look choices of BlockContent $content} LookChoices {
+The {look choices of BlockContent $content} LookChoices {
   content match [
     $written {
       (_ $kind) is code → isCode.
@@ -75,7 +75,7 @@ core {look choices of BlockContent $content} LookChoices {
 }.
 
 # How a block looks now, with nothing for what it cannot have.
-core {look of BlockContent $content} BlockStyle {
+The {look of BlockContent $content} BlockStyle {
   content match [
     $written {_ $style},
     [$image, $table] {(usual look) with [$alignment (_ $alignment)]},
@@ -98,19 +98,19 @@ core {look of BlockContent $content} BlockStyle {
   ]
 }.
 
-core {
+The {
   Draft $draft with BlockId $block after (Block [$input BlockContent, $result BlockContent]) $change
 } Draft {draft with the content (change of (content of block in draft)) in block}.
 
 # The selected blocks that have a text.
-core {selected blocks in Draft $draft} (List of BlockId) {
+The {selected blocks in Draft $draft} (List of BlockId) {
   (range in draft) match [$none {[]}, $some {(_ $blocks) keep {(written _ in draft) has a value}}]
 }.
 
-core {selected contents in Draft $draft} (List of BlockContent) {(selected blocks in draft) map {content of _ in draft}}.
+The {selected contents in Draft $draft} (List of BlockContent) {(selected blocks in draft) map {content of _ in draft}}.
 
 # The same change for every block with a text that is selected.
-core {Draft $draft with the selected blocks after LookChange $change} Draft {
+The {Draft $draft with the selected blocks after LookChange $change} Draft {
   (selected blocks in draft) fold from draft {(_ $accumulated) with (_ $item) after {_ looking after change}}
 }.
 
@@ -122,7 +122,7 @@ Sum [
   $grid Boolean
 ] → GalleryChange.
 
-core {Gallery $gallery after GalleryChange $change} Gallery {
+The {Gallery $gallery after GalleryChange $change} Gallery {
   gallery $images → images.
   change match [
     $added {gallery with [$images (images followed by [_])]},
@@ -147,9 +147,9 @@ core {Gallery $gallery after GalleryChange $change} Gallery {
   ]
 }.
 
-core {Draft $draft with the images of BlockId $block after GalleryChange $change} Draft {draft with block after {_ with its $gallery after {_ after change}}}.
+The {Draft $draft with the images of BlockId $block after GalleryChange $change} Draft {draft with block after {_ with its $gallery after {_ after change}}}.
 
-core {BlockContent $content as code in U8String? $language} BlockContent {
+The {BlockContent $content as code in U8String? $language} BlockContent {
   (written part of content) match [
     $none {content},
     $some {
@@ -159,7 +159,7 @@ core {BlockContent $content as code in U8String? $language} BlockContent {
   ]
 }.
 
-core {BlockContent $content with the icon ChosenIcon $icon} BlockContent {
+The {BlockContent $content with the icon ChosenIcon $icon} BlockContent {
   (written part of content) match [
     $none {content},
     $some {
@@ -169,4 +169,4 @@ core {BlockContent $content with the icon ChosenIcon $icon} BlockContent {
   ]
 }.
 
-core {Draft $draft with the image BlockId $block as wide as PictureWidth? $width} Draft {draft with block after {_ with its $image after {_ with [$width width]}}}.
+The {Draft $draft with the image BlockId $block as wide as PictureWidth? $width} Draft {draft with block after {_ with its $image after {_ with [$width width]}}}.

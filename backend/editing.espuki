@@ -65,12 +65,12 @@ import "rich_text.espuki" only [
 # The part of a document between two places, with the blocks that it touches in the order of the page.
 Struct [$from NaturalNumber, $until NaturalNumber, $blocks (List of BlockId)] → Range.
 
-core {first block of Range $range} BlockId {(first of (range $blocks))!}.
+The {first block of Range $range} BlockId {(first of (range $blocks))!}.
 
-core {last block of Range $range} BlockId {(last of (range $blocks))!}.
+The {last block of Range $range} BlockId {(last of (range $blocks))!}.
 
 # The range of a selection, or nothing when one of its blocks is not in the document.
-core {range of Selection $selection in Document $document} Range? {
+The {range of Selection $selection in Document $document} Range? {
   selection $anchor → anchor.
   selection $focus → focus.
   ((anchor $block) equals (focus $block)) match [
@@ -106,18 +106,18 @@ core {range of Selection $selection in Document $document} Range? {
 }.
 
 # Whether some blocks, and the one that they go into or out of, are of the kinds that Tab moves.
-core {(List of BlockId) $blocks and BlockId $other can be indented in Draft $draft} Boolean {
+The {(List of BlockId) $blocks and BlockId $other can be indented in Draft $draft} Boolean {
   ((kind of other in draft) is indentable) and (blocks all {(kind of _ in draft) is indentable})
 }.
 
-core {range in Draft $draft} Range? {
+The {range in Draft $draft} Range? {
   (draft $selection) match [$none {nothing}, $some {range of _ in (draft $document)}]
 }.
 
 # --- Deleting ---
 
 # The kinds that take the blocks inside another one with Tab, and that give theirs back with Shift+Tab.
-core {TextKind? $kind is indentable} Boolean {
+The {TextKind? $kind is indentable} Boolean {
   kind match [
     $none {false},
     $some {
@@ -133,7 +133,7 @@ core {TextKind? $kind is indentable} Boolean {
 Struct [$draft Draft, $place Place] → Placing.
 
 # Moves blocks of several places to one, in their order.
-core {Draft $draft gathering (List of BlockId) $blocks at Place $place} Draft {
+The {Draft $draft gathering (List of BlockId) $blocks at Place $place} Draft {
   (groups of blocks in draft) fold from (Placing [$draft draft, $place place]) {
     _ → step.
     step $accumulated → placing.
@@ -147,7 +147,7 @@ core {Draft $draft gathering (List of BlockId) $blocks at Place $place} Draft {
 }.
 
 # Takes away the letters of a range that goes over several cells or columns, whose blocks stay.
-core {Draft $draft without the letters of Range $range} Draft {
+The {Draft $draft without the letters of Range $range} Draft {
   (pieces of range in draft) fold from draft {
     _ → step.
     step $item → piece.
@@ -155,7 +155,7 @@ core {Draft $draft without the letters of Range $range} Draft {
   }; _ with the caret at (range $from) of (first block of range)
 }.
 
-core {Draft $draft without Range $range} Draft {
+The {Draft $draft without Range $range} Draft {
   ((first block of range) and (last block of range) are in one region of draft) match [
     $true {draft without the blocks of range},
     $false {draft without the letters of range}
@@ -164,7 +164,7 @@ core {Draft $draft without Range $range} Draft {
 
 # Joins the last block of a range to the first one, which stays with the text around the range, and removes the blocks
 # between them. The blocks inside a removed one that the range does not touch stay, right after the first one or in it.
-core {Draft $draft without the blocks of Range $range} Draft {
+The {Draft $draft without the blocks of Range $range} Draft {
   first block of range → kept.
   ((length of (range $blocks)) equals 1) match [
     $true {
@@ -192,7 +192,7 @@ core {Draft $draft without the blocks of Range $range} Draft {
   ]
 }.
 
-core {Draft $draft without the selection} Draft {
+The {Draft $draft without the selection} Draft {
   (range in draft) match [
     $none {draft},
     $some {
@@ -203,7 +203,7 @@ core {Draft $draft without the selection} Draft {
 }.
 
 # Whether what is inside a block is hidden.
-core {BlockId $block is closed in Draft $draft} Boolean {
+The {BlockId $block is closed in Draft $draft} Boolean {
   (kind of block in draft) match [
     $none {false},
     $some {
@@ -216,7 +216,7 @@ core {BlockId $block is closed in Draft $draft} Boolean {
 }.
 
 # The last block with a text in some blocks and in the ones inside them, without what is hidden.
-core {last written in (List of BlockId) $blocks of Draft $draft} BlockId? {
+The {last written in (List of BlockId) $blocks of Draft $draft} BlockId? {
   (last of blocks) match [
     $none {nothing},
     $some {
@@ -232,7 +232,7 @@ core {last written in (List of BlockId) $blocks of Draft $draft} BlockId? {
   ]
 }.
 
-core {first written in (List of BlockId) $blocks of Draft $draft} BlockId? {
+The {first written in (List of BlockId) $blocks of Draft $draft} BlockId? {
   (first of blocks) match [
     $none {nothing},
     $some {
@@ -247,18 +247,18 @@ core {first written in (List of BlockId) $blocks of Draft $draft} BlockId? {
   ]
 }.
 
-core {siblings of BlockId $block in Draft $draft} (List of BlockId) {
+The {siblings of BlockId $block in Draft $draft} (List of BlockId) {
   (parent of block in draft) match [$none {(draft $document) $top}, $some {inside of _ in draft}]
 }.
 
 # The blocks that come after another one inside of the same block.
-core {siblings after BlockId $block in Draft $draft} (List of BlockId) {
+The {siblings after BlockId $block in Draft $draft} (List of BlockId) {
   siblings of block in draft → siblings.
   siblings without first ((position in siblings of block)! plus 1)!
 }.
 
 # The block with a text that is right before another one on the page.
-core {written before BlockId $block in Draft $draft} BlockId? {
+The {written before BlockId $block in Draft $draft} BlockId? {
   siblings of block in draft → siblings.
   (last written in (first (position in siblings of block)! of siblings) of draft) match [
     $some {(BlockId?) [$some _]},
@@ -274,7 +274,7 @@ core {written before BlockId $block in Draft $draft} BlockId? {
   ]
 }.
 
-core {written beside or above BlockId $block in Draft $draft} BlockId? {
+The {written beside or above BlockId $block in Draft $draft} BlockId? {
   (first written in (siblings after block in draft) of draft) match [
     $some {(BlockId?) [$some _]},
     $none {
@@ -284,13 +284,13 @@ core {written beside or above BlockId $block in Draft $draft} BlockId? {
 }.
 
 # The block with a text that is right after another one on the page.
-core {written after BlockId $block in Draft $draft} BlockId? {
+The {written after BlockId $block in Draft $draft} BlockId? {
   (block is closed in draft) match [$true {nothing}, $false {first written in (inside of block in draft) of draft}] → (BlockId?) deeper.
   deeper match [$some {deeper}, $none {written beside or above block in draft}]
 }.
 
 # Removes a whole block, and leaves the caret in the one that is there now, or in the one before.
-core {Draft $draft without the block BlockId $block} Draft {
+The {Draft $draft without the block BlockId $block} Draft {
   parent of block in draft → holder.
   holder match [
     $none {false},
@@ -316,14 +316,14 @@ core {Draft $draft without the block BlockId $block} Draft {
 }.
 
 # A document that has no text gets a paragraph at its end, so there is always a place to write.
-core {Draft $draft with an empty paragraph} Draft {
+The {Draft $draft with an empty paragraph} Draft {
   draft going on in (empty paragraph) at (Place [$parent nothing, $after (last of ((draft $document) $top))])
 }.
 
 # --- Backspace and Delete ---
 
 # The kinds that Backspace turns into a paragraph at the start of their text, and what stays of a toggle heading.
-core {kind before TextKind $kind at the start} TextKind? {
+The {kind before TextKind $kind at the start} TextKind? {
   kind match [
     [$bulleted, $numbered, $todo, $quote, $heading] {paragraph},
     $toggle {
@@ -335,7 +335,7 @@ core {kind before TextKind $kind at the start} TextKind? {
 }.
 
 # Puts the text of a block at the end of the one before it, and the blocks inside it after that one.
-core {Draft $draft joining BlockId $block to the one before} Draft {
+The {Draft $draft joining BlockId $block to the one before} Draft {
   (written before block in draft) match [
     $none {draft},
     $some {
@@ -346,7 +346,7 @@ core {Draft $draft joining BlockId $block to the one before} Draft {
 }.
 
 # The caret goes to the end of the text before, in another cell or column, and an empty block goes away.
-core {Draft $draft leaving BlockId $block for BlockId $before} Draft {
+The {Draft $draft leaving BlockId $block for BlockId $before} Draft {
   size of ((written before in draft)! $text) → offset.
   siblings of block in draft → siblings.
   (region of block in draft) has a value → isInside.
@@ -360,12 +360,12 @@ core {Draft $draft leaving BlockId $block for BlockId $before} Draft {
   ]
 }.
 
-core {Draft $draft joining BlockId $block to BlockId $before} Draft {
+The {Draft $draft joining BlockId $block to BlockId $before} Draft {
   size of ((written before in draft)! $text) → offset.
   draft writing ((written block in draft)! $text) in before at offset in the place of 0; _ moving (inside of block in draft) to (after before in draft); _ removing [block]; _ with the caret at offset of before
 }.
 
-core {BlockId $block is the last one inside a written block in Draft $draft} Boolean {
+The {BlockId $block is the last one inside a written block in Draft $draft} Boolean {
   (parent of block in draft) match [
     $none {false},
     $some {
@@ -375,7 +375,7 @@ core {BlockId $block is the last one inside a written block in Draft $draft} Boo
   ]
 }.
 
-core {Draft $draft with backspace at the start of BlockId $block} Draft {
+The {Draft $draft with backspace at the start of BlockId $block} Draft {
   (written block in draft)! $kind → kind.
   (kind before kind at the start) match [
     $some {draft turning block into _},
@@ -389,7 +389,7 @@ core {Draft $draft with backspace at the start of BlockId $block} Draft {
 }.
 
 # What Backspace does. The browser removes the letters inside a text, so with a caret this is for the start of one.
-core {Draft $draft with backspace} Draft {
+The {Draft $draft with backspace} Draft {
   (draft $selection) match [
     $none {draft},
     $some {
@@ -429,7 +429,7 @@ core {Draft $draft with backspace} Draft {
 }.
 
 # Puts the text of the next block at the end of this one, and the blocks inside it where they were or inside this one.
-core {Draft $draft joining the next one to BlockId $block} Draft {
+The {Draft $draft joining the next one to BlockId $block} Draft {
   (written after block in draft) match [
     $none {nothing},
     $some {
@@ -452,7 +452,7 @@ core {Draft $draft joining the next one to BlockId $block} Draft {
   ]
 }.
 
-core {Draft $draft with delete} Draft {
+The {Draft $draft with delete} Draft {
   (draft $selection) match [
     $none {draft},
     $some {
@@ -480,7 +480,7 @@ core {Draft $draft with delete} Draft {
 # --- Enter ---
 
 # A new block after one, with the text after a position, the direction of its lines and the blocks inside the first one.
-core {
+The {
   Draft $draft splitting BlockId $block at NaturalNumber $offset into TextKind $kind
 } Draft {
   (written block in draft)! → written.
@@ -493,14 +493,14 @@ core {
 }.
 
 # A new paragraph before a block, whose text keeps the caret.
-core {Draft $draft with a paragraph before BlockId $block} Draft {
+The {Draft $draft with a paragraph before BlockId $block} Draft {
   (draft adding (empty paragraph) at (place of block in (draft $document))) $draft
 }.
 
-core {Draft $draft with an empty paragraph first in BlockId $block} Draft {draft going on in (empty paragraph) at (first place in block)}.
+The {Draft $draft with an empty paragraph first in BlockId $block} Draft {draft going on in (empty paragraph) at (first place in block)}.
 
 # Enter in an item of a list: a new item, or for an empty one a step out of the list.
-core {
+The {
   Draft $draft with enter in the item BlockId $block at NaturalNumber $offset going on as TextKind $next
 } Draft {
   (((written block in draft)! $text) is empty) match [
@@ -512,7 +512,7 @@ core {
   ]
 }.
 
-core {
+The {
   Draft $draft with enter in the toggle BlockId $block at NaturalNumber $offset that is Toggle $toggle
 } Draft {
   (written block in draft)! $text → text.
@@ -539,20 +539,20 @@ core {
   ]
 }.
 
-core {Char $letter is a blank} Boolean {(letter equals " ") or (letter equals "\t")}.
+The {Char $letter is a blank} Boolean {(letter equals " ") or (letter equals "\t")}.
 
 # The spaces at the start of the line of code where a position is.
-core {margin at NaturalNumber $offset of RichText $text} U8String {
+The {margin at NaturalNumber $offset of RichText $text} U8String {
   ((letters of (text until offset)) split by "\n") → lines.
   (List of Char) of (last of lines)! → line.
   (first of ((line numbered) where the letter is no blank)) match [$none {U8String of line}, $some {U8String of (first _ of line)}]
 }.
 
-core {
+The {
   (List of (Struct [$index NaturalNumber, $item Char])) $letters where the letter is no blank
 } (List of NaturalNumber) {letters keep {not ((_ $item) is a blank)}; map {_ $index}}.
 
-core {Draft $draft with enter} Draft {
+The {Draft $draft with enter} Draft {
   draft without the selection → start.
   (start $selection) match [
     $none {start},
@@ -598,7 +598,7 @@ core {Draft $draft with enter} Draft {
 }.
 
 # Shift+Enter: a new line in the same block, or a paragraph after a block of code.
-core {Draft $draft with a new line} Draft {
+The {Draft $draft with a new line} Draft {
   draft without the selection → start.
   (start $selection) match [
     $none {start},
@@ -612,16 +612,16 @@ core {Draft $draft with a new line} Draft {
 # --- Tab ---
 
 # The outermost blocks of some that follow each other on the page.
-core {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
+The {outermost of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {
   set of blocks → chosen.
   blocks keep {(parent of _ in draft) match [$none {true}, $some {not (chosen has _)}]}
 }.
 
 # The first group of blocks inside the same one: the ones that Tab moves together, as in the original.
-core {level of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {(first of (groups of (outermost of blocks in draft) in draft)) or []}.
+The {level of (List of BlockId) $blocks in Draft $draft} (List of BlockId) {(first of (groups of (outermost of blocks in draft) in draft)) or []}.
 
 # Puts some blocks into the block before them, or out of the one around them, when it can hold them there.
-core {Draft $draft with (List of BlockId) $blocks one level out Boolean $isOut} Draft {
+The {Draft $draft with (List of BlockId) $blocks one level out Boolean $isOut} Draft {
   level of blocks in draft → moved.
   (first of moved) match [
     $none {nothing},
@@ -643,12 +643,12 @@ core {Draft $draft with (List of BlockId) $blocks one level out Boolean $isOut} 
   ]
 }.
 
-core {Draft $draft with a new paragraph after BlockId $block} Draft {draft going on in (empty paragraph) at (after block in draft)}.
+The {Draft $draft with a new paragraph after BlockId $block} Draft {draft going on in (empty paragraph) at (after block in draft)}.
 
-core {code tab} U8String {"  "}.
+The {code tab} U8String {"  "}.
 
 # The positions in a text where the lines that a part of it touches start.
-core {
+The {
   line starts of RichText $text from NaturalNumber $from until NaturalNumber $until
 } (List of NaturalNumber) {
   (List of Char) of (letters of text) → letters.
@@ -659,7 +659,7 @@ core {
 }.
 
 # The selection after some letters came or went at a position of its text.
-core {
+The {
   Draft $draft with the selection after (Block [$input NaturalNumber, $result NaturalNumber]) $change
 } Draft {
   (draft $selection) match [
@@ -676,7 +676,7 @@ core {
   ]
 }.
 
-core {
+The {
   Draft $draft moving the lines of code BlockId $block in Range $range back Boolean $isBack
 } Draft {
   (written block in draft)! $text → text.
@@ -710,12 +710,12 @@ core {
   }
 }.
 
-core {Range $range is in code of Draft $draft} Boolean {
+The {Range $range is in code of Draft $draft} Boolean {
   ((length of (range $blocks)) equals 1) and ((kind of (first block of range) in draft) match [$none {false}, $some {_ is code}])
 }.
 
 # Tab, or Shift+Tab: the lines of some code move by a tab, and other blocks one level in or out.
-core {Draft $draft with tab back Boolean $isBack} Draft {
+The {Draft $draft with tab back Boolean $isBack} Draft {
   (range in draft) match [
     $none {draft},
     $some {
@@ -731,7 +731,7 @@ core {Draft $draft with tab back Boolean $isBack} Draft {
 # --- Typing ---
 
 # The style that new letters get where the caret is.
-core {style of the caret in Draft $draft} TextStyle {
+The {style of the caret in Draft $draft} TextStyle {
   (draft $style) match [
     $some {_},
     $none {
@@ -750,7 +750,7 @@ core {style of the caret in Draft $draft} TextStyle {
 }.
 
 # Writes a text in the place of what is selected.
-core {Draft $draft typing U8String $letters} Draft {
+The {Draft $draft typing U8String $letters} Draft {
   draft without the selection → start.
   (start $selection) match [
     $none {start},
@@ -770,7 +770,7 @@ core {Draft $draft typing U8String $letters} Draft {
 }.
 
 # Puts a text with its own style where the caret is.
-core {Draft $draft writing RichText $added} Draft {
+The {Draft $draft writing RichText $added} Draft {
   (draft $selection) match [
     $none {draft},
     $some {
@@ -783,10 +783,10 @@ core {Draft $draft writing RichText $added} Draft {
 # --- Formulas ---
 
 # Whether a text is only formulas.
-core {RichText $text is only formulas} Boolean {(not (text is empty)) and ((text $runs) all {(formula in _) has a value})}.
+The {RichText $text is only formulas} Boolean {(not (text is empty)) and ((text $runs) all {(formula in _) has a value})}.
 
 # Whether some letters of one text are selected. Code has no formulas.
-core {Draft $draft has letters for a formula} Boolean {
+The {Draft $draft has letters for a formula} Boolean {
   (range in draft) match [
     $none {false},
     $some {
@@ -803,7 +803,7 @@ core {Draft $draft has letters for a formula} Boolean {
 
 # The selected letters as a formula, or the letters of the formulas that are selected. The new letters are selected then, so
 # doing it again takes it back.
-core {Draft $draft turning the selection into a formula} Draft {
+The {Draft $draft turning the selection into a formula} Draft {
   (draft has letters for a formula) match [
     $false {draft},
     $true {
@@ -823,7 +823,7 @@ core {Draft $draft turning the selection into a formula} Draft {
 }.
 
 # Another formula in a block, or in the place of the letter `at` of a text. It keeps the style of the one before.
-core {
+The {
   Draft $draft with the formula U8String $tex at NaturalNumber? $at of BlockId $block
 } Draft {
   at match [
@@ -853,7 +853,7 @@ Sum [
   $link LinkAddress?
 ] → StyleChange.
 
-core {TextStyle $style after StyleChange $change} TextStyle {
+The {TextStyle $style after StyleChange $change} TextStyle {
   change match [
     $mark {style with (_ $mark) being (_ $isOn)},
     $color {style with [$color _]},
@@ -867,7 +867,7 @@ core {TextStyle $style after StyleChange $change} TextStyle {
 # The part of a range that is in one of its blocks.
 Struct [$block BlockId, $from NaturalNumber, $text RichText] → Piece.
 
-core {pieces of Range $range in Draft $draft} (List of Piece) {
+The {pieces of Range $range in Draft $draft} (List of Piece) {
   (range $blocks) keep {(written _ in draft) has a value}; map {
     _ → block.
     (written block in draft)! $text → text.
@@ -877,7 +877,7 @@ core {pieces of Range $range in Draft $draft} (List of Piece) {
   }
 }.
 
-core {Draft $draft styling Range $range after StyleChange $change} Draft {
+The {Draft $draft styling Range $range after StyleChange $change} Draft {
   (pieces of range in draft) fold from draft {
     _ → step.
     step $item → piece.
@@ -888,7 +888,7 @@ core {Draft $draft styling Range $range after StyleChange $change} Draft {
 
 # The styles of what is selected, for the buttons of the toolbar: the ones of its letters, or with a caret the one of the
 # next letters.
-core {styles of the selection in Draft $draft} (List of TextStyle) {
+The {styles of the selection in Draft $draft} (List of TextStyle) {
   (range in draft) match [
     $none {[]},
     $some {
@@ -902,13 +902,13 @@ core {styles of the selection in Draft $draft} (List of TextStyle) {
 }.
 
 # Whether every letter of a range has a style. A range without letters has none.
-core {Range $range in Draft $draft has every letter with Mark $mark} Boolean {
+The {Range $range in Draft $draft has every letter with Mark $mark} Boolean {
   (pieces of range in draft) keep {not ((_ $text) is empty)} → pieces.
   ((length of pieces) greater than 0) and (pieces all {every style of (_ $text) meets {_ has mark}})
 }.
 
 # Puts a style on the selection, or takes it away when every letter has it. With a caret, the next letters get it.
-core {Draft $draft toggling Mark $mark} Draft {
+The {Draft $draft toggling Mark $mark} Draft {
   (range in draft) match [
     $none {draft},
     $some {
@@ -926,7 +926,7 @@ core {Draft $draft toggling Mark $mark} Draft {
   ]
 }.
 
-core {Draft $draft styling the selection after StyleChange $change} Draft {
+The {Draft $draft styling the selection after StyleChange $change} Draft {
   (range in draft) match [
     $none {draft},
     $some {

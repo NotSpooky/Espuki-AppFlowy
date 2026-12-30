@@ -62,7 +62,7 @@ import "rich_text.espuki" only [
 # --- Turn into ---
 
 # The level of a heading or of a toggle heading.
-core {level of kind TextKind? $kind} HeadingLevel? {
+The {level of kind TextKind? $kind} HeadingLevel? {
   kind match [
     $none {nothing},
     $some {
@@ -77,7 +77,7 @@ core {level of kind TextKind? $kind} HeadingLevel? {
 
 # The blocks after a heading that belong to it: the ones up to the next heading of its level or of a larger one, or up to
 # one that a toggle cannot hold, such as a table.
-core {section of BlockId $block with HeadingLevel $level in Draft $draft} (List of BlockId) {
+The {section of BlockId $block with HeadingLevel $level in Draft $draft} (List of BlockId) {
   siblings after block in draft → next.
   (BlockContent?) [
     $some (BlockContent [
@@ -93,14 +93,14 @@ core {section of BlockId $block with HeadingLevel $level in Draft $draft} (List 
 }.
 
 # Turns a block into a toggle heading, which gets the blocks of its section inside.
-core {Draft $draft turning BlockId $block into a toggle of level HeadingLevel $level} Draft {
+The {Draft $draft turning BlockId $block into a toggle of level HeadingLevel $level} Draft {
   section of block with level in draft → section.
   draft turning block into (TextKind [$toggle (Toggle [$isClosed (block is closed in draft), $level level])]) → turned.
   turned moving section to (last place in block of turned)
 }.
 
 # Turns one block into another kind, as the menu "Turn into" does.
-core {Draft $draft making BlockId $block TextKind $kind} Draft {
+The {Draft $draft making BlockId $block TextKind $kind} Draft {
   (level of kind kind) match [
     $none {draft turning block into kind},
     $some {
@@ -115,7 +115,7 @@ core {Draft $draft making BlockId $block TextKind $kind} Draft {
 }.
 
 # Turns the blocks of the selection into another kind: the ones inside the same one as the first, as in the original.
-core {Draft $draft making the selection TextKind $kind} Draft {
+The {Draft $draft making the selection TextKind $kind} Draft {
   (range in draft) match [
     $none {draft},
     $some {
@@ -133,7 +133,7 @@ core {Draft $draft making the selection TextKind $kind} Draft {
 # Copies of some blocks with names of their own, and the names after them.
 Struct [$names Names, $trees (List of BlockTree)] → Copies.
 
-core {copies of (List of BlockTree) $trees with Names $names} Copies {
+The {copies of (List of BlockTree) $trees with Names $names} Copies {
   trees fold from (Copies [$names names, $trees []]) {
     _ → step.
     step $accumulated → copies.
@@ -147,21 +147,21 @@ core {copies of (List of BlockTree) $trees with Names $names} Copies {
   }
 }.
 
-core {Draft $draft with a copy of BlockId $block} Draft {
+The {Draft $draft with a copy of BlockId $block} Draft {
   copies of [tree of block in (draft $document)] with (draft $names) → copies.
   (draft with [$names (copies $names)]) inserting (copies $trees) at (after block in draft)
 }.
 
 # --- Moving ---
 
-core {Draft $draft moving BlockId $block up} Draft {
+The {Draft $draft moving BlockId $block up} Draft {
   ((around block in (draft $document)) $before) match [
     $none {draft},
     $some {draft moving [block] to (place of _ in (draft $document))}
   ]
 }.
 
-core {Draft $draft moving BlockId $block down} Draft {
+The {Draft $draft moving BlockId $block down} Draft {
   ((around block in (draft $document)) $after) match [$none {draft}, $some {draft moving [block] to (after _ in draft)}]
 }.
 
@@ -174,7 +174,7 @@ Sum [
   $right Nothing
 ] → Side.
 
-core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
+The {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
   block match [
     $none {false},
     $some {
@@ -184,7 +184,7 @@ core {BlockId? $block is BlockId $other or inside it in Draft $draft} Boolean {
   ]
 }.
 
-core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Draft {
+The {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Draft {
   draft $document → document.
   ((block of document) has a value) and ((target of document) has a value) → areThere.
   ((not areThere) or (target is block or inside it in draft)) match [
@@ -206,7 +206,7 @@ core {Draft $draft dropping BlockId $block at Side $side of BlockId $target} Dra
 }.
 
 # Moves a block to a place that can have it.
-core {Draft $draft putting BlockId $block at Place $place} Draft {
+The {Draft $draft putting BlockId $block at Place $place} Draft {
   (block can go to place in draft) match [
     $true {
       parent of block in draft → holder.
@@ -216,7 +216,7 @@ core {Draft $draft putting BlockId $block at Place $place} Draft {
   ]
 }.
 
-core {column around BlockId $block in Draft $draft} BlockId? {
+The {column around BlockId $block in Draft $draft} BlockId? {
   (region of block in draft) match [
     $none {nothing},
     $some {
@@ -225,14 +225,14 @@ core {column around BlockId $block in Draft $draft} BlockId? {
   ]
 }.
 
-core {whole width} ColumnWidth {ColumnWidth of 100}.
+The {whole width} ColumnWidth {ColumnWidth of 100}.
 
-core {a column can hold BlockId $block in Draft $draft} Boolean {
+The {a column can hold BlockId $block in Draft $draft} Boolean {
   ((BlockContent?) [$some (BlockContent [$column (whole width)])]) can hold (content of block in draft)
 }.
 
 # Moves a block to a new column beside the one of another block, or puts both in two columns.
-core {
+The {
   Draft $draft putting BlockId $block beside BlockId $target on the right Boolean $isRight
 } Draft {
   parent of block in draft → holder.
@@ -275,18 +275,18 @@ core {
 }.
 
 # What the menu of `/` turns a block into. A block with a text stays, and the new one goes after it.
-core {Draft $draft choosing TextKind $kind at BlockId $block} Draft {
+The {Draft $draft choosing TextKind $kind at BlockId $block} Draft {
   (block has no text in draft) match [
     $true {draft making block kind; _ with the caret at 0 of block},
     $false {draft going on in (empty kind) at (after block in draft)}
   ]
 }.
 
-core {BlockId $block has no text in Draft $draft} Boolean {(written block in draft) match [$none {false}, $some {(_ $text) is empty}]}.
+The {BlockId $block has no text in Draft $draft} Boolean {(written block in draft) match [$none {false}, $some {(_ $text) is empty}]}.
 
 # What the menu of `/` puts in: some blocks in the place of an empty one, or after one with a text. The caret goes to the
 # first text in them, or to a paragraph after them.
-core {Draft $draft choosing (List of BlockTree) $trees at BlockId $block} Draft {
+The {Draft $draft choosing (List of BlockTree) $trees at BlockId $block} Draft {
   after block in draft → place.
   copies of (trees for (around place in draft)) with (draft $names) → copies.
   copies $trees → blocks.
@@ -322,15 +322,15 @@ core {Draft $draft choosing (List of BlockTree) $trees at BlockId $block} Draft 
 # --- Paste ---
 
 # The last block of a tree, where the caret stays after a paste.
-core {end of (List of BlockTree) $trees} BlockTree {
+The {end of (List of BlockTree) $trees} BlockTree {
   (last of trees)! → tree.
   ((length of (tree $inside)) equals 0) match [$true {tree}, $false {end of (tree $inside)}]
 }.
 
-core {text of BlockTree $tree} RichText {(written part of (tree $content)) match [$none {no text}, $some {_ $text}]}.
+The {text of BlockTree $tree} RichText {(written part of (tree $content)) match [$none {no text}, $some {_ $text}]}.
 
 # A tree whose first text has another one before it.
-core {BlockTree $tree starting with RichText $before} BlockTree {
+The {BlockTree $tree starting with RichText $before} BlockTree {
   (written part of (tree $content)) match [
     $none {tree},
     $some {tree with [$content ((_ $kind) written with (before and (_ $text)))]}
@@ -339,7 +339,7 @@ core {BlockTree $tree starting with RichText $before} BlockTree {
 
 # Puts some blocks where the caret is, with the rules of the original: one block gives its letters to a text that is not
 # empty, and several take the place of the block, whose text goes around them.
-core {Draft $given pasting (List of BlockTree) $trees} Draft {
+The {Draft $given pasting (List of BlockTree) $trees} Draft {
   given without the selection → cut.
   (cut $selection) match [
     $none {cut},
@@ -386,7 +386,7 @@ core {Draft $given pasting (List of BlockTree) $trees} Draft {
 
 # Puts blocks in the place of one. The rest of its text goes at the end of the last of them, or in a paragraph after it,
 # and the blocks that were inside go after all.
-core {
+The {
   Draft $draft with (List of BlockTree) $trees in the place of BlockId $block and RichText $rest after it
 } Draft {
   end of trees → end.

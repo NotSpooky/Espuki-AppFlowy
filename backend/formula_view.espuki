@@ -27,9 +27,9 @@ import "html:html.espuki" only [
 # --- Lengths ---
 
 # Thousandths of the size of the letters as CSS has them, such as `-0.167em`.
-core {css of Integer $thousandths} U8String {(thousandths equals 0) match [$true {"0"}, $false {thousandths with its unit}]}.
+The {css of Integer $thousandths} U8String {(thousandths equals 0) match [$true {"0"}, $false {thousandths with its unit}]}.
 
-core {Integer $thousandths with its unit} U8String {
+The {Integer $thousandths with its unit} U8String {
   (thousandths less than 0) match [$true {"-"}, $false {""}] → sign.
   absolute value of thousandths → size.
   U8String of ((remainder of size divided by 1000) plus 1000)! → decimals.
@@ -42,18 +42,18 @@ core {Integer $thousandths with its unit} U8String {
   ] separated by ""
 }.
 
-core {half of Length $length} Integer {((Integer of length) divided by 2)!}.
+The {half of Length $length} Integer {((Integer of length) divided by 2)!}.
 
 # --- Spaces between classes ---
 
 # A space that is not there in scripts, if it says so.
 Struct [$length Integer, $isInScripts Boolean] → ClassSpace.
 
-core {neighbors} Type {Struct [[$left, $right] U8String]}.
+The {neighbors} Type {Struct [[$left, $right] U8String]}.
 
 # The space between a class and the next one (The TeXbook, chapter 18). Both have the order of `PartClass`. 1 is thin, 2 medium
 # and 3 thick, and the ones with a `*` are not there in scripts. No binary sign has the neighbors of a `-`.
-core {class spaces} (Map [$key (neighbors), $value ClassSpace]) {
+The {class spaces} (Map [$key (neighbors), $value ClassSpace]) {
   "ordinary operator binary relation opening closing punctuation inner" split by " " → classes.
   [
     "0 1 2* 3* 0 0 0 1*",
@@ -88,14 +88,14 @@ core {class spaces} (Map [$key (neighbors), $value ClassSpace]) {
   }; (Map [$key (neighbors), $value ClassSpace]) of (flattened _)
 }.
 
-core {name of PartClass $class} U8String {class match {U8String of (_ $name)}}.
+The {name of PartClass $class} U8String {class match {U8String of (_ $name)}}.
 
 # How a line is drawn: the style of TeX, and the size of its letters.
 Struct [$style MathStyle, $size LetterSize] → Setting.
 
-core {MathStyle $style is of scripts} Boolean {style match [[$display, $text] {false}, [$script, $smallest] {true}]}.
+The {MathStyle $style is of scripts} Boolean {style match [[$display, $text] {false}, [$script, $smallest] {true}]}.
 
-core {space between PartClass? $left and PartClass $right in Setting $setting} Integer {
+The {space between PartClass? $left and PartClass $right in Setting $setting} Integer {
   left match [
     $none {0},
     $some {
@@ -110,7 +110,7 @@ core {space between PartClass? $left and PartClass $right in Setting $setting} I
 }.
 
 # The class that a part has between its neighbors. A binary sign without something on both sides is not binary, as in `-x`.
-core {PartClass $class after PartClass? $left before PartClass? $right} PartClass {
+The {PartClass $class after PartClass? $left before PartClass? $right} PartClass {
   (class equals (binary)) match [
     $false {class},
     $true {
@@ -123,7 +123,7 @@ core {PartClass $class after PartClass? $left before PartClass? $right} PartClas
 # --- Where the spaces go ---
 
 # The class of the next part after each one. Spaces do not count.
-core {next classes in (List of FormulaPart) $parts} (List of (PartClass?)) {
+The {next classes in (List of FormulaPart) $parts} (List of (PartClass?)) {
   (reversed parts) fold from [$found ((List of (PartClass?)) of []), $next ((PartClass?) of nothing)] {
     _ → step.
     (step $accumulated) $next → next.
@@ -133,7 +133,7 @@ core {next classes in (List of FormulaPart) $parts} (List of (PartClass?)) {
 }.
 
 # Whether MathML puts the spaces of a sign around the whole part: a sign, also with scripts.
-core {FormulaPart $part is a sign} Boolean {
+The {FormulaPart $part is a sign} Boolean {
   part $shape → shape.
   (($sign in shape) has a value) or (($scripts in shape) match [
     $none {false},
@@ -147,7 +147,7 @@ core {FormulaPart $part is a sign} Boolean {
 # A part with the space between it and the part before it, and what both of them are.
 Struct [$part FormulaPart, $space Integer, [$isSign, $followsSign] Boolean] → PartAfterSpace.
 
-core {(List of FormulaPart) $parts after spaces in Setting $setting} (List of PartAfterSpace) {
+The {(List of FormulaPart) $parts after spaces in Setting $setting} (List of PartAfterSpace) {
   (parts paired with (next classes in parts)) fold from [
     $found ((List of PartAfterSpace) of []),
     $class ((PartClass?) of nothing),
@@ -175,7 +175,7 @@ core {(List of FormulaPart) $parts after spaces in Setting $setting} (List of Pa
 # after another one that is none.
 Struct [$part FormulaPart, [$before, $after, $space] Integer] → SpacedPart.
 
-core {(List of FormulaPart) $parts with spaces in Setting $setting} (List of SpacedPart) {
+The {(List of FormulaPart) $parts with spaces in Setting $setting} (List of SpacedPart) {
   parts after spaces in setting → all.
   (all without first 1) map {((_ $isSign) or (not (_ $followsSign))) match [$true {0}, $false {_ $space}]} → afters.
   # Nothing is after the last part.
@@ -197,7 +197,7 @@ core {(List of FormulaPart) $parts with spaces in Setting $setting} (List of Spa
 
 # --- Styles inside the parts ---
 
-core {small MathStyle $style} MathStyle {
+The {small MathStyle $style} MathStyle {
   style match [
     [$display, $text] {MathStyle [$script nothing]},
     [$script, $smallest] {MathStyle [$smallest nothing]}
@@ -205,23 +205,23 @@ core {small MathStyle $style} MathStyle {
 }.
 
 # The setting of scripts.
-core {small Setting $setting} Setting {setting with [$style (small (setting $style))]}.
+The {small Setting $setting} Setting {setting with [$style (small (setting $style))]}.
 
 # The setting above and below the line of a fraction.
-core {halves in Setting $setting} Setting {
+The {halves in Setting $setting} Setting {
   (setting $style) match [
     $display {setting with [$style (MathStyle [$text nothing])]},
     [$text, $script, $smallest] {small setting}
   ]
 }.
 
-core {MathStyle $style is of blocks} Boolean {style equals (display)}.
+The {MathStyle $style is of blocks} Boolean {style equals (display)}.
 
-core {level of MathStyle $style} U8String {style match [[$display, $text] {"0"}, $script {"1"}, $smallest {"2"}]}.
+The {level of MathStyle $style} U8String {style match [[$display, $text] {"0"}, $script {"1"}, $smallest {"2"}]}.
 
 # --- Parts as MathML ---
 
-core {drawn (List of FormulaPart) $parts in Setting $setting} (List of (Formula of Never)) {
+The {drawn (List of FormulaPart) $parts in Setting $setting} (List of (Formula of Never)) {
   flattened ((parts with spaces in setting) map {
     _ → spaced.
     drawn (spaced $part) in setting before (spaced $before) after (spaced $after) → drawing.
@@ -230,13 +230,13 @@ core {drawn (List of FormulaPart) $parts in Setting $setting} (List of (Formula 
 }.
 
 # Some parts as one element.
-core {row of (List of FormulaPart) $parts in Setting $setting} (Formula of Never) {
+The {row of (List of FormulaPart) $parts in Setting $setting} (Formula of Never) {
   drawn parts in setting → drawings.
   ((length of drawings) equals 1) match [$true {drawings at 0}, $false {$mrow [] drawings}]
 }.
 
 # CSS has no width below 0, so a space that goes back is a margin.
-core {space of Integer $thousandths} (Formula of Never) {
+The {space of Integer $thousandths} (Formula of Never) {
   (thousandths less than 0) match [
     $true {$mspace [$style [$marginInlineStart (css of thousandths)]] []},
     $false {$mspace [$width (css of thousandths)] []}
@@ -244,7 +244,7 @@ core {space of Integer $thousandths} (Formula of Never) {
 }.
 
 # A part with what its look says around it.
-core {
+The {
   drawn FormulaPart $part in Setting $setting before Integer $before after Integer $after
 } (Formula of Never) {
   part $look → look.
@@ -267,7 +267,7 @@ core {
   (look $color) match [$none {sized}, $some {$mstyle [$style [$color (U8String of _)]] [sized]}]
 }.
 
-core {
+The {
   drawing of PartShape $shape in Setting $setting before Integer $before after Integer $after
 } (Formula of Never) {
   shape match [
@@ -317,7 +317,7 @@ core {
   ]
 }.
 
-core {sign Sign $sign before Integer $before after Integer $after} (Formula of Never) {
+The {sign Sign $sign before Integer $before after Integer $after} (Formula of Never) {
   sign $text → text.
   css of before → lspace.
   css of after → rspace.
@@ -348,7 +348,7 @@ core {sign Sign $sign before Integer $before after Integer $after} (Formula of N
   ]
 }.
 
-core {words Words $words} (Formula of Never) {
+The {words Words $words} (Formula of Never) {
   words $font → font.
   (font $family) match [$roman {""}, $sans {"formula-sans"}, $mono {"formula-mono"}] → family.
   ((font $isBold) or (font $isItalic)) and (family equals "") → isSerif.
@@ -363,14 +363,14 @@ core {words Words $words} (Formula of Never) {
 }.
 
 # The base of scripts, which keeps the spaces of a sign.
-core {
+The {
   base (List of FormulaPart) $base in Setting $setting before Integer $before after Integer $after
 } (Formula of Never) {
   (first of base) match [$none {$mrow [] []}, $some {drawn _ in setting before before after after}] → first.
   ((length of base) at most 1) match [$true {first}, $false {row of base in setting}]
 }.
 
-core {
+The {
   scripts ScriptedPart $scripted in Setting $setting before Integer $before after Integer $after
 } (Formula of Never) {
   base (scripted $base) in setting before before after after → base.
@@ -392,7 +392,7 @@ core {
   ]
 }.
 
-core {framed (List of (Formula of Never)) $drawings by Frame $frame} (Formula of Never) {
+The {framed (List of (Formula of Never)) $drawings by Frame $frame} (Formula of Never) {
   frame match [
     $above {$mrow [$class "formula-above"] drawings},
     $below {$mrow [$class "formula-below"] drawings},
@@ -417,7 +417,7 @@ core {framed (List of (Formula of Never)) $drawings by Frame $frame} (Formula of
 }.
 
 # A line through some parts, as a background that CSS draws. It is a pixel at least, also in small letters.
-core {stroke Stroke $stroke} U8String {
+The {stroke Stroke $stroke} U8String {
   stroke match [$up {"to top left"}, $down {"to top right"}, $through {"to top"}] → direction.
   [
     "linear-gradient(",
@@ -426,7 +426,7 @@ core {stroke Stroke $stroke} U8String {
   ] separated by ""
 }.
 
-core {room Room $room for (List of (Formula of Never)) $drawings} (Formula of Never) {
+The {room Room $room for (List of (Formula of Never)) $drawings} (Formula of Never) {
   (room $isVisible) match [$true {$mrow [] drawings}, $false {$mphantom [] drawings}] → shown.
   (room $overlap) → side.
   side match [
@@ -446,7 +446,7 @@ core {room Room $room for (List of (Formula of Never)) $drawings} (Formula of Ne
 # --- Tables ---
 
 # The style of a border and its width.
-core {border of TableLine? $line} (Struct [[$style, $width] U8String]) {
+The {border of TableLine? $line} (Struct [[$style, $width] U8String]) {
   line match [
     $none {[$style "none", $width "0"]},
     $some {
@@ -464,7 +464,7 @@ core {border of TableLine? $line} (Struct [[$style, $width] U8String]) {
 # it.
 Struct [$side Side, [$before, $after] Integer, [$line, $lastLine] TableLine?] → DrawnColumn.
 
-core {drawn columns of FormulaTable $table} (List of DrawnColumn) {
+The {drawn columns of FormulaTable $table} (List of DrawnColumn) {
   table $columns → columns.
   ((columns without first 1) map {half of (_ $gap)}) followed by [Integer of (table $edge)] → afters.
   ((columns numbered) paired with (first (length of columns) of afters)) map {
@@ -485,7 +485,7 @@ core {drawn columns of FormulaTable $table} (List of DrawnColumn) {
 Struct [[$above, $below] TableLine?] → RowLines.
 
 # The styles of a cell: its space, and its borders when it has some, from the top in the order of CSS.
-core {
+The {
   cell of (List of (Formula of Never)) $content at Side $side spaced U8String $padding over NaturalNumber $count with (List of (TableLine?)) $lines
 } (FormulaCell of Never) {
   side match [$left {"formula-left"}, $center {nothing}, $right {"formula-right"}] → (U8String?) class.
@@ -507,7 +507,7 @@ core {
   ]
 }.
 
-core {
+The {
   row FormulaLine $row of FormulaTable $table with (List of DrawnColumn) $columns below TableLine? $below in Setting $setting
 } (FormulaRow of Never) {
   half of (table $gap) → above.
@@ -541,7 +541,7 @@ core {
   $mtr [] ((cells followed by filling) followed by tag)
 }.
 
-core {table FormulaTable $table in Setting $setting} (Formula of Never) {
+The {table FormulaTable $table in Setting $setting} (Formula of Never) {
   (table $style) or (setting $style) → style.
   setting with [$style style] → inside.
   drawn columns of table → columns.
@@ -557,7 +557,7 @@ core {table FormulaTable $table in Setting $setting} (Formula of Never) {
 
 # --- Formulas on a page ---
 
-core {math of WrittenFormula $formula in MathStyle $style shown U8String $display} (Html of Never) {
+The {math of WrittenFormula $formula in MathStyle $style shown U8String $display} (Html of Never) {
   Setting [$style style, $size (LetterSize of 1000)] → setting.
   # The text goes along for screen readers and for copies.
   $math [$display display] [
@@ -569,9 +569,9 @@ core {math of WrittenFormula $formula in MathStyle $style shown U8String $displa
 }.
 
 # A formula as a block of its own: large, in the middle, and with a scroll bar when it is wider than the page.
-core {block with WrittenFormula $formula} (Html of Never) {$div [$class "formula-block"] [math of formula in (display) shown "block"]}.
+The {block with WrittenFormula $formula} (Html of Never) {$div [$class "formula-block"] [math of formula in (display) shown "block"]}.
 
 # A formula in a line of text.
-core {line with WrittenFormula $formula} (Html of Never) {
+The {line with WrittenFormula $formula} (Html of Never) {
   $span [$class "formula-line"] [$span [] [math of formula in (MathStyle [$text nothing]) shown "inline"]]
 }.

@@ -33,17 +33,17 @@ Struct [$created Moment, $modified Moment] → RowTimes.
 
 # --- As text ---
 
-core {DateSpot $spot in DateShape $shape} U8String {
+The {DateSpot $spot in DateShape $shape} U8String {
   (spot $day) as (shape $date) → day.
   (spot $time) match [$none {day}, $some {[day, _ as (shape $time)] separated by " "}]
 }.
 
-core {DateCell $cell shown in DateShape $shape} U8String {
+The {DateCell $cell shown in DateShape $shape} U8String {
   (cell $start) in shape → start.
   (cell $end) match [$none {start}, $some {[start, _ in shape] separated by " → "}]
 }.
 
-core {Moment $moment shown in MomentShape $shape} U8String {
+The {Moment $moment shown in MomentShape $shape} U8String {
   (day of moment) as ((shape $shape) $date) → day.
   (shape $hasTime) match [
     $true {[day, (time of moment) as ((shape $shape) $time)] separated by " "},
@@ -51,12 +51,12 @@ core {Moment $moment shown in MomentShape $shape} U8String {
   ]
 }.
 
-core {option OptionId $id in (List of SelectOption) $options} SelectOption? {first of options where {(_ $id) equals id}}.
+The {option OptionId $id in (List of SelectOption) $options} SelectOption? {first of options where {(_ $id) equals id}}.
 
 # The options of a cell that still exist, in the order in which the person chose them.
-core {options (List of OptionId) $ids in (List of SelectOption) $options} (List of SelectOption) {ids map {option _ in options}; values in _}.
+The {options (List of OptionId) $ids in (List of SelectOption) $options} (List of SelectOption) {ids map {option _ in options}; values in _}.
 
-core {options of Cell? $cell in Column $column} (List of SelectOption) {
+The {options of Cell? $cell in Column $column} (List of SelectOption) {
   cell match [
     $none {[]},
     $some {
@@ -89,10 +89,10 @@ core {options of Cell? $cell in Column $column} (List of SelectOption) {
   ]
 }.
 
-core {names of (List of SelectOption) $options} U8String {(options map {_ $name}) separated by ","}.
+The {names of (List of SelectOption) $options} U8String {(options map {_ $name}) separated by ","}.
 
 # The text of a cell that has more than its text: the names of its tasks or of its files. No text gives such a cell back.
-core {names of the parts of Cell $cell} U8String? {
+The {names of the parts of Cell $cell} U8String? {
   cell match [
     $checklist {(U8String?) of ((_ map {_ $name}) separated by ",")},
     $media {(U8String?) of ((_ map {_ $name}) separated by ", ")},
@@ -110,12 +110,12 @@ core {names of the parts of Cell $cell} U8String? {
   ]
 }.
 
-core {names of the parts of RowId $row in Column $column} U8String {
+The {names of the parts of RowId $row in Column $column} U8String {
   (cell of row in column) match [$none {""}, $some {(names of the parts of _) or ""}]
 }.
 
 # What a person reads in a cell, as a file and a search have it.
-core {text of RowId $row with RowTimes $times in Column $column} U8String {
+The {text of RowId $row with RowTimes $times in Column $column} U8String {
   cell of row in column → cell.
   column match [
     [$text, $url] {((_ $cells) at row) or ""},
@@ -143,11 +143,11 @@ core {text of RowId $row with RowTimes $times in Column $column} U8String {
 
 # --- From text ---
 
-core {truth in U8String $text} Boolean {["yes", "true", "1"] contains (lowercase of text)}.
+The {truth in U8String $text} Boolean {["yes", "true", "1"] contains (lowercase of text)}.
 
 # The moment in a number of seconds since 1970, from 2001 on, as the original reads it. A longer number, such as the one of a
 # card, is no date.
-core {moment of the seconds in U8String $text} Moment? {
+The {moment of the seconds in U8String $text} Moment? {
   (length of text) at most 12 → isShort.
   (isShort match [$true {Integer from text}, $false {nothing}]) match [
     $none {nothing},
@@ -158,7 +158,7 @@ core {moment of the seconds in U8String $text} Moment? {
   ]
 }.
 
-core {date in U8String $text} DateCell? {
+The {date in U8String $text} DateCell? {
   (moment of the seconds in text) match [
     $some {only (DateSpot [$day (day of _), $time nothing])},
     $none {
@@ -176,9 +176,9 @@ core {date in U8String $text} DateCell? {
   ]
 }.
 
-core {names in U8String $text} (List of U8String) {(text split by ",") map {trimmed _}; without the empty ones}.
+The {names in U8String $text} (List of U8String) {(text split by ",") map {trimmed _}; without the empty ones}.
 
-core {option colors} (List of OptionColor) {
+The {option colors} (List of OptionColor) {
   [
     OptionColor [$purple nothing],
     OptionColor [$pink nothing],
@@ -194,7 +194,7 @@ core {option colors} (List of OptionColor) {
 
 # The colors of some more options, one after another. Each one gets the first of the colors that the fewest options have, as in the
 # original (`new_select_option_color`).
-core {
+The {
   colors for NaturalNumber $count more options after (List of SelectOption) $options
 } (List of OptionColor) {
   (option colors) map {
@@ -208,10 +208,10 @@ core {
   }))
 }.
 
-core {color after (List of SelectOption) $options} OptionColor {(colors for 1 more options after options) at 0}.
+The {color after (List of SelectOption) $options} OptionColor {(colors for 1 more options after options) at 0}.
 
 # The options for the steps of some work, with the colors that the original gives them.
-core {
+The {
   options for the steps (List of U8String) $steps numbered from NaturalNumber $first after Names $names
 } (List of SelectOption) {
   [
@@ -233,7 +233,7 @@ core {
 # Some options with the ones for more names, each with the next color, and the names that are left for others.
 Struct [$options (List of SelectOption), $names Names] → GrownOptions.
 
-core {
+The {
   (List of SelectOption) $options with (List of U8String) $wanted after Names $names
 } GrownOptions {
   set of (options map {_ $name}) → known.
@@ -264,13 +264,13 @@ core {
 
 Struct [$grown GrownOptions, $known (Set of U8String)] → Growing.
 
-core {option named U8String $name in (List of SelectOption) $options} SelectOption? {first of options where {(_ $name) equals name}}.
+The {option named U8String $name in (List of SelectOption) $options} SelectOption? {first of options where {(_ $name) equals name}}.
 
 # --- Another type for a field ---
 
 # What the cells of a column are read from when the field gets another type: the texts of some kinds, and nothing for the
 # others, as in the original.
-core {FieldKind $before turns into FieldKind $after} Boolean {
+The {FieldKind $before turns into FieldKind $after} Boolean {
   after equals (FieldKind [$text nothing]) → isText.
   before match [
     $text {
@@ -302,7 +302,7 @@ core {FieldKind $before turns into FieldKind $after} Boolean {
 }.
 
 # The cell that a text gives in a column of a kind, whose options have all the names already.
-core {cell in U8String $text for FieldKind $kind} Cell? {
+The {cell in U8String $text for FieldKind $kind} Cell? {
   (text equals "") match [
     $true {nothing},
     $false {
@@ -327,7 +327,7 @@ core {cell in U8String $text for FieldKind $kind} Cell? {
 }.
 
 # The rows of a column that have a cell.
-core {rows in Column $column} (List of RowId) {
+The {rows in Column $column} (List of RowId) {
   column match [
     [
       $text,
@@ -346,7 +346,7 @@ core {rows in Column $column} (List of RowId) {
   ]
 }.
 
-core {options of kind FieldKind $kind} (List of SelectOption)? {
+The {options of kind FieldKind $kind} (List of SelectOption)? {
   kind match [
     [$single, $multiple] {_},
     [
@@ -366,7 +366,7 @@ core {options of kind FieldKind $kind} (List of SelectOption)? {
   ]
 }.
 
-core {FieldKind $kind with options (List of SelectOption) $options} FieldKind {
+The {FieldKind $kind with options (List of SelectOption) $options} FieldKind {
   kind match [
     $single {FieldKind [$single options]},
     $multiple {FieldKind [$multiple options]},
@@ -389,7 +389,7 @@ core {FieldKind $kind with options (List of SelectOption) $options} FieldKind {
 
 # The options that a new column of a kind needs: the ones of the column before, the two of a checkbox, or the ones in the
 # texts.
-core {
+The {
   options for Column $before and its (List of U8String) $texts beside (List of SelectOption) $own after Names $names
 } GrownOptions {
   (options of kind (kind of before)) match [
@@ -422,13 +422,13 @@ Struct [
   $earlier (Map [$key RowId, $value Cell])
 ] → Field.
 
-core {new field of the type FieldKind $kind named U8String $name} Field {
+The {new field of the type FieldKind $kind named U8String $name} Field {
   Field [$name name, $icon nothing, $column (empty column for kind), $earlier []]
 }.
 
 Struct [$field Field, $names Names] → RetypedField.
 
-core {no times} RowTimes {
+The {no times} RowTimes {
   RowTimes [
     $created (Moment [$milliseconds 0, $offset 0]),
     $modified (Moment [$milliseconds 0, $offset 0])
@@ -436,14 +436,14 @@ core {no times} RowTimes {
 }.
 
 # A field with another type, whose cells come from the ones that it had.
-core {Field $field as FieldKind $wanted after Names $names} RetypedField {
+The {Field $field as FieldKind $wanted after Names $names} RetypedField {
   ((name of kind (kind of (field $column))) equals (name of kind wanted)) match [
     $true {RetypedField [$field field, $names names]},
     $false {field turned into wanted after names}
   ]
 }.
 
-core {Field $field turned into FieldKind $wanted after Names $names} RetypedField {
+The {Field $field turned into FieldKind $wanted after Names $names} RetypedField {
   field $column → before.
   rows in before → rows.
   ((kind of before) turns into wanted) match [$true {rows}, $false {[]}] → turning.

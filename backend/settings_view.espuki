@@ -47,14 +47,14 @@ import "html:html.espuki".
 
 import "html:widgets.espuki" only [{widget _ showing _ sending _ as _}].
 
-core {preferring PreferenceChange $change} AppEvent {AppEvent [$preferred change]}.
+The {preferring PreferenceChange $change} AppEvent {AppEvent [$preferred change]}.
 
 # A part of a page of the settings, under its name.
-core {part U8String $title around (List of (Html of AppEvent)) $parts} (Html of AppEvent) {$section [] [$h3 [] title, group of parts]}.
+The {part U8String $title around (List of (Html of AppEvent)) $parts} (Html of AppEvent) {$section [] [$h3 [] title, group of parts]}.
 
 # --- Looks ---
 
-core {themes in Labels $labels} (List of (Struct [$value Theme, $name U8String])) {
+The {themes in Labels $labels} (List of (Struct [$value Theme, $name U8String])) {
   [
     [$value (Theme [$system nothing]), $name (labels $systemTheme)],
     [$value (Theme [$light nothing]), $name (labels $lightTheme)],
@@ -62,7 +62,7 @@ core {themes in Labels $labels} (List of (Struct [$value Theme, $name U8String])
   ]
 }.
 
-core {colors with (List of OwnTheme) $own in Labels $labels} (List of (Struct [$value ColorTheme, $name U8String])) {
+The {colors with (List of OwnTheme) $own in Labels $labels} (List of (Struct [$value ColorTheme, $name U8String])) {
   (List of (Struct [$value ColorTheme, $name U8String])) of [
     [$value (ColorTheme [$usual nothing]), $name (labels $usualColors)],
     [$value (ColorTheme [$dandelion nothing]), $name (labels $dandelion)],
@@ -75,7 +75,7 @@ core {colors with (List of OwnTheme) $own in Labels $labels} (List of (Struct [$
 }.
 
 # Why the app did not take a theme.
-core {message of ThemeProblem $problem in Labels $labels} U8String {
+The {message of ThemeProblem $problem in Labels $labels} U8String {
   problem match [
     $files {labels $themeNeedsFiles},
     $large {[_, ": ", labels $themeTooLarge] separated by ""},
@@ -84,7 +84,7 @@ core {message of ThemeProblem $problem in Labels $labels} U8String {
   ]
 }.
 
-core {theme from files after ThemeProblem? $problem in Labels $labels} (Html of AppEvent) {
+The {theme from files after ThemeProblem? $problem in Labels $labels} (Html of AppEvent) {
   dialog (labels $uploadTheme) in labels closed by (opening of dialog (settings of the workspace)) around [
     $p [] (labels $uploadThemeHint),
     $p [$class "quiet"] (labels $themeNeedsFiles),
@@ -102,7 +102,7 @@ core {theme from files after ThemeProblem? $problem in Labels $labels} (Html of 
 
 # --- Fonts of Google ---
 
-core {fonts from the web with U8String $letters in App $app} (Html of AppEvent) {
+The {fonts from the web with U8String $letters in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $preferences → preferences.
   (preferences $ownFonts) map {_ $name} → own.
@@ -122,7 +122,7 @@ core {fonts from the web with U8String $letters in App $app} (Html of AppEvent) 
 # --- Documents ---
 
 # A number that a person changes by dragging, or with the arrows. A text that is no number leaves it as it was.
-core {
+The {
   slider U8String $label at NaturalNumber $value from NaturalNumber $least to NaturalNumber $most by NaturalNumber $step sending (Block [$input NaturalNumber, $result PreferenceChange]) $change
 } (Html of AppEvent) {
   (group of [
@@ -140,7 +140,7 @@ core {
 }.
 
 # The main color of the usual theme shows until the person chooses one.
-core {
+The {
   color U8String $label at OwnColor? $chosen sending (Block [$input OwnColor, $result PreferenceChange]) $change
 } (Html of AppEvent) {
   chosen match [$none {"#00bcf0"}, $some {U8String of _}] → shown.
@@ -153,7 +153,7 @@ core {
   ] []) named label
 }.
 
-core {directions in Labels $labels} (List of (Struct [$value Direction?, $name U8String])) {
+The {directions in Labels $labels} (List of (Struct [$value Direction?, $name U8String])) {
   [
     [$value nothing, $name (labels $autoDirection)],
     [$value (Direction [$leftToRight nothing]), $name (labels $leftToRight)],
@@ -161,7 +161,7 @@ core {directions in Labels $labels} (List of (Struct [$value Direction?, $name U
   ]
 }.
 
-core {documents with Preferences $preferences in Labels $labels} (Html of AppEvent) {
+The {documents with Preferences $preferences in Labels $labels} (Html of AppEvent) {
   group of [
     ($input [
       $value ((preferences $font) match [$none {""}, $some {U8String of _}]),
@@ -194,7 +194,7 @@ core {documents with Preferences $preferences in Labels $labels} (Html of AppEve
 # --- The pages ---
 
 # The two looks and the one of the system, each one with a picture of it.
-core {looks with Theme $chosen in Labels $labels} (Html of AppEvent) {
+The {looks with Theme $chosen in Labels $labels} (Html of AppEvent) {
   $div [$class "looks", $role "group", $ariaLabel (labels $appearance)] ((themes in labels) map {
     _ → theme.
     (theme $value) equals chosen → isChosen.
@@ -212,7 +212,7 @@ core {looks with Theme $chosen in Labels $labels} (Html of AppEvent) {
   })
 }.
 
-core {settings of the workspace in App $app} (Html of AppEvent) {
+The {settings of the workspace in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $preferences → preferences.
   (preferences $theme) match [$none {Theme [$system nothing]}, $some {_}] → theme.
@@ -247,7 +247,7 @@ core {settings of the workspace in App $app} (Html of AppEvent) {
 }.
 
 # Where the files are, and the ways to have them in another place.
-core {settings of the data in App $app} (Html of AppEvent) {
+The {settings of the data in App $app} (Html of AppEvent) {
   app $labels → labels.
   part (labels $dataFolder) around [
     $p [$class "path"] (U8String of ((open one of ((app $device) $known)) $folder)),
@@ -258,7 +258,7 @@ core {settings of the data in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {settings of the notifications in App $app} (Html of AppEvent) {
+The {settings of the notifications in App $app} (Html of AppEvent) {
   app $labels → labels.
   ((app $device) $preferences) $isQuiet → isQuiet.
   $section [] [
@@ -267,7 +267,7 @@ core {settings of the notifications in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {settings of other sites in App $app} (Html of AppEvent) {
+The {settings of other sites in App $app} (Html of AppEvent) {
   app $labels → labels.
   ((app $device) $preferences) $isAlone → isAlone.
   group of [
@@ -279,7 +279,7 @@ core {settings of other sites in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {name of SettingsPage $page in Labels $labels} U8String {
+The {name of SettingsPage $page in Labels $labels} U8String {
   page match [
     $workspace {labels $workspace},
     $data {labels $manageData},
@@ -290,7 +290,7 @@ core {name of SettingsPage $page in Labels $labels} U8String {
 }.
 
 # One of the pages, with the list of all of them beside it (`settings_dialog.dart` of the original).
-core {settings of App $app at SettingsPage $page} (Html of AppEvent) {
+The {settings of App $app at SettingsPage $page} (Html of AppEvent) {
   app $labels → labels.
   sheet (labels $settings) in labels closed by (closing) as ["settings-window"] around [
     $nav [$class "settings-pages", $ariaLabel (labels $settings)] ([
@@ -331,7 +331,7 @@ core {settings of App $app at SettingsPage $page} (Html of AppEvent) {
 
 # --- Shortcuts ---
 
-core {name of ShortcutName $name in Labels $labels} U8String {
+The {name of ShortcutName $name in Labels $labels} U8String {
   name match [
     $search {labels $search},
     $settings {labels $settings},
@@ -371,7 +371,7 @@ core {name of ShortcutName $name in Labels $labels} U8String {
 # @contract shortcut-recorder
 Struct [$keys U8String, $label U8String, $asking U8String] → ShortcutRecorder.
 
-core {shortcut ShortcutName $name with Preferences $preferences in Labels $labels} (Item of AppEvent) {
+The {shortcut ShortcutName $name with Preferences $preferences in Labels $labels} (Item of AppEvent) {
   name of name in labels → title.
   keys of name in preferences → keys.
   shortcuts with the keys of name in preferences → others.
@@ -389,7 +389,7 @@ core {shortcut ShortcutName $name with Preferences $preferences in Labels $label
   ]
 }.
 
-core {shortcuts with U8String $search in App $app} (Html of AppEvent) {
+The {shortcuts with U8String $search in App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $device) $preferences → preferences.
   small letters of search → wanted.

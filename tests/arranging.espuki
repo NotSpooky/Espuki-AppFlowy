@@ -17,16 +17,16 @@ import "tools/sheet.espuki".
 
 import "../backend/table_editor.espuki" only [{main view of _}].
 
-core {text TextCondition $how U8String $value} Condition {Condition [$text [$how how, $value value]]}.
+The {text TextCondition $how U8String $value} Condition {Condition [$text [$how how, $value value]]}.
 
-core {number NumberCondition $how U8String $value} Condition {Condition [$number [$how how, $value value]]}.
+The {number NumberCondition $how U8String $value} Condition {Condition [$number [$how how, $value value]]}.
 
-core {date DateCondition $how U8String $value} Condition {Condition [$date [$how how, $value (day in value), $end nothing]]}.
+The {date DateCondition $how U8String $value} Condition {Condition [$date [$how how, $value (day in value), $end nothing]]}.
 
-core {options OptionCondition $how (List of OptionId) $value} Condition {Condition [$options [$how how, $value value]]}.
+The {options OptionCondition $how (List of OptionId) $value} Condition {Condition [$options [$how how, $value value]]}.
 
 # The names of the rows that some filters let pass, by the places of their fields.
-core {
+The {
   shown with (List of (Struct [$field NaturalNumber, $condition Condition])) $filters any Boolean $isAny
 } U8String {
   (original grid) with settings {
@@ -38,22 +38,22 @@ core {
   (rows shown in (main view of database) of database) in field 0 of database
 }.
 
-core {shown by NaturalNumber $place where Condition $condition} U8String {shown with [[$field place, $condition condition]] any false}.
+The {shown by NaturalNumber $place where Condition $condition} U8String {shown with [[$field place, $condition condition]] any false}.
 
-core {option NaturalNumber $place of (List of SelectOption) $options} OptionId {(options at place) $id}.
+The {option NaturalNumber $place of (List of SelectOption) $options} OptionId {(options at place) $id}.
 
 # The rows that a filter with other ones inside it lets pass.
-core {shown in groups by FilterGroup $group} U8String {
+The {shown in groups by FilterGroup $group} U8String {
   (original grid) with settings {_ with the filters group} → database.
   (rows shown in (main view of database) of database) in field 0 of database
 }.
 
-core {is checked} Filter {Filter [$field (field 5), $condition (Condition [$checkbox true])]}.
+The {is checked} Filter {Filter [$field (field 5), $condition (Condition [$checkbox true])]}.
 
 # Of `advanced_filter_test.rs`: rows that are checked, or that have a later day and a number.
-core {advanced filter with (List of FilterGroup) $inside} FilterGroup {FilterGroup [$isAny true, $filters [is checked], $groups inside]}.
+The {advanced filter with (List of FilterGroup) $inside} FilterGroup {FilterGroup [$isAny true, $filters [is checked], $groups inside]}.
 
-core {later with a number} FilterGroup {
+The {later with a number} FilterGroup {
   FilterGroup [
     $isAny false,
     $filters [
@@ -70,17 +70,17 @@ core {later with a number} FilterGroup {
   ]
 }.
 
-core {empty group} FilterGroup {FilterGroup [$isAny false, $filters [], $groups []]}.
+The {empty group} FilterGroup {FilterGroup [$isAny false, $filters [], $groups []]}.
 
 # The cells that a new row gets under a filter with others inside.
-core {cells of a new row under FilterGroup $group} U8String {
+The {cells of a new row under FilterGroup $group} U8String {
   (original grid) with settings {_ with the filters group} → database.
   # No row of the view passes, so the new one is the first.
   (cells that pass in ((main view of database) with [$rows []]) of database for a new (row 9)) map {U8String of ((_ $cell) match {_ $name})}; separated by ","
 }.
 
 # How many of seven rows a filter lets pass, when one of them has 75 minutes (`time_filter_test.rs`).
-core {count of times where NumberCondition $how U8String $value} U8String {
+The {count of times where NumberCondition $how U8String $value} U8String {
   database with [
     TestField [$name "Name", $kind (FieldKind [$text nothing])],
     TestField [$name "Time", $kind (FieldKind [$duration nothing])]
@@ -88,7 +88,7 @@ core {count of times where NumberCondition $how U8String $value} U8String {
   U8String of (length of (rows shown in (main view of database) of database))
 }.
 
-core {filter cases} (List of Case) {
+The {filter cases} (List of Case) {
   [
     it should "find empty texts" giving (shown by 0 where (text (TextCondition [$isEmpty nothing]) "")) as "",
     it should "find texts" giving (shown by 0 where (text (TextCondition [$isNotEmpty nothing]) "")) as "A,C,DA,AE,AE,CB",
@@ -146,7 +146,7 @@ core {filter cases} (List of Case) {
   ]
 }.
 
-core {
+The {
   sorted by (List of (Struct [$field NaturalNumber, $isDescending Boolean])) $sorts in field NaturalNumber $shown
 } U8String {
   (original grid) with settings {
@@ -157,7 +157,7 @@ core {
   (rows shown in (main view of database) of database) in field shown of database
 }.
 
-core {sort cases} (List of Case) {
+The {sort cases} (List of Case) {
   [
     it should "sort texts" giving (sorted by [[$field 0, $isDescending false]] in field 0) as "A,AE,AE,C,CB,DA,",
     it should "sort texts backwards with the empty ones last" giving (sorted by [[$field 0, $isDescending true]] in field 0) as "DA,CB,C,AE,AE,A,",
@@ -173,7 +173,7 @@ core {sort cases} (List of Case) {
   ]
 }.
 
-core {groups by NaturalNumber $place of Database $database on U8String $today} (List of Group) {
+The {groups by NaturalNumber $place of Database $database on U8String $today} (List of Group) {
   Grouping [
     $field (field place),
     $dates (DateGrouping [$relative nothing]),
@@ -184,7 +184,7 @@ core {groups by NaturalNumber $place of Database $database on U8String $today} (
   groups of (view $rows) by grouping in database at (day in today)!
 }.
 
-core {(List of Group) $groups with names in Database $database} U8String {
+The {(List of Group) $groups with names in Database $database} U8String {
   groups map {
     _ → group.
     [
@@ -200,12 +200,12 @@ core {(List of Group) $groups with names in Database $database} U8String {
   }; separated by "; "
 }.
 
-core {board by NaturalNumber $place} U8String {
+The {board by NaturalNumber $place} U8String {
   (groups by place of (original board) on "2026/12/24") with names in (original board)
 }.
 
 # group_by_date_test: rows of yesterday, today, a week later and half a month before.
-core {dated board} Database {
+The {dated board} Database {
   database with (original fields) and rows [
     "A||2022/03/14|||||",
     "B||2022/11/13|||||",
@@ -216,7 +216,7 @@ core {dated board} Database {
   ]
 }.
 
-core {group cases} (List of Case) {
+The {group cases} (List of Case) {
   [
     it should "group by one option" giving (board by 3) as "none: ; option: A,B; option: C,DA; option: AE",
     it should "group by several options" giving (board by 4) as "none: DA,AE; option: A,B,C; option: A,B; option: ",
@@ -227,12 +227,12 @@ core {group cases} (List of Case) {
   ]
 }.
 
-core {result Calculation $calculation in field NaturalNumber $place} U8String {
+The {result Calculation $calculation in field NaturalNumber $place} U8String {
   original grid → database.
   result of calculation for ((main view of database) $rows) in ((field (field place) of database)! $column) of database
 }.
 
-core {calculation cases} (List of Case) {
+The {calculation cases} (List of Case) {
   [
     it should "add numbers" giving (result (Calculation [$sum nothing]) in field 1) as "25.00",
     it should "find the smallest number" giving (result (Calculation [$min nothing]) in field 1) as "1.00",
@@ -245,7 +245,7 @@ core {calculation cases} (List of Case) {
   ]
 }.
 
-core {new cells under NaturalNumber $place where Condition $condition} U8String {
+The {new cells under NaturalNumber $place where Condition $condition} U8String {
   (original grid) with settings {_ with [$filters [Filter [$field (field place), $condition condition]]]} → database.
   (cells that pass in (main view of database) of database for a new (row 9)) map {
     _ → cell.
@@ -255,25 +255,25 @@ core {new cells under NaturalNumber $place where Condition $condition} U8String 
 }.
 
 # pre_fill_row_according_to_filter_test.rs
-core {
+The {
   name of the rows with files after (Block [$input ViewSettings, $result ViewSettings]) $change
 } U8String {
   (files grid) with settings change → database.
   (rows shown in (main view of database) of database) in field 0 of database
 }.
 
-core {with files Boolean $hasFiles} U8String {
+The {with files Boolean $hasFiles} U8String {
   name of the rows with files after {
     _ with [$filters [Filter [$field (field 1), $condition (Condition [$media hasFiles])]]]
   }
 }.
 
-core {files backwards Boolean $isDescending} U8String {
+The {files backwards Boolean $isDescending} U8String {
   name of the rows with files after {_ with [$sorts [Sort [$field (field 1), $isDescending isDescending]]]}
 }.
 
 # media_filter.rs and media_type_option.rs: a field for files only knows if a cell has some.
-core {files cases} (List of Case) {
+The {files cases} (List of Case) {
   [
     it should "find rows with files" giving (with files true) as "A,C",
     it should "find rows without files" giving (with files false) as "B,D",
@@ -282,7 +282,7 @@ core {files cases} (List of Case) {
   ]
 }.
 
-core {new row cases} (List of Case) {
+The {new row cases} (List of Case) {
   [
     it should "fill the text of a filter" giving (new cells under 0 where (text (TextCondition [$contains nothing]) "sample")) as "sample",
     it should "fill nothing without a text" giving (new cells under 0 where (text (TextCondition [$contains nothing]) "")) as "",
@@ -297,7 +297,7 @@ core {new row cases} (List of Case) {
   ]
 }.
 
-core {all cases} (List of Case) {
+The {all cases} (List of Case) {
   flattened [
     filter cases,
     sort cases,
@@ -308,4 +308,4 @@ core {all cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check (all cases)}.
+To {main} Nothing {check (all cases)}.

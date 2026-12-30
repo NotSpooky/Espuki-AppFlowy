@@ -10,14 +10,14 @@ import "tools/page_use.espuki" only [{app before any page}].
 
 import "../backend/workspace.espuki" only [{_ of _}].
 
-core {start} App {
+The {start} App {
   app before any page → app.
   # The first save of a workspace writes a whole file, which is flushed at once.
   (saving app at (moment 0)) $app
 }.
 
 # The app after some changes at some times, each one saved, and what the last one leaves to do.
-core {app changed at (List of Integer) $times} Step {
+The {app changed at (List of Integer) $times} Step {
   times fold from ((start) alone) {
     _ → step.
     step $item → time.
@@ -26,11 +26,11 @@ core {app changed at (List of Integer) $times} Step {
   }
 }.
 
-core {first page of App $app} PageId? {first of (((app $workspace) $pages) $top)}.
+The {first page of App $app} PageId? {first of (((app $workspace) $pages) $top)}.
 
-core {moment Integer $time} Moment {(moment of time)!}.
+The {moment Integer $time} Moment {(moment of time)!}.
 
-core {name of Task $task} U8String {
+The {name of Task $task} U8String {
   task match [
     $flush {["flush", U8String of (length of _)] separated by " "},
     $flushLater {"later"},
@@ -60,21 +60,21 @@ core {name of Task $task} U8String {
   ]
 }.
 
-core {tasks of Step $step} U8String {(step $before) followed by (step $after); map {name of _}; separated by ", "}.
+The {tasks of Step $step} U8String {(step $before) followed by (step $after); map {name of _}; separated by ", "}.
 
-core {timer at Integer $now after (List of Integer) $times} U8String {
+The {timer at Integer $now after (List of Integer) $times} U8String {
   tasks of (((app changed at times) $app) after (AppEvent [$flushed nothing]) at (moment now))
 }.
 
 # The app after an event of a person, a second after the start.
-core {App $app with the event AppEvent $event} App {(app after event at (moment 1000)) $app}.
+The {App $app with the event AppEvent $event} App {(app after event at (moment 1000)) $app}.
 
-core {app that cannot save} App {
+The {app that cannot save} App {
   start → app.
   (app with the event (AppEvent [$trashed ((first page of app)!)])) after a save that failed because "The disk is full."
 }.
 
-core {name of the locked page after a person renames it} U8String {
+The {name of the locked page after a person renames it} U8String {
   start → app.
   (first page of app)! → page.
   app with the event (AppEvent [$locked page]) → locked.
@@ -82,7 +82,7 @@ core {name of the locked page after a person renames it} U8String {
   ((page of (renamed $workspace))! $content) $name
 }.
 
-core {cases} (List of Case) {
+The {cases} (List of Case) {
   [
     it should "wait after the first line" giving (tasks of (app changed at [1000])) as "later",
     it should "not wait twice for two lines" giving (tasks of (app changed at [1000, 1100])) as "",
@@ -98,4 +98,4 @@ core {cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check cases}.
+To {main} Nothing {check cases}.

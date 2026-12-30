@@ -19,7 +19,7 @@ import "optionals" only [{_ has a value}, {values in _}].
 
 import "texts.espuki" only [{_ is a digit}].
 
-core {day number Integer $number} Day {
+The {day number Integer $number} Day {
   (Day of number) match [$value {_}, $overflow {Day of 4000000}, $underflow {Day of -4000000}]
 }.
 
@@ -40,7 +40,7 @@ Struct [
 ] → Moment.
 
 # The moment of some milliseconds that come from outside, or nothing for ones that no clock shows.
-core {moment of Integer $milliseconds} Moment? {
+The {moment of Integer $milliseconds} Moment? {
   ((Bounded [$minimum -345000000000000, $maximum 345000000000000]) of milliseconds) match [
     [$overflow, $underflow] {nothing},
     $value {Moment [$milliseconds _, $offset 0]}
@@ -53,24 +53,24 @@ Bounded [$minimum -6000000000, $maximum 6000000000] → ClockMinute.
 # --- Days ---
 
 # The number of a day with its range, so the compiler knows that no sum with it is too large.
-core {number of Day $day} (Bounded [$minimum -4000000, $maximum 4000000]) {((Bounded [$minimum -4000000, $maximum 4000000]) of (Integer of day))!}.
+The {number of Day $day} (Bounded [$minimum -4000000, $maximum 4000000]) {((Bounded [$minimum -4000000, $maximum 4000000]) of (Integer of day))!}.
 
 # The quotient that is not more than the exact one, also for negative numbers.
-core {Integer $number shared by Integer $divisor} Integer {
+The {Integer $number shared by Integer $divisor} Integer {
   (number divided by divisor)! → quotient.
   ((remainder of number divided by divisor) less than 0) match [$true {(quotient minus 1)!}, $false {quotient}]
 }.
 
-core {what is left of Integer $number shared by Integer $divisor} Integer {(number minus ((number shared by divisor) times divisor)!)!}.
+The {what is left of Integer $number shared by Integer $divisor} Integer {(number minus ((number shared by divisor) times divisor)!)!}.
 
 # How many days are before a year of an era, which has 400 years.
-core {days before the year Integer $year of an era} Integer {(((year times 365)! plus (year divided by 4)!)! minus (year divided by 100)!)!}.
+The {days before the year Integer $year of an era} Integer {(((year times 365)! plus (year divided by 4)!)! minus (year divided by 100)!)!}.
 
 # How many days are before a month of a year that starts in March.
-core {days before the month Integer $sinceMarch} Integer {(((153 times sinceMarch)! plus 2)! divided by 5)!}.
+The {days before the month Integer $sinceMarch} Integer {(((153 times sinceMarch)! plus 2)! divided by 5)!}.
 
 # The day of a date, counting years from March, so that the day that some years have more is the last one.
-core {day of CalendarDay $date} Day {
+The {day of CalendarDay $date} Day {
   Integer of (date $month) → month.
   (month at most 2) match [$true {((date $year) minus 1)!}, $false {date $year}] → year.
   (month at most 2) match [$true {(month plus 9)!}, $false {(month minus 3)!}] → sinceMarch.
@@ -81,7 +81,7 @@ core {day of CalendarDay $date} Day {
   day number ((((era times 146097)! plus before)! plus inYear)! minus 719469)!
 }.
 
-core {date of Day $day} CalendarDay {
+The {date of Day $day} CalendarDay {
   ((Integer of day) plus 719468)! → days.
   days shared by 146097 → era.
   (days minus (era times 146097)!)! → inEra.
@@ -100,7 +100,7 @@ core {date of Day $day} CalendarDay {
 }.
 
 # The day with some numbers, if the calendar has it: 30 February does not exist.
-core {day Integer $day of month Integer $month of year Integer $year} Day? {
+The {day Integer $day of month Integer $month of year Integer $year} Day? {
   (((month at least 1) and (month at most 12)) and ((day at least 1) and (day at most 31))) and ((year at least 0) and (year at most 9999)) → isNear.
   isNear match [
     $false {nothing},
@@ -116,28 +116,28 @@ core {day Integer $day of month Integer $month of year Integer $year} Day? {
   ]
 }.
 
-core {Day $day moved by Integer $count} Day {
+The {Day $day moved by Integer $count} Day {
   ((Integer of day) plus count) match [[$overflow, $underflow] {day}, $value {day number _}]
 }.
 
-core {days from Day $first to Day $second} Integer {((Integer of second) minus (Integer of first))!}.
+The {days from Day $first to Day $second} Integer {((Integer of second) minus (Integer of first))!}.
 
 # 0 is Monday.
-core {weekday of Day $day} Integer {what is left of ((Integer of day) plus 3)! shared by 7}.
+The {weekday of Day $day} Integer {what is left of ((Integer of day) plus 3)! shared by 7}.
 
-core {first day of the month of Day $day} Day {day of ((date of day) with [$day 1])}.
+The {first day of the month of Day $day} Day {day of ((date of day) with [$day 1])}.
 
-core {first day of the year of Day $day} Day {day of ((date of day) with [$day 1, $month 1])}.
+The {first day of the year of Day $day} Day {day of ((date of day) with [$day 1, $month 1])}.
 
-core {first day of the week of Day $day} Day {day moved by (0 minus (weekday of day))!}.
+The {first day of the week of Day $day} Day {day moved by (0 minus (weekday of day))!}.
 
 # --- Instants ---
 
-core {minutes on the clock of Moment $moment} Integer {((moment $milliseconds) shared by 60000) plus (moment $offset); _!}.
+The {minutes on the clock of Moment $moment} Integer {((moment $milliseconds) shared by 60000) plus (moment $offset); _!}.
 
-core {day of Moment $moment} Day {day number ((minutes on the clock of moment) shared by 1440)}.
+The {day of Moment $moment} Day {day number ((minutes on the clock of moment) shared by 1440)}.
 
-core {time of Moment $moment} ClockTime {
+The {time of Moment $moment} ClockTime {
   (ClockTime of (what is left of (minutes on the clock of moment) shared by 1440))!
 }.
 
@@ -160,7 +160,7 @@ Sum [
 
 Sum [$hours24 Nothing, $hours12 Nothing] → TimeFormat.
 
-core {Integer $number with NaturalNumber $count digits} U8String {
+The {Integer $number with NaturalNumber $count digits} U8String {
   U8String of number → digits.
   length of digits → length.
   (length at least count) match [
@@ -171,7 +171,7 @@ core {Integer $number with NaturalNumber $count digits} U8String {
   ]
 }.
 
-core {month names} (List of U8String) {
+The {month names} (List of U8String) {
   [
     "January",
     "February",
@@ -188,17 +188,17 @@ core {month names} (List of U8String) {
   ]
 }.
 
-core {name of the month of CalendarDay $date} U8String {(month names) at (NaturalNumber of ((Integer of (date $month)) minus 1)!)!}.
+The {name of the month of CalendarDay $date} U8String {(month names) at (NaturalNumber of ((Integer of (date $month)) minus 1)!)!}.
 
-core {first three letters of U8String $name} U8String {U8String of (first 3 of ((List of Char) of name))}.
+The {first three letters of U8String $name} U8String {U8String of (first 3 of ((List of Char) of name))}.
 
-core {Day $day as DateFormat $format} U8String {
+The {Day $day as DateFormat $format} U8String {
   name of the month of (date of day) → name.
   day as format with (first three letters of name) or name for its month
 }.
 
 # The same with the names of a language. The order of the parts is the one of the format, as in the original.
-core {
+The {
   Day $day as DateFormat $format with U8String $short or U8String $name for its month
 } U8String {
   date of day → date.
@@ -216,7 +216,7 @@ core {
   ]
 }.
 
-core {ClockTime $time as TimeFormat $format} U8String {
+The {ClockTime $time as TimeFormat $format} U8String {
   Integer of time → minutes.
   (minutes divided by 60)! → hour.
   (remainder of minutes divided by 60) with 2 digits → minute.
@@ -233,14 +233,14 @@ core {ClockTime $time as TimeFormat $format} U8String {
 
 # --- From text ---
 
-core {number in U8String $digits of at most NaturalNumber $count digits} Integer? {
+The {number in U8String $digits of at most NaturalNumber $count digits} Integer? {
   (List of Char) of digits → letters.
   (((length of letters) at least 1) and ((length of letters) at most count)) and (letters all {_ is a digit}) → isNumber.
   isNumber match [$true {Integer from digits}, $false {nothing}]
 }.
 
 # The day in three numbers of a text, whose places in the text are the ones of the year, the month and the day.
-core {
+The {
   day in U8String $text between U8String $sign with year at NaturalNumber $year and month at NaturalNumber $month and day at NaturalNumber $day
 } Day? {
   text split by sign → parts.
@@ -257,10 +257,10 @@ core {
 }.
 
 # The English names of the months, first the whole ones and then the short ones.
-core {all month names} (List of U8String) {(month names) followed by ((month names) map {first three letters of _})}.
+The {all month names} (List of U8String) {(month names) followed by ((month names) map {first three letters of _})}.
 
 # The day in a text such as `March 14, 2022` or `Mar 14, 2022`. The names are the ones of twelve months, one or more times.
-core {
+The {
   day after the name of a month in U8String $text among (List of U8String) $names
 } Day? {
   assert ((remainder of (length of names) divided by 12) equals 0) because "Each language gives the names of twelve months.".
@@ -288,7 +288,7 @@ core {
 }.
 
 # The day that a text says, in the order in which the original tries its forms: `3/4/2022` is 4 March.
-core {day in U8String $text} Day? {
+The {day in U8String $text} Day? {
   first of (values in [
     day in text between "-" with year at 0 and month at 1 and day at 2,
     day in text between "/" with year at 0 and month at 1 and day at 2,
@@ -300,7 +300,7 @@ core {day in U8String $text} Day? {
 
 # The day that a person writes, which can be in the form that the app shows: `3/4/2022` is 3 April where the day goes first. The
 # case of the names does not matter, and `26` is the year 2026.
-core {
+The {
   day written as U8String $text for DateFormat $format among (List of U8String) $names
 } Day? {
   lowercase of (trimmed text) → letters.
@@ -327,7 +327,7 @@ core {
 }.
 
 # The time in a text such as `18:05` or `06:05 PM`.
-core {time in U8String $text} ClockTime? {
+The {time in U8String $text} ClockTime? {
   (text split by " ") without the empty ones → words.
   ((length of words) at least 1) match [$true {(words at 0) split by ":"}, $false {[]}] → parts.
   ((length of words) equals 2) match [$true {words at 1}, $false {""}] → half.
@@ -356,7 +356,7 @@ core {time in U8String $text} ClockTime? {
 }.
 
 # The time that a person writes, also in a short form: `1805`, `6:05pm`, `18.05` or only `18`.
-core {time written as U8String $text} ClockTime? {
+The {time written as U8String $text} ClockTime? {
   ((lowercase of text) with " " replaced by "") with "." replaced by ":" → letters.
   first of ["am", "pm"] where {letters ends with _} → half.
   (List of Char) of letters → all.

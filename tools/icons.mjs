@@ -64,7 +64,7 @@ await writeFile(at('backend/icon_names.espuki'), `# The names of the icons and t
 # Streamline (https://www.streamlinehq.com), with the license CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 
 # A line for each group: its name, and its icons with their words.
-core {icon lines} U8String {
+The {icon lines} U8String {
   "${lines.join('\\n')}"
 }.
 `);

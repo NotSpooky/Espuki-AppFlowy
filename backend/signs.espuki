@@ -25,7 +25,7 @@ import "html:widgets.espuki" only [{widget _ showing _}].
 import "html:html.espuki".
 
 # @contract signs
-core {drawn signs} (List of U8String) {
+The {drawn signs} (List of U8String) {
   [
     "⋯",
     "⋮",
@@ -160,7 +160,7 @@ core {drawn signs} (List of U8String) {
 }.
 
 # A sign, or a short text such as `H1` that has no drawing.
-core {drawing of U8String $sign} (Html of Never) {
+The {drawing of U8String $sign} (Html of Never) {
   ((drawn signs) contains sign) match [
     $true {$span [$class "sign", $dataSign sign, $ariaHidden true] []},
     $false {$span [$ariaHidden true] sign}
@@ -168,11 +168,11 @@ core {drawing of U8String $sign} (Html of Never) {
 }.
 
 # What is drawn already.
-core {drawing of (Html of Never) $shown} (Html of Never) {shown}.
+The {drawing of (Html of Never) $shown} (Html of Never) {shown}.
 
-core {drawing of Icon $icon} (Html of Never) {icon match [$sign {drawing of _}, $chosen {drawing of _}]}.
+The {drawing of Icon $icon} (Html of Never) {icon match [$sign {drawing of _}, $chosen {drawing of _}]}.
 
-core {drawing of ChosenIcon $icon} (Html of Never) {
+The {drawing of ChosenIcon $icon} (Html of Never) {
   icon match [
     $emoji {$span [$ariaHidden true] _},
     $drawn {drawing of _},
@@ -183,11 +183,11 @@ core {drawing of ChosenIcon $icon} (Html of Never) {
 }.
 
 # An icon of the set (`ui/icons.svg`), in the color of the text around it.
-core {drawing of the icon IconName $name} (Html of Never) {
+The {drawing of the icon IconName $name} (Html of Never) {
   $svg [$class "set-icon", $viewBox "0 0 14 14", $ariaHidden true] [$use [$href (url (["/icons.svg#", U8String of name] separated by ""))] []]
 }.
 
-core {drawing of DrawnIcon $icon} (Html of Never) {
+The {drawing of DrawnIcon $icon} (Html of Never) {
   (icon $color) match [
     $none {drawing of the icon (icon $name)},
     $some {$span [$style [$color (U8String of _)]] [drawing of the icon (icon $name)]}
@@ -196,7 +196,7 @@ core {drawing of DrawnIcon $icon} (Html of Never) {
 
 # The color of a space is a strong one, and the sign on it has the color of the page. A space that got its color by a name has the one
 # with that name in `ui/look.css`.
-core {background of a space with BackgroundColor $color} U8String {
+The {background of a space with BackgroundColor $color} U8String {
   ($own in color) match [
     $some {U8String of _},
     $none {["var(--tile-", word of color, ")"] separated by ""}
@@ -204,7 +204,7 @@ core {background of a space with BackgroundColor $color} U8String {
 }.
 
 # The icon of a space on its color, as in the original. An icon of the set with a color of its own gives it to the space.
-core {space sign of ChosenIcon $icon on U8String $background} (Html of Never) {
+The {space sign of ChosenIcon $icon on U8String $background} (Html of Never) {
   ($drawn in icon) match [
     $none {$span [$class "space-sign", $style [$background background]] [drawing of icon]},
     $some {
@@ -217,7 +217,7 @@ core {space sign of ChosenIcon $icon on U8String $background} (Html of Never) {
 }.
 
 # What stands for a page beside its name.
-core {picture of Page $page} (Html of Never) {
+The {picture of Page $page} (Html of Never) {
   ($space in (page $kind)) match [
     $none {drawing of (icon of page)},
     $some {
@@ -227,7 +227,7 @@ core {picture of Page $page} (Html of Never) {
   ]
 }.
 
-core {icon and name of Page $page in Labels $labels} (Html of Never) {
+The {icon and name of Page $page in Labels $labels} (Html of Never) {
   group of [
     $span [$class "page-icon"] [picture of page],
     $span [$class "page-text"] (name of page in labels)
@@ -236,7 +236,7 @@ core {icon and name of Page $page in Labels $labels} (Html of Never) {
 
 # The icon of a workspace, or the first letter of its name in one of eight pairs of colors, the same one each time
 # (`color_generator.dart` of the original).
-core {workspace sign of U8String? $icon named U8String $name} (Html of Never) {
+The {workspace sign of U8String? $icon named U8String $name} (Html of Never) {
   icon match [
     $some {$span [$class "workspace-sign", $ariaHidden true] _},
     $none {
@@ -273,8 +273,8 @@ Struct [
   $close U8String
 ] → ViewerWords.
 
-core {viewer words in Labels $labels} ViewerWords {ViewerWords with the fields of labels}.
+The {viewer words in Labels $labels} ViewerWords {ViewerWords with the fields of labels}.
 
-core {FileName $file shown or U8String $missing} PictureWidget {
+The {FileName $file shown or U8String $missing} PictureWidget {
   PictureWidget [$file file, $missing missing, $opening nothing, $viewer nothing]
 }.

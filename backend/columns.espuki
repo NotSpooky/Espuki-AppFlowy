@@ -40,10 +40,10 @@ Struct [$day Day, $time ClockTime?] → DateSpot.
 # The reminder is about the start.
 Struct [$start DateSpot, $end DateSpot?, $reminder ReminderChoice?] → DateCell.
 
-core {only DateSpot $spot} DateCell {DateCell [$start spot, $end nothing, $reminder nothing]}.
+The {only DateSpot $spot} DateCell {DateCell [$start spot, $end nothing, $reminder nothing]}.
 
 # The place of a date in time, for an order. A day without a time goes before its times.
-core {minutes of DateSpot $spot} Integer {
+The {minutes of DateSpot $spot} Integer {
   (((Integer of (spot $day)) times 1440)! plus ((spot $time) match [$none {0}, $some {Integer of _}]))!
 }.
 
@@ -91,7 +91,7 @@ Sum [
 
 # --- Columns ---
 
-core {ColumnOf Type $settings and Type $cell} Type {Struct [$settings settings, $cells (Map [$key RowId, $value cell])]}.
+The {ColumnOf Type $settings and Type $cell} Type {Struct [$settings settings, $cells (Map [$key RowId, $value cell])]}.
 
 Sum [
   $text (ColumnOf Nothing and U8String),
@@ -130,11 +130,11 @@ Sum [
 ] → FieldKind.
 
 # How a new field shows its dates.
-core {first shape of dates} DateShape {
+The {first shape of dates} DateShape {
   DateShape [$date (DateFormat [$friendly nothing]), $time (TimeFormat [$hours24 nothing])]
 }.
 
-core {shape of the dates of FieldKind $kind} DateShape {
+The {shape of the dates of FieldKind $kind} DateShape {
   kind match [
     $date {_},
     [$created, $modified] {_ $shape},
@@ -155,23 +155,23 @@ core {shape of the dates of FieldKind $kind} DateShape {
 }.
 
 # The value of a sum when it has a variant with a name.
-core {part Symbol $wanted of (Type $sum) $value as Type $part} part? {
+The {part Symbol $wanted of (Type $sum) $value as Type $part} part? {
   value match {
     _ → variant.
     ((variant $name) equals wanted) match [$true {(part?) [$some (variant $value)]}, $false {(part?) of nothing}]
   }
 }.
 
-core {kind of Column $column} FieldKind {
+The {kind of Column $column} FieldKind {
   column match {
     _ → variant.
     FieldKind [(variant $name) ((variant $value) $settings)]
   }
 }.
 
-core {empty column of Type $cell with (Type $settings) $given} (ColumnOf settings and cell) {(ColumnOf settings and cell) [$settings given, $cells []]}.
+The {empty column of Type $cell with (Type $settings) $given} (ColumnOf settings and cell) {(ColumnOf settings and cell) [$settings given, $cells []]}.
 
-core {empty column for FieldKind $kind} Column {
+The {empty column for FieldKind $kind} Column {
   kind match [
     $text {Column [$text (empty column of U8String with nothing)]},
     $number {Column [$number (empty column of Amount with _)]},
@@ -190,12 +190,12 @@ core {empty column for FieldKind $kind} Column {
   ]
 }.
 
-core {name of kind FieldKind $kind} U8String {kind match {U8String of (_ $name)}}.
+The {name of kind FieldKind $kind} U8String {kind match {U8String of (_ $name)}}.
 
-core {Column $column has the kind of FieldKind $kind} Boolean {(name of kind (kind of column)) equals (name of kind kind)}.
+The {Column $column has the kind of FieldKind $kind} Boolean {(name of kind (kind of column)) equals (name of kind kind)}.
 
 # The cell of a row under the name of its kind. A rollup and the times that a row knows have no cells.
-core {
+The {
   cell under Symbol $name of RowId $row in (ColumnOf (Type $settings) and (Type $cell)) $column
 } Cell? {
   (["created", "modified", "rollup"] contains (U8String of name)) match [
@@ -205,7 +205,7 @@ core {
 }.
 
 # The cell of a row, if it has something.
-core {cell of RowId $row in Column $column} Cell? {
+The {cell of RowId $row in Column $column} Cell? {
   column match {
     _ → variant.
     cell under (variant $name) of row in (variant $value)
@@ -214,17 +214,17 @@ core {cell of RowId $row in Column $column} Cell? {
 
 # What the cell of a row has when its column has a kind, as in `$date cell of row in column`. A new kind does not stop the code that
 # uses it, so a `match` is better when each kind needs a decision.
-core {Symbol $kind cell of RowId $row in Column $column} (type of kind in Cell)? {(kind in column) match [$none {nothing}, $some {(_ $cells) at row}]}.
+The {Symbol $kind cell of RowId $row in Column $column} (type of kind in Cell)? {(kind in column) match [$none {nothing}, $some {(_ $cells) at row}]}.
 
 # The same for a cell that code already has.
-core {Symbol $kind part of Cell? $cell} (type of kind in Cell)? {cell match [$none {nothing}, $some {kind in _}]}.
+The {Symbol $kind part of Cell? $cell} (type of kind in Cell)? {cell match [$none {nothing}, $some {kind in _}]}.
 
 # The cell with a list, since a cell with an empty one is not there.
-core {cell Symbol $kind with (List of (Type $item)) $items} Cell? {
+The {cell Symbol $kind with (List of (Type $item)) $items} Cell? {
   ((length of items) equals 0) match [$true {nothing}, $false {Cell [kind items]}]
 }.
 
-core {
+The {
   (ColumnOf (Type $settings) and (Type $cell)) $column with (cell?) $given at RowId $row
 } (ColumnOf settings and cell) {
   column with [
@@ -232,14 +232,14 @@ core {
   ]
 }.
 
-core {
+The {
   (ColumnOf (Type $settings) and (Type $cell)) $column with the Symbol $name in Cell $given at RowId $row
 } (ColumnOf settings and cell)? {
   (part name of given as cell) match [$none {nothing}, $some {column with _ at row}]
 }.
 
 # The column with another cell for a row, or nothing when the cell has another type than the column.
-core {Column $column having Cell? $cell for RowId $row} Column? {
+The {Column $column having Cell? $cell for RowId $row} Column? {
   column match {
     _ → variant.
     cell match [
@@ -257,7 +257,7 @@ core {Column $column having Cell? $cell for RowId $row} Column? {
 }.
 
 # An empty column with what a function gives for each row.
-core {
+The {
   Column $empty with the cells of (List of RowId) $rows from (Block [$input RowId, $result Cell?]) $give
 } Column {
   rows fold from empty {
@@ -266,14 +266,14 @@ core {
   }
 }.
 
-core {
+The {
   (ColumnOf (Type $settings) and (Type $cell)) $column with the settings Symbol $name of FieldKind $kind
 } (ColumnOf settings and cell)? {
   (part name of kind as settings) match [$none {nothing}, $some {column with [$settings _]}]
 }.
 
 # The column with other settings, or nothing when they are the ones of another kind.
-core {Column $column with the settings of FieldKind $kind} Column? {
+The {Column $column with the settings of FieldKind $kind} Column? {
   column match {
     _ → variant.
     ((variant $value) with the settings (variant $name) of kind) match [
@@ -283,4 +283,4 @@ core {Column $column with the settings of FieldKind $kind} Column? {
   }
 }.
 
-core {files of RowId $row in Column $column} (List of Attachment) {($media cell of row in column) or []}.
+The {files of RowId $row in Column $column} (List of Attachment) {($media cell of row in column) or []}.

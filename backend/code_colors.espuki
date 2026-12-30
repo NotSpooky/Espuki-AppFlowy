@@ -55,7 +55,7 @@ Struct [$regions (List of OpenRegion)] → OpenCode.
 Struct [$parts (List of CodePart), $open OpenCode] → ColoredLine.
 
 # What is open before the first line.
-core {nothing open} OpenCode {OpenCode [$regions []]}.
+The {nothing open} OpenCode {OpenCode [$regions []]}.
 
 # --- From places to parts ---
 
@@ -64,7 +64,7 @@ Struct [$length NaturalNumber, $kind CodeKind] → CodeMark.
 Struct [$left (List of Char), $parts (List of CodePart)] → CodeCutting.
 
 # The letters as parts with the lengths and the kinds of the marks. What is left after the last mark has no color.
-core {(List of Char) $letters cut at (List of CodeMark) $marks} (List of CodePart) {
+The {(List of Char) $letters cut at (List of CodeMark) $marks} (List of CodePart) {
   marks fold from (CodeCutting [$left letters, $parts []]) {
     _ → step.
     (step $accumulated) $left → left.
@@ -87,31 +87,31 @@ core {(List of Char) $letters cut at (List of CodeMark) $marks} (List of CodePar
 # --- Letters by their numbers in Unicode ---
 
 # What stands for a letter after the end of a line. Unicode has no letter with this number.
-core {beyond} NaturalNumber {1114112}.
+The {beyond} NaturalNumber {1114112}.
 
-core {code at NaturalNumber $position in (List of Char) $letters} NaturalNumber {
+The {code at NaturalNumber $position in (List of Char) $letters} NaturalNumber {
   (position less than (length of letters)) match [$true {NaturalNumber of (letters at position)}, $false {beyond}]
 }.
 
-core {NaturalNumber $code is a space} Boolean {code at most 32}.
+The {NaturalNumber $code is a space} Boolean {code at most 32}.
 
-core {NaturalNumber $code is a digit} Boolean {(code at least 48) and (code at most 57)}.
+The {NaturalNumber $code is a digit} Boolean {(code at least 48) and (code at most 57)}.
 
-core {NaturalNumber $code is a capital} Boolean {(code at least 65) and (code at most 90)}.
+The {NaturalNumber $code is a capital} Boolean {(code at least 65) and (code at most 90)}.
 
-core {NaturalNumber $code is a small letter} Boolean {(code at least 97) and (code at most 122)}.
+The {NaturalNumber $code is a small letter} Boolean {(code at least 97) and (code at most 122)}.
 
-core {NaturalNumber $code is in a word} Boolean {
+The {NaturalNumber $code is in a word} Boolean {
   ((code is a capital) or (code is a small letter)) or (((code is a digit) or (code equals 95)) or ((code at least 128) and (code less than beyond)))
 }.
 
 # Whether a letter has a place in a list with a place for each slot.
-core {(List of Boolean) $places have NaturalNumber $code} Boolean {
+The {(List of Boolean) $places have NaturalNumber $code} Boolean {
   slot of code → place.
   ((code less than beyond) and (place less than (length of places))) and (places at place)
 }.
 
-core {
+The {
   (List of Char) $wanted from NaturalNumber $done is at NaturalNumber $position in (List of Char) $letters
 } Boolean {
   (done less than (length of wanted)) match [
@@ -125,28 +125,28 @@ core {
   ]
 }.
 
-core {
+The {
   (List of Char) $wanted is at NaturalNumber $position in (List of Char) $letters
 } Boolean {wanted from 0 is at position in letters}.
 
-core {after spaces from NaturalNumber $position in (List of Char) $letters} NaturalNumber {
+The {after spaces from NaturalNumber $position in (List of Char) $letters} NaturalNumber {
   ((code at position in letters) is a space) match [$true {after spaces from (position plus 1)! in letters}, $false {position}]
 }.
 
 # The first position from another one whose letter has no place.
-core {
+The {
   after (List of Boolean) $places from NaturalNumber $position in (List of Char) $letters
 } NaturalNumber {
   (places have (code at position in letters)) match [$true {after places from (position plus 1)! in letters}, $false {position}]
 }.
 
-core {
+The {
   after NaturalNumber $code from NaturalNumber $position in (List of Char) $letters
 } NaturalNumber {
   ((code at position in letters) equals code) match [$true {after code from (position plus 1)! in letters}, $false {position}]
 }.
 
-core {
+The {
   letters from NaturalNumber $start until NaturalNumber $end in (List of Char) $letters
 } (List of Char) {
   (start less than end) match [$true {first (end minus start)! of (letters without first start)}, $false {[]}]
@@ -217,18 +217,18 @@ Sum [
 Struct [$end NaturalNumber, $kind CodeKind, $context CodeContext?, $change CodeChange] → CodeStep.
 
 # Regions inside of others count until this many. In deeper ones, only the sign gets a color.
-core {most regions} NaturalNumber {24}.
+The {most regions} NaturalNumber {24}.
 
-core {code table U8String $name} CodeTable {((code tables) at name) match [$none {table of (only [] in plain)}, $some {_}]}.
+The {code table U8String $name} CodeTable {((code tables) at name) match [$none {table of (only [] in plain)}, $some {_}]}.
 
-core {CodeKind $kind is a value} Boolean {
+The {CodeKind $kind is a value} Boolean {
   kind match [
     [$plain, $keyword, $operator, $comment, $added, $removed] {false},
     [$type, $constant, $number, $text, $function, $property] {true}
   ]
 }.
 
-core {anchor of CodeMarks $marks} CodeAnchor {
+The {anchor of CodeMarks $marks} CodeAnchor {
   CodeAnchor [
     $position (marks $position),
     $done (length of (marks $done)),
@@ -237,7 +237,7 @@ core {anchor of CodeMarks $marks} CodeAnchor {
   ]
 }.
 
-core {letters until NaturalNumber $end as CodeKind $kind} CodeStep {
+The {letters until NaturalNumber $end as CodeKind $kind} CodeStep {
   CodeStep [
     $end end,
     $kind kind,
@@ -247,7 +247,7 @@ core {letters until NaturalNumber $end as CodeKind $kind} CodeStep {
 }.
 
 # A name, a number or a sign until a position.
-core {token until NaturalNumber $end as CodeKind $kind before CodeKind $next} CodeStep {
+The {token until NaturalNumber $end as CodeKind $kind before CodeKind $next} CodeStep {
   CodeStep [
     $end end,
     $kind kind,
@@ -256,11 +256,11 @@ core {token until NaturalNumber $end as CodeKind $kind before CodeKind $next} Co
   ]
 }.
 
-core {CodeStep $step with CodeChange $change} CodeStep {step with [$change change]}.
+The {CodeStep $step with CodeChange $change} CodeStep {step with [$change change]}.
 
 # --- Signs before and after ---
 
-core {
+The {
   CodeFollowing $following is from NaturalNumber $position in (List of Char) $letters
 } Boolean {
   code at position in letters → code.
@@ -274,11 +274,11 @@ core {
 }.
 
 # A space, or one of `( , ; [ {`.
-core {NaturalNumber $code is before a word} Boolean {
+The {NaturalNumber $code is before a word} Boolean {
   (code is a space) or (((List of NaturalNumber) of [40, 44, 59, 91, 123]) contains code)
 }.
 
-core {
+The {
   CodePlace $place is at the position of CodeReading $reading in (List of Char) $letters
 } Boolean {
   (reading $marks) $position → position.
@@ -294,7 +294,7 @@ core {
 }.
 
 # The sign after a name or a text that ends at a position, if it says what they are.
-core {
+The {
   follower from (List of CodeFollower) $followers at NaturalNumber $end in (List of Char) $letters
 } CodeFollower? {
   first of followers where {
@@ -308,7 +308,7 @@ core {
 # --- Regions ---
 
 # The end of the innermost region, which is at the position.
-core {end of the region of CodeReading $reading in (List of Char) $letters} CodeStep {
+The {end of the region of CodeReading $reading in (List of Char) $letters} CodeStep {
   (reading $marks) $position → position.
   (reading $level) $open → open.
   (open $region) $signs → kind.
@@ -345,7 +345,7 @@ core {end of the region of CodeReading $reading in (List of Char) $letters} Code
 }.
 
 # The end of the innermost region, or a sign inside it that needs an end or is one, if one of them is at the position.
-core {step at an end of CodeReading $reading in (List of Char) $letters} CodeStep? {
+The {step at an end of CodeReading $reading in (List of Char) $letters} CodeStep? {
   (reading $marks) $position → position.
   reading $level → level.
   level $open → open.
@@ -378,7 +378,7 @@ core {step at an end of CodeReading $reading in (List of Char) $letters} CodeSte
 }.
 
 # The first position from another one with a space, a comma, a colon or a bracket.
-core {place after a word from NaturalNumber $position in (List of Char) $letters} NaturalNumber {
+The {place after a word from NaturalNumber $position in (List of Char) $letters} NaturalNumber {
   code at position in letters → code.
   (((code is a space) or (code equals beyond)) or (((List of NaturalNumber) of [40, 44, 58, 123, 125]) contains code)) match [
     $true {position},
@@ -386,13 +386,13 @@ core {place after a word from NaturalNumber $position in (List of Char) $letters
   ]
 }.
 
-core {word from NaturalNumber $position in (List of Char) $letters} U8String {
+The {word from NaturalNumber $position in (List of Char) $letters} U8String {
   after spaces from position in letters → start.
   U8String of (letters from start until (place after a word from start in letters) in letters)
 }.
 
 # What a region repeats in its end, from a position, or nothing when the letters there are no start of it.
-core {
+The {
   capture of CodeRegion $region from NaturalNumber $position in (List of Char) $letters with (List of Boolean) $names
 } (List of Char)? {
   (region $capture) match [
@@ -404,7 +404,7 @@ core {
   (isThere and ((region $opening) is at end in letters)) match [$true {letters from position until end in letters}, $false {nothing}]
 }.
 
-core {
+The {
   start of CodeRegion $region of CodeRule $rule after NaturalNumber $after for CodeReading $reading in (List of Char) $letters
 } CodeStep? {
   ((length of (reading $outer)) plus (length of (reading $below)))! less than (most regions) → hasRoom.
@@ -448,7 +448,7 @@ core {
 
 # --- Rules ---
 
-core {
+The {
   step of CodeRule $rule after NaturalNumber $after for CodeReading $reading in (List of Char) $letters
 } CodeStep? {
   (rule $effect) match [
@@ -495,7 +495,7 @@ core {
 }.
 
 # The step of the first rule that fits, from an index.
-core {
+The {
   step of a rule in (List of CodeRule) $rules from NaturalNumber $index for CodeReading $reading in (List of Char) $letters
 } CodeStep? {
   (index less than (length of rules)) match [
@@ -521,20 +521,20 @@ core {
 # --- Names and numbers ---
 
 # Whether a name after a sign such as the point of `list.for` is no word of the language. In `0..end` it is one.
-core {
+The {
   (List of Char) $sign gives access at NaturalNumber $position in (List of Char) $letters
 } Boolean {
   length of sign → size.
   (position at least size) and (sign is alone at (position minus size)! in letters)
 }.
 
-core {
+The {
   (List of Char) $sign is alone at NaturalNumber $start in (List of Char) $letters
 } Boolean {
   (sign is at start in letters) and ((start equals 0) or (not ((code at (start minus 1)! in letters) equals (code at 0 in sign))))
 }.
 
-core {small letters of (List of Char) $name} U8String {
+The {small letters of (List of Char) $name} U8String {
   U8String of (name map {
     _ → letter.
     NaturalNumber of letter → code.
@@ -545,7 +545,7 @@ core {small letters of (List of Char) $name} U8String {
   })
 }.
 
-core {kind of the name (List of Char) $name in CodeTable $table} CodeKind {
+The {kind of the name (List of Char) $name in CodeTable $table} CodeKind {
   ((code at 0 in name) is a capital) match [
     $false {table $otherName},
     $true {
@@ -559,11 +559,11 @@ core {kind of the name (List of Char) $name in CodeTable $table} CodeKind {
   ]
 }.
 
-core {context after a value} CodeContext {CodeContext [$isFirst false, $isAfterValue true, $next plain, $goesOn false]}.
+The {context after a value} CodeContext {CodeContext [$isFirst false, $isAfterValue true, $next plain, $goesOn false]}.
 
 # The name at the position: a word of the language, what the sign before it says, what the sign after it says, or what its place
 # and its letters say.
-core {name for CodeReading $reading in (List of Char) $letters} CodeStep {
+The {name for CodeReading $reading in (List of Char) $letters} CodeStep {
   (reading $marks) $position → position.
   (reading $level) $table → table.
   reading $context → context.
@@ -602,7 +602,7 @@ core {name for CodeReading $reading in (List of Char) $letters} CodeStep {
 }.
 
 # The end of a number: letters and digits, a point before a digit, and a sign after the letter of the exponent.
-core {
+The {
   after a number from NaturalNumber $position with (List of Boolean) $places and exponent NaturalNumber $exponent in (List of Char) $letters
 } NaturalNumber {
   code at position in letters → code.
@@ -626,7 +626,7 @@ core {
   ]
 }.
 
-core {number for CodeReading $reading in (List of Char) $letters} CodeStep {
+The {number for CodeReading $reading in (List of Char) $letters} CodeStep {
   (((reading $marks) $position) plus 1)! → next.
   code at next in letters → second.
   # The letter of the exponent is `p` in a number that starts with `0x`, where `e` is a digit, and `e` in the others.
@@ -636,17 +636,17 @@ core {number for CodeReading $reading in (List of Char) $letters} CodeStep {
 
 # --- Steps ---
 
-core {class of NaturalNumber $code in CodeLevel $level} CodeClass {
+The {class of NaturalNumber $code in CodeLevel $level} CodeClass {
   (level $table) $classes → classes.
   slot of code → place.
   (place less than (length of classes)) match [$true {classes at place}, $false {CodeClass [$nothing nothing]}]
 }.
 
 # Whether a letter can be the start of an end of a region, or of a sign that needs one.
-core {NaturalNumber $code can end CodeLevel $level} Boolean {(code equals (level $endCode)) or (code equals (level $nestedCode))}.
+The {NaturalNumber $code can end CodeLevel $level} Boolean {(code equals (level $endCode)) or (code equals (level $nestedCode))}.
 
 # The first position from another one where something can start or end.
-core {
+The {
   after plain letters from NaturalNumber $position in CodeLevel $level of (List of Char) $letters
 } NaturalNumber {
   code at position in letters → code.
@@ -656,12 +656,12 @@ core {
   ]
 }.
 
-core {rules of CodeTable $table for NaturalNumber $code} (List of CodeRule) {
+The {rules of CodeTable $table for NaturalNumber $code} (List of CodeRule) {
   slot of code → place.
   (place less than (length of (table $starts))) match [$true {(table $starts) at place}, $false {[]}]
 }.
 
-core {
+The {
   step of a letter of CodeClass $class for CodeReading $reading in (List of Char) $letters
 } CodeStep {
   reading $level → level.
@@ -680,7 +680,7 @@ core {
   ]
 }.
 
-core {next step of CodeReading $reading in (List of Char) $letters} CodeStep {
+The {next step of CodeReading $reading in (List of Char) $letters} CodeStep {
   reading $level → level.
   code at ((reading $marks) $position) in letters → code.
   (code can end level) match [$true {step at an end of reading in letters}, $false {nothing}] → (CodeStep?) end.
@@ -698,7 +698,7 @@ core {next step of CodeReading $reading in (List of Char) $letters} CodeStep {
 # --- The reader after a step ---
 
 # The marks with the one that goes on.
-core {every mark of CodeMarks $marks} (List of CodeMark) {
+The {every mark of CodeMarks $marks} (List of CodeMark) {
   ((marks $start) less than (marks $position)) match [
     $true {
       CodeMark [$length ((marks $position) minus (marks $start))!, $kind (marks $kind)] → last.
@@ -708,7 +708,7 @@ core {every mark of CodeMarks $marks} (List of CodeMark) {
   ]
 }.
 
-core {CodeMarks $marks until NaturalNumber $end as CodeKind $kind} CodeMarks {
+The {CodeMarks $marks until NaturalNumber $end as CodeKind $kind} CodeMarks {
   ((marks $kind) equals kind) match [
     $true {marks with [$position end]},
     $false {
@@ -718,7 +718,7 @@ core {CodeMarks $marks until NaturalNumber $end as CodeKind $kind} CodeMarks {
   ]
 }.
 
-core {CodeMarks $marks back at CodeAnchor $anchor} CodeMarks {
+The {CodeMarks $marks back at CodeAnchor $anchor} CodeMarks {
   CodeMarks [
     $done ((marks $done) from the start until (anchor $done)),
     $start (anchor $start),
@@ -727,12 +727,12 @@ core {CodeMarks $marks back at CodeAnchor $anchor} CodeMarks {
   ]
 }.
 
-core {(List of CodeMark) $marks from the start until NaturalNumber $count} (List of CodeMark) {
+The {(List of CodeMark) $marks from the start until NaturalNumber $count} (List of CodeMark) {
   (count less than (length of marks)) match [$true {marks without last ((length of marks) minus count)!}, $false {marks}]
 }.
 
 # The place of some letters from a position, or a limit when they are not before it.
-core {
+The {
   place of (List of Char) $wanted from NaturalNumber $position until NaturalNumber $limit in (List of Char) $letters
 } NaturalNumber {
   (position less than limit) match [
@@ -746,7 +746,7 @@ core {
   ]
 }.
 
-core {
+The {
   level of OpenRegion $open from NaturalNumber $position until NaturalNumber $limit at CodeAnchor $anchor in (List of Char) $letters
 } CodeLevel {
   open $region → region.
@@ -768,7 +768,7 @@ core {
 }.
 
 # The reader in the code around the innermost region, or at the end of the line when there is none.
-core {CodeReading $reading outside in (List of Char) $letters} CodeReading {
+The {CodeReading $reading outside in (List of Char) $letters} CodeReading {
   (last of (reading $outer)) match [
     $none {reading with [$marks ((reading $marks) with [$position (length of letters)])]},
     $some {
@@ -780,7 +780,7 @@ core {CodeReading $reading outside in (List of Char) $letters} CodeReading {
 }.
 
 # The reader after a step that starts at its position.
-core {
+The {
   CodeReading $reading after CodeStep $step from NaturalNumber $position in (List of Char) $letters
 } CodeReading {
   reading $level → level.
@@ -817,7 +817,7 @@ core {
 }.
 
 # The reader where a region around the innermost one ends.
-core {
+The {
   CodeReading $reading at its limit at NaturalNumber $position in (List of Char) $letters
 } CodeReading {
   (reading $level) $open → open.
@@ -831,11 +831,11 @@ core {
 }.
 
 # A step, or only the letters until a limit when it would go past the end of a region around it.
-core {CodeStep $step until NaturalNumber $limit} CodeStep {
+The {CodeStep $step until NaturalNumber $limit} CodeStep {
   ((step $end) greater than limit) match [$true {letters until limit as (step $kind)}, $false {step}]
 }.
 
-core {CodeReading $reading until the end of (List of Char) $letters} CodeReading {
+The {CodeReading $reading until the end of (List of Char) $letters} CodeReading {
   (reading $marks) $position → position.
   (position less than (length of letters)) match [
     $false {reading},
@@ -855,7 +855,7 @@ core {CodeReading $reading until the end of (List of Char) $letters} CodeReading
 Struct [$levels (List of CodeLevel), $ended OpenRegion?] → CodeStart.
 
 # Whether a region of the lines before ends at the start of a line, after its spaces.
-core {OpenRegion $open ends at NaturalNumber $indentation in (List of Char) $letters} Boolean {
+The {OpenRegion $open ends at NaturalNumber $indentation in (List of Char) $letters} Boolean {
   ((open $region) $ending) match [
     [$sign, $line, $always] {false},
     $first {
@@ -867,7 +867,7 @@ core {OpenRegion $open ends at NaturalNumber $indentation in (List of Char) $let
   ]
 }.
 
-core {
+The {
   start of the line (List of Char) $letters after OpenCode $before with CodeLevel $code
 } CodeStart {
   after spaces from 0 in letters → indentation.
@@ -891,7 +891,7 @@ core {
   }
 }.
 
-core {what CodeReading $reading leaves open} OpenCode {
+The {what CodeReading $reading leaves open} OpenCode {
   ((reading $outer) followed by [reading $level]) without first 1; map {_ $open}; keep {
     _ → open.
     (((open $region) $ending) equals (CodeEnding [$line nothing])) match [$true {(reading $context) $goesOn}, $false {true}]
@@ -902,7 +902,7 @@ core {what CodeReading $reading leaves open} OpenCode {
 }.
 
 # The parts of a line with their kinds, and what it leaves open for the next one.
-core {parts of line U8String $line in CodeLanguage $language after OpenCode $open} ColoredLine {
+The {parts of line U8String $line in CodeLanguage $language after OpenCode $open} ColoredLine {
   (List of Char) of line → letters.
   CodeAnchor [[$position, $done, $start] 0, $kind plain] → anchor.
   OpenRegion [
@@ -943,7 +943,7 @@ core {parts of line U8String $line in CodeLanguage $language after OpenCode $ope
 }.
 
 # The lines of a text with their parts.
-core {parts of U8String $text in CodeLanguage $language} (List of ColoredLine) {
+The {parts of U8String $text in CodeLanguage $language} (List of ColoredLine) {
   (text split by "\n") fold from ((List of ColoredLine) of []) {
     _ → step.
     (last of (step $accumulated)) match [$none {nothing open}, $some {_ $open}] → open.
@@ -954,18 +954,18 @@ core {parts of U8String $text in CodeLanguage $language} (List of ColoredLine) {
 # --- A guess of the language ---
 
 # How much of a text a guess looks at, in letters.
-core {letters for a guess} NaturalNumber {4000}.
+The {letters for a guess} NaturalNumber {4000}.
 
 # How many clues a proof is worth, and how many a guess needs.
-core {clues in a proof} NaturalNumber {10}.
+The {clues in a proof} NaturalNumber {10}.
 
-core {least clues} NaturalNumber {2}.
+The {least clues} NaturalNumber {2}.
 
 Struct [$language CodeLanguage?, $clues NaturalNumber] → CodeGuess.
 
 # The language that some code seems to have: the one with the most of its clues in the first letters, and the first one of the
 # list among equals. Nothing for a text with less than two clues of the same language.
-core {language of the code U8String $text} CodeLanguage? {
+The {language of the code U8String $text} CodeLanguage? {
   U8String of (first (letters for a guess) of ((List of Char) of text)) → start.
   (start split by "\n") map {
     (List of Char) of _ → letters.

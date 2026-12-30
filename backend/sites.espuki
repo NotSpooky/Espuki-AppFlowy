@@ -32,7 +32,7 @@ Sum [
   ])
 ] → SiteNetwork.
 
-core {the internet} SiteNetwork {SiteNetwork [$internet nothing]}.
+The {the internet} SiteNetwork {SiteNetwork [$internet nothing]}.
 
 # Why a site gave nothing: nobody knows its name, it is on this computer or in a private network, no connection, no encryption
 # that the app accepts, the number of a refusal, an answer that is late, too large or not of HTTP, too many other addresses, or an
@@ -49,20 +49,20 @@ Sum [
   $lost Nothing
 ] → SiteProblem.
 
-core {site answer} Type {Result of SiteAnswer or SiteProblem}.
+The {site answer} Type {Result of SiteAnswer or SiteProblem}.
 
-core {no answer because SiteProblem $problem} (site answer) {[$failed problem]}.
+The {no answer because SiteProblem $problem} (site answer) {[$failed problem]}.
 
-core {most milliseconds} NaturalNumber {15000}.
+The {most milliseconds} NaturalNumber {15000}.
 
 # So that one address without an answer leaves time for the next one.
-core {most milliseconds of a connection} NaturalNumber {4000}.
+The {most milliseconds of a connection} NaturalNumber {4000}.
 
-core {most other addresses} NaturalNumber {5}.
+The {most other addresses} NaturalNumber {5}.
 
 # --- The connection ---
 
-core {
+The {
   names of U8String $host among (Map [$key U8String, $value (List of U8String)]) $names
 } (Result of (List of U8String) or SystemError) {(names at host) match [$none {[$succeeded []]}, $some {[$succeeded _]}]}.
 
@@ -70,9 +70,9 @@ input {addresses of U8String $host on SiteNetwork $network} (Result of (List of 
   network match [$internet {ip addresses of host}, $standIn {names of host among (_ $names)}]
 }.
 
-core {ones of the internet among (List of U8String) $addresses} (List of U8String) {first 4 of (addresses keep {_ is of the internet})}.
+The {ones of the internet among (List of U8String) $addresses} (List of U8String) {first 4 of (addresses keep {_ is of the internet})}.
 
-shell {
+To {
   connection to U8String $address at (port number) $sitePort on SiteNetwork $network
 } (Result of SystemStream or SystemError) {
   network match [
@@ -81,7 +81,7 @@ shell {
   ]
 }.
 
-core {
+The {
   connected (Result of (Result of SystemStream or SystemError) or TimeLimit) $ended
 } SystemStream? {
   ended match [
@@ -93,7 +93,7 @@ core {
 }.
 
 # The first address that answers. Each one was checked, and the system does not look the name up again.
-shell {
+To {
   connection to the first of (List of U8String) $addresses at (port number) $sitePort on SiteNetwork $network
 } SystemStream? {
   (first of addresses) match [
@@ -110,7 +110,7 @@ shell {
 }.
 
 # Most sites do not have ML-KEM-1024 yet, so this also takes the weaker keys of X25519MLKEM768 from the ones that have nothing better.
-shell {encrypted SystemStream $stream for host U8String $host on SiteNetwork $network} (Result of SystemEncryption or SystemError) {
+To {encrypted SystemStream $stream for host U8String $host on SiteNetwork $network} (Result of SystemEncryption or SystemError) {
   network match [
     $internet {encrypt stream for host host even with x25519mlkem768},
     $standIn {
@@ -121,20 +121,20 @@ shell {encrypted SystemStream $stream for host U8String $host on SiteNetwork $ne
 
 # --- The answer ---
 
-core {weak encryption SystemError $problem} SiteProblem {SiteProblem [$weak (message of problem)]}.
+The {weak encryption SystemError $problem} SiteProblem {SiteProblem [$weak (message of problem)]}.
 
-core {unreachable} SiteProblem {SiteProblem [$unreachable nothing]}.
+The {unreachable} SiteProblem {SiteProblem [$unreachable nothing]}.
 
-core {problem of AnswerProblem $given} SiteProblem {
+The {problem of AnswerProblem $given} SiteProblem {
   given match [
     $garbled {SiteProblem [$garbled nothing]},
     $tooLarge {SiteProblem [$tooLarge nothing]}
   ]
 }.
 
-core {whole SiteAnswer $got} (site answer) {[$succeeded got]}.
+The {whole SiteAnswer $got} (site answer) {[$succeeded got]}.
 
-shell {
+To {
   answer from SystemStream $stream after ArrivingAnswer $before for SiteRequest $request
 } (site answer) {
   next bytes of stream; match [
@@ -151,7 +151,7 @@ shell {
   ]
 }.
 
-shell {
+To {
   answer for SiteRequest $request over SystemStream $stream on SiteNetwork $network
 } (site answer) {
   (encrypted stream for host (host of request) on network) match [
@@ -168,22 +168,22 @@ shell {
   ]
 }.
 
-core {host of SiteRequest $request} U8String {(request $address) $host}.
+The {host of SiteRequest $request} U8String {(request $address) $host}.
 
-core {port of the site in SiteRequest $request} (port number) {(request $address) $port}.
+The {port of the site in SiteRequest $request} (port number) {(request $address) $port}.
 
-core {(List of U8String) $addresses has some} Boolean {(length of addresses) greater than 0}.
+The {(List of U8String) $addresses has some} Boolean {(length of addresses) greater than 0}.
 
-core {no public address in (List of U8String) $found} SiteProblem {
+The {no public address in (List of U8String) $found} SiteProblem {
   ((length of found) equals 0) match [
     $true {SiteProblem [$unknown nothing]},
     $false {SiteProblem [$private nothing]}
   ]
 }.
 
-core {unknown site} SiteProblem {SiteProblem [$unknown nothing]}.
+The {unknown site} SiteProblem {SiteProblem [$unknown nothing]}.
 
-shell {answer for SiteRequest $request on SiteNetwork $network} (site answer) {
+To {answer for SiteRequest $request on SiteNetwork $network} (site answer) {
   addresses of (host of request) on network; match [
     $failed {
       (no answer because (unknown site)) because "the person reads that nobody knows the site"
@@ -208,7 +208,7 @@ shell {answer for SiteRequest $request on SiteNetwork $network} (site answer) {
 # What to do after an answer: it is the one, there is none, or the site has it at another address.
 Sum [$done SiteAnswer, $over SiteProblem, $elsewhere SiteRequest] → NextStep.
 
-core {
+The {
   next step after SiteAnswer $answer to SiteRequest $request with NaturalNumber $left left
 } NextStep {
   (answer $head) $status → status.
@@ -242,9 +242,9 @@ core {
   ]
 }.
 
-core {one less than NaturalNumber $count} NaturalNumber {(count minus 1)!}.
+The {one less than NaturalNumber $count} NaturalNumber {(count minus 1)!}.
 
-shell {
+To {
   answer for SiteRequest $request on SiteNetwork $network with NaturalNumber $left others
 } (site answer) {
   answer for request on network; match [
@@ -259,7 +259,7 @@ shell {
   ]
 }.
 
-core {answer in time (Result of (site answer) or TimeLimit) $ended} (site answer) {
+The {answer in time (Result of (site answer) or TimeLimit) $ended} (site answer) {
   ended match [
     $failed {
       (no answer because (SiteProblem [$late nothing])) because "the person reads that the site was too late"
@@ -269,7 +269,7 @@ core {answer in time (Result of (site answer) or TimeLimit) $ended} (site answer
 }.
 
 # What a site answers, or why there is nothing.
-shell {ask SiteRequest $request on SiteNetwork $network} (site answer) {
+To {ask SiteRequest $request on SiteNetwork $network} (site answer) {
   async {answer for request on network with (most other addresses) others} → asking.
   answer in time (result of asking within (most milliseconds) milliseconds)
 }.

@@ -65,25 +65,25 @@ import "block_looks.espuki" only [{look of _}].
 
 # --- Writing ---
 
-core {html U8String $text} U8String {
+The {html U8String $text} U8String {
   text with each of [["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ["\"", "&quot;"]] replaced
 }.
 
 # A name in the class of an element, which has no spaces.
-core {word U8String $text} U8String {
+The {word U8String $text} U8String {
   text with each of [["%", "%25"], [" ", "%20"], ["\n", "%0A"], ["\t", "%09"]] replaced
 }.
 
-core {text of the word U8String $word} U8String {
+The {text of the word U8String $word} U8String {
   word with each of [["%0A", "\n"], ["%09", "\t"], ["%20", " "], ["%25", "%"]] replaced
 }.
 
-core {class of (List of U8String) $marks} U8String {
+The {class of (List of U8String) $marks} U8String {
   (marks without the empty ones) map {["af-", word _] separated by ""}; separated by " " → names.
   [" class=\"", html names, "\""] separated by ""
 }.
 
-core {
+The {
   U8String $tag with (List of U8String) $marks around (List of U8String) $parts (with the attributes U8String $more or "")
 } U8String {
   [
@@ -101,7 +101,7 @@ core {
 }.
 
 # What the person made themselves, for the browser: the classes of the page only have the colors with a name.
-core {styles of (List of U8String) $marks} U8String {
+The {styles of (List of U8String) $marks} U8String {
   flattened (marks map {
     _ → mark.
     [
@@ -123,11 +123,11 @@ core {styles of (List of U8String) $marks} U8String {
   ]
 }.
 
-core {U8String $mark when Boolean $isOn} U8String {isOn match [$true {mark}, $false {""}]}.
+The {U8String $mark when Boolean $isOn} U8String {isOn match [$true {mark}, $false {""}]}.
 
-core {variant of (Type $sum) $value} U8String {value match {U8String of (_ $name)}}.
+The {variant of (Type $sum) $value} U8String {value match {U8String of (_ $name)}}.
 
-core {marks of BlockStyle $look} (List of U8String) {
+The {marks of BlockStyle $look} (List of U8String) {
   [
     (look $background) match [$none {""}, $some {["on-", word of _] separated by ""}],
     (look $alignment) match [$none {""}, $some {["align-", variant of _] separated by ""}],
@@ -135,7 +135,7 @@ core {marks of BlockStyle $look} (List of U8String) {
   ]
 }.
 
-core {marks of TextStyle $style} (List of U8String) {
+The {marks of TextStyle $style} (List of U8String) {
   [
     "run",
     "bold" when (style $bold),
@@ -164,13 +164,13 @@ core {marks of TextStyle $style} (List of U8String) {
   ]
 }.
 
-core {lines U8String $text} U8String {(html text) with "\n" replaced by "<br>"}.
+The {lines U8String $text} U8String {(html text) with "\n" replaced by "<br>"}.
 
-core {U8String $inner in the tag U8String $tag when Boolean $isOn} U8String {
+The {U8String $inner in the tag U8String $tag when Boolean $isOn} U8String {
   isOn match [$true {["<", tag, ">", inner, "</", tag, ">"] separated by ""}, $false {inner}]
 }.
 
-core {TextRun $run as html named by PageNamer $name} U8String {
+The {TextRun $run as html named by PageNamer $name} U8String {
   run $style → style.
   (style $mention) match [
     $none {lines (run $text)},
@@ -191,10 +191,10 @@ core {TextRun $run as html named by PageNamer $name} U8String {
   ]
 }.
 
-core {RichText $text as html named by PageNamer $name} U8String {(text $runs) map {_ as html named by name}; separated by ""}.
+The {RichText $text as html named by PageNamer $name} U8String {(text $runs) map {_ as html named by name}; separated by ""}.
 
 # A block with a text: `$tag` has the text, and `$around` has it with the blocks inside, for the kinds that need another one.
-core {
+The {
   WrittenBlock $written with (List of U8String) $marks in U8String $tag around (List of U8String) $inside named by PageNamer $name
 } U8String {
   (written $text) as html named by name → text.
@@ -205,7 +205,7 @@ core {
   ]
 }.
 
-core {
+The {
   WrittenBlock $written around (List of U8String) $inside as html named by PageNamer $name
 } U8String {
   (written $text) as html named by name → text.
@@ -273,9 +273,9 @@ core {
   ]
 }.
 
-core {(List of BlockTree) $trees as html blocks named by PageNamer $name} (List of U8String) {trees map {["\n", _ as html named by name] separated by ""}}.
+The {(List of BlockTree) $trees as html blocks named by PageNamer $name} (List of U8String) {trees map {["\n", _ as html named by name] separated by ""}}.
 
-core {column TableColumn $column in the head} U8String {
+The {column TableColumn $column in the head} U8String {
   [
     "<col",
     class of (["tablecolumn", ["wide-", U8String of (column $width)] separated by ""] followed by (marks of (column $look))),
@@ -284,13 +284,13 @@ core {column TableColumn $column in the head} U8String {
 }.
 
 # Where a browser finds an image. The ones of the person are in a folder beside the page.
-core {address of ImageSource $source} U8String {
+The {address of ImageSource $source} U8String {
   source match [$file {["files/", U8String of _] separated by ""}, $address {U8String of _}]
 }.
 
-core {mark U8String $start with U8String? $value} U8String {value match [$none {""}, $some {start joined with _}]}.
+The {mark U8String $start with U8String? $value} U8String {value match [$none {""}, $some {start joined with _}]}.
 
-core {BlockTree $tree as html named by PageNamer $name} U8String {
+The {BlockTree $tree as html named by PageNamer $name} U8String {
   (tree $inside) as html blocks named by name → inside.
   marks of (look of (tree $content)) → look.
   (tree $content) match [
@@ -391,12 +391,12 @@ core {BlockTree $tree as html named by PageNamer $name} U8String {
 }.
 
 # How the classes look in a browser.
-core {style of the page} U8String {
+The {style of the page} U8String {
   "body{max-width:800px;margin:2em auto;padding:0 16px;font:16px/1.5 system-ui,sans-serif}.af-text{white-space:pre-wrap}ul,ol{margin:0}.af-todo{list-style:none;padding-inline-start:1em}.af-columns{display:flex;gap:2em}.af-callout{background:#f3f4f6;border-radius:8px;padding:8px 12px;margin:8px 0}blockquote{border-inline-start:3px solid #888;margin:8px 0;padding-inline-start:12px}pre{background:#f3f4f6;padding:12px;border-radius:8px;overflow-x:auto}table{border-collapse:collapse}td{border:1px solid #ccc;padding:4px 8px;vertical-align:top}.af-image img,.af-gallery img{max-width:100%}.af-gallery{display:flex;flex-wrap:wrap;gap:8px}.af-gallery img{flex:1 1 40%}.af-align-center{text-align:center}.af-align-right{text-align:right}.af-to-rightToLeft{direction:rtl}.af-on-gray{background:#e5e7eb}.af-on-brown{background:#eadfd8}.af-on-orange{background:#fde4cf}.af-on-yellow{background:#fbf0bf}.af-on-green{background:#d5f0dd}.af-on-blue{background:#d9e6fd}.af-on-purple{background:#ecdffb}.af-on-pink{background:#fbdcea}.af-on-red{background:#fbdada}.af-on-lime{background:#e6f5c4}.af-on-aqua{background:#d0f1f3}.af-color-gray{color:#6b7280}.af-color-brown{color:#8a5a3b}.af-color-orange{color:#b45309}.af-color-yellow{color:#8a6a00}.af-color-green{color:#15803d}.af-color-blue{color:#1d4ed8}.af-color-purple{color:#7e22ce}.af-color-pink{color:#be185d}.af-color-red{color:#b91c1c}"
 }.
 
 # A document as a page.
-core {
+The {
   page of (List of BlockTree) $trees called U8String $title named by PageNamer $name
 } U8String {
   [
@@ -413,7 +413,7 @@ core {
 # --- Reading ---
 
 # An element of a page of the app, with the ones inside it that the app knows. The others are only for browsers.
-core {known elements in (List of PagePart) $parts} (List of PageElement) {
+The {known elements in (List of PagePart) $parts} (List of PageElement) {
   flattened (parts map {
     _ match [
       $text {[]},
@@ -425,10 +425,10 @@ core {known elements in (List of PagePart) $parts} (List of PageElement) {
   })
 }.
 
-core {(List of U8String) $marks have U8String $mark} Boolean {marks contains mark}.
+The {(List of U8String) $marks have U8String $mark} Boolean {marks contains mark}.
 
 # The rest of the first mark with a start, as `red` in `color-red`.
-core {value after U8String $start in (List of U8String) $marks} U8String? {
+The {value after U8String $start in (List of U8String) $marks} U8String? {
   (first of marks where {_ starts with start}) match [
     $none {nothing},
     $some {
@@ -437,11 +437,11 @@ core {value after U8String $start in (List of U8String) $marks} U8String? {
   ]
 }.
 
-core {number in (List of U8String) $marks} Integer? {
+The {number in (List of U8String) $marks} Integer? {
   (first of ((marks map {Integer from _}) keep {_ has a value})) match [$none {nothing}, $some {_}]
 }.
 
-core {variant of Type $sum named U8String? $name} sum? {
+The {variant of Type $sum named U8String? $name} sum? {
   name match [
     $none {nothing},
     $some {
@@ -461,13 +461,13 @@ core {variant of Type $sum named U8String? $name} sum? {
 }.
 
 # A color of the text or of its background, by its name or its numbers.
-core {Type $paint in the word U8String? $word} paint? {
+The {Type $paint in the word U8String? $word} paint? {
   (word match [$none {nothing}, $some {color from _}]) match [$some {paint [$own _]}, $none {variant of paint named word}]
 }.
 
-core {size in the word U8String? $word} TextSize? {TextSize around (word match [$none {nothing}, $some {NaturalNumber from _}])}.
+The {size in the word U8String? $word} TextSize? {TextSize around (word match [$none {nothing}, $some {NaturalNumber from _}])}.
 
-core {look in (List of U8String) $marks} BlockStyle {
+The {look in (List of U8String) $marks} BlockStyle {
   BlockStyle [
     $background (BackgroundColor in the word (value after "on-" in marks)),
     $alignment (variant of Alignment named (value after "align-" in marks)),
@@ -475,7 +475,7 @@ core {look in (List of U8String) $marks} BlockStyle {
   ]
 }.
 
-core {style in (List of U8String) $marks} TextStyle {
+The {style in (List of U8String) $marks} TextStyle {
   TextStyle [
     $bold (marks have "bold"),
     $italic (marks have "italic"),
@@ -491,7 +491,7 @@ core {style in (List of U8String) $marks} TextStyle {
   ]
 }.
 
-core {mention in (List of U8String) $marks} Mention? {
+The {mention in (List of U8String) $marks} Mention? {
   [
     (value after "page-" in marks) match [
       $none {(Mention?) of nothing},
@@ -509,7 +509,7 @@ core {mention in (List of U8String) $marks} Mention? {
   ]; values in _; first of _
 }.
 
-core {runs in PagePart $part} (List of TextRun) {
+The {runs in PagePart $part} (List of TextRun) {
   part match [
     $text {[TextRun [$text _, $style (plain style)]]},
     $element {
@@ -524,36 +524,36 @@ core {runs in PagePart $part} (List of TextRun) {
   ]
 }.
 
-core {text in PageElement? $element} RichText {
+The {text in PageElement? $element} RichText {
   element match [$none {no text}, $some {rich text of (flattened ((_ $parts) map {runs in _}))}]
 }.
 
-core {source in (List of U8String) $marks} ImageSource? {
+The {source in (List of U8String) $marks} ImageSource? {
   (value after "source-" in marks) match [$none {nothing}, $some {image source in _}]
 }.
 
 # The address of a page or a video of the internet.
-core {address in (List of U8String) $marks} LinkAddress? {
+The {address in (List of U8String) $marks} LinkAddress? {
   (value after "source-" in marks) match [$none {nothing}, $some {web address in _}]
 }.
 
 # What the first name of an element says that it is, and how to make its content again.
 Struct [$word U8String, $makes (Block [$input PageElement, $result BlockContent?])] → PageReader.
 
-core {TextKind $kind in PageElement $element} BlockContent? {
+The {TextKind $kind in PageElement $element} BlockContent? {
   known elements in (element $parts) → inner.
   # An element without others inside is the one with the text.
   ((element $marks) have "text") match [$true {element}, $false {first of inner where {(_ $marks) have "text"}}] → (PageElement?) holder.
   BlockContent [$written (kind with (text in holder) looking as (look in (element $marks)))]
 }.
 
-core {level in PageElement $element} HeadingLevel? {HeadingLevel around (number in (element $marks))}.
+The {level in PageElement $element} HeadingLevel? {HeadingLevel around (number in (element $marks))}.
 
-core {page in PageElement $element} PageId? {
+The {page in PageElement $element} PageId? {
   (value after "id-" in (element $marks)) match [$none {nothing}, $some {page identifier from _}]
 }.
 
-core {page readers} (List of PageReader) {
+The {page readers} (List of PageReader) {
   [
     PageReader [$word "paragraph", $makes {(paragraph) in _}],
     PageReader [$word "bulleted", $makes {(TextKind [$bulleted nothing]) in _}],
@@ -753,7 +753,7 @@ core {page readers} (List of PageReader) {
   ]
 }.
 
-core {table column in (List of U8String) $marks} TableColumn {
+The {table column in (List of U8String) $marks} TableColumn {
   (value after "wide-" in marks) match [$none {nothing}, $some {NaturalNumber from _}] → (NaturalNumber?) width.
   TableColumn [
     $width (width match [$none {(usual column) $width}, $some {table width near _}]),
@@ -761,7 +761,7 @@ core {table column in (List of U8String) $marks} TableColumn {
   ]
 }.
 
-core {trees of (List of PageElement) $elements} (List of BlockTree) {
+The {trees of (List of PageElement) $elements} (List of BlockTree) {
   flattened (elements map {
     _ → element.
     (element $marks) at 0 → word.
@@ -782,7 +782,7 @@ core {trees of (List of PageElement) $elements} (List of BlockTree) {
 
 # The blocks of a page that the app wrote, or nothing for one of another program. What a person changed in the file can be
 # anything, so the blocks go through the same check as a paste.
-core {blocks in the own page (List of PagePart) $parts} (List of BlockTree)? {
+The {blocks in the own page (List of PagePart) $parts} (List of BlockTree)? {
   (first of (known elements in parts)) match [
     $none {nothing},
     $some {

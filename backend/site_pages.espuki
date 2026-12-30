@@ -27,7 +27,7 @@ Struct [
 
 # The text of some bytes. A page that ends in the middle of a letter loses that letter, and one that is not in UTF-8 has a letter for
 # each byte, as in Latin-1.
-core {letters of a page (byte list) $bytes} U8String {
+The {letters of a page (byte list) $bytes} U8String {
   (0 until 4) map {text from (bytes without last (NaturalNumber of _)!)} → tries.
   (first of (values in tries)) match [
     $some {_},
@@ -35,7 +35,7 @@ core {letters of a page (byte list) $bytes} U8String {
   ]
 }.
 
-core {named letters} (Map [$key U8String, $value U8String]) {
+The {named letters} (Map [$key U8String, $value U8String]) {
   "amp & lt < gt > quot \" apos ' hellip … mdash — ndash – lsquo ‘ rsquo ’ ldquo “ rdquo ” laquo « raquo » copy © reg ® trade ™ middot · bull • eacute é aacute á iacute í oacute ó uacute ú ntilde ñ auml ä ouml ö uuml ü szlig ß egrave è agrave à ccedil ç" split by " " → words.
   (0 until ((length of words) divided by 2)) map {
     _ → place.
@@ -43,7 +43,7 @@ core {named letters} (Map [$key U8String, $value U8String]) {
   }; (Map [$key U8String, $value U8String]) of _
 }.
 
-core {letter with the number NaturalNumber? $code} U8String? {
+The {letter with the number NaturalNumber? $code} U8String? {
   code match [
     $none {nothing},
     $some {
@@ -53,7 +53,7 @@ core {letter with the number NaturalNumber? $code} U8String? {
 }.
 
 # The letter that a name stands for, such as `#39`, `#x27` or `amp`.
-core {letter called U8String $name} U8String? {
+The {letter called U8String $name} U8String? {
   (List of Char) of (lowercase of name) → letters.
   (name starts with "#") match [
     $true {
@@ -70,7 +70,7 @@ core {letter called U8String $name} U8String? {
 
 # A text of a page as a person reads it: with letters in the place of their names, with one space between its words, and without
 # the signs that nobody sees, which could turn the direction of the words around.
-core {U8String $text as a person reads it} U8String {
+The {U8String $text as a person reads it} U8String {
   text split by "&" → pieces.
   (pieces without first 1) map {letters after the sign in _} → rest.
   ([pieces at 0] followed by rest) separated by "" → written.
@@ -78,7 +78,7 @@ core {U8String $text as a person reads it} U8String {
   ((U8String of letters) split by " ") without the empty ones; separated by " "
 }.
 
-core {letters after the sign in U8String $piece} U8String {
+The {letters after the sign in U8String $piece} U8String {
   (List of Char) of piece → letters.
   letters taken while {not (_ equals (Char of ";"))} → name.
   (((length of name) at most 10) and ((length of name) less than (length of letters))) match [
@@ -92,14 +92,14 @@ core {letters after the sign in U8String $piece} U8String {
   ]
 }.
 
-core {Char $letter can be seen} Boolean {
+The {Char $letter can be seen} Boolean {
   NaturalNumber of letter → code.
   ((code less than 32) and (not (((List of NaturalNumber) of [9, 10, 13]) contains code))) or ((code at least 127) and (code at most 159)) → isControl.
   ((code at least 8203) and (code at most 8207)) or (code turns the text around it) → isDirection.
   not (isControl or (isDirection or (code equals 65279)))
 }.
 
-core {U8String $text of at most NaturalNumber $count letters} U8String? {
+The {U8String $text of at most NaturalNumber $count letters} U8String? {
   (List of Char) of (text as a person reads it) → letters.
   ((length of letters) equals 0) match [
     $true {nothing},
@@ -116,10 +116,10 @@ core {U8String $text of at most NaturalNumber $count letters} U8String? {
 
 Struct [$name U8String, $value U8String] → PageAttribute.
 
-core {Char $letter is a gap} Boolean {(((List of Char) of " \n\t\r/") contains letter)}.
+The {Char $letter is a gap} Boolean {(((List of Char) of " \n\t\r/") contains letter)}.
 
 # The attributes in what comes after the name of a mark: `property="og:title" content='A title'>`.
-core {attributes in (List of Char) $letters after (List of PageAttribute) $done} (List of PageAttribute) {
+The {attributes in (List of Char) $letters after (List of PageAttribute) $done} (List of PageAttribute) {
   letters dropped while {_ is a gap} → rest.
   rest taken while {not ((_ is a gap) or (((List of Char) of "=>") contains _))} → name.
   rest without first (length of name); _ dropped while {_ is a gap} → next.
@@ -158,12 +158,12 @@ core {attributes in (List of Char) $letters after (List of PageAttribute) $done}
 
 Struct [$value (List of Char), $rest (List of Char)] → ValueInMark.
 
-core {attribute U8String $name of (List of PageAttribute) $attributes} U8String {
+The {attribute U8String $name of (List of PageAttribute) $attributes} U8String {
   (first of attributes where {(_ $name) equals name}) match [$none {""}, $some {_ $value}]
 }.
 
 # What a mark such as `<meta property="og:title" content="...">` says, by its name.
-core {fact in U8String $piece} (Struct [$key U8String, $value U8String])? {
+The {fact in U8String $piece} (Struct [$key U8String, $value U8String])? {
   (List of Char) of piece → letters.
   ((lowercase of (U8String of (first 5 of letters))) equals "meta ") match [
     $false {nothing},
@@ -177,7 +177,7 @@ core {fact in U8String $piece} (Struct [$key U8String, $value U8String])? {
   ]
 }.
 
-core {title in U8String $piece} U8String? {
+The {title in U8String $piece} U8String? {
   (List of Char) of piece → letters.
   (["title>", "title "] contains (lowercase of (U8String of (first 6 of letters)))) match [
     $false {nothing},
@@ -187,7 +187,7 @@ core {title in U8String $piece} U8String? {
   ]
 }.
 
-core {
+The {
   first of (List of U8String) $names in (Map [$key U8String, $value U8String]) $facts of at most NaturalNumber $count letters
 } U8String? {
   first of (values in (names map {(facts at _) match [$none {nothing}, $some {_ of at most count letters}]}))
@@ -195,7 +195,7 @@ core {
 
 # What the page at an address says about itself. The names are the ones that the original looks for, and the ones of its other
 # readers (Open Graph, the cards of Twitter, and HTML).
-core {description of the page (byte list) $bytes at SiteAddress $address} PageDescription {
+The {description of the page (byte list) $bytes at SiteAddress $address} PageDescription {
   (letters of a page bytes) split by "<" → pieces.
   # The first one counts, so the later ones go first.
   last value for each key in (reversed (values in (pieces map {fact in _}))) → facts.

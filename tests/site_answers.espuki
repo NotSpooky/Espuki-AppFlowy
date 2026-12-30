@@ -11,7 +11,7 @@ import "streams" only [{text from _}, {utf8 bytes of _}].
 
 import "tools/cases.espuki".
 
-core {
+The {
   request of at most NaturalNumber $limit when a part is enough Boolean $isPartEnough
 } SiteRequest {
   SiteRequest [
@@ -22,7 +22,7 @@ core {
   ]
 }.
 
-core {told AnswerProgress $progress} U8String {
+The {told AnswerProgress $progress} U8String {
   progress match [
     $more {"more"},
     $wrong {_ match [$garbled {"garbled"}, $tooLarge {"too large"}]},
@@ -38,7 +38,7 @@ core {told AnswerProgress $progress} U8String {
 }.
 
 # The answer when some bytes come in pieces of a size, and then the site closes the connection or not.
-core {
+The {
   answer U8String $sent in pieces of NaturalNumber $size for SiteRequest $request when the site closes Boolean $closes
 } U8String {
   (chunks of (utf8 bytes of sent) by size) fold from (AnswerProgress [$more (nothing from (request $address) yet)]) {
@@ -51,7 +51,7 @@ core {
   ]
 }.
 
-core {the same in every size U8String $sent when the site closes Boolean $closes} U8String {
+The {the same in every size U8String $sent when the site closes Boolean $closes} U8String {
   request of at most 1000 when a part is enough false → request.
   [1, 2, 3, 7, 1000] map {
     answer sent in pieces of (NaturalNumber of _)! for request when the site closes closes
@@ -59,7 +59,7 @@ core {the same in every size U8String $sent when the site closes Boolean $closes
   (all all {_ equals (all at 0)}) match [$true {all at 0}, $false {all separated by " / "}]
 }.
 
-core {cases} (List of Case) {
+The {cases} (List of Case) {
   request of at most 1000 when a part is enough false → usual.
   [
     it should "say nothing about the app, the person or the computer" giving ((text from (bytes of usual)) or "") as "GET /a?b HTTP/1.1\r\nHost: example.com\r\nUser-Agent: Mozilla/5.0 (compatible)\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",
@@ -82,4 +82,4 @@ core {cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check (cases).}.
+To {main} Nothing {check (cases).}.

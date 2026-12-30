@@ -30,7 +30,7 @@ import "results" only [{_ then _}, {failed with _}].
 # A file to copy. A page and a row can name other files, which come after them.
 Sum [$written WrittenFile, $media FileName, $other KeptFile] → DataFile.
 
-core {file DataFile $wanted in DataFolder $folder} KeptFile {
+The {file DataFile $wanted in DataFolder $folder} KeptFile {
   wanted match [
     $written {file for _ in folder},
     $media {file for media _ in folder},
@@ -38,16 +38,16 @@ core {file DataFile $wanted in DataFolder $folder} KeptFile {
   ]
 }.
 
-core {names of files in (byte list) $bytes} (List of DataFile) {
+The {names of files in (byte list) $bytes} (List of DataFile) {
   (text from bytes) match [$none {[]}, $some {(files in the text _) map {DataFile [$media _]}}]
 }.
 
-core {rows of PageId $page in Database $database} (List of DataFile) {
+The {rows of PageId $page in Database $database} (List of DataFile) {
   (rows with documents in database) map {DataFile [$written (WrittenFile [$page page, $row _])]}
 }.
 
 # The files that a copied one names, or why nobody can know them.
-core {files that DataFile $copied names in (byte list) $bytes} (Result of (List of DataFile) or U8String) {
+The {files that DataFile $copied names in (byte list) $bytes} (Result of (List of DataFile) or U8String) {
   copied match [
     [$media, $other] {[$succeeded []]},
     $written {
@@ -70,25 +70,25 @@ core {files that DataFile $copied names in (byte list) $bytes} (Result of (List 
   ]
 }.
 
-core {(List of DataFile) $files and (List of DataFile) $more} (List of DataFile) {files followed by more}.
+The {(List of DataFile) $files and (List of DataFile) $more} (List of DataFile) {files followed by more}.
 
-core {another content in KeptFile $file} U8String {["The copy ", path of file, " is not like the file."] separated by ""}.
+The {another content in KeptFile $file} U8String {["The copy ", path of file, " is not like the file."] separated by ""}.
 
 # How many bytes of a file are in the memory at once.
-core {bytes at once} NaturalNumber {4194304}.
+The {bytes at once} NaturalNumber {4194304}.
 
-core {FileRange $range from NaturalNumber $start is the last one} Boolean {(start plus (length of (range $bytes)))! at least (range $size)}.
+The {FileRange $range from NaturalNumber $start is the last one} Boolean {(start plus (length of (range $bytes)))! at least (range $size)}.
 
-core {start after FileRange $range from NaturalNumber $start} NaturalNumber {(start plus (length of (range $bytes)))!}.
+The {start after FileRange $range from NaturalNumber $start} NaturalNumber {(start plus (length of (range $bytes)))!}.
 
-core {bytes in FileRange $range} (byte list) {range $bytes}.
+The {bytes in FileRange $range} (byte list) {range $bytes}.
 
-core {NaturalNumber $start is the start} Boolean {start equals 0}.
+The {NaturalNumber $start is the start} Boolean {start equals 0}.
 
 # Whether a part of a file ends before the file does, which happens when the disk cannot read the rest.
-core {FileRange $range goes on} Boolean {(length of (range $bytes)) greater than 0}.
+The {FileRange $range goes on} Boolean {(length of (range $bytes)) greater than 0}.
 
-shell {
+To {
   copy the bytes of KeptFile $source to KeptFile $target from NaturalNumber $start
 } (Result of Nothing or U8String) {
   (read (bytes at once) bytes of source from start) in words; then {
@@ -107,7 +107,7 @@ shell {
   }
 }.
 
-core {(Result of FileRange) $one is like (Result of FileRange) $other} Boolean {
+The {(Result of FileRange) $one is like (Result of FileRange) $other} Boolean {
   one match [
     $failed {false because "a part that nobody can read is like no other"},
     $succeeded {
@@ -120,7 +120,7 @@ core {(Result of FileRange) $one is like (Result of FileRange) $other} Boolean {
   ]
 }.
 
-core {(Result of FileRange) $read from NaturalNumber $start has the end} Boolean {
+The {(Result of FileRange) $read from NaturalNumber $start has the end} Boolean {
   read match [
     $failed {
       true because "nothing more can be read, and the comparison said before that the files differ"
@@ -129,14 +129,14 @@ core {(Result of FileRange) $read from NaturalNumber $start has the end} Boolean
   ]
 }.
 
-core {start after the read (Result of FileRange) $read from NaturalNumber $start} NaturalNumber {
+The {start after the read (Result of FileRange) $read from NaturalNumber $start} NaturalNumber {
   read match [
     $failed {start because "the comparison said before that the files differ"},
     $succeeded {start after _ from start}
   ]
 }.
 
-shell {
+To {
   compare the bytes of KeptFile $source and KeptFile $target from NaturalNumber $start
 } (Result of Nothing or U8String) {
   read (bytes at once) bytes of source from start → range.
@@ -154,23 +154,23 @@ shell {
 }.
 
 # A new file with the bytes of another one, which the app then reads again.
-shell {put a copy of KeptFile $source in KeptFile $target} (Result of Nothing or U8String) {
+To {put a copy of KeptFile $source in KeptFile $target} (Result of Nothing or U8String) {
   create target; then {copy the bytes of source to target from 0}; then {flush target}; then {compare the bytes of source and target from 0}
 }.
 
 # The bytes of a file that can name others. The rest are only copied, and one of them can be large.
-shell {bytes with names of DataFile $wanted at KeptFile $file} (Result of (byte list) or U8String) {
+To {bytes with names of DataFile $wanted at KeptFile $file} (Result of (byte list) or U8String) {
   wanted match [$written {(all the bytes of file) in words}, [$media, $other] {no names}]
 }.
 
-core {no names} (Result of (byte list) or U8String) {[$succeeded []]}.
+The {no names} (Result of (byte list) or U8String) {[$succeeded []]}.
 
-core {(List of DataFile) $done and DataFile $file too} (List of DataFile) {done followed by [file]}.
+The {(List of DataFile) $done and DataFile $file too} (List of DataFile) {done followed by [file]}.
 
-core {(List of DataFile) $done has the first of (List of DataFile) $files} Boolean {done contains (files at 0)}.
+The {(List of DataFile) $done has the first of (List of DataFile) $files} Boolean {done contains (files at 0)}.
 
 # Copies one file after another. A file that a page names and that is not there was missing before too.
-shell {
+To {
   copy (List of DataFile) $files from DataFolder $from to DataFolder $to after (List of DataFile) $done
 } (Result of Nothing or U8String) {
   (first of files) match [
@@ -199,7 +199,7 @@ shell {
 }.
 
 # The files of a workspace that no page names, with the one that says that the folder has a workspace at the end.
-core {files of the workspace Workspace $workspace in DataFolder $folder} (List of DataFile) {
+The {files of the workspace Workspace $workspace in DataFolder $folder} (List of DataFile) {
   flattened [
     (all pages of workspace) map {DataFile [$written (file of _)]},
     (files in the workspace workspace) map {DataFile [$media _]},
@@ -208,10 +208,10 @@ core {files of the workspace Workspace $workspace in DataFolder $folder} (List o
   ]
 }.
 
-core {workspace file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "workspace.txt"]}.
+The {workspace file in DataFolder $folder} KeptFile {KeptFile [$folder folder, $name "workspace.txt"]}.
 
 # Puts a copy of a workspace in another folder, which cannot have one already.
-shell {move the data of Workspace $workspace from DataFolder $from to DataFolder $to} (Result of Nothing or U8String) {
+To {move the data of Workspace $workspace from DataFolder $from to DataFolder $to} (Result of Nothing or U8String) {
   get to ready.
   (existence of (workspace file in to)) in words; then {
     _ match [

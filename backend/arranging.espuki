@@ -46,7 +46,7 @@ import "texts.espuki" only [{_ is a digit}].
 
 # --- Filters ---
 
-core {U8String $text passes TextCondition $how with U8String $value} Boolean {
+The {U8String $text passes TextCondition $how with U8String $value} Boolean {
   lowercase of text → given.
   lowercase of value → wanted.
   wanted equals "" → isOpen.
@@ -62,13 +62,13 @@ core {U8String $text passes TextCondition $how with U8String $value} Boolean {
   ]
 }.
 
-core {decimal in U8String $text} Amount? {
+The {decimal in U8String $text} Amount? {
   (List of Char) of text → letters.
   letters all {(_ is a digit) or ((_ equals ".") or (_ equals "-"))} → isNumber.
   isNumber match [$true {amount in text as (AmountFormat [$plain nothing])}, $false {nothing}]
 }.
 
-core {Amount? $amount passes NumberCondition $how with U8String $value} Boolean {
+The {Amount? $amount passes NumberCondition $how with U8String $value} Boolean {
   decimal in value → wanted.
   how match [
     $isEmpty {amount equals nothing},
@@ -84,7 +84,7 @@ core {Amount? $amount passes NumberCondition $how with U8String $value} Boolean 
 
 # Whether the order of a number and the one of a filter is right. A filter without a number lets everything pass, and an
 # empty cell passes no comparison.
-core {
+The {
   Amount? $amount being (Block [$input Integer, $result Boolean]) $test beside Amount? $wanted
 } Boolean {
   wanted match [
@@ -96,7 +96,7 @@ core {
   ]
 }.
 
-core {
+The {
   (List of OptionId) $chosen passes OptionCondition $how with (List of OptionId) $wanted
 } Boolean {
   (length of wanted) equals 0 → isOpen.
@@ -113,7 +113,7 @@ core {
   ]
 }.
 
-core {Day? $day passes DateCondition $how with Day? $value and Day? $end} Boolean {
+The {Day? $day passes DateCondition $how with Day? $value and Day? $end} Boolean {
   how match [
     $isEmpty {day equals nothing},
     $isNotEmpty {day has a value},
@@ -128,7 +128,7 @@ core {Day? $day passes DateCondition $how with Day? $value and Day? $end} Boolea
   ]
 }.
 
-core {
+The {
   Day? $day being (Block [$input Integer, $result Boolean]) $test from Day? $wanted
 } Boolean {
   wanted match [
@@ -140,14 +140,14 @@ core {
   ]
 }.
 
-core {times of RowId $row in Database $database} RowTimes {(row row of database)! $times}.
+The {times of RowId $row in Database $database} RowTimes {(row row of database)! $times}.
 
-core {text of RowId $row in Column $column of Database $database} U8String {text of row with (times of row in database) in column}.
+The {text of RowId $row in Column $column of Database $database} U8String {text of row with (times of row in database) in column}.
 
-core {chosen options of RowId $row in Column $column} (List of OptionId) {(options of (cell of row in column) in column) map {_ $id}}.
+The {chosen options of RowId $row in Column $column} (List of OptionId) {(options of (cell of row in column) in column) map {_ $id}}.
 
 # The day that a row has in a column of dates.
-core {day of RowId $row in Column $column of Database $database} Day? {
+The {day of RowId $row in Column $column of Database $database} Day? {
   column match [
     $date {((_ $cells) at row) match [$none {nothing}, $some {(_ $start) $day}]},
     $created {day of ((times of row in database) $created)},
@@ -168,23 +168,23 @@ core {day of RowId $row in Column $column of Database $database} Day? {
   ]
 }.
 
-core {written RowId $row in Column $column} U8String {($text cell of row in column) or (($url cell of row in column) or "")}.
+The {written RowId $row in Column $column} U8String {($text cell of row in column) or (($url cell of row in column) or "")}.
 
-core {amount of RowId $row in Column $column} Amount? {
+The {amount of RowId $row in Column $column} Amount? {
   ($duration cell of row in column) match [
     $none {$number cell of row in column},
     $some {Amount [$digits (LargeInteger of _), $places 0]}
   ]
 }.
 
-core {RowId $row is checked in Column $column} Boolean {($checkbox cell of row in column) equals true}.
+The {RowId $row is checked in Column $column} Boolean {($checkbox cell of row in column) equals true}.
 
-core {items of RowId $row in Column $column} (List of ChecklistItem) {($checklist cell of row in column) or []}.
+The {items of RowId $row in Column $column} (List of ChecklistItem) {($checklist cell of row in column) or []}.
 
-core {(List of ChecklistItem) $items are complete} Boolean {((length of items) greater than 0) and (items all {_ $isDone})}.
+The {(List of ChecklistItem) $items are complete} Boolean {((length of items) greater than 0) and (items all {_ $isDone})}.
 
 # The number of a filter. For the time that something takes, a person can also write `1h 30m`.
-core {number asked by U8String $value in Column $column} U8String {
+The {number asked by U8String $value in Column $column} U8String {
   ((kind of column) equals (FieldKind [$duration nothing])) match [
     $false {value},
     $true {(duration in value) match [$none {value}, $some {U8String of _}]}
@@ -192,7 +192,7 @@ core {number asked by U8String $value in Column $column} U8String {
 }.
 
 # What a filter asks of a row, for many rows.
-core {test of Filter $filter in Database $database} (Block [$input RowId, $result Boolean]) {
+The {test of Filter $filter in Database $database} (Block [$input RowId, $result Boolean]) {
   (field (filter $field) of database)! $column → column.
   (filter $condition) match [
     $text {
@@ -239,7 +239,7 @@ core {test of Filter $filter in Database $database} (Block [$input RowId, $resul
 }.
 
 # What a group asks of a row, or nothing when no filter is in it.
-core {test of FilterGroup $group in Database $database} (Block [$input RowId, $result Boolean])? {
+The {test of FilterGroup $group in Database $database} (Block [$input RowId, $result Boolean])? {
   flattened ((group $groups) map {(test of _ in database) match [$none {[]}, $some {[_]}]}) → (List of (Block [$input RowId, $result Boolean])) inner.
   ((group $filters) map {test of _ in database}) followed by inner → tests.
   group $isAny → isAny.
@@ -254,7 +254,7 @@ core {test of FilterGroup $group in Database $database} (Block [$input RowId, $r
   ]
 }.
 
-core {rows of View $view that pass in Database $database} (List of RowId) {
+The {rows of View $view that pass in Database $database} (List of RowId) {
   (test of (filters of (view $settings)) in database) match [
     $none {view $rows},
     $some {
@@ -266,10 +266,10 @@ core {rows of View $view that pass in Database $database} (List of RowId) {
 
 # --- Sorts ---
 
-core {KeyedRow of Type $key} Type {Struct [$row RowId, $key key]}.
+The {KeyedRow of Type $key} Type {Struct [$row RowId, $key key]}.
 
 # The rows in the order of their keys. The ones without a key go last in both orders, and equal ones keep their order.
-core {
+The {
   (List of RowId) $rows by (Block [$input RowId, $result (Type $key)?]) $give backwards Boolean $isDescending
 } (List of RowId) {
   rows map {
@@ -292,10 +292,10 @@ core {
   ]
 }.
 
-core {filled U8String $text} U8String? {(text equals "") match [$true {nothing}, $false {text}]}.
+The {filled U8String $text} U8String? {(text equals "") match [$true {nothing}, $false {text}]}.
 
 # The options of a row as a text whose order is the one of the original: how many there are, and then their names.
-core {order of the options of RowId $row in Column $column} U8String? {
+The {order of the options of RowId $row in Column $column} U8String? {
   options of (cell of row in column) in column → options.
   ((length of options) equals 0) match [
     $true {nothing},
@@ -305,9 +305,9 @@ core {order of the options of RowId $row in Column $column} U8String? {
   ]
 }.
 
-core {first name of (List of SelectOption) $options} U8String? {(first of options) match [$none {nothing}, $some {_ $name}]}.
+The {first name of (List of SelectOption) $options} U8String? {(first of options) match [$none {nothing}, $some {_ $name}]}.
 
-core {part that is done of (List of ChecklistItem) $items} Float64? {
+The {part that is done of (List of ChecklistItem) $items} Float64? {
   ((length of items) equals 0) match [
     $true {nothing},
     $false {
@@ -316,7 +316,7 @@ core {part that is done of (List of ChecklistItem) $items} Float64? {
   ]
 }.
 
-core {(List of RowId) $rows after Sort $sort in Database $database} (List of RowId) {
+The {(List of RowId) $rows after Sort $sort in Database $database} (List of RowId) {
   sort $isDescending → isDescending.
   (field (sort $field) of database)! $column → column.
   column match [
@@ -362,7 +362,7 @@ core {(List of RowId) $rows after Sort $sort in Database $database} (List of Row
 }.
 
 # The rows that a view shows, in its order. The last sort goes first, so that the first one decides.
-core {rows shown in View $view of Database $database} (List of RowId) {
+The {rows shown in View $view of Database $database} (List of RowId) {
   (reversed ((view $settings) $sorts)) fold from (rows of view that pass in database) {(_ $accumulated) after (_ $item) in database}
 }.
 
@@ -371,7 +371,7 @@ core {rows shown in View $view of Database $database} (List of RowId) {
 Struct [$key GroupKey, $rows (List of RowId), $isHidden Boolean] → Group.
 
 # A text for a key, to find the rows of one group. Two keys never have the same one.
-core {text of GroupKey $key} U8String {
+The {text of GroupKey $key} U8String {
   key match [
     $none {"none"},
     $option {"option " joined with (U8String of _)},
@@ -382,10 +382,10 @@ core {text of GroupKey $key} U8String {
   ]
 }.
 
-core {none} GroupKey {GroupKey [$none nothing]}.
+The {none} GroupKey {GroupKey [$none nothing]}.
 
 # The first day of the group of a day, as the original decides it.
-core {start of the group of Day $day by DateGrouping $dates at Day $today} Day {
+The {start of the group of Day $day by DateGrouping $dates at Day $today} Day {
   dates match [
     $day {day},
     $week {first day of the week of day},
@@ -418,7 +418,7 @@ core {start of the group of Day $day by DateGrouping $dates at Day $today} Day {
 Struct [$from Integer, $to Integer, $start Integer] → Near.
 
 # The groups that a row is in.
-core {
+The {
   keys of RowId $row in Column $column by DateGrouping $dates of Database $database at Day $today
 } (List of GroupKey) {
   column match [
@@ -439,7 +439,7 @@ core {
 }.
 
 # Whether a field has a day in each cell, or a time.
-core {FieldKind $kind is of a date} Boolean {
+The {FieldKind $kind is of a date} Boolean {
   kind match [
     [$date, $created, $modified] {true},
     [
@@ -459,7 +459,7 @@ core {FieldKind $kind is of a date} Boolean {
 }.
 
 # Whether a board can have its columns from a field.
-core {FieldKind $kind can make groups} Boolean {
+The {FieldKind $kind can make groups} Boolean {
   kind match [
     [$single, $multiple, $checkbox, $url, $date, $created, $modified] {true},
     [$text, $number, $checklist, $media, $duration, $relation, $rollup] {false}
@@ -467,7 +467,7 @@ core {FieldKind $kind can make groups} Boolean {
 }.
 
 # The groups that are there without any row: the options, or the two of a checkbox.
-core {groups without rows in Column $column} (List of GroupKey) {
+The {groups without rows in Column $column} (List of GroupKey) {
   column match [
     [$single, $multiple] {[none] followed by ((_ $settings) map {GroupKey [$option (_ $id)]})},
     $checkbox {[GroupKey [$checked true], GroupKey [$checked false]]},
@@ -490,7 +490,7 @@ core {groups without rows in Column $column} (List of GroupKey) {
 Struct [$key GroupKey, $text U8String, $row RowId] → GroupedRow.
 
 # The groups of some rows, with the ones that a person moved first in their order, and then the others.
-core {
+The {
   groups of (List of RowId) $rows by Grouping $grouping in Database $database at Day $today
 } (List of Group) {
   (field (grouping $field) of database)! $column → column.
@@ -527,7 +527,7 @@ core {
   }
 }.
 
-core {
+The {
   (List of GroupKey) $keys in the order of (List of GroupedRow) $rows for Column $column
 } (List of GroupKey) {
   ((kind of column) equals (FieldKind [$url nothing])) match [
@@ -540,15 +540,15 @@ core {
   ]
 }.
 
-core {options of Cell? $cell} (List of OptionId) {
+The {options of Cell? $cell} (List of OptionId) {
   ($single part of cell) match [$none {($multiple part of cell) or []}, $some {[_]}]
 }.
 
-core {option of GroupKey $key} OptionId? {key match [$option {_}, [$none, $checked, $url, $day] {nothing}]}.
+The {option of GroupKey $key} OptionId? {key match [$option {_}, [$none, $checked, $url, $day] {nothing}]}.
 
 # The cell that a row gets when it goes from one group to another, or nothing for an empty one. A row with several options
 # only changes the one of the group that it leaves.
-core {
+The {
   cell for GroupKey $to after GroupKey $from with Cell? $before in Column $column
 } Cell? {
   (column is $multiple) match [
@@ -576,13 +576,13 @@ core {
 
 # --- Calculations ---
 
-core {RowId $row is empty in Column $column of Database $database} Boolean {(text of row in column of database) equals ""}.
+The {RowId $row is empty in Column $column of Database $database} Boolean {(text of row in column of database) equals ""}.
 
 # A number with two decimals, as the original shows the results.
-core {LargeInteger $digits with NaturalNumber $places places as a result} U8String {plain text of (digits with places places shared by 1)}.
+The {LargeInteger $digits with NaturalNumber $places places as a result} U8String {plain text of (digits with places places shared by 1)}.
 
 # What a calculation gives for the rows that a view shows, or nothing when there is no number.
-core {
+The {
   result of Calculation $calculation for (List of RowId) $rows in Column $column of Database $database
 } U8String {
   rows map {amount of _ in column}; values in _ → amounts.
@@ -628,17 +628,17 @@ core {
 
 # --- New rows ---
 
-core {Amount $amount moved by one down Boolean $isDown} Amount {
+The {Amount $amount moved by one down Boolean $isDown} Amount {
   digits of (Amount [$digits 1, $places 0]) with (amount $places) places → one.
   amount with [
     $digits (isDown match [$true {(amount $digits) minus one}, $false {(amount $digits) plus one}])
   ]
 }.
 
-core {date cell on Day $day} Cell {Cell [$date (only (DateSpot [$day day, $time nothing]))]}.
+The {date cell on Day $day} Cell {Cell [$date (only (DateSpot [$day day, $time nothing]))]}.
 
 # The cell with a number in a column of numbers or of minutes. A time is never less than nothing.
-core {number cell with Amount $amount in Column $column} Cell? {
+The {number cell with Amount $amount in Column $column} Cell? {
   ((kind of column) equals (FieldKind [$duration nothing])) match [
     $false {Cell [$number amount]},
     $true {
@@ -648,7 +648,7 @@ core {number cell with Amount $amount in Column $column} Cell? {
 }.
 
 # A cell that a filter lets pass, for a row that a person adds under it, when the filter says enough.
-core {cell that passes Filter $filter in Database $database} Cell? {
+The {cell that passes Filter $filter in Database $database} Cell? {
   (field (filter $field) of database)! $column → column.
   (filter $condition) match [
     $text {
@@ -717,7 +717,7 @@ core {cell that passes Filter $filter in Database $database} Cell? {
 }.
 
 # The filters that a new row has to pass. Where one of several is enough, it is the first one.
-core {filters for a new row in FilterGroup $group} (List of Filter) {
+The {filters for a new row in FilterGroup $group} (List of Filter) {
   (group $groups) map {filters for a new row in _}; keep {(length of _) greater than 0} → inner.
   (group $isAny) match [
     $false {(group $filters) followed by (flattened inner)},
@@ -728,7 +728,7 @@ core {filters for a new row in FilterGroup $group} (List of Filter) {
 }.
 
 # The cells of a new row that a view with filters shows.
-core {cells that pass in View $view of Database $database for a new RowId $row} (List of FieldCell) {
+The {cells that pass in View $view of Database $database for a new RowId $row} (List of FieldCell) {
   filters for a new row in (filters of (view $settings)); map {
     _ → filter.
     (cell that passes filter in database) match [

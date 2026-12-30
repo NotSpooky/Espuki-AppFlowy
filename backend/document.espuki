@@ -50,7 +50,7 @@ Sum [
   $edited (Struct [$block BlockId, $at NaturalNumber, $removed RichText, $added RichText])
 ] → Operation.
 
-core {inverse of Operation $operation} Operation {
+The {inverse of Operation $operation} Operation {
   operation match [
     $inserted {Operation [$removed [$place (_ $place), $blocks (_ $blocks)]]},
     $removed {Operation [$inserted [$place (_ $place), $blocks (_ $blocks)]]},
@@ -66,13 +66,13 @@ core {inverse of Operation $operation} Operation {
   ]
 }.
 
-core {inverse of (List of Operation) $operations} (List of Operation) {(reversed operations) map {inverse of _}}.
+The {inverse of (List of Operation) $operations} (List of Operation) {(reversed operations) map {inverse of _}}.
 
 # --- Changing ---
 
-core {content of BlockId $block in Blocks $blocks} BlockContent? {((blocks $placed) at block) match [$none {nothing}, $some {_ $content}]}.
+The {content of BlockId $block in Blocks $blocks} BlockContent? {((blocks $placed) at block) match [$none {nothing}, $some {_ $content}]}.
 
-core {
+The {
   Blocks $blocks turning BlockId $block from BlockContent $before into BlockContent $after
 } Blocks? {
   ((blocks $placed) at block) match [
@@ -91,7 +91,7 @@ core {
   ]
 }.
 
-core {
+The {
   Blocks $blocks editing BlockId $block at NaturalNumber $start from RichText $removed to RichText $added
 } Blocks? {
   ((blocks $placed) at block) match [
@@ -120,16 +120,16 @@ core {
   ]
 }.
 
-core {(Forest of BlockContent named by BlockId)? $changed as blocks} Blocks? {changed match [$none {nothing}, $some {Blocks of _}]}.
+The {(Forest of BlockContent named by BlockId)? $changed as blocks} Blocks? {changed match [$none {nothing}, $some {Blocks of _}]}.
 
-core {holding blocks} (Rule for BlockContent) {
+The {holding blocks} (Rule for BlockContent) {
   {
     _ → step.
     (step $around) can hold (step $content)
   }
 }.
 
-core {Blocks $blocks changed by Operation $operation} Blocks? {
+The {Blocks $blocks changed by Operation $operation} Blocks? {
   (Forest of BlockContent named by BlockId) of blocks → forest.
   operation match [
     $inserted {(forest inserting (_ $blocks) at (_ $place) when (holding blocks)) as blocks},
@@ -142,20 +142,20 @@ core {Blocks $blocks changed by Operation $operation} Blocks? {
   ]
 }.
 
-core {no blocks} Blocks {Blocks [$top [], $placed []]}.
+The {no blocks} Blocks {Blocks [$top [], $placed []]}.
 
 # Every block of a document is in one place: at the top or inside another one of the document. So there are no circles, no
 # blocks that nothing shows and no names twice.
 Blocks made by [
-  core {empty document} Document {Document of (no blocks)},
+  The {empty document} Document {Document of (no blocks)},
   # The document after a change, or nothing when the change is for another document: it names blocks that are not there, or
   # what it takes away is not what the document has.
-  core {Document $document after Operation $operation} Document? {
+  The {Document $document after Operation $operation} Document? {
     ((Blocks of document) changed by operation) match [$none {nothing}, $some {Document of _}]
   }
 ] → Document.
 
-core {Document $document after all of (List of Operation) $operations} Document? {
+The {Document $document after all of (List of Operation) $operations} Document? {
   operations fold from ((Document?) [$some document]) {
     _ → step.
     (step $accumulated) match [$none {nothing}, $some {_ after (step $item)}]
@@ -163,28 +163,28 @@ core {Document $document after all of (List of Operation) $operations} Document?
 }.
 
 # A document with some blocks, or nothing when they cannot be one, such as with a name twice.
-core {document of (List of BlockTree) $trees} Document? {(empty document) after (Operation [$inserted [$place start, $blocks trees]])}.
+The {document of (List of BlockTree) $trees} Document? {(empty document) after (Operation [$inserted [$place start, $blocks trees]])}.
 
-core {start} Place {Place [$parent nothing, $after nothing]}.
+The {start} Place {Place [$parent nothing, $after nothing]}.
 
 # --- What the rest of the app asks ---
 
-core {forest of Document $document} (Forest of BlockContent named by BlockId) {(Forest of BlockContent named by BlockId) of (Blocks of document)}.
+The {forest of Document $document} (Forest of BlockContent named by BlockId) {(Forest of BlockContent named by BlockId) of (Blocks of document)}.
 
-core {BlockId $block of Document $document} (Placed of BlockContent named by BlockId)? {(document $placed) at block}.
+The {BlockId $block of Document $document} (Placed of BlockContent named by BlockId)? {(document $placed) at block}.
 
-core {tree of BlockId $block in Document $document} BlockTree {BlockTree of block in (forest of document)}.
+The {tree of BlockId $block in Document $document} BlockTree {BlockTree of block in (forest of document)}.
 
-core {trees of Document $document} (List of BlockTree) {(document $top) map {tree of _ in document}}.
+The {trees of Document $document} (List of BlockTree) {(document $top) map {tree of _ in document}}.
 
-core {number of blocks in Document $document} NaturalNumber {length of (document $placed)}.
+The {number of blocks in Document $document} NaturalNumber {length of (document $placed)}.
 
 # Every block in the order of the page: each one before the ones inside it.
-core {order of Document $document} (List of BlockId) {(document $top) in order after [] in (forest of document)}.
+The {order of Document $document} (List of BlockId) {(document $top) in order after [] in (forest of document)}.
 
-core {around BlockId $block in Document $document} (Around BlockId) {around block in (forest of document)}.
+The {around BlockId $block in Document $document} (Around BlockId) {around block in (forest of document)}.
 
-core {place of BlockId $block in Document $document} Place {
+The {place of BlockId $block in Document $document} Place {
   Place [
     $parent ((block of document)! $parent),
     $after ((around block in document) $before)
@@ -194,7 +194,7 @@ core {place of BlockId $block in Document $document} Place {
 # --- Tables ---
 
 # Whether each row of each table has a cell for each column. While a change makes several steps it can be different.
-core {Document $document has whole tables} Boolean {
+The {Document $document has whole tables} Boolean {
   (Blocks of document) $placed → placed.
   (entries of placed) all {
     _ $value → block.

@@ -69,21 +69,21 @@ Sum [
 
 # --- Previews ---
 
-core {request to SiteAddress $address for at most NaturalNumber $limit bytes} SiteRequest {
+The {request to SiteAddress $address for at most NaturalNumber $limit bytes} SiteRequest {
   SiteRequest [$address address, $limit limit, $isPartEnough false, $secret nothing]
 }.
 
 # The start of a page says what the page is, so a long one ends there.
-core {page request to SiteAddress $address} SiteRequest {(request to address for at most 1500000 bytes) with [$isPartEnough true]}.
+The {page request to SiteAddress $address} SiteRequest {(request to address for at most 1500000 bytes) with [$isPartEnough true]}.
 
-core {image request to SiteAddress $address} SiteRequest {request to address for at most 10000000 bytes}.
+The {image request to SiteAddress $address} SiteRequest {request to address for at most 10000000 bytes}.
 
 # YouTube describes a video at another address, as the original asks it.
-core {SiteAddress $address is of youTube} Boolean {
+The {SiteAddress $address is of youTube} Boolean {
   ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"] contains (address $host)
 }.
 
-core {address of the description of SiteAddress $address} SiteAddress {
+The {address of the description of SiteAddress $address} SiteAddress {
   (address is of youTube) match [
     $false {address},
     $true {
@@ -97,19 +97,19 @@ core {address of the description of SiteAddress $address} SiteAddress {
   ]
 }.
 
-core {type of SiteAnswer $answer} U8String {lowercase of ("content-type" of (answer $head))}.
+The {type of SiteAnswer $answer} U8String {lowercase of ("content-type" of (answer $head))}.
 
 # A text of an answer in JSON, by the name of its member.
-core {text at U8String $name in Json $object} U8String? {
+The {text at U8String $name in Json $object} U8String? {
   (members of object) match [
     $none {nothing},
     $some {(_ at name) match [$none {nothing}, $some {text of _}]}
   ]
 }.
 
-core {(U8String?) $text cut at NaturalNumber $count letters} U8String? {text match [$none {nothing}, $some {_ of at most count letters}]}.
+The {(U8String?) $text cut at NaturalNumber $count letters} U8String? {text match [$none {nothing}, $some {_ of at most count letters}]}.
 
-core {description of a video in SiteAnswer $answer} PageDescription {
+The {description of a video in SiteAnswer $answer} PageDescription {
   (json value of (letters of a page (answer $bytes))) match [
     $failed {(no description) because "a video without a description shows its address"},
     $succeeded {
@@ -125,12 +125,12 @@ core {description of a video in SiteAnswer $answer} PageDescription {
   ]
 }.
 
-core {no description} PageDescription {
+The {no description} PageDescription {
   PageDescription [$title nothing, $description nothing, $siteName nothing, $image nothing]
 }.
 
 # Another kind of file, such as a PDF, says nothing about itself here.
-core {description in SiteAnswer $answer} PageDescription {
+The {description in SiteAnswer $answer} PageDescription {
   type of answer → kind.
   (kind has the text "json") match [
     $true {description of a video in answer},
@@ -143,9 +143,9 @@ core {description in SiteAnswer $answer} PageDescription {
   ]
 }.
 
-core {image address in PageDescription $description} SiteAddress? {description $image}.
+The {image address in PageDescription $description} SiteAddress? {description $image}.
 
-core {preview with PageDescription $description and ((site answer)?) $image} (Result of SitePreview or SiteProblem) {
+The {preview with PageDescription $description and ((site answer)?) $image} (Result of SitePreview or SiteProblem) {
   image match [
     $none {SitePreview [$description description, $image nothing, $imageProblem nothing]},
     $some {
@@ -160,11 +160,11 @@ core {preview with PageDescription $description and ((site answer)?) $image} (Re
   [$succeeded preview]
 }.
 
-core {nothing asked} (site answer)? {nothing}.
+The {nothing asked} (site answer)? {nothing}.
 
-core {asked (site answer) $given} (site answer)? {given}.
+The {asked (site answer) $given} (site answer)? {given}.
 
-shell {preview of SiteAddress $address on SiteNetwork $network} (Result of SitePreview or SiteProblem) {
+To {preview of SiteAddress $address on SiteNetwork $network} (Result of SitePreview or SiteProblem) {
   ask (page request to (address of the description of address)) on network; then {
     description in _ → description.
     (image address in description) match [$none {nothing asked}, $some {asked (ask (image request to _) on network)}] → image.
@@ -174,21 +174,21 @@ shell {preview of SiteAddress $address on SiteNetwork $network} (Result of SiteP
 
 # --- Fonts ---
 
-core {list request for FontName $name in four forms Boolean $isWhole} SiteRequest {request to (address of name in four forms isWhole) for at most 1000000 bytes}.
+The {list request for FontName $name in four forms Boolean $isWhole} SiteRequest {request to (address of name in four forms isWhole) for at most 1000000 bytes}.
 
-core {file request for GoogleFace $face} SiteRequest {request to (face $address) for at most 20000000 bytes}.
+The {file request for GoogleFace $face} SiteRequest {request to (face $address) for at most 20000000 bytes}.
 
-core {faces in SiteAnswer $answer} (List of GoogleFace) {faces in (letters of a page (answer $bytes))}.
+The {faces in SiteAnswer $answer} (List of GoogleFace) {faces in (letters of a page (answer $bytes))}.
 
 # A list without files, which an answer that is not the one of Google can be.
-core {garbled answer} SiteProblem {SiteProblem [$garbled nothing]}.
+The {garbled answer} SiteProblem {SiteProblem [$garbled nothing]}.
 
-core {(List of CameFace) $came with GoogleFace $face as SiteAnswer $answer} (List of CameFace) {came followed by [CameFace [$face face, $bytes (answer $bytes)]]}.
+The {(List of CameFace) $came with GoogleFace $face as SiteAnswer $answer} (List of CameFace) {came followed by [CameFace [$face face, $bytes (answer $bytes)]]}.
 
-core {SiteAnswer $answer has a font} Boolean {(answer $bytes) are a font}.
+The {SiteAnswer $answer has a font} Boolean {(answer $bytes) are a font}.
 
 # Brings one file after another. A font without one of its files would show other letters, so it needs all of them.
-shell {files of (List of GoogleFace) $faces on SiteNetwork $network} (Result of (List of CameFace) or SiteProblem) {
+To {files of (List of GoogleFace) $faces on SiteNetwork $network} (Result of (List of CameFace) or SiteProblem) {
   for each of faces starting with (no files) until a failure of SiteProblem do {
     _ → step.
     ask (file request for (step $item)) on network; then {
@@ -201,14 +201,14 @@ shell {files of (List of GoogleFace) $faces on SiteNetwork $network} (Result of 
   }
 }.
 
-core {no files} (List of CameFace) {[]}.
+The {no files} (List of CameFace) {[]}.
 
-core {there are some of (List of GoogleFace) $faces} Boolean {(length of faces) greater than 0}.
+The {there are some of (List of GoogleFace) $faces} Boolean {(length of faces) greater than 0}.
 
 # Google refuses the four forms of a font that does not have all of them.
-core {SiteProblem $problem is about the four forms Boolean $isWhole} Boolean {isWhole and (problem equals (SiteProblem [$refused 400]))}.
+The {SiteProblem $problem is about the four forms Boolean $isWhole} Boolean {isWhole and (problem equals (SiteProblem [$refused 400]))}.
 
-shell {font FontName $name in four forms Boolean $isWhole on SiteNetwork $network} (Result of (List of CameFace) or SiteProblem) {
+To {font FontName $name in four forms Boolean $isWhole on SiteNetwork $network} (Result of (List of CameFace) or SiteProblem) {
   ask (list request for name in four forms isWhole) on network; match [
     $failed {
       _ → problem.
@@ -221,18 +221,18 @@ shell {font FontName $name in four forms Boolean $isWhole on SiteNetwork $networ
   ]
 }.
 
-core {
+The {
   news of the font FontName $name with (Result of (List of CameFace) or SiteProblem) $result
 } SiteNews {SiteNews [$font [$name name, $result result]]}.
 
 # --- Photos ---
 
-core {SiteAddress $address with the key RequestSecret $key} SiteRequest {(request to address for at most 2000000 bytes) with [$secret key]}.
+The {SiteAddress $address with the key RequestSecret $key} SiteRequest {(request to address for at most 2000000 bytes) with [$secret key]}.
 
-core {request for photos of U8String $words with RequestSecret $key} SiteRequest {(address for photos of words) with the key key}.
+The {request for photos of U8String $words with RequestSecret $key} SiteRequest {(address for photos of words) with the key key}.
 
 # Another answer than photos is one that the app cannot read.
-core {photos after (site answer) $got} SiteNews {
+The {photos after (site answer) $got} SiteNews {
   got match [
     $failed {SiteNews [$photos [$failed _]]},
     $succeeded {
@@ -244,19 +244,19 @@ core {photos after (site answer) $got} SiteNews {
   ]
 }.
 
-core {counter of ChosenPhoto $wanted with RequestSecret $key} SiteRequest {((wanted $photo) $counter) with the key key}.
+The {counter of ChosenPhoto $wanted with RequestSecret $key} SiteRequest {((wanted $photo) $counter) with the key key}.
 
-core {image of ChosenPhoto $wanted} SiteRequest {image request to ((wanted $photo) $large)}.
+The {image of ChosenPhoto $wanted} SiteRequest {image request to ((wanted $photo) $large)}.
 
-core {ChosenPhoto $wanted after (site answer) $got} SiteNews {
+The {ChosenPhoto $wanted after (site answer) $got} SiteNews {
   got match [$failed {[$failed _]}, $succeeded {[$succeeded (_ $bytes)]}] → (Result of (byte list) or SiteProblem) result.
   SiteNews [$photo [$photo (wanted $photo), $target (wanted $target), $result result]]
 }.
 
-core {no key} SiteNews {SiteNews [$needsKey nothing]}.
+The {no key} SiteNews {SiteNews [$needsKey nothing]}.
 
 # Unsplash wants to know which photo a person takes, and only then the app gets the photo.
-shell {photo ChosenPhoto $wanted with RequestSecret $key on SiteNetwork $network} SiteNews {
+To {photo ChosenPhoto $wanted with RequestSecret $key on SiteNetwork $network} SiteNews {
   ask (counter of wanted with key) on network; match [
     $failed {wanted after (no answer because _)},
     $succeeded {wanted after (ask (image of wanted) on network)}
@@ -265,16 +265,16 @@ shell {photo ChosenPhoto $wanted with RequestSecret $key on SiteNetwork $network
 
 # --- All the errands ---
 
-core {
+The {
   news of the preview at BlockId $block from SiteAddress $address (Result of SitePreview or SiteProblem) $result
 } SiteNews {SiteNews [$preview [$block block, $host (address $host), $result result]]}.
 
-core {block of the preview (Struct [$block BlockId, $address SiteAddress]) $wanted} BlockId {wanted $block}.
+The {block of the preview (Struct [$block BlockId, $address SiteAddress]) $wanted} BlockId {wanted $block}.
 
-core {address of the preview (Struct [$block BlockId, $address SiteAddress]) $wanted} SiteAddress {wanted $address}.
+The {address of the preview (Struct [$block BlockId, $address SiteAddress]) $wanted} SiteAddress {wanted $address}.
 
 # The key is the one of the person for Unsplash, if there is one.
-shell {news of SiteErrand $errand with RequestSecret? $key on SiteNetwork $network} SiteNews {
+To {news of SiteErrand $errand with RequestSecret? $key on SiteNetwork $network} SiteNews {
   errand match [
     $preview {
       _ → wanted.

@@ -74,24 +74,24 @@ Sum [
   $weeksFrom WeekStart
 ] → SettingsChange.
 
-core {
+The {
   ViewSettings $settings with (Block [$input ShownField, $result ShownField]) $change of FieldId $field
 } ViewSettings {settings with [$fields ((settings $fields) with change where $field is field)]}.
 
-core {(List of (Type $item)) $items with (item) $changed at NaturalNumber $place} (List of item) {
+The {(List of (Type $item)) $items with (item) $changed at NaturalNumber $place} (List of item) {
   (place less than (length of items)) match [$true {items with [changed] in the place of 1 at place}, $false {items}]
 }.
 
-core {(List of (Type $item)) $items without the one at NaturalNumber $place} (List of item) {
+The {(List of (Type $item)) $items without the one at NaturalNumber $place} (List of item) {
   (place less than (length of items)) match [$true {items with [] in the place of 1 at place}, $false {items}]
 }.
 
 # The group at some places, each one inside the one before.
-core {filter at FilterSpot $spot in FilterGroup $group} Filter? {
+The {filter at FilterSpot $spot in FilterGroup $group} Filter? {
   (group at (spot $path) in group) match [$none {nothing}, $some {first of ((_ $filters) without first (spot $place))}]
 }.
 
-core {group at (List of NaturalNumber) $path in FilterGroup $group} FilterGroup? {
+The {group at (List of NaturalNumber) $path in FilterGroup $group} FilterGroup? {
   (first of path) match [
     $none {group},
     $some {
@@ -100,7 +100,7 @@ core {group at (List of NaturalNumber) $path in FilterGroup $group} FilterGroup?
   ]
 }.
 
-core {
+The {
   FilterGroup $group with (Block [$input FilterGroup, $result FilterGroup]) $change at (List of NaturalNumber) $path
 } FilterGroup {
   (first of path) match [
@@ -119,16 +119,16 @@ core {
   ]
 }.
 
-core {
+The {
   ViewSettings $settings changing the filters at (List of NaturalNumber) $path with (Block [$input FilterGroup, $result FilterGroup]) $change
 } ViewSettings {settings with the filters ((filters of settings) with change at path)}.
 
 # How many groups can be inside each other, with the outermost one.
-core {most groups in each other} NaturalNumber {3}.
+The {most groups in each other} NaturalNumber {3}.
 
-core {a group fits inside of the one at (List of NaturalNumber) $path} Boolean {((length of path) plus 1)! less than (most groups in each other)}.
+The {a group fits inside of the one at (List of NaturalNumber) $path} Boolean {((length of path) plus 1)! less than (most groups in each other)}.
 
-core {ViewSettings $settings after SettingsChange $change} ViewSettings {
+The {ViewSettings $settings after SettingsChange $change} ViewSettings {
   settings $fields → fields.
   change match [
     $named {settings with [$name _]},
@@ -297,17 +297,17 @@ core {ViewSettings $settings after SettingsChange $change} ViewSettings {
   ]
 }.
 
-core {grouping by FieldId $field} Grouping {
+The {grouping by FieldId $field} Grouping {
   Grouping [$field field, $dates (DateGrouping [$relative nothing]), $order [], $hidden []]
 }.
 
-core {calendar of FieldId $field} CalendarDays {CalendarDays [$field field, $start (WeekStart [$sunday nothing])]}.
+The {calendar of FieldId $field} CalendarDays {CalendarDays [$field field, $start (WeekStart [$sunday nothing])]}.
 
 # --- Filters ---
 
 # The condition that a new filter for a kind of field starts with, as in the original, or nothing for the kinds without
 # one.
-core {first condition for FieldKind $kind} Condition? {
+The {first condition for FieldKind $kind} Condition? {
   Condition [$date [$how (DateCondition [$on nothing]), $value nothing, $end nothing]] → day.
   Condition [$text [$how (TextCondition [$contains nothing]), $value ""]] → words.
   kind match [
@@ -350,7 +350,7 @@ Sum [
   $cleared Nothing
 ] → CellChange.
 
-core {cell with U8String $text in FieldKind $kind} Cell? {
+The {cell with U8String $text in FieldKind $kind} Cell? {
   kind match [
     [$text, $url, $number] {cell in text for kind},
     $duration {(duration in text) match [$none {nothing}, $some {Cell [$duration _]}]},
@@ -370,7 +370,7 @@ core {cell with U8String $text in FieldKind $kind} Cell? {
 }.
 
 # A date whose end is not before its start.
-core {DateCell $date in order} DateCell {
+The {DateCell $date in order} DateCell {
   (date $end) match [
     $none {date},
     $some {
@@ -379,7 +379,7 @@ core {DateCell $date in order} DateCell {
   ]
 }.
 
-core {
+The {
   DateCell $date with (Block [$input DateSpot, $result DateSpot]) $change at the end Boolean $isEnd
 } DateCell {
   isEnd match [
@@ -388,9 +388,9 @@ core {
   ]; _ in order
 }.
 
-core {date of DateCell $date} Cell? {Cell [$date date]}.
+The {date of DateCell $date} Cell? {Cell [$date date]}.
 
-core {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
+The {Cell? $cell after CellChange $change in FieldKind $kind} Cell? {
   change match [
     $cleared {nothing},
     $text {cell with _ in kind},
@@ -510,13 +510,13 @@ Sum [
   $gathered RollupShape
 ] → KindChange.
 
-core {
+The {
   FieldKind $kind with the options after (Block [$input (List of SelectOption), $result (List of SelectOption)]) $change
 } FieldKind {
   (options of kind kind) match [$none {kind}, $some {kind with options (change of _)}]
 }.
 
-core {
+The {
   FieldKind $kind with the dates after (Block [$input DateShape, $result DateShape]) $change
 } FieldKind {
   kind match [
@@ -539,7 +539,7 @@ core {
   ]
 }.
 
-core {FieldKind $kind after KindChange $change} FieldKind {
+The {FieldKind $kind after KindChange $change} FieldKind {
   change match [
     $optionAdded {
       _ → added.

@@ -14,7 +14,7 @@ import "html:html.espuki".
 
 import "optionals" only [{_ or _}].
 
-core {
+The {
   sheet U8String $title in Labels $labels closed by (Type $event) $close as (List of U8String) $classes around (List of (Html of event)) $parts
 } (Html of event) {
   $dialog [
@@ -30,31 +30,31 @@ core {
   ]
 }.
 
-core {action U8String $name shown as Icon $icon sending (Type $event) $sent} (Item of event) {$li [] [wide button name beside icon sending sent]}.
+The {action U8String $name shown as Icon $icon sending (Type $event) $sent} (Item of event) {$li [] [wide button name beside icon sending sent]}.
 
-core {action U8String $name shown as U8String $sign sending (Type $event) $sent} (Item of event) {action name shown as (Icon [$sign sign]) sending sent}.
+The {action U8String $name shown as U8String $sign sending (Type $event) $sent} (Item of event) {action name shown as (Icon [$sign sign]) sending sent}.
 
 # A line between the actions of a menu.
-core {divider} (Item of Never) {$li [$class "divider", $role "separator"] []}.
+The {divider} (Item of Never) {$li [$class "divider", $role "separator"] []}.
 
-core {actions (List of (Item of (Type $event))) $items} (Html of event) {$ul [$class "actions"] items}.
+The {actions (List of (Item of (Type $event))) $items} (Html of event) {$ul [$class "actions"] items}.
 
-core {actions (List of (Item of (Type $event))) $items or U8String $empty} (Html of event) {
+The {actions (List of (Item of (Type $event))) $items or U8String $empty} (Html of event) {
   ((length of items) equals 0) match [$true {$p [$class "quiet"] empty}, $false {actions items}]
 }.
 
 # A menu or a small editor. In a wide window it is beside what opened it.
-core {
+The {
   sheet U8String $title in Labels $labels closed by (Type $event) $close around (List of (Html of event)) $parts
 } (Html of event) {sheet title in labels closed by close as ["menu"] around parts}.
 
 # A question or something large, in the middle of the window.
-core {
+The {
   dialog U8String $title in Labels $labels closed by (Type $event) $close around (List of (Html of event)) $parts
 } (Html of event) {sheet title in labels closed by close as [] around parts}.
 
 # Two buttons that move something one place up or down in its list.
-core {
+The {
   arrows for U8String $name in Labels $labels sending (Block [$input Boolean, $result (Type $event)]) $give
 } (Html of event) {
   group of [
@@ -64,7 +64,7 @@ core {
 }.
 
 # What a place shows while nothing is in it: a sign over its words, as in the original.
-core {empty place with U8String $sign saying U8String $title and U8String $hint} (Html of Never) {
+The {empty place with U8String $sign saying U8String $title and U8String $hint} (Html of Never) {
   $div [$class "empty-place"] [
     drawing of sign,
     $p [] title,
@@ -73,13 +73,13 @@ core {empty place with U8String $sign saying U8String $title and U8String $hint}
 }.
 
 # What the app could not do, and why or what to do about it.
-core {problem U8String $title with U8String $hint} (Html of Never) {group of [$p [$role "alert"] title, $p [$class "quiet"] hint]}.
+The {problem U8String $title with U8String $hint} (Html of Never) {group of [$p [$role "alert"] title, $p [$class "quiet"] hint]}.
 
 # The names of a Boolean and of the other one, in the order that the person sees.
-core {U8String $first for Boolean $value or else U8String $other} (List of (Struct [$value Boolean, $name U8String])) {[[$value value, $name first], [$value (not value), $name other]]}.
+The {U8String $first for Boolean $value or else U8String $other} (List of (Struct [$value Boolean, $name U8String])) {[[$value value, $name first], [$value (not value), $name other]]}.
 
 # One of some values with their names in a field `select`, which a phone shows as a wheel or a list of its own.
-core {
+The {
   choice of U8String $label among (List of (Struct [$value (Type $item), $name U8String])) $choices chosen (item) $chosen giving (Block [$input item, $result (Type $event)]) $give
 } (Html of event) {
   choices map {_ $value} → values.
@@ -91,7 +91,7 @@ core {
 }.
 
 # A field with a button that ends it, as Enter does. An address has no letters to correct, and a phone shows its keyboard for one.
-core {
+The {
   field U8String $label with U8String $value typing (Handler of (Type $event)) $type then (event) $submit by U8String $button (like U8String? $hint or nothing) (all of it selected Boolean $isSelected or false) (as an address Boolean $isAddress or false) (with the focus Boolean $takesFocus or true)
 } (Html of event) {
   $form [$class "field", $onsubmit submit] [
@@ -112,7 +112,7 @@ core {
 }.
 
 # Looks for something among what is below it, while the person writes.
-core {
+The {
   search field U8String $text called U8String $label sending (Block [$input U8String, $result (Type $event)]) $search (like U8String? $hint or nothing) (with the focus Boolean $takesFocus or true)
 } (Html of event) {
   # Another field for each name, so that the new one gets the caret.
@@ -131,14 +131,14 @@ core {
 }.
 
 # Something to change, beside its name.
-core {(Html of (Type $event)) $field named U8String $label} (Html of event) {$label [$class "choice"] [$span [] label, field]}.
+The {(Html of (Type $event)) $field named U8String $label} (Html of event) {$label [$class "choice"] [$span [] label, field]}.
 
 # The box of a task, a cell or a choice, as `ui/editor.js` draws it.
-core {drawn box checked Boolean $isChecked} (Html of Never) {
+The {drawn box checked Boolean $isChecked} (Html of Never) {
   $span [$class ["box", "done" when isChecked], $ariaHidden true] [(drawing of "✓") when isChecked]
 }.
 
-core {switch U8String $name on Boolean $isOn sending (Type $event) $sent} (Html of event) {
+The {switch U8String $name on Boolean $isOn sending (Type $event) $sent} (Html of event) {
   $button [$class "wide", $role "switch", $ariaChecked isOn, $onclick sent] [
     text name,
     $span [$class "space"] [],
@@ -146,7 +146,7 @@ core {switch U8String $name on Boolean $isOn sending (Type $event) $sent} (Html 
   ]
 }.
 
-core {name of ReminderChoice $choice in Labels $labels} U8String {
+The {name of ReminderChoice $choice in Labels $labels} U8String {
   choice match [
     $timeOfEvent {labels $timeOfEvent},
     $fiveMinutesBefore {labels $fiveMinutesBefore},
@@ -163,7 +163,7 @@ core {name of ReminderChoice $choice in Labels $labels} U8String {
 }.
 
 # When the app reminds a person of a day, or of a time. The choices for a whole day say their time, as in the original.
-core {
+The {
   reminders with ReminderChoice? $chosen for a time Boolean $hasTime as TimeFormat $times in Labels $labels sending (Block [$input ReminderChoice?, $result (Type $event)]) $give
 } (Html of event) {
   (morning) as times → early.
@@ -181,7 +181,7 @@ core {
   ] followed by choices) chosen chosen giving give
 }.
 
-core {
+The {
   question U8String $title with U8String $hint answered by U8String $answer that destroys Boolean $isDangerous sending (Type $event) $accept or (event) $close in Labels $labels
 } (Html of event) {
   dialog title in labels closed by close around [
@@ -205,20 +205,20 @@ Sum [
 # --- Buttons ---
 
 # A button that is only a sign. Its name is for a screen reader and for a pointer over it.
-core {button U8String $name shown as (Type $drawn) $sign sending (Type $event) $sent} (Html of event) {button name shown as sign as "icon" sending sent}.
+The {button U8String $name shown as (Type $drawn) $sign sending (Type $event) $sent} (Html of event) {button name shown as sign as "icon" sending sent}.
 
-core {
+The {
   button U8String $name shown as (Type $drawn) $sign as (Type $style) $class sending (Type $event) $sent
 } (Html of event) {
   $button [$class class, $ariaLabel name, $title name, $onclick sent] [drawing of sign]
 }.
 
 # The same for one of several things, which only a screen reader needs to name.
-core {
+The {
   button U8String $name of U8String $thing shown as (Type $drawn) $sign sending (Type $event) $sent
 } (Html of event) {button name of thing shown as sign as "icon" sending sent}.
 
-core {
+The {
   button U8String $name of U8String $thing shown as (Type $drawn) $sign as (Type $style) $class sending (Type $event) $sent
 } (Html of event) {
   $button [
@@ -230,14 +230,14 @@ core {
 }.
 
 # A button that a person cannot press while it has nothing to do.
-core {
+The {
   button U8String $name shown as U8String $sign unless Boolean $isIdle sending (Type $event) $sent
 } (Html of event) {
   $button [$class "icon", $ariaLabel name, $title name, $disabled isIdle, $onclick sent] [drawing of sign]
 }.
 
 # One for something that is on or off, or for one of several.
-core {
+The {
   button U8String $name shown as (Type $drawn) $sign as (Type $style) $class pressed Boolean $isPressed sending (Type $event) $sent
 } (Html of event) {
   $button [
@@ -250,26 +250,26 @@ core {
 }.
 
 # A button with a sign before its words.
-core {
+The {
   button U8String $name beside U8String $sign as (Type $style) $class sending (Type $event) $sent
 } (Html of event) {$button [$class class, $onclick sent] [drawing of sign, $span [] name]}.
 
 # The same as wide as a menu, where the signs of all the lines have the same width.
-core {
+The {
   wide button U8String $name beside (Type $drawn) $sign sending (Type $event) $sent
 } (Html of event) {
   $button [$class "wide", $onclick sent] [$span [$class "action-icon"] [drawing of sign], text name]
 }.
 
 # The same for one of some choices.
-core {
+The {
   wide button U8String $name beside (Type $drawn) $sign chosen Boolean $isChosen sending (Type $event) $sent
 } (Html of event) {
   $button [$class ["wide", "chosen" when isChosen], $ariaPressed isChosen, $onclick sent] [$span [$class "action-icon"] [drawing of sign], text name]
 }.
 
 # A link that looks like the other lines of its menu, and opens beside the app.
-core {wide link U8String $name beside U8String $sign to Url $address} (Html of Never) {
+The {wide link U8String $name beside U8String $sign to Url $address} (Html of Never) {
   $a [
     $class ["wide", "button"],
     $href address,

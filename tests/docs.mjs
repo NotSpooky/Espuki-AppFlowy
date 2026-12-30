@@ -36,7 +36,7 @@ for (const row of read('COVERAGE.md').split('\n').filter((line) => line.startsWi
 // The table of the languages has what the files of the translations have.
 const labels = read('backend/labels.espuki');
 const isOfDay = new Set(Object.keys(dayWords('en-US')));
-const names = [...labels.slice(labels.indexOf('core {english labels}')).matchAll(/^ {4}\$(\w+) "/gm)].map(([, name]) => name).filter((name) => !isOfDay.has(name));
+const names = [...labels.slice(labels.indexOf('The {english labels}')).matchAll(/^ {4}\$(\w+) "/gm)].map(([, name]) => name).filter((name) => !isOfDay.has(name));
 if (!read('COVERAGE.md').includes(`The app has ${names.length} texts.`)) problems.push(`COVERAGE.md does not say that the app has ${names.length} texts.`);
 for (const file of readdirSync(join(root, 'ui/translations'))) {
   const texts = Object.keys(JSON.parse(read(`ui/translations/${file}`)));
@@ -46,7 +46,7 @@ for (const file of readdirSync(join(root, 'ui/translations'))) {
 }
 
 // Each sign that the app draws has a drawing, and the code only names those.
-const drawn = [.../core \{drawn signs\}.*?\n\}\./s.exec(read('backend/signs.espuki'))[0].matchAll(/"([^"]+)"/g)].map(([, sign]) => sign);
+const drawn = [.../The \{drawn signs\}.*?\n\}\./s.exec(read('backend/signs.espuki'))[0].matchAll(/"([^"]+)"/g)].map(([, sign]) => sign);
 const drawings = [...read('ui/signs.css').matchAll(/^\[data-sign="([^"]+)"\] \{/gm)].map(([, sign]) => sign);
 for (const sign of drawn) if (!drawings.includes(sign)) problems.push(`ui/signs.css has no drawing for ${sign}.`);
 for (const sign of drawings) if (!drawn.includes(sign)) problems.push(`backend/signs.espuki does not name ${sign}, which ui/signs.css draws.`);

@@ -47,7 +47,7 @@ Struct [
   $desktop (Queue of DesktopWish)
 ] → Home.
 
-core {
+The {
   home in DataFolder $folder with (Queue of (Finder?)) $finder on SiteNetwork $network with (Queue of DesktopWish) $desktop
 } Home {
   Home [
@@ -60,21 +60,21 @@ core {
   ]
 }.
 
-core {arguments for the search in Home $home} (List of U8String) {["find", U8String of (home $folder)]}.
+The {arguments for the search in Home $home} (List of U8String) {["find", U8String of (home $folder)]}.
 
 # The path that a program has for itself on Linux.
-core {this program} FilePath {FilePath of "/proc/self/exe"}.
+The {this program} FilePath {FilePath of "/proc/self/exe"}.
 
-core {bytes of the line for FinderMessage $message} (byte list) {utf8 bytes of (line of message)}.
+The {bytes of the line for FinderMessage $message} (byte list) {utf8 bytes of (line of message)}.
 
-core {answer in U8String $line} FinderAnswer? {FinderAnswer in the json line}.
+The {answer in U8String $line} FinderAnswer? {FinderAnswer in the json line}.
 
-core {found FinderAnswer $answer} AppEvent {AppEvent [$found answer]}.
+The {found FinderAnswer $answer} AppEvent {AppEvent [$found answer]}.
 
-core {search over} AppEvent {AppEvent [$finderEnded nothing]}.
+The {search over} AppEvent {AppEvent [$finderEnded nothing]}.
 
 # Passes the messages on until the queue closes, and then ends the program.
-shell {pass (Queue of FinderMessage) $messages on to SystemStream $input} Nothing {
+To {pass (Queue of FinderMessage) $messages on to SystemStream $input} Nothing {
   (take from messages) match [
     $none {end input},
     $some {
@@ -91,7 +91,7 @@ shell {pass (Queue of FinderMessage) $messages on to SystemStream $input} Nothin
 }.
 
 # Sends each answer to the page, until the program ends.
-shell {
+To {
   hear the answers of SystemStream $output after (byte list) $before for (Page of AppEvent) $page
 } Nothing {
   next line of output after before; match [
@@ -115,34 +115,34 @@ shell {
 }.
 
 # What the program says about a problem, for the terminal.
-core {problem in (Result of (byte list) or SystemError) $read} U8String {
+The {problem in (Result of (byte list) or SystemError) $read} U8String {
   read match [
     $failed {"" because "the output for problems is itself what failed"},
     $succeeded {(text from _) or ""}
   ]
 }.
 
-core {Finder? $finder is of the session of Home $home} Boolean {finder match [$none {false}, $some {(_ $number) equals (home $number)}]}.
+The {Finder? $finder is of the session of Home $home} Boolean {finder match [$none {false}, $some {(_ $number) equals (home $number)}]}.
 
-core {messages of Finder $finder} (Queue of FinderMessage) {finder $messages}.
+The {messages of Finder $finder} (Queue of FinderMessage) {finder $messages}.
 
-core {no finder} Finder? {nothing}.
+The {no finder} Finder? {nothing}.
 
 # The home of the app when it starts, where nothing searches yet.
-shell {home of the app on SiteNetwork $network with (Queue of DesktopWish) $desktop} Home {
+To {home of the app on SiteNetwork $network with (Queue of DesktopWish) $desktop} Home {
   folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
   queue (Finder?) → finder.
   put (no finder) in finder.
   home in folder with finder on network with desktop
 }.
 
-core {running (Queue of FinderMessage) $messages for Home $home} Finder? {(Finder?) of (Finder [$messages messages, $number (home $number)])}.
+The {running (Queue of FinderMessage) $messages for Home $home} Finder? {(Finder?) of (Finder [$messages messages, $number (home $number)])}.
 
-core {Finder? $finder unless it is of Home $home} Finder? {(finder is of the session of home) match [$true {nothing}, $false {finder}]}.
+The {Finder? $finder unless it is of Home $home} Finder? {(finder is of the session of home) match [$true {nothing}, $false {finder}]}.
 
-core {finder of Home $home} (Queue of (Finder?)) {home $finder}.
+The {finder of Home $home} (Queue of (Finder?)) {home $finder}.
 
-shell {finder that runs in Home $home} Finder? {
+To {finder that runs in Home $home} Finder? {
   (take from (finder of home)) match [
     $none {throw "The queue with the searching program is always open."},
     $some {_}
@@ -150,14 +150,14 @@ shell {finder that runs in Home $home} Finder? {
 }.
 
 # Forgets the program that ended, so that the next query starts another one, and tells the page.
-shell {say that the search of Home $home is over for (Page of AppEvent) $page} Nothing {
+To {say that the search of Home $home is over for (Page of AppEvent) $page} Nothing {
   finder that runs in home → running.
   put (running unless it is of home) in (finder of home).
   send (search over) to page.
 }.
 
 # Starts the program, or tells the page that it cannot.
-shell {
+To {
   start searching in Home $home for (Page of AppEvent) $page with FinderMessage $message
 } Finder? {
   (start program (this program) with arguments (arguments for the search in home)) match [
@@ -197,13 +197,13 @@ shell {
 
 # Gives a message to a program that runs. The one that ended, or that ends now, takes none: `say that the search _ is over for _`
 # comes next, and tells the page.
-shell {give FinderMessage $message to Finder? $finder} Nothing {
+To {give FinderMessage $message to Finder? $finder} Nothing {
   messages of finder! → messages.
   (messages is closed) match [$true {nothing}, $false {put message in messages}]
 }.
 
 # Gives a message to the program, which starts with the first one of a session.
-shell {
+To {
   tell the searching program of Home $home about FinderMessage $message for (Page of AppEvent) $page
 } Nothing {
   finder that runs in home → running.
@@ -220,7 +220,7 @@ shell {
   ]
 }.
 
-shell {end the program of Finder? $finder} Nothing {
+To {end the program of Finder? $finder} Nothing {
   finder match [
     $none {nothing},
     $some {
@@ -231,16 +231,16 @@ shell {end the program of Finder? $finder} Nothing {
 }.
 
 # Ends the program, because the page that used it goes away.
-shell {end the searching program of Home $home} Nothing {
+To {end the searching program of Home $home} Nothing {
   finder that runs in home → running.
   end the program of running.
   put (no finder) in (finder of home).
 }.
 
-core {changed (List of WrittenFile) $files} FinderMessage {FinderMessage [$changed files]}.
+The {changed (List of WrittenFile) $files} FinderMessage {FinderMessage [$changed files]}.
 
 # Says which files changed to a program that runs. Another one reads them when it starts.
-shell {
+To {
   tell the searching program of Home $home that (List of WrittenFile) $files changed
 } Nothing {
   finder that runs in home → running.

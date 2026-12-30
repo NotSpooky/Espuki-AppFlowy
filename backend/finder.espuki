@@ -17,10 +17,10 @@ import "searching.espuki".
 import "streams".
 
 # A file that nobody can read has no texts, and its page says why.
-core {index of FileContent $content} IndexedFile {content match [[$missing, $problem] {no texts}, $text {index of the file _}]}.
+The {index of FileContent $content} IndexedFile {content match [[$missing, $problem] {no texts}, $text {index of the file _}]}.
 
 # A search until it has enough texts or no file is left. It reads the files that the index does not have.
-shell {end of TextSearch $search in DataFolder $folder} TextSearch {
+To {end of TextSearch $search in DataFolder $folder} TextSearch {
   (next file of search) match [
     $none {search},
     $some {
@@ -36,20 +36,20 @@ shell {end of TextSearch $search in DataFolder $folder} TextSearch {
   ]
 }.
 
-core {message in U8String $line} FinderMessage? {FinderMessage in the json line}.
+The {message in U8String $line} FinderMessage? {FinderMessage in the json line}.
 
-core {answer line of TextSearch $search for Query $query} TerminalText {
+The {answer line of TextSearch $search for Query $query} TerminalText {
   # `print` ends the line.
   TerminalText of ((json from (FinderAnswer [$number (query $number), $texts (search $found)])) $text)
 }.
 
-core {index after TextSearch $search} SearchIndex {search $index}.
+The {index after TextSearch $search} SearchIndex {search $index}.
 
-core {line in ReceivedLine $received} U8String? {received $line}.
+The {line in ReceivedLine $received} U8String? {received $line}.
 
-core {rest of ReceivedLine $received} (byte list) {received $rest}.
+The {rest of ReceivedLine $received} (byte list) {received $rest}.
 
-shell {
+To {
   answer the queries in DataFolder $folder with SearchIndex $index after (byte list) $before
 } Nothing {
   next line of (standard input) after before; match [
@@ -81,10 +81,10 @@ shell {
 }.
 
 # The folder in the arguments that the app gives to this program. A person who starts the app gives none.
-core {folder to search in (List of U8String) $arguments} (Result of DataFolder) {
+The {folder to search in (List of U8String) $arguments} (Result of DataFolder) {
   (((length of arguments) equals 2) and ((first of arguments) equals "find")) match [$true {data folder at (arguments at 1)}, $false {nothing}]; match [$none {(failed because "Nobody asked for a search.")}, $some {[$succeeded _]}]
 }.
 
 input {folder of a search} (Result of DataFolder) {folder to search in (program arguments)}.
 
-shell {find texts in DataFolder $folder} Nothing {answer the queries in folder with (empty index) after []}.
+To {find texts in DataFolder $folder} Nothing {answer the queries in folder with (empty index) after []}.

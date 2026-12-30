@@ -331,12 +331,12 @@ Struct [
   $answered NaturalNumber
 ] → Editor.
 
-core {no panel} Panel {Panel [$nothing nothing]}.
+The {no panel} Panel {Panel [$nothing nothing]}.
 
-core {images of the gallery BlockId $block} Panel {Panel [$gallery (GalleryPanel [$block block, $address "", $isWrong false])]}.
+The {images of the gallery BlockId $block} Panel {Panel [$gallery (GalleryPanel [$block block, $address "", $isWrong false])]}.
 
 # The block that a panel is about.
-core {block of Panel $panel} BlockId? {
+The {block of Panel $panel} BlockId? {
   panel match [
     [$block, $blockKinds, $look, $table] {_},
     [
@@ -354,10 +354,10 @@ core {block of Panel $panel} BlockId? {
   ]
 }.
 
-core {Panel $panel has its block in Document $document} Boolean {(block of panel) match [$none {true}, $some {(_ of document) has a value}]}.
+The {Panel $panel has its block in Document $document} Boolean {(block of panel) match [$none {true}, $some {(_ of document) has a value}]}.
 
 # What stays open after a change of the document. The letters of a link and the places of a day and a formula may be others now.
-core {Panel $panel after a change to Document $document} Panel {
+The {Panel $panel after a change to Document $document} Panel {
   panel match [
     [$linkMenu, $day, $pastedLink, $formula] {no panel},
     [
@@ -384,7 +384,7 @@ core {Panel $panel after a change to Document $document} Panel {
 
 # --- The pages and the blocks that a document names ---
 
-core {places named in RichText $text} (List of PageSpot) {
+The {places named in RichText $text} (List of PageSpot) {
   flattened ((text $runs) map {
     ((_ $style) $mention) match [
       $none {[]},
@@ -395,21 +395,21 @@ core {places named in RichText $text} (List of PageSpot) {
   })
 }.
 
-core {places named in BlockContent $content} (List of PageSpot) {
+The {places named in BlockContent $content} (List of PageSpot) {
   (written part of content) match [
     $some {places named in (_ $text)},
     $none {($page in content) match [$none {[]}, $some {[whole page _]}]}
   ]
 }.
 
-core {places named in (List of BlockTree) $trees} (List of PageSpot) {
+The {places named in (List of BlockTree) $trees} (List of PageSpot) {
   flattened (trees map {
     _ → tree.
     (places named in (tree $content)) followed by (places named in (tree $inside))
   })
 }.
 
-core {places named in PageStep $step} (List of PageSpot) {
+The {places named in PageStep $step} (List of PageSpot) {
   step match [
     $put {places named in (_ $blocks)},
     $shown {places named in (_ $content)},
@@ -418,15 +418,15 @@ core {places named in PageStep $step} (List of PageSpot) {
 }.
 
 # Each place once. Most steps name none.
-core {(List of PageSpot) $places with the ones of (List of PageStep) $steps} (List of PageSpot) {
+The {(List of PageSpot) $places with the ones of (List of PageStep) $steps} (List of PageSpot) {
   flattened (steps map {places named in _}) → more.
   ((length of more) equals 0) match [$true {places}, $false {(places followed by more) once each}]
 }.
 
-core {start (List of BlockTree) $trees} PageStep {PageStep [$put [$parent nothing, $after nothing, $blocks trees]]}.
+The {start (List of BlockTree) $trees} PageStep {PageStep [$put [$parent nothing, $after nothing, $blocks trees]]}.
 
 # The editor of a document that was just opened. A document without blocks gets a paragraph, as in the original.
-core {editor of Document $document with Names $names} Editor {
+The {editor of Document $document with Names $names} Editor {
   draft of document with nothing and names → opened.
   ((number of blocks in document) equals 0) match [
     $true {(opened with an empty paragraph) with [$selection nothing]},
@@ -457,13 +457,13 @@ core {editor of Document $document with Names $names} Editor {
   ]
 }.
 
-core {draft of Editor $editor} Draft {
+The {draft of Editor $editor} Draft {
   (draft of (editor $document) with (editor $selection) and (editor $names)) with [$style (editor $style)]
 }.
 
 # --- The colors of code ---
 
-core {sheet of CodeSight $sight in Editor $editor} CodeSheet? {
+The {sheet of CodeSight $sight in Editor $editor} CodeSheet? {
   sight $block → block.
   (written block in (draft of editor)) match [
     $none {nothing},
@@ -482,13 +482,13 @@ core {sheet of CodeSight $sight in Editor $editor} CodeSheet? {
 }.
 
 # The editor with the colors of the code that the page shows, as it is now. A sheet without changes stays as it is.
-core {Editor $editor with the colors of its code} Editor {
+The {Editor $editor with the colors of its code} Editor {
   editor with [$sheets (values in ((editor $sights) map {sheet of _ in editor}))]
 }.
 
 # --- Steps for the page ---
 
-core {content of BlockId $block now in Document $document} (List of PageStep) {
+The {content of BlockId $block now in Document $document} (List of PageStep) {
   (block of document) match [
     # The block came and went in the same change.
     $none {[]},
@@ -496,7 +496,7 @@ core {content of BlockId $block now in Document $document} (List of PageStep) {
   ]
 }.
 
-core {steps for Operation $operation of Document $document} (List of PageStep) {
+The {steps for Operation $operation of Document $document} (List of PageStep) {
   operation match [
     $inserted {
       _ → inserted.
@@ -522,7 +522,7 @@ core {steps for Operation $operation of Document $document} (List of PageStep) {
 }.
 
 # The editor with the document of some operations. The page gets the steps, and the disk the operations.
-core {Editor $editor showing Draft $draft with unseen (List of Operation) $unseen} Editor {
+The {Editor $editor showing Draft $draft with unseen (List of Operation) $unseen} Editor {
   draft $operations → operations.
   draft $document → document.
   ((length of operations) equals 0) match [
@@ -551,7 +551,7 @@ core {Editor $editor showing Draft $draft with unseen (List of Operation) $unsee
 Sum [$known Nothing, $new Nothing] → Origin.
 
 # Makes the changes of a draft, so that undo can take them back.
-core {Editor $editor doing Draft $draft at Integer? $now from Origin $origin} Editor {
+The {Editor $editor doing Draft $draft at Integer? $now from Origin $origin} Editor {
   draft $operations → operations.
   editor showing draft with unseen (origin match [$known {[]}, $new {operations}]) → next.
   ((length of operations) equals 0) match [
@@ -563,16 +563,16 @@ core {Editor $editor doing Draft $draft at Integer? $now from Origin $origin} Ed
   ]
 }.
 
-core {Editor $editor doing Draft $draft at Integer $now} Editor {editor doing draft at now from (Origin [$new nothing])}.
+The {Editor $editor doing Draft $draft at Integer $now} Editor {editor doing draft at now from (Origin [$new nothing])}.
 
-core {
+The {
   Editor $editor after the operations of (List of Operation) $operations selecting Selection? $selection
 } Editor {
   operations fold from (draft of editor) {(_ $accumulated) doing (_ $item)} → draft.
   editor showing (draft with [$selection selection]) with unseen operations
 }.
 
-core {Editor $editor undoing} Editor {
+The {Editor $editor undoing} Editor {
   (last of ((editor $history) $undo)) match [
     $none {editor},
     $some {
@@ -582,7 +582,7 @@ core {Editor $editor undoing} Editor {
   ]
 }.
 
-core {Editor $editor redoing} Editor {
+The {Editor $editor redoing} Editor {
   (last of ((editor $history) $redo)) match [
     $none {editor},
     $some {
@@ -594,7 +594,7 @@ core {Editor $editor redoing} Editor {
 
 # --- Positions of a page that is behind ---
 
-core {NaturalNumber $offset of BlockId $block after Operation $operation} NaturalNumber {
+The {NaturalNumber $offset of BlockId $block after Operation $operation} NaturalNumber {
   operation match [
     [$inserted, $removed, $moved, $turned] {offset},
     $edited {
@@ -612,19 +612,19 @@ core {NaturalNumber $offset of BlockId $block after Operation $operation} Natura
   ]
 }.
 
-core {
+The {
   NaturalNumber $offset of BlockId $block rebased from NaturalNumber $seen in Editor $editor
 } NaturalNumber {
   flattened (((editor $news) keep {(_ $number) greater than seen}) map {_ $unseen}); fold from offset {(_ $accumulated) of block after (_ $item)}
 }.
 
-core {Position $position rebased from NaturalNumber $seen in Editor $editor} Position {
+The {Position $position rebased from NaturalNumber $seen in Editor $editor} Position {
   position with [$offset ((position $offset) of (position $block) rebased from seen in editor)]
 }.
 
 # A place where the caret can be: the one that the page says, or the first text of a table or of some columns. A block that
 # is not there any more has none.
-core {place for the caret near Position $position in Draft $draft} Position? {
+The {place for the caret near Position $position in Draft $draft} Position? {
   position $block → block.
   (block of (draft $document)) match [
     $none {nothing},
@@ -640,7 +640,7 @@ core {place for the caret near Position $position in Draft $draft} Position? {
 }.
 
 # The selection that the page says, if its blocks are still there.
-core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} Selection? {
+The {Selection $selection rebased from NaturalNumber $seen in Editor $editor} Selection? {
   draft of editor → draft.
   place for the caret near ((selection $anchor) rebased from seen in editor) in draft → anchor.
   place for the caret near ((selection $focus) rebased from seen in editor) in draft → focus.
@@ -650,7 +650,7 @@ core {Selection $selection rebased from NaturalNumber $seen in Editor $editor} S
 # --- The menus of the signs ---
 
 # A number such as `+34`, or a sum such as `1 + 2`, is no search for a page.
-core {U8String $search can come after Sign $sign} Boolean {
+The {U8String $search can come after Sign $sign} Boolean {
   (first of ((List of Char) of search)) match [
     $none {true},
     $some {
@@ -662,7 +662,7 @@ core {U8String $search can come after Sign $sign} Boolean {
 }.
 
 # The letters after the sign, which choose the items, or nothing when the caret left them.
-core {letters for SignMenu $menu in Editor $editor} U8String? {
+The {letters for SignMenu $menu in Editor $editor} U8String? {
   (editor $selection) match [
     $none {nothing},
     $some {
@@ -688,7 +688,7 @@ core {letters for SignMenu $menu in Editor $editor} U8String? {
 }.
 
 # Closes the menu when the caret is not after its sign any more.
-core {Editor $editor with its menu checked} Editor {
+The {Editor $editor with its menu checked} Editor {
   ($menu in (editor $panel)) match [
     $none {editor},
     $some {
@@ -697,7 +697,7 @@ core {Editor $editor with its menu checked} Editor {
   ]
 }.
 
-core {
+The {
   Editor $editor with the menu of Sign $sign after NaturalNumber $offset letters of BlockId $block
 } Editor {
   editor with [
@@ -706,7 +706,7 @@ core {
 }.
 
 # Writes a sign and opens its menu.
-core {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor {
+The {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor {
   draft typing (letters of the sign sign) → written.
   (written $selection) match [
     $none {editor},
@@ -718,13 +718,13 @@ core {Editor $editor writing Sign $sign in Draft $draft at Integer $now} Editor 
 }.
 
 # The last block with a content that a draft put in.
-core {block with BlockContent $content put in by Draft $draft} BlockId? {
+The {block with BlockContent $content put in by Draft $draft} BlockId? {
   flattened ((draft $operations) map {_ match [$inserted {(_ $blocks)}, [$removed, $moved, $turned, $edited] {[]}]}) → added.
   (last of (added keep {(_ $content) equals content})) match [$none {nothing}, $some {_ $id}]
 }.
 
 # Puts in a block that needs something from the person, whose panel opens at once.
-core {
+The {
   Editor $editor putting BlockContent $content in Draft $draft at BlockId $block and opening (Block [$input BlockId, $result Panel]) $panel at Integer $now
 } Editor {
   draft choosing [new content around []] at block → placed.
@@ -734,7 +734,7 @@ core {
 }.
 
 # Takes away the sign and the letters after it, and puts in what the person chose.
-core {Editor $editor choosing Choice $choice at Integer $now} Editor {
+The {Editor $editor choosing Choice $choice at Integer $now} Editor {
   ($menu in (editor $panel)) match [
     $none {editor},
     $some {
@@ -778,7 +778,7 @@ core {Editor $editor choosing Choice $choice at Integer $now} Editor {
 # --- What a person typed ---
 
 # Whether a sign opens its menu after some letters. People write a `:` after a word, and a `+` between two of them.
-core {Sign $sign opens a menu after (List of Char) $before} Boolean {
+The {Sign $sign opens a menu after (List of Char) $before} Boolean {
   sign match [
     [$slash, $at, $brackets] {true},
     [$colon, $plus] {
@@ -791,7 +791,7 @@ core {Sign $sign opens a menu after (List of Char) $before} Boolean {
 }.
 
 # The sign that ends with a letter and opens a menu there.
-core {sign of Char $letter in Draft $draft before Position $end} Sign? {
+The {sign of Char $letter in Draft $draft before Position $end} Sign? {
   first of (signs) where {
     _ → known.
     (List of Char) of (letters of the sign known) → sign.
@@ -806,7 +806,7 @@ core {sign of Char $letter in Draft $draft before Position $end} Sign? {
 }.
 
 # What the last letters turn into, when they are a shortcut of Markdown or open the menu of a sign.
-core {Editor $editor after the last of U8String $added} Editor {
+The {Editor $editor after the last of U8String $added} Editor {
   draft of editor → draft.
   ((editor $selection) match [$none {nothing}, $some {(_ $focus)}]) match [
     $none {editor},
@@ -838,7 +838,7 @@ core {Editor $editor after the last of U8String $added} Editor {
 }.
 
 # The letters that the browser wrote in a text.
-core {
+The {
   Editor $editor after typing U8String $added in the place of NaturalNumber $count letters at NaturalNumber $at of BlockId $block at Integer $now
 } Editor {
   draft of editor → draft.
@@ -865,7 +865,7 @@ core {
 # --- The clipboard ---
 
 # The selected parts of the blocks. With a caret it is its whole block, as in the original.
-core {selected blocks of Editor $editor} (List of BlockTree) {
+The {selected blocks of Editor $editor} (List of BlockTree) {
   draft of editor → draft.
   (range in draft) match [
     $none {[]},
@@ -882,19 +882,19 @@ core {selected blocks of Editor $editor} (List of BlockTree) {
   ]
 }.
 
-core {trees of (List of BlockId) $blocks in Draft $draft} (List of BlockTree) {
+The {trees of (List of BlockId) $blocks in Draft $draft} (List of BlockTree) {
   blocks map {new (content of _ in draft) around (trees of (inside of _ in draft) in draft)}
 }.
 
 # The blocks of a range as trees with only the letters that are selected.
-core {
+The {
   trees of the outermost (List of BlockId) $blocks in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
 } (List of BlockTree) {
   set of blocks → chosen.
   (outermost of blocks in draft) map {tree of _ among chosen in draft with texts}
 }.
 
-core {
+The {
   tree of BlockId $block among (Set of BlockId) $chosen in Draft $draft with (Map [$key BlockId, $value RichText]) $texts
 } BlockTree {
   content of block in draft → content.
@@ -908,7 +908,7 @@ core {
   new part around (((inside of block in draft) keep {chosen has _}) map {tree of _ among chosen in draft with texts})
 }.
 
-core {Editor $editor copying as U8String $name for a cut Boolean $isCut} Editor {
+The {Editor $editor copying as U8String $name for a cut Boolean $isCut} Editor {
   selected blocks of editor → blocks.
   ((length of blocks) equals 0) match [
     $true {editor},
@@ -917,7 +917,7 @@ core {Editor $editor copying as U8String $name for a cut Boolean $isCut} Editor 
 }.
 
 # What a cut takes away: the selection, or the whole block with the caret.
-core {Draft $draft after a cut} Draft {
+The {Draft $draft after a cut} Draft {
   (draft $selection) match [
     $none {draft},
     $some {
@@ -930,14 +930,14 @@ core {Draft $draft after a cut} Draft {
   ]
 }.
 
-core {selection is a part of one text in Draft $draft} Boolean {
+The {selection is a part of one text in Draft $draft} Boolean {
   (range in draft) match [
     $none {false},
     $some {((length of (_ $blocks)) equals 1) and (not ((draft $selection)! is a caret))}
   ]
 }.
 
-core {caret is in code in Draft $draft} Boolean {
+The {caret is in code in Draft $draft} Boolean {
   (draft $selection) match [
     $none {false},
     $some {
@@ -947,14 +947,14 @@ core {caret is in code in Draft $draft} Boolean {
 }.
 
 # The mentions that a text stands for, when each of its lines is the address of a page or of a block.
-core {mentions in the addresses U8String $text} (List of Mention) {
+The {mentions in the addresses U8String $text} (List of Mention) {
   (trimmed text) split by "\n" → lines.
   values in (lines map {mention in the address (trimmed _)}) → mentions.
   ((length of mentions) equals (length of lines)) match [$true {mentions}, $false {[]}]
 }.
 
 # The editor with a choice of how to show an address that is alone in the line of the caret, as in the original.
-core {Editor $editor offering the ways to show the address U8String $text} Editor {
+The {Editor $editor offering the ways to show the address U8String $text} Editor {
   draft of editor → draft.
   (text starts with "http") match [$true {web address in text}, $false {nothing}] → (LinkAddress?) address.
   (((address equals nothing) or ((draft $selection) equals nothing))) match [
@@ -978,7 +978,7 @@ core {Editor $editor offering the ways to show the address U8String $text} Edito
 }.
 
 # What a paste does: letters in code, a mention for the address of a block, a link on a selected text, or blocks.
-core {
+The {
   Draft $draft after pasting U8String $text or the page (List of PagePart) $page or the copy (List of BlockTree) $copy plainly Boolean $isPlain
 } Draft {
   (caret is in code in draft) match [
@@ -1027,28 +1027,28 @@ core {
 
 # --- Find and replace ---
 
-core {Editor $editor with a search} Editor {
+The {Editor $editor with a search} Editor {
   editor with [
     $search ((editor $search) match [$none {new search}, $some {_}]),
     $panel (no panel)
   ]
 }.
 
-core {matches in Editor $editor} (List of Match) {
+The {matches in Editor $editor} (List of Match) {
   (editor $search) match [$none {[]}, $some {matches of _ in (editor $document)}]
 }.
 
-core {Editor $editor searching with (Block [$input Search, $result Search]) $change} Editor {
+The {Editor $editor searching with (Block [$input Search, $result Search]) $change} Editor {
   (editor $search) match [$none {editor}, $some {editor with [$search (change of _)]}]
 }.
 
-core {Editor $editor going to another match by Integer $steps} Editor {
+The {Editor $editor going to another match by Integer $steps} Editor {
   length of (matches in editor) → count.
   editor searching with {_ moved by steps among count}
 }.
 
 # Replaces the match where the person is, or all of them. The next one is then the match at the same place.
-core {Editor $editor replacing all of them Boolean $isAll at Integer $now} Editor {
+The {Editor $editor replacing all of them Boolean $isAll at Integer $now} Editor {
   matches in editor → matches.
   ((editor $search) match [
     $none {nothing},
@@ -1073,12 +1073,12 @@ core {Editor $editor replacing all of them Boolean $isAll at Integer $now} Edito
 
 # --- What each action does ---
 
-core {
+The {
   Editor $editor turning a draft with (Block [$input Draft, $result Draft]) $change at Integer $now
 } Editor {editor doing (change of (draft of editor)) at now}.
 
 # A tick of a task, or a toggle that opens or closes.
-core {Draft $draft switching BlockId $block} Draft {
+The {Draft $draft switching BlockId $block} Draft {
   (kind of block in draft) match [
     $none {draft},
     $some {
@@ -1095,13 +1095,13 @@ core {Draft $draft switching BlockId $block} Draft {
 }.
 
 # The caret at the start of the first text, when the person leaves the title with Enter.
-core {Editor $editor entered from the title} Editor {
+The {Editor $editor entered from the title} Editor {
   draft of editor → draft.
   (first of ((draft $document) $top)) match [$none {editor}, $some {editor going to _}]
 }.
 
 # The caret at the start of a block, for example of one that a search found.
-core {Editor $editor going to BlockId $block} Editor {
+The {Editor $editor going to BlockId $block} Editor {
   ((block of (editor $document)) has a value) match [
     $true {
       (editor with [$selection (caret at 0 of block), $leaves false]) calling the caret
@@ -1110,10 +1110,10 @@ core {Editor $editor going to BlockId $block} Editor {
   ]
 }.
 
-core {Editor $editor calling the caret} Editor {editor with [$calls ((editor $calls) plus 1)!]}.
+The {Editor $editor calling the caret} Editor {editor with [$calls ((editor $calls) plus 1)!]}.
 
 # The empty paragraph at the end of a document, or a new one there.
-core {Draft $draft with a place to write at its end} Draft {
+The {Draft $draft with a place to write at its end} Draft {
   (last of ((draft $document) $top)) match [
     $none {draft with an empty paragraph},
     $some {
@@ -1133,7 +1133,7 @@ core {Draft $draft with a place to write at its end} Draft {
 
 # The first line of a document, when the caret is at its start and it is a paragraph: from there, Backspace goes to the
 # title and takes the line away when it is empty.
-core {caret is at the start of Draft $draft} Boolean {
+The {caret is at the start of Draft $draft} Boolean {
   (draft $selection) match [
     $none {false},
     $some {
@@ -1145,9 +1145,9 @@ core {caret is at the start of Draft $draft} Boolean {
   ]
 }.
 
-core {Editor $editor going to the title} Editor {editor with [$selection nothing, $panel (no panel), $leaves true]}.
+The {Editor $editor going to the title} Editor {editor with [$selection nothing, $panel (no panel), $leaves true]}.
 
-core {Editor $editor after backspace at Integer $now} Editor {
+The {Editor $editor after backspace at Integer $now} Editor {
   draft of editor → draft.
   (caret is at the start of draft) match [
     $false {editor doing (draft with backspace) at now},
@@ -1160,14 +1160,14 @@ core {Editor $editor after backspace at Integer $now} Editor {
 }.
 
 # A block may have gone away in another change while the message was on its way.
-core {
+The {
   Editor $editor if BlockId $block is there after (Block [$input Draft, $result Draft]) $change at Integer $now
 } Editor {
   ((block of (editor $document)) has a value) match [$true {editor turning a draft with change at now}, $false {editor}]
 }.
 
 # A new paragraph for the button beside a block, with the menu of `/` open. An empty paragraph takes the menu itself.
-core {Editor $editor adding a block after BlockId $block at Integer $now} Editor {
+The {Editor $editor adding a block after BlockId $block at Integer $now} Editor {
   draft of editor → draft.
   (written block in draft) match [
     $none {draft with a new paragraph after block},
@@ -1181,7 +1181,7 @@ core {Editor $editor adding a block after BlockId $block at Integer $now} Editor
   editor writing (Sign [$slash nothing]) in placed at now
 }.
 
-core {Editor $editor choosing another item by Integer $steps} Editor {
+The {Editor $editor choosing another item by Integer $steps} Editor {
   ($menu in (editor $panel)) match [
     $none {editor},
     $some {
@@ -1194,7 +1194,7 @@ core {Editor $editor choosing another item by Integer $steps} Editor {
 }.
 
 # The page has everything up to a revision, so the editor forgets what it kept for it.
-core {Editor $editor seen until NaturalNumber $number} Editor {
+The {Editor $editor seen until NaturalNumber $number} Editor {
   (((first of (editor $news)) match [$none {true}, $some {(_ $number) greater than number}])) match [
     $true {editor},
     $false {editor with [$news ((editor $news) keep {(_ $number) greater than number})]}
@@ -1202,7 +1202,7 @@ core {Editor $editor seen until NaturalNumber $number} Editor {
 }.
 
 # The editor for a page that has nothing of the document, when the revisions that made it are gone.
-core {Editor $editor with everything for a page that saw NaturalNumber $seen} Editor {
+The {Editor $editor with everything for a page that saw NaturalNumber $seen} Editor {
   (first of (editor $news)) match [$none {true}, $some {not ((_ $number) equals (editor $start))}] → isPart.
   ((seen equals 0) and isPart) match [
     $false {editor},
@@ -1221,7 +1221,7 @@ core {Editor $editor with everything for a page that saw NaturalNumber $seen} Ed
   ]
 }.
 
-core {selection of LinkPlace $place} Selection {
+The {selection of LinkPlace $place} Selection {
   Selection [
     $anchor (Position [$block (place $block), $offset (place $from)]),
     $focus (Position [$block (place $block), $offset (place $until)])
@@ -1229,7 +1229,7 @@ core {selection of LinkPlace $place} Selection {
 }.
 
 # The letters around one that have the same link, so that a link in two styles is one.
-core {link at NaturalNumber $at of RichText $text in BlockId $block} LinkPlace? {
+The {link at NaturalNumber $at of RichText $text in BlockId $block} LinkPlace? {
   (first of ((part of text from at until (at plus 1)!) $runs)) match [$none {nothing}, $some {(_ $style) $link}] → (LinkAddress?) link.
   link match [
     $none {nothing},
@@ -1243,14 +1243,14 @@ core {link at NaturalNumber $at of RichText $text in BlockId $block} LinkPlace? 
 }.
 
 # The runs with a link at the end of a text, or at its start.
-core {
+The {
   last run with LinkAddress $address in RichText $searched from its end Boolean $isEnd
 } RichText {
   isEnd match [$true {reversed (searched $runs)}, $false {searched $runs}] → runs.
   rich text of (runs taken while {((_ $style) $link) equals address})
 }.
 
-core {
+The {
   Editor $editor opening the menu of the letter NaturalNumber $at of BlockId $block
 } Editor {
   (written block in (draft of editor)) match [
@@ -1287,7 +1287,7 @@ core {
 }.
 
 # The panel for the formula of a block.
-core {Editor $editor opening the formula of BlockId $block} Editor {
+The {Editor $editor opening the formula of BlockId $block} Editor {
   ((block of (editor $document)) match [$none {nothing}, $some {$formula in (_ $content)}]) match [
     $none {editor},
     $some {
@@ -1297,11 +1297,11 @@ core {Editor $editor opening the formula of BlockId $block} Editor {
 }.
 
 # A page that is behind can ask for the panel of a block that is gone.
-core {Editor $editor opening Panel $panel} Editor {
+The {Editor $editor opening Panel $panel} Editor {
   (panel has its block in (editor $document)) match [$true {editor with [$panel panel]}, $false {editor}]
 }.
 
-core {
+The {
   Editor $editor changing the table around BlockId $cell with TableChange $change at Integer $now
 } Editor {
   editor if cell is there after {
@@ -1311,7 +1311,7 @@ core {
 }.
 
 # The width of some columns of the page beside each other, for the ones that are still there.
-core {Draft $draft sharing the page as (List of SharedWidth) $widths} Draft {
+The {Draft $draft sharing the page as (List of SharedWidth) $widths} Draft {
   (widths keep {
     ((_ $column) of (draft $document)) match [$none {false}, $some {($column in (_ $content)) has a value}]
   }) fold from draft {
@@ -1319,7 +1319,7 @@ core {Draft $draft sharing the page as (List of SharedWidth) $widths} Draft {
   }
 }.
 
-core {
+The {
   Editor $editor after EditorAction $action seen NaturalNumber $seen at Integer $now
 } Editor {
   action match [
@@ -1440,10 +1440,10 @@ core {
 }.
 
 # Whether the page only says what the browser wrote. The caret is then after the letters, which the editor does not have yet.
-core {EditorAction $action is typing} Boolean {(action match {_ $name}) equals $typed}.
+The {EditorAction $action is typing} Boolean {(action match {_ $name}) equals $typed}.
 
 # The editor after a message of the page. A message can name blocks that are gone, and then only the rest of it counts.
-core {Editor $editor after EditorMessage $message at Integer $now} Editor {
+The {Editor $editor after EditorMessage $message at Integer $now} Editor {
   message $seen → seen.
   (((message $action) is typing) match [$true {nothing}, $false {message $selection}]) match [
     $none {editor with [$leaves false]},

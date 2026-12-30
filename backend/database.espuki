@@ -115,19 +115,19 @@ Struct [
 # The width of a column of a grid in points, from the narrowest one to the widest one.
 Bounded [$minimum 60, $maximum 1200] → FieldWidth.
 
-core {field width near NaturalNumber $width} FieldWidth {
+The {field width near NaturalNumber $width} FieldWidth {
   (FieldWidth of width) match [$value {_}, $underflow {narrowest field}, $overflow {widest field}]
 }.
 
-core {narrowest field} FieldWidth {FieldWidth of 60}.
+The {narrowest field} FieldWidth {FieldWidth of 60}.
 
-core {widest field} FieldWidth {FieldWidth of 1200}.
+The {widest field} FieldWidth {FieldWidth of 1200}.
 
 # How a view shows a field. A text that is longer than the column goes on below, as in the original, unless the person wants
 # one line.
 Struct [$field FieldId, $width FieldWidth, $isHidden Boolean, $isOneLine Boolean] → ShownField.
 
-core {FieldId $field as at the start} ShownField {
+The {FieldId $field as at the start} ShownField {
   ShownField [$field field, $width (FieldWidth of 150), $isHidden false, $isOneLine false]
 }.
 
@@ -155,7 +155,7 @@ Struct [
   $isCompact Boolean
 ] → ViewSettings.
 
-core {
+The {
   plain settings of (List of ShownField) $fields named U8String $name as Layout $layout
 } ViewSettings {
   ViewSettings [
@@ -180,9 +180,9 @@ Struct [$id ViewId, $settings ViewSettings, $rows (List of RowId)] → View.
 # The icon and the cover are the ones of its page. Its title and its card show them too.
 Struct [$times RowTimes, $hasDocument Boolean, $icon ChosenIcon?, $cover Cover?] → Row.
 
-core {look of Row $row} Look {Look [$icon (row $icon), $cover (row $cover)]}.
+The {look of Row $row} Look {Look [$icon (row $icon), $cover (row $cover)]}.
 
-core {new row at Moment $now looking as Look $look} Row {
+The {new row at Moment $now looking as Look $look} Row {
   Row [
     $times (RowTimes [$created now, $modified now]),
     $hasDocument false,
@@ -191,7 +191,7 @@ core {new row at Moment $now looking as Look $look} Row {
   ]
 }.
 
-core {no look} Look {Look [$icon nothing, $cover nothing]}.
+The {no look} Look {Look [$icon nothing, $cover nothing]}.
 
 Struct [$field FieldId, $cell Cell] → FieldCell.
 
@@ -207,7 +207,7 @@ Struct [$id FieldId, $field Field, $places (List of FieldPlace)] → PlacedField
 # --- Filters ---
 
 # The filters of a view as one group.
-core {filters of ViewSettings $settings} FilterGroup {
+The {filters of ViewSettings $settings} FilterGroup {
   FilterGroup [
     $isAny (settings $isAny),
     $filters (settings $filters),
@@ -215,15 +215,15 @@ core {filters of ViewSettings $settings} FilterGroup {
   ]
 }.
 
-core {ViewSettings $settings with the filters FilterGroup $group} ViewSettings {
+The {ViewSettings $settings with the filters FilterGroup $group} ViewSettings {
   settings with [$isAny (group $isAny), $filters (group $filters), $groups (group $groups)]
 }.
 
-core {all filters in FilterGroup $group} (List of Filter) {
+The {all filters in FilterGroup $group} (List of Filter) {
   (group $filters) followed by (flattened ((group $groups) map {all filters in _}))
 }.
 
-core {FilterGroup $group without the ones of FieldId $field} FilterGroup {
+The {FilterGroup $group without the ones of FieldId $field} FilterGroup {
   group with [
     $filters ((group $filters) keep {not ((_ $field) equals field)}),
     $groups ((group $groups) map {_ without the ones of field})
@@ -261,9 +261,9 @@ Sum [
   $viewSet (Struct [$view ViewId, $before ViewSettings, $after ViewSettings])
 ] → DatabaseOperation.
 
-core {(Type $change) $made turned around} change {made with [$before (made $after), $after (made $before)]}.
+The {(Type $change) $made turned around} change {made with [$before (made $after), $after (made $before)]}.
 
-core {inverse of DatabaseOperation $operation} DatabaseOperation {
+The {inverse of DatabaseOperation $operation} DatabaseOperation {
   operation match [
     $rowAdded {DatabaseOperation [$rowRemoved _]},
     $rowRemoved {DatabaseOperation [$rowAdded _]},
@@ -309,14 +309,14 @@ Struct [
   $views (List of View)
 ] → DatabaseParts.
 
-core {DatabaseParts $parts with Field $field named FieldId $id} DatabaseParts {parts with [$fields ((parts $fields) with id as field)]}.
+The {DatabaseParts $parts with Field $field named FieldId $id} DatabaseParts {parts with [$fields ((parts $fields) with id as field)]}.
 
-core {view ViewId $id in (List of View) $views} View? {first of views where {(_ $id) equals id}}.
+The {view ViewId $id in (List of View) $views} View? {first of views where {(_ $id) equals id}}.
 
-core {field names in ViewSettings $settings} (List of FieldId) {(settings $fields) map {_ $field}}.
+The {field names in ViewSettings $settings} (List of FieldId) {(settings $fields) map {_ $field}}.
 
 # Whether the settings of a view only name fields that are there, each one once.
-core {ViewSettings $settings fit (Map [$key FieldId, $value Field]) $fields} Boolean {
+The {ViewSettings $settings fit (Map [$key FieldId, $value Field]) $fields} Boolean {
   (entries of fields) map {_ $key} → names.
   (field names in settings) are the ones of names → hasAll.
   flattened [
@@ -330,11 +330,11 @@ core {ViewSettings $settings fit (Map [$key FieldId, $value Field]) $fields} Boo
 }.
 
 # The view with a row at its place, or without it.
-core {View $view with RowId $row after RowId? $before} View? {
+The {View $view with RowId $row after RowId? $before} View? {
   ((view $rows) with row after before) match [$none {nothing}, $some {view with [$rows _]}]
 }.
 
-core {(List of View) $views with RowId $row at (List of RowPlace) $places} (List of View)? {
+The {(List of View) $views with RowId $row at (List of RowPlace) $places} (List of View)? {
   ((places map {_ $view}) are the ones of (views map {_ $id})) match [
     $false {nothing},
     $true {
@@ -347,7 +347,7 @@ core {(List of View) $views with RowId $row at (List of RowPlace) $places} (List
   ]
 }.
 
-core {DatabaseParts $parts with the cells (List of FieldCell) $cells of RowId $row} DatabaseParts? {
+The {DatabaseParts $parts with the cells (List of FieldCell) $cells of RowId $row} DatabaseParts? {
   cells fold from ((DatabaseParts?) [$some parts]) {
     _ → step.
     step $item → given.
@@ -370,7 +370,7 @@ core {DatabaseParts $parts with the cells (List of FieldCell) $cells of RowId $r
   }
 }.
 
-core {DatabaseParts $parts adding PlacedRow $placed} DatabaseParts? {
+The {DatabaseParts $parts adding PlacedRow $placed} DatabaseParts? {
   placed $id → id.
   (((parts $rows) at id) has a value) match [
     $true {nothing},
@@ -386,18 +386,18 @@ core {DatabaseParts $parts adding PlacedRow $placed} DatabaseParts? {
 }.
 
 # The cells of a row, in the order of the names of their fields.
-core {cells of RowId $row in DatabaseParts $parts} (List of FieldCell) {
+The {cells of RowId $row in DatabaseParts $parts} (List of FieldCell) {
   (entries of (parts $fields)) map {
     _ → entry.
     (cell of row in ((entry $value) $column)) match [$none {nothing}, $some {FieldCell [$field (entry $key), $cell _]}]
   }; values in _
 }.
 
-core {places of RowId $row in DatabaseParts $parts} (List of RowPlace) {
+The {places of RowId $row in DatabaseParts $parts} (List of RowPlace) {
   (parts $views) map {RowPlace [$view (_ $id), $after (item before row in (_ $rows))]}
 }.
 
-core {placed row RowId $row in DatabaseParts $parts} PlacedRow? {
+The {placed row RowId $row in DatabaseParts $parts} PlacedRow? {
   ((parts $rows) at row) match [
     $none {nothing},
     $some {
@@ -412,9 +412,9 @@ core {placed row RowId $row in DatabaseParts $parts} PlacedRow? {
 }.
 
 # The cells of an earlier type stay, because the row can come back with undo.
-core {Field $field without the cell of RowId $row} Field {field with [$column ((field $column) having nothing for row)!]}.
+The {Field $field without the cell of RowId $row} Field {field with [$column ((field $column) having nothing for row)!]}.
 
-core {DatabaseParts $parts removing PlacedRow $placed} DatabaseParts? {
+The {DatabaseParts $parts removing PlacedRow $placed} DatabaseParts? {
   placed $id → id.
   ((placed row id in parts) equals placed) match [
     $false {nothing},
@@ -432,7 +432,7 @@ core {DatabaseParts $parts removing PlacedRow $placed} DatabaseParts? {
   ]
 }.
 
-core {(List of ShownField) $fields with ShownField $shown after FieldId? $before} (List of ShownField)? {
+The {(List of ShownField) $fields with ShownField $shown after FieldId? $before} (List of ShownField)? {
   before match [
     $none {[shown] followed by fields},
     $some {
@@ -442,7 +442,7 @@ core {(List of ShownField) $fields with ShownField $shown after FieldId? $before
   ]
 }.
 
-core {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
+The {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
   placed $id → id.
   (rows in ((placed $field) $column)) all {((parts $rows) at _) has a value} → fits.
   ((placed $places) map {_ $view}) are the ones of ((parts $views) map {_ $id}) → hasPlaces.
@@ -465,7 +465,7 @@ core {DatabaseParts $parts adding PlacedField $placed} DatabaseParts? {
   ]
 }.
 
-core {places of FieldId $field in DatabaseParts $parts} (List of FieldPlace) {
+The {places of FieldId $field in DatabaseParts $parts} (List of FieldPlace) {
   (parts $views) map {
     _ → view.
     (view $settings) $fields → fields.
@@ -475,14 +475,14 @@ core {places of FieldId $field in DatabaseParts $parts} (List of FieldPlace) {
   }
 }.
 
-core {placed field FieldId $field in DatabaseParts $parts} PlacedField? {
+The {placed field FieldId $field in DatabaseParts $parts} PlacedField? {
   ((parts $fields) at field) match [
     $none {nothing},
     $some {PlacedField [$id field, $field _, $places (places of field in parts)]}
   ]
 }.
 
-core {DatabaseParts $parts removing PlacedField $placed} DatabaseParts? {
+The {DatabaseParts $parts removing PlacedField $placed} DatabaseParts? {
   placed $id → id.
   (((placed field id in parts) equals placed) and (not (id equals (parts $primary)))) match [
     $false {nothing},
@@ -501,13 +501,13 @@ core {DatabaseParts $parts removing PlacedField $placed} DatabaseParts? {
   ]
 }.
 
-core {DatabaseParts $parts with the times RowTimes $times of RowId $row} DatabaseParts {
+The {DatabaseParts $parts with the times RowTimes $times of RowId $row} DatabaseParts {
   (((parts $rows) at row)! with [$times times]) → changed.
   parts with [$rows ((parts $rows) with row as changed)]
 }.
 
 # The database with another field in the place of one, if its cells are of rows that are there.
-core {
+The {
   DatabaseParts $parts turning FieldId $field from Field $before into Field $after
 } DatabaseParts? {
   (((parts $fields) at field) equals before) and ((rows in (after $column)) all {((parts $rows) at _) has a value}) → fits.
@@ -517,7 +517,7 @@ core {
 }.
 
 # The parts with a change of one field, or nothing when the field is not there or the change does not fit it.
-core {
+The {
   DatabaseParts $parts with the field FieldId $id after (Block [$input Field, $result Field?]) $change
 } DatabaseParts? {
   ((parts $fields) at id) match [
@@ -526,7 +526,7 @@ core {
   ]
 }.
 
-core {
+The {
   DatabaseParts $parts with the row RowId $id after (Block [$input Row, $result Row?]) $change
 } DatabaseParts? {
   ((parts $rows) at id) match [
@@ -537,7 +537,7 @@ core {
   ]
 }.
 
-core {
+The {
   DatabaseParts $parts with the view ViewId $id after (Block [$input View, $result View?]) $change
 } DatabaseParts? {
   (view id in (parts $views)) match [
@@ -554,7 +554,7 @@ core {
   ]
 }.
 
-core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabaseParts? {
+The {DatabaseParts $parts changed by DatabaseOperation $operation} DatabaseParts? {
   operation match [
     [$rowAdded, $fieldAdded] {parts adding _},
     [$rowRemoved, $fieldRemoved] {parts removing _},
@@ -692,7 +692,7 @@ core {DatabaseParts $parts changed by DatabaseOperation $operation} DatabasePart
 }.
 
 # Whether the parts of a file can be a database.
-core {DatabaseParts $parts fit together} Boolean {
+The {DatabaseParts $parts fit together} Boolean {
   parts $rows → rows.
   (entries of rows) map {_ $key} → names.
   parts $views → views.
@@ -710,9 +710,9 @@ core {DatabaseParts $parts fit together} Boolean {
 # with the title is a text. There is at least one view.
 DatabaseParts made by [
   # The database of a file or of a new page, or nothing when its parts do not fit together.
-  core {database of DatabaseParts $parts} Database? {(parts fit together) match [$true {Database of parts}, $false {nothing}]},
+  The {database of DatabaseParts $parts} Database? {(parts fit together) match [$true {Database of parts}, $false {nothing}]},
   # The database after a change, or nothing when the change is for another one.
-  core {Database $database after DatabaseOperation $operation} Database? {
+  The {Database $database after DatabaseOperation $operation} Database? {
     ((DatabaseParts of database) changed by operation) match [$none {nothing}, $some {Database of _}]
   }
 ] → Database.
@@ -720,7 +720,7 @@ DatabaseParts made by [
 # A database that a person starts, with one view of some fields and rows. The first field has the titles.
 Struct [$id FieldId, $field Field] → NewField.
 
-core {
+The {
   new database with (List of NewField) $fields and rows (List of RowId) $rows in the view ViewId $view named U8String $name as Layout $layout by Grouping? $grouping and CalendarDays? $calendar at Moment $now
 } Database {
   new row at now looking as (no look) → row.
@@ -733,7 +733,7 @@ core {
   ]))!
 }.
 
-core {Database $database after all of (List of DatabaseOperation) $operations} Database? {
+The {Database $database after all of (List of DatabaseOperation) $operations} Database? {
   operations fold from ((Database?) [$some database]) {
     _ → step.
     (step $accumulated) match [$none {nothing}, $some {_ after (step $item)}]
@@ -742,24 +742,24 @@ core {Database $database after all of (List of DatabaseOperation) $operations} D
 
 # --- What the rest of the app asks ---
 
-core {field FieldId $id of Database $database} Field? {(database $fields) at id}.
+The {field FieldId $id of Database $database} Field? {(database $fields) at id}.
 
-core {row RowId $id of Database $database} Row? {(database $rows) at id}.
+The {row RowId $id of Database $database} Row? {(database $rows) at id}.
 
-core {view ViewId $id of Database $database} View? {view id in (database $views)}.
+The {view ViewId $id of Database $database} View? {view id in (database $views)}.
 
-core {row RowId $id with its cells in Database $database} PlacedRow? {placed row id in (DatabaseParts of database)}.
+The {row RowId $id with its cells in Database $database} PlacedRow? {placed row id in (DatabaseParts of database)}.
 
 # A field without the cells of an earlier type that were in rows that are not there any more.
-core {Field $field for the rows of Database $database} Field {
+The {Field $field for the rows of Database $database} Field {
   (entries of (field $earlier)) keep {((database $rows) at (_ $key)) equals nothing} → gone.
   field with [
     $earlier (gone fold from (field $earlier) {(_ $accumulated) without ((_ $item) $key)})
   ]
 }.
 
-core {field FieldId $id with its cells in Database $database} PlacedField? {placed field id in (DatabaseParts of database)}.
+The {field FieldId $id with its cells in Database $database} PlacedField? {placed field id in (DatabaseParts of database)}.
 
-core {cell of RowId $row and FieldId $field in Database $database} Cell? {
+The {cell of RowId $row and FieldId $field in Database $database} Cell? {
   (field field of database) match [$none {nothing}, $some {cell of row in (_ $column)}]
 }.

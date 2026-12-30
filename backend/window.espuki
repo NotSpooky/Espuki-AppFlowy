@@ -47,15 +47,15 @@ import "types" only [{_ in _}].
 
 import "workspace.espuki" only [{_ of _}].
 
-core {TauriRequest $request opens a page} Boolean {(request $command) equals "open"}.
+The {TauriRequest $request opens a page} Boolean {(request $command) equals "open"}.
 
-core {message in TauriRequest $request} (Result of BrowserMessage) {
+The {message in TauriRequest $request} (Result of BrowserMessage) {
   (request $payload) match [$failed {[$failed _]}, $succeeded {browser message in _}]
 }.
 
-core {start} AppEvent {AppEvent [$started nothing]}.
+The {start} AppEvent {AppEvent [$started nothing]}.
 
-shell {
+To {
   show page hearing (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in Home $home
 } Nothing {
   put (program news start) in news.
@@ -68,7 +68,7 @@ shell {
 }.
 
 # The title of the window: the name of the open page, as in the tab of a browser.
-core {title of the window for Session $session} U8String {
+The {title of the window for Session $session} U8String {
   ($ready in (session $screen)) match [
     $none {"AppFlowy"},
     $some {
@@ -83,13 +83,13 @@ core {title of the window for Session $session} U8String {
   ]
 }.
 
-core {title for Session $next unless Session $before has it} U8String? {
+The {title for Session $next unless Session $before has it} U8String? {
   title of the window for next → title.
   (title equals (title of the window for before)) match [$true {nothing}, $false {title}]
 }.
 
 # Changes the title of the window when the session has another one now.
-shell {show the title of Session $next after Session $before} Nothing {
+To {show the title of Session $next after Session $before} Nothing {
   (title for next unless before has it) match [
     $none {},
     $some {
@@ -103,13 +103,13 @@ shell {show the title of Session $next after Session $before} Nothing {
 }.
 
 # The page does what is left and then ends.
-shell {end the page hearing (Queue of (News of AppEvent)) $news} Nothing {
+To {end the page hearing (Queue of (News of AppEvent)) $news} Nothing {
   put (program news (AppEvent [$ended nothing])) in news.
   put (last news for AppEvent) in news.
 }.
 
 # Passes what the window says on to its page. A page that opens takes the place of the one before.
-shell {
+To {
   hear TauriWindow $window for (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in Home $home
 } Nothing {
   next message of window; match [
@@ -144,17 +144,17 @@ shell {
   ]
 }.
 
-core {answer with FilePath? $folder} DesktopAnswer {
+The {answer with FilePath? $folder} DesktopAnswer {
   folder match [
     $none {DesktopAnswer [$closed nothing]},
     $some {DesktopAnswer [$answer (U8String of _)]}
   ]
 }.
 
-core {no dialog} DesktopAnswer {DesktopAnswer [$missing nothing]}.
+The {no dialog} DesktopAnswer {DesktopAnswer [$missing nothing]}.
 
 # Asks for a folder with a dialog over the window.
-shell {folder for the title U8String $title} DesktopAnswer {
+To {folder for the title U8String $title} DesktopAnswer {
   folder chosen in the window "main" with the title title; match [
     $failed {
       tell the terminal (_ $message).
@@ -165,11 +165,11 @@ shell {folder for the title U8String $title} DesktopAnswer {
 }.
 
 # The reminders are in the page too, so a message that the desktop does not show is no loss.
-shell {show DesktopMessage $message} Nothing {
+To {show DesktopMessage $message} Nothing {
   showing of the message (message $title) with the text (message $text); match [$failed {tell the terminal (_ $message)}, $succeeded {}]
 }.
 
-shell {run the app} Nothing {
+To {run the app} Nothing {
   queue (News of AppEvent) → news.
   queue DesktopWish → desktop.
   open the tauri window → window.
@@ -180,7 +180,7 @@ shell {run the app} Nothing {
   close desktop
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   folder of a search; match [
     $failed {(run the app) because "without the folder of a search this is the app"},
     $succeeded {find texts in _}

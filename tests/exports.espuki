@@ -80,15 +80,15 @@ import "tools/page_parts.espuki".
 
 import "texts" only [{_ with _ replaced by _}].
 
-core {test namer} PageNamer {{["Page ", U8String of _] separated by ""}}.
+The {test namer} PageNamer {{["Page ", U8String of _] separated by ""}}.
 
-core {blocks U8String $written} (List of BlockTree) {trees of ((draft written) $document)}.
+The {blocks U8String $written} (List of BlockTree) {trees of ((draft written) $document)}.
 
-core {markdown U8String $written} U8String {markdown of (blocks written) named by (test namer)}.
+The {markdown U8String $written} U8String {markdown of (blocks written) named by (test namer)}.
 
-core {outline of the markdown U8String $text} U8String {(blocks in the markdown text) as an outline}.
+The {outline of the markdown U8String $text} U8String {(blocks in the markdown text) as an outline}.
 
-core {writing cases} (List of Case) {
+The {writing cases} (List of Case) {
   [
     # simple_table_markdown_test.dart
     it should "write a table" giving (markdown "table 160 160\n  row\n    cell\n      p Index\n    cell\n      p First Name\n  row\n    cell\n      p 1\n    cell\n      p Sheryl") as "|Index|First Name|\n|---|---|\n|1|Sheryl|\n",
@@ -113,7 +113,7 @@ core {writing cases} (List of Case) {
   ]
 }.
 
-core {reading cases} (List of Case) {
+The {reading cases} (List of Case) {
   [
     # simple_table_markdown_test.dart
     it should "read a table" giving (outline of the markdown "|A|B|\n|---|:-:|\n|D||") as "table 160 160:center\n  row\n    cell\n      p A\n    cell\n      p B\n  row\n    cell\n      p D\n    cell\n      p",
@@ -144,7 +144,7 @@ core {reading cases} (List of Case) {
 
 # The spaces at the ends of some letters with a style go outside of its signs, and a new line has no style. A link keeps both.
 # A formula in a line has no spaces at its ends and no new line, and an empty one is nothing.
-core {mention Mention $mention held in markdown} (List of TextRun) {
+The {mention Mention $mention held in markdown} (List of TextRun) {
   ($formula in mention) match [
     $none {(mention of mention) $runs},
     $some {
@@ -154,7 +154,7 @@ core {mention Mention $mention held in markdown} (List of TextRun) {
   ]
 }.
 
-core {TextRun $run held in markdown} (List of TextRun) {
+The {TextRun $run held in markdown} (List of TextRun) {
   (run $style) with [$color nothing, $background nothing, $font nothing, $size nothing] → style.
   ((style $mention) has a value) match [
     $true {
@@ -183,7 +183,7 @@ core {TextRun $run held in markdown} (List of TextRun) {
 }.
 
 # The spaces at the ends of a line go away, unless they are code.
-core {RichText $text without the spaces at its ends} RichText {
+The {RichText $text without the spaces at its ends} RichText {
   size of text → count.
   (count equals 0) match [
     $true {text},
@@ -198,17 +198,17 @@ core {RichText $text without the spaces at its ends} RichText {
   ]
 }.
 
-core {RichText $letter is only a space} Boolean {
+The {RichText $letter is only a space} Boolean {
   ([" ", "\t"] contains (letters of letter)) and (not ((((letter $runs) at 0) $style) $code))
 }.
 
-core {RichText $text held in a line of markdown} RichText {
+The {RichText $text held in a line of markdown} RichText {
   (rich text of (flattened ((text $runs) map {_ held in markdown}))) without the spaces at its ends
 }.
 
-core {TextKind $kind around RichText $text and (List of BlockTree) $inside} BlockTree {new (kind written with text) around inside}.
+The {TextKind $kind around RichText $text and (List of BlockTree) $inside} BlockTree {new (kind written with text) around inside}.
 
-core {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
+The {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
   numbers of trees → numbers.
   flattened ((trees numbered) map {
     _ → place.
@@ -275,7 +275,7 @@ core {(List of BlockTree) $trees held in markdown} (List of BlockTree) {
 }.
 
 # The text of the blocks of a cell in one paragraph. A line alone in a cell is nothing.
-core {TableShape $shape and (List of BlockTree) $rows as a table of markdown} BlockTree {
+The {TableShape $shape and (List of BlockTree) $rows as a table of markdown} BlockTree {
   (shape $columns) map {
     (usual column) with [$look ((usual look) with [$alignment ((_ $look) $alignment)])]
   } → columns.
@@ -302,7 +302,7 @@ core {TableShape $shape and (List of BlockTree) $rows as a table of markdown} Bl
   new (BlockContent [$table plainShape]) around held
 }.
 
-core {texts in (List of BlockTree) $trees} (List of RichText) {
+The {texts in (List of BlockTree) $trees} (List of RichText) {
   flattened (trees map {
     _ → tree.
     (written part of (tree $content)) match [
@@ -314,27 +314,27 @@ core {texts in (List of BlockTree) $trees} (List of RichText) {
 
 # --- Many documents ---
 
-core {(List of BlockTree) $trees in one form} U8String {(json from ((copies of trees with (test names)) $trees)) $text}.
+The {(List of BlockTree) $trees in one form} U8String {(json from ((copies of trees with (test names)) $trees)) $text}.
 
 # The documents after some random actions of `changes.espuki`.
-core {random trees NaturalNumber $seed} (List of BlockTree) {trees of ((last of (run 40 from (seed times 104729)!))! $document)}.
+The {random trees NaturalNumber $seed} (List of BlockTree) {trees of ((last of (run 40 from (seed times 104729)!))! $document)}.
 
-core {seeds that fail (Block [$input (List of BlockTree), $result Boolean]) $promise} U8String {
+The {seeds that fail (Block [$input (List of BlockTree), $result Boolean]) $promise} U8String {
   (1 through 60) map {(NaturalNumber of _)!}; keep {not (promise of (random trees _))}; map {U8String of _}; separated by " "
 }.
 
-core {(List of BlockTree) $trees come back from a page} Boolean {
+The {(List of BlockTree) $trees come back from a page} Boolean {
   page of trees called "A <b> title" named by (test namer) → page.
   (blocks in the own page (parts of the html page)) match [$none {false}, $some {(_ in one form) equals (trees in one form)}]
 }.
 
-core {(List of BlockTree) $trees come back from markdown} Boolean {
+The {(List of BlockTree) $trees come back from markdown} Boolean {
   blocks in the markdown (markdown of trees named by (test namer)) → back.
   (back in one form) equals ((((trees held in markdown) with numbers that go on)) in one form)
 }.
 
 # A document with everything that the random ones do not have.
-core {full document} (List of BlockTree) {
+The {full document} (List of BlockTree) {
   blocks "p:center,yellow,rtl Words\nh1:right Title\np\nimage a-1.png 50 center\nimage https://appflowy.com/a.png?b=\"1\"&c=2\ngallery grid a-1.png https://appflowy.com/a.png\ngallery a-1.png\nfile a-1.file 5 my <notes>.pdf\nbookmark https://appflowy.com/a?b=1&c=2 large a-1.png A <b> title/Some \"words\"/The site\nbookmark https://appflowy.com\nvideo https://appflowy.com/film.mp4?a=1&b=2\npage b2\ndatabase c3\nlinked c3 v-4\nformula \\int_0^1 x\\,dx\nformula a \\\\/  b & c\ntable 160 200:red,center head-row head-column center\n  row:yellow,right\n    cell\n      p One\n      b Two\n    cell\n      image a-1.png\nb List\n  table 160 160\n    row\n      cell\n        p Five\n      cell\n        p Six\n    row\n      cell\n        p\n      cell\n        p Seven\n  p After\nq Quote\n  table 160\n    row\n      cell\n        p Eight\ncolumns\n  column 30\n    g2 Three\n      p Four\n  column 70\n    g- Five\n      n7 Six/seven" → trees.
   # Letters with every style.
   (plain style) with [
@@ -364,7 +364,7 @@ core {full document} (List of BlockTree) {
 }.
 
 # What a person makes without the names of the app.
-core {own style} TextStyle {
+The {own style} TextStyle {
   (plain style) with [
     $color (TextColor [$own (color from "#a34afd")!]),
     $background (BackgroundColor [$own (color from "#102030")!]),
@@ -373,12 +373,12 @@ core {own style} TextStyle {
   ]
 }.
 
-core {page in the own style} U8String {
+The {page in the own style} U8String {
   page of [paragraph around ("Own" styled as (own style)) and []] called "" named by (test namer)
 }.
 
 # A block and a cell with a background that the person made.
-core {blocks on an own color} (List of BlockTree) {
+The {blocks on an own color} (List of BlockTree) {
   # The page shows through half of it.
   (usual look) with [$background (BackgroundColor [$own (color from "#10203080")!])] → look.
   [
@@ -399,11 +399,11 @@ core {blocks on an own color} (List of BlockTree) {
 }.
 
 # The outline of the page, after somebody changed it.
-core {page in the own style after U8String $new in the place of U8String $old} U8String {
+The {page in the own style after U8String $new in the place of U8String $old} U8String {
   (blocks in the own page (parts of the html ((page in the own style) with old replaced by new))) match [$none {"no page"}, $some {_ as an outline}]
 }.
 
-core {round cases} (List of Case) {
+The {round cases} (List of Case) {
   [
     it should "write own colors, letters and sizes for any browser" giving ((((page in the own style) split by " style=\"") at 1; split by "\"") at 0) as "color:#a34afd;background:#102030;font-family:Times New Roman;font-size:28px",
     it should "read own colors, letters and sizes again" giving (page in the own style after "" in the place of "nothing of it") as "p <#a34afd on #102030 font Times New Roman size 28:Own>",
@@ -417,7 +417,7 @@ core {round cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   check (writing cases).
   check (reading cases).
   check (round cases)

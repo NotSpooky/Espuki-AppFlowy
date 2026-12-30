@@ -4,13 +4,13 @@ import "texts.espuki" only [{_ is a digit}].
 # has an origin of its own, made of random bytes, and counts from there. So changes can go from one device to another
 # without a server that gives names.
 
-core {Char $letter can be in an identifier} Boolean {
+The {Char $letter can be in an identifier} Boolean {
   ((letter at least "a") and (letter at most "z")) or (letter is a digit) → isPlain.
   isPlain or (letter equals "-")
 }.
 
 # A text that is also safe as the name of a file: letters from a to z, digits and `-`.
-core {U8String $text is an identifier} Boolean {
+The {U8String $text is an identifier} Boolean {
   (List of Char) of text → letters.
   (((length of letters) greater than 0) and ((length of letters) at most 64)) and (letters all {_ can be in an identifier})
 }.
@@ -18,58 +18,58 @@ core {U8String $text is an identifier} Boolean {
 # What names what this run of the app makes: random letters, and how many names it has given.
 Struct [$origin U8String, $given NaturalNumber] made by [
   # A run of the app. The text comes from at least 8 random bytes.
-  core {names from U8String $random} Names {
+  The {names from U8String $random} Names {
     assert (random is an identifier) because "The origin of the names of pages and blocks has only letters from a to z and digits.".
     assert ((length of random) at most 40) because "The origin of the names of pages and blocks leaves space for a number.".
     Names [$origin random, $given 0]
   },
-  core {Names $names after giving NaturalNumber $count} Names {names with [$given ((names $given) plus count)!]}
+  The {Names $names after giving NaturalNumber $count} Names {names with [$given ((names $given) plus count)!]}
 ] → Names.
 
 # The name that a run of the app gives after some others.
-core {name NaturalNumber $place after Names $names} U8String {[names $origin, U8String of ((names $given) plus place)!] separated by "-"}.
+The {name NaturalNumber $place after Names $names} U8String {[names $origin, U8String of ((names $given) plus place)!] separated by "-"}.
 
 # What has names for new things, once the one with the number 0 is in use.
-core {(Type $ownerOfNames) $owner after naming something} ownerOfNames {owner with [$names ((owner $names) after giving 1)]}.
+The {(Type $ownerOfNames) $owner after naming something} ownerOfNames {owner with [$names ((owner $names) after giving 1)]}.
 
 U8String made by [
-  core {block identifier from U8String $text} BlockId? {(text is an identifier) match [$true {BlockId of text}, $false {nothing}]},
+  The {block identifier from U8String $text} BlockId? {(text is an identifier) match [$true {BlockId of text}, $false {nothing}]},
   # The new block at a place among the ones of a change. The change then counts them in the names.
-  core {new block NaturalNumber $place after Names $names} BlockId {BlockId of (name place after names)}
+  The {new block NaturalNumber $place after Names $names} BlockId {BlockId of (name place after names)}
 ] → BlockId.
 
 U8String made by [
-  core {page identifier from U8String $text} PageId? {(text is an identifier) match [$true {PageId of text}, $false {nothing}]},
-  core {new page NaturalNumber $place after Names $names} PageId {PageId of (name place after names)}
+  The {page identifier from U8String $text} PageId? {(text is an identifier) match [$true {PageId of text}, $false {nothing}]},
+  The {new page NaturalNumber $place after Names $names} PageId {PageId of (name place after names)}
 ] → PageId.
 
 # --- Databases ---
 
 U8String made by [
-  core {row identifier from U8String $text} RowId? {(text is an identifier) match [$true {RowId of text}, $false {nothing}]},
-  core {new row NaturalNumber $place after Names $names} RowId {RowId of (name place after names)}
+  The {row identifier from U8String $text} RowId? {(text is an identifier) match [$true {RowId of text}, $false {nothing}]},
+  The {new row NaturalNumber $place after Names $names} RowId {RowId of (name place after names)}
 ] → RowId.
 
 U8String made by [
-  core {field identifier from U8String $text} FieldId? {(text is an identifier) match [$true {FieldId of text}, $false {nothing}]},
-  core {new field NaturalNumber $place after Names $names} FieldId {FieldId of (name place after names)}
+  The {field identifier from U8String $text} FieldId? {(text is an identifier) match [$true {FieldId of text}, $false {nothing}]},
+  The {new field NaturalNumber $place after Names $names} FieldId {FieldId of (name place after names)}
 ] → FieldId.
 
 U8String made by [
-  core {view identifier from U8String $text} ViewId? {(text is an identifier) match [$true {ViewId of text}, $false {nothing}]},
-  core {new view NaturalNumber $place after Names $names} ViewId {ViewId of (name place after names)}
+  The {view identifier from U8String $text} ViewId? {(text is an identifier) match [$true {ViewId of text}, $false {nothing}]},
+  The {new view NaturalNumber $place after Names $names} ViewId {ViewId of (name place after names)}
 ] → ViewId.
 
 U8String made by [
-  core {option identifier from U8String $text} OptionId? {(text is an identifier) match [$true {OptionId of text}, $false {nothing}]},
-  core {new option NaturalNumber $place after Names $names} OptionId {OptionId of (name place after names)}
+  The {option identifier from U8String $text} OptionId? {(text is an identifier) match [$true {OptionId of text}, $false {nothing}]},
+  The {new option NaturalNumber $place after Names $names} OptionId {OptionId of (name place after names)}
 ] → OptionId.
 
 U8String made by [
-  core {workspace identifier from U8String $text} WorkspaceId? {(text is an identifier) match [$true {WorkspaceId of text}, $false {nothing}]},
+  The {workspace identifier from U8String $text} WorkspaceId? {(text is an identifier) match [$true {WorkspaceId of text}, $false {nothing}]},
   # The workspace that every person starts with.
-  core {first workspace} WorkspaceId {WorkspaceId of "first"},
-  core {new workspace NaturalNumber $place after Names $names} WorkspaceId {WorkspaceId of (name place after names)}
+  The {first workspace} WorkspaceId {WorkspaceId of "first"},
+  The {new workspace NaturalNumber $place after Names $names} WorkspaceId {WorkspaceId of (name place after names)}
 ] → WorkspaceId.
 
 # --- Places ---
@@ -77,13 +77,13 @@ U8String made by [
 # A page, and what the person goes to there: a row of its database, a block of the document, or both.
 Struct [$page PageId, $row RowId?, $block BlockId?] → PageSpot.
 
-core {whole page PageId $page} PageSpot {PageSpot [$page page, $row nothing, $block nothing]}.
+The {whole page PageId $page} PageSpot {PageSpot [$page page, $row nothing, $block nothing]}.
 
 # A block of the document of a page, or of the one of a row of its database.
 # @contract kept-files
 Struct [$page PageId, $row RowId?, $block BlockId] → BlockPlace.
 
-core {spot of BlockPlace $place} PageSpot {PageSpot [$page (place $page), $row (place $row), $block (place $block)]}.
+The {spot of BlockPlace $place} PageSpot {PageSpot [$page (place $page), $row (place $row), $block (place $block)]}.
 
 # A row of the database of a page, whose document has a file.
 Struct [$page PageId, $row RowId] → RowPage.
@@ -91,9 +91,9 @@ Struct [$page PageId, $row RowId] → RowPage.
 # A file with what a person writes: the one of a page, or the one of the document of a row.
 Struct [$page PageId, $row RowId?] → WrittenFile.
 
-core {file of PageId $page} WrittenFile {WrittenFile [$page page, $row nothing]}.
+The {file of PageId $page} WrittenFile {WrittenFile [$page page, $row nothing]}.
 
-core {file of RowPage $row} WrittenFile {WrittenFile [$page (row $page), $row (row $row)]}.
+The {file of RowPage $row} WrittenFile {WrittenFile [$page (row $page), $row (row $row)]}.
 
 # What can have an icon and a cover.
 # @contract media-messages

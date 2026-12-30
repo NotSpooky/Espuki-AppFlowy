@@ -10,13 +10,13 @@ import "results" only [{failed with _}].
 
 import "streams" only [{current time}, {message of _}].
 
-core {time functions} CLibrary {CLibrary [$name "c", $headers ["time.h"]]}.
+The {time functions} CLibrary {CLibrary [$name "c", $headers ["time.h"]]}.
 
 # How many bytes a `struct tm` takes in every system, with space to spare. The text comes after it.
-core {bytes before the text} NaturalNumber {128}.
+The {bytes before the text} NaturalNumber {128}.
 
 # The seconds as a C function takes them by their address.
-core {seconds in Integer $nanoseconds} (List of Integer) {[(nanoseconds divided by 1000000000)!]}.
+The {seconds in Integer $nanoseconds} (List of Integer) {[(nanoseconds divided by 1000000000)!]}.
 
 # The `struct tm` that a call fills in the memory of the program.
 CAddress ended by nothing because "it is in memory that the code gives back" → LocalTime.
@@ -35,7 +35,7 @@ input {clock distance at Integer $nanoseconds in CAddress $memory} (Result of U8
   ]
 }.
 
-core {two digits in (List of Char) $letters} (Bounded [$minimum 0, $maximum 99])? {
+The {two digits in (List of Char) $letters} (Bounded [$minimum 0, $maximum 99])? {
   (Integer from (U8String of letters)) match [
     $none {nothing},
     $some {
@@ -45,7 +45,7 @@ core {two digits in (List of Char) $letters} (Bounded [$minimum 0, $maximum 99])
 }.
 
 # The minutes in a text as `-0330`, or 0 for one that says nothing, as in a system without time zones.
-core {minutes in U8String $distance} (Bounded [$minimum -1440, $maximum 1440]) {
+The {minutes in U8String $distance} (Bounded [$minimum -1440, $maximum 1440]) {
   (List of Char) of distance → letters.
   two digits in (first 2 of (letters without first 1)) → hours.
   two digits in (letters without first 3) → minutes.
@@ -59,12 +59,12 @@ core {minutes in U8String $distance} (Bounded [$minimum -1440, $maximum 1440]) {
 }.
 
 # A clock that no calendar has, thousands of years away, counts as the first moment of 1970.
-core {moment at Integer $nanoseconds with U8String $distance} Moment {
+The {moment at Integer $nanoseconds with U8String $distance} Moment {
   (moment of (nanoseconds divided by 1000000)!) or (Moment [$milliseconds 0, $offset 0]) → moment.
   moment with [$offset (minutes in distance)]
 }.
 
-shell {moment now} Moment {
+To {moment now} Moment {
   current time; match [$failed {throw (message of _)}, $succeeded {_}] → nanoseconds.
   new memory of 160 bytes; match [$failed {throw (_ $message)}, $succeeded {_}] → memory.
   clock distance at nanoseconds in memory → distance.

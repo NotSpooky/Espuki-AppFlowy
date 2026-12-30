@@ -18,20 +18,20 @@ import "tools/page_use.espuki".
 
 # --- Times ---
 
-core {event} DateSpot {DateSpot [$day (day in "2026-12-24")!, $time (time in "18:05")!]}.
+The {event} DateSpot {DateSpot [$day (day in "2026-12-24")!, $time (time in "18:05")!]}.
 
 # How many minutes before the event, or before the start of its day, each choice comes, which is what `fromMinutes` of the
 # original reads.
-core {minutes before Boolean $isTimed} U8String {
+The {minutes before Boolean $isTimed} U8String {
   (isTimed match [$true {event}, $false {(event) with [$time nothing]}]) → spot.
   (reminder choices with a time isTimed) map {
     U8String of ((minutes of spot) minus (Integer of (_ for (spot $day) and (spot $time))))!
   }; separated by " "
 }.
 
-core {name of ReminderChoice? $choice} U8String {choice match [$none {"none"}, $some {U8String of (_ match {_ $name})}]}.
+The {name of ReminderChoice? $choice} U8String {choice match [$none {"none"}, $some {U8String of (_ match {_ $name})}]}.
 
-core {time cases} (List of Case) {
+The {time cases} (List of Case) {
   ReminderChoice [$onDayOfEvent nothing] → wholeDay.
   ReminderChoice [$timeOfEvent nothing] → timed.
   [
@@ -46,9 +46,9 @@ core {time cases} (List of Case) {
   ]
 }.
 
-core {read again U8String $text} U8String {(moment in text) match [$none {"nothing"}, $some {text of the moment _}]}.
+The {read again U8String $text} U8String {(moment in text) match [$none {"nothing"}, $some {text of the moment _}]}.
 
-core {text cases} (List of Case) {
+The {text cases} (List of Case) {
   [
     "2026-12-24",
     "2026-12-24T18:05",
@@ -70,11 +70,11 @@ core {text cases} (List of Case) {
 
 # --- In the app ---
 
-core {at U8String $day and U8String $time} Moment {
+The {at U8String $day and U8String $time} Moment {
   (moment of ((minutes of (DateSpot [$day (day in day)!, $time (time in time)!])) times 60000)!)!
 }.
 
-core {reminders of App $app} U8String {
+The {reminders of App $app} U8String {
   (app $reminders) map {
     _ → reminder.
     [
@@ -86,23 +86,23 @@ core {reminders of App $app} U8String {
 }.
 
 # The app after an event and its saves, as the shell does it.
-core {App $app after AppEvent $event and saves at Moment $now} App {((saving ((app after event at now) $app) at now) kept at now) $app}.
+The {App $app after AppEvent $event and saves at Moment $now} App {((saving ((app after event at now) $app) at now) kept at now) $app}.
 
-core {app with a reminder} App {
+The {app with a reminder} App {
   (app with the pages ["Open", "Other"]) writing "Call @remind tomorrow" → written.
   written hearing (EditorAction [$menuAccepted nothing]) with nothing → chosen.
   ((saving chosen at (today)) kept at (today)) $app
 }.
 
 # A text that names the same day twice, each time with the same reminder.
-core {app with a reminder twice} App {
+The {app with a reminder twice} App {
   (app with the pages ["Open", "Other"]) writing "@remind tomorrow" → written.
   (written hearing (EditorAction [$menuAccepted nothing]) with nothing) → once.
   once going on with " @remind tomorrow" → again.
   ((saving (again hearing (EditorAction [$menuAccepted nothing]) with nothing) at (today)) kept at (today)) $app
 }.
 
-core {waits of Step $step} U8String {
+The {waits of Step $step} U8String {
   (step $after) map {
     (_ match [
       $wait {U8String of _},
@@ -135,14 +135,14 @@ core {waits of Step $step} U8String {
 }.
 
 # How many reminders came to an app, and how many of them nobody read.
-core {what came to App $app} U8String {
+The {what came to App $app} U8String {
   [
     U8String of (length of (app $came)),
     U8String of (number of unread reminders in app)
   ] separated by " "
 }.
 
-core {app cases} (List of Case) {
+The {app cases} (List of Case) {
   app with a reminder → app.
   AppEvent [$waited nothing] → waited.
   (app after waited and saves at (at "2026-12-25" and "08:59")) → early.
@@ -172,7 +172,7 @@ core {app cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   check (time cases).
   check (text cases).
   check (app cases)

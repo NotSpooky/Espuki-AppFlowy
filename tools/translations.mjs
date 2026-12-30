@@ -35,7 +35,7 @@ const OTHER_MEANING = new Set(['noValue']);
 const plain = (text) => text.trim().replace(/[\s.…:]+$/, '').toLowerCase();
 
 const source = await readFile(join(root, 'backend', 'labels.espuki'), 'utf8');
-const english = source.slice(source.indexOf('core {english labels} Labels {'));
+const english = source.slice(source.indexOf('The {english labels} Labels {'));
 const labels = [...english.matchAll(/^ {4}\$(\w+) ("(?:[^"\\]|\\.)*")/gm)].map(([, name, text]) => [name, JSON.parse(text)]).filter(([name]) => !FROM_BROWSER.has(name));
 
 const codes = (await readdir(folder)).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)).filter((code) => !['en-US', 'vi', 'ga-IE'].includes(code)).sort();

@@ -109,11 +109,11 @@ import "html:widgets.espuki" only [{widget _ showing _}, {widget _ showing _ sen
 import "html:html.espuki".
 
 # The names in the attributes of the page, for `ui/app.css`.
-core {name of the theme of App $app} U8String {
+The {name of the theme of App $app} U8String {
   (((app $device) $preferences) $theme) match [$none {"system"}, $some {_ match {U8String of (_ $name)}}]
 }.
 
-core {name of the colors of App $app} U8String {
+The {name of the colors of App $app} U8String {
   (app $device) $preferences → preferences.
   (preferences $colors) match [
     $none {"usual"},
@@ -132,12 +132,12 @@ core {name of the colors of App $app} U8String {
   ]
 }.
 
-core {NaturalNumber $size in pixels} U8String {[U8String of size, "px"] separated by ""}.
+The {NaturalNumber $size in pixels} U8String {[U8String of size, "px"] separated by ""}.
 
-core {css of (OwnColor?) $color} U8String? {color match [$none {nothing}, $some {U8String of _}]}.
+The {css of (OwnColor?) $color} U8String? {color match [$none {nothing}, $some {U8String of _}]}.
 
 # A color of the theme of the person, for light and for dark.
-core {color Symbol $name of (OwnTheme?) $theme} U8String? {
+The {color Symbol $name of (OwnTheme?) $theme} U8String? {
   theme match [
     $none {nothing},
     $some {
@@ -155,7 +155,7 @@ core {color Symbol $name of (OwnTheme?) $theme} U8String? {
 
 # What the person chose for the whole document, for the styles (`ui/look.css`). The first answer has it, so the page never shows
 # another look.
-core {look of App $app} (Html of AppEvent) {
+The {look of App $app} (Html of AppEvent) {
   (app $device) $preferences → preferences.
   own theme in preferences → theme.
   $html [
@@ -187,11 +187,11 @@ core {look of App $app} (Html of AppEvent) {
   ] []
 }.
 
-core {direction of Language $language} U8String {(language $isRightToLeft) match [$true {"rtl"}, $false {"ltr"}]}.
+The {direction of Language $language} U8String {(language $isRightToLeft) match [$true {"rtl"}, $false {"ltr"}]}.
 
-core {icon and name of PageId $page in App $app} (Html of Never) {icon and name of ((page of (app $workspace))! $content) in (app $labels)}.
+The {icon and name of PageId $page in App $app} (Html of Never) {icon and name of ((page of (app $workspace))! $content) in (app $labels)}.
 
-core {
+The {
   icon of Dressed $dressed with Look $look in Labels $labels shown as (Html of Never) $picture as (List of U8String) $classes
 } (Html of AppEvent) {
   (look $icon) match [$none {labels $addIcon}, $some {labels $changeIcon}] → action.
@@ -204,7 +204,7 @@ core {
 }.
 
 # The field of another page is another one, so it gets the focus when both have no name yet.
-core {
+The {
   name field of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
 } (Html of AppEvent) {
   $form [
@@ -226,7 +226,7 @@ core {
 }.
 
 # The page of a database has its name in the bar, as in the original, unless a row takes all of it.
-core {name of the open page is in the bar of App $app} Boolean {
+The {name of the open page is in the bar of App $app} Boolean {
   (($page in (app $shown)) match [$none {nothing}, $some {$database in (_ $content)}]) match [
     $none {false},
     $some {
@@ -236,7 +236,7 @@ core {name of the open page is in the bar of App $app} Boolean {
   ]
 }.
 
-core {open one PageId $page in App $app} (Html of AppEvent) {
+The {open one PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   ((page of (app $workspace))! $content) → content.
   (name of the open page is in the bar of app) match [
@@ -251,7 +251,7 @@ core {open one PageId $page in App $app} (Html of AppEvent) {
 }.
 
 # The pages around the one that is open, which a person can go to, and that one, whose title can be out of sight.
-core {way of PageId $page in App $app} (Html of AppEvent) {
+The {way of PageId $page in App $app} (Html of AppEvent) {
   $nav [$class "way", $ariaLabel ((app $labels) $workspace)] [
     group of ((way to page in (app $workspace)) map {
       _ → around.
@@ -261,7 +261,7 @@ core {way of PageId $page in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $end} (Html of AppEvent) {
+The {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $end} (Html of AppEvent) {
   app $labels → labels.
   $header [$class "bar"] [
     button (labels $openTree) shown as "☰" as ["icon", "only-small" when (not (((app $device) $preferences) $isTreeHidden))] sending (AppEvent [$switchedTree true]),
@@ -275,7 +275,7 @@ core {bar of App $app with (Html of AppEvent) $middle and (Html of AppEvent) $en
 
 # --- Tabs ---
 
-core {icon of Spot? $spot in App $app} Icon {
+The {icon of Spot? $spot in App $app} Icon {
   (spot match [$none {nothing}, $some {$page in _}]) match [
     $none {Icon [$sign (spot match [$none {"📄"}, $some {"🗑"}])]},
     $some {
@@ -286,7 +286,7 @@ core {icon of Spot? $spot in App $app} Icon {
 
 # A tab with the icon and the name of its page. A pinned one only shows the icon, as in the original. The open one has a button
 # for its menu, which a press with the other button opens for any of them.
-core {tab RestingTab $tab in App $app} (Html of AppEvent) {
+The {tab RestingTab $tab in App $app} (Html of AppEvent) {
   app $labels → labels.
   name of (tab $spot) in app → name.
   tab $number → number.
@@ -317,7 +317,7 @@ core {tab RestingTab $tab in App $app} (Html of AppEvent) {
 }.
 
 # The row of tabs shows once there are two.
-core {tabs of App $app} (Html of AppEvent) {
+The {tabs of App $app} (Html of AppEvent) {
   row of (app $tabs) at (place of (app $shown)) → row.
   ((length of row) greater than 1) match [
     $false {no html},
@@ -330,7 +330,7 @@ core {tabs of App $app} (Html of AppEvent) {
 # --- Shortcuts of the whole app ---
 
 # What a shortcut of the whole app does. The ones of the text go to `ui/editor.js`.
-core {event of ShortcutName $name in App $app} AppEvent? {
+The {event of ShortcutName $name in App $app} AppEvent? {
   name match [
     $search {AppEvent [$openedSearch nothing]},
     $settings {opening of dialog (settings of the workspace)},
@@ -375,10 +375,10 @@ core {event of ShortcutName $name in App $app} AppEvent? {
 }.
 
 # A script of the page that shows nothing.
-core {hidden (Html of (Type $event)) $widget} (Html of event) {$div [$class "hidden", $ariaHidden true] widget}.
+The {hidden (Html of (Type $event)) $widget} (Html of event) {$div [$class "hidden", $ariaHidden true] widget}.
 
 # @contract app-keys
-core {keys of App $app} (Html of AppEvent) {
+The {keys of App $app} (Html of AppEvent) {
   (bound keys in ((app $device) $preferences)) keep {not ((_ $name) is of the text)} → bound.
   hidden (widget (url "keys.js") showing (bound map {_ $keys}) sending NaturalNumber as {
     (first of (bound without first _)) match [$none {AppEvent [$closedDialog nothing]}, $some {(event of (_ $name) in app)!}]
@@ -389,7 +389,7 @@ core {keys of App $app} (Html of AppEvent) {
 # @contract language-words
 Struct [$language U8String?, $font FontName?, $fonts (List of OwnFont)] → PreferencesWidget.
 
-core {preferences of App $app} (Html of AppEvent) {
+The {preferences of App $app} (Html of AppEvent) {
   (app $device) $preferences → preferences.
   language in app → language.
   PreferencesWidget [
@@ -401,7 +401,7 @@ core {preferences of App $app} (Html of AppEvent) {
   hidden (widget (url "preferences.js") showing (json from wanted) sending Json as {AppEvent [$gotWords _]})
 }.
 
-core {buttons of page PageId $page in App $app} (Html of AppEvent) {
+The {buttons of page PageId $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   page is a favorite in (app $workspace) → isFavorite.
   group of [
@@ -418,7 +418,7 @@ core {buttons of page PageId $page in App $app} (Html of AppEvent) {
 }.
 
 # The cover of a page or a row, with the button for it. Nobody can change it while the page is locked.
-core {
+The {
   cover of Dressed $dressed with Look $look when locked Boolean $isLocked in Labels $labels
 } (Html of AppEvent) {
   group of [
@@ -433,7 +433,7 @@ core {
   ]
 }.
 
-core {
+The {
   Dressed $dressed over its title with Look $look when locked Boolean $isLocked in Labels $labels
 } (Html of AppEvent) {
   group of [
@@ -449,7 +449,7 @@ core {
   ]
 }.
 
-core {
+The {
   title of Page $content for PageId $page with focus Boolean $hasFocus in Labels $labels
 } (Html of AppEvent) {
   $div [$class "title"] [
@@ -460,7 +460,7 @@ core {
 }.
 
 # The images and files on their way between the page and the program. The page always has it.
-core {media of App $app} (Html of AppEvent) {
+The {media of App $app} (Html of AppEvent) {
   MediaWidget [
     $part (((app $media) $sending) match [$none {nothing}, $some {_ $part}]),
     $taken ((app $upload) match [$none {nothing}, $some {[$upload (_ $number), $parts (_ $parts)]}]),
@@ -470,7 +470,7 @@ core {media of App $app} (Html of AppEvent) {
 }.
 
 # How much of a large file arrived, with a way to end it.
-core {arriving file of App $app} (Html of AppEvent) {
+The {arriving file of App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $upload) match [
     $none {no html},
@@ -493,7 +493,7 @@ core {arriving file of App $app} (Html of AppEvent) {
 }.
 
 # The databases that a field can link to, which only the panels show.
-core {databases for the panel of TableEditor $editor in App $app} (List of NamedDatabase) {
+The {databases for the panel of TableEditor $editor in App $app} (List of NamedDatabase) {
   ((editor $panel) equals (no table panel)) match [
     $true {[]},
     $false {
@@ -515,7 +515,7 @@ core {databases for the panel of TableEditor $editor in App $app} (List of Named
   ]
 }.
 
-core {
+The {
   views of TableEditor $editor called U8String $title for the block BlockId? $block only with ViewId? $only in App $app
 } (Html of AppEvent) {
   editor $page → page.
@@ -529,7 +529,7 @@ core {
 # @contract undo-keys
 Struct [[$undo, $redo] (List of U8String)] → UndoKeys.
 
-core {keys for the changes in App $app} (Html of TableEvent) {
+The {keys for the changes in App $app} (Html of TableEvent) {
   bound keys in ((app $device) $preferences) → bound.
   UndoKeys [
     $undo ((bound keep {(_ $name) equals (ShortcutName [$undo nothing])}) map {_ $keys}),
@@ -541,7 +541,7 @@ core {keys for the changes in App $app} (Html of TableEvent) {
 }.
 
 # The database of a block. Its name opens the page of the database.
-core {database of DatabaseBlock $shown inside a document of App $app} (Html of AppEvent) {
+The {database of DatabaseBlock $shown inside a document of App $app} (Html of AppEvent) {
   shown $page → page.
   shown $block → block.
   app $labels → labels.
@@ -586,7 +586,7 @@ core {database of DatabaseBlock $shown inside a document of App $app} (Html of A
 }.
 
 # The part of the page for a formula, which the document puts in its place.
-core {
+The {
   formula U8String $tex as a block Boolean $isBlock named U8String $name in App $app
 } (Struct [$name U8String, $part (Html of AppEvent)]) {
   (Struct [$name U8String, $part (Html of AppEvent)]) [
@@ -598,7 +598,7 @@ core {
 # The parts of the page for the databases and the formulas of the blocks that the document shows. The name of each one says where
 # it goes (`ui/editor.js`): the block, and for a formula in a text also its number among the ones of that text.
 # @contract database-parts
-core {parts of Editor $editor in App $app} (List of (Struct [$name U8String, $part (Html of AppEvent)])) {
+The {parts of Editor $editor in App $app} (List of (Struct [$name U8String, $part (Html of AppEvent)])) {
   flattened ((editor $placed) map {
     _ → block.
     U8String of block → name.
@@ -628,7 +628,7 @@ core {parts of Editor $editor in App $app} (List of (Struct [$name U8String, $pa
   })
 }.
 
-core {writing Editor $editor in App $app} (Html of AppEvent) {
+The {writing Editor $editor in App $app} (Html of AppEvent) {
   # A locked page only shows its document, and a person can still look for something in it.
   the open page of app is locked → isLocked.
   group of [
@@ -639,7 +639,7 @@ core {writing Editor $editor in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {OpenRow? $row in App $app} (Html of AppEvent) {
+The {OpenRow? $row in App $app} (Html of AppEvent) {
   app $labels → labels.
   row match [
     $none {no html},
@@ -653,11 +653,11 @@ core {OpenRow? $row in App $app} (Html of AppEvent) {
 }.
 
 # Whether the title of a row is still empty, so that the person starts there.
-core {RowId $row of Database $database has no title} Boolean {
+The {RowId $row of Database $database has no title} Boolean {
   ((cell of row and (database $primary) in database) match [$none {true}, $some {_ equals (Cell [$text ""])}])
 }.
 
-core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of AppEvent) {
+The {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   (shown $database) $editor → editor.
   name of page in labels → name.
@@ -715,7 +715,7 @@ core {DatabasePage $shown of PageId $id for Page $page in App $app} (Html of App
 
 # The editor draws its texts and the days only once, so another language or another form of dates needs a new one. So does a
 # document that the program read again, whose revisions start again: the names of its new blocks have another origin.
-core {key of the document (Type $given) $id in App $app} U8String {
+The {key of the document (Type $given) $id in App $app} U8String {
   [
     U8String of id,
     (editor in app) match [$none {""}, $some {(_ $names) $origin}],
@@ -724,7 +724,7 @@ core {key of the document (Type $given) $id in App $app} U8String {
   ] separated by "/"
 }.
 
-core {content of OpenPage $open for Page $page in App $app} (Html of AppEvent) {
+The {content of OpenPage $open for Page $page in App $app} (Html of AppEvent) {
   app $labels → labels.
   open $page → id.
   (open $content) match [
@@ -739,7 +739,7 @@ core {content of OpenPage $open for Page $page in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {open page OpenPage $open in App $app} (Html of AppEvent) {
+The {open page OpenPage $open in App $app} (Html of AppEvent) {
   app $labels → labels.
   open $page → page.
   (page of (app $workspace)) match [
@@ -772,7 +772,7 @@ core {open page OpenPage $open in App $app} (Html of AppEvent) {
   ]
 }.
 
-core {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
+The {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
   app $labels → labels.
   trashed $tree → tree.
   tree $content → content.
@@ -793,7 +793,7 @@ core {trashed page Trashed $trashed in App $app} (Item of AppEvent) {
   ]
 }.
 
-core {trash of App $app} (Html of AppEvent) {
+The {trash of App $app} (Html of AppEvent) {
   app $labels → labels.
   reversed ((app $workspace) $trash) → pages.
   (length of pages) equals 0 → isEmpty.
@@ -821,14 +821,14 @@ core {trash of App $app} (Html of AppEvent) {
   ]
 }.
 
-core {message U8String $title with U8String $hint in App $app} (Html of AppEvent) {
+The {message U8String $title with U8String $hint in App $app} (Html of AppEvent) {
   group of [
     bar of app with (no html) and (no html),
     $article [$class "page"] [problem title with hint]
   ]
 }.
 
-core {problem of App $app} (Html of AppEvent) {
+The {problem of App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $problem) match [
     $none {no html},
@@ -841,7 +841,7 @@ core {problem of App $app} (Html of AppEvent) {
   ]
 }.
 
-core {notice of App $app} (Html of AppEvent) {
+The {notice of App $app} (Html of AppEvent) {
   app $labels → labels.
   (app $notice) match [
     $none {no html},
@@ -856,7 +856,7 @@ core {notice of App $app} (Html of AppEvent) {
 
 # What the page says when the program does not answer, and when it had to start again and nobody knows whether the last change arrived. The words
 # are always there, and `ui/app.css` shows the right ones, since the program cannot send anything then.
-core {words about the connection of App $app} (Html of AppEvent) {
+The {words about the connection of App $app} (Html of AppEvent) {
   app $labels → labels.
   $div [$class "connection", $role "status"] [
     $p [$class "lost"] (labels $connectionLost),
@@ -871,7 +871,7 @@ Struct [
   $messages (List of (Struct [$key ReminderKey, $title U8String, $text U8String]))
 ] → SystemMessages.
 
-core {system messages in App $app} (Html of AppEvent) {
+The {system messages in App $app} (Html of AppEvent) {
   SystemMessages [
     $isOn (system messages of app),
     $messages ((reminders in app) keep {(app $toSay) contains (_ $key)}; map {
@@ -884,7 +884,7 @@ core {system messages in App $app} (Html of AppEvent) {
 }.
 
 # The reminders that came. One of them opens from here, and several from the list.
-core {message about the reminders of App $app} (Html of AppEvent) {
+The {message about the reminders of App $app} (Html of AppEvent) {
   app $labels → labels.
   app $came → came.
   (reminders in app) keep {came contains (_ $key)} → shown.
@@ -918,7 +918,7 @@ core {message about the reminders of App $app} (Html of AppEvent) {
   ]
 }.
 
-core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
+The {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   app $labels → labels.
   language of ((app $device) $words) → language.
   $div [
@@ -956,14 +956,14 @@ core {app App $app with tree (Html of AppEvent) $tree} (Html of AppEvent) {
   ]
 }.
 
-core {
+The {
   message page U8String $title with U8String $hint and (Html of AppEvent) $answer in Language $language
 } (Html of AppEvent) {
   $main [$class "notice", $lang (language $code), $dir (direction of language)] [problem title with hint, answer]
 }.
 
 # What a page of the program shows.
-core {page of Session $session} (Html of AppEvent) {
+The {page of Session $session} (Html of AppEvent) {
   session $labels → labels.
   session $language → language.
   (session $screen) match [

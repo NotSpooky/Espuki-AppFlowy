@@ -11,7 +11,7 @@ import "tools/cases.espuki".
 
 import "tools/chance.espuki".
 
-core {files with U8String $light and U8String $dark} (List of ThemeFile) {
+The {files with U8String $light and U8String $dark} (List of ThemeFile) {
   [
     ThemeFile [$name "Forest.light.json", $text light],
     ThemeFile [$name "Forest.dark.json", $text dark]
@@ -19,7 +19,7 @@ core {files with U8String $light and U8String $dark} (List of ThemeFile) {
 }.
 
 # The name of a theme with some of its colors, or why it is none.
-core {result of (List of ThemeFile) $files} U8String {
+The {result of (List of ThemeFile) $files} U8String {
   (theme in files) match [
     $read {
       _ → theme.
@@ -42,11 +42,11 @@ core {result of (List of ThemeFile) $files} U8String {
   ]
 }.
 
-core {light file U8String $text} U8String {result of (files with text and "{}")}.
+The {light file U8String $text} U8String {result of (files with text and "{}")}.
 
 # --- Colors of any kind ---
 
-core {any color of NaturalNumber $seed} U8String {
+The {any color of NaturalNumber $seed} U8String {
   (0 until 8) map {
     _ → place.
     U8String of ((List of Char) of [
@@ -56,7 +56,7 @@ core {any color of NaturalNumber $seed} U8String {
   ["\"0x", digits, "\""] separated by ""
 }.
 
-core {any file of NaturalNumber $seed} U8String {
+The {any file of NaturalNumber $seed} U8String {
   [
     "surface",
     "calendarWeekendBGColor",
@@ -75,23 +75,23 @@ core {any file of NaturalNumber $seed} U8String {
   ["{", members, "}"] separated by ""
 }.
 
-core {paint of OwnColor $color} Paint {
+The {paint of OwnColor $color} Paint {
   (List of Char) of (U8String of color) → letters.
   (paint in (["0xff", U8String of (letters without first 1)] separated by "") over (white))!
 }.
 
-core {(List of OwnColor) $words can be read on (List of OwnColor) $backgrounds} Boolean {
+The {(List of OwnColor) $words can be read on (List of OwnColor) $backgrounds} Boolean {
   backgrounds map {paint of _} → behind.
   words all {(paint of _) can be read on behind}
 }.
 
-core {ThemeColors $colors can be read} Boolean {
+The {ThemeColors $colors can be read} Boolean {
   [colors $words, colors $quiet, colors $link] can be read on [colors $surface, colors $side, colors $raised, colors $hover, colors $chosen] → onPage.
   [colors $treeWords, colors $treeQuiet] can be read on [colors $tree, colors $treeHover, colors $treeChosen] → inTree.
   (onPage and inTree) and ([colors $onMain] can be read on [colors $main])
 }.
 
-core {themes that nobody can read among NaturalNumber $count} NaturalNumber {
+The {themes that nobody can read among NaturalNumber $count} NaturalNumber {
   count of (0 until count) where {
     _ → seed.
     (theme in (files with (any file of (seed times 2)!) and (any file of ((seed times 2)! plus 1)!))) match [
@@ -103,9 +103,9 @@ core {themes that nobody can read among NaturalNumber $count} NaturalNumber {
 
 # --- The cases ---
 
-core {everything in (List of ThemeFile) $files} U8String {(theme in files) match [$read {(json from _) $text}, $refused {"refused"}]}.
+The {everything in (List of ThemeFile) $files} U8String {(theme in files) match [$read {(json from _) $text}, $refused {"refused"}]}.
 
-core {cases} (List of Case) {
+The {cases} (List of Case) {
   [
     # The colors that a file does not have are the ones of the original (`FlowyColorScheme.fromJsonSoft`).
     it should "take the colors of the original for the ones that are missing" giving (light file "{}") as "Forest #ffffff #00bcf0 #00bcf0",
@@ -174,4 +174,4 @@ core {cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check (cases).}.
+To {main} Nothing {check (cases).}.

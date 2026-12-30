@@ -26,12 +26,12 @@ import "identifiers.espuki" only [BlockId].
 
 import "types" only [{_ in _}].
 
-core {BlockContent $content starts a region} Boolean {
+The {BlockContent $content starts a region} Boolean {
   (role of content) match [[$cell, $column] {true}, [$plain, $holder, $table, $row, $columns] {false}]
 }.
 
 # The cell or the column that a block is in, or nothing outside of them.
-core {region of BlockId $block in Draft $draft} BlockId? {
+The {region of BlockId $block in Draft $draft} BlockId? {
   (parent of block in draft) match [
     $none {nothing},
     $some {
@@ -41,21 +41,21 @@ core {region of BlockId $block in Draft $draft} BlockId? {
   ]
 }.
 
-core {BlockId $block is in a cell of Draft $draft} Boolean {
+The {BlockId $block is in a cell of Draft $draft} Boolean {
   (region of block in draft) match [$none {false}, $some {(content of _ in draft) is a cell}]
 }.
 
-core {BlockId $first and BlockId $second are in one region of Draft $draft} Boolean {(region of first in draft) equals (region of second in draft)}.
+The {BlockId $first and BlockId $second are in one region of Draft $draft} Boolean {(region of first in draft) equals (region of second in draft)}.
 
 # What is around the blocks at a place.
-core {around Place $place in Draft $draft} BlockContent? {(place $parent) match [$none {nothing}, $some {content of _ in draft}]}.
+The {around Place $place in Draft $draft} BlockContent? {(place $parent) match [$none {nothing}, $some {content of _ in draft}]}.
 
 # Whether a block that is there can go to a place.
-core {BlockId $block can go to Place $place in Draft $draft} Boolean {(around place in draft) can hold (content of block in draft)}.
+The {BlockId $block can go to Place $place in Draft $draft} Boolean {(around place in draft) can hold (content of block in draft)}.
 
 # The draft after a block lost some of the ones inside it. A cell without blocks gets a paragraph, and a column goes away,
 # as in the original.
-core {Draft $draft with something in BlockId? $holder} Draft {
+The {Draft $draft with something in BlockId? $holder} Draft {
   holder match [
     $none {draft},
     $some {
@@ -75,7 +75,7 @@ core {Draft $draft with something in BlockId? $holder} Draft {
 }.
 
 # Takes away an empty column. When one is left, its blocks go to the place of the columns.
-core {Draft $draft without the column BlockId $column} Draft {
+The {Draft $draft without the column BlockId $column} Draft {
   (parent of column in draft)! → columns.
   draft removing [column] → left.
   inside of columns in left → others.
@@ -90,13 +90,13 @@ core {Draft $draft without the column BlockId $column} Draft {
 
 # --- Trees that fit ---
 
-core {empty line} BlockTree {new (empty paragraph) around []}.
+The {empty line} BlockTree {new (empty paragraph) around []}.
 
-core {empty cell} BlockTree {new (BlockContent [$cell nothing]) around [empty line]}.
+The {empty cell} BlockTree {new (BlockContent [$cell nothing]) around [empty line]}.
 
-core {NaturalNumber $count copies of BlockTree $tree} (List of BlockTree) {(0 until (Integer of count)!) map {tree}}.
+The {NaturalNumber $count copies of BlockTree $tree} (List of BlockTree) {(0 until (Integer of count)!) map {tree}}.
 
-core {new table with NaturalNumber $rows rows of NaturalNumber $cells cells} BlockTree {
+The {new table with NaturalNumber $rows rows of NaturalNumber $cells cells} BlockTree {
   new (BlockContent [$row (usual look)]) around (cells copies of (empty cell)) → row.
   (0 until (Integer of cells)!) map {usual column} → columns.
   new (BlockContent [
@@ -109,20 +109,20 @@ core {new table with NaturalNumber $rows rows of NaturalNumber $cells cells} Blo
   ]) around (rows copies of row)
 }.
 
-core {column BlockTree $block as wide as ColumnWidth $width} BlockTree {new (BlockContent [$column width]) around [block]}.
+The {column BlockTree $block as wide as ColumnWidth $width} BlockTree {new (BlockContent [$column width]) around [block]}.
 
-core {NaturalNumber $count new columns} BlockTree {
+The {NaturalNumber $count new columns} BlockTree {
   (ColumnWidth of (100 divided by count))! → width.
   new (BlockContent [$columns nothing]) around (count copies of (column (empty line) as wide as width))
 }.
 
-core {(List of BlockTree) $trees or an empty line} (List of BlockTree) {((length of trees) equals 0) match [$true {[empty line]}, $false {trees}]}.
+The {(List of BlockTree) $trees or an empty line} (List of BlockTree) {((length of trees) equals 0) match [$true {[empty line]}, $false {trees}]}.
 
-core {cells in BlockTree $row} NaturalNumber {length of (row $inside)}.
+The {cells in BlockTree $row} NaturalNumber {length of (row $inside)}.
 
 # A table with the same number of cells in every row, or some columns, as a person expects them. A copy of a part of one can
 # have less.
-core {whole BlockTree $tree} (List of BlockTree) {
+The {whole BlockTree $tree} (List of BlockTree) {
   (tree $content) match [
     $table {
       _ → shape.
@@ -171,11 +171,11 @@ core {whole BlockTree $tree} (List of BlockTree) {
 }.
 
 # A column that nobody changed, as in the original.
-core {usual column} TableColumn {TableColumn [$width (TableWidth of 160), $look (usual look)]}.
+The {usual column} TableColumn {TableColumn [$width (TableWidth of 160), $look (usual look)]}.
 
 # Some trees in a form that fits inside a block or at the top. What cannot be there, such as a cell without its table,
 # leaves the blocks that it has.
-core {(List of BlockTree) $trees for BlockContent? $around} (List of BlockTree) {
+The {(List of BlockTree) $trees for BlockContent? $around} (List of BlockTree) {
   flattened (trees map {
     _ → tree.
     (around can hold (tree $content)) match [

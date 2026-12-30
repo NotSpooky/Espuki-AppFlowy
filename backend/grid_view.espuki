@@ -50,7 +50,7 @@ Struct [
 ] → ShownGrid.
 
 # The rows that the page has: the ones in sight, and as many before and after them.
-core {rows drawn for RowWindow $window of NaturalNumber $count} RowWindow {
+The {rows drawn for RowWindow $window of NaturalNumber $count} RowWindow {
   (window $count) → seen.
   ((window $first) greater than seen) match [$true {((window $first) minus seen)!}, $false {0}] → start.
   (start less than count) match [
@@ -65,7 +65,7 @@ core {rows drawn for RowWindow $window of NaturalNumber $count} RowWindow {
 # rollup has what the app made of other databases.
 Struct [$id FieldId, $field Field, $seen Column, $shown ShownField] → GridField.
 
-core {fields that show in TableEditor $editor} (List of GridField) {
+The {fields that show in TableEditor $editor} (List of GridField) {
   ((open view of editor) $settings) $fields; keep {not (_ $isHidden)}; map {
     _ → shown.
     shown $field → id.
@@ -80,22 +80,22 @@ core {fields that show in TableEditor $editor} (List of GridField) {
 
 # The fields that a card can show. The one that puts it in its group or on its day is not there, also when the person made it visible, as
 # in the original: the place of the card says it.
-core {fields of a card in TableEditor $editor placed by FieldId $field} (List of GridField) {(fields that show in editor) keep {not ((_ $id) equals field)}}.
+The {fields of a card in TableEditor $editor placed by FieldId $field} (List of GridField) {(fields that show in editor) keep {not ((_ $id) equals field)}}.
 
 # The icon of a row before its title.
-core {icon of the row RowId $row in Database $database} (Html of Never) {
+The {icon of the row RowId $row in Database $database} (Html of Never) {
   ((row row of database)! $icon) match [$none {no html}, $some {$span [$class "row-icon"] [drawing of _]}]
 }.
 
 # The title of a row, for a list or a card.
-core {title of the row RowId $row in Database $database in Labels $labels} (Html of Never) {
+The {title of the row RowId $row in Database $database in Labels $labels} (Html of Never) {
   title of row in database → title.
   $strong [$class ["card-title", "quiet" when (title equals "")]] [icon of the row row in database, text (shown name of title in labels)]
 }.
 
 # What a card says of a row: its title, and the other fields that have something. A press anywhere on the card opens the row, and the
 # title does it with the keys. Only a box does something else, as in the original, so it always shows.
-core {
+The {
   face of RowId $row in Database $database with (List of GridField) $fields and the focus Boolean $hasFocus in Labels $labels
 } (Html of TableEvent) {
   doing (TableAction [$rowOpened row]) → opening.
@@ -131,9 +131,9 @@ core {
   ]
 }.
 
-core {name of Field $field in Labels $labels} U8String {shown name of (field $name) in labels}.
+The {name of Field $field in Labels $labels} U8String {shown name of (field $name) in labels}.
 
-core {head GridField $given of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+The {head GridField $given of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
   name of (given $field) in labels → name.
   $div [
@@ -171,7 +171,7 @@ core {head GridField $given of TableEditor $editor in Labels $labels} (Html of T
 }.
 
 # What a cell shows until a person writes in it, with what opens an address.
-core {
+The {
   resting cell of CellPlace $place in Column $column of Database $database called U8String $name in Labels $labels
 } (Html of TableEvent) {
   place $row → row.
@@ -201,7 +201,7 @@ core {
   ]
 }.
 
-core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+The {cell GridField $given in RowId $row of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
   CellPlace [$row row, $field id] → place.
   given $seen → column.
@@ -227,7 +227,7 @@ core {cell GridField $given in RowId $row of TableEditor $editor in Labels $labe
   ]
 }.
 
-core {
+The {
   row RowId $row of TableEditor $editor with (List of GridField) $fields in Labels $labels
 } (Html of TableEvent) {
   $div [
@@ -259,7 +259,7 @@ core {
   ]
 }.
 
-core {name of Calculation $calculation in Labels $labels} U8String {
+The {name of Calculation $calculation in Labels $labels} U8String {
   calculation match [
     $average {labels $calcAverage},
     $max {labels $calcMax},
@@ -272,7 +272,7 @@ core {name of Calculation $calculation in Labels $labels} U8String {
   ]
 }.
 
-core {foot of GridField $given in TableEditor $editor in Labels $labels} (Html of TableEvent) {
+The {foot of GridField $given in TableEditor $editor in Labels $labels} (Html of TableEvent) {
   given $id → id.
   (first of (((open view of editor) $settings) $calculations) where {(_ $field) equals id}) → chosen.
   ((editor $arranged) $results) at id → result.
@@ -298,7 +298,7 @@ core {foot of GridField $given in TableEditor $editor in Labels $labels} (Html o
 }.
 
 # The place of the rows that the page does not have. `ui/grid.js` measures how high the other ones are on average.
-core {space of NaturalNumber $count rows} (Html of Never) {
+The {space of NaturalNumber $count rows} (Html of Never) {
   $div [
     $class "grid-space",
     $style [
@@ -307,11 +307,11 @@ core {space of NaturalNumber $count rows} (Html of Never) {
   ] []
 }.
 
-core {columns for (List of GridField) $fields} U8String {
+The {columns for (List of GridField) $fields} U8String {
   (["var(--tools)"] followed by (fields map {[U8String of ((_ $shown) $width), "px"] separated by ""})) followed by ["minmax(120px, 1fr)"]; separated by " "
 }.
 
-core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
+The {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
   open view of editor → view.
   fields that show in editor → fields.
   (editor $arranged) $rows → rows.
@@ -354,7 +354,7 @@ core {grid of TableEditor $editor in Labels $labels} (Html of TableEvent) {
 }.
 
 # The text of a cell for the clipboard.
-core {text at CellPlace $place in Database $database} U8String {
+The {text at CellPlace $place in Database $database} U8String {
   ((row (place $row) of database) has a value) match [
     $false {""},
     $true {

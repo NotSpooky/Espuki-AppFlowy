@@ -52,15 +52,15 @@ Struct [
   $files (Map [$key U8String, $value Attachment])
 ] → Archive.
 
-core {empty archive} Archive {Archive [$texts [], $letters 0, $files []]}.
+The {empty archive} Archive {Archive [$texts [], $letters 0, $files []]}.
 
 # How many letters all the texts of a ZIP file can have.
-core {most letters of an archive} NaturalNumber {100000000}.
+The {most letters of an archive} NaturalNumber {100000000}.
 
-core {Archive $archive is too large} Boolean {(archive $letters) greater than (most letters of an archive)}.
+The {Archive $archive is too large} Boolean {(archive $letters) greater than (most letters of an archive)}.
 
 # An archive that is too large keeps no text, so a hostile file does not fill the memory.
-core {Archive $archive having ArchiveText $text} Archive {
+The {Archive $archive having ArchiveText $text} Archive {
   ((archive $letters) plus (length of (text $text)))! → letters.
   (letters at most (most letters of an archive)) match [
     $true {archive with [$texts ((archive $texts) followed by [text]), $letters letters]},
@@ -75,10 +75,10 @@ Struct [$way (List of U8String), $text ArchiveText] → FoldedText.
 
 Struct [$name U8String, $texts (List of ArchiveText), $folders (List of Folder)] → Folder.
 
-core {last part of U8String $path} U8String {(last of (path split by "/"))!}.
+The {last part of U8String $path} U8String {(last of (path split by "/"))!}.
 
 # The names of a few files, and how many more there are.
-core {some names of (List of U8String) $paths} U8String {
+The {some names of (List of U8String) $paths} U8String {
   (first 5 of paths) map {U8String of (first 60 of ((List of Char) of (last part of _)))} → names.
   ((length of paths) greater than 5) match [
     $true {
@@ -88,7 +88,7 @@ core {some names of (List of U8String) $paths} U8String {
   ]; _ separated by ", "
 }.
 
-core {folder U8String $name with (List of FoldedText) $texts} Folder {
+The {folder U8String $name with (List of FoldedText) $texts} Folder {
   (texts keep {(length of (_ $way)) greater than 1}) grouped by {(_ $way) at 0} → inside.
   Folder [
     $name name,
@@ -102,12 +102,12 @@ core {folder U8String $name with (List of FoldedText) $texts} Folder {
   ]
 }.
 
-core {folder of (List of ArchiveText) $texts} Folder {
+The {folder of (List of ArchiveText) $texts} Folder {
   folder "" with (texts map {FoldedText [$way ((_ $path) split by "/"), $text _]})
 }.
 
 # Some programs put everything in one folder with the name of the file, which says nothing.
-core {Folder $folder without the one called U8String $title} Folder {
+The {Folder $folder without the one called U8String $title} Folder {
   (((length of (folder $texts)) equals 0) and ((length of (folder $folders)) equals 1)) match [
     $false {folder},
     $true {
@@ -120,13 +120,13 @@ core {Folder $folder without the one called U8String $title} Folder {
 
 # --- Names ---
 
-core {U8String $word is an identifier in the name} Boolean {
+The {U8String $word is an identifier in the name} Boolean {
   (List of Char) of word → letters.
   ((length of letters) equals 32) and (letters all {((List of Char) of "0123456789abcdef") contains _})
 }.
 
 # The name of a page without the identifier that Notion writes after it.
-core {name in U8String $stem} U8String {
+The {name in U8String $stem} U8String {
   (trimmed stem) split by " " → words.
   ((last of words)! is an identifier in the name) match [
     $true {trimmed ((words without last 1) separated by " ")},
@@ -134,7 +134,7 @@ core {name in U8String $stem} U8String {
   ]
 }.
 
-core {U8String $text without its end U8String $end} U8String {U8String of (((List of Char) of text) without last (length of end))}.
+The {U8String $text without its end U8String $end} U8String {U8String of (((List of Char) of text) without last (length of end))}.
 
 # --- Pages ---
 
@@ -148,7 +148,7 @@ Sum [
   $space Nothing
 ] → ArchiveContent.
 
-core {ArchiveContent $content is a space} Boolean {content equals (ArchiveContent [$space nothing])}.
+The {ArchiveContent $content is a space} Boolean {content equals (ArchiveContent [$space nothing])}.
 
 # A page of the file. Its path is the one of its text, and links find it by that.
 Struct [
@@ -159,7 +159,7 @@ Struct [
 ] → ArchivePage.
 
 # The title of a Markdown file: the heading of its first line.
-core {title of U8String $markdown} U8String? {
+The {title of U8String $markdown} U8String? {
   trimmed ((markdown split by "\n") at 0) → line.
   ((first 2 of ((List of Char) of line)) equals ((List of Char) of "# ")) match [
     $true {trimmed (U8String of (((List of Char) of line) without first 2))},
@@ -167,7 +167,7 @@ core {title of U8String $markdown} U8String? {
   ]
 }.
 
-core {U8String $markdown without its title} U8String {
+The {U8String $markdown without its title} U8String {
   (title of markdown) match [
     $none {markdown},
     $some {((markdown split by "\n") without first 1) separated by "\n"}
@@ -175,7 +175,7 @@ core {U8String $markdown without its title} U8String {
 }.
 
 # Notion writes the cells of a row at the start of its document, after the title and until the second empty line.
-core {U8String $markdown without the cells of its row} U8String {
+The {U8String $markdown without the cells of its row} U8String {
   (title of markdown) match [
     $none {markdown},
     $some {
@@ -195,12 +195,12 @@ Map [$key U8String, $value (List of NaturalNumber)] → FreeLines.
 Struct [$free FreeLines, $rows (List of RowText), $left (List of ArchiveText)] → RowSearch.
 
 # The title that a document asks for: its heading, or its name when it has none.
-core {title for ArchiveText $text} U8String {
+The {title for ArchiveText $text} U8String {
   (title of (text $text)) match [$none {name in ((last part of (text $path)) without its end ".md")}, $some {_}]
 }.
 
 # A document with the first free line of one of the titles, if there is one.
-core {
+The {
   RowSearch $search giving ArchiveText $text a line of (List of U8String) $titles
 } RowSearch {
   search $free → free.
@@ -217,11 +217,11 @@ core {
   ]
 }.
 
-core {free lines called U8String $title in FreeLines $free} (List of NaturalNumber) {(free at title) or []}.
+The {free lines called U8String $title in FreeLines $free} (List of NaturalNumber) {(free at title) or []}.
 
 # The rows of a table with their documents: the ones whose title is the title of the row. Another one goes to a row whose
 # title starts its name, as in the original, and the longest title comes first. A row without a title starts every name.
-core {rows with (List of ArchiveText) $texts in U8String $csv} (List of RowText) {
+The {rows with (List of ArchiveText) $texts in U8String $csv} (List of RowText) {
   (cells in csv) match [
     $none {[]},
     $some {
@@ -243,7 +243,7 @@ core {rows with (List of ArchiveText) $texts in U8String $csv} (List of RowText)
 
 # The pages of a folder, in the order of their names. A table of Notion has a file with all of its rows, and others with
 # the rows of each view, which are no pages.
-core {
+The {
   pages in Folder $folder at the top Boolean $isTop with whole tables Boolean $hasWhole
 } (List of ArchivePage) {
   # A strange file can have the same path twice, and then the last one counts.
@@ -327,7 +327,7 @@ core {
   })
 }.
 
-core {pages of Archive $archive called U8String $title} (List of ArchivePage) {
+The {pages of Archive $archive called U8String $title} (List of ArchivePage) {
   (archive $texts) any {(_ $path) ends with "_all.csv"} → hasWhole.
   pages in ((folder of (archive $texts)) without the one called title) at the top true with whole tables hasWhole
 }.
@@ -337,9 +337,9 @@ core {pages of Archive $archive called U8String $title} (List of ArchivePage) {
 # A page with its name in the workspace and the one that it is inside.
 Struct [$id PageId, $parent PageId?, $page ArchivePage] → PlacedPage.
 
-core {number of pages in (List of ArchivePage) $pages} NaturalNumber {length of (every tree in pages)}.
+The {number of pages in (List of ArchivePage) $pages} NaturalNumber {length of (every tree in pages)}.
 
-core {
+The {
   (List of ArchivePage) $pages placed inside PageId? $parent with names from NaturalNumber $start after Names $names
 } (List of PlacedPage) {
   pages fold from ((List of PlacedPage) of []) {
@@ -365,7 +365,7 @@ Struct [
   $files (Map [$key U8String, $value Attachment])
 ] → LinkTargets.
 
-core {targets among (List of PlacedPage) $pages and Archive $archive} LinkTargets {
+The {targets among (List of PlacedPage) $pages and Archive $archive} LinkTargets {
   LinkTargets [
     # A strange file can have the same path twice. Notion links to `Tasks.csv` for the table in `Tasks_all.csv`.
     $pages (pages fold from ((Map [$key U8String, $value PlacedPage]) of []) {
@@ -384,7 +384,7 @@ core {targets among (List of PlacedPage) $pages and Archive $archive} LinkTarget
 }.
 
 # The page of a path. The table of a view has another name than the one with all the rows, which has the same title.
-core {page at U8String $path among LinkTargets $targets} PlacedPage? {
+The {page at U8String $path among LinkTargets $targets} PlacedPage? {
   ((targets $pages) at path) match [
     $some {_},
     $none {
@@ -398,7 +398,7 @@ core {page at U8String $path among LinkTargets $targets} PlacedPage? {
 
 # The path that an address of a file means, from the folder of that file, or nothing for one of the web. An address that goes
 # out of the file has a `..` left, and no file has such a path.
-core {path of U8String $address from the file U8String $path} U8String? {
+The {path of U8String $address from the file U8String $path} U8String? {
   (["http://", "https://", "#", "mailto:"] any {address starts with _}) match [
     $true {nothing},
     $false {
@@ -423,7 +423,7 @@ core {path of U8String $address from the file U8String $path} U8String? {
 }.
 
 # What a link of a file becomes: a page, a file that the app keeps, or only its words when it leads to nothing.
-core {
+The {
   link FoundLink $found as an image Boolean $isImage alone Boolean $isAlone in PlacedPage $placed from the file U8String $path with LinkTargets $targets
 } U8String {
   isImage match [$true {"!"}, $false {""}] → sign.
@@ -493,7 +493,7 @@ core {
 
 # A line with its links changed. Every link is in one of the pieces that start with `[`, so each piece is read once, and a
 # line that is made to be slow is not.
-core {
+The {
   line U8String $line in PlacedPage $placed from the file U8String $path with LinkTargets $targets
 } U8String {
   line split by "[" → pieces.
@@ -533,7 +533,7 @@ core {
 # Whether a line is in a callout, and whether it is the first one there.
 Sum [$outside Nothing, $first Nothing, $inside Nothing] → CalloutPlace.
 
-core {first line of a callout U8String $line} U8String {
+The {first line of a callout U8String $line} U8String {
   trimmed line → words.
   (words split by " ") at 0 → icon.
   (icon is an emoji) match [
@@ -544,7 +544,7 @@ core {first line of a callout U8String $line} U8String {
 
 # Notion writes a callout as `<aside>`, its icon and its words, and `</aside>`. Here it is a quote that starts with the icon.
 # One without an end stays as it is.
-core {U8String $markdown with its callouts as quotes} U8String {
+The {U8String $markdown with its callouts as quotes} U8String {
   markdown split by "\n"; fold from [$lines ((List of U8String) of []), $place (CalloutPlace [$outside nothing])] {
     _ → step.
     step $accumulated → read.
@@ -577,7 +577,7 @@ core {U8String $markdown with its callouts as quotes} U8String {
 }.
 
 # The Markdown of a file with the links of the workspace. The lines of a block of code stay as they are.
-core {
+The {
   U8String $markdown in PlacedPage $placed from the file U8String $path with LinkTargets $targets
 } U8String {
   (markdown with its callouts as quotes) split by "\n"; fold from [$lines ((List of U8String) of []), $isCode false] {
@@ -597,10 +597,10 @@ core {
 # --- Tables ---
 
 # What a cell says, since Notion writes the names of files as parts of an address.
-core {plain cell U8String $text} U8String {(text of address part text) or text}.
+The {plain cell U8String $text} U8String {(text of address part text) or text}.
 
 # The files of a cell, or nothing when one of its names is none of them.
-core {
+The {
   files in the cell U8String $text of the file U8String $path among LinkTargets $targets
 } (List of Attachment)? {
   (names in text) map {
@@ -611,7 +611,7 @@ core {
 
 # The type of a column by its first ten cells with something, with the rules of the original in the same order. A column
 # without anything stays a text.
-core {
+The {
   kind for the cells (List of U8String) $texts of the file U8String $path among LinkTargets $targets
 } FieldKind {
   first 10 of (texts without the empty ones) → cells.
@@ -657,7 +657,7 @@ Struct [
 ] → ArchiveTable.
 
 # A field of texts as the type that its cells ask for.
-core {
+The {
   Field $field typed by its cells of the file U8String $path among LinkTargets $targets for (List of RowId) $rows after Names $names
 } RetypedField {
   rows map {(cell of _ in (field $column)) match [$none {""}, $some {($text in _) or ""}]} → texts.
@@ -675,7 +675,7 @@ core {
   ]
 }.
 
-core {
+The {
   table U8String $csv with (List of RowText) $documents of the file U8String $path among LinkTargets $targets named U8String $viewName with Names $names at Moment $now
 } ArchiveTable? {
   (cells in csv) match [

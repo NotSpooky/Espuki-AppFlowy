@@ -11,9 +11,9 @@ import "optionals" only [{_ has a value}].
 import "lists.espuki" only [{position in _ of _}, {_ items at _ of _}].
 
 # Something in its place: what it has inside, in order, and what it is inside of, if anything.
-core {Placed of Type $content named by Type $name} Type {Struct [$content content, $parent name?, $inside (List of name)]}.
+The {Placed of Type $content named by Type $name} Type {Struct [$content content, $parent name?, $inside (List of name)]}.
 
-core {Forest of Type $content named by Type $name} Type {
+The {Forest of Type $content named by Type $name} Type {
   Struct [
     $top (List of name),
     $placed (Map [$key name, $value (Placed of content named by name)])
@@ -21,14 +21,14 @@ core {Forest of Type $content named by Type $name} Type {
 }.
 
 # Whether something can be right inside another one, or at the top when there is none around it.
-core {Rule for Type $content} Type {Block [$input (Struct [$around content?, $content content]), $result Boolean]}.
+The {Rule for Type $content} Type {Block [$input (Struct [$around content?, $content content]), $result Boolean]}.
 
 # A place is any struct with `$parent` and `$after`, each a name or nothing: inside another one or at the top, and after one
 # of the things there or before all of them.
 
 # --- Reading ---
 
-core {
+The {
   names inside ((Type $name)?) $parent in (Forest of (Type $content) named by name) $forest
 } (List of name)? {
   parent match [
@@ -38,7 +38,7 @@ core {
 }.
 
 # The position among the others where something goes.
-core {
+The {
   position of (Type $where) $place in (Forest of (Type $content) named by (Type $name)) $forest
 } NaturalNumber? {
   (names inside (place $parent) in forest) match [
@@ -54,7 +54,7 @@ core {
 }.
 
 # Something with everything inside it, as a type of trees with `$id`, `$content` and `$inside`.
-core {
+The {
   Type $tree of (Type $name) $wanted in (Forest of (Type $content) named by name) $forest
 } tree {
   ((forest $placed) at wanted)! → placed.
@@ -66,7 +66,7 @@ core {
 }.
 
 # Everything in the order of the page: each thing before the ones inside it.
-core {
+The {
   (List of (Type $name)) $names in order after (List of name) $listed in (Forest of (Type $content) named by name) $forest
 } (List of name) {
   names fold from listed {
@@ -77,9 +77,9 @@ core {
 }.
 
 # What is around something: its position, and what is right before it and after it inside the same one.
-core {Around Type $name} Type {Struct [$position NaturalNumber, $before name?, $after name?]}.
+The {Around Type $name} Type {Struct [$position NaturalNumber, $before name?, $after name?]}.
 
-core {
+The {
   around (Type $name) $wanted in (Forest of (Type $content) named by name) $forest
 } (Around name) {
   (names inside (((forest $placed) at wanted)! $parent) in forest)! → siblings.
@@ -90,7 +90,7 @@ core {
 }.
 
 # Whether something is one of some others or inside one of them.
-core {
+The {
   ((Type $name)?) $wanted is in (List of name) $others of (Forest of (Type $content) named by name) $forest
 } Boolean {
   wanted match [
@@ -104,7 +104,7 @@ core {
 
 # --- Changing ---
 
-core {
+The {
   (Forest of (Type $content) named by (Type $name)) $forest with (List of name) $order inside (name?) $parent
 } (Forest of content named by name) {
   parent match [
@@ -118,7 +118,7 @@ core {
 }.
 
 # What is around the things inside another one, or nothing at the top.
-core {
+The {
   around those inside ((Type $name)?) $parent in (Forest of (Type $content) named by name) $forest
 } content? {
   parent match [
@@ -128,7 +128,7 @@ core {
 }.
 
 # The forest with some trees that are in no list yet, or nothing when a name repeats or something cannot be where it is.
-core {
+The {
   ((Forest of (Type $content) named by (Type $name))?) $given with loose (List of (Type $tree)) $trees inside (name?) $parent when (Rule for content) $rule
 } (Forest of content named by name)? {
   trees fold from given {
@@ -158,7 +158,7 @@ core {
   }
 }.
 
-core {
+The {
   (Forest of (Type $content) named by (Type $name)) $forest without all of (List of (Type $tree)) $trees
 } (Forest of content named by name) {
   trees fold from forest {
@@ -168,7 +168,7 @@ core {
   }
 }.
 
-core {
+The {
   (Forest of (Type $content) named by (Type $name)) $forest inserting (List of (Type $tree)) $trees at (Type $where) $place when (Rule for content) $rule
 } (Forest of content named by name)? {
   (position of place in forest) match [
@@ -188,7 +188,7 @@ core {
 }.
 
 # The position of some things that follow each other after a place, if they are there.
-core {
+The {
   position of (List of (Type $name)) $wanted after (Type $where) $place in (Forest of (Type $content) named by name) $forest
 } NaturalNumber? {
   (position of place in forest) match [
@@ -202,7 +202,7 @@ core {
 }.
 
 # Takes away some trees that are at a place, or gives nothing when what is there is something else.
-core {
+The {
   (Forest of (Type $content) named by (Type $name)) $forest removing (List of (Type $tree)) $trees at (Type $where) $place
 } (Forest of content named by name)? {
   (position of (trees map {_ $id}) after place in forest) match [
@@ -222,7 +222,7 @@ core {
 }.
 
 # Moves things that follow each other from one place to another. Both places are the ones without them.
-core {
+The {
   (Forest of (Type $content) named by (Type $name)) $forest moving (List of name) $moved from (Type $where) $from to (where) $to when (Rule for content) $rule
 } (Forest of content named by name)? {
   around those inside (to $parent) in forest → around.
@@ -258,7 +258,7 @@ core {
 # --- Trees ---
 
 # Trees with all the ones inside them, each one right before what it has inside.
-core {every tree in (List of (Type $treeType)) $trees} (List of treeType) {
+The {every tree in (List of (Type $treeType)) $trees} (List of treeType) {
   flattened (trees map {
     _ → tree.
     [tree] followed by (every tree in (tree $inside))

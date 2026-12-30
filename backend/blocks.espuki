@@ -25,20 +25,20 @@ Bounded [$minimum 1, $maximum 6] → HeadingLevel.
 Struct [$isClosed Boolean, $level HeadingLevel?] → Toggle.
 
 # The icon of a new callout, as in the original.
-core {usual callout icon} ChosenIcon {ChosenIcon [$emoji "📌"]}.
+The {usual callout icon} ChosenIcon {ChosenIcon [$emoji "📌"]}.
 
 # The number that a list starts with. It has at most nine digits, as in CommonMark.
 Bounded [$minimum 0, $maximum 999999999] → ListNumber.
 
 # A number as one with limits, or nothing for one beyond them.
-core {Type $limited around ((Type $number)?) $given} limited? {
+The {Type $limited around ((Type $number)?) $given} limited? {
   given match [
     $none {nothing},
     $some {(limited of _) match [$value {_}, [$overflow, $underflow] {nothing}]}
   ]
 }.
 
-core {list number in U8String $digits} ListNumber? {ListNumber around (short number in digits)}.
+The {list number in U8String $digits} ListNumber? {ListNumber around (short number in digits)}.
 
 # The kinds of block that have a text.
 Sum [
@@ -57,7 +57,7 @@ Sum [
   $code U8String?
 ] → TextKind.
 
-core {TextKind $kind is code} Boolean {
+The {TextKind $kind is code} Boolean {
   kind match [
     [$paragraph, $heading, $bulleted, $numbered, $todo, $toggle, $quote, $callout] {false},
     $code {true}
@@ -65,7 +65,7 @@ core {TextKind $kind is code} Boolean {
 }.
 
 # The text that a kind of block can have: the letters of code have no style.
-core {RichText $text as TextKind $kind has it} RichText {
+The {RichText $text as TextKind $kind has it} RichText {
   (kind is code) match [
     $true {
       rich text of ((text $runs) map {TextRun [$text (_ $text), $style (plain style)]})
@@ -82,16 +82,16 @@ Sum [$leftToRight Nothing, $rightToLeft Nothing] → Direction.
 # How a block looks, besides its kind.
 Struct [$background BackgroundColor?, $alignment Alignment?, $direction Direction?] → BlockStyle.
 
-core {usual look} BlockStyle {BlockStyle [$background nothing, $alignment nothing, $direction nothing]}.
+The {usual look} BlockStyle {BlockStyle [$background nothing, $alignment nothing, $direction nothing]}.
 
 # A value of a sum type after a change of what one of its variants has. A value with another variant stays as it is.
-core {
+The {
   (Type $sum) $value with its Symbol $variant after (Block [$input (type of variant in sum), $result (type of variant in sum)]) $change
 } sum {(variant in value) match [$none {value}, $some {sum [variant (change of _)]}]}.
 
 # A block with a text.
 Struct [$kind TextKind, $text RichText, $style BlockStyle] made by [
-  core {TextKind $kind with RichText $text looking as BlockStyle $style} WrittenBlock {WrittenBlock [$kind kind, $text (text as kind has it), $style style]}
+  The {TextKind $kind with RichText $text looking as BlockStyle $style} WrittenBlock {WrittenBlock [$kind kind, $text (text as kind has it), $style style]}
 ] → WrittenBlock.
 
 # Where an image is: a copy in the folder of the workspace, or an address of the internet, which the page only loads when
@@ -107,14 +107,14 @@ Struct [$source ImageSource, $width PictureWidth?, $alignment Alignment?] → Pi
 Struct [$images (List of ImageSource), $isGrid Boolean] → Gallery.
 
 # The number of an item of a list, some places after another one.
-core {number NaturalNumber $count after ListNumber $number} ListNumber {
+The {number NaturalNumber $count after ListNumber $number} ListNumber {
   (ListNumber of ((NaturalNumber of number) plus count)!) match [$value {_}, [$overflow, $underflow] {number}]
 }.
 
 # How many bytes a file has, up to the largest number that the page and a file in JSON have exactly.
 Bounded [$minimum 0, $maximum 9007199254740991] → ByteCount.
 
-core {byte count of NaturalNumber $count} ByteCount {
+The {byte count of NaturalNumber $count} ByteCount {
   (ByteCount of count) match [
     $value {_},
     $underflow {ByteCount of 0},
@@ -136,7 +136,7 @@ Struct [
   $file FileName?
 ] → Bookmark.
 
-core {bookmark of LinkAddress $address as a large one Boolean $isLarge} Bookmark {
+The {bookmark of LinkAddress $address as a large one Boolean $isLarge} Bookmark {
   Bookmark [
     $address address,
     $isLarge isLarge,
@@ -151,7 +151,7 @@ core {bookmark of LinkAddress $address as a large one Boolean $isLarge} Bookmark
 # The width of a column of a table in points: from the narrowest one of the original to one that still fits a screen.
 Bounded [$minimum 36, $maximum 2000] → TableWidth.
 
-core {table width near NaturalNumber $width} TableWidth {
+The {table width near NaturalNumber $width} TableWidth {
   (TableWidth of width) match [$value {_}, $underflow {TableWidth of 36}, $overflow {TableWidth of 2000}]
 }.
 
@@ -209,7 +209,7 @@ Sum [
 ] → BlockRole.
 
 # The ones inside a heading would be a part of the document that no list shows, so they go after it, as in the original.
-core {role of BlockContent $content} BlockRole {
+The {role of BlockContent $content} BlockRole {
   content match [
     $written {
       (_ $kind) match [
@@ -238,11 +238,11 @@ core {role of BlockContent $content} BlockRole {
   ]
 }.
 
-core {BlockContent $content is a cell} Boolean {(role of content) equals (BlockRole [$cell nothing])}.
+The {BlockContent $content is a cell} Boolean {(role of content) equals (BlockRole [$cell nothing])}.
 
 # Whether a block can be inside another one, or at the top of the document. A table can be inside a list or a quote, but not
 # inside another table, and columns only are at the top, as in the original.
-core {BlockContent? $around can hold BlockContent $content} Boolean {
+The {BlockContent? $around can hold BlockContent $content} Boolean {
   role of content → inner.
   inner match [[$plain, $holder] {true}, [$table, $columns, $row, $cell, $column] {false}] → isFree.
   around match [
@@ -263,40 +263,40 @@ core {BlockContent? $around can hold BlockContent $content} Boolean {
 }.
 
 # Whether blocks with a text can be right inside.
-core {BlockContent $content can hold blocks} Boolean {
+The {BlockContent $content can hold blocks} Boolean {
   ((BlockContent?) [$some content]) can hold (paragraph written with (rich text of []))
 }.
 
 # A block with the ones inside it.
 Struct [$id BlockId, $content BlockContent, $inside (List of BlockTree)] → BlockTree.
 
-core {TextKind $kind with RichText $text} WrittenBlock {kind with text looking as (usual look)}.
+The {TextKind $kind with RichText $text} WrittenBlock {kind with text looking as (usual look)}.
 
-core {TextKind $kind written with RichText $text} BlockContent {BlockContent [$written (kind with text)]}.
+The {TextKind $kind written with RichText $text} BlockContent {BlockContent [$written (kind with text)]}.
 
 # The same block with another text, or as another kind.
-core {WrittenBlock $written saying RichText $text} BlockContent {
+The {WrittenBlock $written saying RichText $text} BlockContent {
   BlockContent [$written ((written $kind) with text looking as (written $style))]
 }.
 
-core {WrittenBlock $written as TextKind $kind} BlockContent {
+The {WrittenBlock $written as TextKind $kind} BlockContent {
   BlockContent [$written (kind with (written $text) looking as (written $style))]
 }.
 
-core {paragraph} TextKind {TextKind [$paragraph nothing]}.
+The {paragraph} TextKind {TextKind [$paragraph nothing]}.
 
-core {WrittenBlock $written is an empty paragraph} Boolean {((written $kind) equals (paragraph)) and ((size of (written $text)) equals 0)}.
+The {WrittenBlock $written is an empty paragraph} Boolean {((written $kind) equals (paragraph)) and ((size of (written $text)) equals 0)}.
 
-core {divider} BlockContent {BlockContent [$divider nothing]}.
+The {divider} BlockContent {BlockContent [$divider nothing]}.
 
-core {written part of BlockContent $content} WrittenBlock? {$written in content}.
+The {written part of BlockContent $content} WrittenBlock? {$written in content}.
 
 # The name of the blocks that are in no document yet. A paste gives each one a name of its own.
-core {name of a new block} BlockId {(block identifier from "new")!}.
+The {name of a new block} BlockId {(block identifier from "new")!}.
 
-core {new BlockContent $content around (List of BlockTree) $inside} BlockTree {BlockTree [$id (name of a new block), $content content, $inside inside]}.
+The {new BlockContent $content around (List of BlockTree) $inside} BlockTree {BlockTree [$id (name of a new block), $content content, $inside inside]}.
 
-core {image at the address LinkAddress $address} BlockTree {
+The {image at the address LinkAddress $address} BlockTree {
   new (BlockContent [
     $image (Picture [$source (ImageSource [$address address]), $width nothing, $alignment nothing])
   ]) around []

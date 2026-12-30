@@ -26,13 +26,13 @@ import "files.espuki" only [FileRange].
 
 # The largest file that a person can add: 2 GiB. The page keeps what it shows in the memory of the browser, which puts large
 # files on the disk.
-core {largest file} NaturalNumber {2147483648}.
+The {largest file} NaturalNumber {2147483648}.
 
 # From this size on, a person sees how much of a file arrived, and the page only takes the bytes to play one after a press.
-core {large file} NaturalNumber {20971520}.
+The {large file} NaturalNumber {20971520}.
 
 # How many bytes go in a part. A multiple of three is a whole number of groups in base64.
-core {bytes in a part} NaturalNumber {360000}.
+The {bytes in a part} NaturalNumber {360000}.
 
 # --- From the page to the disk ---
 
@@ -92,7 +92,7 @@ Struct [$upload Upload, $bytes (byte list)] → Arrival.
 Sum [$large Nothing, $broken Nothing] → UploadProblem.
 
 # A part of a file after the ones before it. The page checks the size too, but anybody can write a message.
-core {UploadPart $part after Upload? $before} (Result of Arrival or UploadProblem) {
+The {UploadPart $part after Upload? $before} (Result of Arrival or UploadProblem) {
   ((part $place) equals 0) match [
     $true {
       Upload [
@@ -132,7 +132,7 @@ core {UploadPart $part after Upload? $before} (Result of Arrival or UploadProble
 }.
 
 # How much of a large file is there, from 0 to 100, or nothing for a small one, which arrives at once.
-core {progress of Upload $upload} NaturalNumber? {
+The {progress of Upload $upload} NaturalNumber? {
   ((upload $size) at least (large file)) match [
     $true {
       ((minimum of [upload $arrived, upload $size])! times 100)! divided by (upload $size)
@@ -170,9 +170,9 @@ Struct [
 # A file that goes to the page, with the part that the page waits for.
 Struct [$file FileName, $place NaturalNumber, $isLast Boolean, $part MediaPart] → Sending.
 
-core {start of the part NaturalNumber $place} NaturalNumber {(place times (bytes in a part))!}.
+The {start of the part NaturalNumber $place} NaturalNumber {(place times (bytes in a part))!}.
 
-core {part NaturalNumber $place of FileName $file with FileRange $read} Sending {
+The {part NaturalNumber $place of FileName $file with FileRange $read} Sending {
   ((start of the part place) plus (length of (read $bytes)))! at least (read $size) → isLast.
   MediaPart [
     $file file,
@@ -186,7 +186,7 @@ core {part NaturalNumber $place of FileName $file with FileRange $read} Sending 
   Sending [$file file, $place place, $isLast isLast, $part part]
 }.
 
-core {FileName $file missing} Sending {
+The {FileName $file missing} Sending {
   MediaPart [
     $file file,
     $type "",
@@ -202,19 +202,19 @@ core {FileName $file missing} Sending {
 # The files that the page waits for: the one on its way, and the next ones.
 Struct [$sending Sending?, $next (List of FileName)] → MediaQueue.
 
-core {no media} MediaQueue {MediaQueue [$sending nothing, $next []]}.
+The {no media} MediaQueue {MediaQueue [$sending nothing, $next []]}.
 
 # --- The files that something names ---
 
 # The names of files in what the disk gets. They are always the value of a member `file` (`json_values.espuki`), and a text
 # of a person cannot look like one, because its quotes have a `\` before them.
-core {files in the text U8String $text} (List of FileName) {
+The {files in the text U8String $text} (List of FileName) {
   (text split by "\"file\":\"") without first 1; map {file name from ((_ split by "\"") at 0)}; values in _
 }.
 
-core {files in ImageSource $source} (List of FileName) {source match [$file {[_]}, $address {[]}]}.
+The {files in ImageSource $source} (List of FileName) {source match [$file {[_]}, $address {[]}]}.
 
-core {files in BlockContent $content} (List of FileName) {
+The {files in BlockContent $content} (List of FileName) {
   content match [
     $written {
       (_ $kind) match [
@@ -243,12 +243,12 @@ core {files in BlockContent $content} (List of FileName) {
   ]
 }.
 
-core {files in Document $document} (List of FileName) {
+The {files in Document $document} (List of FileName) {
   flattened ((entries of (document $placed)) map {files in ((_ $value) $content)})
 }.
 
 # The files of a database, also the ones of the cells that a field had with another type.
-core {files in the database Database $database} (List of FileName) {
+The {files in the database Database $database} (List of FileName) {
   flattened ((entries of (database $rows)) map {files in the look (look of (_ $value))}) → looks.
   looks followed by (flattened ((entries of (database $fields)) map {
     _ $value → field.

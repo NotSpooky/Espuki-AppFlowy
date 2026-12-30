@@ -17,17 +17,17 @@ import "tools/outline.espuki" only [{draft _}].
 
 import "tools/sheet.espuki" only [{original grid}, {row _}].
 
-core {page NaturalNumber $place} PageId {new page place after (names from "00ff00ff")}.
+The {page NaturalNumber $place} PageId {new page place after (names from "00ff00ff")}.
 
-core {document} IndexedFile {
+The {document} IndexedFile {
   index of the file ((whole file of ((draft "h1 Green Shoes\nb Socks and shoes\n  p Inside: ÄRGER\n---\np nothing here|") $document)) $text)
 }.
 
-core {grid} IndexedFile {index of the file ((whole file of (original grid)) $text)}.
+The {grid} IndexedFile {index of the file ((whole file of (original grid)) $text)}.
 
-core {written Excerpt $excerpt} U8String {[excerpt $before, "<", excerpt $word, ">", excerpt $after] separated by ""}.
+The {written Excerpt $excerpt} U8String {[excerpt $before, "<", excerpt $word, ">", excerpt $after] separated by ""}.
 
-core {written (List of FoundText) $texts} U8String {
+The {written (List of FoundText) $texts} U8String {
   (texts map {
     _ → text.
     (text $row) match [$none {""}, $some {[_ $title, ": "] separated by ""}] → row.
@@ -35,11 +35,11 @@ core {written (List of FoundText) $texts} U8String {
   }) separated by "\n"
 }.
 
-core {texts with U8String $words in IndexedFile $file} U8String {
+The {texts with U8String $words in IndexedFile $file} U8String {
   written ((words sought with words) in file of (page 0) and row nothing with close words false)
 }.
 
-core {long text} U8String {
+The {long text} U8String {
   [
     ("many words " repeated 12) separated by "",
     "shoes",
@@ -47,15 +47,15 @@ core {long text} U8String {
   ] separated by ""
 }.
 
-core {query U8String $words} Query {Query [$number 1, $words words, $pages [page 0, page 1]]}.
+The {query U8String $words} Query {Query [$number 1, $words words, $pages [page 0, page 1]]}.
 
 # What is in the files of two pages: a document, and a grid whose first row has the same document.
-core {content of WrittenFile $file} IndexedFile {
+The {content of WrittenFile $file} IndexedFile {
   (((file $row) equals nothing) and ((file $page) equals (page 1))) match [$true {(grid) with [$documents [row 0]]}, $false {document}]
 }.
 
 # A search until no file is left, as the program does it.
-core {end of TextSearch $search} TextSearch {
+The {end of TextSearch $search} TextSearch {
   (next file of search) match [
     $none {search},
     $some {
@@ -71,9 +71,9 @@ core {end of TextSearch $search} TextSearch {
   ]
 }.
 
-core {found with U8String $words} TextSearch {end of (search for (query words) with (empty index))}.
+The {found with U8String $words} TextSearch {end of (search for (query words) with (empty index))}.
 
-core {cases} (List of Case) {
+The {cases} (List of Case) {
   [
     it should "find a word in small and capital letters" giving (texts with "SHOES" in (document)) as "Green <Shoes>\nSocks and <shoes>",
     it should "need every word in the same text" giving (texts with "shoes socks" in (document)) as "Socks and <shoes>",
@@ -101,6 +101,6 @@ core {cases} (List of Case) {
   ]
 }.
 
-core {(TextSearch) $search lacks PageId $page} Boolean {(index of search for (WrittenFile [$page page, $row nothing])) equals nothing}.
+The {(TextSearch) $search lacks PageId $page} Boolean {(index of search for (WrittenFile [$page page, $row nothing])) equals nothing}.
 
-shell {main} Nothing {check cases}.
+To {main} Nothing {check cases}.

@@ -18,8 +18,8 @@ most expensive ones come first in each section. Each note says what the app need
   `Named Integer` it does, so `sheets_view.espuki` repeats the struct in each signature:
 
   ```espuki
-  core {Named Type $item} Type {Struct [$value item, $name U8String]}.
-  core {numbers} (List of (Named Integer)) {[[$value 1, $name "one"], [$value 2, $name "two"]]}.
+  The {Named Type $item} Type {Struct [$value item, $name U8String]}.
+  The {numbers} (List of (Named Integer)) {[[$value 1, $name "one"], [$value 2, $name "two"]]}.
   ```
 
 - **A written list of structs before a list from `map`.** This does not compile, and with a function that has the type of the
@@ -27,7 +27,7 @@ most expensive ones come first in each section. Each note says what the app need
   of the other type in the order of their letters, so at first the order seems to be the difference:
 
   ```espuki
-  core {named (List of U8String) $names} (List of (Struct [$value Integer, $name U8String])) {
+  The {named (List of U8String) $names} (List of (Struct [$value Integer, $name U8String])) {
     [[$value 1, $name "one"], [$value 2, $name "two"]] followed by (names map {[$value 3, $name _]})
   }.
   ```
@@ -43,7 +43,7 @@ most expensive ones come first in each section. Each note says what the app need
 
 - **A secret in another form is not hidden.** `hide text in error messages` hides the text where a report shows it as a text. A
   report still shows the characters of the text as a list, its bytes as numbers, and a part of the text. After `hide secret in
-  error messages.`, a failure of `core {check (List of Char) $letters} Nothing {assert ((length of letters) less than 3) because
+  error messages.`, a failure of `The {check (List of Char) $letters} Nothing {assert ((length of letters) less than 3) because
   "Too long."}.` with `(List of Char) of secret` shows each letter. Here nothing that fails gets the key for Unsplash in such a
   form. A type whose values no report shows would cover every form, and also the time before the app can hide a text: the
   library decodes the message of the page first, and its own failures would show it.
@@ -56,7 +56,7 @@ most expensive ones come first in each section. Each note says what the app need
 
   ```espuki
   import "json".
-  core {read NaturalNumber $count numbers} NaturalNumber {
+  The {read NaturalNumber $count numbers} NaturalNumber {
     ["[", ((NaturalNumber of 0) until count) map {"12"}; separated by ",", "]"] separated by "" → text.
     (json value of text) match [$failed {0}, $succeeded {length of ((items of _)! map {integer of _})}]
   }.
@@ -111,7 +111,7 @@ most expensive ones come first in each section. Each note says what the app need
 
 ## Tools
 
-- **The words of a signature start with a small letter.** `core {Draft $draft with Enter}` says "Each parameter type
+- **The words of a signature start with a small letter.** `The {Draft $draft with Enter}` says "Each parameter type
   needs a name after it, such as `NaturalNumber $position`", which does not lead to the reason.
 - **Proofs about parts of a text.** `(address split by "/") at 0` stops a proof, because the tool does not know that
   splitting always gives a part. `link to _` looks at the start of the address in another way first, and then "no link

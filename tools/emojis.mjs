@@ -251,11 +251,11 @@ await writeFile(fileURLToPath(new URL('../backend/emoji_names.espuki', import.me
 # The words that find an emoji are in small letters and have its name too.
 Struct [$emoji U8String, $title U8String, $words U8String, $hasTones Boolean] → EmojiChoice.
 
-core {
+The {
   emoji U8String $emoji called U8String $title (found by U8String $words or title) (with tones Boolean $hasTones or false)
 } EmojiChoice {EmojiChoice [$emoji emoji, $title title, $words words, $hasTones hasTones]}.
 
-core {emoji groups} (List of (List of EmojiChoice)) {
+The {emoji groups} (List of (List of EmojiChoice)) {
   [
 ${lines.join(',\n')}
   ]

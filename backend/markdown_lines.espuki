@@ -19,14 +19,14 @@ import "texts.espuki" only [{_ is a latin letter}, {_ is a digit}].
 
 # The signs that a `\` before them turns into letters. While the reader looks for signs, a character that no text has stands
 # for each of them.
-core {signs with an escape} (List of Char) {(List of Char) of "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"}.
+The {signs with an escape} (List of Char) {(List of Char) of "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"}.
 
-core {first hidden sign} NaturalNumber {64976}.
+The {first hidden sign} NaturalNumber {64976}.
 
 # The letters so far, and whether the last one is a `\` that still waits for its sign.
 Struct [$letters (List of Char), $isOpen Boolean] → Hiding.
 
-core {U8String $text with its escapes hidden} U8String {
+The {U8String $text with its escapes hidden} U8String {
   ((length of (text split by "\\")) equals 1) match [
     $true {text},
     $false {
@@ -56,7 +56,7 @@ core {U8String $text with its escapes hidden} U8String {
   ]
 }.
 
-core {sign behind Char $letter} Char? {
+The {sign behind Char $letter} Char? {
   NaturalNumber of letter → code.
   ((code at least (first hidden sign)) and (code less than ((first hidden sign) plus 32)!)) match [
     $true {(signs with an escape) at (code minus (first hidden sign))!},
@@ -65,7 +65,7 @@ core {sign behind Char $letter} Char? {
 }.
 
 # The letters that a person sees. In code, a `\` is a letter too.
-core {U8String $text with its signs back in code Boolean $isCode} U8String {
+The {U8String $text with its signs back in code Boolean $isCode} U8String {
   U8String of (flattened (((List of Char) of text) map {
     _ → letter.
     (sign behind letter) match [
@@ -80,7 +80,7 @@ core {U8String $text with its signs back in code Boolean $isCode} U8String {
 # The part before a sign and the part after it, or nothing when the sign is not there.
 Struct [$before U8String, $after U8String] → Cut.
 
-core {U8String $text cut at U8String $sign} Cut? {
+The {U8String $text cut at U8String $sign} Cut? {
   text split by sign → parts.
   ((length of parts) greater than 1) match [
     $true {Cut [$before (parts at 0), $after ((parts without first 1) separated by sign)]},
@@ -97,7 +97,7 @@ Struct [
   $isAtEdges Boolean
 ] → Wrapping.
 
-core {U8String $open to U8String $close as Mark $mark at edges Boolean $isAtEdges} Wrapping {
+The {U8String $open to U8String $close as Mark $mark at edges Boolean $isAtEdges} Wrapping {
   Wrapping [
     $open ((List of Char) of open),
     $close close,
@@ -107,23 +107,23 @@ core {U8String $open to U8String $close as Mark $mark at edges Boolean $isAtEdge
   ]
 }.
 
-core {wrappings of stars} (List of Wrapping) {
+The {wrappings of stars} (List of Wrapping) {
   [
     "**" to "**" as (Mark [$bold nothing]) at edges false,
     "*" to "*" as (Mark [$italic nothing]) at edges false
   ]
 }.
 
-core {wrappings of underscores} (List of Wrapping) {
+The {wrappings of underscores} (List of Wrapping) {
   [
     "__" to "__" as (Mark [$bold nothing]) at edges true,
     "_" to "_" as (Mark [$italic nothing]) at edges true
   ]
 }.
 
-core {wrappings of tildes} (List of Wrapping) {["~~" to "~~" as (Mark [$strikethrough nothing]) at edges false]}.
+The {wrappings of tildes} (List of Wrapping) {["~~" to "~~" as (Mark [$strikethrough nothing]) at edges false]}.
 
-core {wrappings of tags} (List of Wrapping) {
+The {wrappings of tags} (List of Wrapping) {
   [
     "<b>" to "</b>" as (Mark [$bold nothing]) at edges false,
     "<strong>" to "</strong>" as (Mark [$bold nothing]) at edges false,
@@ -136,7 +136,7 @@ core {wrappings of tags} (List of Wrapping) {
 }.
 
 # The styles that a sign can start.
-core {wrappings from Char $sign} (List of Wrapping) {
+The {wrappings from Char $sign} (List of Wrapping) {
   (sign equals "*") match [
     $true {wrappings of stars},
     $false {
@@ -150,7 +150,7 @@ core {wrappings from Char $sign} (List of Wrapping) {
   ]
 }.
 
-core {wrappings} (List of Wrapping) {
+The {wrappings} (List of Wrapping) {
   flattened [
     wrappings of stars,
     wrappings of underscores,
@@ -159,11 +159,11 @@ core {wrappings} (List of Wrapping) {
   ]
 }.
 
-core {U8String $text without first U8String $start} U8String {U8String of (((List of Char) of text) without first (length of start))}.
+The {U8String $text without first U8String $start} U8String {U8String of (((List of Char) of text) without first (length of start))}.
 
-core {U8String $text is blank} Boolean {((List of Char) of text) all {_ is a space}}.
+The {U8String $text is blank} Boolean {((List of Char) of text) all {_ is a space}}.
 
-core {Char? $letter is a part of a word} Boolean {
+The {Char? $letter is a part of a word} Boolean {
   letter match [
     $none {false},
     $some {
@@ -205,7 +205,7 @@ Struct [
   $links (Map [$key NaturalNumber, $value LinkPlace])
 ] → Pairing.
 
-core {Pairing $pairing with Char $letter at NaturalNumber $place} Pairing {
+The {Pairing $pairing with Char $letter at NaturalNumber $place} Pairing {
   (letter equals "[") match [
     $true {pairing with [$squares ((pairing $squares) followed by [place])]},
     $false {
@@ -264,14 +264,14 @@ core {Pairing $pairing with Char $letter at NaturalNumber $place} Pairing {
   ]
 }.
 
-core {signs of a style} (List of Char) {(List of Char) of "`*_~[<$"}.
+The {signs of a style} (List of Char) {(List of Char) of "`*_~[<$"}.
 
-core {
+The {
   places of Char $letter in (List of (Struct [$index NaturalNumber, $item Char])) $signs
 } (List of NaturalNumber) {(signs keep {(_ $item) equals letter}) map {_ $index}}.
 
 # The places of `sign` in a line, from the ones of its first letter.
-core {
+The {
   places of U8String $sign from (List of NaturalNumber) $first in (List of Char) $letters
 } (List of NaturalNumber) {
   (List of Char) of sign → wanted.
@@ -282,7 +282,7 @@ core {
   }
 }.
 
-core {marks of U8String $text} MarkedLine {
+The {marks of U8String $text} MarkedLine {
   (List of Char) of text → letters.
   (letters numbered) keep {((List of Char) of "`*_~[]()<$") contains (_ $item)} → signs.
   places of "`" in signs → quotes.
@@ -317,7 +317,7 @@ Struct [$text U8String, $address U8String, $title U8String, $after U8String] →
 # The address of a link and the words in quotes after it.
 Struct [$address U8String, $title U8String] → LinkTarget.
 
-core {target of LinkPlace $link in MarkedLine $line} LinkTarget {
+The {target of LinkPlace $link in MarkedLine $line} LinkTarget {
   U8String of ((line $letters) from ((link $middle) plus 2)! until (link $end)) → inside.
   (inside cut at " \"") match [
     $none {LinkTarget [$address inside, $title ""]},
@@ -325,7 +325,7 @@ core {target of LinkPlace $link in MarkedLine $line} LinkTarget {
   ]
 }.
 
-core {link at the start of U8String $text} FoundLink? {
+The {link at the start of U8String $text} FoundLink? {
   (text starts with "[") match [
     $false {nothing},
     $true {
@@ -348,7 +348,7 @@ core {link at the start of U8String $text} FoundLink? {
 }.
 
 # A mention is a link whose text starts with `@`, to a page, to a block or to a day.
-core {mention of the address U8String $address} Mention? {
+The {mention of the address U8String $address} Mention? {
   (mention in the address address) match [
     $some {_},
     $none {
@@ -370,7 +370,7 @@ Struct [$start NaturalNumber, $stop NaturalNumber, $style TextStyle] → Segment
 # What starts at a sign, and the place after it.
 Struct [$runs (List of TextRun), $next NaturalNumber] → StyledPart.
 
-core {
+The {
   run of MarkedLine $line from NaturalNumber $start until NaturalNumber $stop in TextStyle $style
 } TextRun {
   TextRun [
@@ -379,7 +379,7 @@ core {
   ]
 }.
 
-core {linked part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+The {linked part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
   # A link has no other one inside it.
   (((segment $style) $link) equals nothing) match [$true {(line $links) at place}, $false {nothing}] → (LinkPlace?) found.
   found match [
@@ -420,7 +420,7 @@ core {linked part of MarkedLine $line at NaturalNumber $place in Segment $segmen
 }.
 
 # The first group of enough backquotes, from one of the groups on.
-core {
+The {
   first of (List of Backquotes) $all from NaturalNumber $place with at least NaturalNumber $count
 } Backquotes? {
   (place less than (length of all)) match [
@@ -433,7 +433,7 @@ core {
 }.
 
 # Code goes from some backquotes to the same number of them.
-core {code of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+The {code of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
   line $backquotes → all.
   boundary in all where {(_ $first) at most place} → later.
   ((all at (later minus 1)!) $last) → last.
@@ -468,7 +468,7 @@ core {code of MarkedLine $line at NaturalNumber $place in Segment $segment} Styl
 
 # A formula goes from `$` to the next one, or from `$$` to the next two. With one sign it is only a formula when no space is
 # inside of the signs and no digit comes after them, so amounts of money stay as they are.
-core {formula of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+The {formula of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
   line $letters → letters.
   (line $dollars) without first (boundary in (line $dollars) where {_ at most place}) → later.
   (first of later) equals ((place plus 1)!) → isDouble.
@@ -512,7 +512,7 @@ core {formula of MarkedLine $line at NaturalNumber $place in Segment $segment} S
 }.
 
 # The place of the sign that ends a style, when it starts at a place.
-core {
+The {
   end of Wrapping $wrapping at NaturalNumber $place in Segment $segment of MarkedLine $line
 } NaturalNumber? {
   line $letters → letters.
@@ -549,7 +549,7 @@ core {
   ]
 }.
 
-core {wrapped part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+The {wrapped part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
   first of (wrappings from ((line $letters) at place)) where {(end of _ at place in segment of line) has a value}; match [
     $none {nothing},
     $some {
@@ -565,7 +565,7 @@ core {wrapped part of MarkedLine $line at NaturalNumber $place in Segment $segme
   ]
 }.
 
-core {styled part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
+The {styled part of MarkedLine $line at NaturalNumber $place in Segment $segment} StyledPart? {
   (line $letters) at place → sign.
   (sign equals "[") match [
     $true {linked part of line at place in segment},
@@ -583,13 +583,13 @@ core {styled part of MarkedLine $line at NaturalNumber $place in Segment $segmen
   ]
 }.
 
-core {runs of MarkedLine $line in Segment $segment} (List of TextRun) {
+The {runs of MarkedLine $line in Segment $segment} (List of TextRun) {
   segment $start → start.
   runs of line in segment from sign (boundary in (line $starts) where {_ less than start}) with letters from start after []
 }.
 
 # The runs of a part of a line, from one of its signs on. The letters since `start` have no style of their own.
-core {
+The {
   runs of MarkedLine $line in Segment $segment from sign NaturalNumber $sign with letters from NaturalNumber $start after (List of TextRun) $done
 } (List of TextRun) {
   line $starts → starts.
@@ -614,7 +614,7 @@ core {
 }.
 
 # A line whose escapes are hidden. A new line inside a text is `<br>`.
-core {letters of the line U8String $text} RichText {
+The {letters of the line U8String $text} RichText {
   ["<br>", "<br/>", "<br />"] fold from text {(_ $accumulated) with (_ $item) replaced by "\n"} → broken.
   rich text of (runs of (marks of broken) in (Segment [$start 0, $stop (length of ((List of Char) of broken)), $style (plain style)]))
 }.

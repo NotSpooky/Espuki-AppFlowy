@@ -28,11 +28,11 @@ import "tools/sheet.espuki".
 
 import "tools/table_use.espuki".
 
-core {products page} PageId {new page 1 after (names from "00ff00ff")}.
+The {products page} PageId {new page 1 after (names from "00ff00ff")}.
 
-core {copy page} PageId {new page 7 after (names from "00ff00ff")}.
+The {copy page} PageId {new page 7 after (names from "00ff00ff")}.
 
-core {products} Database {
+The {products} Database {
   database with [
     TestField [$name "Name", $kind (FieldKind [$text nothing])],
     TestField [$name "Price", $kind (FieldKind [$number (AmountFormat [$usd nothing])])],
@@ -40,14 +40,14 @@ core {products} Database {
   ] and rows ["Pen|2|true", "Ink|3.5|false", "Paper||false", "|10|true"]
 }.
 
-core {rollup of FieldId? $field by Calculation? $calculation} FieldKind {
+The {rollup of FieldId? $field by Calculation? $calculation} FieldKind {
   FieldKind [
     $rollup (RollupShape [$relation (field 1), $elsewhere field, $calculation calculation])
   ]
 }.
 
 # Orders with a link to the products and a rollup.
-core {orders with FieldKind $kind} TableEditor {
+The {orders with FieldKind $kind} TableEditor {
   (grid of (database with [
     TestField [$name "Order", $kind (FieldKind [$text nothing])],
     TestField [
@@ -58,9 +58,9 @@ core {orders with FieldKind $kind} TableEditor {
   ] and rows ["First||", "Second||", "Third||"])) with the related (products) of (products page) at (Moment [$milliseconds 0, $offset 0])
 }.
 
-core {orders} TableEditor {orders with (rollup of (field 1) by (Calculation [$sum nothing]))}.
+The {orders} TableEditor {orders with (rollup of (field 1) by (Calculation [$sum nothing]))}.
 
-core {
+The {
   (TableEditor) $editor pressing NaturalNumber $product for the order NaturalNumber $order
 } TableEditor {
   editor then (TableAction [
@@ -72,33 +72,33 @@ core {
 }.
 
 # The first order with the pen and the ink, and the second one with the paper.
-core {(TableEditor) $editor with some links} TableEditor {
+The {(TableEditor) $editor with some links} TableEditor {
   ((editor pressing 0 for the order 0) pressing 1 for the order 0) pressing 2 for the order 1
 }.
 
 # What the rows of a field show, in the order of the view.
-core {shown NaturalNumber $place in (TableEditor) $editor} U8String {((editor $arranged) $rows) in field place of (database seen in editor)}.
+The {shown NaturalNumber $place in (TableEditor) $editor} U8String {((editor $arranged) $rows) in field place of (database seen in editor)}.
 
-core {(TableEditor) $editor after the products become Database? $database} TableEditor {
+The {(TableEditor) $editor after the products become Database? $database} TableEditor {
   editor with the related database of (products page) at (Moment [$milliseconds 0, $offset 0])
 }.
 
-core {products without NaturalNumber $place} Database {
+The {products without NaturalNumber $place} Database {
   ((products) after (DatabaseOperation [$rowRemoved (row (row place) with its cells in (products))!]))!
 }.
 
-core {links of the order NaturalNumber $order in (TableEditor) $editor} U8String {
+The {links of the order NaturalNumber $order in (TableEditor) $editor} U8String {
   (cell of (row order) and (field 1) in (editor $database)) match [
     $none {"0"},
     $some {($relation in _) match [$none {"no links"}, $some {U8String of (length of _)}]}
   ]
 }.
 
-core {rollup by Calculation? $calculation of NaturalNumber $place} U8String {
+The {rollup by Calculation? $calculation of NaturalNumber $place} U8String {
   shown 2 in ((orders with (rollup of (field place) by calculation)) with some links)
 }.
 
-core {
+The {
   (TableEditor) $editor with the filter Condition $condition of NaturalNumber $place
 } TableEditor {
   editor then (TableAction [
@@ -108,17 +108,17 @@ core {
   ])
 }.
 
-core {titles in (TableEditor) $editor} U8String {shown 0 in editor}.
+The {titles in (TableEditor) $editor} U8String {shown 0 in editor}.
 
-core {number of filters in (TableEditor) $editor} U8String {
+The {number of filters in (TableEditor) $editor} U8String {
   U8String of (length of (all filters in (filters of ((open view of editor) $settings))))
 }.
 
-core {text condition U8String $value} Condition {Condition [$text [$how (TextCondition [$contains nothing]), $value value]]}.
+The {text condition U8String $value} Condition {Condition [$text [$how (TextCondition [$contains nothing]), $value value]]}.
 
-core {above U8String $value} Condition {Condition [$number [$how (NumberCondition [$greater nothing]), $value value]]}.
+The {above U8String $value} Condition {Condition [$number [$how (NumberCondition [$greater nothing]), $value value]]}.
 
-core {(TableEditor) $editor with other products} TableEditor {
+The {(TableEditor) $editor with other products} TableEditor {
   editor then (TableAction [
     $fieldSet [
       $field (field 1),
@@ -127,7 +127,7 @@ core {(TableEditor) $editor with other products} TableEditor {
   ])
 }.
 
-core {cases of links} (List of Case) {
+The {cases of links} (List of Case) {
   (orders) with some links → linked.
   [
     it should "show the titles of the rows in the order of the presses" giving (shown 1 in linked) as "Pen, Ink,Paper,",
@@ -149,7 +149,7 @@ core {cases of links} (List of Case) {
   ]
 }.
 
-core {cases of rollups} (List of Case) {
+The {cases of rollups} (List of Case) {
   (orders) with some links → linked.
   [
     it should "add the numbers of the rows" giving (shown 2 in linked) as "$5.50,,",
@@ -174,4 +174,4 @@ core {cases of rollups} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {check ((cases of links) followed by (cases of rollups))}.
+To {main} Nothing {check ((cases of links) followed by (cases of rollups))}.

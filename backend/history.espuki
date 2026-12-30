@@ -2,11 +2,11 @@
 # person made. The caller does the operations of a change again, or their inverses.
 
 # One change of a person, which undo takes back whole, with what was selected around it.
-core {Change of Type $operation and Type $selection} Type {
+The {Change of Type $operation and Type $selection} Type {
   Struct [$operations (List of operation), $before selection?, $after selection?]
 }.
 
-core {History of Type $operation and Type $selection} Type {
+The {History of Type $operation and Type $selection} Type {
   Struct [
     # In the order in which the person made them.
     $undo (List of (Change of operation and selection)),
@@ -17,16 +17,16 @@ core {History of Type $operation and Type $selection} Type {
   ]
 }.
 
-core {no history of Type $operation and Type $selection} (History of operation and selection) {(History of operation and selection) [$undo [], $redo [], $changedAt nothing]}.
+The {no history of Type $operation and Type $selection} (History of operation and selection) {(History of operation and selection) [$undo [], $redo [], $changedAt nothing]}.
 
 # The limit of the original for the changes that undo knows (`maxHistoryItemSize`).
-core {undo limit} NaturalNumber {200}.
+The {undo limit} NaturalNumber {200}.
 
 # The time in which changes are one for undo (`minHistoryItemDuration`).
-core {milliseconds of one change} Integer {50}.
+The {milliseconds of one change} Integer {50}.
 
 # The history with more operations in its last change, as while a person goes on writing in a cell.
-core {
+The {
   (History of (Type $operation) and (Type $selection)) $history with (List of operation) $operations in its last change selecting (selection?) $after at Integer? $now
 } (History of operation and selection) {
   (last of (history $undo)) match [
@@ -44,7 +44,7 @@ core {
 }.
 
 # The history after a change at a time. One right after another is a part of it, and a change without a time never is.
-core {
+The {
   (History of (Type $operation) and (Type $selection)) $history after (Change of operation and selection) $change at Integer? $now
 } (History of operation and selection) {
   ((history $changedAt) match [
@@ -66,7 +66,7 @@ core {
 }.
 
 # The history with something else in the place of some operations, such as a fact that is no change of a person.
-core {
+The {
   (History of (Type $operation) and (Type $selection)) $history with each operation after (Block [$input operation, $result operation]) $correct
 } (History of operation and selection) {
   {
@@ -80,10 +80,10 @@ core {
 }.
 
 # The history when the next change has to be one of its own.
-core {(History of (Type $operation) and (Type $selection)) $history with a pause} (History of operation and selection) {history with [$changedAt nothing]}.
+The {(History of (Type $operation) and (Type $selection)) $history with a pause} (History of operation and selection) {history with [$changedAt nothing]}.
 
 # The history after its last change was undone.
-core {(History of (Type $operation) and (Type $selection)) $history undone} (History of operation and selection) {
+The {(History of (Type $operation) and (Type $selection)) $history undone} (History of operation and selection) {
   (last of (history $undo)) match [
     $none {history},
     $some {
@@ -97,9 +97,9 @@ core {(History of (Type $operation) and (Type $selection)) $history undone} (His
 }.
 
 # What is undone as what is done, so that doing a change again is undoing it the other way around.
-core {
+The {
   (History of (Type $operation) and (Type $selection)) $history the other way around
 } (History of operation and selection) {history with [$undo (history $redo), $redo (history $undo)]}.
 
 # The history after its last undone change was done again.
-core {(History of (Type $operation) and (Type $selection)) $history redone} (History of operation and selection) {(history the other way around) undone; _ the other way around}.
+The {(History of (Type $operation) and (Type $selection)) $history redone} (History of operation and selection) {(history the other way around) undone; _ the other way around}.

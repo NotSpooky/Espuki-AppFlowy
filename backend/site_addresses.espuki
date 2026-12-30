@@ -20,19 +20,19 @@ Struct [$host U8String, $port (port number), $target U8String] → SiteAddress.
 
 # --- Reading an address ---
 
-core {letters of U8String $text} (List of Char) {(List of Char) of text}.
+The {letters of U8String $text} (List of Char) {(List of Char) of text}.
 
 # The text before the first of some letters.
-core {U8String $text up to the first of U8String $ends} U8String {
+The {U8String $text up to the first of U8String $ends} U8String {
   letters of ends → stops.
   U8String of ((letters of text) taken while {not (stops contains _)})
 }.
 
-core {U8String $text after U8String $start} U8String {U8String of ((letters of text) without first (length of (letters of start)))}.
+The {U8String $text after U8String $start} U8String {U8String of ((letters of text) without first (length of (letters of start)))}.
 
 # A letter as a request can have it. What is not one of these goes as `%` and the number of each of its bytes, and a `%` that is
 # there already stays.
-core {Char $letter in a request} U8String {
+The {Char $letter in a request} U8String {
   U8String of ((List of Char) of [letter]) → written.
   ((letter greater than " ") and (letter less than "\u{7f}")) and (not ((letters of "\"<>\\^`{|}") contains letter)) → isPlain.
   isPlain match [
@@ -43,11 +43,11 @@ core {Char $letter in a request} U8String {
   ]
 }.
 
-core {U8String $target as the target of a request} U8String {(letters of target) map {_ in a request}; separated by ""}.
+The {U8String $target as the target of a request} U8String {(letters of target) map {_ in a request}; separated by ""}.
 
 # The name of a site: letters, digits and `-`, in parts with `.` between them. The last part starts with a letter, so an
 # address of the network in any of its forms, such as `127.1` or `1.0x7f`, is no name.
-core {U8String $host is a name of a site} Boolean {
+The {U8String $host is a name of a site} Boolean {
   host split by "." → parts.
   letters of "abcdefghijklmnopqrstuvwxyz0123456789-" → allowed.
   letters of "0123456789" → digits.
@@ -71,9 +71,9 @@ core {U8String $host is a name of a site} Boolean {
   ((isWritten and ((length of parts) greater than 1)) and ((letters of host) has at most 253)) and (not (isNear or ((first 1 of last) any {digits contains _})))
 }.
 
-core {(List of Char) $letters has at most NaturalNumber $count} Boolean {(length of letters) at most count}.
+The {(List of Char) $letters has at most NaturalNumber $count} Boolean {(length of letters) at most count}.
 
-core {port in (List of U8String) $parts} (port number)? {
+The {port in (List of U8String) $parts} (port number)? {
   (length of parts) → count.
   (count equals 1) match [
     $true {(port number) of 443},
@@ -91,7 +91,7 @@ core {port in (List of U8String) $parts} (port number)? {
   ]
 }.
 
-core {place U8String $place with the target U8String $target} SiteAddress? {
+The {place U8String $place with the target U8String $target} SiteAddress? {
   # A name and a password before `@` could show another site than the one that gets the request.
   place split by ":" → parts.
   lowercase of (parts at 0) → host.
@@ -112,7 +112,7 @@ core {place U8String $place with the target U8String $target} SiteAddress? {
   ]
 }.
 
-core {site address in U8String $text} SiteAddress? {
+The {site address in U8String $text} SiteAddress? {
   trimmed text → given.
   lowercase of given → small.
   (first of ["https://", "http://"] where {small starts with _}) match [
@@ -126,7 +126,7 @@ core {site address in U8String $text} SiteAddress? {
   ]
 }.
 
-core {text of SiteAddress $address} U8String {
+The {text of SiteAddress $address} U8String {
   (address $port) equals 443 → isUsual.
   [
     "https://",
@@ -137,7 +137,7 @@ core {text of SiteAddress $address} U8String {
 }.
 
 # Where a site sends a request to: a whole address, one of the same site, or one beside what the request asked for.
-core {SiteAddress $address sending to U8String $location} SiteAddress? {
+The {SiteAddress $address sending to U8String $location} SiteAddress? {
   trimmed location → given.
   lowercase of given → small.
   given up to the first of "#" → wanted.
@@ -171,7 +171,7 @@ core {SiteAddress $address sending to U8String $location} SiteAddress? {
 
 # --- The addresses of the network ---
 
-core {number U8String $text in base ten up to NaturalNumber $highest} NaturalNumber? {
+The {number U8String $text in base ten up to NaturalNumber $highest} NaturalNumber? {
   (NaturalNumber from text) match [
     $none {nothing},
     $some {(_ at most highest) match [$true {_}, $false {nothing}]}
@@ -180,7 +180,7 @@ core {number U8String $text in base ten up to NaturalNumber $highest} NaturalNum
 
 # Whether an address with four numbers is one of the internet. The others are of this computer, of a private network, of a
 # group of computers, or of examples (RFC 6890).
-core {(List of NaturalNumber) $four are of the internet} Boolean {
+The {(List of NaturalNumber) $four are of the internet} Boolean {
   four at 0 → a.
   four at 1 → b.
   four at 2 → c.
@@ -193,7 +193,7 @@ core {(List of NaturalNumber) $four are of the internet} Boolean {
 }.
 
 # The number that up to 8 digits write in base 16.
-core {hexadecimal number (List of Char) $digits} NaturalNumber? {
+The {hexadecimal number (List of Char) $digits} NaturalNumber? {
   (((length of digits) at least 1) and ((length of digits) at most 8)) match [
     $false {nothing},
     $true {
@@ -203,14 +203,14 @@ core {hexadecimal number (List of Char) $digits} NaturalNumber? {
 }.
 
 # The number of a group of an address with `:`, where an empty one is 0.
-core {number of the group U8String $group} NaturalNumber? {
+The {number of the group U8String $group} NaturalNumber? {
   (group equals "") match [$true {0}, $false {hexadecimal number (letters of group)}]
 }.
 
 # Whether the system can connect to an address without reaching this computer or a private network. Of the ones with `:`, only
 # the ones that the internet gives to computers pass: 2000::/3 without the ones of protocols, which can carry another address
 # (2001::/23 and 2002::/16), and without the ones of examples (2001:db8::/32 and 3fff::/20).
-core {U8String $address is of the internet} Boolean {
+The {U8String $address is of the internet} Boolean {
   (address split by ":") map {number of the group _} → groups.
   ((length of groups) greater than 2) match [
     $true {

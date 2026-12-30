@@ -65,7 +65,7 @@ Struct [
 ] → Page.
 
 # How the database of a new page shows its rows, or nothing for a document.
-core {layout of PageKind $kind} Layout? {
+The {layout of PageKind $kind} Layout? {
   kind match [
     [$document, $space] {nothing},
     $grid {(Layout?) of (Layout [$grid nothing])},
@@ -74,9 +74,9 @@ core {layout of PageKind $kind} Layout? {
   ]
 }.
 
-core {PageKind $kind is a database} Boolean {(layout of kind) has a value}.
+The {PageKind $kind is a database} Boolean {(layout of kind) has a value}.
 
-core {Page $page is a space} Boolean {($space in (page $kind)) has a value}.
+The {Page $page is a space} Boolean {($space in (page $kind)) has a value}.
 
 # A page with the ones inside it.
 Struct [$id PageId, $content Page, $inside (List of PageTree)] → PageTree.
@@ -107,21 +107,21 @@ Struct [
 ] → WorkspaceParts.
 
 # A page can be inside any other one, and a space is at the top.
-core {page holds others} (Rule for Page) {
+The {page holds others} (Rule for Page) {
   {
     _ → step.
     ((step $around) equals nothing) or (not ((step $content) is a space))
   }
 }.
 
-core {WorkspaceParts $parts with the pages (Forest of Page named by PageId)? $pages} WorkspaceParts? {pages match [$none {nothing}, $some {parts with [$pages _]}]}.
+The {WorkspaceParts $parts with the pages (Forest of Page named by PageId)? $pages} WorkspaceParts? {pages match [$none {nothing}, $some {parts with [$pages _]}]}.
 
-core {names in PageTree $tree} (List of PageId) {(every tree in [tree]) map {_ $id}}.
+The {names in PageTree $tree} (List of PageId) {(every tree in [tree]) map {_ $id}}.
 
 # Whether a page of the trash has the name of a page: no name is in the tree and in the trash.
-core {WorkspaceParts $parts have PageId $page in the trash} Boolean {(parts $trash) any {(names in (_ $tree)) contains page}}.
+The {WorkspaceParts $parts have PageId $page in the trash} Boolean {(parts $trash) any {(names in (_ $tree)) contains page}}.
 
-core {WorkspaceParts $parts trashing Trashed $trashed} WorkspaceParts? {
+The {WorkspaceParts $parts trashing Trashed $trashed} WorkspaceParts? {
   trashed $tree → tree.
   names in tree → gone.
   (parts with the pages ((parts $pages) removing [tree] at (trashed $place))) match [
@@ -137,7 +137,7 @@ core {WorkspaceParts $parts trashing Trashed $trashed} WorkspaceParts? {
   ]
 }.
 
-core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? {
+The {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? {
   parts $pages → pages.
   change match [
     $inserted {
@@ -205,7 +205,7 @@ core {WorkspaceParts $parts changed by WorkspaceChange $change} WorkspaceParts? 
   ]
 }.
 
-core {no parts} WorkspaceParts {
+The {no parts} WorkspaceParts {
   WorkspaceParts [
     $pages ((Forest of Page named by PageId) [$top [], $placed []]),
     $favorites [],
@@ -213,10 +213,10 @@ core {no parts} WorkspaceParts {
   ]
 }.
 
-core {start of the workspace} PagePlace {PagePlace [$parent nothing, $after nothing]}.
+The {start of the workspace} PagePlace {PagePlace [$parent nothing, $after nothing]}.
 
 # The parts of a workspace that a file has, or nothing when they cannot be one.
-core {
+The {
   parts with (List of PageTree) $pages and favorites (List of PageId) $favorites and trash (List of Trashed) $trash
 } WorkspaceParts? {
   (flattened (pages map {names in _})) followed by (flattened (trash map {names in (_ $tree)})) → names.
@@ -236,48 +236,48 @@ core {
 # Every page is in one place: in the tree, where none is inside itself, or in the trash. The favorites are pages of the
 # tree, each one once.
 WorkspaceParts made by [
-  core {empty workspace} Workspace {Workspace of (no parts)},
+  The {empty workspace} Workspace {Workspace of (no parts)},
   # The workspace of a file, or nothing when its parts do not fit together.
-  core {
+  The {
     workspace with (List of PageTree) $pages and favorites (List of PageId) $favorites and trash (List of Trashed) $trash
   } Workspace? {
     (parts with pages and favorites favorites and trash trash) match [$none {nothing}, $some {Workspace of _}]
   },
   # The workspace after a change, or nothing when the change is for another workspace.
-  core {Workspace $workspace after WorkspaceChange $change} Workspace? {
+  The {Workspace $workspace after WorkspaceChange $change} Workspace? {
     ((WorkspaceParts of workspace) changed by change) match [$none {nothing}, $some {Workspace of _}]
   }
 ] → Workspace.
 
 # --- Reading ---
 
-core {PageId $page of Workspace $workspace} (Placed of Page named by PageId)? {((workspace $pages) $placed) at page}.
+The {PageId $page of Workspace $workspace} (Placed of Page named by PageId)? {((workspace $pages) $placed) at page}.
 
-core {tree of PageId $page in Workspace $workspace} PageTree {PageTree of page in (workspace $pages)}.
+The {tree of PageId $page in Workspace $workspace} PageTree {PageTree of page in (workspace $pages)}.
 
-core {trees of Workspace $workspace} (List of PageTree) {((workspace $pages) $top) map {tree of _ in workspace}}.
+The {trees of Workspace $workspace} (List of PageTree) {((workspace $pages) $top) map {tree of _ in workspace}}.
 
-core {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {(names inside parent in (workspace $pages)) or []}.
+The {pages inside PageId? $parent of Workspace $workspace} (List of PageId) {(names inside parent in (workspace $pages)) or []}.
 
 # The pages in the order of the tree, without the spaces that hold them.
-core {order of Workspace $workspace} (List of PageId) {
+The {order of Workspace $workspace} (List of PageId) {
   (((workspace $pages) $top) in order after [] in (workspace $pages)) keep {not (_ is a space of workspace)}
 }.
 
-core {pages in the trash of Workspace $workspace} (List of PageId) {flattened ((workspace $trash) map {names in (_ $tree)})}.
+The {pages in the trash of Workspace $workspace} (List of PageId) {flattened ((workspace $trash) map {names in (_ $tree)})}.
 
 # Every page that has a file, also the ones in the trash.
-core {all pages of Workspace $workspace} (List of PageId) {
+The {all pages of Workspace $workspace} (List of PageId) {
   pages in the trash of workspace → trashed.
   (order of workspace) followed by (trashed keep {(page _ in workspace) match [$none {false}, $some {not (_ is a space)}]})
 }.
 
-core {PageId $page is a space of Workspace $workspace} Boolean {(page of workspace) match [$none {false}, $some {(_ $content) is a space}]}.
+The {PageId $page is a space of Workspace $workspace} Boolean {(page of workspace) match [$none {false}, $some {(_ $content) is a space}]}.
 
-core {spaces of Workspace $workspace} (List of PageId) {((workspace $pages) $top) keep {_ is a space of workspace}}.
+The {spaces of Workspace $workspace} (List of PageId) {((workspace $pages) $top) keep {_ is a space of workspace}}.
 
 # The space of a page, or nothing for a page at the top without one.
-core {space of PageId $page in Workspace $workspace} PageId? {
+The {space of PageId $page in Workspace $workspace} PageId? {
   first of ((way to page in workspace) followed by [page]) → top.
   top match [
     $none {nothing},
@@ -285,7 +285,7 @@ core {space of PageId $page in Workspace $workspace} PageId? {
   ]
 }.
 
-core {place of PageId $page in Workspace $workspace} PagePlace {
+The {place of PageId $page in Workspace $workspace} PagePlace {
   PagePlace [
     $parent ((page of workspace)! $parent),
     $after ((around page in (workspace $pages)) $before)
@@ -293,14 +293,14 @@ core {place of PageId $page in Workspace $workspace} PagePlace {
 }.
 
 # The page in the trash with a name, and what it is inside of there.
-core {trashed PageId $page in Workspace $workspace} Trashed? {first of (workspace $trash) where {(names in (_ $tree)) contains page}}.
+The {trashed PageId $page in Workspace $workspace} Trashed? {first of (workspace $trash) where {(names in (_ $tree)) contains page}}.
 
-core {content of PageId $page in (List of PageTree) $trees} Page? {
+The {content of PageId $page in (List of PageTree) $trees} Page? {
   (first of (every tree in trees) where {(_ $id) equals page}) match [$none {nothing}, $some {_ $content}]
 }.
 
 # A page of the tree or of the trash.
-core {page PageId $page in Workspace $workspace} Page? {
+The {page PageId $page in Workspace $workspace} Page? {
   (page of workspace) match [
     $some {(_ $content)},
     $none {content of page in ((workspace $trash) map {_ $tree})}
@@ -308,7 +308,7 @@ core {page PageId $page in Workspace $workspace} Page? {
 }.
 
 # The pages around one, from the top to the one that it is inside of.
-core {way to PageId $page in Workspace $workspace} (List of PageId) {
+The {way to PageId $page in Workspace $workspace} (List of PageId) {
   (page of workspace) match [
     $none {[]},
     $some {
@@ -317,17 +317,17 @@ core {way to PageId $page in Workspace $workspace} (List of PageId) {
   ]
 }.
 
-core {PageId $page is a favorite in Workspace $workspace} Boolean {(workspace $favorites) contains page}.
+The {PageId $page is a favorite in Workspace $workspace} Boolean {(workspace $favorites) contains page}.
 
 # --- What a person does ---
 
 # The end of the list inside a page, or at the top.
-core {end of PageId? $parent in Workspace $workspace} PagePlace {
+The {end of PageId? $parent in Workspace $workspace} PagePlace {
   PagePlace [$parent parent, $after (last of (pages inside parent of workspace))]
 }.
 
 # As in the original, a new page goes after the others inside a page, and before the others of a space and at the top.
-core {
+The {
   adding PageId $page as PageKind $kind named U8String $name inside PageId? $parent in Workspace $workspace
 } WorkspaceChange {
   (parent match [$none {true}, $some {_ is a space of workspace}]) → goesFirst.
@@ -337,13 +337,13 @@ core {
   ])
 }.
 
-core {adding PageId $page as Page $content at PagePlace $place} WorkspaceChange {
+The {adding PageId $page as Page $content at PagePlace $place} WorkspaceChange {
   WorkspaceChange [
     $inserted [$place place, $pages [PageTree [$id page, $content content, $inside []]]]
   ]
 }.
 
-core {new page PageKind $kind named U8String $name} Page {
+The {new page PageKind $kind named U8String $name} Page {
   Page [
     $name name,
     $icon nothing,
@@ -354,21 +354,21 @@ core {new page PageKind $kind named U8String $name} Page {
   ]
 }.
 
-core {adding PageId $page as PageKind $kind named U8String $name at PagePlace $place} WorkspaceChange {adding page as (new page kind named name) at place}.
+The {adding PageId $page as PageKind $kind named U8String $name at PagePlace $place} WorkspaceChange {adding page as (new page kind named name) at place}.
 
 # What a person wants for a space that is not there yet.
 Struct [$name U8String, $icon IconName, $color OwnColor] → NewSpace.
 
-core {icon of NewSpace $new} ChosenIcon {ChosenIcon [$drawn (DrawnIcon [$name (new $icon), $color nothing])]}.
+The {icon of NewSpace $new} ChosenIcon {ChosenIcon [$drawn (DrawnIcon [$name (new $icon), $color nothing])]}.
 
 # A new space goes after everything at the top.
-core {adding a space PageId $page as NewSpace $new in Workspace $workspace} WorkspaceChange {
+The {adding a space PageId $page as NewSpace $new in Workspace $workspace} WorkspaceChange {
   new page (PageKind [$space (BackgroundColor [$own (new $color)])]) named (new $name) → content.
   adding page as (content with [$icon (icon of new)]) at (end of nothing in workspace)
 }.
 
 # The icon of the set loses its own color, which would hide the one of the space.
-core {giving the space PageId $page BackgroundColor $color in Workspace $workspace} WorkspaceChange? {
+The {giving the space PageId $page BackgroundColor $color in Workspace $workspace} WorkspaceChange? {
   changing page with {
     _ → content.
     (content $icon) match [
@@ -382,7 +382,7 @@ core {giving the space PageId $page BackgroundColor $color in Workspace $workspa
   } in workspace
 }.
 
-core {favorites with (List of PageId) $after in Workspace $workspace} WorkspaceChange? {
+The {favorites with (List of PageId) $after in Workspace $workspace} WorkspaceChange? {
   workspace $favorites → before.
   (before equals after) match [
     $true {nothing},
@@ -391,7 +391,7 @@ core {favorites with (List of PageId) $after in Workspace $workspace} WorkspaceC
 }.
 
 # A favorite right before another one.
-core {favorite PageId $page before PageId $next in Workspace $workspace} WorkspaceChange? {
+The {favorite PageId $page before PageId $next in Workspace $workspace} WorkspaceChange? {
   workspace $favorites → favorites.
   (((favorites contains page) and (favorites contains next)) and (not (page equals next))) match [
     $false {nothing},
@@ -402,13 +402,13 @@ core {favorite PageId $page before PageId $next in Workspace $workspace} Workspa
 }.
 
 # A favorite one place up or down.
-core {favorite PageId $page moved up Boolean $isUp in Workspace $workspace} WorkspaceChange? {
+The {favorite PageId $page moved up Boolean $isUp in Workspace $workspace} WorkspaceChange? {
   workspace $favorites → favorites.
   favorites with (favorites with page one place isUp among favorites) in workspace
 }.
 
 # A change of what a page says about itself, or nothing when the page is not there or stays as it is.
-core {
+The {
   changing PageId $page with (Block [$input Page, $result Page]) $change in Workspace $workspace
 } WorkspaceChange? {
   (page of workspace) match [
@@ -424,18 +424,18 @@ core {
   ]
 }.
 
-core {renaming PageId $page to U8String $name in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$name name]} in workspace}.
+The {renaming PageId $page to U8String $name in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$name name]} in workspace}.
 
-core {look of Page $content} Look {Look [$icon (content $icon), $cover (content $cover)]}.
+The {look of Page $content} Look {Look [$icon (content $icon), $cover (content $cover)]}.
 
-core {giving PageId $page the look Look $look in Workspace $workspace} WorkspaceChange? {
+The {giving PageId $page the look Look $look in Workspace $workspace} WorkspaceChange? {
   changing page with {_ with [$icon (look $icon), $cover (look $cover)]} in workspace
 }.
 
-core {switching the lock of PageId $page in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$isLocked (not (_ $isLocked))]} in workspace}.
+The {switching the lock of PageId $page in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$isLocked (not (_ $isLocked))]} in workspace}.
 
 # Whether nobody can change a page: a person locked it, or it is in the trash until somebody restores it.
-core {PageId $page is locked in Workspace $workspace} Boolean {
+The {PageId $page is locked in Workspace $workspace} Boolean {
   (page of workspace) match [
     $none {(trashed page in workspace) has a value},
     $some {(_ $content) $isLocked}
@@ -443,25 +443,25 @@ core {PageId $page is locked in Workspace $workspace} Boolean {
 }.
 
 # The images of the covers and the icons, also of the pages in the trash.
-core {files in the workspace Workspace $workspace} (List of FileName) {
+The {files in the workspace Workspace $workspace} (List of FileName) {
   ((entries of ((workspace $pages) $placed)) map {(_ $value) $content}) followed by (flattened ((workspace $trash) map {contents in (_ $tree)})) → pages.
   flattened (pages map {files in the look (look of _)})
 }.
 
-core {contents in PageTree $tree} (List of Page) {(every tree in [tree]) map {_ $content}}.
+The {contents in PageTree $tree} (List of Page) {(every tree in [tree]) map {_ $content}}.
 
 # Marks a page, which goes to the end of the favorites, or takes the mark away.
-core {switching the mark of PageId $page in Workspace $workspace} WorkspaceChange? {
+The {switching the mark of PageId $page in Workspace $workspace} WorkspaceChange? {
   workspace $favorites → before.
   favorites with ((before contains page) match [$true {before without the page}, $false {before followed by [page]}]) in workspace
 }.
 
 # The page with the views that its database has now, or nothing when it has them already.
-core {naming (List of ViewName) $views of PageId $page in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$views views]} in workspace}.
+The {naming (List of ViewName) $views of PageId $page in Workspace $workspace} WorkspaceChange? {changing page with {_ with [$views views]} in workspace}.
 
 # A page in the trash. A locked page does not go there, as in the original, which looks at the lock of the page itself: one inside of a page that
 # goes there goes with it.
-core {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceChange? {
+The {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceChange? {
   (page is locked in workspace) match [
     $true {nothing},
     $false {
@@ -478,7 +478,7 @@ core {trashing PageId $page in Workspace $workspace at Moment $now} WorkspaceCha
 
 # Where a page of the trash goes back to: after the same page as before when that one is there, at the end of the page
 # that it was inside of, or at the end of the workspace when that one is gone.
-core {place for Trashed $trashed in Workspace $workspace} PagePlace {
+The {place for Trashed $trashed in Workspace $workspace} PagePlace {
   trashed $place → before.
   (before $parent) match [$none {true}, $some {(_ of workspace) has a value}] → hasParent.
   (before $after) match [
@@ -495,18 +495,18 @@ core {place for Trashed $trashed in Workspace $workspace} PagePlace {
   ]
 }.
 
-core {restoring Trashed $trashed in Workspace $workspace} WorkspaceChange {
+The {restoring Trashed $trashed in Workspace $workspace} WorkspaceChange {
   WorkspaceChange [$restored [$trashed trashed, $place (place for trashed in workspace)]]
 }.
 
 # Whether a page can go inside another one: not inside itself, and a space inside none.
-core {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolean {
+The {PageId $page can go inside PageId? $parent in Workspace $workspace} Boolean {
   (parent equals nothing) or (not (page is a space of workspace)) → hasPlace.
   hasPlace and (not (parent is in [page] of (workspace $pages)))
 }.
 
 # A locked page stays in its place, as in the original, and goes along with a page around it.
-core {moving PageId $page to PagePlace $place in Workspace $workspace} WorkspaceChange? {
+The {moving PageId $page to PagePlace $place in Workspace $workspace} WorkspaceChange? {
   place of page in workspace → from.
   # A place names the page before it, which cannot be the one that moves.
   ((place $after) equals page) match [$true {from}, $false {place}] → to.
@@ -517,11 +517,11 @@ core {moving PageId $page to PagePlace $place in Workspace $workspace} Workspace
   ]
 }.
 
-core {moving PageId $page up in Workspace $workspace} WorkspaceChange? {
+The {moving PageId $page up in Workspace $workspace} WorkspaceChange? {
   ((around page in (workspace $pages)) $before) match [$none {nothing}, $some {moving page to (place of _ in workspace) in workspace}]
 }.
 
-core {moving PageId $page down in Workspace $workspace} WorkspaceChange? {
+The {moving PageId $page down in Workspace $workspace} WorkspaceChange? {
   ((around page in (workspace $pages)) $after) match [
     $none {nothing},
     $some {moving page to (place after _ in workspace) in workspace}
@@ -529,17 +529,17 @@ core {moving PageId $page down in Workspace $workspace} WorkspaceChange? {
 }.
 
 # The place of a page that a person drops before another one, inside it or after it.
-core {place before PageId $page in Workspace $workspace} PagePlace {place of page in workspace}.
+The {place before PageId $page in Workspace $workspace} PagePlace {place of page in workspace}.
 
 # The place right after a page, in the same page as it.
-core {place after PageId $page in Workspace $workspace} PagePlace {PagePlace [$parent ((page of workspace)! $parent), $after page]}.
+The {place after PageId $page in Workspace $workspace} PagePlace {PagePlace [$parent ((page of workspace)! $parent), $after page]}.
 
 # --- Copies ---
 
 # The names of a page and of the ones inside it, each one with the name that its copy gets.
 Struct [$page PageId, $copy PageId] → CopiedPage.
 
-core {copy of PageTree $tree with (Map [$key PageId, $value PageId]) $names} PageTree {
+The {copy of PageTree $tree with (Map [$key PageId, $value PageId]) $names} PageTree {
   PageTree [
     $id (names at (tree $id))!,
     $content (tree $content),
@@ -549,7 +549,7 @@ core {copy of PageTree $tree with (Map [$key PageId, $value PageId]) $names} Pag
 
 # A copy of a page right after it, with the pages inside it. Only the name of the first one says that it is a copy, as in
 # the original.
-core {
+The {
   duplicating PageId $page as (List of CopiedPage) $copies named U8String $name in Workspace $workspace
 } WorkspaceChange {
   last value for each key in (copies map {[$key (_ $page), $value (_ $copy)]}) → names.

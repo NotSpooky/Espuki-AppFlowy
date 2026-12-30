@@ -23,14 +23,14 @@ import "../backend/code_colors.espuki" only [
   {language of the code _}
 ].
 
-core {name of CodeKind $kind} U8String {kind match {U8String of (_ $name)}}.
+The {name of CodeKind $kind} U8String {kind match {U8String of (_ $name)}}.
 
 # The parts of one kind in some code, with `·` between them.
-core {U8String $kind parts of U8String $code in U8String $language} U8String {
+The {U8String $kind parts of U8String $code in U8String $language} U8String {
   parts of code in (code language language); map {(_ $parts) keep {(name of (_ $kind)) equals kind}; map {_ $text}}; flattened _; separated by "·"
 }.
 
-core {
+The {
   in U8String $language the U8String $kind parts of U8String $code are U8String $expected
 } Case {
   it should (["find the ", kind, " parts of ", language, " in ", code] separated by "") giving (kind parts of code in language) as expected
@@ -38,7 +38,7 @@ core {
 
 # --- What the specifications say ---
 
-core {cases of web languages} (List of Case) {
+The {cases of web languages} (List of Case) {
   [
     in "JavaScript" the "comment" parts of "'/* a */' // b" are "// b",
     in "JavaScript" the "comment" parts of "/* a 'b'\n c */ d /**/" are "/* a 'b'· c */·/**/",
@@ -72,7 +72,7 @@ core {cases of web languages} (List of Case) {
   ]
 }.
 
-core {cases of languages with braces} (List of Case) {
+The {cases of languages with braces} (List of Case) {
   [
     in "C" the "text" parts of "#include <a.h> // b\nif (a <b> c) \"d\"" are "<a.h>·\"d\"",
     in "C" the "text" parts of "a = \"b\\\nc\"; d" are "\"b·c\"",
@@ -103,7 +103,7 @@ core {cases of languages with braces} (List of Case) {
   ]
 }.
 
-core {cases of scripts} (List of Case) {
+The {cases of scripts} (List of Case) {
   [
     in "Python" the "text" parts of "'''a \"b\"\n#c''' + 'd' # e" are "'''a \"b\"·#c'''·'d'",
     in "Python" the "text" parts of "r'a\\' + b' + 'c'" are "r'a\\' + b'·'c'",
@@ -139,7 +139,7 @@ core {cases of scripts} (List of Case) {
   ]
 }.
 
-core {cases of languages of functions} (List of Case) {
+The {cases of languages of functions} (List of Case) {
   [
     in "Haskell" the "comment" parts of "{- a {- b -} c -} d -- e\nf --> g" are "{- a {- b -} c -}·-- e",
     in "Haskell" the "text" parts of "a' = 'b' : '\\'' : \"c\\\"d\"" are "'b'·'\\''·\"c·d\"",
@@ -156,7 +156,7 @@ core {cases of languages of functions} (List of Case) {
   ]
 }.
 
-core {cases of data and texts} (List of Case) {
+The {cases of data and texts} (List of Case) {
   [
     in "SQL" the "text" parts of "select 'it''s -- a', \"b\" -- c" are "'it''s -- a'",
     in "SQL" the "comment" parts of "/* a /* b */ c */ d -- e" are "/* a /* b */ c */·-- e",
@@ -179,7 +179,7 @@ core {cases of data and texts} (List of Case) {
   ]
 }.
 
-core {cases of other languages} (List of Case) {
+The {cases of other languages} (List of Case) {
   [
     in "Assembly" the "function" parts of "a: mov eax, 1 ; b\n  add eax, 2" are "add",
     in "BASIC" the "text" parts of "10 PRINT \"a \"\"b\"\"\" ' \"c\"" are "\"a \"\"b\"\"\"",
@@ -197,11 +197,11 @@ core {cases of other languages} (List of Case) {
 # --- What holds for every text ---
 
 # Pieces of code that begin, end or bother something in some language.
-core {pieces} (List of U8String) {
+The {pieces} (List of U8String) {
   "a B if x1 class CONST é 漢 😀 0x1F 1.5e-3 1..2 ' '' ''' \" \"\" \"\"\" ` ``` ~~~ \\ \\\" \\n // /* */ /** # ## -- --[[ ]] --[==[ ]==] {- -} (* *) <!-- --> <? ?> <?php <script> </script> <style </style> <a href= > < </ ${ $( $(( )) $x $$ $a$ #{ @{ \\( { } ( ) [ ] {{ }} r#\" \"# R\"x( )x\" <<EOF EOF <<~A <<-'A' A <<<B B @\" \"@ @' '@ %w[ q( s/ / =begin =end =pod =cut : :: := = => -> | |- > * ** _ __ % %{ & && ; . , ? ! + - @ $ ~ ^ → \t" split by " "
 }.
 
-core {random line from Chance $chance} U8String {
+The {random line from Chance $chance} U8String {
   ((NaturalNumber of 0) until ((chance after 1) below 12)) map {
     _ → place.
     (pieces) at ((chance after (place plus 2)!) below (length of (pieces))) → piece.
@@ -212,20 +212,20 @@ core {random line from Chance $chance} U8String {
   }; separated by ""
 }.
 
-core {random code from Chance $chance} U8String {
+The {random code from Chance $chance} U8String {
   ((NaturalNumber of 0) until 12) map {random line from (chance after (_ plus 100)!)}; separated by "\n"
 }.
 
-core {text of ColoredLine $line} U8String {((line $parts) map {_ $text}) separated by ""}.
+The {text of ColoredLine $line} U8String {((line $parts) map {_ $text}) separated by ""}.
 
 # Two parts of the same kind beside each other would be one, and an empty one none.
-core {ColoredLine $line has whole parts} Boolean {
+The {ColoredLine $line has whole parts} Boolean {
   line $parts → parts.
   (parts all {not ((_ $text) equals "")}) and ((parts without last 1) paired with (parts without first 1); all {not (((_ $first) $kind) equals ((_ $second) $kind))})
 }.
 
 # What a person sees after a change in the first line: the lines are colored again until one leaves open the same as before.
-core {
+The {
   (List of ColoredLine) $before after U8String $first in place of the first line of (List of U8String) $lines in CodeLanguage $language
 } (List of ColoredLine) {
   Repair [$done [], $open (nothing open), $isOver false] → start.
@@ -249,7 +249,7 @@ core {
 
 Struct [$done (List of ColoredLine), $open OpenCode, $isOver Boolean] → Repair.
 
-core {problem of CodeLanguage $language with Chance $chance} U8String? {
+The {problem of CodeLanguage $language with Chance $chance} U8String? {
   random code from chance → code.
   code split by "\n" → lines.
   parts of code in language → colored.
@@ -272,14 +272,14 @@ core {problem of CodeLanguage $language with Chance $chance} U8String? {
   ]
 }.
 
-core {problems of random code} U8String {
+The {problems of random code} U8String {
   flattened ((code languages with colors) map {
     _ → language.
     ((NaturalNumber of 1) through 60) map {problem of language with (chance _)}
   }); keep {not (_ equals nothing)}; map {_!}; separated by "\n\n"
 }.
 
-core {cases of all texts} (List of Case) {
+The {cases of all texts} (List of Case) {
   [
     it should "keep every letter in whole parts, and color the same after a change as from the start" giving (problems of random code) as "",
     it should "have the languages that a person can choose" giving (((code languages) keep {((code language _) $rules) equals "plain"}) separated by " ") as "",
@@ -290,13 +290,13 @@ core {cases of all texts} (List of Case) {
 
 # --- Lines that somebody made to be slow ---
 
-core {letters of a long line} NaturalNumber {100000}.
+The {letters of a long line} NaturalNumber {100000}.
 
-core {U8String $piece many times} U8String {
+The {U8String $piece many times} U8String {
   ((NaturalNumber of 0) until (((letters of a long line) divided by (length of piece)) plus 1)!) map {piece}; separated by ""
 }.
 
-core {long pieces} (List of U8String) {
+The {long pieces} (List of U8String) {
   [
     "\"",
     "'",
@@ -323,7 +323,7 @@ core {long pieces} (List of U8String) {
   ]
 }.
 
-core {parts in the long lines of CodeLanguage $language} NaturalNumber {
+The {parts in the long lines of CodeLanguage $language} NaturalNumber {
   (long pieces) fold from (NaturalNumber of 0) {
     _ → step.
     parts of line ((step $item) many times) in language after (nothing open) → colored.
@@ -332,7 +332,7 @@ core {parts in the long lines of CodeLanguage $language} NaturalNumber {
   }
 }.
 
-core {long languages} (List of CodeLanguage) {
+The {long languages} (List of CodeLanguage) {
   (List of U8String) of [
     "JavaScript",
     "PHP",
@@ -346,19 +346,19 @@ core {long languages} (List of CodeLanguage) {
   ]; map {code language _}
 }.
 
-core {parts in long lines} NaturalNumber {
+The {parts in long lines} NaturalNumber {
   (long languages) fold from (NaturalNumber of 0) {((_ $accumulated) plus (parts in the long lines of (_ $item)))!}
 }.
 
 # --- The guess of the language ---
 
-core {guess of U8String $code} U8String {(language of the code code) match [$none {"nothing"}, $some {_ $name}]}.
+The {guess of U8String $code} U8String {(language of the code code) match [$none {"nothing"}, $some {_ $name}]}.
 
-core {the code U8String $code is in U8String $language} Case {
+The {the code U8String $code is in U8String $language} Case {
   it should (["guess that this is ", language, ":\n", code] separated by "") giving (guess of code) as language
 }.
 
-core {cases of guesses} (List of Case) {
+The {cases of guesses} (List of Case) {
   [
     the code "const total = items.map((item) => item.price);\nconsole.log(total);" is in "JavaScript",
     the code "export interface User {\n  name: string;\n  age?: number;\n}" is in "TypeScript",
@@ -401,7 +401,7 @@ core {cases of guesses} (List of Case) {
     the code "syntax = \"proto3\";\n\nmessage User {\n  string name = 1;\n}" is in "Protobuf",
     the code "pragma solidity ^0.8.0;\n\ncontract Token {\n  uint256 public total;\n}" is in "Solidity",
     the code "const std = @import(\"std\");\n\npub fn main() !void {}" is in "Zig",
-    the code "core {double of Integer $number} Integer {(number times 2)!}.\nshell {main} Nothing {print (sample)}." is in "Espuki",
+    the code "The {double of Integer $number} Integer {(number times 2)!}.\nTo {main} Nothing {print (sample)}." is in "Espuki",
     the code "" is in "nothing",
     the code "total" is in "nothing",
     the code "Dear Ana,\nthank you for the letter from last week. If you can, bring the book for me.\nIt is fine to return it later." is in "nothing",
@@ -410,13 +410,13 @@ core {cases of guesses} (List of Case) {
 }.
 
 # With a time that grows with the square of the length of a line, these lines would take many minutes, and the test would not end.
-core {cases of long lines} (List of Case) {
+The {cases of long lines} (List of Case) {
   [
     it should "read long lines" giving (((parts in long lines) greater than 0) match [$true {"parts"}, $false {"none"}]) as "parts"
   ]
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   check (cases of web languages).
   check (cases of languages with braces).
   check (cases of scripts).

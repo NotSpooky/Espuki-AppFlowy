@@ -34,7 +34,7 @@ Sum [
   $file Nothing
 ] → MediaType.
 
-core {media types} (List of MediaType) {
+The {media types} (List of MediaType) {
   [
     MediaType [$png nothing],
     MediaType [$jpg nothing],
@@ -57,36 +57,36 @@ core {media types} (List of MediaType) {
   ]
 }.
 
-core {end for MediaType $type} U8String {type match {U8String of (_ $name)}}.
+The {end for MediaType $type} U8String {type match {U8String of (_ $name)}}.
 
 # The name of a file in the folder of the workspace: a name of the app, a point and its type.
 U8String made by [
-  core {file name from U8String $text} FileName? {
+  The {file name from U8String $text} FileName? {
     text split by "." → parts.
     ((length of parts) equals 2) and (((parts at 0) is an identifier) and ((media types) any {(end for _) equals (parts at 1)})) → isName.
     isName match [$true {FileName of text}, $false {nothing}]
   },
-  core {new file NaturalNumber $place as MediaType $type after Names $names} FileName {FileName of ([name place after names, end for type] separated by ".")}
+  The {new file NaturalNumber $place as MediaType $type after Names $names} FileName {FileName of ([name place after names, end for type] separated by ".")}
 ] → FileName.
 
-core {type of FileName $file} MediaType {
+The {type of FileName $file} MediaType {
   (U8String of file) split by "." → parts.
   (first of (media types) where {(end for _) equals (parts at 1)})!
 }.
 
-core {FileName $file is a font} Boolean {(type of file) equals (MediaType [$font nothing])}.
+The {FileName $file is a font} Boolean {(type of file) equals (MediaType [$font nothing])}.
 
-core {FileName $file is an image} Boolean {(web type of (type of file)) starts with "image/"}.
+The {FileName $file is an image} Boolean {(web type of (type of file)) starts with "image/"}.
 
 # Whether the browser has a player for a file. It can still lack what a video needs.
-core {FileName $file is a video or a sound} Boolean {
+The {FileName $file is a video or a sound} Boolean {
   web type of (type of file) → type.
   (type starts with "video/") or (type starts with "audio/")
 }.
 
 # What the browser calls the type of a file. The page never says another type, so nothing runs as code.
 # @contract media-messages
-core {web type of MediaType $type} U8String {
+The {web type of MediaType $type} U8String {
   type match [
     $png {"image/png"},
     $jpg {"image/jpeg"},
@@ -112,7 +112,7 @@ core {web type of MediaType $type} U8String {
 # --- What a file is ---
 
 # The letters at the start of a file, for the ones that are texts.
-core {letters at the start of (byte list) $bytes} U8String {
+The {letters at the start of (byte list) $bytes} U8String {
   U8String of ((bytes keep {_ less than 128}) map {(Char of (NaturalNumber of _))!})
 }.
 
@@ -121,12 +121,12 @@ Struct [$place NaturalNumber, $bytes (List of NaturalNumber)] → SignPart.
 
 Struct [$type MediaType, $parts (List of SignPart)] → FileSign.
 
-core {letters U8String $letters at NaturalNumber $place} SignPart {
+The {letters U8String $letters at NaturalNumber $place} SignPart {
   SignPart [$place place, $bytes (((List of Char) of letters) map {NaturalNumber of _})]
 }.
 
 # The names of the song come first, in one of the three versions of ID3, or the first part of the sound: MPEG 1 or 2, layer 3.
-core {starts of mp3 files} (List of (List of NaturalNumber)) {
+The {starts of mp3 files} (List of (List of NaturalNumber)) {
   [
     [73, 68, 51, 2],
     [73, 68, 51, 3],
@@ -139,9 +139,9 @@ core {starts of mp3 files} (List of (List of NaturalNumber)) {
 }.
 
 # The first part of the sound, in both versions of its form (ADTS).
-core {starts of aac files} (List of (List of NaturalNumber)) {[[255, 241], [255, 249]]}.
+The {starts of aac files} (List of (List of NaturalNumber)) {[[255, 241], [255, 249]]}.
 
-core {file signs} (List of FileSign) {
+The {file signs} (List of FileSign) {
   [
     FileSign [
       $type (MediaType [$png nothing]),
@@ -207,18 +207,18 @@ core {file signs} (List of FileSign) {
   ])
 }.
 
-core {(byte list) $bytes have SignPart $part} Boolean {
+The {(byte list) $bytes have SignPart $part} Boolean {
   ((first (length of (part $bytes)) of (bytes without first (part $place))) map {NaturalNumber of _}) equals (part $bytes)
 }.
 
 # Whether a text starts as an SVG: its element `svg`, or the signs that can come before it.
-core {U8String $text is a drawing} Boolean {
+The {U8String $text is a drawing} Boolean {
   (lowercase of text) with " " replaced by "" → words.
   (words with "\n" replaced by "") with "\r" replaced by "" → line.
   (["<svg", "<?xml", "<!--", "<!doctypesvg"] any {line starts with _}) and (line has the text "<svg")
 }.
 
-core {media type of (byte list) $start} MediaType {
+The {media type of (byte list) $start} MediaType {
   (first of (file signs) where {(_ $parts) all {start have _}}) match [
     $some {
       _ $type → type.

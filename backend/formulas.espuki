@@ -21,12 +21,12 @@ import "texts.espuki" only [{_ turns the text around it}, {_ is a latin letter}]
 
 # --- Problems ---
 
-core {longest formula} NaturalNumber {10000}.
+The {longest formula} NaturalNumber {10000}.
 
 # How many groups, arguments and tables can be inside each other. A browser draws this many without a noticeable wait.
-core {deepest formula} NaturalNumber {50}.
+The {deepest formula} NaturalNumber {50}.
 
-core {most columns} NaturalNumber {100}.
+The {most columns} NaturalNumber {100}.
 
 # What is wrong. The texts are the commands and the characters that the person wrote.
 Sum [
@@ -46,7 +46,7 @@ Sum [
 Struct [$mistake FormulaMistake, $place NaturalNumber] → FormulaProblem.
 
 # What the person wrote, without the end of a long text.
-core {U8String $written in quotes} U8String {
+The {U8String $written in quotes} U8String {
   (List of Char) of written → characters.
   ((length of characters) greater than 40) match [
     $true {(U8String of (first 40 of characters)) joined with "…"},
@@ -59,20 +59,20 @@ core {U8String $written in quotes} U8String {
 # A command such as `\frac` or `\{`, a character, a space for several ones, or no text at the end of the formula.
 Struct [$text U8String, $place NaturalNumber] → Token.
 
-core {FormulaMistake $mistake at Token $token} FormulaProblem {FormulaProblem [$mistake mistake, $place (token $place)]}.
+The {FormulaMistake $mistake at Token $token} FormulaProblem {FormulaProblem [$mistake mistake, $place (token $place)]}.
 
-core {Token $token is a command} Boolean {(first of ((List of Char) of (token $text))) equals "\\"}.
+The {Token $token is a command} Boolean {(first of ((List of Char) of (token $text))) equals "\\"}.
 
-core {text of Char $character} U8String {U8String of ((List of Char) of [character])}.
+The {text of Char $character} U8String {U8String of ((List of Char) of [character])}.
 
 # A space of any width, or a character without a width that pasted pages have between their letters: a soft hyphen, a place for
 # a line break, a word joiner or the mark at the start of a file.
-core {Char $character is a blank} Boolean {
+The {Char $character is a blank} Boolean {
   (character is a space) or (((List of NaturalNumber) of [173, 8203, 8288, 65279]) contains (NaturalNumber of character))
 }.
 
 # A control character, or one that turns the direction of the text around it.
-core {Char $character is hidden} Boolean {
+The {Char $character is hidden} Boolean {
   NaturalNumber of character → code.
   ((code less than 32) or ((code at least 127) and (code at most 159))) and (not (character is a space)) → isControl.
   isControl or (code turns the text around it)
@@ -87,7 +87,7 @@ Struct [
   $skipsBlanks Boolean
 ] → TokensSoFar.
 
-core {TokensSoFar $before with Token $token skipping blanks Boolean $skipsBlanks} TokensSoFar {
+The {TokensSoFar $before with Token $token skipping blanks Boolean $skipsBlanks} TokensSoFar {
   before with [
     $tokens ((before $tokens) followed by [token]),
     $command nothing,
@@ -95,7 +95,7 @@ core {TokensSoFar $before with Token $token skipping blanks Boolean $skipsBlanks
   ]
 }.
 
-core {TokensSoFar $before with the character Char $character at NaturalNumber $place} TokensSoFar {
+The {TokensSoFar $before with the character Char $character at NaturalNumber $place} TokensSoFar {
   (before $isComment) match [
     $true {before with [$isComment (not (character equals "\n")), $skipsBlanks true]},
     $false {
@@ -125,7 +125,7 @@ core {TokensSoFar $before with the character Char $character at NaturalNumber $p
 }.
 
 # The same while a command is open: its name goes on with letters, and another character is the whole name of a command.
-core {TokensSoFar $before with Char $character at NaturalNumber $place} TokensSoFar {
+The {TokensSoFar $before with Char $character at NaturalNumber $place} TokensSoFar {
   (before $command) match [
     $none {before with the character character at place},
     $some {
@@ -158,7 +158,7 @@ core {TokensSoFar $before with Char $character at NaturalNumber $place} TokensSo
   ]
 }.
 
-core {tokens of U8String $tex} (List of Token) {
+The {tokens of U8String $tex} (List of Token) {
   (List of Char) of tex → characters.
   (characters numbered) fold from (TokensSoFar [$tokens [], $command nothing, $isComment false, $skipsBlanks true]) {(_ $accumulated) with ((_ $item) $item) at ((_ $item) $index)} → end.
   (end $command) match [$none {[]}, $some {[_]}] → last.
@@ -166,23 +166,23 @@ core {tokens of U8String $tex} (List of Token) {
 }.
 
 # The first token of the rest. The end is always there, so a rest without tokens is only one after it.
-core {next of (List of Token) $rest} Token {(first of rest) or (Token [$text "", $place 0])}.
+The {next of (List of Token) $rest} Token {(first of rest) or (Token [$text "", $place 0])}.
 
-core {(List of Token) $rest after a token} (List of Token) {rest without first 1}.
+The {(List of Token) $rest after a token} (List of Token) {rest without first 1}.
 
 # The rest after its first space, if it starts with one.
-core {(List of Token) $rest after blanks} (List of Token) {
+The {(List of Token) $rest after blanks} (List of Token) {
   (((next of rest) $text) equals " ") match [$true {rest after a token}, $false {rest}]
 }.
 
 # --- What the reader gives ---
 
 # What the reader found, and the tokens after it.
-core {Read of Type $value} Type {Struct [$value value, $rest (List of Token)]}.
+The {Read of Type $value} Type {Struct [$value value, $rest (List of Token)]}.
 
-core {reading of Type $value} Type {Result of (Read of value) or FormulaProblem}.
+The {reading of Type $value} Type {Result of (Read of value) or FormulaProblem}.
 
-core {(Type $value) $found before (List of Token) $rest} (Read of value) {(Read of value) [$value found, $rest rest]}.
+The {(Type $value) $found before (List of Token) $rest} (Read of value) {(Read of value) [$value found, $rest rest]}.
 
 # What is around some tokens: how new parts look, the alphabet and the font of the letters, how many groups are open, and the
 # text of the token that ends the line, when it is another one than usual.
@@ -195,7 +195,7 @@ Struct [
 ] → Surroundings.
 
 # The surroundings inside a group, whose parts look as the group.
-core {Surroundings $around inside Token $token until U8String $end} (Result of Surroundings or FormulaProblem) {
+The {Surroundings $around inside Token $token until U8String $end} (Result of Surroundings or FormulaProblem) {
   ((around $depth) at least (deepest formula)) match [
     $true {failed with ((FormulaMistake [$deep nothing]) at token)},
     $false {
@@ -204,10 +204,10 @@ core {Surroundings $around inside Token $token until U8String $end} (Result of S
   ]
 }.
 
-core {part PartShape $shape in Surroundings $around} FormulaPart {FormulaPart [$look (around $look), $shape shape]}.
+The {part PartShape $shape in Surroundings $around} FormulaPart {FormulaPart [$look (around $look), $shape shape]}.
 
 # Some parts as one. A letter, a number or some words alone need no group.
-core {
+The {
   group of (List of FormulaPart) $parts as PartClass $class in Surroundings $around
 } FormulaPart {
   part (PartShape [$group (PartGroup [$class class, $place beside, $parts parts])]) in around → group.
@@ -244,22 +244,22 @@ core {
 
 # --- Texts, lengths and signs after a command ---
 
-core {FormulaMistake $mistake for Token $token} (Result of Never or FormulaProblem) {failed with (mistake at token)}.
+The {FormulaMistake $mistake for Token $token} (Result of Never or FormulaProblem) {failed with (mistake at token)}.
 
-core {incomplete Token $command} (Result of Never or FormulaProblem) {(FormulaMistake [$incomplete (command $text)]) for command}.
+The {incomplete Token $command} (Result of Never or FormulaProblem) {(FormulaMistake [$incomplete (command $text)]) for command}.
 
 # A token where it cannot be.
-core {misplaced Token $token} (Result of Never or FormulaProblem) {(FormulaMistake [$misplaced (token $text)]) for token}.
+The {misplaced Token $token} (Result of Never or FormulaProblem) {(FormulaMistake [$misplaced (token $text)]) for token}.
 
-core {Token $token unpaired with U8String $partner} (Result of Never or FormulaProblem) {(FormulaMistake [$unpaired [$sign (token $text), $partner partner]]) for token}.
+The {Token $token unpaired with U8String $partner} (Result of Never or FormulaProblem) {(FormulaMistake [$unpaired [$sign (token $text), $partner partner]]) for token}.
 
 # What is wrong with a token that nothing expects.
-core {mistake of the lone Token $found} (Result of Never or FormulaProblem) {
+The {mistake of the lone Token $found} (Result of Never or FormulaProblem) {
   ((found $text) equals "$") match [$true {(FormulaMistake [$dollar nothing]) for found}, $false {misplaced found}]
 }.
 
 # The text up to a token, as the person wrote it.
-core {
+The {
   text until U8String $end after (List of Token) $rest for Token $command so far U8String $text
 } (reading of U8String) {
   next of rest → token.
@@ -277,7 +277,7 @@ core {
 }.
 
 # The text in braces after a command, or the only character there.
-core {text after (List of Token) $given for Token $command} (reading of U8String) {
+The {text after (List of Token) $given for Token $command} (reading of U8String) {
   given after blanks → rest.
   next of rest → token.
   ((token $text) equals "{") match [
@@ -292,7 +292,7 @@ core {text after (List of Token) $given for Token $command} (reading of U8String
 }.
 
 # The text in brackets, if a `[` is next.
-core {text in brackets after (List of Token) $rest for Token $command} (reading of (U8String?)) {
+The {text in brackets after (List of Token) $rest for Token $command} (reading of (U8String?)) {
   ((next of rest) $text) equals "["; match [
     $false {succeeded with (((U8String?) of nothing) before rest)},
     $true {
@@ -305,7 +305,7 @@ core {text in brackets after (List of Token) $rest for Token $command} (reading 
 }.
 
 # The units of TeX, in thousandths of the size of the letters. A point is a tenth of it, as with letters of 10 points.
-core {units} (Map [$key U8String, $value Float64]) {
+The {units} (Map [$key U8String, $value Float64]) {
   (Map [$key U8String, $value Float64]) of [
     [$key "em", $value 1000.0],
     [$key "ex", $value 431.0],
@@ -324,7 +324,7 @@ core {units} (Map [$key U8String, $value Float64]) {
 }.
 
 # A length such as `1.5em` or `-3 mu`, or nothing when the text is none or it is too long.
-core {length in U8String $written} Length? {
+The {length in U8String $written} Length? {
   ((List of Char) of written) keep {not (_ is a blank)} → characters.
   Float64 from (U8String of (characters without last 2)) → (Float64?) number.
   ((units) at (U8String of (last 2 of characters))) → (Float64?) unit.
@@ -343,7 +343,7 @@ core {length in U8String $written} Length? {
   ]
 }.
 
-core {checked length U8String $written at Token $command} (Result of Length or FormulaProblem) {
+The {checked length U8String $written at Token $command} (Result of Length or FormulaProblem) {
   (length in written) match [
     $none {(FormulaMistake [$noLength (trimmed written)]) for command},
     $some {succeeded with _}
@@ -351,7 +351,7 @@ core {checked length U8String $written at Token $command} (Result of Length or F
 }.
 
 # A length without braces, as in `\kern1em`: what is there until the two letters of its unit.
-core {
+The {
   bare length after (List of Token) $rest so far U8String $text in its unit Boolean $isInUnit
 } (Read of U8String) {
   next of rest → token.
@@ -378,7 +378,7 @@ core {
   ]
 }.
 
-core {length after (List of Token) $given for Token $command} (reading of Length) {
+The {length after (List of Token) $given for Token $command} (reading of Length) {
   given after blanks → rest.
   ((next of rest) $text) equals "{"; match [
     $true {text after rest for command},
@@ -389,14 +389,14 @@ core {length after (List of Token) $given for Token $command} (reading of Length
   }
 }.
 
-core {color U8String $written at Token $command} (Result of FormulaColor or FormulaProblem) {
+The {color U8String $written at Token $command} (Result of FormulaColor or FormulaProblem) {
   (color named (trimmed written)) match [
     $none {(FormulaMistake [$noColor (trimmed written)]) for command},
     $some {succeeded with _}
   ]
 }.
 
-core {color after (List of Token) $rest for Token $command} (reading of FormulaColor) {
+The {color after (List of Token) $rest for Token $command} (reading of FormulaColor) {
   (text after rest for command); then {
     _ → read.
     (color (read $value) at command); then {succeeded with (_ before (read $rest))}
@@ -404,7 +404,7 @@ core {color after (List of Token) $rest for Token $command} (reading of FormulaC
 }.
 
 # The sign that a command such as `\left` takes, or no text for `.`.
-core {fence after (List of Token) $given for Token $command} (reading of U8String) {
+The {fence after (List of Token) $given for Token $command} (reading of U8String) {
   given after blanks → rest.
   ((fences) at ((next of rest) $text)) match [
     $none {(FormulaMistake [$noFence (command $text)]) for command},
@@ -432,7 +432,7 @@ Struct [
   $tag Tag?
 ] → Line.
 
-core {empty line in Surroundings $around} Line {
+The {empty line in Surroundings $around} Line {
   Line [
     [$parts, $base] [],
     [$below, $above] nothing,
@@ -444,7 +444,7 @@ core {empty line in Surroundings $around} Line {
   ]
 }.
 
-core {
+The {
   scripts below (List of FormulaPart)? $below and above (List of FormulaPart)? $above
 } Scripts? {
   below match [
@@ -460,7 +460,7 @@ core {
 }.
 
 # The line with its last part among the others, so no more scripts can go on it.
-core {Line $line settled} Line {
+The {Line $line settled} Line {
   (scripts below (line $below) and above (line $above)) match [
     $none {line $base},
     $some {
@@ -488,7 +488,7 @@ core {Line $line settled} Line {
 }.
 
 # The line with more parts. A space takes no scripts.
-core {Line $line with (List of FormulaPart) $added} Line {
+The {Line $line with (List of FormulaPart) $added} Line {
   line settled → before.
   (last of added) match [
     $none {before},
@@ -505,7 +505,7 @@ core {Line $line with (List of FormulaPart) $added} Line {
 }.
 
 # All the parts of a line that ended.
-core {parts of Line $line} (List of FormulaPart) {
+The {parts of Line $line} (List of FormulaPart) {
   (line settled) $parts → parts.
   (line $split) match [
     $none {parts},
@@ -517,7 +517,7 @@ core {parts of Line $line} (List of FormulaPart) {
   ]
 }.
 
-core {
+The {
   fraction FractionLook $look of (List of FormulaPart) $top and (List of FormulaPart) $bottom in Surroundings $around
 } FormulaPart {
   PartShape [$fraction (Fraction [$top top, $bottom bottom, $hasLine (look $hasLine)])] → fraction.
@@ -541,17 +541,17 @@ core {
 }.
 
 # The surroundings with another style, if there is one.
-core {Surroundings $around in the style MathStyle? $style} Surroundings {
+The {Surroundings $around in the style MathStyle? $style} Surroundings {
   style match [$none {around}, $some {around with [$look ((around $look) with [$style _])]}]
 }.
 
-core {Line $line with a prime at Token $token} (Result of Line or FormulaProblem) {
+The {Line $line with a prime at Token $token} (Result of Line or FormulaProblem) {
   line with script [plain (sign "′" of the class (ordinary))] below false at token only primes true
 }.
 
 # --- Reading lines ---
 
-core {meaning of Token $token} (Result of Meaning or FormulaProblem) {
+The {meaning of Token $token} (Result of Meaning or FormulaProblem) {
   ((meanings) at (token $text)) match [
     $some {succeeded with _},
     $none {
@@ -571,7 +571,7 @@ core {meaning of Token $token} (Result of Meaning or FormulaProblem) {
 }.
 
 # The line with everything up to the token that ends it, which stays in the rest.
-core {Line $line up to its end after (List of Token) $rest} (reading of Line) {
+The {Line $line up to its end after (List of Token) $rest} (reading of Line) {
   next of rest → token.
   ((token $text) equals (((line $around) $end))) match [
     $true {succeeded with (line before rest)},
@@ -606,10 +606,10 @@ core {Line $line up to its end after (List of Token) $rest} (reading of Line) {
   ]
 }.
 
-core {U8String $text is a digit} Boolean {(characters of (digits)) contains text}.
+The {U8String $text is a digit} Boolean {(characters of (digits)) contains text}.
 
 # A number after its first digit. A point counts between two digits.
-core {number after (List of Token) $rest so far U8String $text} (Read of U8String) {
+The {number after (List of Token) $rest so far U8String $text} (Read of U8String) {
   (next of rest) $text → next.
   next equals "." → isPoint.
   (rest after a token) → later.
@@ -626,7 +626,7 @@ core {number after (List of Token) $rest so far U8String $text} (Read of U8Strin
 }.
 
 # A shape with the letters of the alphabet around it.
-core {PartShape $shape in the alphabet of Surroundings $around} PartShape {
+The {PartShape $shape in the alphabet of Surroundings $around} PartShape {
   (around $alphabet) match [
     $none {shape},
     $some {
@@ -659,7 +659,7 @@ core {PartShape $shape in the alphabet of Surroundings $around} PartShape {
 }.
 
 # What a command changes in its line.
-core {LineChange $change of Line $line at Token $token before (List of Token) $rest} (reading of Line) {
+The {LineChange $change of Line $line at Token $token before (List of Token) $rest} (reading of Line) {
   line $around → around.
   change match [
     $nothing {succeeded with (line before rest)},
@@ -720,10 +720,10 @@ core {LineChange $change of Line $line at Token $token before (List of Token) $r
   ]
 }.
 
-core {Line $line looking as PartLook $look} Line {(line settled) with [$around ((line $around) with [$look look])]}.
+The {Line $line looking as PartLook $look} Line {(line settled) with [$around ((line $around) with [$look look])]}.
 
 # The parts of a group after its first token, up to the one that ends it.
-core {
+The {
   group from Token $token until U8String $end after (List of Token) $rest in Surroundings $around
 } (reading of (List of FormulaPart)) {
   (around inside token until end); then {
@@ -744,12 +744,12 @@ core {
 }.
 
 # What is wrong when another token ends a group.
-core {mistake of Token $found in the group of Token $token until U8String $end} (Result of Never or FormulaProblem) {
+The {mistake of Token $found in the group of Token $token until U8String $end} (Result of Never or FormulaProblem) {
   (["", "}", "\\right", "\\end"] contains (found $text)) match [$true {token unpaired with end}, $false {mistake of the lone found}]
 }.
 
 # What a command or a script takes: a group in braces, or the next part alone.
-core {
+The {
   argument after (List of Token) $given for Token $command in Surroundings $around
 } (reading of (List of FormulaPart)) {
   given after blanks → rest.
@@ -772,9 +772,9 @@ core {
   ]
 }.
 
-core {two arguments} Type {Struct [[$first, $second] (List of FormulaPart)]}.
+The {two arguments} Type {Struct [[$first, $second] (List of FormulaPart)]}.
 
-core {
+The {
   two arguments after (List of Token) $rest for Token $command in Surroundings $around
 } (reading of (two arguments)) {
   (argument after rest for command in around); then {
@@ -787,7 +787,7 @@ core {
 }.
 
 # A formula in brackets, if a `[` is next.
-core {argument in brackets after (List of Token) $given in Surroundings $around} (reading of ((List of FormulaPart)?)) {
+The {argument in brackets after (List of Token) $given in Surroundings $around} (reading of ((List of FormulaPart)?)) {
   given after blanks → rest.
   next of rest → token.
   ((token $text) equals "[") match [
@@ -803,19 +803,19 @@ core {argument in brackets after (List of Token) $given in Surroundings $around}
 
 # --- Parts ---
 
-core {(Read of (List of FormulaPart)) $read as one part in Surroundings $around} (reading of (List of FormulaPart)) {
+The {(Read of (List of FormulaPart)) $read as one part in Surroundings $around} (reading of (List of FormulaPart)) {
   succeeded with ([(group of (read $value) as (ordinary) in around)] before (read $rest))
 }.
 
 # What a command makes of what it read.
-core {
+The {
   (Read of (Type $value)) $read as a part in Surroundings $around from (Block [$input value, $result PartShape]) $make
 } (reading of (List of FormulaPart)) {
   succeeded with ([(part (make of (read $value)) in around)] before (read $rest))
 }.
 
 # The parts that a command or a character makes.
-core {
+The {
   parts for PartMeaning $meaning of Token $token before (List of Token) $rest in Surroundings $around
 } (reading of (List of FormulaPart)) {
   meaning match [
@@ -1038,7 +1038,7 @@ core {
 }.
 
 # The line with a script. After primes, as in `f'^2`, it goes on with them.
-core {
+The {
   Line $line with script (List of FormulaPart) $script below Boolean $isBelow at Token $token (only primes Boolean $isPrime or false)
 } (Result of Line or FormulaProblem) {
   isBelow match [
@@ -1062,7 +1062,7 @@ core {
 # --- What the commands put together ---
 
 # What a look says, and what another one says where it is silent.
-core {PartLook $look or else PartLook $other} PartLook {
+The {PartLook $look or else PartLook $other} PartLook {
   PartLook [
     $color ((look $color) or else (other $color)),
     $size ((look $size) or else (other $size)),
@@ -1070,10 +1070,10 @@ core {PartLook $look or else PartLook $other} PartLook {
   ]
 }.
 
-core {((Type $value)?) $first or else (value?) $second} (value?) {(first has a value) match [$true {first}, $false {second}]}.
+The {((Type $value)?) $first or else (value?) $second} (value?) {(first has a value) match [$true {first}, $false {second}]}.
 
 # The parts with others in the place of the first `|`.
-core {
+The {
   (List of FormulaPart) $parts with the first bar as (List of FormulaPart) $drawn
 } (List of FormulaPart) {
   (first of (parts numbered) where {((_ $item) $shape) equals (bar)}) match [
@@ -1085,7 +1085,7 @@ core {
   ]
 }.
 
-core {class of the first part of Meaning $meaning} PartClass {
+The {class of the first part of Meaning $meaning} PartClass {
   meaning match [
     $part {
       ($shapes in _) match [
@@ -1098,17 +1098,17 @@ core {class of the first part of Meaning $meaning} PartClass {
 }.
 
 # The label of an arrow, which is a little shorter than the arrow.
-core {label (List of FormulaPart) $parts} (List of FormulaPart) {
+The {label (List of FormulaPart) $parts} (List of FormulaPart) {
   plain (space (Length of 300)) → room.
   ([room] followed by parts) followed by [room]
 }.
 
-core {fence U8String $sign as PartClass $class} (List of FormulaPart) {
+The {fence U8String $sign as PartClass $class} (List of FormulaPart) {
   (sign equals "") match [$true {[]}, $false {[plain (tall sign sign of the class class)]}]
 }.
 
 # `\operatorname`: its letters are a name, and anything else a group that the line treats as a name.
-core {
+The {
   function with the name (List of FormulaPart) $parts and scripts ScriptPlace $place
 } PartShape {
   (all values in (parts map {$letter in (_ $shape)})) or [] → letters.
@@ -1119,14 +1119,14 @@ core {
 }.
 
 # The signs that Unicode has with a line through them.
-core {negated signs} (Map [$key U8String, $value U8String]) {
+The {negated signs} (Map [$key U8String, $value U8String]) {
   (pairs in "= ≠ < ≮ > ≯ ≤ ≰ ≥ ≱ ∈ ∉ ∋ ∌ ⊂ ⊄ ⊃ ⊅ ⊆ ⊈ ⊇ ⊉ ≡ ≢ ∼ ≁ ≃ ≄ ≅ ≇ ≈ ≉ ≍ ≭ ∃ ∄ ∣ ∤ ∥ ∦ → ↛ ← ↚ ↔ ↮ ⇒ ⇏ ⇐ ⇍ ⇔ ⇎ ≺ ⊀ ≻ ⊁ ≼ ⋠ ≽ ⋡ ⊢ ⊬ ⊨ ⊭ ⊩ ⊮ ⊲ ⋪ ⊳ ⋫ ⊴ ⋬ ⊵ ⋭ ≲ ≴ ≳ ≵ ≶ ≸ ≷ ≹") map {[$key (_ $name), $value (_ $text)]}; (Map [$key U8String, $value U8String]) of _
 }.
 
-core {negated U8String $sign} U8String {((negated signs) at sign) or (sign joined with (character 824))}.
+The {negated U8String $sign} U8String {((negated signs) at sign) or (sign joined with (character 824))}.
 
 # `\not`: a sign or a letter with a line through it. Other parts get the line of `\cancel`.
-core {negated (List of FormulaPart) $parts} PartShape {
+The {negated (List of FormulaPart) $parts} PartShape {
   PartShape [$frame [$frame (Frame [$strokes [Stroke [$up nothing]]]), $parts parts]] → crossed.
   ((length of parts) equals 1) match [
     $false {crossed},
@@ -1153,7 +1153,7 @@ core {negated (List of FormulaPart) $parts} PartShape {
   ]
 }.
 
-core {TextFont $font after FontChange $change} TextFont {
+The {TextFont $font after FontChange $change} TextFont {
   change match [
     $nothing {font},
     $plain {usual font},
@@ -1173,12 +1173,12 @@ core {TextFont $font after FontChange $change} TextFont {
 # The parts of a text so far, and the letters after them.
 Struct [$parts (List of FormulaPart), $text U8String, $around Surroundings] → WordsSoFar.
 
-core {WordsSoFar $before with (List of FormulaPart) $parts} WordsSoFar {
+The {WordsSoFar $before with (List of FormulaPart) $parts} WordsSoFar {
   before settled → settled.
   settled with [$parts ((settled $parts) followed by parts)]
 }.
 
-core {WordsSoFar $before settled} WordsSoFar {
+The {WordsSoFar $before settled} WordsSoFar {
   ((before $text) equals "") match [
     $true {before},
     $false {
@@ -1191,10 +1191,10 @@ core {WordsSoFar $before settled} WordsSoFar {
   ]
 }.
 
-core {WordsSoFar $before with the text U8String $text} WordsSoFar {before with [$text ((before $text) joined with text)]}.
+The {WordsSoFar $before with the text U8String $text} WordsSoFar {before with [$text ((before $text) joined with text)]}.
 
 # A character of a text. A browser would leave out a usual space at an end.
-core {shown U8String $character in a text} U8String {
+The {shown U8String $character in a text} U8String {
   (Map [$key U8String, $value U8String]) of [
     [$key " ", $value (character 160)],
     [$key "~", $value (character 160)],
@@ -1204,7 +1204,7 @@ core {shown U8String $character in a text} U8String {
 }.
 
 # What a shape shows in a text, or nothing for a shape that is no text.
-core {text of PartShape $shape} U8String? {
+The {text of PartShape $shape} U8String? {
   shape match [
     $letter {_ $letter},
     $sign {_ $text},
@@ -1225,7 +1225,7 @@ core {text of PartShape $shape} U8String? {
   ]
 }.
 
-core {WordsSoFar $before with the shape PartShape $shape} WordsSoFar {
+The {WordsSoFar $before with the shape PartShape $shape} WordsSoFar {
   (text of shape) match [
     $none {before with [part shape in (before $around)]},
     $some {before with the text _}
@@ -1233,7 +1233,7 @@ core {WordsSoFar $before with the shape PartShape $shape} WordsSoFar {
 }.
 
 # The text up to the `}` or the end after it, which stays in the rest.
-core {WordsSoFar $before up to its end after (List of Token) $rest} (reading of WordsSoFar) {
+The {WordsSoFar $before up to its end after (List of Token) $rest} (reading of WordsSoFar) {
   next of rest → token.
   (["", "}"] contains (token $text)) match [
     $true {succeeded with (before before rest)},
@@ -1243,7 +1243,7 @@ core {WordsSoFar $before up to its end after (List of Token) $rest} (reading of 
   ]
 }.
 
-core {WordsSoFar $before with the words of Token $token before (List of Token) $rest} (reading of WordsSoFar) {
+The {WordsSoFar $before with the words of Token $token before (List of Token) $rest} (reading of WordsSoFar) {
   before $around → around.
   ((token $text) equals "{") match [
     $true {
@@ -1280,7 +1280,7 @@ core {WordsSoFar $before with the words of Token $token before (List of Token) $
   ]
 }.
 
-core {WordsSoFar $before with the command Token $token before (List of Token) $rest} (reading of WordsSoFar) {
+The {WordsSoFar $before with the command Token $token before (List of Token) $rest} (reading of WordsSoFar) {
   (meaning of token) match [
     $failed {failed with _},
     $succeeded {
@@ -1319,7 +1319,7 @@ core {WordsSoFar $before with the command Token $token before (List of Token) $r
 }.
 
 # The text in braces after their first token.
-core {words from Token $token after (List of Token) $rest in Surroundings $around} (reading of (List of FormulaPart)) {
+The {words from Token $token after (List of Token) $rest in Surroundings $around} (reading of (List of FormulaPart)) {
   (around inside token until ""); then {
     (WordsSoFar [$parts [], $text "", $around _]) up to its end after rest; then {
       _ → read.
@@ -1334,7 +1334,7 @@ core {words from Token $token after (List of Token) $rest in Surroundings $aroun
 }.
 
 # The text that a command takes: the one in braces, or the next character.
-core {
+The {
   words argument after (List of Token) $given for Token $command in Surroundings $around
 } (reading of (List of FormulaPart)) {
   given after blanks → rest.
@@ -1367,10 +1367,10 @@ Struct [
   $tag Tag?
 ] → RowsSoFar.
 
-core {no rows} RowsSoFar {RowsSoFar [[$rows, $cells] [], [$line, $tag] nothing]}.
+The {no rows} RowsSoFar {RowsSoFar [[$rows, $cells] [], [$line, $tag] nothing]}.
 
 # The row with one more cell. A row has one tag at most.
-core {RowsSoFar $before with the cell Line $cell} (Result of RowsSoFar or FormulaProblem) {
+The {RowsSoFar $before with the cell Line $cell} (Result of RowsSoFar or FormulaProblem) {
   before with [$cells ((before $cells) followed by [parts of cell])] → longer.
   (cell $tag) match [
     $none {succeeded with longer},
@@ -1384,7 +1384,7 @@ core {RowsSoFar $before with the cell Line $cell} (Result of RowsSoFar or Formul
   ]
 }.
 
-core {RowsSoFar $before with a new row after Length $gap} RowsSoFar {
+The {RowsSoFar $before with a new row after Length $gap} RowsSoFar {
   FormulaLine [
     $cells (before $cells),
     $line (before $line),
@@ -1395,17 +1395,17 @@ core {RowsSoFar $before with a new row after Length $gap} RowsSoFar {
 }.
 
 # The rows without the last one when it is empty, as after a last `\\`. The line above it stays.
-core {RowsSoFar $before at the end} RowsSoFar {
+The {RowsSoFar $before at the end} RowsSoFar {
   (((before $cells) equals [[]]) and ((before $tag) equals nothing)) match [
     $true {before with [$cells []]},
     $false {before with a new row after (Length of 0)}
   ]
 }.
 
-core {U8String $text starts a row} Boolean {["\\\\", "\\cr", "\\newline"] contains text}.
+The {U8String $text starts a row} Boolean {["\\\\", "\\cr", "\\newline"] contains text}.
 
 # The rows of a table up to the token that ends it, which stays in the rest. `&` is only between the cells of a table.
-core {
+The {
   RowsSoFar $before up to their end after (List of Token) $given in Surroundings $around with cells Boolean $hasCells
 } (reading of RowsSoFar) {
   given after blanks → rest.
@@ -1470,7 +1470,7 @@ core {
 # The columns that a person described, as in `c|c`, and the line after the last one.
 Struct [$columns (List of FormulaColumn), $line TableLine?] → DescribedColumns.
 
-core {DescribedColumns $before with the column Side $side after Length $gap} DescribedColumns {
+The {DescribedColumns $before with the column Side $side after Length $gap} DescribedColumns {
   ((length of (before $columns)) equals 0) match [$true {Length of 0}, $false {gap}] → space.
   DescribedColumns [
     $columns ((before $columns) followed by [FormulaColumn [$side side, $gap space, $line (before $line)]]),
@@ -1478,7 +1478,7 @@ core {DescribedColumns $before with the column Side $side after Length $gap} Des
   ]
 }.
 
-core {columns in U8String $written every Length $gap} DescribedColumns? {
+The {columns in U8String $written every Length $gap} DescribedColumns? {
   ((List of Char) of written) keep {not (_ is a blank)} → characters.
   # There is a column, and nothing else than columns and lines.
   (characters any {((List of Char) of "lcr") contains _}) and (characters all {((List of Char) of "lcr|:") contains _}); match [
@@ -1510,7 +1510,7 @@ core {columns in U8String $written every Length $gap} DescribedColumns? {
 }.
 
 # The table with some rows. It has the columns that the person described, and more of the usual ones for longer rows.
-core {table of RowsSoFar $read as TableKind $kind with DescribedColumns $described} FormulaTable {
+The {table of RowsSoFar $read as TableKind $kind with DescribedColumns $described} FormulaTable {
   (read $rows) fold from (length of (described $columns)) {
     _ → step.
     length of ((step $item) $cells) → cells.
@@ -1536,7 +1536,7 @@ core {table of RowsSoFar $read as TableKind $kind with DescribedColumns $describ
 
 # A row where the cells after an odd number of `&` start with an empty group, as TeX does, so a sign there has something on both
 # sides.
-core {aligned FormulaLine $row} FormulaLine {
+The {aligned FormulaLine $row} FormulaLine {
   row with [
     $cells (((row $cells) numbered) map {
       _ → cell.
@@ -1552,12 +1552,12 @@ core {aligned FormulaLine $row} FormulaLine {
   ]
 }.
 
-core {no columns} DescribedColumns {DescribedColumns [$columns [], $line nothing]}.
+The {no columns} DescribedColumns {DescribedColumns [$columns [], $line nothing]}.
 
 # What a table says about its columns, with the kind of table that it gives.
-core {described} Type {Struct [$kind TableKind, $columns DescribedColumns]}.
+The {described} Type {Struct [$kind TableKind, $columns DescribedColumns]}.
 
-core {columns of TableKind $kind after (List of Token) $rest for Token $command} (reading of (described)) {
+The {columns of TableKind $kind after (List of Token) $rest for Token $command} (reading of (described)) {
   (described) [$kind kind, $columns (no columns)] → usual.
   (kind $argument) match [
     $nothing {succeeded with (usual before rest)},
@@ -1609,7 +1609,7 @@ core {columns of TableKind $kind after (List of Token) $rest for Token $command}
 }.
 
 # A table with a name, from its `\begin` to its `\end`.
-core {table after (List of Token) $rest for Token $begin in Surroundings $around} (reading of (List of FormulaPart)) {
+The {table after (List of Token) $rest for Token $begin in Surroundings $around} (reading of (List of FormulaPart)) {
   (text after rest for begin); then {
     _ → name.
     ((tables) at (name $value)) match [
@@ -1648,7 +1648,7 @@ core {table after (List of Token) $rest for Token $begin in Surroundings $around
 }.
 
 # The tokens after the `\end` of a table, which has to say the same name.
-core {end of the table U8String $name from Token $begin after (List of Token) $rest} (Result of (List of Token) or FormulaProblem) {
+The {end of the table U8String $name from Token $begin after (List of Token) $rest} (Result of (List of Token) or FormulaProblem) {
   Token [$text (["\\begin{", name, "}"] separated by ""), $place (begin $place)] → start.
   ["\\end{", name, "}"] separated by "" → end.
   next of rest → last.
@@ -1664,7 +1664,7 @@ core {end of the table U8String $name from Token $begin after (List of Token) $r
 }.
 
 # `\substack{…}`: rows in braces.
-core {
+The {
   stacked rows after (List of Token) $given for Token $command in Surroundings $around
 } (reading of (List of FormulaPart)) {
   given after blanks → rest.
@@ -1694,7 +1694,7 @@ core {
 
 # A formula that a person wrote and what it shows. Only its reader makes one, so both always say the same.
 Struct [$tex U8String, $parts (List of FormulaPart)] made by [
-  core {formula in U8String $tex} (Result of WrittenFormula or FormulaProblem) {
+  The {formula in U8String $tex} (Result of WrittenFormula or FormulaProblem) {
     (parts in tex) match [
       $failed {[$failed _]},
       $succeeded {[$succeeded (WrittenFormula [$tex tex, $parts _])]}
@@ -1702,11 +1702,11 @@ Struct [$tex U8String, $parts (List of FormulaPart)] made by [
   }
 ] → WrittenFormula.
 
-core {nothing around} Surroundings {
+The {nothing around} Surroundings {
   Surroundings [$look (plain look), $alphabet nothing, $font (usual font), $depth 0, $end ""]
 }.
 
-core {parts in U8String $tex} (Result of (List of FormulaPart) or FormulaProblem) {
+The {parts in U8String $tex} (Result of (List of FormulaPart) or FormulaProblem) {
   (List of Char) of tex → characters.
   ((length of characters) greater than (longest formula)) match [
     $true {
@@ -1733,7 +1733,7 @@ core {parts in U8String $tex} (Result of (List of FormulaPart) or FormulaProblem
 }.
 
 # What is wrong when a token ends a group that is not there.
-core {mistake of Token $found without a group} (Result of Never or FormulaProblem) {
+The {mistake of Token $found without a group} (Result of Never or FormulaProblem) {
   (Map [$key U8String, $value U8String]) of [
     [$key "}", $value "{"],
     [$key "\\right", $value "\\left"],
@@ -1742,7 +1742,7 @@ core {mistake of Token $found without a group} (Result of Never or FormulaProble
 }.
 
 # The parts of a formula with its lines. One line alone needs no table.
-core {lines of RowsSoFar $read} (List of FormulaPart) {
+The {lines of RowsSoFar $read} (List of FormulaPart) {
   read $rows → rows.
   (((length of rows) at most 1) and ((read $line) equals nothing)) and (rows all {
     ((_ $line) equals nothing) and (((_ $tag) equals []) and ((_ $gap) equals (Length of 0)))

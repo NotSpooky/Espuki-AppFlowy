@@ -29,10 +29,10 @@ Sum [
 ] → ReminderChoice.
 
 # The time of the choices without a time.
-core {morning} ClockTime {ClockTime of 540}.
+The {morning} ClockTime {ClockTime of 540}.
 
 # The choices for a day, or for a time of a day.
-core {reminder choices with a time Boolean $hasTime} (List of ReminderChoice) {
+The {reminder choices with a time Boolean $hasTime} (List of ReminderChoice) {
   [
     ReminderChoice [$oneDayBefore nothing],
     ReminderChoice [$twoDaysBefore nothing],
@@ -56,7 +56,7 @@ core {reminder choices with a time Boolean $hasTime} (List of ReminderChoice) {
 
 # The choice after a day got a time or lost it, as in the original: the one for the whole day and the ones for a time take the
 # place of each other.
-core {ReminderChoice? $choice with a time Boolean $hasTime} ReminderChoice? {
+The {ReminderChoice? $choice with a time Boolean $hasTime} ReminderChoice? {
   choice match [
     $none {nothing},
     $some {
@@ -74,10 +74,10 @@ core {ReminderChoice? $choice with a time Boolean $hasTime} ReminderChoice? {
   ]
 }.
 
-core {minute of ClockTime $time} (Bounded [$minimum 0, $maximum 1439]) {((Bounded [$minimum 0, $maximum 1439]) of (Integer of time))!}.
+The {minute of ClockTime $time} (Bounded [$minimum 0, $maximum 1439]) {((Bounded [$minimum 0, $maximum 1439]) of (Integer of time))!}.
 
 # When a reminder comes, in minutes on the clock of the person, so another time zone does not move it.
-core {ReminderChoice $choice for Day $day and ClockTime? $time} ClockMinute {
+The {ReminderChoice $choice for Day $day and ClockTime? $time} ClockMinute {
   (number of day) times 1440 → start.
   start plus (time match [$none {0}, $some {minute of _}]) → event.
   start plus (minute of (morning)) → atMorning.
@@ -101,7 +101,7 @@ core {ReminderChoice $choice for Day $day and ClockTime? $time} ClockMinute {
 # A day that a text names, maybe with a time and a reminder.
 Struct [$day Day, $time ClockTime?, $reminder ReminderChoice?] → NamedMoment.
 
-core {NamedMoment $named with the time ClockTime? $time} NamedMoment {
+The {NamedMoment $named with the time ClockTime? $time} NamedMoment {
   named with [
     $time time,
     $reminder ((named $reminder) with a time (not (time equals nothing)))
@@ -109,7 +109,7 @@ core {NamedMoment $named with the time ClockTime? $time} NamedMoment {
 }.
 
 # The form for files and other programs, such as `2026-12-24`, `2026-12-24T18:05` or `2026-12-24T18:05~oneHourBefore`.
-core {text of the moment NamedMoment $named} U8String {
+The {text of the moment NamedMoment $named} U8String {
   [
     (named $day) as (DateFormat [$iso nothing]),
     (named $time) match [
@@ -120,11 +120,11 @@ core {text of the moment NamedMoment $named} U8String {
   ] separated by ""
 }.
 
-core {reminder choice named U8String $name} ReminderChoice? {
+The {reminder choice named U8String $name} ReminderChoice? {
   (reminder choices with a time true) followed by (reminder choices with a time false); first of _ where {(U8String of (_ match {_ $name})) equals name}
 }.
 
-core {moment in U8String $text} NamedMoment? {
+The {moment in U8String $text} NamedMoment? {
   text split by "~" → halves.
   (halves at 0) split by "T" → parts.
   (day in (parts at 0)) → day.
@@ -140,7 +140,7 @@ core {moment in U8String $text} NamedMoment? {
 }.
 
 # The day and its time as a person reads them in English, for what leaves the app.
-core {NamedMoment $named in words} U8String {
+The {NamedMoment $named in words} U8String {
   (named $day) as (DateFormat [$friendly nothing]) → day.
   (named $time) match [
     $none {day},

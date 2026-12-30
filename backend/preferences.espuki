@@ -64,7 +64,7 @@ Sum [
   $find Nothing
 ] → ShortcutName.
 
-core {shortcut names} (List of ShortcutName) {
+The {shortcut names} (List of ShortcutName) {
   [
     ShortcutName [$search nothing],
     ShortcutName [$settings nothing],
@@ -102,7 +102,7 @@ core {shortcut names} (List of ShortcutName) {
 
 # The keys of the original, in the form of `ui/keys.js`: `Ctrl`, `Alt` and `Shift` in this order, and then the key. There, the ones
 # of the theme also align a text to the left, so here that has other ones.
-core {usual keys of ShortcutName $name} (List of U8String) {
+The {usual keys of ShortcutName $name} (List of U8String) {
   name match [
     $search {["Ctrl+P"]},
     $settings {["Ctrl+,"]},
@@ -139,7 +139,7 @@ core {usual keys of ShortcutName $name} (List of U8String) {
 }.
 
 # Whether a shortcut needs the text of a document. The other ones work everywhere.
-core {ShortcutName $name is of the text} Boolean {
+The {ShortcutName $name is of the text} Boolean {
   name match [
     [
       $search,
@@ -219,7 +219,7 @@ Struct [
   $skinTone SkinTone?
 ] → Preferences.
 
-core {no preferences} Preferences {
+The {no preferences} Preferences {
   Preferences [
     $theme nothing,
     $colors nothing,
@@ -279,39 +279,39 @@ Sum [
 
 # --- Their limits ---
 
-core {NaturalNumber $number from NaturalNumber $least to NaturalNumber $most} NaturalNumber {
+The {NaturalNumber $number from NaturalNumber $least to NaturalNumber $most} NaturalNumber {
   (number less than least) match [
     $true {least},
     $false {(number greater than most) match [$true {most}, $false {number}]}
   ]
 }.
 
-core {usual text size} NaturalNumber {16}.
+The {usual text size} NaturalNumber {16}.
 
-core {usual page width} NaturalNumber {1920}.
+The {usual page width} NaturalNumber {1920}.
 
 # The narrowest tree is the usual one, and a person makes it up to 200 points wider, as in the original (`home_sizes.dart` and
 # `home_setting_bloc.dart`).
-core {usual width of the tree} NaturalNumber {268}.
+The {usual width of the tree} NaturalNumber {268}.
 
-core {largest width of the tree} NaturalNumber {468}.
+The {largest width of the tree} NaturalNumber {468}.
 
-core {Preferences $preferences without the keys of ShortcutName $name} Preferences {
+The {Preferences $preferences without the keys of ShortcutName $name} Preferences {
   preferences with [$shortcuts ((preferences $shortcuts) keep {not ((_ $name) equals name)})]
 }.
 
-core {Preferences $preferences without the own font FontName $name} Preferences {
+The {Preferences $preferences without the own font FontName $name} Preferences {
   preferences with [$ownFonts ((preferences $ownFonts) keep {not ((_ $name) equals name)})]
 }.
 
-core {own font FontName $name of Preferences $preferences} OwnFont? {first of (preferences $ownFonts) where {(_ $name) equals name}}.
+The {own font FontName $name of Preferences $preferences} OwnFont? {first of (preferences $ownFonts) where {(_ $name) equals name}}.
 
-core {Preferences $preferences without the theme ThemeName $name} Preferences {
+The {Preferences $preferences without the theme ThemeName $name} Preferences {
   preferences with [$ownThemes ((preferences $ownThemes) keep {not ((_ $name) equals name)})]
 }.
 
 # The theme of the person that the app shows, if it shows one of them.
-core {own theme in Preferences $preferences} OwnTheme? {
+The {own theme in Preferences $preferences} OwnTheme? {
   (preferences $colors) match [
     $none {nothing},
     $some {
@@ -327,7 +327,7 @@ core {own theme in Preferences $preferences} OwnTheme? {
 }.
 
 # Whether a combination can be a shortcut: a letter alone writes, and some keys always have the same work.
-core {keys U8String $keys can be a shortcut} Boolean {
+The {keys U8String $keys can be a shortcut} Boolean {
   keys split by "+" → parts.
   ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+Shift+V", "Ctrl+X", "Ctrl+Enter"] contains keys → isTaken.
   (1 through 12) map {["F", U8String of _] separated by ""} → functionKeys.
@@ -336,7 +336,7 @@ core {keys U8String $keys can be a shortcut} Boolean {
   (hasCommand and (not isTaken)) and (((length of parts) at most 5) and ((length of ((List of Char) of keys)) at most 40))
 }.
 
-core {Preferences $preferences after PreferenceChange $change} Preferences {
+The {Preferences $preferences after PreferenceChange $change} Preferences {
   change match [
     $theme {preferences with [$theme _]},
     $colors {preferences with [$colors _]},
@@ -424,12 +424,12 @@ core {Preferences $preferences after PreferenceChange $change} Preferences {
 
 # --- The keys of now ---
 
-core {keys of ShortcutName $name in Preferences $preferences} (List of U8String) {
+The {keys of ShortcutName $name in Preferences $preferences} (List of U8String) {
   (first of (preferences $shortcuts) where {(_ $name) equals name}) match [$none {usual keys of name}, $some {[_ $keys]}]
 }.
 
 # The other shortcuts that have some of the same keys. The first one of the list gets them, so the person has to know it.
-core {shortcuts with the keys of ShortcutName $name in Preferences $preferences} (List of ShortcutName) {
+The {shortcuts with the keys of ShortcutName $name in Preferences $preferences} (List of ShortcutName) {
   keys of name in preferences → own.
   (shortcut names) keep {(not (_ equals name)) and ((keys of _ in preferences) any {own contains _})}
 }.
@@ -437,7 +437,7 @@ core {shortcuts with the keys of ShortcutName $name in Preferences $preferences}
 # Every combination of keys with what it does. When two are the same, only the first one is there.
 Struct [$keys U8String, $name ShortcutName] → BoundKeys.
 
-core {bound keys in Preferences $preferences} (List of BoundKeys) {
+The {bound keys in Preferences $preferences} (List of BoundKeys) {
   flattened ((shortcut names) map {
     _ → name.
     (keys of name in preferences) map {BoundKeys [$keys _, $name name]}

@@ -24,14 +24,14 @@ import "tools/chance.espuki" only [{_ below _}, {next random _}].
 
 import "tools/outline.espuki".
 
-core {random position NaturalNumber $seed in Document $document} Position {
+The {random position NaturalNumber $seed in Document $document} Position {
   order of document → order.
   order at (seed below (length of order)) → block.
   ((written block in (draft of document with nothing and (names from "none"))) match [$none {0}, $some {size of (_ $text)}]) → count.
   Position [$block block, $offset ((next random seed) below (count plus 1)!)]
 }.
 
-core {actions} (List of EditorAction) {
+The {actions} (List of EditorAction) {
   [
     EditorAction [$enter nothing],
     EditorAction [$backspace nothing],
@@ -58,15 +58,15 @@ core {actions} (List of EditorAction) {
   ]
 }.
 
-core {first name} BlockId {name 0}.
+The {first name} BlockId {name 0}.
 
-core {name NaturalNumber $place} BlockId {(order of (sample $document)) at place}.
+The {name NaturalNumber $place} BlockId {(order of (sample $document)) at place}.
 
-core {sample} Draft {
+The {sample} Draft {
   draft "p One\nb Two\n  b Three\n    p Four\n  n Five\nh2 Six\ng Seven\n  t Eight\nq Nine\n---\ncode a/b\ntable 160 200:red head-row\n  row:yellow\n    cell\n      p Ten\n    cell\n      b\n  row\n    cell\n      p:center Eleven\n      t\n    cell\n      code c\np\ncolumns\n  column 50\n    p Twelve\n  column 50\n    b Thirteen\n      p\noutline"
 }.
 
-core {random message NaturalNumber $seed for Editor $editor} EditorMessage {
+The {random message NaturalNumber $seed for Editor $editor} EditorMessage {
   next random seed → second.
   next random second → third.
   random position seed in (editor $document) → anchor.
@@ -80,10 +80,10 @@ core {random message NaturalNumber $seed for Editor $editor} EditorMessage {
   ]
 }.
 
-core {start} Editor {editor of (sample $document) with (names from "0a1b2c3d")}.
+The {start} Editor {editor of (sample $document) with (names from "0a1b2c3d")}.
 
 # Every editor after some random actions, the first one first. Each action is a second after the one before.
-core {run NaturalNumber $count from NaturalNumber $seed} (List of Editor) {
+The {run NaturalNumber $count from NaturalNumber $seed} (List of Editor) {
   (0 until (Integer of count)!) fold from [start] {
     _ → step.
     step $accumulated → editors.
@@ -96,10 +96,10 @@ core {run NaturalNumber $count from NaturalNumber $seed} (List of Editor) {
   }
 }.
 
-core {text of Document $document} U8String {(json from (trees of document)) $text}.
+The {text of Document $document} U8String {(json from (trees of document)) $text}.
 
 # Whether undo gives the first document after all the changes, and redo the last one after that.
-core {undone (List of Editor) $editors} Boolean {
+The {undone (List of Editor) $editors} Boolean {
   (last of editors)! → end.
   length of ((end $history) $undo) → count.
   (0 until (Integer of count)!) fold from end {(_ $accumulated) undoing} → first.
@@ -108,7 +108,7 @@ core {undone (List of Editor) $editors} Boolean {
 }.
 
 # The file after a whole document and a line for each change.
-core {file of (List of Editor) $editors} U8String {
+The {file of (List of Editor) $editors} U8String {
   whole file of (start $document) → first.
   (editors without first 1) paired with (editors without last 1); fold from first {
     _ → step.
@@ -119,24 +119,24 @@ core {file of (List of Editor) $editors} U8String {
   }; _ $text
 }.
 
-core {kept (List of Editor) $editors} Boolean {
+The {kept (List of Editor) $editors} Boolean {
   (document in the file (file of editors)) match [
     $damaged {false},
     $kept {(text of (_ $value)) equals (text of ((last of editors)! $document))}
   ]
 }.
 
-core {seeds} (List of NaturalNumber) {1 through 60}.
+The {seeds} (List of NaturalNumber) {1 through 60}.
 
-core {seeds that fail (Block [$input (List of Editor), $result Boolean]) $promise} U8String {
+The {seeds that fail (Block [$input (List of Editor), $result Boolean]) $promise} U8String {
   seeds keep {not (promise of (run 40 from (_ times 104729)!))}; map {U8String of _}; separated by " "
 }.
 
-core {cases} (List of Case) {
+The {cases} (List of Case) {
   [
     it should "undo and redo every change" giving (seeds that fail {undone _}) as "",
     it should "read the same document from its file" giving (seeds that fail {kept _}) as ""
   ]
 }.
 
-shell {main} Nothing {check cases}.
+To {main} Nothing {check cases}.

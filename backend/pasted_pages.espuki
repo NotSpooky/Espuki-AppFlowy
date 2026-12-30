@@ -63,9 +63,9 @@ Sum [$text U8String, $element PageElement] → PagePart.
 # The blocks so far, the line that is still growing, and what a box at the start of the line says.
 Struct [$blocks (List of BlockTree), $line (List of TextRun), $isDone Boolean?] → Reading.
 
-core {nothing read} Reading {Reading [$blocks [], $line [], $isDone nothing]}.
+The {nothing read} Reading {Reading [$blocks [], $line [], $isDone nothing]}.
 
-core {(List of TextRun) $line ends with a space} Boolean {
+The {(List of TextRun) $line ends with a space} Boolean {
   (last of line) match [
     $none {true},
     $some {
@@ -75,7 +75,7 @@ core {(List of TextRun) $line ends with a space} Boolean {
 }.
 
 # The letters of a page where several spaces and lines are one space, as a browser shows them.
-core {U8String $text with single spaces after a space Boolean $isAfter} U8String {
+The {U8String $text with single spaces after a space Boolean $isAfter} U8String {
   (List of Char) of text; fold from [(isAfter match [$true {" "}, $false {""}])] {
     _ → step.
     step $accumulated → pieces.
@@ -88,7 +88,7 @@ core {U8String $text with single spaces after a space Boolean $isAfter} U8String
   }; _ without first 1; separated by ""
 }.
 
-core {line without a space at its end (List of TextRun) $line} RichText {
+The {line without a space at its end (List of TextRun) $line} RichText {
   (last of line) match [
     $none {no text},
     $some {
@@ -105,7 +105,7 @@ core {line without a space at its end (List of TextRun) $line} RichText {
 }.
 
 # Ends the line, which becomes a paragraph or a task.
-core {Reading $reading at the end of a line} Reading {
+The {Reading $reading at the end of a line} Reading {
   line without a space at its end (reading $line) → text.
   (reading $isDone) match [$none {paragraph}, $some {TextKind [$todo _]}] → kind.
   ((text is empty) and (not ((reading $isDone) has a value))) match [
@@ -120,7 +120,7 @@ core {Reading $reading at the end of a line} Reading {
   ]
 }.
 
-core {TextStyle $style inside PageElement $element} TextStyle {
+The {TextStyle $style inside PageElement $element} TextStyle {
   element $tag → tag.
   (element $link) match [$none {style $link}, $some {link to _}] → link.
   style with [
@@ -133,7 +133,7 @@ core {TextStyle $style inside PageElement $element} TextStyle {
   ]
 }.
 
-core {elements inside a line} (List of U8String) {
+The {elements inside a line} (List of U8String) {
   [
     "a",
     "abbr",
@@ -170,7 +170,7 @@ core {elements inside a line} (List of U8String) {
 }.
 
 # All the letters inside some parts, as they are.
-core {raw letters of (List of PagePart) $parts} U8String {
+The {raw letters of (List of PagePart) $parts} U8String {
   parts map {
     _ match [
       $text {_},
@@ -182,7 +182,7 @@ core {raw letters of (List of PagePart) $parts} U8String {
   }; separated by ""
 }.
 
-core {first language in (List of PagePart) $parts} U8String? {
+The {first language in (List of PagePart) $parts} U8String? {
   parts fold from ((U8String?) of nothing) {
     _ → step.
     ((step $accumulated) has a value) match [
@@ -193,11 +193,11 @@ core {first language in (List of PagePart) $parts} U8String? {
 }.
 
 # The language in the classes of a part of code, as in `language-rust`.
-core {language in U8String $classes} U8String? {
+The {language in U8String $classes} U8String? {
   (first of ((classes split by " ") keep {_ starts with "language-"})) match [$none {nothing}, $some {U8String of (((List of Char) of _) without first 9)}]
 }.
 
-core {code in PageElement $element} BlockTree {
+The {code in PageElement $element} BlockTree {
   raw letters of (element $parts) → text.
   ((element $language) match [$none {first language in (element $parts)}, $some {_}]) match [$none {nothing}, $some {language in _}] → (U8String?) language.
   (List of Char) of text → letters.
@@ -206,7 +206,7 @@ core {code in PageElement $element} BlockTree {
 }.
 
 # Some blocks as one: the text of the first one, with the others inside.
-core {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
+The {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
   (first of blocks) match [
     $none {new (kind written with (no text)) around []},
     $some {
@@ -231,10 +231,10 @@ core {TextKind $kind holding (List of BlockTree) $blocks} BlockTree {
   ]
 }.
 
-core {blocks in (List of PagePart) $parts with TextStyle $style} (List of BlockTree) {((nothing read) after parts with style) at the end of a line; _ $blocks}.
+The {blocks in (List of PagePart) $parts with TextStyle $style} (List of BlockTree) {((nothing read) after parts with style) at the end of a line; _ $blocks}.
 
 # The items of a list. What is not an item goes inside the one before it, as browsers show a list right inside a list.
-core {items in (List of PagePart) $parts as TextKind $kind with TextStyle $style} (List of BlockTree) {
+The {items in (List of PagePart) $parts as TextKind $kind with TextStyle $style} (List of BlockTree) {
   parts fold from ((List of BlockTree) of []) {
     _ → step.
     step $accumulated → items.
@@ -261,7 +261,7 @@ core {items in (List of PagePart) $parts as TextKind $kind with TextStyle $style
   }
 }.
 
-core {heading level in U8String $tag} HeadingLevel? {
+The {heading level in U8String $tag} HeadingLevel? {
   (["h1", "h2", "h3", "h4", "h5", "h6"] contains tag) match [
     $false {nothing},
     $true {
@@ -271,12 +271,12 @@ core {heading level in U8String $tag} HeadingLevel? {
   ]
 }.
 
-core {Reading $reading with (List of BlockTree) $blocks} Reading {
+The {Reading $reading with (List of BlockTree) $blocks} Reading {
   reading at the end of a line → ended.
   ended with [$blocks ((ended $blocks) followed by blocks)]
 }.
 
-core {Reading $reading after PageElement $element with TextStyle $style} Reading {
+The {Reading $reading after PageElement $element with TextStyle $style} Reading {
   element $tag → tag.
   element $parts → parts.
   style inside element → inner.
@@ -316,12 +316,12 @@ core {Reading $reading after PageElement $element with TextStyle $style} Reading
 }.
 
 # An image of a page stays an address, which loads when the person asks. One without an address of the internet is left out.
-core {image in PageElement $element} (List of BlockTree) {
+The {image in PageElement $element} (List of BlockTree) {
   (element $source) match [$none {nothing}, $some {link to _}] → (LinkAddress?) link.
   link match [$none {[]}, $some {[image at the address _]}]
 }.
 
-core {elements in (List of PagePart) $parts called (List of U8String) $tags} (List of PageElement) {
+The {elements in (List of PagePart) $parts called (List of U8String) $tags} (List of PageElement) {
   flattened (parts map {
     _ match [
       $text {[]},
@@ -340,7 +340,7 @@ core {elements in (List of PagePart) $parts called (List of U8String) $tags} (Li
 }.
 
 # A table with a paragraph or more in each cell. The first row is a header when its cells are.
-core {table in (List of PagePart) $parts with TextStyle $style} (List of BlockTree) {
+The {table in (List of PagePart) $parts with TextStyle $style} (List of BlockTree) {
   elements in parts called ["tr"] → rows.
   rows map {
     (elements in (_ $parts) called ["td", "th"]) map {
@@ -360,7 +360,7 @@ core {table in (List of PagePart) $parts with TextStyle $style} (List of BlockTr
   whole (new (BlockContent [$table shape]) around trees)
 }.
 
-core {special blocks in PageElement $element with TextStyle $style} (List of BlockTree) {
+The {special blocks in PageElement $element with TextStyle $style} (List of BlockTree) {
   element $tag → tag.
   element $parts → parts.
   (tag equals "hr") match [
@@ -394,7 +394,7 @@ core {special blocks in PageElement $element with TextStyle $style} (List of Blo
   ]
 }.
 
-core {Reading $reading after (List of PagePart) $parts with TextStyle $style} Reading {
+The {Reading $reading after (List of PagePart) $parts with TextStyle $style} Reading {
   parts fold from reading {
     _ → step.
     step $accumulated → now.
@@ -409,4 +409,4 @@ core {Reading $reading after (List of PagePart) $parts with TextStyle $style} Re
 }.
 
 # The blocks of a part of a page.
-core {blocks in the page (List of PagePart) $parts} (List of BlockTree) {blocks in parts with (plain style)}.
+The {blocks in the page (List of PagePart) $parts} (List of BlockTree) {blocks in parts with (plain style)}.

@@ -33,7 +33,7 @@ Struct [
 ] → PhotoSearch.
 
 # The words that a person looks for, or none for any photos.
-core {address for photos of U8String $words} SiteAddress {
+The {address for photos of U8String $words} SiteAddress {
   trimmed words → wanted.
   (wanted equals "") match [
     $true {"https://api.unsplash.com/photos/random?count=18&orientation=landscape"},
@@ -48,24 +48,24 @@ core {address for photos of U8String $words} SiteAddress {
   address!
 }.
 
-core {member U8String $name of Json? $object} Json? {
+The {member U8String $name of Json? $object} Json? {
   object match [
     $none {nothing},
     $some {(members of _) match [$none {nothing}, $some {_ at name}]}
   ]
 }.
 
-core {text U8String $name of Json? $object} U8String {(member name of object) match [$none {""}, $some {(text of _) or ""}]}.
+The {text U8String $name of Json? $object} U8String {(member name of object) match [$none {""}, $some {(text of _) or ""}]}.
 
 # An address of Unsplash at one of its sites. Any other one does not count.
-core {address in U8String $text at (List of U8String) $hosts} SiteAddress? {
+The {address in U8String $text at (List of U8String) $hosts} SiteAddress? {
   (site address in text) match [
     $none {nothing},
     $some {(hosts contains (_ $host)) match [$true {_}, $false {nothing}]}
   ]
 }.
 
-core {photo in Json $item} Photo? {
+The {photo in Json $item} Photo? {
   (Json?) [$some item] → given.
   member "urls" of given → addresses.
   member "user" of given → author.
@@ -89,7 +89,7 @@ core {photo in Json $item} Photo? {
 }.
 
 # The photos of an answer: a search has them in `results`, and any photos are only a list. Nothing means that it is another answer.
-core {photos in U8String $answer} (List of Photo)? {
+The {photos in U8String $answer} (List of Photo)? {
   (json value of answer) match [
     $failed {nothing because "the page says that it is another answer"},
     $succeeded {

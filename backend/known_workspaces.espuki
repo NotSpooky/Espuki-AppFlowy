@@ -8,14 +8,14 @@ import "optionals" only [{_ has a value}, {_ or _}].
 
 import "identifiers.espuki" only [{first workspace}, WorkspaceId].
 
-core {Char $letter is a control sign} Boolean {
+The {Char $letter is a control sign} Boolean {
   ((NaturalNumber of letter) less than 32) or ((NaturalNumber of letter) equals 127)
 }.
 
 # The folder where a person has a workspace, from the root of the system, so it is the same wherever the app starts. No path
 # has a control sign, such as the letter 0.
 U8String made by [
-  core {data folder at U8String $path} DataFolder? {
+  The {data folder at U8String $path} DataFolder? {
     ((path starts with "/") and (not (((List of Char) of path) any {_ is a control sign}))) match [$true {DataFolder of path}, $false {nothing}]
   }
 ] → DataFolder.
@@ -43,7 +43,7 @@ Struct [
 ] → KnownWorkspaces.
 
 # The list of a person who has none yet: the workspace of the folder of the app.
-core {only the workspace in DataFolder $folder} KnownWorkspaces {
+The {only the workspace in DataFolder $folder} KnownWorkspaces {
   KnownWorkspace [
     $id (first workspace),
     $name "",
@@ -55,7 +55,7 @@ core {only the workspace in DataFolder $folder} KnownWorkspaces {
 }.
 
 # A folder that was in another one, after that one moved.
-core {DataFolder $folder after DataFolder $before moved to DataFolder $after} DataFolder {
+The {DataFolder $folder after DataFolder $before moved to DataFolder $after} DataFolder {
   (folder is inside before) match [
     $false {folder},
     $true {
@@ -67,7 +67,7 @@ core {DataFolder $folder after DataFolder $before moved to DataFolder $after} Da
 
 # The list when its own folder is at a place: a person can move or rename the folder of the app, or bring it to another computer. The
 # workspaces inside it moved with it, and the ones in other places did not.
-core {KnownWorkspaces $known beside DataFolder $base} KnownWorkspaces {
+The {KnownWorkspaces $known beside DataFolder $base} KnownWorkspaces {
   known $base → before.
   (before equals base) match [
     $true {known},
@@ -81,19 +81,19 @@ core {KnownWorkspaces $known beside DataFolder $base} KnownWorkspaces {
   ]
 }.
 
-core {all of KnownWorkspaces $known} (List of KnownWorkspace) {[known $first] followed by (known $others)}.
+The {all of KnownWorkspaces $known} (List of KnownWorkspace) {[known $first] followed by (known $others)}.
 
 # The ones that a person sees.
-core {workspaces to show of KnownWorkspaces $known} (List of KnownWorkspace) {(all of known) keep {not ((known $deleted) contains (_ $id))}}.
+The {workspaces to show of KnownWorkspaces $known} (List of KnownWorkspace) {(all of known) keep {not ((known $deleted) contains (_ $id))}}.
 
-core {deleted ones of KnownWorkspaces $known} (List of KnownWorkspace) {(all of known) keep {(known $deleted) contains (_ $id)}}.
+The {deleted ones of KnownWorkspaces $known} (List of KnownWorkspace) {(all of known) keep {(known $deleted) contains (_ $id)}}.
 
-core {WorkspaceId $id of KnownWorkspaces $known} KnownWorkspace? {first of (all of known) where {(_ $id) equals id}}.
+The {WorkspaceId $id of KnownWorkspaces $known} KnownWorkspace? {first of (all of known) where {(_ $id) equals id}}.
 
 # The open one, or the first one when a file names one that is not there.
-core {open one of KnownWorkspaces $known} KnownWorkspace {((known $open) of known) or (known $first)}.
+The {open one of KnownWorkspaces $known} KnownWorkspace {((known $open) of known) or (known $first)}.
 
-core {KnownWorkspaces $known with KnownWorkspace $changed} KnownWorkspaces {
+The {KnownWorkspaces $known with KnownWorkspace $changed} KnownWorkspaces {
   {((_ $id) equals (changed $id)) match [$true {changed}, $false {_}]} → (Block [$input KnownWorkspace, $result KnownWorkspace]) replacing.
   known with [
     $first (replacing of (known $first)),
@@ -102,7 +102,7 @@ core {KnownWorkspaces $known with KnownWorkspace $changed} KnownWorkspaces {
 }.
 
 # A deleted one that opens again, because no other one can, is not deleted.
-core {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {
+The {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {
   ((id of known) has a value) match [
     $true {known with [$open id, $deleted ((known $deleted) without the id)]},
     $false {known}
@@ -111,7 +111,7 @@ core {KnownWorkspaces $known opening WorkspaceId $id} KnownWorkspaces {
 
 # The list after the person deletes one, whose files are still there. Another one opens in the place of the open one, and the
 # only one stays.
-core {KnownWorkspaces $known deleting WorkspaceId $id} KnownWorkspaces {
+The {KnownWorkspaces $known deleting WorkspaceId $id} KnownWorkspaces {
   (workspaces to show of known) keep {not ((_ $id) equals id)} → left.
   ((length of left) equals 0) or ((id of known) equals nothing) → stays.
   stays match [
@@ -124,7 +124,7 @@ core {KnownWorkspaces $known deleting WorkspaceId $id} KnownWorkspaces {
 }.
 
 # The list after the files of a deleted one are gone. The first one of the others takes the place of the first one.
-core {KnownWorkspaces $known after the end of WorkspaceId $id} KnownWorkspaces {
+The {KnownWorkspaces $known after the end of WorkspaceId $id} KnownWorkspaces {
   (all of known) keep {not ((_ $id) equals id)} → left.
   ((length of left) equals 0) match [
     $true {known},
@@ -138,17 +138,17 @@ core {KnownWorkspaces $known after the end of WorkspaceId $id} KnownWorkspaces {
   ]
 }.
 
-core {KnownWorkspaces $known and WorkspaceId $id in DataFolder $folder} KnownWorkspaces {
+The {KnownWorkspaces $known and WorkspaceId $id in DataFolder $folder} KnownWorkspaces {
   KnownWorkspace [$id id, $name "", $icon nothing, $folder folder, $hasStarted false] → added.
   known with [$others ((known $others) followed by [added]), $open id]
 }.
 
-core {KnownWorkspaces $known renaming WorkspaceId $id to U8String $name} KnownWorkspaces {(id of known) match [$none {known}, $some {known with (_ with [$name name])}]}.
+The {KnownWorkspaces $known renaming WorkspaceId $id to U8String $name} KnownWorkspaces {(id of known) match [$none {known}, $some {known with (_ with [$name name])}]}.
 
-core {KnownWorkspaces $known giving the open one the icon U8String? $icon} KnownWorkspaces {known with ((open one of known) with [$icon icon])}.
+The {KnownWorkspaces $known giving the open one the icon U8String? $icon} KnownWorkspaces {known with ((open one of known) with [$icon icon])}.
 
 # The list without one of them, whose files stay. The first one and the open one stay in the list.
-core {KnownWorkspaces $known without WorkspaceId $id} KnownWorkspaces {
+The {KnownWorkspaces $known without WorkspaceId $id} KnownWorkspaces {
   ((known $open) equals id) match [
     $true {known},
     $false {known with [$others ((known $others) keep {not ((_ $id) equals id)})]}
@@ -156,9 +156,9 @@ core {KnownWorkspaces $known without WorkspaceId $id} KnownWorkspaces {
 }.
 
 # The list after the open workspace started or went to another folder.
-core {KnownWorkspaces $known with its open one in DataFolder $folder} KnownWorkspaces {known with ((open one of known) with [$folder folder, $hasStarted true])}.
+The {KnownWorkspaces $known with its open one in DataFolder $folder} KnownWorkspaces {known with ((open one of known) with [$folder folder, $hasStarted true])}.
 
-core {workspace of KnownWorkspaces $known in DataFolder $folder} KnownWorkspace? {first of (all of known) where {(_ $folder) equals folder}}.
+The {workspace of KnownWorkspaces $known in DataFolder $folder} KnownWorkspace? {first of (all of known) where {(_ $folder) equals folder}}.
 
 # --- A folder that a person writes ---
 
@@ -166,7 +166,7 @@ core {workspace of KnownWorkspaces $known in DataFolder $folder} KnownWorkspace?
 # inside the folder that the files leave. Or the system has no dialog to choose one.
 Sum [$notWhole Nothing, $unclear Nothing, $inside Nothing, $noDialog Nothing] → FolderProblem.
 
-core {folder written as U8String $text} (Result of DataFolder or FolderProblem) {
+The {folder written as U8String $text} (Result of DataFolder or FolderProblem) {
   text split by "/" → names.
   # A `/` at the end means nothing.
   ((names at ((length of names) minus 1)!) equals "") match [$true {names without last 1}, $false {names}] → steps.
@@ -184,7 +184,7 @@ core {folder written as U8String $text} (Result of DataFolder or FolderProblem) 
   ]
 }.
 
-core {DataFolder $folder is inside DataFolder $other} Boolean {
+The {DataFolder $folder is inside DataFolder $other} Boolean {
   (U8String of other) split by "/" → outer.
   first (length of outer) of ((U8String of folder) split by "/"); _ equals outer
 }.

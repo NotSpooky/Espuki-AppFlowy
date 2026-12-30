@@ -35,9 +35,9 @@ import "../../backend/block_actions.espuki" only [{copies of _ with _}].
 
 Struct [$depth NaturalNumber, $block BlockId, $word U8String, $text U8String] → Line.
 
-core {test names} Names {names from "0123456789abcdef"}.
+The {test names} Names {names from "0123456789abcdef"}.
 
-core {line NaturalNumber $place with U8String $written} Line {
+The {line NaturalNumber $place with U8String $written} Line {
   (List of Char) of written → letters.
   length of (letters without first (length of (letters taken while {_ is a space}))) → rest.
   ((length of letters) minus rest)! → margin.
@@ -53,13 +53,13 @@ core {line NaturalNumber $place with U8String $written} Line {
   ]
 }.
 
-core {spaces at the start of (List of Char) $letters} (List of Char) {
+The {spaces at the start of (List of Char) $letters} (List of Char) {
   (first of ((letters numbered) keep {not ((_ $item) equals " ")})) match [$none {letters}, $some {first (_ $index) of letters}]
 }.
 
-core {level in U8String $digit} HeadingLevel? {(Integer from digit) match [$none {nothing}, $some {(HeadingLevel of _)!}]}.
+The {level in U8String $digit} HeadingLevel? {(Integer from digit) match [$none {nothing}, $some {(HeadingLevel of _)!}]}.
 
-core {content for Line $line with U8String $text} BlockContent {
+The {content for Line $line with U8String $text} BlockContent {
   ((line $word) split by ":") at 0 → word.
   look after the word (line $word) → look.
   # Only the text of a block has lines.
@@ -74,7 +74,7 @@ core {content for Line $line with U8String $text} BlockContent {
   ]
 }.
 
-core {written content for the word U8String $word with U8String $text} BlockContent {
+The {written content for the word U8String $word with U8String $text} BlockContent {
   (List of Char) of word → letters.
   U8String of (letters without first 1) → rest.
   ([
@@ -116,11 +116,11 @@ core {written content for the word U8String $word with U8String $text} BlockCont
   ]
 }.
 
-core {without signs U8String $text} U8String {
+The {without signs U8String $text} U8String {
   (List of Char) of text; keep {not (["|", "«", "»"] contains (U8String of ((List of Char) of [_])))}; U8String of _
 }.
 
-core {trees of (List of Line) $lines} (List of BlockTree) {
+The {trees of (List of Line) $lines} (List of BlockTree) {
   (first of lines) match [
     $none {[]},
     $some {
@@ -139,7 +139,7 @@ core {trees of (List of Line) $lines} (List of BlockTree) {
 }.
 
 # Where a sign is in the texts.
-core {place of Char $sign in (List of Line) $lines} Position? {
+The {place of Char $sign in (List of Line) $lines} Position? {
   (first of (lines keep {((List of Char) of (_ $text)) contains sign})) match [
     $none {nothing},
     $some {
@@ -153,7 +153,7 @@ core {place of Char $sign in (List of Line) $lines} Position? {
   ]
 }.
 
-core {draft U8String $written} Draft {
+The {draft U8String $written} Draft {
   ((written split by "\n") numbered) map {line (_ $index) with (_ $item)} → lines.
   (document of (trees of lines))! → document.
   (place of "|" in lines) match [
@@ -170,7 +170,7 @@ core {draft U8String $written} Draft {
 
 # --- Back to a text ---
 
-core {signs of TextStyle $style} (List of U8String) {
+The {signs of TextStyle $style} (List of U8String) {
   [
     "b" when (style $bold),
     "i" when (style $italic),
@@ -198,13 +198,13 @@ core {signs of TextStyle $style} (List of U8String) {
   ] keep {not (_ equals "")}
 }.
 
-core {U8String $sign when Boolean $isOn} U8String {isOn match [$true {sign}, $false {""}]}.
+The {U8String $sign when Boolean $isOn} U8String {isOn match [$true {sign}, $false {""}]}.
 
-core {name of color TextColor $color} U8String {word of color}.
+The {name of color TextColor $color} U8String {word of color}.
 
-core {name of background BackgroundColor $color} U8String {word of color}.
+The {name of background BackgroundColor $color} U8String {word of color}.
 
-core {TextRun $run as signs} U8String {
+The {TextRun $run as signs} U8String {
   signs of (run $style) → signs.
   ((length of signs) equals 0) match [
     $true {run $text},
@@ -212,11 +212,11 @@ core {TextRun $run as signs} U8String {
   ]
 }.
 
-core {RichText $text as signs} U8String {(text $runs) map {_ as signs}; separated by ""}.
+The {RichText $text as signs} U8String {(text $runs) map {_ as signs}; separated by ""}.
 
-core {level word HeadingLevel? $level} U8String {level match [$none {""}, $some {U8String of (Integer of _)}]}.
+The {level word HeadingLevel? $level} U8String {level match [$none {""}, $some {U8String of (Integer of _)}]}.
 
-core {word of TextKind $kind} U8String {
+The {word of TextKind $kind} U8String {
   kind match [
     $paragraph {"p"},
     $heading {"h" joined with (level word _)},
@@ -231,7 +231,7 @@ core {word of TextKind $kind} U8String {
 }.
 
 # The text of a block with the signs of the selection.
-core {RichText $text of BlockId $block with Selection? $selection} U8String {
+The {RichText $text of BlockId $block with Selection? $selection} U8String {
   selection match [
     $none {text as signs},
     $some {
@@ -292,7 +292,7 @@ core {RichText $text of BlockId $block with Selection? $selection} U8String {
   ]
 }.
 
-core {
+The {
   lines of (List of BlockTree) $trees after U8String $margin with Selection? $selection
 } (List of U8String) {
   flattened (trees map {
@@ -312,10 +312,10 @@ core {
   })
 }.
 
-core {outline of Draft $draft} U8String {
+The {outline of Draft $draft} U8String {
   (lines of (trees of (draft $document)) after "" with (draft $selection)) separated by "\n"
 }.
 
-core {(List of BlockTree) $trees as an outline} U8String {
+The {(List of BlockTree) $trees as an outline} U8String {
   outline of (draft of (document of ((copies of trees with (test names)) $trees))! with nothing and (test names))
 }.

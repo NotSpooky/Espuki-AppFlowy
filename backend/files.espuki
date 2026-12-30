@@ -36,21 +36,21 @@ import "streams" only [
   {write _ to _}
 ].
 
-core {file system} CLibrary {
+The {file system} CLibrary {
   CLibrary [$name "c", $headers ["stdio.h", "unistd.h", "sys/stat.h", "sys/file.h"]]
 }.
 
 # The name of a file inside the folder, which only code of the app makes.
 Struct [$folder DataFolder, $name U8String] → KeptFile.
 
-core {path of KeptFile $file} U8String {[U8String of (file $folder), file $name] separated by "/"}.
+The {path of KeptFile $file} U8String {[U8String of (file $folder), file $name] separated by "/"}.
 
 # --- Reading ---
 
 # What is in a file: nothing when it does not exist, a text, or why the app cannot read it.
 Sum [$missing Nothing, $text U8String, $problem U8String] → FileContent.
 
-core {content SystemError $problem} FileContent {
+The {content SystemError $problem} FileContent {
   (problem says that it is not there) match [
     $true {FileContent [$missing nothing]},
     $false {FileContent [$problem (message of problem)]}
@@ -58,30 +58,30 @@ core {content SystemError $problem} FileContent {
 }.
 
 # Whether a file or a program is not there: 2 is ENOENT.
-core {SystemError $problem says that it is not there} Boolean {(problem $code) match [$none {false}, $some {_ equals 2}]}.
+The {SystemError $problem says that it is not there} Boolean {(problem $code) match [$none {false}, $some {_ equals 2}]}.
 
-core {content (byte list) $bytes} FileContent {
+The {content (byte list) $bytes} FileContent {
   (text from bytes) match [
     $some {FileContent [$text _]},
     $none {FileContent [$problem "The file does not have text in UTF-8."]}
   ]
 }.
 
-core {file path KeptFile $file} FilePath {FilePath of (path of file)}.
+The {file path KeptFile $file} FilePath {FilePath of (path of file)}.
 
-core {content (Result of (byte list) or SystemError) $read} FileContent {read match [$failed {content _}, $succeeded {content _}]}.
+The {content (Result of (byte list) or SystemError) $read} FileContent {read match [$failed {content _}, $succeeded {content _}]}.
 
-shell {content of KeptFile $file} FileContent {content (all the bytes of file)}.
+To {content of KeptFile $file} FileContent {content (all the bytes of file)}.
 
 # The names of the files in a folder of the app that this app did not make are of no interest, so there is no list of
 # files: the workspace knows its pages.
 
 # --- Calls of the system ---
 
-core {number (integer32) $given} (Result of integer32) {[$succeeded given]}.
+The {number (integer32) $given} (Result of integer32) {[$succeeded given]}.
 
 # The permissions 0700: only the person can read the folder.
-core {private folder} natural32 {448}.
+The {private folder} natural32 {448}.
 
 input {made folder U8String $path} (Result of (integer32)) {
   number (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving integer32)
@@ -99,13 +99,13 @@ input {descriptor of FileHandle $file} (Result of (integer32)) {number (call "fi
 input {ended handle FileHandle $file} (Result of (integer32)) {number (call "fclose" of (file system) with [file] giving integer32)}.
 
 # 6 is LOCK_EX with LOCK_NB: the lock is for one program, and the call does not wait for another one.
-core {one program without waiting} integer32 {6}.
+The {one program without waiting} integer32 {6}.
 
 input {locked (integer32) $descriptor} (Result of integer32) {
   number (call "flock" of (file system) with [descriptor, one program without waiting] giving integer32)
 }.
 
-core {(Result of integer32) $result is success} Boolean {
+The {(Result of integer32) $result is success} Boolean {
   result match [
     $failed {false because "the question is only whether it succeeded"},
     $succeeded {_ equals 0}
@@ -114,39 +114,39 @@ core {(Result of integer32) $result is success} Boolean {
 
 # --- Writing ---
 
-core {saved} (Result of Nothing or U8String) {[$succeeded nothing]}.
+The {saved} (Result of Nothing or U8String) {[$succeeded nothing]}.
 
 # A result with the problem in words, as the person gets it.
-core {(Result of (Type $value) or SystemError) $result in words} (Result of value or U8String) {result match [$failed {[$failed (message of _)]}, $succeeded {[$succeeded _]}]}.
+The {(Result of (Type $value) or SystemError) $result in words} (Result of value or U8String) {result match [$failed {[$failed (message of _)]}, $succeeded {[$succeeded _]}]}.
 
-core {(Result of (Type $value)) $result in words} (Result of value or U8String) {result match [$failed {[$failed (_ $message)]}, $succeeded {[$succeeded _]}]}.
+The {(Result of (Type $value)) $result in words} (Result of value or U8String) {result match [$failed {[$failed (_ $message)]}, $succeeded {[$succeeded _]}]}.
 
-core {refusal to U8String $action KeptFile $file} (Result of Nothing or U8String) {
+The {refusal to U8String $action KeptFile $file} (Result of Nothing or U8String) {
   [
     $failed (["The system refused to ", action, " ", path of file, "."] separated by "")
   ]
 }.
 
-core {refusal to U8String $action KeptFile $file because U8String $reason} (Result of Nothing or U8String) {
+The {refusal to U8String $action KeptFile $file because U8String $reason} (Result of Nothing or U8String) {
   [
     $failed (["The system refused to ", action, " ", path of file, ": ", reason] separated by "")
   ]
 }.
 
-core {U8String $action of KeptFile $file after (Result of integer32) $answer} (Result of Nothing or U8String) {(answer is success) match [$true {saved}, $false {refusal to action file}]}.
+The {U8String $action of KeptFile $file after (Result of integer32) $answer} (Result of Nothing or U8String) {(answer is success) match [$true {saved}, $false {refusal to action file}]}.
 
 # Writes some text to a stream and closes it, also when the write fails.
-shell {put U8String $text in SystemStream $stream} (Result of Nothing or U8String) {put the bytes (utf8 bytes of text) in stream}.
+To {put U8String $text in SystemStream $stream} (Result of Nothing or U8String) {put the bytes (utf8 bytes of text) in stream}.
 
 # Writes some bytes to a stream and closes it, also when the write fails.
-shell {put the bytes (byte list) $bytes in SystemStream $stream} (Result of Nothing or U8String) {
+To {put the bytes (byte list) $bytes in SystemStream $stream} (Result of Nothing or U8String) {
   write bytes to stream → written.
   close stream → closed.
   (written and then closed) in words
 }.
 
 # A part of a file that is arriving. The first one starts it again.
-shell {receive (byte list) $bytes as the first Boolean $isFirst in KeptFile $file} (Result of Nothing or U8String) {
+To {receive (byte list) $bytes as the first Boolean $isFirst in KeptFile $file} (Result of Nothing or U8String) {
   isFirst match [
     $true {open file (file path file) to write},
     $false {open file (file path file) to append}
@@ -154,13 +154,13 @@ shell {receive (byte list) $bytes as the first Boolean $isFirst in KeptFile $fil
 }.
 
 # The whole of a new file, which is on the disk when this ends.
-shell {keep (byte list) $bytes in KeptFile $file} (Result of Nothing or U8String) {receive bytes as the first true in file; then {flush file}}.
+To {keep (byte list) $bytes in KeptFile $file} (Result of Nothing or U8String) {receive bytes as the first true in file; then {flush file}}.
 
 # A part of a file, and how many bytes the whole file has.
 Struct [$bytes (byte list), $size NaturalNumber] → FileRange.
 
 # `$end` and `$place` are what the system said about going to both places: 0 when it did.
-core {
+The {
   part of a file with (byte list) $bytes of Integer $size after the ways (integer32) $end and (integer32) $place
 } (Result of FileRange) {
   ((size less than 0) or (not ((end equals 0) and (place equals 0)))) match [
@@ -169,7 +169,7 @@ core {
   ]
 }.
 
-core {offset of NaturalNumber $start} Integer {(Integer of start)!}.
+The {offset of NaturalNumber $start} Integer {(Integer of start)!}.
 
 input {
   read NaturalNumber $count bytes at CAddress $memory from NaturalNumber $start of the open FileHandle $file
@@ -219,21 +219,21 @@ input {read NaturalNumber $count bytes of KeptFile $file from NaturalNumber $sta
 }.
 
 # Adds a line at the end of a file that exists.
-shell {add U8String $line to KeptFile $file} (Result of Nothing or U8String) {open file (file path file) to append; _ in words; then {put line in _}}.
+To {add U8String $line to KeptFile $file} (Result of Nothing or U8String) {open file (file path file) to append; _ in words; then {put line in _}}.
 
-core {new version of KeptFile $file} KeptFile {file with [$name ((file $name) joined with ".new")]}.
+The {new version of KeptFile $file} KeptFile {file with [$name ((file $name) joined with ".new")]}.
 
 # Makes an empty file, and never takes the place of one that is there (`x`).
-shell {create KeptFile $file} (Result of Nothing or U8String) {
+To {create KeptFile $file} (Result of Nothing or U8String) {
   file handle of (path of file) as "wxe"; match [
     $failed {refusal to "create" file because (_ $message)},
     $succeeded {"close" of file after (ended handle _)}
   ]
 }.
 
-core {error of SystemError $problem} ValidationError {ValidationError [$message (message of problem)]}.
+The {error of SystemError $problem} ValidationError {ValidationError [$message (message of problem)]}.
 
-core {existence in FileContent $refusal} (Result of Boolean) {
+The {existence in FileContent $refusal} (Result of Boolean) {
   refusal match [
     $missing {succeeded with false},
     $text {succeeded with true},
@@ -252,20 +252,20 @@ input {existence of KeptFile $file} (Result of Boolean) {
 }.
 
 # The permissions 0600: only the person can read the file.
-core {private file} natural32 {384}.
+The {private file} natural32 {384}.
 
 input {file made private U8String $path} (Result of integer32) {
   number (call "chmod" of (file system) with [bytes of terminated text path, private file] giving integer32)
 }.
 
 # Puts a secret in a new file, which nobody else can read, also before the secret is there.
-shell {keep the secret U8String $text in KeptFile $file} (Result of Nothing or U8String) {
+To {keep the secret U8String $text in KeptFile $file} (Result of Nothing or U8String) {
   hide text in error messages.
   forget file; then {create file}; then {"protect" of file after (file made private (path of file))}; then {keep (utf8 bytes of text) in file}
 }.
 
 # Waits until the disk has what is in a file, so that a computer that stops at once does not lose it.
-shell {flush KeptFile $file} (Result of Nothing or U8String) {
+To {flush KeptFile $file} (Result of Nothing or U8String) {
   open file (file path file) to read; _ in words; then {
     _ → opened.
     sync opened to the disk → synced.
@@ -275,37 +275,37 @@ shell {flush KeptFile $file} (Result of Nothing or U8String) {
 }.
 
 # Gives a file another name, as one step. It takes the place of a file with that name.
-shell {rename KeptFile $file to KeptFile $other} (Result of Nothing or U8String) {
+To {rename KeptFile $file to KeptFile $other} (Result of Nothing or U8String) {
   move file (file path file) over (file path other); then {sync the folder (folder of (file path other)) to the disk}; _ in words
 }.
 
 # Puts a text in a file in the place of what it has, as one step. The new file always has the same name, so one that a crash
 # leaves goes away with the next save. No other program writes there, since this one has the folder for itself.
-shell {save U8String $text in KeptFile $file} (Result of Nothing or U8String) {
+To {save U8String $text in KeptFile $file} (Result of Nothing or U8String) {
   (replace file (file path file) with text through (file path (new version of file))) in words
 }.
 
-core {deletion FileContent $refusal} (Result of Nothing or U8String) {refusal match [[$missing, $text] {saved}, $problem {[$failed _]}]}.
+The {deletion FileContent $refusal} (Result of Nothing or U8String) {refusal match [[$missing, $text] {saved}, $problem {[$failed _]}]}.
 
 # Deletes a file. One that does not exist is what the caller wants.
-shell {forget KeptFile $file} (Result of Nothing or U8String) {
+To {forget KeptFile $file} (Result of Nothing or U8String) {
   delete file (file path file); match [$succeeded {saved}, $failed {deletion (content _)}]
 }.
 
-core {U8String $name inside DataFolder $folder} U8String {[U8String of folder, name] separated by "/"}.
+The {U8String $name inside DataFolder $folder} U8String {[U8String of folder, name] separated by "/"}.
 
-core {folders down to U8String $path} (List of U8String) {
+The {folders down to U8String $path} (List of U8String) {
   path split by "/" → names.
   (1 through (length of names)) map {(first _ of names) separated by "/"}; keep {not (["", ".", ".."] contains _)}
 }.
 
 # Makes some folders. The system refuses the ones that exist, and the first save says when one is really missing.
-shell {make the folders (List of U8String) $folders} Nothing {
+To {make the folders (List of U8String) $folders} Nothing {
   for each of folders do {made folder _; match [$failed {throw (_ $message)}, $succeeded {nothing}]}
 }.
 
 # Deletes a folder without anything in it. The system refuses one that has something, and a link, and those stay.
-shell {delete the empty folder KeptFile $place} Nothing {
+To {delete the empty folder KeptFile $place} Nothing {
   removed (path of place); match [$failed {throw (_ $message)}, $succeeded {nothing}]
 }.
 
@@ -317,21 +317,21 @@ input {removed U8String $path} (Result of integer32) {
 # programs never write the same files.
 Sum [$ours Nothing, $taken Nothing, $refused U8String] → Claim.
 
-core {claim (Result of integer32) $result} Claim {
+The {claim (Result of integer32) $result} Claim {
   (result is success) match [$true {Claim [$ours nothing]}, $false {Claim [$taken nothing]}]
 }.
 
-core {refused claim U8String $problem} Claim {Claim [$refused problem]}.
+The {refused claim U8String $problem} Claim {Claim [$refused problem]}.
 
 # Makes the folders of a workspace, where they are not there yet.
-shell {get DataFolder $folder ready} Nothing {
+To {get DataFolder $folder ready} Nothing {
   make the folders (folders down to ("pages" inside folder)).
   make the folders (folders down to ("rows" inside folder)).
   make the folders (folders down to ("files" inside folder)).
 }.
 
 # Gets the folder ready and claims it.
-shell {claim the folder DataFolder $folder} Claim {
+To {claim the folder DataFolder $folder} Claim {
   get folder ready.
   # A program that this one starts does not keep the lock (`e`).
   file handle of ("lock" inside folder) as "ae"; match [
@@ -342,10 +342,10 @@ shell {claim the folder DataFolder $folder} Claim {
   ]
 }.
 
-core {line for the terminal U8String $line} TerminalText {TerminalText of line}.
+The {line for the terminal U8String $line} TerminalText {TerminalText of line}.
 
 # Says something to who started the app. The standard output has the messages for the window.
-shell {tell the terminal U8String $line} Nothing {
+To {tell the terminal U8String $line} Nothing {
   # Without a terminal there is nobody to tell.
   print (line for the terminal line) to the standard error; match [
     $failed {nothing because "without a terminal there is nobody to tell"},

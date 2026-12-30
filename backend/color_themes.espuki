@@ -22,7 +22,7 @@ import "texts" only [{trimmed _}].
 
 # The name that the files have before `.light.json` and `.dark.json`.
 U8String made by [
-  core {theme named U8String $text} ThemeName? {
+  The {theme named U8String $text} ThemeName? {
     ((List of Char) of text) keep {(NaturalNumber of _) at least 32} → printed.
     trimmed (U8String of (first 40 of ((List of Char) of (trimmed (U8String of printed))))) → name.
     (name equals "") match [$true {nothing}, $false {ThemeName of name}]
@@ -56,7 +56,7 @@ Struct [$name ThemeName, $light ThemeColors, $dark ThemeColors] → OwnTheme.
 Struct [$name U8String, $text U8String] → ThemeFile.
 
 # In bytes, for each of both files.
-core {largest file of a theme} NaturalNumber {65536}.
+The {largest file of a theme} NaturalNumber {65536}.
 
 # What `ui/theme.js` needs to read both files, and what it sends: the files, or the name of one that is too large or that the
 # browser cannot read as a text.
@@ -76,28 +76,28 @@ Sum [
   $color (Struct [$file U8String, $name U8String])
 ] → ThemeProblem.
 
-core {Type $value or a theme problem} Type {Sum [$read value, $refused ThemeProblem]}.
+The {Type $value or a theme problem} Type {Sum [$read value, $refused ThemeProblem]}.
 
 # --- Colors ---
 
 # Red, green and blue.
 Struct [$red (encoded byte), $green (encoded byte), $blue (encoded byte)] → Paint.
 
-core {white} Paint {Paint [$red 255, $green 255, $blue 255]}.
+The {white} Paint {Paint [$red 255, $green 255, $blue 255]}.
 
-core {black} Paint {Paint [$red 0, $green 0, $blue 0]}.
+The {black} Paint {Paint [$red 0, $green 0, $blue 0]}.
 
-core {written Paint $paint} OwnColor {
+The {written Paint $paint} OwnColor {
   (color from (["#", hexadecimal text of [paint $red, paint $green, paint $blue]] separated by ""))!
 }.
 
 # The part of a color that is another one, from 0 to 1.
-core {(encoded byte) $channel mixed with (encoded byte) $other for Float64 $part} (encoded byte) {
+The {(encoded byte) $channel mixed with (encoded byte) $other for Float64 $part} (encoded byte) {
   ((exact Float64 of (Integer of channel)) mul (1.0 sub part)) add ((exact Float64 of (Integer of other)) mul part) → sum.
   ((encoded byte) of (Integer of (rounded sum)!))!
 }.
 
-core {Paint $paint mixed with Paint $other for Float64 $part} Paint {
+The {Paint $paint mixed with Paint $other for Float64 $part} Paint {
   Paint [
     $red ((paint $red) mixed with (other $red) for part),
     $green ((paint $green) mixed with (other $green) for part),
@@ -105,7 +105,7 @@ core {Paint $paint mixed with Paint $other for Float64 $part} Paint {
   ]
 }.
 
-core {light of (encoded byte) $channel} Float64 {
+The {light of (encoded byte) $channel} Float64 {
   (exact Float64 of (Integer of channel)) div 255.0 → share.
   (share at most 0.04045) match [
     $true {share div 12.92},
@@ -115,29 +115,29 @@ core {light of (encoded byte) $channel} Float64 {
 
 # How much light a color gives, from 0 for black to 1 for white, and the contrast of two colors, as the guidelines of the web
 # define them (WCAG 2.2, 1.4.3).
-core {luminance of Paint $paint} Float64 {
+The {luminance of Paint $paint} Float64 {
   (((light of (paint $red)) mul 0.2126) add ((light of (paint $green)) mul 0.7152)) add ((light of (paint $blue)) mul 0.0722)
 }.
 
-core {contrast of Paint $one and Paint $other} Float64 {
+The {contrast of Paint $one and Paint $other} Float64 {
   luminance of one → first.
   luminance of other → second.
   ((larger of first and second) add 0.05) div ((smaller of first and second) add 0.05)
 }.
 
 # The closest color that is good enough, on the way to black or to white.
-core {
+The {
   Paint $paint moved to Paint $end until (Block [$input Paint, $result Boolean]) $isGood
 } Paint {
   (0 through 20) map {paint mixed with end for ((exact Float64 of _) div 20.0)}; first of _ where {isGood of _}; match [$none {end}, $some {_}]
 }.
 
 # Black or white, whichever a person reads better on a color.
-core {ink for Paint $paint} Paint {
+The {ink for Paint $paint} Paint {
   ((contrast of paint and (black)) less than (contrast of paint and (white))) match [$true {white}, $false {black}]
 }.
 
-core {Paint $paint can be read on (List of Paint) $backgrounds} Boolean {backgrounds all {(contrast of paint and _) at least 4.5}}.
+The {Paint $paint can be read on (List of Paint) $backgrounds} Boolean {backgrounds all {(contrast of paint and _) at least 4.5}}.
 
 # --- What the styles need ---
 
@@ -157,7 +157,7 @@ Struct [
 
 # A page has more colors for words and for backgrounds than a theme gives. They go with a page that is at least as light as
 # its darkest colored line, or as dark as its lightest one: 0.755 and 0.055 are the light of those.
-core {Paint $paint as a background for dark Boolean $isDark} Paint {
+The {Paint $paint as a background for dark Boolean $isDark} Paint {
   isDark match [
     $true {paint moved to (black) until {(luminance of _) at most 0.055}},
     $false {paint moved to (white) until {(luminance of _) at least 0.755}}
@@ -165,14 +165,14 @@ core {Paint $paint as a background for dark Boolean $isDark} Paint {
 }.
 
 # With these, the contrast with every one of those backgrounds is more than 4.5.
-core {Paint $paint as words for dark Boolean $isDark} Paint {
+The {Paint $paint as words for dark Boolean $isDark} Paint {
   isDark match [
     $true {paint moved to (white) until {(luminance of _) at least 0.445}},
     $false {paint moved to (black) until {(luminance of _) at most 0.125}}
   ]
 }.
 
-core {theme colors from GivenColors $given for dark Boolean $isDark} ThemeColors {
+The {theme colors from GivenColors $given for dark Boolean $isDark} ThemeColors {
   (given $surface) as a background for dark isDark → surface.
   given $primary → primary.
   # The part of a chosen thing that has the main color, as in the other themes of the app.
@@ -210,7 +210,7 @@ core {theme colors from GivenColors $given for dark Boolean $isDark} ThemeColors
 # --- Reading ---
 
 # A color of a file, such as `0xff00bcf0`, whose first two digits are how much it covers what is behind it.
-core {paint in U8String $text over Paint $behind} Paint? {
+The {paint in U8String $text over Paint $behind} Paint? {
   (List of Char) of text → letters.
   ((text starts with "0x") and ((length of letters) equals 10)) match [
     $false {nothing},
@@ -229,7 +229,7 @@ core {paint in U8String $text over Paint $behind} Paint? {
 
 # The names of the colors in a file, in the order of `GivenColors`, and the ones of the original for a file that does not have
 # them (`default_colorscheme.dart`), for light and for dark.
-core {names and usual colors} (List of (Struct [$name U8String, $light U8String, $dark U8String])) {
+The {names and usual colors} (List of (Struct [$name U8String, $light U8String, $dark U8String])) {
   [
     [$name "surface", $light "0xffffffff", $dark "0xff1a202c"],
     [$name "calendarWeekendBGColor", $light "0xfffbfbfc", $dark "0xff131720"],
@@ -244,7 +244,7 @@ core {names and usual colors} (List of (Struct [$name U8String, $light U8String,
   ]
 }.
 
-core {colors in ThemeFile $file for dark Boolean $isDark} (ThemeColors or a theme problem) {
+The {colors in ThemeFile $file for dark Boolean $isDark} (ThemeColors or a theme problem) {
   file $name → name.
   ((length of (utf8 bytes of (file $text))) greater than (largest file of a theme)) match [
     $true {[$refused (ThemeProblem [$large name])]},
@@ -304,7 +304,7 @@ core {colors in ThemeFile $file for dark Boolean $isDark} (ThemeColors or a them
 }.
 
 # The theme of two files, in any order: `Forest.light.json` and `Forest.dark.json`.
-core {theme in (List of ThemeFile) $files} (OwnTheme or a theme problem) {
+The {theme in (List of ThemeFile) $files} (OwnTheme or a theme problem) {
   first of files where {(_ $name) ends with ".light.json"} → lightFile.
   first of files where {(_ $name) ends with ".dark.json"} → darkFile.
   lightFile match [
@@ -328,7 +328,7 @@ core {theme in (List of ThemeFile) $files} (OwnTheme or a theme problem) {
   ]
 }.
 
-core {theme after ThemeMessage $message} (OwnTheme or a theme problem) {
+The {theme after ThemeMessage $message} (OwnTheme or a theme problem) {
   message match [
     $files {theme in _},
     $large {[$refused (ThemeProblem [$large _])]},

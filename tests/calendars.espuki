@@ -19,17 +19,17 @@ import "tools/sheet.espuki".
 
 import "tools/table_use.espuki".
 
-core {day U8String $text} Day {(day in text)!}.
+The {day U8String $text} Day {(day in text)!}.
 
-core {written Day $day} U8String {day as (DateFormat [$yearMonthDay nothing])}.
+The {written Day $day} U8String {day as (DateFormat [$yearMonthDay nothing])}.
 
-core {sunday} WeekStart {WeekStart [$sunday nothing]}.
+The {sunday} WeekStart {WeekStart [$sunday nothing]}.
 
-core {monday} WeekStart {WeekStart [$monday nothing]}.
+The {monday} WeekStart {WeekStart [$monday nothing]}.
 
 # --- The days of a month ---
 
-core {page of U8String $text from WeekStart $start} U8String {
+The {page of U8String $text from WeekStart $start} U8String {
   days around the month of (day text) in weeks from start → days.
   [
     written (days at 0),
@@ -38,7 +38,7 @@ core {page of U8String $text from WeekStart $start} U8String {
   ] separated by " "
 }.
 
-core {cases of months} (List of Case) {
+The {cases of months} (List of Case) {
   [
     it should "start on Sunday" giving (page of "2023/03/19" from (sunday)) as "2023/02/26 2023/04/01 35",
     it should "start on Monday" giving (page of "2023/03/19" from (monday)) as "2023/02/27 2023/04/02 35",
@@ -52,7 +52,7 @@ core {cases of months} (List of Case) {
 
 # --- The rows ---
 
-core {original calendar} Database {
+The {original calendar} Database {
   database with [
     TestField [$name "Name", $kind (FieldKind [$text nothing])],
     TestField [$name "Date", $kind (FieldKind [$date (test dates)])],
@@ -66,12 +66,12 @@ core {original calendar} Database {
   ]
 }.
 
-core {calendar start} TableEditor {
+The {calendar start} TableEditor {
   (grid of (original calendar)) then (TableAction [$laidOut (Layout [$calendar nothing])])
 }.
 
 # The days that have rows, each one with them, and then the rows without a day.
-core {calendar of (TableEditor) $editor} U8String {
+The {calendar of (TableEditor) $editor} U8String {
   (editor $arranged) $calendar → calendar.
   (entries of (calendar $days)) sorted by {Integer of (_ $key)}; map {
     [written (_ $key), (_ $value) in field 0 of (editor $database)] separated by " "
@@ -79,12 +79,12 @@ core {calendar of (TableEditor) $editor} U8String {
   days followed by [["-", (calendar $noDay) in field 0 of (editor $database)] separated by " "]; separated by " | "
 }.
 
-core {dropped NaturalNumber $row on U8String $text in (TableEditor) $editor} TableEditor {
+The {dropped NaturalNumber $row on U8String $text in (TableEditor) $editor} TableEditor {
   (editor then (TableAction [$dragged (Dragged [$row (row row)])])) then (TableAction [$droppedOnDay (day text)])
 }.
 
 # The first row with a time and an end three days later.
-core {timed} TableEditor {
+The {timed} TableEditor {
   CellPlace [$row (row 0), $field (field 1)] → place.
   ((calendar start) then (TableAction [
     $cell [
@@ -100,7 +100,7 @@ core {timed} TableEditor {
   ])
 }.
 
-core {cases of rows} (List of Case) {
+The {cases of rows} (List of Case) {
   [
     # calendar_get_events_test
     it should "have each row on its day" giving (calendar of (calendar start)) as "2023/03/04 B | 2023/03/06 A | 2023/03/13 D,E | 2023/03/19 C | - ",
@@ -124,15 +124,15 @@ core {cases of rows} (List of Case) {
   ]
 }.
 
-core {without dates} Database {
+The {without dates} Database {
   database with [TestField [$name "Name", $kind (FieldKind [$text nothing])]] and rows ["A", "B", "C"]
 }.
 
 # --- The months that a person sees ---
 
-core {shown in (TableEditor) $editor} U8String {[written (editor $month), written (editor $day)] separated by " "}.
+The {shown in (TableEditor) $editor} U8String {[written (editor $month), written (editor $day)] separated by " "}.
 
-core {cases of the page} (List of Case) {
+The {cases of the page} (List of Case) {
   [
     it should "start with the month of today" giving (shown in (calendar start)) as "2027/01/01 2027/01/15",
     it should "choose the first day of another month" giving (shown in ((calendar start) then (TableAction [$monthShown (day "2027/02/20")]))) as "2027/02/01 2027/02/01",
@@ -140,7 +140,7 @@ core {cases of the page} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   check (cases of months).
   check (cases of rows).
   check (cases of the page).

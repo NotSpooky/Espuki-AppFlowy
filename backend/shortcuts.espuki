@@ -54,13 +54,13 @@ import "rich_text.espuki" only [
 
 # --- At the start of a block ---
 
-core {U8String $symbol is only signs} Boolean {
+The {U8String $symbol is only signs} Boolean {
   (List of Char) of symbol → letters.
   (((length of letters) greater than 0) and ((length of letters) at most 6)) and (letters all {_ equals "#"})
 }.
 
 # The number of the items of a list before a block: the one that the next item would have, if there is a list there.
-core {next number after BlockId? $before in Draft $draft} ListNumber? {
+The {next number after BlockId? $before in Draft $draft} ListNumber? {
   before match [
     $none {nothing},
     $some {
@@ -85,7 +85,7 @@ core {next number after BlockId? $before in Draft $draft} ListNumber? {
   ]
 }.
 
-core {number in U8String $symbol} ListNumber? {
+The {number in U8String $symbol} ListNumber? {
   (List of Char) of symbol → letters.
   ((last of letters) equals (".")) match [
     $true {list number in (U8String of (letters without last 1))},
@@ -93,13 +93,13 @@ core {number in U8String $symbol} ListNumber? {
   ]
 }.
 
-core {TextKind $kind has the name of TextKind $other} Boolean {(name of kind) equals (name of other)}.
+The {TextKind $kind has the name of TextKind $other} Boolean {(name of kind) equals (name of other)}.
 
-core {name of TextKind $kind} Symbol {kind match {_ $name}}.
+The {name of TextKind $kind} Symbol {kind match {_ $name}}.
 
-core {toggle closed Boolean $isClosed with HeadingLevel? $level} TextKind {TextKind [$toggle (Toggle [$isClosed isClosed, $level level])]}.
+The {toggle closed Boolean $isClosed with HeadingLevel? $level} TextKind {TextKind [$toggle (Toggle [$isClosed isClosed, $level level])]}.
 
-core {(TextKind?) $kind unless the block BlockId $block of Draft $draft has it} TextKind? {
+The {(TextKind?) $kind unless the block BlockId $block of Draft $draft has it} TextKind? {
   kind match [
     $none {nothing},
     $some {
@@ -112,7 +112,7 @@ core {(TextKind?) $kind unless the block BlockId $block of Draft $draft has it} 
 Struct [$symbols (List of U8String), $kind TextKind] → Shortcut.
 
 # The kind that some signs and a space at the start of a block turn it into, if any.
-core {kind for U8String $symbol in BlockId $block of Draft $draft} TextKind? {
+The {kind for U8String $symbol in BlockId $block of Draft $draft} TextKind? {
   (kind of block in draft)! → now.
   level of kind now → level.
   (symbol is only signs) match [
@@ -146,10 +146,10 @@ core {kind for U8String $symbol in BlockId $block of Draft $draft} TextKind? {
   ]
 }.
 
-core {TextKind $kind is a quote} Boolean {kind equals (TextKind [$quote nothing])}.
+The {TextKind $kind is a quote} Boolean {kind equals (TextKind [$quote nothing])}.
 
 # A space after some signs at the start of a block.
-core {Draft $draft after a space at NaturalNumber $offset of BlockId $block} Draft {
+The {Draft $draft after a space at NaturalNumber $offset of BlockId $block} Draft {
   letters of ((written block in draft)! $text) → text.
   (kind for (letters of text from 0 until (offset minus 1)!) in block of draft) match [
     $none {draft},
@@ -166,7 +166,7 @@ core {Draft $draft after a space at NaturalNumber $offset of BlockId $block} Dra
 }.
 
 # Three signs alone in a block are a divider, with a paragraph after it. The second `-` has already become a dash.
-core {Draft $draft with a divider in the place of the text of BlockId $block} Draft {
+The {Draft $draft with a divider in the place of the text of BlockId $block} Draft {
   size of ((written block in draft)! $text) → count.
   draft writing (no text) in block at 0 in the place of count; _ turning block into paragraph → cut.
   (cut adding divider at (place of block in (cut $document))) $draft; _ with the caret at 0 of block
@@ -174,11 +174,11 @@ core {Draft $draft with a divider in the place of the text of BlockId $block} Dr
 
 # --- Inside a text ---
 
-core {positions of Char $sign in (List of Char) $letters} (List of NaturalNumber) {letters numbered; keep {(_ $item) equals sign}; map {_ $index}}.
+The {positions of Char $sign in (List of Char) $letters} (List of NaturalNumber) {letters numbered; keep {(_ $item) equals sign}; map {_ $index}}.
 
 # Puts a mark on the letters between two signs and takes the signs away. When all the letters have it already, they lose
 # it.
-core {
+The {
   Draft $draft marking BlockId $block with Mark $mark between NaturalNumber $first and NaturalNumber $last for signs of NaturalNumber $size
 } Draft {
   (written block in draft)! $text → text.
@@ -193,7 +193,7 @@ core {
 }.
 
 # The position after the last part of a text that is code, because a sign inside of it means nothing.
-core {end of the code in RichText $text} NaturalNumber {
+The {end of the code in RichText $text} NaturalNumber {
   ((text $runs) numbered) keep {((_ $item) $style) $code} → coded.
   (last of coded) match [
     $none {0},
@@ -202,7 +202,7 @@ core {end of the code in RichText $text} NaturalNumber {
 }.
 
 # One sign around some letters, as in `*this*`. The last sign is the letter before the offset.
-core {
+The {
   Draft $draft after one sign Char $sign for Mark $mark at NaturalNumber $offset of BlockId $block
 } Draft {
   (written block in draft)! $text → text.
@@ -225,7 +225,7 @@ core {
 }.
 
 # Two signs around some letters, as in `**this**`. The last two are the letters before the offset.
-core {
+The {
   Draft $draft after two signs Char $sign for Mark $mark at NaturalNumber $offset of BlockId $block
 } Draft {
   (List of Char) of (letters of (((written block in draft)! $text) until offset)) → letters.
@@ -240,7 +240,7 @@ core {
 }.
 
 # Two letters that become one, as `->`.
-core {
+The {
   Draft $draft with U8String $sign in the place of two letters at NaturalNumber $offset of BlockId $block
 } Draft {
   (written block in draft)! $text → text.
@@ -251,7 +251,7 @@ core {
 
 # A link in Markdown, `[text](address)`, whose last letter is the one before the offset. An address that is not safe stays
 # as text.
-core {Draft $draft after a link at NaturalNumber $offset of BlockId $block} Draft {
+The {Draft $draft after a link at NaturalNumber $offset of BlockId $block} Draft {
   letters of (((written block in draft)! $text) until offset) → letters.
   letters split by "](" → parts.
   (last of parts)! → address.
@@ -277,10 +277,10 @@ core {Draft $draft after a link at NaturalNumber $offset of BlockId $block} Draf
 
 # --- All of them ---
 
-core {signs that make a divider} (List of U8String) {["---", "—-", "***", "___"]}.
+The {signs that make a divider} (List of U8String) {["---", "—-", "***", "___"]}.
 
 # The draft after a person wrote a letter, whose end is at an offset of a block. Without a shortcut it is the same draft.
-core {
+The {
   Draft $draft after the letter Char $letter at NaturalNumber $offset of BlockId $block
 } Draft {
   (written block in draft) match [
@@ -317,14 +317,14 @@ core {
 }.
 
 # The letters that two signs become.
-core {letters for two signs} (Map [$key U8String, $value U8String]) {
+The {letters for two signs} (Map [$key U8String, $value U8String]) {
   (Map [$key U8String, $value U8String]) of [[$key "--", $value "—"], [$key "->", $value "→"], [$key "=>", $value "⇒"]]
 }.
 
 # What a sign does around some letters, alone and two times.
 Struct [$one Mark, $two Mark?] → MarksOfSign.
 
-core {marks for signs} (Map [$key U8String, $value MarksOfSign]) {
+The {marks for signs} (Map [$key U8String, $value MarksOfSign]) {
   Mark [$italic nothing] → italic.
   Mark [$bold nothing] → bold.
   Mark [$strikethrough nothing] → strikethrough.
@@ -336,7 +336,7 @@ core {marks for signs} (Map [$key U8String, $value MarksOfSign]) {
   ]
 }.
 
-core {
+The {
   Draft $draft after the sign U8String $sign with U8String $pair at NaturalNumber $offset of BlockId $block
 } Draft {
   ((letters for two signs) at pair) match [

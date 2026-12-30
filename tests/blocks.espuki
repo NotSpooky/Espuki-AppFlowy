@@ -30,7 +30,7 @@ import "texts" only [{_ with _ replaced by _}].
 # --- Tables ---
 
 # A table whose cells have the number of their row and column, as `0-1`, with the caret in one of them.
-core {
+The {
   table U8String $columns with NaturalNumber $rows rows and the caret in U8String $chosen
 } Draft {
   length of (columns split by " ") → count.
@@ -51,7 +51,7 @@ core {
 }.
 
 # A table with a line for each row, as `0-0 0-1`, and an empty cell as `.`.
-core {rows of Draft $draft} U8String {
+The {rows of Draft $draft} U8String {
   (outline of draft) split by "\n  row" → parts.
   (parts without first 1) map {
     _ split by "\n    cell" → cells.
@@ -60,23 +60,23 @@ core {rows of Draft $draft} U8String {
   ([parts at 0] followed by rows) separated by "\n"
 }.
 
-core {text of the line U8String $line} U8String {
+The {text of the line U8String $line} U8String {
   (((line split by "      p") without first 1) separated by "") with " " replaced by "" → text.
   (text equals "") match [$true {"."}, $false {text}]
 }.
 
-core {Draft $draft changing its table with TableChange $change} Draft {
+The {Draft $draft changing its table with TableChange $change} Draft {
   spot of (((draft $selection)! $focus) $block) in draft → spot.
   draft changing the table at spot! with change
 }.
 
-core {Draft $draft after (List of TableChange) $changes} U8String {
+The {Draft $draft after (List of TableChange) $changes} U8String {
   rows of (changes fold from draft {(_ $accumulated) changing its table with (_ $item)})
 }.
 
-core {yellow} BackgroundColor {BackgroundColor [$yellow nothing]}.
+The {yellow} BackgroundColor {BackgroundColor [$yellow nothing]}.
 
-core {row cases} (List of Case) {
+The {row cases} (List of Case) {
   table "160 160" with 2 rows and the caret in "0-0" → first.
   table "160 160" with 2 rows and the caret in "1-0" → second.
   TableChange [$rowColored (yellow)] → colored.
@@ -114,7 +114,7 @@ core {row cases} (List of Case) {
   ]
 }.
 
-core {column cases} (List of Case) {
+The {column cases} (List of Case) {
   table "100 150 200" with 1 rows and the caret in "0-0" → first.
   table "100 150 200" with 1 rows and the caret in "0-2" → last.
   TableChange [$columnColored (yellow)] → colored.
@@ -147,7 +147,7 @@ core {column cases} (List of Case) {
   ]
 }.
 
-core {key cases} (List of Case) {
+The {key cases} (List of Case) {
   table "160 160" with 2 rows and the caret in "0-1" → second.
   table "160 160" with 2 rows and the caret in "0-0" → first.
   draft "p Before\ntable 160\n  row\n    cell\n      p |\np After" → alone.
@@ -172,7 +172,7 @@ core {key cases} (List of Case) {
 
 # --- Columns of the page ---
 
-core {side U8String $name} Side {
+The {side U8String $name} Side {
   ([
     Side [$left nothing],
     Side [$right nothing],
@@ -183,19 +183,19 @@ core {side U8String $name} Side {
 }.
 
 # The blocks by their first letters, so that a case can name them.
-core {
+The {
   Draft $draft dropping U8String $moved at the side U8String $side of U8String $target
 } U8String {
   outline of (draft dropping (block moved in draft) at (side side) of (block target in draft))
 }.
 
-core {block U8String $text in Draft $draft} BlockId {
+The {block U8String $text in Draft $draft} BlockId {
   (first of (order of (draft $document)) where {
     (written _ in draft) match [$none {false}, $some {(letters of (_ $text)) equals text}]
   })!
 }.
 
-core {column drops} (List of Case) {
+The {column drops} (List of Case) {
   draft "columns\n  column 50\n    p One\n  column 50\n    p Two\n    p Three\np Four" → two.
   [
     # util.dart
@@ -209,7 +209,7 @@ core {column drops} (List of Case) {
   ]
 }.
 
-core {removing cases} (List of Case) {
+The {removing cases} (List of Case) {
   draft "columns\n  column 50\n    p One|\n  column 50\n    p Two" → two.
   draft "table 160\n  row\n    cell\n      p One|" → table.
   [
@@ -220,9 +220,9 @@ core {removing cases} (List of Case) {
 
 # --- The menu of `/` ---
 
-core {Draft $draft choosing at its caret (List of BlockTree) $trees} U8String {outline of (draft choosing trees at (((draft $selection)! $focus) $block))}.
+The {Draft $draft choosing at its caret (List of BlockTree) $trees} U8String {outline of (draft choosing trees at (((draft $selection)! $focus) $block))}.
 
-core {choice cases} (List of Case) {
+The {choice cases} (List of Case) {
   [new table with 2 rows of 2 cells] → table.
   "table 160 160\n  row\n    cell\n      p |\n    cell\n      p\n  row\n    cell\n      p\n    cell\n      p" → shown.
   [
@@ -235,7 +235,7 @@ core {choice cases} (List of Case) {
   ]
 }.
 
-core {look cases} (List of Case) {
+The {look cases} (List of Case) {
   [
     it should "keep the look of a block that turns into another kind" giving (outline of ((draft "p:yellow,center,rtl One|") making the selection (TextKind [$quote nothing]))) as "q:yellow,center,rtl One|",
     it should "give only the direction to the second part of a block" giving (outline of ((draft "p:yellow,center,rtl O|ne") with enter)) as "p:yellow,center,rtl O\np:rtl |ne"
@@ -243,7 +243,7 @@ core {look cases} (List of Case) {
 }.
 
 # The images of a gallery after some changes, by their addresses.
-core {images after (List of GalleryChange) $changes} U8String {
+The {images after (List of GalleryChange) $changes} U8String {
   ["a", "b", "c"] map {ImageSource [$address (link to (["https://", _, ".org"] separated by ""))!]} → images.
   changes fold from (Gallery [$images images, $isGrid false]) {(_ $accumulated) after (_ $item)} → gallery.
   (gallery $images) map {
@@ -255,7 +255,7 @@ core {images after (List of GalleryChange) $changes} U8String {
   }; separated by ""
 }.
 
-core {gallery cases} (List of Case) {
+The {gallery cases} (List of Case) {
   [
     it should "move an image before the one above it" giving (images after [GalleryChange [$shifted [$place 2, $isUp true]]]) as "acb",
     it should "move an image after the one below it" giving (images after [GalleryChange [$shifted [$place 0, $isUp false]]]) as "bac",
@@ -266,7 +266,7 @@ core {gallery cases} (List of Case) {
   ]
 }.
 
-shell {main} Nothing {
+To {main} Nothing {
   check (row cases).
   check (column cases).
   check (key cases).

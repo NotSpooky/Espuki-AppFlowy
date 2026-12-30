@@ -51,16 +51,16 @@ Sum [
 ] → BackgroundColor.
 
 # The name of a color, or the color itself for one of the person: `red` or `#a34afd`.
-core {word of TextColor $color} U8String {
+The {word of TextColor $color} U8String {
   ($own in color) match [$some {U8String of _}, $none {color match {U8String of (_ $name)}}]
 }.
 
-core {word of BackgroundColor $color} U8String {
+The {word of BackgroundColor $color} U8String {
   ($own in color) match [$some {U8String of _}, $none {color match {U8String of (_ $name)}}]
 }.
 
 # A background for the styles of the page, where each color with a name is another one in the dark (`ui/app.css`).
-core {css of BackgroundColor $color} U8String {
+The {css of BackgroundColor $color} U8String {
   ($own in color) match [
     $some {U8String of _},
     $none {["var(--back-", word of color, ")"] separated by ""}
@@ -78,24 +78,24 @@ Sum [
 ] → Mention.
 
 # The character that stands for a mention in a text. A person cannot write it.
-core {mention sign} U8String {"￼"}.
+The {mention sign} U8String {"￼"}.
 
 # The kinds of address that a link can have. Any other one, such as `javascript:`, could run code.
-core {link starts} (List of U8String) {["https://", "http://", "mailto:"]}.
+The {link starts} (List of U8String) {["https://", "http://", "mailto:"]}.
 
-core {Char $letter is a space} Boolean {[" ", "\n", "\t", "\r"] contains (U8String of ((List of Char) of [letter]))}.
+The {Char $letter is a space} Boolean {[" ", "\n", "\t", "\r"] contains (U8String of ((List of Char) of [letter]))}.
 
-core {U8String $address is safe for a link} Boolean {
+The {U8String $address is safe for a link} Boolean {
   (List of Char) of address → letters.
   ((link starts) any {address starts with _}) and (not (letters any {(_ less than "!") or (_ equals "\u{7f}")}))
 }.
 
 U8String made by [
   # A link to a page of the workspace, as `page:` and its name.
-  core {link to the page PageId $page} LinkAddress {LinkAddress of (["page:", U8String of page] separated by "")},
+  The {link to the page PageId $page} LinkAddress {LinkAddress of (["page:", U8String of page] separated by "")},
   # The address that a person wrote or that a document from outside has. One without its kind, such as `appflowy.com`, is
   # one of the web, as in the original.
-  core {link to U8String $address} LinkAddress? {
+  The {link to U8String $address} LinkAddress? {
     ((address is safe for a link) or ((page in the address address) has a value)) match [
       $true {LinkAddress of address},
       $false {
@@ -107,7 +107,7 @@ U8String made by [
   }
 ] → LinkAddress.
 
-core {web address in U8String $text} LinkAddress? {
+The {web address in U8String $text} LinkAddress? {
   (link to text) match [
     $none {nothing},
     $some {
@@ -118,7 +118,7 @@ core {web address in U8String $text} LinkAddress? {
   ]
 }.
 
-core {page in the address U8String $address} PageId? {
+The {page in the address U8String $address} PageId? {
   (address starts with "page:") match [
     $true {
       page identifier from (U8String of (((List of Char) of address) without first 5))
@@ -128,7 +128,7 @@ core {page in the address U8String $address} PageId? {
 }.
 
 # The address of a block: the one of its page or of its row, and then its name, as in `page:a-1#a-3` or `page:a-1/a-2#a-3`.
-core {address of BlockPlace $place} U8String {
+The {address of BlockPlace $place} U8String {
   [
     U8String of (link to the page (place $page)),
     (place $row) match [$none {""}, $some {["/", U8String of _] separated by ""}],
@@ -137,7 +137,7 @@ core {address of BlockPlace $place} U8String {
   ] separated by ""
 }.
 
-core {block in the address U8String $address} BlockPlace? {
+The {block in the address U8String $address} BlockPlace? {
   address split by "#" → parts.
   (parts at 0) split by "/" → holders.
   page in the address (holders at 0) → page.
@@ -150,7 +150,7 @@ core {block in the address U8String $address} BlockPlace? {
 }.
 
 # The mention that an address of this app stands for.
-core {mention in the address U8String $address} Mention? {
+The {mention in the address U8String $address} Mention? {
   (page in the address address) match [
     $some {Mention [$page _]},
     $none {
@@ -160,15 +160,15 @@ core {mention in the address U8String $address} Mention? {
 }.
 
 # The page that a link opens, or nothing for one of the internet.
-core {page of LinkAddress $link} PageId? {page in the address (U8String of link)}.
+The {page of LinkAddress $link} PageId? {page in the address (U8String of link)}.
 
 # Whether an address starts with its kind, as `javascript:`: it has a `:` before any `/`.
-core {U8String $address says its kind} Boolean {
+The {U8String $address says its kind} Boolean {
   first of ((List of Char) of address) where {(_ equals ":") or (_ equals "/")}; match [$none {false}, $some {_ equals ":"}]
 }.
 
 # Whether a text without `/` can be the name of a site: at least two parts between points.
-core {U8String $text looks like a host} Boolean {
+The {U8String $text looks like a host} Boolean {
   text split by "." → parts.
   ((length of parts) greater than 1) and (parts all {not (_ equals "")})
 }.
@@ -197,7 +197,7 @@ Sum [
   $code Nothing
 ] → Mark.
 
-core {TextStyle $style has Mark $mark} Boolean {
+The {TextStyle $style has Mark $mark} Boolean {
   mark match [
     $bold {style $bold},
     $italic {style $italic},
@@ -207,7 +207,7 @@ core {TextStyle $style has Mark $mark} Boolean {
   ]
 }.
 
-core {TextStyle $style with Mark $mark being Boolean $isOn} TextStyle {
+The {TextStyle $style with Mark $mark being Boolean $isOn} TextStyle {
   mark match [
     $bold {style with [$bold isOn]},
     $italic {style with [$italic isOn]},
@@ -217,7 +217,7 @@ core {TextStyle $style with Mark $mark being Boolean $isOn} TextStyle {
   ]
 }.
 
-core {plain style} TextStyle {
+The {plain style} TextStyle {
   TextStyle [
     $bold false,
     $italic false,
@@ -236,7 +236,7 @@ core {plain style} TextStyle {
 Struct [$text U8String, $style TextStyle] → TextRun.
 
 # The runs so far, and the one that is still growing.
-core {(List of TextRun) $runs and then TextRun $next} (List of TextRun) {
+The {(List of TextRun) $runs and then TextRun $next} (List of TextRun) {
   ((next $text) equals "") match [
     $true {runs},
     $false {
@@ -256,12 +256,12 @@ core {(List of TextRun) $runs and then TextRun $next} (List of TextRun) {
   ]
 }.
 
-core {letters of TextRun $run that stand for mentions Boolean $areWanted} U8String {
+The {letters of TextRun $run that stand for mentions Boolean $areWanted} U8String {
   U8String of (((List of Char) of (run $text)) keep {(_ equals "￼") equals areWanted})
 }.
 
 # A run whose sign for mentions names something, and whose other letters do not.
-core {TextRun $run without loose signs} TextRun {
+The {TextRun $run without loose signs} TextRun {
   ((run $style) $mention) match [
     $some {
       (letters of run that stand for mentions false) → others.
@@ -282,25 +282,25 @@ core {TextRun $run without loose signs} TextRun {
 # Two equal texts always have equal runs: none is empty, and two that follow each other have different styles. The sign of a
 # mention always names something.
 Struct [$runs (List of TextRun)] made by [
-  core {rich text of (List of TextRun) $runs} RichText {
+  The {rich text of (List of TextRun) $runs} RichText {
     RichText [
       $runs (runs fold from ((List of TextRun) of []) {(_ $accumulated) and then ((_ $item) without loose signs)})
     ]
   }
 ] → RichText.
 
-core {U8String $text styled as TextStyle $style} RichText {rich text of [TextRun [$text text, $style style]]}.
+The {U8String $text styled as TextStyle $style} RichText {rich text of [TextRun [$text text, $style style]]}.
 
-core {plain U8String $text} RichText {text styled as (plain style)}.
+The {plain U8String $text} RichText {text styled as (plain style)}.
 
-core {no text} RichText {rich text of []}.
+The {no text} RichText {rich text of []}.
 
 # A day with nothing else is only the day.
-core {naming NamedMoment $named} Mention {
+The {naming NamedMoment $named} Mention {
   (((named $time) equals nothing) and ((named $reminder) equals nothing)) match [$true {Mention [$day (named $day)]}, $false {Mention [$moment named]}]
 }.
 
-core {moment that Mention $mention names} NamedMoment? {
+The {moment that Mention $mention names} NamedMoment? {
   mention match [
     [$page, $block, $formula] {nothing},
     $day {NamedMoment [$day _, $time nothing, $reminder nothing]},
@@ -308,13 +308,13 @@ core {moment that Mention $mention names} NamedMoment? {
   ]
 }.
 
-core {mention of Mention $mention} RichText {(mention sign) styled as ((plain style) with [$mention mention])}.
+The {mention of Mention $mention} RichText {(mention sign) styled as ((plain style) with [$mention mention])}.
 
 # The formula that some letters are, when they are nothing else.
-core {formula in TextRun $run} U8String? {((run $style) $mention) match [$none {nothing}, $some {$formula in _}]}.
+The {formula in TextRun $run} U8String? {((run $style) $mention) match [$none {nothing}, $some {$formula in _}]}.
 
 # The formulas in a text, one for each sign.
-core {formulas in RichText $text} (List of U8String) {
+The {formulas in RichText $text} (List of U8String) {
   flattened ((text $runs) map {
     _ → run.
     (formula in run) match [
@@ -327,28 +327,28 @@ core {formulas in RichText $text} (List of U8String) {
   })
 }.
 
-core {letters of RichText $text} U8String {((text $runs) map {_ $text}) separated by ""}.
+The {letters of RichText $text} U8String {((text $runs) map {_ $text}) separated by ""}.
 
 # The letters with each formula in the place of its sign, as a person would write them.
-core {letters with the formulas of RichText $text} U8String {
+The {letters with the formulas of RichText $text} U8String {
   (text $runs) map {
     _ → run.
     (formula in run) match [$none {run $text}, $some {formulas in (rich text of [run]); separated by ""}]
   }; separated by ""
 }.
 
-core {size of RichText $text} NaturalNumber {size of the runs (text $runs)}.
+The {size of RichText $text} NaturalNumber {size of the runs (text $runs)}.
 
-core {size of the runs (List of TextRun) $runs} NaturalNumber {runs fold from 0 {((_ $accumulated) plus (length of ((_ $item) $text)))!}}.
+The {size of the runs (List of TextRun) $runs} NaturalNumber {runs fold from 0 {((_ $accumulated) plus (length of ((_ $item) $text)))!}}.
 
-core {RichText $text is empty} Boolean {(length of (text $runs)) equals 0}.
+The {RichText $text is empty} Boolean {(length of (text $runs)) equals 0}.
 
-core {RichText $first and RichText $second} RichText {rich text of ((first $runs) followed by (second $runs))}.
+The {RichText $first and RichText $second} RichText {rich text of ((first $runs) followed by (second $runs))}.
 
-core {letters of U8String $text from NaturalNumber $start until NaturalNumber $stop} U8String {U8String of (((List of Char) of text) from start until stop)}.
+The {letters of U8String $text from NaturalNumber $start until NaturalNumber $stop} U8String {U8String of (((List of Char) of text) from start until stop)}.
 
 # A position in a text, or the end of the text for one that is past it.
-core {NaturalNumber $position within RichText $text} NaturalNumber {
+The {NaturalNumber $position within RichText $text} NaturalNumber {
   size of text → end.
   (position less than end) match [$true {position}, $false {end}]
 }.
@@ -356,12 +356,12 @@ core {NaturalNumber $position within RichText $text} NaturalNumber {
 # The runs of a part of a text, while they are counted: the position of the next one and what is already there.
 Struct [$position NaturalNumber, $runs (List of TextRun)] → Cutting.
 
-core {least of NaturalNumber $first and NaturalNumber $second} NaturalNumber {(first less than second) match [$true {first}, $false {second}]}.
+The {least of NaturalNumber $first and NaturalNumber $second} NaturalNumber {(first less than second) match [$true {first}, $false {second}]}.
 
-core {greatest of NaturalNumber $first and NaturalNumber $second} NaturalNumber {(first greater than second) match [$true {first}, $false {second}]}.
+The {greatest of NaturalNumber $first and NaturalNumber $second} NaturalNumber {(first greater than second) match [$true {first}, $false {second}]}.
 
 # The part of a run that is between two positions, for a run that goes from one position to another.
-core {
+The {
   TextRun $run from NaturalNumber $first until NaturalNumber $last between NaturalNumber $start and NaturalNumber $stop
 } (List of TextRun) {
   ((first at least start) and (last at most stop)) match [
@@ -380,7 +380,7 @@ core {
 }.
 
 # The part of a text between two positions. A position past the end is the end.
-core {part of RichText $text from NaturalNumber $start until NaturalNumber $stop} RichText {
+The {part of RichText $text from NaturalNumber $start until NaturalNumber $stop} RichText {
   (text $runs) fold from (Cutting [$position 0, $runs []]) {
     _ → step.
     step $accumulated → cutting.
@@ -395,16 +395,16 @@ core {part of RichText $text from NaturalNumber $start until NaturalNumber $stop
   rich text of (cut $runs)
 }.
 
-core {RichText $text until NaturalNumber $stop} RichText {part of text from 0 until stop}.
+The {RichText $text until NaturalNumber $stop} RichText {part of text from 0 until stop}.
 
-core {RichText $text from NaturalNumber $start} RichText {part of text from start until (size of text)}.
+The {RichText $text from NaturalNumber $start} RichText {part of text from start until (size of text)}.
 
 # The text with another one in the place of `count` letters.
-core {
+The {
   RichText $text with RichText $added in the place of NaturalNumber $count letters at NaturalNumber $start
 } RichText {((text until start) and added) and (text from (start plus count)!)}.
 
-core {
+The {
   RichText $text with each style after (Block [$input TextStyle, $result TextStyle]) $change
 } RichText {
   rich text of ((text $runs) map {
@@ -413,13 +413,13 @@ core {
   })
 }.
 
-core {
+The {
   every style of RichText $text meets (Block [$input TextStyle, $result Boolean]) $condition
 } Boolean {(text $runs) all {condition of (_ $style)}}.
 
 # The style that a letter gets when a person writes it at a position, as in the original: the one of the letter before
 # it, or at the start of a text the one of the first letter, unless it is a link. Code and links only grow from the inside.
-core {style for writing in RichText $text at NaturalNumber $position} TextStyle {
+The {style for writing in RichText $text at NaturalNumber $position} TextStyle {
   first of (((text from position) $runs) map {_ $style}) → next.
   (position equals 0) match [
     $true {
@@ -447,4 +447,4 @@ core {style for writing in RichText $text at NaturalNumber $position} TextStyle 
   ]
 }.
 
-core {style of the letter NaturalNumber $place of RichText $text} TextStyle {(((part of text from place until (place plus 1)!) $runs) at 0) $style}.
+The {style of the letter NaturalNumber $place of RichText $text} TextStyle {(((part of text from place until (place plus 1)!) $runs) at 0) $style}.

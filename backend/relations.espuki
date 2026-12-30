@@ -34,29 +34,29 @@ Struct [$pages (Map [$key PageId, $value Database?])] → RelatedDatabases.
 # A database of the workspace that a field can link to.
 Struct [$page PageId, $name U8String] → NamedDatabase.
 
-core {no related databases} RelatedDatabases {RelatedDatabases [$pages []]}.
+The {no related databases} RelatedDatabases {RelatedDatabases [$pages []]}.
 
-core {RelatedDatabases $related with Database? $database of PageId $page} RelatedDatabases {related with [$pages ((related $pages) with page as database)]}.
+The {RelatedDatabases $related with Database? $database of PageId $page} RelatedDatabases {related with [$pages ((related $pages) with page as database)]}.
 
 # Whether the app tried to read the database of a page.
-core {PageId $page is known in RelatedDatabases $related} Boolean {((related $pages) at page) has a value}.
+The {PageId $page is known in RelatedDatabases $related} Boolean {((related $pages) at page) has a value}.
 
-core {database of PageId $page among RelatedDatabases $related} Database? {((related $pages) at page) match [$none {nothing}, $some {_}]}.
+The {database of PageId $page among RelatedDatabases $related} Database? {((related $pages) at page) match [$none {nothing}, $some {_}]}.
 
-core {page of the rows in Column $column} PageId? {($relation in column) match [$none {nothing}, $some {(_ $settings) $page}]}.
+The {page of the rows in Column $column} PageId? {($relation in column) match [$none {nothing}, $some {(_ $settings) $page}]}.
 
 # The database that a column links to, if the app has it.
-core {database for the links of Column $column among RelatedDatabases $related} Database? {
+The {database for the links of Column $column among RelatedDatabases $related} Database? {
   (page of the rows in column) match [$none {nothing}, $some {database of _ among related}]
 }.
 
 # The pages of the databases that a database needs.
-core {pages related to Database $database} (List of PageId) {
+The {pages related to Database $database} (List of PageId) {
   (entries of (database $fields)) map {page of the rows in ((_ $value) $column)}; values in _; _ once each
 }.
 
 # The database whose links to the rows of one page go to the ones of another page, for a copy that linked to itself.
-core {Database $database linking to PageId $next and not to PageId $before} Database {
+The {Database $database linking to PageId $next and not to PageId $before} Database {
   (database after all of (flattened ((entries of (database $fields)) map {
     _ → entry.
     kind of ((entry $value) $column) → kind.
@@ -80,17 +80,17 @@ core {Database $database linking to PageId $next and not to PageId $before} Data
 # --- Links ---
 
 # The rows that a cell links to and that are there, in the order in which the person chose them.
-core {linked rows of RowId $row in Column $column to Database $other} (List of RowId) {(($relation cell of row in column) or []) keep {(row _ of other) has a value}}.
+The {linked rows of RowId $row in Column $column to Database $other} (List of RowId) {(($relation cell of row in column) or []) keep {(row _ of other) has a value}}.
 
-core {title of RowId $row in Database $database} U8String {($text part of (cell of row and (database $primary) in database)) or ""}.
+The {title of RowId $row in Database $database} U8String {($text part of (cell of row and (database $primary) in database)) or ""}.
 
-core {shown title of RowId $row in Database $database} U8String {
+The {shown title of RowId $row in Database $database} U8String {
   title of row in database → title.
   (title equals "") match [$true {(english labels) $untitled}, $false {title}]
 }.
 
 # The cell after a press on a row of the other database, or the same one when that row is not there any more.
-core {
+The {
   cell of RowId $row in Column $column after pressing RowId $pressed of Database $other
 } Cell? {
   linked rows of row in column to other → before.
@@ -106,7 +106,7 @@ core {
 
 # Whether a rollup can gather the cells of a field. The ones that need a third database are left out, so nothing goes around
 # in circles.
-core {FieldKind $kind can be gathered} Boolean {
+The {FieldKind $kind can be gathered} Boolean {
   kind match [
     [$relation, $rollup] {false},
     [
@@ -126,19 +126,19 @@ core {FieldKind $kind can be gathered} Boolean {
   ]
 }.
 
-core {Calculation $calculation counts} Boolean {
+The {Calculation $calculation counts} Boolean {
   calculation match [
     [$count, $countEmpty, $countNonEmpty] {true},
     [$average, $max, $median, $min, $sum] {false}
   ]
 }.
 
-core {texts of (List of RowId) $rows in Column $column of Database $database} U8String {
+The {texts of (List of RowId) $rows in Column $column of Database $database} U8String {
   rows map {text of _ in column of database}; without the empty ones; separated by ", "
 }.
 
 # The column of a rollup: the numbers of its calculation, or the texts of the cells when it has none.
-core {
+The {
   column of RollupShape $shape for Database $database with RelatedDatabases $related
 } Column {
   empty column for (FieldKind [$text nothing]) → none.
@@ -170,7 +170,7 @@ core {
   ]
 }.
 
-core {titles in Column $column to Database? $other} Column {
+The {titles in Column $column to Database? $other} Column {
   empty column for (FieldKind [$text nothing]) → none.
   other match [
     $none {none},
@@ -185,7 +185,7 @@ core {titles in Column $column to Database? $other} Column {
 }.
 
 # The column that a person sees for a field that needs other databases, or nothing for the other fields.
-core {Column $column of Database $database seen with RelatedDatabases $related} Column? {
+The {Column $column of Database $database seen with RelatedDatabases $related} Column? {
   column match [
     $relation {titles in column to (database for the links of column among related)},
     $rollup {column of (_ $settings) for database with related},
@@ -207,7 +207,7 @@ core {Column $column of Database $database seen with RelatedDatabases $related} 
 }.
 
 # The database as a person sees it. Without such fields it is the same one.
-core {Database $database seen beside RelatedDatabases $related} Database {
+The {Database $database seen beside RelatedDatabases $related} Database {
   (database after all of (flattened ((entries of (database $fields)) map {
     _ → entry.
     entry $value → field.

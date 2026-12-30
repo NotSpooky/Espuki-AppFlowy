@@ -45,7 +45,7 @@ Sum [
 # workspace goes last, so that a computer that stops in the middle does not leave files that nothing names.
 Sum [$files Nothing, $rows Nothing, $pages Nothing, $top Nothing] → FolderPart.
 
-core {folder parts} (List of FolderPart) {
+The {folder parts} (List of FolderPart) {
   [
     FolderPart [$files nothing],
     FolderPart [$rows nothing],
@@ -54,22 +54,22 @@ core {folder parts} (List of FolderPart) {
   ]
 }.
 
-core {place of FolderPart $part} U8String {part match [$files {"files/"}, $rows {"rows/"}, $pages {"pages/"}, $top {""}]}.
+The {place of FolderPart $part} U8String {part match [$files {"files/"}, $rows {"rows/"}, $pages {"pages/"}, $top {""}]}.
 
-core {U8String $name without the end U8String $end} U8String? {
+The {U8String $name without the end U8String $end} U8String? {
   (List of Char) of name → letters.
   (List of Char) of end → last.
   ((last (length of last) of letters) equals last) match [$true {U8String of (letters without last (length of last))}, $false {nothing}]
 }.
 
-core {U8String $text has only (List of Char) $digits} Boolean {
+The {U8String $text has only (List of Char) $digits} Boolean {
   (List of Char) of text → letters.
   ((length of letters) greater than 0) and (letters all {digits contains _})
 }.
 
 # Whether a name is one that a run of the app gave: 16 random letters and some numbers (`identifiers.espuki`). The folder can also
 # have a `pages` of the person with a `notes.txt`.
-core {U8String $name was given by the app} Boolean {
+The {U8String $name was given by the app} Boolean {
   name split by "-" → parts.
   parts at 0 → origin.
   ((length of ((List of Char) of origin)) equals 16) and (origin has only ((List of Char) of "0123456789abcdef")) → isRandom.
@@ -77,7 +77,7 @@ core {U8String $name was given by the app} Boolean {
 }.
 
 # A file that the app could not read has another name, with the moment when that happened.
-core {U8String $name is a damaged file} Boolean {
+The {U8String $name is a damaged file} Boolean {
   (name without the end ".txt") match [
     $none {false},
     $some {
@@ -88,7 +88,7 @@ core {U8String $name is a damaged file} Boolean {
   ]
 }.
 
-core {U8String $listed is of the app in FolderPart $part} Boolean {
+The {U8String $listed is of the app in FolderPart $part} Boolean {
   # The new version of a file, which takes its place in one step.
   (listed without the end ".new") match [$none {listed}, $some {_}] → name.
   part match [
@@ -116,17 +116,17 @@ core {U8String $listed is of the app in FolderPart $part} Boolean {
 
 # The files in a listing of `ls -F`, which writes a sign after each name that is not one: `/` for a folder, `@` for a link, and
 # others for what only programs use. A `*` says that the system can run the file, as it says of every file on some disks.
-core {files listed in U8String $listed} (List of U8String) {(listed split by "\n") map {(_ without the end "*") or _}}.
+The {files listed in U8String $listed} (List of U8String) {(listed split by "\n") map {(_ without the end "*") or _}}.
 
 # The files of the app among the names of a folder, with the one of the workspace at the end.
-core {files of FolderPart $part in DataFolder $folder among U8String $listed} (List of KeptFile) {
+The {files of FolderPart $part in DataFolder $folder among U8String $listed} (List of KeptFile) {
   (files listed in listed) keep {_ is of the app in part} → names.
   (names keep {_ equals "workspace.txt"}) → last.
   ((names without the "workspace.txt") followed by last) map {KeptFile [$folder folder, $name ([place of part, _] separated by "")]}
 }.
 
 # The pages, or the files of the person, among the names of a folder, without the ones that the app has for its own work.
-core {number of FolderPart $part among U8String $listed} NaturalNumber {
+The {number of FolderPart $part among U8String $listed} NaturalNumber {
   (files listed in listed) keep {_ is of the app in part} → names.
   length of (names keep {
     not ((["changed.txt", "arriving"] contains _) or ((_ without the end ".new") has a value))
@@ -137,16 +137,16 @@ core {number of FolderPart $part among U8String $listed} NaturalNumber {
 
 # A part as the name of a file, so that a link in its place is only a link. The folder of the workspace itself has no name, which
 # gives a path that ends with `/`: that one can be a link that the person opened.
-core {FolderPart $part of DataFolder $folder} KeptFile {
+The {FolderPart $part of DataFolder $folder} KeptFile {
   part match [$files {"files"}, $rows {"rows"}, $pages {"pages"}, $top {""}] → name.
   KeptFile [$folder folder, $name name]
 }.
 
 # One name in a line, also the hidden ones, with the sign of what is not a file, and with `?` for what nobody can print. A link
 # in the place of a folder gives its own name and not what is there, unless the path ends with `/`.
-core {arguments to list KeptFile $place} (List of U8String) {["-1AFq", path of place]}.
+The {arguments to list KeptFile $place} (List of U8String) {["-1AFq", path of place]}.
 
-core {names in ProgramResult $listed} U8String? {
+The {names in ProgramResult $listed} U8String? {
   (listed $end) match [
     $exited {(_ equals 0) match [$true {listed $output}, $false {nothing}]},
     $stopped {nothing}
@@ -154,7 +154,7 @@ core {names in ProgramResult $listed} U8String? {
 }.
 
 # Why nobody knows the names in a folder, or that it is not there.
-core {
+The {
   refused ProgramResult $listed of a place that is there (Result of Boolean) $existence
 } (Result of (U8String?) or U8String) {
   existence match [
@@ -163,13 +163,13 @@ core {
   ]
 }.
 
-core {found U8String $names} (Result of (U8String?) or U8String) {[$succeeded names]}.
+The {found U8String $names} (Result of (U8String?) or U8String) {[$succeeded names]}.
 
-core {
+The {
   first problem of (Result of Nothing or U8String) $before and (Result of Nothing or U8String) $after
 } (Result of Nothing or U8String) {before match [$failed {before}, $succeeded {after}]}.
 
-shell {forget all of (List of KeptFile) $files} (Result of Nothing or U8String) {
+To {forget all of (List of KeptFile) $files} (Result of Nothing or U8String) {
   for each of files starting with (saved) do {
     _ → step.
     first problem of (step $accumulated) and (forget (step $item))
@@ -177,7 +177,7 @@ shell {forget all of (List of KeptFile) $files} (Result of Nothing or U8String) 
 }.
 
 # What is in a folder, or nothing when it is not there.
-shell {names in KeptFile $place} (Result of (U8String?) or U8String) {
+To {names in KeptFile $place} (Result of (U8String?) or U8String) {
   run (FilePath of "ls") with arguments (arguments to list place) and input ""; match [
     $failed {failed with (message of _)},
     $succeeded {
@@ -190,7 +190,7 @@ shell {names in KeptFile $place} (Result of (U8String?) or U8String) {
   ]
 }.
 
-shell {empty (List of FolderPart) $parts of DataFolder $folder} (Result of Nothing or U8String) {
+To {empty (List of FolderPart) $parts of DataFolder $folder} (Result of Nothing or U8String) {
   for each of parts starting with (nothing) until a failure of U8String do {
     _ $item → part.
     names in (part of folder); then {
@@ -207,7 +207,7 @@ shell {empty (List of FolderPart) $parts of DataFolder $folder} (Result of Nothi
   }
 }.
 
-core {deletion after (Result of Nothing or U8String) $emptied with U8String? $left} Deletion {
+The {deletion after (Result of Nothing or U8String) $emptied with U8String? $left} Deletion {
   emptied match [
     $failed {Deletion [$failed _]},
     $succeeded {
@@ -219,23 +219,23 @@ core {deletion after (Result of Nothing or U8String) $emptied with U8String? $le
   ]
 }.
 
-core {top part} FolderPart {FolderPart [$top nothing]}.
+The {top part} FolderPart {FolderPart [$top nothing]}.
 
-core {failed deletion U8String $problem} Deletion {Deletion [$failed problem]}.
+The {failed deletion U8String $problem} Deletion {Deletion [$failed problem]}.
 
-core {no folder} Deletion {Deletion [$away nothing]}.
+The {no folder} Deletion {Deletion [$away nothing]}.
 
-core {used by another program} Deletion {Deletion [$used nothing]}.
+The {used by another program} Deletion {Deletion [$used nothing]}.
 
-core {(U8String?) $names has something} Boolean {names has a value}.
+The {(U8String?) $names has something} Boolean {names has a value}.
 
-shell {delete the data in DataFolder $folder} Deletion {
+To {delete the data in DataFolder $folder} Deletion {
   empty (folder parts) of folder → emptied.
   names in ((top part) of folder); match [$failed {failed deletion _}, $succeeded {deletion after emptied with _}]
 }.
 
 # The folder of the app also has what the person prefers and the workspaces that the app made there, which stay.
-core {(List of U8String) $names that the app did not make} (List of U8String) {
+The {(List of U8String) $names that the app did not make} (List of U8String) {
   names keep {
     not ([
       "workspaces.txt",
@@ -250,15 +250,15 @@ core {(List of U8String) $names that the app did not make} (List of U8String) {
 
 # --- What goes away ---
 
-core {pages part} FolderPart {FolderPart [$pages nothing]}.
+The {pages part} FolderPart {FolderPart [$pages nothing]}.
 
-core {files part} FolderPart {FolderPart [$files nothing]}.
+The {files part} FolderPart {FolderPart [$files nothing]}.
 
-core {contents without a folder} WorkspaceContents {WorkspaceContents [$away nothing]}.
+The {contents without a folder} WorkspaceContents {WorkspaceContents [$away nothing]}.
 
-core {unknown contents U8String $problem} WorkspaceContents {WorkspaceContents [$unknown problem]}.
+The {unknown contents U8String $problem} WorkspaceContents {WorkspaceContents [$unknown problem]}.
 
-core {contents with U8String? $pages and U8String? $files} WorkspaceContents {
+The {contents with U8String? $pages and U8String? $files} WorkspaceContents {
   WorkspaceContents [
     $counted [
       $pages (number of (pages part) among (pages or "")),
@@ -267,7 +267,7 @@ core {contents with U8String? $pages and U8String? $files} WorkspaceContents {
   ]
 }.
 
-shell {contents of DataFolder $folder} WorkspaceContents {
+To {contents of DataFolder $folder} WorkspaceContents {
   names in ((top part) of folder); match [
     $failed {unknown contents _},
     $succeeded {

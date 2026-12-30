@@ -14,7 +14,7 @@ import "../../backend/rich_text.espuki" only [{word of _}, BackgroundColor, {lin
 
 import "texts" only [{_ with _ replaced by _}].
 
-core {alignments} (List of Alignment) {
+The {alignments} (List of Alignment) {
   [
     Alignment [$left nothing],
     Alignment [$center nothing],
@@ -22,11 +22,11 @@ core {alignments} (List of Alignment) {
   ]
 }.
 
-core {word of Alignment $alignment} U8String {alignment match {U8String of (_ $name)}}.
+The {word of Alignment $alignment} U8String {alignment match {U8String of (_ $name)}}.
 
-core {alignment in (List of U8String) $words} Alignment? {first of (alignments) where {words contains (word of _)}}.
+The {alignment in (List of U8String) $words} Alignment? {first of (alignments) where {words contains (word of _)}}.
 
-core {some backgrounds} (List of BackgroundColor) {
+The {some backgrounds} (List of BackgroundColor) {
   [
     BackgroundColor [$red nothing],
     BackgroundColor [$yellow nothing],
@@ -35,7 +35,7 @@ core {some backgrounds} (List of BackgroundColor) {
 }.
 
 # How something looks: the words after a `:`.
-core {look after the word U8String $word} BlockStyle {
+The {look after the word U8String $word} BlockStyle {
   (first of ((word split by ":") without first 1)) match [$none {[]}, $some {_ split by ","}] → (List of U8String) words.
   BlockStyle [
     $background (first of (some backgrounds) where {words contains (word of _)}),
@@ -44,7 +44,7 @@ core {look after the word U8String $word} BlockStyle {
   ]
 }.
 
-core {words for the look BlockStyle $look} U8String {
+The {words for the look BlockStyle $look} U8String {
   [
     (look $background) match [$none {""}, $some {word of _}],
     (look $alignment) match [$none {""}, $some {word of _}],
@@ -53,13 +53,13 @@ core {words for the look BlockStyle $look} U8String {
   ((length of words) equals 0) match [$true {""}, $false {":" joined with (words separated by ",")}]
 }.
 
-core {number in (List of U8String) $words} Integer? {
+The {number in (List of U8String) $words} Integer? {
   (first of (words where the word is a number)) match [$none {nothing}, $some {Integer from _}]
 }.
 
-core {(List of U8String) $words where the word is a number} (List of U8String) {words keep {(Integer from _) has a value}}.
+The {(List of U8String) $words where the word is a number} (List of U8String) {words keep {(Integer from _) has a value}}.
 
-core {picture in (List of U8String) $words} Picture {
+The {picture in (List of U8String) $words} Picture {
   words at 0 → place.
   Picture [
     $source ((file name from place) match [$some {ImageSource [$file _]}, $none {ImageSource [$address (link to place)!]}]),
@@ -73,7 +73,7 @@ Struct [
   $makes (Block [$input (List of U8String), $result BlockContent])
 ] → Maker.
 
-core {makers for the look BlockStyle $look} (List of Maker) {
+The {makers for the look BlockStyle $look} (List of Maker) {
   [
     Maker [$word "---", $makes {divider}],
     Maker [$word "formula", $makes {BlockContent [$formula (_ separated by " ")]}],
@@ -127,7 +127,7 @@ core {makers for the look BlockStyle $look} (List of Maker) {
   ]
 }.
 
-core {shape in (List of U8String) $words} TableShape {
+The {shape in (List of U8String) $words} TableShape {
   TableShape [
     $columns ((words where the width is a number) map {
       _ → word.
@@ -142,7 +142,7 @@ core {shape in (List of U8String) $words} TableShape {
   ]
 }.
 
-core {attachment in (List of U8String) $words} Attachment {
+The {attachment in (List of U8String) $words} Attachment {
   Attachment [
     $file (file name from (words at 0))!,
     $size (byte count of (NaturalNumber from (words at 1))!),
@@ -151,7 +151,7 @@ core {attachment in (List of U8String) $words} Attachment {
 }.
 
 # The address, whether it is a large one, an image, and the title, the description and the name of the site with `/` between them.
-core {bookmark in (List of U8String) $words} Bookmark {
+The {bookmark in (List of U8String) $words} Bookmark {
   words keep {(file name from _) has a value} → files.
   words without first 1; _ keep {not ((_ equals "large") or (files contains _))} → more.
   (more separated by " ") split by "/" → texts.
@@ -165,16 +165,16 @@ core {bookmark in (List of U8String) $words} Bookmark {
   ]
 }.
 
-core {
+The {
   content for the word U8String $word looking as BlockStyle $look with U8String $text
 } BlockContent? {
   (first of ((makers for the look look) keep {(_ $word) equals word})) match [$none {nothing}, $some {(_ $makes) of (text split by " ")}]
 }.
 
-core {(List of U8String) $words where the width is a number} (List of U8String) {words keep {(NaturalNumber from ((_ split by ":") at 0)) has a value}}.
+The {(List of U8String) $words where the width is a number} (List of U8String) {words keep {(NaturalNumber from ((_ split by ":") at 0)) has a value}}.
 
 # The words of a block without a text.
-core {words for BlockContent $content} U8String {
+The {words for BlockContent $content} U8String {
   content match [
     $written {""},
     $divider {"---"},
