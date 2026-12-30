@@ -267,7 +267,7 @@ function choose(field, files) {
 }
 
 // What a test does in a page. `show` puts it in front again after the test opened another one.
-function page(root, streams, own, show) {
+export function page(root, streams, own, show) {
   const { told, options } = own;
   // The elements for which a check gives true, or that have a class, as `.block`.
   const all = (check) => (typeof check === 'string' ? root.querySelectorAll(check) : findAll(root, (node) => node.localName !== undefined && check(node)));

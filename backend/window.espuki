@@ -1,10 +1,19 @@
-# The app in its window, with the state and the page that the browser has. The window (`src-tauri`) starts this program and
-# passes on the messages of `ui/main.js`: `open` when the page starts, and `page` for each message of `ui/client.js`.
+# The app in its window, with the state and the page that the browser has. This program and the window are one process (`src-tauri`), and
+# the requests come from `ui/main.js`: `open` when the page starts, and `page` for each message of `ui/client.js`.
 import "sites.espuki" only [{the internet}].
+
+import "files.espuki" only [{tell the terminal _}].
+
+import "desktop.espuki" only [
+  {answer the wishes in _ with folders from _ and messages by _},
+  DesktopAnswer,
+  DesktopMessage,
+  DesktopWish
+].
 
 import "finder.espuki" only [{find texts in _}, {folder of a search}].
 
-import "search_program.espuki" only [Home, {home of the app on _}].
+import "search_program.espuki" only [Home, {home of the app on _ with _}].
 
 import "app.espuki" only [{_ after _ with _ in _ on _}, {new queue of the owner}].
 
@@ -12,7 +21,9 @@ import "json" only [{json null}].
 
 import "page_view.espuki" only [{page of _}].
 
-import "sessions.espuki" only [Owner, {new session}].
+import "page_names.espuki" only [{name of _ in _}].
+
+import "sessions.espuki" only [Owner, Session, {new session}].
 
 import "state.espuki" only [AppEvent].
 
@@ -32,6 +43,10 @@ import "html:pages.espuki" only [
 
 import "tauri:tauri.espuki".
 
+import "types" only [{_ in _}].
+
+import "workspace.espuki" only [{_ of _}].
+
 core {TauriRequest $request opens a page} Boolean {(request $command) equals "open"}.
 
 core {message in TauriRequest $request} (Result of BrowserMessage) {
@@ -46,8 +61,45 @@ shell {
   put (program news start) in news.
   keep page (empty screen for AppEvent) of (new session) seen until 0 hearing (page hearing news for visitor "") showing {page of _} visiting {nothing} changing {
     _ → turn.
-    (turn $state) after (turn $event) with owner in home on (turn $page)
-  } telling {print (tauri event "page" with _)}
+    (turn $state) after (turn $event) with owner in home on (turn $page) → next.
+    show the title of next after (turn $state).
+    next
+  } telling {send the event "page" with _}
+}.
+
+# The title of the window: the name of the open page, as in the tab of a browser.
+core {title of the window for Session $session} U8String {
+  ($ready in (session $screen)) match [
+    $none {"AppFlowy"},
+    $some {
+      _ → app.
+      ($page in (app $shown)) match [
+        $none {"AppFlowy"},
+        $some {
+          (name of (((_ $page) of (app $workspace))! $content) in (app $labels)) joined with " - AppFlowy"
+        }
+      ]
+    }
+  ]
+}.
+
+core {title for Session $next unless Session $before has it} U8String? {
+  title of the window for next → title.
+  (title equals (title of the window for before)) match [$true {nothing}, $false {title}]
+}.
+
+# Changes the title of the window when the session has another one now.
+shell {show the title of Session $next after Session $before} Nothing {
+  (title for next unless before has it) match [
+    $none {},
+    $some {
+      title of the window "main" becomes _; match [
+        # The person can have closed the window a moment ago.
+        $failed {tell the terminal (_ $message)},
+        $succeeded {}
+      ]
+    }
+  ]
 }.
 
 # The page does what is left and then ends.
@@ -58,9 +110,9 @@ shell {end the page hearing (Queue of (News of AppEvent)) $news} Nothing {
 
 # Passes what the window says on to its page. A page that opens takes the place of the one before.
 shell {
-  hear window for (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in Home $home
+  hear TauriWindow $window for (Queue of (News of AppEvent)) $news with (Queue of Owner) $owner in Home $home
 } Nothing {
-  next tauri message; match [
+  next message of window; match [
     $failed {throw (_ $message)},
     $succeeded {
       _ match [
@@ -72,15 +124,15 @@ shell {
               end the page hearing news.
               queue (News of AppEvent) → next.
               async {show page hearing next with owner in home}.
-              print (answer to request with (json null)).
+              answer request with (json null).
               hear window for next with owner in home
             },
             $false {
               (message in request) match [
-                $failed {print (refusal of request because (_ $message))},
+                $failed {refuse request because (_ $message)},
                 $succeeded {
                   put (browser news for AppEvent with _) in news.
-                  print (answer to request with (json null)).
+                  answer request with (json null).
                 }
               ].
               hear window for news with owner in home
@@ -92,9 +144,40 @@ shell {
   ]
 }.
 
+core {answer with FilePath? $folder} DesktopAnswer {
+  folder match [
+    $none {DesktopAnswer [$closed nothing]},
+    $some {DesktopAnswer [$answer (U8String of _)]}
+  ]
+}.
+
+core {no dialog} DesktopAnswer {DesktopAnswer [$missing nothing]}.
+
+# Asks for a folder with a dialog over the window.
+shell {folder for the title U8String $title} DesktopAnswer {
+  folder chosen in the window "main" with the title title; match [
+    $failed {
+      tell the terminal (_ $message).
+      no dialog
+    },
+    $succeeded {answer with _}
+  ]
+}.
+
+# The reminders are in the page too, so a message that the desktop does not show is no loss.
+shell {show DesktopMessage $message} Nothing {
+  showing of the message (message $title) with the text (message $text); match [$failed {tell the terminal (_ $message)}, $succeeded {}]
+}.
+
 shell {run the app} Nothing {
   queue (News of AppEvent) → news.
-  hear window for news with (new queue of the owner) in (home of the app on (the internet))
+  queue DesktopWish → desktop.
+  open the tauri window → window.
+  async {
+    answer the wishes in desktop with folders from {folder for the title _} and messages by {show _}
+  }.
+  hear window for news with (new queue of the owner) in (home of the app on (the internet) with desktop).
+  close desktop
 }.
 
 shell {main} Nothing {

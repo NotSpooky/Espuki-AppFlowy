@@ -1,5 +1,5 @@
-# What the desktop of the person shows for the app: a dialog to choose a folder, and messages. Every desktop has a program for it,
-# which works in the same way for the app in a browser and in its window: `kdialog` or `zenity`, and `notify-send`, on Linux, and
+# What the desktop of the person shows for the app: a dialog to choose a folder, and messages. The window of the app has its own ones
+# (`window.espuki`). The app in a browser uses the programs of the desktop: `kdialog` or `zenity`, and `notify-send`, on Linux, and
 # `osascript` on a Mac.
 import "files.espuki" only [{tell the terminal _}, {_ says that it is not there}].
 
@@ -14,7 +14,7 @@ import "lists.espuki" only [{rest of _}].
 # A program with what it gets. Nothing goes through a shell, so no text runs as a command.
 Struct [$program U8String, $arguments (List of U8String)] → DesktopProgram.
 
-# How it went: what the program wrote, that the person closed the dialog, or that no program of the list is there.
+# How it went: what the person chose, that they closed the dialog, or that this computer has none.
 Sum [$answer U8String, $closed Nothing, $missing Nothing] → DesktopAnswer.
 
 core {path of DesktopProgram $wanted} FilePath {FilePath of (wanted $program)}.
@@ -36,8 +36,6 @@ core {answer in ProgramResult $result} DesktopAnswer {
 
 core {no program} DesktopAnswer {DesktopAnswer [$missing nothing]}.
 
-core {closed} DesktopAnswer {DesktopAnswer [$closed nothing]}.
-
 # Runs the first program of a list that is there.
 shell {ask the first of (List of DesktopProgram) $programs} DesktopAnswer {
   (first of programs) match [
@@ -57,6 +55,56 @@ shell {ask the first of (List of DesktopProgram) $programs} DesktopAnswer {
           ]
         }
       ]
+    }
+  ]
+}.
+
+# The title and the text of a message.
+Struct [$title U8String, $text U8String] → DesktopMessage.
+
+# What the app wants from the desktop: a folder for a title, with the queue that takes the answer, or a message.
+Sum [
+  $folder (Struct [$title U8String, $answers (Queue of DesktopAnswer)]),
+  $message DesktopMessage
+] → DesktopWish.
+
+core {closed} DesktopAnswer {DesktopAnswer [$closed nothing]}.
+
+core {
+  wish for a folder with the title U8String $title answered in (Queue of DesktopAnswer) $answers
+} DesktopWish {DesktopWish [$folder [$title title, $answers answers]]}.
+
+# The folder that the person chooses. This waits for them, so it runs in an async block. An app that closes takes no wishes.
+shell {folder for the title U8String $title from (Queue of DesktopWish) $desktop} DesktopAnswer {
+  (desktop is closed) match [
+    $true {closed},
+    $false {
+      queue DesktopAnswer → answers.
+      put (wish for a folder with the title title answered in answers) in desktop.
+      (take from answers) match [$none {closed}, $some {_}]
+    }
+  ]
+}.
+
+shell {show DesktopMessage $message on (Queue of DesktopWish) $desktop} Nothing {
+  (desktop is closed) match [$true {nothing}, $false {put (DesktopWish [$message message]) in desktop}]
+}.
+
+# Does what the app wants, until its queue closes. A person can take minutes for a dialog, and the other wishes go on meanwhile.
+shell {
+  answer the wishes in (Queue of DesktopWish) $desktop with folders from (ShellBlock [$input U8String, $result DesktopAnswer]) $folder and messages by (ShellBlock [$input DesktopMessage, $result Nothing]) $show
+} Nothing {
+  (take from desktop) match [
+    $none {nothing},
+    $some {
+      _ match [
+        $folder {
+          _ → wanted.
+          async {put (folder of (wanted $title)) in (wanted $answers)}.
+        },
+        $message {show of _}
+      ].
+      answer the wishes in desktop with folders from folder and messages by show
     }
   ]
 }.
@@ -87,9 +135,6 @@ core {programs for a folder with the title U8String $title} (List of DesktopProg
 
 # --- Messages ---
 
-# The title and the text of a message.
-Struct [$title U8String, $text U8String] → DesktopMessage.
-
 # Some desktops read marks such as `<b>` in the text, so these letters go as their names.
 core {U8String $text without marks} U8String {
   text with "&" replaced by "&amp;"; _ with "<" replaced by "&lt;"; _ with ">" replaced by "&gt;"
@@ -115,4 +160,16 @@ core {programs for DesktopMessage $message} (List of DesktopProgram) {
       ]
     ]
   ]
+}.
+
+# --- The desktop of the app in a browser ---
+
+# Without a program for messages, the reminders are still in the page.
+shell {show DesktopMessage $message with a program} Nothing {
+  (ask the first of (programs for message)) match [[$answer, $closed, $missing] {nothing}]
+}.
+
+# Does what the app wants with the programs of the desktop.
+shell {answer the wishes in (Queue of DesktopWish) $desktop with programs} Nothing {
+  answer the wishes in desktop with folders from {ask the first of (programs for a folder with the title _)} and messages by {show _ with a program}
 }.

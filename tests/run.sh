@@ -3,7 +3,7 @@
 #
 # With the path of Chromium in the variable CHROMIUM, it also checks what only a real browser shows.
 #
-# It needs Node.js 24 or newer. It does not build the window (`src-tauri`), which needs the libraries of Tauri.
+# It needs Node.js 24 or newer, and Rust. It does not build the window (`src-tauri`), which needs the libraries of Tauri.
 espuki=${1:-${ESPUKI:-espuki}}
 cd "$(dirname "$0")/.." || exit 1
 for library in $(sed -n 's/^library "\([^"]*\)" .*/\1/p' libraries.espuki); do
@@ -77,11 +77,13 @@ check_programs() {
     "$espuki" build --without-proofs "$file" "$results/$name" > "$results/$name.build" 2>&1 < /dev/null
   done <<PROGRAMS
 browser backend/browser.espuki
-window backend/window.espuki
 sites tools/browser_with_sites.espuki
 client tools/site_client.espuki
 failing tools/failing_with_key.espuki
 PROGRAMS
+  # The program of the window needs something in the place of the window.
+  ESPUKI=$espuki cargo build --quiet --locked --manifest-path tests/window/Cargo.toml --target-dir "$results/target" > "$results/window.build" 2>&1 < /dev/null &&
+    mv "$results/target/debug/appflowy-without-a-window" "$results/window"
 }
 
 start scripts check_scripts

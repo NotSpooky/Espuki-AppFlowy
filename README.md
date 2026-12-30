@@ -27,7 +27,8 @@ After pulling new changes, run `espuki library fetch .` again if `libraries.espu
 
 ### Desktop window
 
-To use the app in its own window, you will also need Rust and the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/). Run
+To use the app in its own window, you will also need Rust, the [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/) and the
+repository [Espuki-Tauri](https://github.com/NotSpooky/Espuki-Tauri) next to this one, in a folder called `espuki-tauri`. Run
 `espuki library fetch .` first, if you haven't yet, and then:
 
 ```sh

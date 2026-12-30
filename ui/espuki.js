@@ -1,24 +1,22 @@
-// The link between the page and the backend, the Espuki program in the folder `backend`. The window
-// passes the messages on (`src-tauri/src/main.rs`).
+// The link between the page and the program of the app, which is in the folder `backend`. The window passes the requests on
+// (`espuki-tauri-window`).
 
 const { core, event } = window.__TAURI__;
 
-// Asks the backend for a command with a value, and gives the value of its answer. It throws an Error
-// with the reason when the backend refuses the request or does not run.
-export async function invoke(command, value = null) {
-  const [kind, content] = await core
-    .invoke('espuki', { command, value: JSON.stringify(value) })
-    .catch((reason) => {
-      throw new Error(reason);
-    });
-  if (kind === 'refusal') {
-    throw new Error(JSON.parse(content));
-  }
-  return JSON.parse(content);
+// Asks the program for a command with a value, and gives the value of its answer. It throws an Error with the reason when the program
+// refuses the request or ended.
+export function invoke(command, value = null) {
+  return core.invoke('espuki', { command, value: JSON.stringify(value) }).catch((reason) => {
+    throw new Error(reason);
+  });
 }
 
-// Calls a function with the value of each event with this name that the backend sends. It gives a
-// promise of the function that ends this.
+// Calls a function with the value of each event with this name that the program sends. It gives a promise of the function that ends this.
 export function listen(name, receive) {
-  return event.listen(name, ({ payload }) => receive(JSON.parse(payload)));
+  return event.listen(name, ({ payload }) => receive(payload));
+}
+
+// Calls a function with an Error once the program ended while the window is open, such as after a failure.
+export function listenToEnd(receive) {
+  return listen('espuki-ended', (reason) => receive(new Error(reason)));
 }

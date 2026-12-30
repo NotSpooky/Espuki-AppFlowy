@@ -17,12 +17,7 @@ import "sites.espuki" only [SiteNetwork].
 
 import "site_errands.espuki" only [{news of _ with _ on _}, SiteNews].
 
-import "desktop.espuki" only [
-  {ask the first of _},
-  {programs for _},
-  {programs for a folder with the title _},
-  DesktopAnswer
-].
+import "desktop.espuki" only [DesktopAnswer, DesktopWish, {folder for the title _ from _}, {show _ on _}].
 
 import "deleting_data.espuki" only [
   {delete the data in _},
@@ -390,7 +385,7 @@ shell {
     $askFolder {
       _ → title.
       async {
-        send (folder answer (ask the first of (programs for a folder with the title title))) to browser.
+        send (folder answer (folder for the title title from (desktop of home))) to browser.
       }.
       done app
     },
@@ -425,14 +420,9 @@ shell {
         keep (bytes to keep given) in (place of (file to keep given) in folder or home)
       }; then {done app}
     },
-    # Without a program for messages, the reminders are still in the page.
     $say {
       _ → messages.
-      async {
-        for each of messages do {
-          (ask the first of (programs for _)) match [[$answer, $closed, $missing] {nothing}]
-        }
-      }.
+      for each of messages do {show _ on (desktop of home)}.
       done app
     }
   ]
@@ -467,6 +457,8 @@ shell {kept key in Home $home} RequestSecret? {
 core {site event SiteNews $news} AppEvent {AppEvent [$gotNews news]}.
 
 core {network of Home $home} SiteNetwork {home $network}.
+
+core {desktop of Home $home} (Queue of DesktopWish) {home $desktop}.
 
 core {file to keep (Struct [$file FileName, $bytes (byte list)]) $given} FileName {given $file}.
 
@@ -1253,7 +1245,7 @@ shell {
     $nothing {session},
     $dialog {
       async {
-        send (folder answer (ask the first of (programs for a folder with the title (title of the dialog in session)))) to page.
+        send (folder answer (folder for the title (title of the dialog in session) from (desktop of home))) to page.
       }.
       session
     },

@@ -24,7 +24,8 @@ of Espuki, or a newer one.
 
 - `espuki build backend/browser.espuki appflowy && ./appflowy [port]`: the app in a browser. With `--without-proofs` after
   `build`, it takes 4 seconds and not 20, and the program keeps every check.
-- `cd src-tauri && cargo run --locked`: the app in its window. `ESPUKI` can name another compiler.
+- `cd src-tauri && cargo run --locked`: the app in its window. `ESPUKI` can name another compiler, which needs `espuki build --object`. The
+  repository espuki-tauri has to be next to this one.
 - `ESPUKI_APPFLOWY_FOLDER=/tmp/try ./appflowy`: a workspace in another folder.
 
 ## Test the page
@@ -56,7 +57,8 @@ the name of a test, to run only some.
 - `node tests/random.mjs /tmp/browser [name]`: random writing at full speed, and random presses in databases.
 - `node tests/strangers.mjs /tmp/browser [name]`: files and messages with other values in them, and random presses in documents.
   With `SEEDS=7`, it does it with other random numbers.
-- `node tests/window.mjs /tmp/window`: the same page in the window, with a program built from `backend/window.espuki`.
+- `cargo build --manifest-path tests/window/Cargo.toml --target-dir /tmp/window && node tests/window.mjs /tmp/window/debug/appflowy-without-a-window`:
+  the same page in the window, with lines in the place of the window, so it needs no display.
 
 ## Measure
 

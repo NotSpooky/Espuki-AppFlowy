@@ -2,7 +2,9 @@
 # other sites.
 import "finder.espuki" only [{find texts in _}, {folder of a search}].
 
-import "search_program.espuki" only [{home of the app on _}].
+import "search_program.espuki" only [{home of the app on _ with _}].
+
+import "desktop.espuki" only [DesktopWish, {answer the wishes in _ with programs}].
 
 import "sites.espuki" only [SiteNetwork].
 
@@ -61,7 +63,9 @@ input {chosen port} (Result of (port number)) {port in (program arguments)}.
 
 shell {run the app on SiteNetwork $network} Nothing {
   chosen port; match [$failed {throw (_ $message)}, $succeeded {_}] → sitePort.
-  home of the app on network → home.
+  queue DesktopWish → desktop.
+  async {answer the wishes in desktop with programs}.
+  home of the app on network with desktop → home.
   new queue of the owner → owner.
   serve (settings of the app) at sitePort from (new session) showing {page of _} answering {
     _ → turn.

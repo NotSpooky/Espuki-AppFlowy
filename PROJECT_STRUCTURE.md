@@ -117,8 +117,8 @@ starts empty, and its program sends `$started` itself.
 In a browser, `ui/client.js` notices when the program does not answer for some seconds, also when the connection stays open. The page
 connects again and gives the program what it does not have yet, each thing once. Meanwhile `html` has the attribute
 `data-disconnected`, and the page says so at its lower edge. When it could not go on and nobody knows whether the last change arrived,
-`html` has `data-unanswered`, and the page asks the person to look (`words about the connection of _` in `page_view.espuki`, shown by `ui/app.css`). All of this is in `connect`. The window only uses `openPage`, since its messages go
-through pipes to a program of its own: when that program ends, `ui/main.js` says so, and it can work as long as it needs.
+`html` has `data-unanswered`, and the page asks the person to look (`words about the connection of _` in `page_view.espuki`, shown by `ui/app.css`). All of this is in `connect`. The window only uses `openPage`, since the program
+is in the same process: when the program fails, `ui/main.js` says so and the window stays open, and it can work as long as it needs.
 
 ## The search
 
@@ -187,7 +187,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | --- | --- |
 | `browser.espuki` | The app in a browser |
 | `serving.espuki` | The server for that: `serve` with the state and the page, and what the page can load from other sites, which is pictures, sounds and videos |
-| `window.espuki` | The app in its window: the messages of Tauri |
+| `window.espuki` | The app in its window: the requests of the page, the title of the window, its dialogs and the messages of the desktop, with the functions of Tauri |
 | `app.espuki` | What each event does on the disk, and which page has the workspace |
 | `files.espuki` | Reading, saving, adding lines, deleting, and the lock of the folder |
 | `places.espuki` | Where the folder of the app is on this computer |
@@ -227,7 +227,7 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `regions.espuki` | The parts of a document that writing does not cross: cells and columns |
 | `block_tables.espuki` | What a person does with rows, columns and cells |
 | `media.espuki` | The names and the types of the images and files of a person |
-| `desktop.espuki` | The dialog to choose a folder and the messages of the desktop, with the programs that it has for them |
+| `desktop.espuki` | What the app wants from the desktop, a folder or a message, and the programs of the desktop that do it for the app in a browser |
 | `deleting_data.espuki` | The files of a workspace that a person deletes: how many there are, and only the ones with a name that the app gave go, never a link |
 | `transfers.espuki` | Images and files on their way between the page and the disk, in parts |
 | `base64.espuki` | The bytes of those parts as text, faster than the library does it |
@@ -298,12 +298,13 @@ pages and rows, and `files.espuki` is the only code that touches the disk.
 | `row_view.espuki` | The page of a row |
 | `panels_view.espuki` | The panels of fields, filters, sorts, groups, rows and views |
 
-`app.espuki`, `clock.espuki`, `files.espuki`, `sites.espuki`, `site_errands.espuki`, `serving.espuki`, `browser.espuki` and `window.espuki` have shell functions, and
+`app.espuki`, `browser.espuki`, `clock.espuki`, `deleting_data.espuki`, `desktop.espuki`, `files.espuki`, `finder.espuki`,
+`moving_data.espuki`, `search_program.espuki`, `serving.espuki`, `site_errands.espuki`, `sites.espuki` and `window.espuki` have shell functions, and
 `places.espuki` an input function. The other files of the app only have core functions, which know nothing about
 windows, processes or paths.
 
 The file `libraries.espuki` names two libraries of other repositories and the version of each one: `html`, the components of
-espuki-html, and `tauri`, the messages of the window from espuki-tauri. `espuki library fetch .` copies them to
+espuki-html, and `tauri`, the functions of the window from espuki-tauri. `espuki library fetch .` copies them to
 `.espuki/libraries`, which is not part of this repository, and an import such as `"html:html.espuki"` uses them.
 
 ## ui (the page)
@@ -349,7 +350,7 @@ espuki-html, and `tauri`, the messages of the window from espuki-tauri. `espuki 
 | `client.js` | The page of the library `html`, a copy for the window, which `tests/docs.mjs` compares with the one of the library |
 | `index.html`, `main.js` | The page in the window |
 | `favicon.ico` | The icon of the window, for the tab of a browser |
-| `espuki.js` | The messages with the window, a copy from espuki-tauri |
+| `espuki.js` | The requests to the program and its events, for the window |
 
 A menu is a dialog beside the element that opened it, with the class `menu`, and a question or something large is one in the
 middle. On a screen of less than 720 pixels the tree is a drawer, the dialogs are sheets at the bottom, and the rows of a grid
@@ -359,7 +360,8 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 
 ## src-tauri (the window)
 
-`main.rs` starts the program of the window and passes its messages on, and `backend.rs` comes from espuki-tauri.
+`build.rs` links `backend/window.espuki` into the executable of the window, and `main.rs` runs both as one process. The crates
+`espuki-tauri-window` and `espuki-tauri-build` do the work. They are in the repository espuki-tauri, which has to be next to this one.
 
 ## tests
 
@@ -415,6 +417,7 @@ drop inside a quote, a callout or a toggle has no menu: there, cut and paste do 
 | `tests/tools/table_use.espuki` | A person who uses a database at one moment |
 | `tests/tools/page_use.espuki` | A person who writes in a page |
 | `tests/tools/presses.mjs` | A person who presses and writes anything in any order, which a seed repeats |
+| `tests/tools/reminders.mjs` | A person who writes days, times and reminders |
 | `tests/tools/kept_files.mjs` | Changes a file of the app, with right codes for its lines |
 | `tests/tools/zip.mjs` | Makes ZIP files, also ones that say something wrong about what they have |
 | `tests/tools/cases.espuki`, `tests/tools/chance.espuki` | Lists of cases, and numbers that look random |

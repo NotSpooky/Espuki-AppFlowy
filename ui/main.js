@@ -2,11 +2,11 @@
 // A browser gets the same page from `backend/browser.espuki` without this file.
 
 import { openPage } from './client.js';
-import { invoke, listen } from './espuki.js';
+import { invoke, listen, listenToEnd } from './espuki.js';
 
 const root = document.getElementById('page');
 
-// The program ended or did not start. Its report is in the terminal, and everything until the last change is on the disk.
+// The program ended. Its report is in the terminal, and everything until the last change is on the disk.
 function fail(problem) {
   const notice = document.createElement('p');
   notice.setAttribute('role', 'alert');
@@ -20,5 +20,6 @@ let last = Promise.resolve();
 const page = openPage(root, (message) => {
   last = last.then(() => invoke('page', message)).catch(fail);
 });
+await listenToEnd(fail);
 await listen('page', page.receive);
 await invoke('open').catch(fail);

@@ -1,14 +1,15 @@
-// The program of the window with the page of the window (`ui/main.js`), and the messages between them that
-// `src-tauri/src/main.rs` passes on. The window itself does not open:
+// The program of the window with the page of the window (`ui/main.js`). The window itself does not open: the program of `tests/window`
+// has lines in its place, whose form is in `window/src/lines.rs` of espuki-tauri.
 //
-//   node tests/window.mjs <program built from backend/window.espuki> [part of the name of a test]
+//   node tests/window.mjs <program of tests/window> [part of the name of a test]
 
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
-import { newFolder, outline, run, runTests } from './tools/app.mjs';
+import { newFolder, outline, page as pageIn, run, runTests } from './tools/app.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Clipboard, Writer, find, findAll, openDocument } from './tools/dom.mjs';
+import { friendly, remind, soon } from './tools/reminders.mjs';
 import { eventually } from './tools/waiting.mjs';
 
 const program = process.argv[2];
@@ -27,24 +28,34 @@ async function openWindow(folder) {
   const child = run(program, { env: { ...process.env, ESPUKI_APPFLOWY_FOLDER: folder }, stdio: ['pipe', 'pipe', 'inherit'] });
   const waiting = new Map();
   const listeners = [];
+  // What the desktop shows for the app: the titles of the window, the dialogs for a folder and the messages.
+  const [titles, folders, messages] = [[], [], []];
+  const hear = (name, payload) => { for (const listener of listeners) if (listener.name === name) listener.receive({ payload }); };
   let last = 0;
   createInterface({ input: child.stdout }).on('line', (line) => {
-    const [kind, target, ...content] = line.split('\t');
-    if (kind === 'event') {
-      for (const { name, receive } of listeners) if (name === target) receive({ payload: content.join('\t') });
-    } else {
-      waiting.get(target)([kind, content.join('\t')]);
+    const parts = line.split('\t');
+    const content = JSON.parse(parts.at(-1));
+    const [kind, target] = parts;
+    if (kind === 'event') hear(target, content);
+    else if (kind === 'end') hear('espuki-ended', content);
+    else if (kind === 'title') titles.push([target, content]);
+    else if (kind === 'folder') folders.push([target, ...content]);
+    else if (kind === 'message') messages.push(content);
+    else {
+      assert(kind === 'answer' || kind === 'refusal', line);
+      const { resolve, reject } = waiting.get(target);
       waiting.delete(target);
+      (kind === 'answer' ? resolve : reject)(content);
     }
   });
   const root = openDocument();
   root.setAttribute('id', 'page');
   current = {
-    invoke: (name, { command, value }) => new Promise((resolve) => {
+    invoke: (name, { command, value }) => new Promise((resolve, reject) => {
       // Nothing of a window runs after somebody closed it.
       if (child.stdin.writableEnded) return;
       last += 1;
-      waiting.set(String(last), resolve);
+      waiting.set(String(last), { resolve, reject });
       child.stdin.write(`${last}\t${command}\t${value}\n`);
     }),
     listen: async (name, receive) => { listeners.push({ name, receive }); },
@@ -53,6 +64,12 @@ async function openWindow(folder) {
   await import(`../ui/main.js?${performance.now()}`);
   return {
     root,
+    titles,
+    folders,
+    messages,
+    page: pageIn(root, [], { told: { sent: 0, answered: 0, requests: 0 }, options: {} }),
+    // The person chooses a folder in a dialog, or closes it.
+    choose: (number, path = null) => { child.stdin.write(`folder\t${number}\t${JSON.stringify(path)}\n`); },
     pid: child.pid,
     writer: new Writer(root),
     outline: () => outline(find(root, (node) => node.getAttribute?.('class') === 'document')),
@@ -83,6 +100,15 @@ const tests = {
     assert.equal(await second.close(), 0);
   },
 
+  async 'should give the window the name of the open page as its title'() {
+    const window = await openWindow(await newFolder());
+    await window.until(() => window.titles.length === 1, 'the first title');
+    findAll(window.root, (node) => node.localName === 'button' && node.textContent.endsWith('New page'))[0].dispatch('click');
+    await window.until(() => window.titles.length === 2, 'the title of the new page');
+    assert.deepEqual(window.titles, [['main', 'Getting started - AppFlowy'], ['main', 'Untitled - AppFlowy']]);
+    assert.equal(await window.close(), 0);
+  },
+
   async 'should never say that a connection is lost, however long the program works'() {
     const window = await openWindow(await newFolder());
     await window.until(() => window.outline().startsWith('h1 Welcome'), 'the first page');
@@ -111,6 +137,48 @@ const tests = {
     await window.until(() => findAll(window.root, (node) => node.localName === 'img' && node.getAttribute('src')?.startsWith('blob:')).length === 1, 'the image');
     const [name] = (await readdir(join(folder, 'files'))).filter((file) => file.endsWith('.png'));
     assert.deepEqual(await readFile(join(folder, 'files', name)), bytes);
+    assert.equal(await window.close(), 0);
+  },
+
+  async 'should take a folder from a dialog over the window'() {
+    const PATH = 'Whole path of the folder, such as /home/me/AppFlowy';
+    const window = await openWindow(await newFolder());
+    const { page } = window;
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    page.press('AppFlowy');
+    await page.until(() => page.offers('Move the data to another folder'), 'the workspaces');
+    page.press('Move the data to another folder');
+    await page.until(() => page.offers('Choose a folder'), 'the question');
+    const ask = async (count) => {
+      page.press('Choose a folder');
+      await page.until(() => window.folders.length === count, 'the dialog');
+      await page.until(() => page.button('Choose a folder').hasAttribute('disabled'), 'the wait for the person');
+    };
+    const isOver = () => !page.button('Choose a folder').hasAttribute('disabled');
+    await ask(1);
+    window.choose(0);
+    await page.until(isOver, 'the end of the dialog');
+    assert.equal(page.field(PATH).value, '');
+    await ask(2);
+    window.choose(1, '/home/Zoë/My notes');
+    await page.until(() => isOver() && page.field(PATH).value === '/home/Zoë/My notes', 'the folder of the dialog');
+    await ask(3);
+    assert.deepEqual(window.folders, ['0', '1', '2'].map((number) => [number, 'main', 'Move the data to another folder']));
+    // The window closes with a dialog that is still open.
+    assert.equal(await window.close(), 0);
+  },
+
+  async 'should show a reminder as a message of the desktop while the person does something else'() {
+    const { day, time } = soon();
+    const window = await openWindow(await newFolder());
+    const { page } = window;
+    await page.until(() => page.outline().startsWith('h1 Welcome'), 'the first page');
+    await page.addEmpty();
+    page.writer.type('<b>1 & 2 ');
+    globalThis.document.hasFocus = () => false;
+    await remind(page, day, time);
+    await page.until(() => window.messages.length > 0, 'the message', { time: 180_000 });
+    assert.deepEqual(window.messages, [['Reminder', `<b>1 & 2 @${friendly(day)} ${time}`]]);
     assert.equal(await window.close(), 0);
   },
 

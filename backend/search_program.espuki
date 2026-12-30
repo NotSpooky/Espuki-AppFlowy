@@ -7,6 +7,8 @@ import "identifiers.espuki" only [WrittenFile].
 
 import "sites.espuki" only [SiteNetwork].
 
+import "desktop.espuki" only [DesktopWish].
+
 import "optionals" only [{_ or _}].
 
 import "known_workspaces.espuki" only [DataFolder].
@@ -40,13 +42,22 @@ Struct [
   $number NaturalNumber,
   $finder (Queue of (Finder?)),
   # How the app reaches other sites, after the person asked for something of them.
-  $network SiteNetwork
+  $network SiteNetwork,
+  # What the app wants from the desktop, which the browser and the window do in their own ways.
+  $desktop (Queue of DesktopWish)
 ] → Home.
 
 core {
-  home in DataFolder $folder with (Queue of (Finder?)) $finder on SiteNetwork $network
+  home in DataFolder $folder with (Queue of (Finder?)) $finder on SiteNetwork $network with (Queue of DesktopWish) $desktop
 } Home {
-  Home [$base folder, $folder folder, $number 0, $finder finder, $network network]
+  Home [
+    $base folder,
+    $folder folder,
+    $number 0,
+    $finder finder,
+    $network network,
+    $desktop desktop
+  ]
 }.
 
 core {arguments for the search in Home $home} (List of U8String) {["find", U8String of (home $folder)]}.
@@ -118,11 +129,11 @@ core {messages of Finder $finder} (Queue of FinderMessage) {finder $messages}.
 core {no finder} Finder? {nothing}.
 
 # The home of the app when it starts, where nothing searches yet.
-shell {home of the app on SiteNetwork $network} Home {
+shell {home of the app on SiteNetwork $network with (Queue of DesktopWish) $desktop} Home {
   folder of the app; match [$failed {throw (_ $message)}, $succeeded {_}] → folder.
   queue (Finder?) → finder.
   put (no finder) in finder.
-  home in folder with finder on network
+  home in folder with finder on network with desktop
 }.
 
 core {running (Queue of FinderMessage) $messages for Home $home} Finder? {(Finder?) of (Finder [$messages messages, $number (home $number)])}.
